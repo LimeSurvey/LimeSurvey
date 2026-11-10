@@ -2,14 +2,15 @@
 
 namespace LimeSurvey\Helpers\Update;
 
-use LimeSurvey\Helpers\Update\DatabaseUpdateBase;
-
+/**
+ * Compatibility update for cloud, intentionally empty
+ */
 class Update_718 extends DatabaseUpdateBase
 {
-
     /**
-     * Compatibility update for cloud, intentionally empty
+     * @inheritDoc
      */
+    #[\Override]
     public function up()
     {
     }

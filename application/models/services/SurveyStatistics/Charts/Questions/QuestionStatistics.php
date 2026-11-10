@@ -5,6 +5,7 @@ namespace LimeSurvey\Models\Services\SurveyStatistics\Charts\Questions;
 use CDbCommand;
 use Exception;
 use InvalidArgumentException;
+use LimeSurvey\Models\Services\ResponseFilters\ResolvedFilter;
 use LimeSurvey\Models\Services\SurveyStatistics\Charts\StatisticsChartDTO;
 use LimeSurvey\Models\Services\SurveyStatistics\Charts\StatisticsChartInterface;
 use LimeSurvey\Models\Services\SurveyStatistics\StatisticsResponseFilters;
@@ -37,6 +38,9 @@ class QuestionStatistics implements StatisticsChartInterface
 
     private $filters = null;
 
+    /** @var ResolvedFilter[] The filter the user built in the modal, resolved */
+    private array $resolvedFilters = [];
+
     /** @var int Zero-based page index, used when a page size is set */
     private int $page = 0;
 
@@ -52,6 +56,10 @@ class QuestionStatistics implements StatisticsChartInterface
     /** @var \Survey|null Survey model injected by the service to avoid a second fetch */
     private ?\Survey $survey = null;
 
+    /**
+     * Configure processors for supported question types, including placeholders
+     * for multiple short text questions whose responses are fetched by the client.
+     */
     public function __construct()
     {
         $this->factories = [
@@ -62,7 +70,7 @@ class QuestionStatistics implements StatisticsChartInterface
             Question::QT_T_LONG_FREE_TEXT => fn() => new TextProcessor(),
             Question::QT_S_SHORT_FREE_TEXT => fn() => new TextProcessor(),
             Question::QT_U_HUGE_FREE_TEXT => fn() => new TextProcessor(),
-            Question::QT_Q_MULTIPLE_SHORT_TEXT => fn() => new MultipleChoiceProcessor(),
+            Question::QT_Q_MULTIPLE_SHORT_TEXT => fn() => new ArrayTextProcessor(),
             Question::QT_R_RANKING => fn() => new RankingProcessor(),
             Question::QT_1_ARRAY_DUAL => fn() => new DualScaleProcessor(),
 
@@ -107,7 +115,7 @@ class QuestionStatistics implements StatisticsChartInterface
         $surveyQuestions = $survey['questions'];
         $this->questionFields = $this->buildQuestionFields();
 
-        $batch = new ResponseAggregateBatch($surveyId, $this->filters);
+        $batch = new ResponseAggregateBatch($surveyId, $this->filters, $this->resolvedFilters);
 
         // Pair each chart-producing question with its processor; types without
         // a processor (equations, dates, text display, ...) produce no chart
@@ -147,6 +155,14 @@ class QuestionStatistics implements StatisticsChartInterface
     public function setFilters(StatisticsResponseFilters $filters): void
     {
         $this->filters = $filters;
+    }
+
+    /**
+     * @param ResolvedFilter[] $filters
+     */
+    public function setResolvedFilters(array $filters): void
+    {
+        $this->resolvedFilters = $filters;
     }
 
     public function setSurveyModel(\Survey $survey): void
@@ -369,6 +385,8 @@ class QuestionStatistics implements StatisticsChartInterface
                 // them as `fields` to survey-responses so the comments/answers
                 // views fetch only this question's columns.
                 'fields' => $this->questionFields[(int) ($question['qid'] ?? 0)] ?? [],
+                // statistics_graphtype question setting; '' = best chart for the type.
+                'chartType' => $question['attributes']['statistics_graphtype'] ?? '',
             ];
             // Dual-scale column headers by scale id, same source and defaults
             // as the chart's per-scale titles (DualScaleProcessor).

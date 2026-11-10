@@ -160,6 +160,9 @@ class Survey extends LSActiveRecord implements PermissionInterface
 
     protected static array $findByPkCache = [];
 
+    /** @var WeakMap<CDbTableSchema, array<string, string>>|null tick column => Other text column, per responses table schema */
+    private static $otherCheckedColumns;
+
     // survey options
     public $oOptions;
     public $oOptionLabels;
@@ -251,7 +254,8 @@ class Survey extends LSActiveRecord implements PermissionInterface
 
     /**
      * @inheritdoc With allow to delete all related models and data and test Permission.
-     * @param bool $recursive
+     * @param bool $recursive Also delete all related models and data
+     * @return bool False if the current user may not delete the survey or the delete failed
      **/
     public function delete($recursive = true)
     {
@@ -340,6 +344,8 @@ class Survey extends LSActiveRecord implements PermissionInterface
             Quota::model()->deleteQuota(array('sid' => $this->sid), true);
             // Remove all related plugin settings
             PluginSetting::model()->deleteAllByAttributes(array("model" => 'Survey', "model_id" => $this->sid));
+            // Remove the survey-specific theme options
+            TemplateConfiguration::model()->deleteAllByAttributes(array('sid' => $this->sid));
             // Delete all uploaded files.
             rmdirr(Yii::app()->getConfig('uploaddir') . '/surveys/' . $this->sid);
             // Delete all failed email notifications
@@ -561,7 +567,7 @@ class Survey extends LSActiveRecord implements PermissionInterface
             array('bounce_email', 'LSYii_EmailIDNAValidator', 'allowEmpty' => true, 'allowInherit' => true),
             array('active', 'in', 'range' => array('Y', 'N'), 'allowEmpty' => true),
             array('gsid', 'numerical', 'min' => '0', 'allowEmpty' => true),
-            array('gsid', 'in', 'range' => array_keys(SurveysGroups::getSurveyGroupsList()), 'allowEmpty' => true, 'message' => gT("You are not allowed to use this group"), 'except' => 'activationStateChange'),
+            array('gsid', 'in', 'range' => array_keys(SurveysGroups::getSurveyGroupsList()), 'allowEmpty' => true, 'message' => gT("You are not allowed to use this group")),
             array('anonymized', 'in', 'range' => array('Y', 'N', 'I'), 'allowEmpty' => true),
             array('savetimings', 'in', 'range' => array('Y', 'N', 'I'), 'allowEmpty' => true),
             array('datestamp', 'in', 'range' => array('Y', 'N', 'I'), 'allowEmpty' => true),
@@ -1341,6 +1347,78 @@ class Survey extends LSActiveRecord implements PermissionInterface
     {
         return ($this->active === 'Y');
     }
+
+    /**
+     * Returns true if the Other option of a multiple choice question stores its tick in Q{qid}_Cotherchecked.
+     * @param integer $qid
+     * @return bool
+     */
+    public function hasOtherCheckedColumn($qid)
+    {
+        if (!$this->getIsActive()) {
+            return true;
+        }
+        $table = Yii::app()->db->schema->getTable($this->responsesTableName);
+        return $table !== null && isset($table->columns["Q{$qid}_Cotherchecked"]);
+    }
+
+    /**
+     * Tick column of a multiple choice Other text column, when the responses table has it
+     * @param string $otherColumn the Other text column, Q{qid}_Cother
+     * @return string|null
+     */
+    public function getOtherCheckedColumn($otherColumn)
+    {
+        if (!preg_match('/^Q(\d+)_Cother$/', (string) $otherColumn, $matches) || !$this->hasOtherCheckedColumn($matches[1])) {
+            return null;
+        }
+        return $otherColumn . 'checked';
+    }
+
+    /**
+     * Multiple choice Other with text is always ticked: set Q{qid}_Cotherchecked to Y where Q{qid}_Cother has text,
+     * so every way of saving a response (imports, RemoteControl, response edit) stores the tick.
+     * A tick without text is kept. Call it before the values are encrypted.
+     * @param CActiveRecord $response a row of the responses table
+     * @param string[]|null $attributes the attributes to save, null for all
+     * @return string[]|null the attributes to save, with the ticks that go with the saved Other texts
+     */
+    public static function setOtherCheckedFromText(CActiveRecord $response, $attributes = null)
+    {
+        foreach (self::getOtherCheckedColumns($response->getTableSchema()) as $checkedColumn => $otherColumn) {
+            if ($attributes !== null && !in_array($otherColumn, $attributes, true) && !in_array($checkedColumn, $attributes, true)) {
+                continue;
+            }
+            if ((string) $response->getAttribute($otherColumn) !== '') {
+                $response->setAttribute($checkedColumn, 'Y');
+                if ($attributes !== null && !in_array($checkedColumn, $attributes, true)) {
+                    $attributes[] = $checkedColumn;
+                }
+            }
+        }
+        return $attributes;
+    }
+
+    /**
+     * Tick columns of a responses table, worked out once per table schema: a created or changed table gets a new schema
+     * @param CDbTableSchema $table
+     * @return array<string, string> tick column => Other text column
+     */
+    private static function getOtherCheckedColumns(CDbTableSchema $table)
+    {
+        self::$otherCheckedColumns ??= new WeakMap();
+        if (!isset(self::$otherCheckedColumns[$table])) {
+            $columns = [];
+            foreach ($table->getColumnNames() as $column) {
+                if (substr((string) $column, -14) === '_Cotherchecked') {
+                    $columns[$column] = substr((string) $column, 0, -7);
+                }
+            }
+            self::$otherCheckedColumns[$table] = $columns;
+        }
+        return self::$otherCheckedColumns[$table];
+    }
+
     /**
      * @return bool
      */
@@ -1562,39 +1640,50 @@ class Survey extends LSActiveRecord implements PermissionInterface
     }
 
     /**
-     * @return int|string
+     * Count the submitted answers
+     * @return int
      */
     public function getCountFullAnswers()
     {
-        $sResponseTable = $this->responsesTableName;
-        if ($this->active != 'Y') {
+        if (!$this->isActive || !$this->hasResponsesTable) {
             return 0;
-        } else {
-            $answers = Yii::app()->db->createCommand()
-                ->select('count(*)')
-                ->from($sResponseTable)
-                ->where('submitdate IS NOT NULL')
-                ->queryScalar();
-            return $answers;
         }
+        return Yii::app()->db->createCommand()
+            ->select('count(*)')
+            ->from($this->responsesTableName)
+            ->where('submitdate IS NOT NULL')
+            ->queryScalar();
     }
 
     /**
+     * Count the not submitted answers
      * @return int
      */
     public function getCountIncompleteAnswers()
     {
-        $table = $this->responsesTableName;
-        if ($this->active != 'Y') {
+        if (!$this->isActive || !$this->hasResponsesTable) {
             return 0;
-        } else {
-            $answers = Yii::app()->db->createCommand()
-                ->select('count(*)')
-                ->from($table)
-                ->where('submitdate IS NULL')
-                ->queryScalar();
-            return $answers;
         }
+        return Yii::app()->db->createCommand()
+            ->select('count(*)')
+            ->from($this->responsesTableName)
+            ->where('submitdate IS NULL')
+            ->queryScalar();
+    }
+
+    /**
+     * Count the total answers, submitted or not.
+     * @return int
+     */
+    public function getCountTotalAnswers()
+    {
+        if (!$this->isActive || !$this->hasResponsesTable) {
+            return 0;
+        }
+        return Yii::app()->db->createCommand()
+            ->select('count(*)')
+            ->from($this->responsesTableName)
+            ->queryScalar();
     }
 
     /**
@@ -1604,23 +1693,6 @@ class Survey extends LSActiveRecord implements PermissionInterface
     public function getDecodedAttributedescriptions()
     {
         return decodeTokenAttributes($this->attributedescriptions ?? '');
-    }
-
-    /**
-     * @return int
-     */
-    public function getCountTotalAnswers()
-    {
-        $table = $this->responsesTableName;
-        if ($this->active != 'Y') {
-            return 0;
-        } else {
-            $answers = Yii::app()->db->createCommand()
-                ->select('count(*)')
-                ->from($table)
-                ->queryScalar();
-            return $answers;
-        }
     }
 
     /**
@@ -1704,7 +1776,7 @@ class Survey extends LSActiveRecord implements PermissionInterface
         ];
         $items[] = [
             'title' => gT('Activate'),
-            'url' => App()->createUrl('surveyAdministration/rendersidemenulink/subaction/generalsettings', ['surveyid' => $this->sid]),
+            'url' => App()->createUrl('surveyAdministration/view', ['iSurveyID' => $this->sid, 'openActivation' => 1]),
             'iconClass' => 'ri-check-line',
             'enabledCondition' =>
             $this->active === "N"
@@ -1731,6 +1803,9 @@ class Survey extends LSActiveRecord implements PermissionInterface
                 'id'                => 'sid',
                 'class'             => 'CCheckBoxColumn',
                 'selectableRows'    => '100',
+                'ariaLabel'         => function ($data) {
+                    return isset($data->defaultlanguage) ? sprintf(gT('Select survey %s'), flattenText($data->defaultlanguage->surveyls_title, false, true)) : null;
+                },
                 'headerHtmlOptions' => ['class' => 'ls-sticky-column'],
                 'htmlOptions'       => ['class' => 'ls-sticky-column']
             ],
@@ -1768,7 +1843,7 @@ class Survey extends LSActiveRecord implements PermissionInterface
             [
                 'header'            => gT('Responses'),
                 'name'              => 'responses',
-                'value'             => '$data->countFullAnswers',
+                'value'             => '$data->isActive ? $data->countFullAnswers : ""',
                 'headerHtmlOptions' => ['class' => 'd-md-none d-lg-table-cell'],
                 'htmlOptions'       => ['class' => 'd-md-none d-lg-table-cell has-link'],
             ],
@@ -1813,21 +1888,24 @@ class Survey extends LSActiveRecord implements PermissionInterface
                 'htmlOptions'       => ['class' => 'd-md-none d-lg-table-cell has-link'],
             ],
             'incomplete' => [
+                'modalLabel'  => gT('Partial responses'),
                 'header'      => gT('Incomplete'),
-                'value'       => '$data->countIncompleteAnswers',
+                'value'       => '$data->isActive ? $data->countIncompleteAnswers : ""',
                 'name'        => 'incomplete',
                 'htmlOptions' => ['class' => 'has-link'],
             ],
             'full' => [
+                'modalLabel'  => gT('Full responses'),
                 'header'      => gT('Full'),
                 'name'        => 'full',
-                'value'       => '$data->countFullAnswers',
+                'value'       => '$data->isActive ? $data->countFullAnswers : ""',
                 'htmlOptions' => ['class' => 'has-link'],
             ],
             'total' => [
+                'modalLabel'  => gT('Total responses'),
                 'header'      => gT('Total'),
                 'name'        => 'total',
-                'value'       => '$data->countTotalAnswers',
+                'value'       => '$data->isActive ? $data->countTotalAnswers : ""',
                 'htmlOptions' => ['class' => 'has-link'],
             ],
             'uses_tokens' => [
@@ -1890,6 +1968,11 @@ class Survey extends LSActiveRecord implements PermissionInterface
             'creation_date' => array(
                 'asc' => 't.datecreated asc',
                 'desc' => 't.datecreated desc',
+            ),
+
+            'lastModified' => array(
+                'asc' => 't.lastmodified asc',
+                'desc' => 't.lastmodified desc',
             ),
 
             'owner' => array(
@@ -2293,6 +2376,22 @@ class Survey extends LSActiveRecord implements PermissionInterface
     }
 
     /**
+     * Get the IDs of the groups that contain at least one question without "Always hide this question"
+     * @return int[]
+     */
+    public function getGroupIdsWithVisibleQuestions()
+    {
+        $gids = Yii::app()->db->createCommand()
+            ->selectDistinct('t.gid')
+            ->from('{{questions}} t')
+            ->leftJoin('{{question_attributes}} qa', 'qa.qid = t.qid AND qa.attribute = :hidden', [':hidden' => 'hidden'])
+            ->where('t.sid = :sid AND t.parent_qid = 0', [':sid' => $this->sid])
+            ->andWhere('qa.value IS NULL OR qa.value != :hidden_value', [':hidden_value' => '1'])
+            ->queryColumn();
+        return array_map('intval', $gids);
+    }
+
+    /**
      * Get the count of questions that do not need input (skipping text-display etc.)
      * @return int
      */
@@ -2657,7 +2756,9 @@ class Survey extends LSActiveRecord implements PermissionInterface
                     $url = $baseUrl;
                     $params = [$urlManager->routeVar => $alias] + $params;
                 } else {
-                    $url = $baseUrl . '/' . $alias;
+                    // Keep index.php in the URL like createPublicUrl() does, so the alias also works without URL rewriting
+                    $scriptName = $urlManager->showScriptName ? 'index.php/' : '';
+                    $url = $baseUrl . '/' . $scriptName . $alias;
                 }
                 $query = $urlManager->createPathInfo($params, '=', '&');
                 if (!empty($query)) {

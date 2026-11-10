@@ -89,6 +89,9 @@
         <showclearall type="buttons" category="Simple options" width="4" title="Show 'Clear all' button" options="on|off"
                       optionlabels="Yes|No">off
         </showclearall>
+        <showlanguageswitcher type="buttons" category="Simple options" width="4" title="Show language switcher" options="on|off"
+                              optionlabels="Yes|No">on
+        </showlanguageswitcher>
         <questionhelptextposition type="buttons" category="Simple options" width="4" title="Question help text position"
                                   options="top|bottom" optionlabels="Top|Bottom">top
         </questionhelptextposition>
@@ -180,6 +183,7 @@
         <hideprivacyinfo category="Display options" />
         <notables category="Display options" />
         <showclearall category="Display options" />
+        <showlanguageswitcher category="Display options" />
         <questionhelptextposition category="Display options"/>
         <showpopups category="Display options" />
         <fixnumauto category="Display options" />
@@ -448,6 +452,8 @@
                 <pdf>
                     <screen_title type="data" role="title" twig="on"><![CDATA[ {{gT('PDF')}} ]]></screen_title>
                     <file type="view" role="layout">layout_print.twig</file>
+                    <file type="view" role="subview">./subviews/print/print_group.twig</file>
+                    <file type="view" role="subview">./subviews/print/print_question.twig</file>
                 </pdf>
 
                 <quotas>
@@ -505,7 +511,7 @@
                         <![CDATA[ gT("Some URL description") ]]></surveyls_urldescription>
                     <showsurveypolicynotice>2</showsurveypolicynotice>
                     <datasecurity_notice_label type="data" twig="on">
-                        <![CDATA[ <a href='#data-security-modal-' data-bs-toggle='collapse'> {{ gT('Show privacy policy') }} </a>  ]]></datasecurity_notice_label>
+                        <![CDATA[ {STARTPOLICYLINK}{{ gT('Show privacy policy') }}{ENDPOLICYLINK} ]]></datasecurity_notice_label>
                     <datasecurity_notice type="data" twig="on">
                         <![CDATA[ {{ gT("Your privacy policy text is shown here.") }} ]]></datasecurity_notice>
                 </survey>
