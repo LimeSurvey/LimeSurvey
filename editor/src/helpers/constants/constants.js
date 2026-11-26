@@ -41,6 +41,7 @@ export const STATES = {
   IS_PATCH_SURVEY_RUNNING: 'is_patch_survey_running',
   NUMBER_OF_QUESTIONS: 'number_of_questions',
   HAS_SURVEY_UPDATE_PERMISSION: 'has_survey_update_permission',
+  HAS_SURVEY_ACTIVATION_PERMISSION: 'has_survey_activation_permission',
   IS_SURVEY_SHARE_MENU_OPEN: 'is_survey_share_menu_open',
   SITE_SETTINGS: 'site_settings',
   SURVEY_GROUPS: 'survey_groups',
