@@ -33,3 +33,36 @@ describe('SurveyHeader', () => {
     expect(languageSelect).toBeInTheDocument()
   })
 })
+
+describe('SurveyHeader start survey button', () => {
+  // The header reads the update permission from the survey data. The test
+  // wrapper passes its own survey prop, so a wrapper component ignores it.
+  const renderHeader = (hasSurveyUpdatePermission) => {
+    const Header = () => (
+      <SurveyHeader
+        update={() => {}}
+        survey={{ ...surveyData.survey, hasSurveyUpdatePermission }}
+        allLanguages={{
+          en: { description: 'English', nativedescription: 'English' },
+        }}
+        activeLanguage="en"
+      />
+    )
+
+    return renderWithProviders(<Header />)
+  }
+
+  test('Should be hidden without survey update permission', async () => {
+    await renderHeader(false)
+
+    // The hint refers to the button, so it's hidden with it
+    expect(document.querySelector('.start-button')).toBeNull()
+    expect(document.querySelector('.or-press-enter-text')).toBeNull()
+  })
+
+  test('Should be shown with survey update permission', async () => {
+    await renderHeader(true)
+
+    expect(document.querySelector('.start-button')).toBeEnabled()
+  })
+})

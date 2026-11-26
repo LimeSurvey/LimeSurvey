@@ -55,8 +55,9 @@ const SurveyActivationHandler = forwardRef(
     const [isSurveyActiveAfterPublish, setIsSurveyActiveAfterPublish] =
       useState(false)
 
-    const [hasSurveyUpdatePermission] = useAppState(
-      STATES.HAS_SURVEY_UPDATE_PERMISSION
+    // Activation has its own permission, independent of updating the survey
+    const [hasSurveyActivationPermission] = useAppState(
+      STATES.HAS_SURVEY_ACTIVATION_PERMISSION
     )
     const [isSurveyActive, setIsSurveyActive] = useAppState(
       STATES.IS_SURVEY_ACTIVE,
@@ -274,7 +275,7 @@ const SurveyActivationHandler = forwardRef(
               survey={survey}
               update={update}
               hasOperations={!operationsBuffer.isEmpty()}
-              hasSurveyUpdatePermission={hasSurveyUpdatePermission}
+              hasSurveyActivationPermission={hasSurveyActivationPermission}
               numberOfQuestions={numberOfQuestions}
               setShowSharingPanel={() => {
                 setShowOverViewModal(false)

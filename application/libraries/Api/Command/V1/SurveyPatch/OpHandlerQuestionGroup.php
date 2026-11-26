@@ -28,11 +28,12 @@ use LimeSurvey\ObjectPatch\{
     OpType\OpTypeUpdate
 };
 
-class OpHandlerQuestionGroup implements OpHandlerInterface
+class OpHandlerQuestionGroup implements OpHandlerInterface, OpHandlerPermissionInterface
 {
     use OpHandlerSurveyTrait;
     use OpHandlerExceptionTrait;
     use OpHandlerValidationTrait;
+    use Traits\OpHandlerPermissionTrait;
 
     protected string $entity;
     protected QuestionGroup $model;
@@ -319,5 +320,25 @@ class OpHandlerQuestionGroup implements OpHandlerInterface
             !is_array($validationData) ? [] : $validationData,
             $op
         );
+    }
+
+    /**
+     * Returns the survey content right the operation needs. The active survey
+     * rule of the group service is checked when the operation is applied: It's
+     * about the survey's state, not a permission.
+     *
+     * @param OpInterface $op The operation.
+     * @return string[] The permission and its right, e.g. ['surveycontent', 'create'].
+     */
+    protected function getRequiredPermission(OpInterface $op): array
+    {
+        switch ($op->getType()->getId()) {
+            case OpTypeCreate::ID:
+                return ['surveycontent', 'create'];
+            case OpTypeDelete::ID:
+                return ['surveycontent', 'delete'];
+            default:
+                return ['surveycontent', 'update'];
+        }
     }
 }

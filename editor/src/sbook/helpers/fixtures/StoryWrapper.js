@@ -21,6 +21,10 @@ export const StoryWrapper = ({ Story, context }) => {
     STATES.HAS_SURVEY_UPDATE_PERMISSION,
     true
   )
+  const [, setHasSurveyActivationPermission] = useAppState(
+    STATES.HAS_SURVEY_ACTIVATION_PERMISSION,
+    true
+  )
   const [, setSurveyGroups] = useAppState(STATES.SURVEY_GROUPS, {})
 
   const [allLanguages, setAllAvailableLanguages] = useAppState(
@@ -37,6 +41,7 @@ export const StoryWrapper = ({ Story, context }) => {
 
   useEffect(() => {
     setHasSurveyUpdatePermission(true)
+    setHasSurveyActivationPermission(true)
     setSiteSettings({ siteName: 'LimeSurvey', timezone: 'UTC', languages })
     setSurveyGroups({})
     setActiveLanguage('en')

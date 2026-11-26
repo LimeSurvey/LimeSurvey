@@ -15,7 +15,7 @@ use LimeSurvey\Api\Command\V1\SurveyPatch\Traits\{
     OpHandlerValidationTrait
 };
 
-class OpHandlerThemeSettings implements OpHandlerInterface
+class OpHandlerThemeSettings implements OpHandlerInterface, OpHandlerPermissionInterface
 {
     use OpHandlerSurveyTrait;
     use OpHandlerExceptionTrait;
@@ -109,5 +109,18 @@ class OpHandlerThemeSettings implements OpHandlerInterface
             $validationData,
             $op
         );
+    }
+
+    /**
+     * Checks that the current user may apply the operation, without applying it.
+     *
+     * @param OpInterface $op The operation to check.
+     * @return void
+     * @throws \LimeSurvey\Models\Services\Exception\PermissionDeniedException If the user may not apply the operation.
+     */
+    public function checkPermission(OpInterface $op): void
+    {
+        \LimeSurvey\DI::getContainer()->get(SurveyThemeConfiguration::class)
+            ->checkThemeOptionUpdatePermission($this->getSurveyIdFromContext($op));
     }
 }

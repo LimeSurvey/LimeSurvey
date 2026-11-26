@@ -213,4 +213,7 @@ export const Select = ({
   )
 }
 
+// Shows the lock tooltip itself, so Setting doesn't add a second one
+Select.handlesLockTooltip = true
+
 export const selectName = Select.name

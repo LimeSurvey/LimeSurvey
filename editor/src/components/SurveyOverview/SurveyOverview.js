@@ -23,7 +23,7 @@ export const SurveyOverview = ({
   update,
   hasOperations,
   numberOfQuestions = 0,
-  hasSurveyUpdatePermission,
+  hasSurveyActivationPermission,
   editSurvey,
   togglePublish,
   toastMessage,
@@ -257,7 +257,7 @@ export const SurveyOverview = ({
                 disabled={
                   hasOperations ||
                   numberOfQuestions === 0 ||
-                  !hasSurveyUpdatePermission
+                  !hasSurveyActivationPermission
                 }
               >
                 <div className="d-flex align-items-center stop-icon">

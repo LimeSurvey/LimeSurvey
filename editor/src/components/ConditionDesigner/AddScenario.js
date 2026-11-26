@@ -2,8 +2,23 @@ import React from 'react'
 
 import { Button } from 'components'
 import { AddIcon } from 'components/icons'
+import { useAppState } from 'hooks'
+import { STATES } from 'helpers'
+import { getTooltipMessages } from 'helpers/options'
+import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 
+/**
+ * Renders the condition designer heading with the button to add a scenario.
+ * The button is disabled for users without survey update permission.
+ * @param {Object} props Component properties.
+ * @param {Function} props.onShowPanel Opens the condition designer panel.
+ * @returns {JSX.Element} The condition designer heading.
+ */
 export const AddScenario = ({ onShowPanel }) => {
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
+
   return (
     <>
       <div className="mb-3">
@@ -11,14 +26,23 @@ export const AddScenario = ({ onShowPanel }) => {
         <div>
           <p className="mb-3 fw-bolder">{t('Condition designer')}</p>
           <div className="d-flex align-items-center">
-            <Button
-              variant="secondary"
-              className="add-condition-button d-flex align-items-center justify-content-center"
-              onClick={() => onShowPanel(null, true)}
+            <TooltipContainer
+              tip={getTooltipMessages().NO_PERMISSION}
+              showTip={!hasSurveyUpdatePermission}
             >
-              <AddIcon className="text-white fill-current" />
-            </Button>
-            <span className="d-inline fw-bolder">{t('New logic')}</span>
+              <Button
+                variant="secondary"
+                className="add-condition-button d-flex align-items-center justify-content-center"
+                onClick={() => onShowPanel(null, true)}
+                disabled={!hasSurveyUpdatePermission}
+                ariaLabel={t('New logic')}
+              >
+                <AddIcon className="text-white fill-current" />
+              </Button>
+            </TooltipContainer>
+            <span className="d-inline fw-bolder" aria-hidden="true">
+              {t('New logic')}
+            </span>
           </div>
         </div>
       </div>

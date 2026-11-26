@@ -154,14 +154,33 @@ describe('Input with noPermissionDisabled', () => {
     setHasSurveyUpdatePermission(true)
   })
 
-  test('Should be disabled without survey update permission', async () => {
+  test('Should be read-only, not disabled, without survey update permission', async () => {
     await renderWithProviders(
       <Input dataTestId={'no-permission-input'} noPermissionDisabled={true} />
     )
     setHasSurveyUpdatePermission(false)
 
+    // Read-only keeps the text selectable, so it can be copied
     await waitFor(() =>
-      expect(screen.getByTestId('no-permission-input')).toBeDisabled()
+      expect(screen.getByTestId('no-permission-input')).toHaveAttribute(
+        'readonly'
+      )
+    )
+    expect(screen.getByTestId('no-permission-input')).toBeEnabled()
+  })
+
+  test('Should stay disabled on an active survey without survey update permission', async () => {
+    await renderWithProviders(
+      <Input
+        dataTestId={'active-no-permission-input'}
+        activeDisabled={true}
+        noPermissionDisabled={true}
+      />
+    )
+    setHasSurveyUpdatePermission(false)
+
+    await waitFor(() =>
+      expect(screen.getByTestId('active-no-permission-input')).toBeDisabled()
     )
   })
 

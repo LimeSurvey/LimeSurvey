@@ -127,3 +127,6 @@ export const ToggleButtons = ({
     </TooltipContainer>
   )
 }
+
+// Shows the lock tooltip itself, so Setting doesn't add a second one
+ToggleButtons.handlesLockTooltip = true

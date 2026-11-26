@@ -2,8 +2,13 @@ import { useParams } from 'react-router-dom'
 import React, { useEffect, useState } from 'react'
 import classNames from 'classnames'
 
-import { useBuffer, useExpressionScriptValidation, useSurvey } from 'hooks'
-import { QUESTION_RELEVANCE_DEFAULT_VALUE } from 'helpers'
+import {
+  useAppState,
+  useBuffer,
+  useExpressionScriptValidation,
+  useSurvey,
+} from 'hooks'
+import { QUESTION_RELEVANCE_DEFAULT_VALUE, STATES } from 'helpers'
 import { SideBarHeader } from 'components/SideBar'
 import { Button, ExpressionScriptEditor } from 'components/UIComponents'
 import { ArrowLeftIcon } from 'components/icons'
@@ -17,10 +22,21 @@ import {
   showUnsavedChangesOverlay,
 } from '../utils'
 
+/**
+ * Renders the panel to edit the question's condition expression. Without survey
+ * update permission, the expression is shown read-only.
+ * @param {Object} props Component properties.
+ * @param {Object} props.question The question with its condition expression.
+ * @param {Function} props.onNavigateBack Closes the panel.
+ * @returns {JSX.Element} The expression panel.
+ */
 export const ExpressionScript = ({ question, onNavigateBack = () => {} }) => {
   const { surveyId } = useParams()
   const { update } = useSurvey(surveyId)
   const { addToBuffer } = useBuffer()
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
 
   const validateExpression = useExpressionScriptValidation(
     surveyId,
@@ -134,6 +150,7 @@ export const ExpressionScript = ({ question, onNavigateBack = () => {} }) => {
               onChange={setContent}
               value={content}
               validateExpression={validateExpression}
+              readOnly={!hasSurveyUpdatePermission}
             />
           </div>
         </div>
@@ -145,7 +162,10 @@ export const ExpressionScript = ({ question, onNavigateBack = () => {} }) => {
           variant={
             isValidRelevanceValue(content, question) ? 'secondary' : 'primary'
           }
-          disabled={isValidRelevanceValue(content, question)}
+          disabled={
+            !hasSurveyUpdatePermission ||
+            isValidRelevanceValue(content, question)
+          }
         >
           {t('Apply')}
         </Button>

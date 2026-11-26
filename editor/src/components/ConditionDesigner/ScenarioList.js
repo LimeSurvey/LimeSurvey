@@ -3,13 +3,16 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import classNames from 'classnames'
 
-import { useBuffer, useFocused, useSurvey } from 'hooks'
+import { useAppState, useBuffer, useFocused, useSurvey } from 'hooks'
 import {
   createBufferOperation,
   QUESTION_RELEVANCE_DEFAULT_VALUE,
+  STATES,
 } from 'helpers'
 import { Button } from 'components'
 import { CloseCircleIcon } from 'components/icons'
+import { getTooltipMessages } from 'helpers/options'
+import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 
 import {
   getApiOperationActions,
@@ -18,6 +21,17 @@ import {
   showDeleteScenarioOverlay,
 } from './utils'
 
+/**
+ * Lists the question's condition scenarios. A scenario opens in the condition
+ * designer, read-only for users without survey update permission, who can't
+ * delete it either.
+ * @param {Object} props Component properties.
+ * @param {Object} props.question The question with its scenarios.
+ * @param {Function} props.setScenarioToPatch Opens a scenario in the condition designer.
+ * @param {string} props.pendingScenarioName The id of a scenario that is being saved.
+ * @param {Function} props.setPendingScenarioName Sets the id of the scenario that is being saved.
+ * @returns {JSX.Element} The scenario list.
+ */
 export const ScenarioList = ({
   question,
   setScenarioToPatch,
@@ -28,6 +42,9 @@ export const ScenarioList = ({
   const { update } = useSurvey(surveyId)
   const { focused } = useFocused()
   const { addToBuffer } = useBuffer()
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
 
   const scenarios = question.scenarios || []
 
@@ -124,15 +141,25 @@ export const ScenarioList = ({
               {format(t('Scenario %s'), scenario.scid)}
             </span>
             <div className="d-flex gap-2">
-              <Button
-                className="d-flex align-items-center p-0 text-secondary"
-                variant="link"
-                onClick={() =>
-                  showDeleteScenarioOverlay(scenario.scid, handleDeleteScenario)
-                }
+              <TooltipContainer
+                tip={getTooltipMessages().NO_PERMISSION}
+                showTip={!hasSurveyUpdatePermission}
               >
-                <CloseCircleIcon />
-              </Button>
+                <Button
+                  className="d-flex align-items-center p-0 text-secondary"
+                  variant="link"
+                  onClick={() =>
+                    showDeleteScenarioOverlay(
+                      scenario.scid,
+                      handleDeleteScenario
+                    )
+                  }
+                  disabled={!hasSurveyUpdatePermission}
+                  ariaLabel={format(t('Delete scenario %s'), scenario.scid)}
+                >
+                  <CloseCircleIcon />
+                </Button>
+              </TooltipContainer>
             </div>
           </div>
         )

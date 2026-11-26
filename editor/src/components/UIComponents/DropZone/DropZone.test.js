@@ -50,4 +50,26 @@ describe('DropZone', () => {
     expect(input.files.item(0)).toStrictEqual(file)
     expect(input.files).toHaveLength(1)
   })
+
+  test('Should not offer to delete the image while disabled', async () => {
+    await renderWithProviders(
+      <DropZone previewUrlInit="/upload/image.png" disabled={true} />
+    )
+
+    await userEvent.hover(screen.getByRole('img'))
+
+    expect(document.querySelector('.image-handle-btn-wrapper')).toHaveClass(
+      'd-none'
+    )
+  })
+
+  test('Should offer to delete the image on hover while enabled', async () => {
+    await renderWithProviders(<DropZone previewUrlInit="/upload/image.png" />)
+
+    await userEvent.hover(screen.getByRole('img'))
+
+    expect(document.querySelector('.image-handle-btn-wrapper')).not.toHaveClass(
+      'd-none'
+    )
+  })
 })

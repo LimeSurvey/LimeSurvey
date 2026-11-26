@@ -16,10 +16,21 @@ import {
   showConditionOverwriteConfirmationOverlay,
 } from '../utils'
 
+/**
+ * Renders the popup to edit a question's condition expression.
+ * @param {Object} props Component properties.
+ * @param {Object} props.question The question with its condition expression.
+ * @param {Function} props.onApply Saves the changed expression.
+ * @param {Function} props.validateExpression Validates the expression while it is typed.
+ * @param {boolean} props.readOnly Whether the expression can only be viewed. The popup
+ *   is rendered outside the app's providers, so the caller passes the permission.
+ * @returns {JSX.Element} The expression popup.
+ */
 export const ExpressionScriptEditorOverlay = ({
   question,
   onApply,
   validateExpression,
+  readOnly = false,
 }) => {
   const expressionScript =
     question?.relevance === QUESTION_RELEVANCE_DEFAULT_VALUE
@@ -75,6 +86,7 @@ export const ExpressionScriptEditorOverlay = ({
           className="text-start expression-script-codemirror"
           onChange={handleChange}
           validateExpression={validateExpression}
+          readOnly={readOnly}
           extensions={[
             foldService.of(() => null),
             autocompletion({ override: [] }),
@@ -93,7 +105,7 @@ export const ExpressionScriptEditorOverlay = ({
         <Button
           variant="primary"
           className="condition-designer-overlay-primary-button"
-          disabled={isValidRelevanceValue(cleanContent, question)}
+          disabled={readOnly || isValidRelevanceValue(cleanContent, question)}
           onClick={() => handleApplyClick()}
         >
           {t('Apply')}

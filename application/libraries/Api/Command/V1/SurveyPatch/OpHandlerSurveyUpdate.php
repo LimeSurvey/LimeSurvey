@@ -24,7 +24,7 @@ use LimeSurvey\ObjectPatch\{
     OpType\OpTypeUpdate
 };
 
-class OpHandlerSurveyUpdate implements OpHandlerInterface
+class OpHandlerSurveyUpdate implements OpHandlerInterface, OpHandlerPermissionInterface
 {
     use OpHandlerExceptionTrait;
     use OpHandlerSurveyTrait;
@@ -132,5 +132,24 @@ class OpHandlerSurveyUpdate implements OpHandlerInterface
             !is_array($validationData) ? [] : $validationData,
             $op
         );
+    }
+
+    /**
+     * Checks that the current user may apply the operation, without applying it.
+     *
+     * @param OpInterface $op The operation to check.
+     * @return void
+     * @throws \LimeSurvey\Models\Services\Exception\PermissionDeniedException If the user may not apply the operation.
+     */
+    public function checkPermission(OpInterface $op): void
+    {
+        $surveyId = $this->getSurveyIdFromContext($op);
+        $diContainer = \LimeSurvey\DI::getContainer();
+        // SurveyAggregateService::update() saves the language settings first,
+        // which needs the survey text elements update permission as well
+        $diContainer->get(\LimeSurvey\Models\Services\SurveyAggregateService\LanguageSettings::class)
+            ->checkUpdatePermission($surveyId);
+        $diContainer->get(SurveyAggregateService::class)
+            ->checkSurveySettingsUpdatePermission($surveyId);
     }
 }

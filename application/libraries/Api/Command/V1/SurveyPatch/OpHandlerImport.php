@@ -19,7 +19,7 @@ use LimeSurvey\Models\Services\Exception\{
 use LimeSurvey\Models\Services\SurveyActivate;
 use Permission;
 
-class OpHandlerImport implements OpHandlerInterface
+class OpHandlerImport implements OpHandlerInterface, OpHandlerPermissionInterface
 {
     use OpHandlerExceptionTrait;
     use OpHandlerSurveyTrait;
@@ -85,5 +85,19 @@ class OpHandlerImport implements OpHandlerInterface
             throw new PermissionDeniedException('Permission denied for this survey');
         }
         return [];
+    }
+
+    /**
+     * Checks that the current user may apply the operation, without applying it.
+     *
+     * @param OpInterface $op The operation to check.
+     * @return void
+     * @throws \LimeSurvey\Models\Services\Exception\PermissionDeniedException If the user may not apply the operation.
+     */
+    public function checkPermission(OpInterface $op): void
+    {
+        if (!\Permission::model()->hasSurveyPermission((int)$op->getEntityId(), 'surveycontent', 'update')) {
+            throw new \LimeSurvey\Models\Services\Exception\PermissionDeniedException('Permission denied for this survey');
+        }
     }
 }

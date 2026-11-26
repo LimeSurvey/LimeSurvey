@@ -11,6 +11,7 @@ use LimeSurvey\Api\Command\{
 };
 use LimeSurvey\Api\Command\Mixin\Auth\AuthPermissionTrait;
 use LimeSurvey\ObjectPatch\ObjectPatchException;
+use LimeSurvey\Models\Services\Exception\PermissionDeniedException;
 use DI\FactoryInterface;
 
 class SurveyPatch implements CommandInterface
@@ -35,12 +36,13 @@ class SurveyPatch implements CommandInterface
     }
 
     /**
-     * Run survey patch command
+     * Applies the patch and responds with the results of its operations.
      *
-     * Apply patch and respond with update patch to be applied to the source (if any).
+     * If the user may not apply one of the operations, nothing is applied and
+     * the response is 403 Forbidden.
      *
-     * @param Request $request
-     * @return Response
+     * @param Request $request The request with the survey id and the patch.
+     * @return Response The results of the operations, or the error.
      */
     public function run(Request $request)
     {
@@ -54,6 +56,10 @@ class SurveyPatch implements CommandInterface
             $returnedData = $patcher->applyPatch($patch, ['id' => $id]);
         } catch (ObjectPatchException $e) {
             return $this->responseFactory->makeErrorBadRequest(
+                $e->getMessage()
+            );
+        } catch (PermissionDeniedException $e) {
+            return $this->responseFactory->makeErrorForbidden(
                 $e->getMessage()
             );
         }

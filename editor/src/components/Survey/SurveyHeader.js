@@ -325,14 +325,17 @@ export const SurveyHeader = ({
                     </p>
                   )}
 
-                  <div className="start-survey-section mt-4 ms-1 d-flex align-items-center gap-3">
-                    <Button className="start-button">
-                      {st('Start survey')}
-                    </Button>
-                    <span className="or-press-enter-text">
-                      {format(st('or press %s'), '↩')}
-                    </span>
-                  </div>
+                  {/* Preview only, hidden for users without update permission */}
+                  {hasSurveyUpdatePermission && (
+                    <div className="start-survey-section mt-4 ms-1 d-flex align-items-center gap-3">
+                      <Button className="start-button">
+                        {st('Start survey')}
+                      </Button>
+                      <span className="or-press-enter-text">
+                        {format(st('or press %s'), '↩')}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </ImageWrapper>
             </div>

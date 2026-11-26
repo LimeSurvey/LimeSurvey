@@ -48,41 +48,44 @@ class Patcher
     }
 
     /**
-     * Apply operation
+     * Validates the operation with its handler and applies it when it is valid.
      *
-     * @param OpInterface $op
-     * @return array
-     * @throws ObjectPatchException
+     * @param OpInterface $op The operation to apply.
+     * @return array The handler's result, or the validation errors when the operation is invalid.
+     * @throws ObjectPatchException If no handler can handle the operation.
      */
     public function handleOp(OpInterface $op): array
     {
-        $handled = false;
-        $returnedData = [];
-        foreach ($this->opHandlers as $opHandler) {
-            if (!$opHandler->canHandle($op)) {
-                continue;
-            }
-            $validateOperation = $opHandler->validateOperation($op);
-            if (empty($validateOperation)) {
-                $return = $opHandler->handle($op);
-                $returnedData = is_array($return) ? $return : [];
-            } else {
-                $returnedData = $validateOperation;
-            }
-            $handled = true;
-            break;
+        $opHandler = $this->findOpHandler($op);
+        $validateOperation = $opHandler->validateOperation($op);
+        if (!empty($validateOperation)) {
+            return $validateOperation;
         }
+        $return = $opHandler->handle($op);
+        return is_array($return) ? $return : [];
+    }
 
-        if (!$handled) {
-            throw new ObjectPatchException(
-                sprintf(
-                    'No operation handler found for "%s":"%s":"%s"',
-                    $op->getEntityType(),
-                    $op->getType()->getId(),
-                    print_r($op->getEntityId(), true)
-                )
-            );
+    /**
+     * Returns the first operation handler that can handle the operation.
+     *
+     * @param OpInterface $op The operation to find a handler for.
+     * @return OpHandlerInterface The handler of the operation.
+     * @throws ObjectPatchException If no handler can handle the operation.
+     */
+    protected function findOpHandler(OpInterface $op): OpHandlerInterface
+    {
+        foreach ($this->opHandlers as $opHandler) {
+            if ($opHandler->canHandle($op)) {
+                return $opHandler;
+            }
         }
-        return $returnedData;
+        throw new ObjectPatchException(
+            sprintf(
+                'No operation handler found for "%s":"%s":"%s"',
+                $op->getEntityType(),
+                $op->getType()->getId(),
+                print_r($op->getEntityId(), true)
+            )
+        );
     }
 }

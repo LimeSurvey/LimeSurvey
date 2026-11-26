@@ -201,7 +201,7 @@ export const Question = ({
         ) : (
           <QuestionSkeleton height={virtualHeight} />
         )}
-        {!isTestMode && isFocused && (
+        {!isTestMode && isFocused && hasSurveyUpdatePermission && (
           <div className="position-absolute question-scroll">
             <div>
               <Button
@@ -211,6 +211,7 @@ export const Question = ({
                 disabled={questionIndex === 0}
                 className="question-scroll-button"
                 data-testid="question-arrow-up-button"
+                aria-label={t('Move up')}
               >
                 <ArrowUpIcon className="text-white fill-current" />
               </Button>
@@ -223,6 +224,7 @@ export const Question = ({
                 disabled={questionIndex === lastQuestionIndex}
                 className="question-scroll-button"
                 data-testid="question-arrow-down-button"
+                aria-label={t('Move down')}
               >
                 <ArrowDownIcon className="text-white fill-current" />
               </Button>

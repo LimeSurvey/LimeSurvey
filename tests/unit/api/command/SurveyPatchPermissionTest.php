@@ -1,0 +1,463 @@
+<?php
+
+namespace ls\tests\unit\api\command;
+
+use LimeSurvey\Api\Command\Request\Request;
+use LimeSurvey\Api\Command\Response\Status\StatusErrorForbidden;
+use LimeSurvey\Api\Command\Response\Status\StatusSuccess;
+use LimeSurvey\Api\Command\V1\SurveyPatch;
+use LimeSurvey\Api\Command\V1\SurveyPatch\OpHandlerPermissionInterface;
+use LimeSurvey\Api\Command\V1\SurveyPatch\OpHandlerQuestionCondition;
+use LimeSurvey\Api\Command\V1\SurveyPatch\OpHandlerQuestionGroup;
+use LimeSurvey\Api\Command\V1\SurveyPatch\OpHandlerQuestionUpdate;
+use LimeSurvey\Api\Command\V1\SurveyPatch\OpHandlerSurveyStatus;
+use LimeSurvey\Api\Command\V1\SurveyPatch\PatcherSurvey;
+use LimeSurvey\DI;
+use LimeSurvey\Models\Services\Exception\NotFoundException;
+use LimeSurvey\Models\Services\Exception\PermissionDeniedException;
+use LimeSurvey\ObjectPatch\Op\OpStandard;
+use ls\tests\TestBaseClass;
+use ls\tests\unit\api\command\mixin\AssertResponse;
+
+/**
+ * Tests that a survey patch with an operation the user may not apply answers
+ * 403 Forbidden before anything is written to the database.
+ */
+class SurveyPatchPermissionTest extends TestBaseClass
+{
+    use AssertResponse;
+
+    /** @var int A user with read permissions on the survey only. */
+    private static int $readOnlyUserId;
+
+    /** @var int A user who may update the survey settings and texts, but not the survey content. */
+    private static int $settingsUserId;
+
+    /** @var int A question of the test survey. */
+    private static int $questionId;
+
+    /**
+     * Imports the test survey and creates the users.
+     *
+     * @return void
+     */
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        self::importSurvey(self::$surveysFolder . '/limesurvey_survey_376789_quotas.lss');
+        self::$questionId = (int) \Question::model()->find(
+            'sid = :sid AND parent_qid = 0',
+            [':sid' => self::$surveyId]
+        )->qid;
+
+        $login = ['auth_db' => ['read' => 'on']];
+        self::$readOnlyUserId = (int) self::createUserWithPermissions(
+            ['users_name' => 'patchreadonly', 'full_name' => 'Patch read only', 'email' => 'patchreadonly@example.org'],
+            $login
+        )->uid;
+        self::$settingsUserId = (int) self::createUserWithPermissions(
+            ['users_name' => 'patchsettings', 'full_name' => 'Patch settings', 'email' => 'patchsettings@example.org'],
+            $login
+        )->uid;
+
+        // Saving survey settings also saves the survey texts, so it needs both
+        foreach (['survey', 'surveycontent', 'surveysettings', 'surveylocale'] as $permission) {
+            self::addSurveyPermission(self::$readOnlyUserId, $permission, false);
+            self::addSurveyPermission(
+                self::$settingsUserId,
+                $permission,
+                in_array($permission, ['surveysettings', 'surveylocale'], true)
+            );
+        }
+    }
+
+    /**
+     * Deletes the test users.
+     *
+     * @return void
+     */
+    public static function tearDownAfterClass(): void
+    {
+        \Yii::app()->session['loginID'] = 1;
+        foreach ([self::$readOnlyUserId, self::$settingsUserId] as $userId) {
+            \Permission::model()->deleteAllByAttributes(['uid' => $userId]);
+            \User::model()->deleteByPk($userId);
+        }
+        parent::tearDownAfterClass();
+    }
+
+    /**
+     * Logs the superadmin back in after each test.
+     *
+     * @return void
+     */
+    protected function tearDown(): void
+    {
+        \Yii::app()->session['loginID'] = 1;
+        parent::tearDown();
+    }
+
+    /**
+     * A read-only user gets 403, and neither the survey nor the question changes,
+     * not even the survey's last modified date.
+     *
+     * @return void
+     */
+    public function testReadOnlyUserGetsForbiddenAndNothingIsWritten(): void
+    {
+        $before = $this->getStoredState();
+        \Yii::app()->session['loginID'] = self::$readOnlyUserId;
+
+        $response = $this->runPatch([
+            $this->surveySettingsOp(),
+            $this->questionCodeOp(),
+        ]);
+
+        $this->assertResponseStatus($response, new StatusErrorForbidden());
+        $this->assertSame($before, $this->getStoredState());
+    }
+
+    /**
+     * A patch with one allowed and one forbidden operation applies neither of them.
+     *
+     * @return void
+     */
+    public function testPatchWithAForbiddenOperationAppliesNothing(): void
+    {
+        $before = $this->getStoredState();
+        \Yii::app()->session['loginID'] = self::$settingsUserId;
+
+        $response = $this->runPatch([
+            $this->surveySettingsOp(),
+            $this->questionCodeOp(),
+        ]);
+
+        $this->assertResponseStatus($response, new StatusErrorForbidden());
+        $this->assertSame($before, $this->getStoredState());
+    }
+
+    /**
+     * A patch with only allowed operations is applied as before.
+     *
+     * @return void
+     */
+    public function testAllowedPatchIsApplied(): void
+    {
+        \Yii::app()->session['loginID'] = self::$settingsUserId;
+
+        $response = $this->runPatch([$this->surveySettingsOp()]);
+
+        $this->assertResponseStatus($response, new StatusSuccess());
+        \Survey::model()->resetCache();
+        $this->assertSame(
+            'Y',
+            \Survey::model()->findByPk(self::$surveyId)->ipanonymize
+        );
+    }
+
+    /**
+     * Every survey patch handler can check the permission before anything is applied.
+     *
+     * @return void
+     */
+    public function testEveryHandlerChecksThePermissionUpFront(): void
+    {
+        foreach (PatcherSurvey::OP_HANDLER_CLASSES as $class) {
+            $this->assertTrue(
+                is_subclass_of($class, OpHandlerPermissionInterface::class),
+                $class . ' does not implement OpHandlerPermissionInterface'
+            );
+        }
+    }
+
+    /**
+     * Saving a condition expression needs the survey content update permission.
+     *
+     * @return void
+     */
+    public function testConditionScriptNeedsContentUpdatePermission(): void
+    {
+        \Yii::app()->session['loginID'] = self::$settingsUserId;
+        $handler = DI::getContainer()->get(OpHandlerQuestionCondition::class);
+
+        $this->expectException(PermissionDeniedException::class);
+        $handler->checkPermission(OpStandard::factory(
+            'questionCondition',
+            'update',
+            self::$questionId,
+            ['qid' => self::$questionId, 'action' => 'conditionScript', 'script' => '1'],
+            ['id' => self::$surveyId]
+        ));
+    }
+
+    /**
+     * An operation no handler accepts fails on its own: The other operations are still applied.
+     *
+     * @return void
+     */
+    public function testOperationWithoutHandlerFailsOnlyItself(): void
+    {
+        $this->setIpAnonymize('N');
+        \Yii::app()->session['loginID'] = self::$settingsUserId;
+
+        // A survey status change without a status: No handler accepts it
+        $response = $this->runPatch([
+            $this->surveySettingsOp(),
+            ['entity' => 'surveyStatus', 'op' => 'update', 'id' => self::$surveyId, 'props' => ['deactivate' => false]],
+        ]);
+
+        $this->assertResponseStatus($response, new StatusSuccess());
+        $this->assertSame('surveyStatus', $this->getLastError($response)['entity']);
+        $this->assertSame('Y', $this->getStoredState()['ipanonymize']);
+    }
+
+    /**
+     * An operation for a survey that doesn't exist fails on its own instead of
+     * breaking the whole patch.
+     *
+     * @return void
+     */
+    public function testOperationForMissingSurveyFailsOnlyItself(): void
+    {
+        $this->setIpAnonymize('N');
+
+        $response = $this->runPatch([
+            $this->surveySettingsOp(),
+            ['entity' => 'accessMode', 'op' => 'update', 'id' => 999999, 'props' => ['accessMode' => 'O']],
+        ]);
+
+        $this->assertResponseStatus($response, new StatusSuccess());
+        $this->assertSame('Survey not found', $this->getLastError($response)['error']);
+        $this->assertSame('Y', $this->getStoredState()['ipanonymize']);
+    }
+
+    /**
+     * A condition operation for a deleted question fails on its own instead of
+     * being treated as a missing permission.
+     *
+     * @return void
+     */
+    public function testConditionForMissingQuestionFailsOnlyItself(): void
+    {
+        $this->setIpAnonymize('N');
+
+        $response = $this->runPatch([
+            $this->surveySettingsOp(),
+            [
+                'entity' => 'questionCondition',
+                'op' => 'update',
+                'id' => 999999,
+                'props' => ['qid' => 999999, 'action' => 'conditionScript', 'script' => '1'],
+            ],
+        ]);
+
+        $this->assertResponseStatus($response, new StatusSuccess());
+        $this->assertSame('Question not found', $this->getLastError($response)['error']);
+        $this->assertSame('Y', $this->getStoredState()['ipanonymize']);
+    }
+
+    /**
+     * The survey status handler doesn't keep the action of an earlier operation.
+     *
+     * @return void
+     */
+    public function testSurveyStatusDoesNotKeepAnEarlierAction(): void
+    {
+        $handler = DI::getContainer()->get(OpHandlerSurveyStatus::class);
+        $statusOp = fn(array $props) => OpStandard::factory(
+            'surveyStatus',
+            'update',
+            self::$surveyId,
+            $props,
+            ['id' => self::$surveyId]
+        );
+
+        $this->assertTrue($handler->canHandle($statusOp(['expire' => true])));
+        $this->assertFalse($handler->canHandle($statusOp(['activate' => false])));
+    }
+
+    /**
+     * On an active survey, adding a question group is refused by the survey's
+     * state when it's applied, not by the up-front permission check.
+     *
+     * @return void
+     */
+    public function testGroupCreateOnActiveSurveyIsNotAPermissionError(): void
+    {
+        $this->setSurveyActive('Y');
+        try {
+            $handler = DI::getContainer()->get(OpHandlerQuestionGroup::class);
+            $handler->checkPermission(OpStandard::factory(
+                'questionGroup',
+                'create',
+                0,
+                [],
+                ['id' => self::$surveyId]
+            ));
+        } finally {
+            $this->setSurveyActive('N');
+        }
+        $this->addToAssertionCount(1);
+    }
+
+    /**
+     * A change of a survey that no longer exists is reported as not found, not
+     * as a missing permission.
+     *
+     * @return void
+     */
+    public function testChangeOfMissingSurveyIsNotFound(): void
+    {
+        $handler = DI::getContainer()->get(OpHandlerQuestionUpdate::class);
+
+        $this->expectException(NotFoundException::class);
+        $handler->checkPermission(OpStandard::factory(
+            'question',
+            'update',
+            self::$questionId,
+            ['title' => 'Changed'],
+            ['id' => 999999]
+        ));
+    }
+
+    /**
+     * Runs the survey patch command for the test survey.
+     *
+     * @param array $patch The operations.
+     * @return \LimeSurvey\Api\Command\Response\Response The command's response.
+     */
+    private function runPatch(array $patch)
+    {
+        $command = DI::getContainer()->get(SurveyPatch::class);
+
+        return $command->run(new Request([
+            '_id' => self::$surveyId,
+            'patch' => $patch,
+        ]));
+    }
+
+    /**
+     * An operation that changes a survey setting (IP address anonymization).
+     *
+     * @return array The operation.
+     */
+    private function surveySettingsOp(): array
+    {
+        return [
+            'entity' => 'survey',
+            'op' => 'update',
+            'id' => self::$surveyId,
+            'props' => ['ipAnonymize' => true],
+        ];
+    }
+
+    /**
+     * An operation that changes the survey content (a question code).
+     *
+     * @return array The operation.
+     */
+    private function questionCodeOp(): array
+    {
+        return [
+            'entity' => 'question',
+            'op' => 'update',
+            'id' => self::$questionId,
+            'props' => ['title' => 'Changed'],
+        ];
+    }
+
+    /**
+     * Reads the stored values the operations would change.
+     *
+     * @return array The survey's IP anonymization and last modified date, and the question code.
+     */
+    private function getStoredState(): array
+    {
+        $survey = \Yii::app()->db->createCommand()
+            ->select('ipanonymize, lastmodified')
+            ->from('{{surveys}}')
+            ->where('sid = :sid', [':sid' => self::$surveyId])
+            ->queryRow();
+        $title = \Yii::app()->db->createCommand()
+            ->select('title')
+            ->from('{{questions}}')
+            ->where('qid = :qid', [':qid' => self::$questionId])
+            ->queryScalar();
+
+        return [
+            'ipanonymize' => $survey['ipanonymize'],
+            'lastmodified' => $survey['lastmodified'],
+            'title' => $title,
+        ];
+    }
+
+    /**
+     * Returns the error of the patch's last failed operation. The response
+     * service is shared within the test process, so earlier tests' errors are
+     * listed before it.
+     *
+     * @param \LimeSurvey\Api\Command\Response\Response $response The command's response.
+     * @return array The error with its message, entity and operation.
+     */
+    private function getLastError($response): array
+    {
+        $errors = $response->getData()['exceptionErrors'] ?? [];
+        $this->assertNotEmpty($errors);
+
+        return json_decode(json_encode(end($errors)), true);
+    }
+
+    /**
+     * Marks the survey as active or inactive directly, without creating response tables.
+     *
+     * @param string $value Y or N.
+     * @return void
+     */
+    private function setSurveyActive(string $value): void
+    {
+        \Yii::app()->db->createCommand()->update(
+            '{{surveys}}',
+            ['active' => $value],
+            'sid = :sid',
+            [':sid' => self::$surveyId]
+        );
+        \Survey::model()->resetCache();
+    }
+
+    /**
+     * Stores the survey's IP address anonymization setting directly.
+     *
+     * @param string $value Y or N.
+     * @return void
+     */
+    private function setIpAnonymize(string $value): void
+    {
+        \Yii::app()->db->createCommand()->update(
+            '{{surveys}}',
+            ['ipanonymize' => $value],
+            'sid = :sid',
+            [':sid' => self::$surveyId]
+        );
+        \Survey::model()->resetCache();
+    }
+
+    /**
+     * Gives a user read, and optionally update, permission on the test survey.
+     *
+     * @param int $userId The user.
+     * @param string $permission The survey permission, e.g. surveycontent.
+     * @param bool $update Whether the user may also update.
+     * @return void
+     */
+    private static function addSurveyPermission(int $userId, string $permission, bool $update): void
+    {
+        $row = new \Permission();
+        $row->entity = 'survey';
+        $row->entity_id = self::$surveyId;
+        $row->uid = $userId;
+        $row->permission = $permission;
+        $row->read_p = 1;
+        $row->update_p = $update ? 1 : 0;
+        $row->save();
+    }
+}

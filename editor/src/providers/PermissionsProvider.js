@@ -16,6 +16,10 @@ export const PermissionsProvider = ({ children }) => {
     STATES.HAS_SURVEY_UPDATE_PERMISSION,
     false
   )
+  const [, setHasSurveyActivationPermission] = useAppState(
+    STATES.HAS_SURVEY_ACTIVATION_PERMISSION,
+    false
+  )
   const [hasResponsesReadPermission, setHasResponsesReadPermission] =
     useAppState(STATES.HAS_RESPONSES_READ_PERMISSION, false)
   const [hasResponsesUpdatePermission, setHasResponsesUpdatePermission] =
@@ -56,6 +60,7 @@ export const PermissionsProvider = ({ children }) => {
       // Clear derived flags when permissions are reset
       setHasSurveyReadPermission(false)
       setHasSurveyUpdatePermission(false)
+      setHasSurveyActivationPermission(false)
       setHasResponsesReadPermission(false)
       setHasResponsesUpdatePermission(false)
 
@@ -66,6 +71,7 @@ export const PermissionsProvider = ({ children }) => {
     const { effective } = permissions
     setHasSurveyReadPermission(!!effective?.surveyRead)
     setHasSurveyUpdatePermission(!!effective?.surveyUpdate)
+    setHasSurveyActivationPermission(!!effective?.surveyActivation)
     setHasResponsesReadPermission(!!effective?.responsesRead)
     setHasResponsesUpdatePermission(!!effective?.responsesUpdate)
 
@@ -74,6 +80,7 @@ export const PermissionsProvider = ({ children }) => {
     permissions,
     setHasSurveyReadPermission,
     setHasSurveyUpdatePermission,
+    setHasSurveyActivationPermission,
     setHasResponsesReadPermission,
     setHasResponsesUpdatePermission,
   ])

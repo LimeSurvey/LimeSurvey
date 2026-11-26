@@ -27,7 +27,7 @@ use LimeSurvey\ObjectPatch\{
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  */
 
-class OpHandlerQuestionCondition implements OpHandlerInterface
+class OpHandlerQuestionCondition implements OpHandlerInterface, OpHandlerPermissionInterface
 {
     use OpHandlerSurveyTrait;
     use OpHandlerValidationTrait;
@@ -971,9 +971,14 @@ class OpHandlerQuestionCondition implements OpHandlerInterface
      * @psalm-suppress RedundantConditionGivenDocblockType
      * @psalm-suppress DocblockTypeContradiction
      * @return array the validation responses
+     * @throws PermissionDeniedException If the user lacks a survey content permission the operation needs.
+     * @throws NotFoundException If the question of the operation doesn't exist.
+     * @throws \Exception If the operation is invalid.
      */
     public function validateOperation(OpInterface $op): array
     {
+        // Start over for every operation: Rights of earlier operations don't apply
+        $this->permissionMap = [];
         $props = $op->getProps();
         if ((!isset($props['qid'])) && (!isset($props['sid']))) {
             throw new \Exception("Question id is mandatory");
@@ -992,7 +997,7 @@ class OpHandlerQuestionCondition implements OpHandlerInterface
                     }
                     $sid = \Question::model()->findByPk($props['fromqid'])->sid ?? 0;
                     if (!\Permission::model()->hasSurveyPermission($sid, 'surveycontent', 'read')) {
-                        throw new \Exception("Missing read permission from {$sid}");
+                        throw new PermissionDeniedException("Missing read permission from {$sid}");
                     }
                     $this->permissionMap['create'] = false;
                     break;
@@ -1007,7 +1012,7 @@ class OpHandlerQuestionCondition implements OpHandlerInterface
                         throw new \Exception("Invalid operation");
                     }
                     if (!\Permission::model()->hasSurveyPermission($props['sid'], 'surveycontent', 'delete')) {
-                        throw new \Exception("Missing delete permission from {$props['sid']}");
+                        throw new PermissionDeniedException("Missing delete permission from {$props['sid']}");
                     }
                     $this->permissionMap['delete'] = false;
                     break;
@@ -1072,13 +1077,35 @@ class OpHandlerQuestionCondition implements OpHandlerInterface
         $qid = $op->getProps()['qid'] ?? '';
         if ($qid) {
             $question = \Question::model()->findByPk($qid);
+            if (!$question) {
+                throw new NotFoundException('Question not found');
+            }
             foreach ($this->permissionMap as $permission => $value) {
-                $sid = ($question->sid ?? 0);
-                if (!\Permission::model()->hasSurveyPermission($sid, 'surveycontent', $permission)) {
-                    throw new \Exception("Missing {$permission} permission from {$question->sid}");
+                if (!\Permission::model()->hasSurveyPermission($question->sid, 'surveycontent', $permission)) {
+                    throw new PermissionDeniedException("Missing {$permission} permission from {$question->sid}");
                 }
             }
         }
         return [];
+    }
+
+    /**
+     * Checks that the current user may apply the operation, without applying it.
+     * Runs validateOperation(), which checks the permissions the operation's
+     * actions need. Other validation errors are reported when the operation is applied.
+     *
+     * @param OpInterface $op The operation to check.
+     * @return void
+     * @throws PermissionDeniedException If the user may not apply the operation.
+     */
+    public function checkPermission(OpInterface $op): void
+    {
+        try {
+            $this->validateOperation($op);
+        } catch (PermissionDeniedException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            // Invalid operation: Reported by validateOperation() when it's applied
+        }
     }
 }

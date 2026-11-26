@@ -50,6 +50,9 @@ export const CheckboxRadio = ({
   }
 
   const handleReset = () => {
+    if (disabled) {
+      return
+    }
     let falsifiedOptions = {}
     Object.keys(optionsValues).forEach((key) => {
       falsifiedOptions[key] = false
@@ -86,9 +89,14 @@ export const CheckboxRadio = ({
             />
           ))}
           {hasReset && (
-            <span className={'reset'} onClick={() => handleReset()}>
+            <button
+              type="button"
+              className="reset"
+              disabled={disabled}
+              onClick={handleReset}
+            >
               {t('Reset')}
-            </span>
+            </button>
           )}
         </Form>
       </TooltipContainer>

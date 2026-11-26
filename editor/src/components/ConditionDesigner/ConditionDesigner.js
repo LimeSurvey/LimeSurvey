@@ -3,10 +3,12 @@ import classNames from 'classnames'
 import { PlusLg } from 'react-bootstrap-icons'
 
 import { Button, Input } from 'components'
-import { useBuffer, useFocused, useConditionDesigner } from 'hooks'
+import { useAppState, useBuffer, useFocused, useConditionDesigner } from 'hooks'
 import { SideBarHeader } from 'components/SideBar'
 import { ArrowLeftIcon } from 'components/icons'
-import { QUESTION_RELEVANCE_DEFAULT_VALUE } from 'helpers'
+import { QUESTION_RELEVANCE_DEFAULT_VALUE, STATES } from 'helpers'
+import { getTooltipMessages } from 'helpers/options'
+import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 
 import { previousQuestionsHandler } from './handlers/previousQuestions/previousQuestionsHandler'
 import { ConditionItem } from './ConditionItem'
@@ -41,6 +43,9 @@ export const ConditionDesigner = ({
 }) => {
   const { focused } = useFocused()
   const { addToBuffer } = useBuffer()
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
 
   const [scid, setScid] = useState(scenarioToPatch ? scenarioToPatch.scid : 1)
 
@@ -59,7 +64,9 @@ export const ConditionDesigner = ({
   const [conditions, setConditions] = useState(initialConditions)
   const [isApplyButtonDisabled, setIsApplyButtonDisabled] = useState(true)
 
+  // Users without update permission only view the scenario
   const shouldConfirmOverwrite =
+    hasSurveyUpdatePermission &&
     !!question?.relevance &&
     !question.scenarios?.length &&
     question.relevance !== QUESTION_RELEVANCE_DEFAULT_VALUE
@@ -168,7 +175,11 @@ export const ConditionDesigner = ({
           </div>
         </SideBarHeader>
       </div>
-      <div className="scenario-container">
+      <fieldset
+        className="scenario-container"
+        disabled={!hasSurveyUpdatePermission}
+        aria-label={t('Scenario')}
+      >
         <div className="scenario-header">
           <span className="text-muted fw-bold">
             {scid === 1 ? t('Default scenario') : t('Scenario')}
@@ -210,17 +221,26 @@ export const ConditionDesigner = ({
             <PlusLg /> {t('Add condition')}
           </Button>
         </div>
-      </div>
+      </fieldset>
       {conditions.length > 0 && (
         <div className="p-2 m-2 d-flex justify-content-center">
-          <Button
-            onClick={handleApplyClick}
-            className={`mt-3 condition-apply-button`}
-            variant={isApplyButtonDisabled ? 'secondary' : 'primary'}
-            disabled={isApplyButtonDisabled}
+          <TooltipContainer
+            tip={getTooltipMessages().NO_PERMISSION}
+            showTip={!hasSurveyUpdatePermission}
           >
-            {t('Apply')}
-          </Button>
+            <Button
+              onClick={handleApplyClick}
+              className={`mt-3 condition-apply-button`}
+              variant={
+                isApplyButtonDisabled || !hasSurveyUpdatePermission
+                  ? 'secondary'
+                  : 'primary'
+              }
+              disabled={isApplyButtonDisabled || !hasSurveyUpdatePermission}
+            >
+              {t('Apply')}
+            </Button>
+          </TooltipContainer>
         </div>
       )}
     </>

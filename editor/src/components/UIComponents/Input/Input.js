@@ -1,9 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Form } from 'react-bootstrap'
 
-import { useAppState } from 'hooks'
-import { STATES } from 'helpers'
-import { getTooltipMessages } from 'helpers/options'
+import { useFieldLock } from 'hooks/useFieldLock'
 
 import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
 
@@ -44,19 +42,18 @@ export const Input = ({
   focus,
 }) => {
   const inputRef = inputRefProp ? inputRefProp : useRef(null)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
-
-  const permissionDisabled =
-    (!hasSurveyUpdatePermission && noPermissionDisabled) || noAccessDisabled
-  const inputDisabled = activeDisabled || disabled || permissionDisabled
-
-  const toolTip = activeDisabled
-    ? getTooltipMessages().ACTIVE_DISABLED
-    : permissionDisabled
-      ? getTooltipMessages().NO_PERMISSION
-      : ''
+  const {
+    isDisabled: inputLocked,
+    isReadOnly,
+    toolTip,
+  } = useFieldLock({
+    activeDisabled,
+    disabled,
+    noPermissionDisabled,
+    noAccessDisabled,
+  })
+  // Locked only for a missing permission: Read-only keeps the text copyable
+  const inputDisabled = inputLocked && !isReadOnly
 
   useEffect(() => {
     if (!inputRef?.current) {
@@ -115,10 +112,11 @@ export const Input = ({
             </Form.Label>
           </TooltipContainer>
         )}
-        <TooltipContainer tip={toolTip} showTip={inputDisabled}>
+        <TooltipContainer tip={toolTip} showTip={inputLocked}>
           <Form.Control
             pattern="[A-Z0-9]+"
             disabled={inputDisabled}
+            readOnly={isReadOnly}
             id={id}
             ref={inputRef}
             data-testid={dataTestId}
@@ -165,3 +163,6 @@ export const Input = ({
     </>
   )
 }
+
+// Shows the lock tooltip itself, so Setting doesn't add a second one
+Input.handlesLockTooltip = true

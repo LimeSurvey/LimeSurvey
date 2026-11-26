@@ -17,10 +17,14 @@ use LimeSurvey\ObjectPatch\{
     OpType\OpTypeDelete
 };
 
-class OpHandlerQuestionDelete implements OpHandlerInterface
+class OpHandlerQuestionDelete implements OpHandlerInterface, OpHandlerPermissionInterface
 {
     use OpHandlerSurveyTrait;
     use OpHandlerValidationTrait;
+    use Traits\OpHandlerPermissionTrait;
+
+    /** The survey permission this operation needs, checked before any operation is applied. */
+    protected const REQUIRED_PERMISSION = ['surveycontent', 'delete'];
 
     protected QuestionAggregateService $questionAggregateService;
 

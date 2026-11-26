@@ -22,11 +22,15 @@ use LimeSurvey\Models\Services\{
     QuestionAggregateService\AnswersService
 };
 
-class OpHandlerAnswer implements OpHandlerInterface
+class OpHandlerAnswer implements OpHandlerInterface, OpHandlerPermissionInterface
 {
     use OpHandlerSurveyTrait;
     use OpHandlerQuestionTrait;
     use OpHandlerValidationTrait;
+    use Traits\OpHandlerPermissionTrait;
+
+    /** The survey permission this operation needs, checked before any operation is applied. */
+    protected const REQUIRED_PERMISSION = ['surveycontent', 'update'];
 
     protected string $entity;
     protected TransformerInputAnswer $transformer;

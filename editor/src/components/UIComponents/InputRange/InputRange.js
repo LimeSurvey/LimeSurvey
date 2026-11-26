@@ -6,6 +6,24 @@ import { Input } from '../Input/Input'
 import classNames from 'classnames'
 import { getThumbStyle, THUMB_TYPES } from 'helpers'
 
+/**
+ * Renders a slider with an optional number input next to it.
+ * @param {Object} props Component properties.
+ * @param {string} props.labelText The label above the slider.
+ * @param {number} props.min The lowest value.
+ * @param {number} props.max The highest value.
+ * @param {number} props.step The step between values.
+ * @param {number} props.value The current value.
+ * @param {Function} props.onChange Called with the new values after a change.
+ * @param {boolean} props.showInput Whether the number input is shown.
+ * @param {string} props.direction The slider's direction.
+ * @param {boolean} props.showMinMax Whether the lowest and highest values are shown.
+ * @param {boolean} props.reverseMinMax Whether the lowest and highest values are swapped.
+ * @param {string} props.thumbType The shape of the slider handle.
+ * @param {string} props.customUnicode The unicode character shown on a custom handle.
+ * @param {boolean} props.disabled Whether the slider and the input can't be changed.
+ * @returns {JSX.Element} The slider.
+ */
 export const InputRange = ({
   labelText,
   min = 0,
@@ -19,6 +37,7 @@ export const InputRange = ({
   reverseMinMax = false,
   thumbType = THUMB_TYPES.CIRCLE,
   customUnicode = '',
+  disabled = false,
 }) => {
   const [values, setValues] = useState([value >= min ? value : min])
   const [callOnChange, setCallOnChange] = useState(false)
@@ -93,6 +112,7 @@ export const InputRange = ({
             max={max}
             direction={direction}
             onChange={handleOnChange}
+            disabled={disabled}
             data-testid="input-range-slider"
             renderTrack={({ props, children }) => (
               <div
@@ -128,6 +148,7 @@ export const InputRange = ({
                 {...props}
                 key={props.key}
                 type={props.type}
+                aria-disabled={disabled || undefined}
                 style={getThumbStyle(props.style, isDragged, thumbType)}
               >
                 {renderThumbContent()}
@@ -176,6 +197,7 @@ export const InputRange = ({
               min={min}
               max={max}
               inputRef={inputRef}
+              disabled={disabled}
             />
           </div>
         )}

@@ -17,7 +17,7 @@ use LimeSurvey\Api\Command\V1\SurveyPatch\Traits\{
 };
 use Survey;
 
-class OpHandlerSurveyStatus implements OpHandlerInterface
+class OpHandlerSurveyStatus implements OpHandlerInterface, OpHandlerPermissionInterface
 {
     use OpHandlerExceptionTrait;
     use OpHandlerSurveyTrait;
@@ -33,11 +33,16 @@ class OpHandlerSurveyStatus implements OpHandlerInterface
     }
 
     /**
-     * @param OpInterface $op
-     * @return bool
+     * Checks whether the operation is a survey status change, and remembers its
+     * action: activate, deactivate or expire.
+     *
+     * @param OpInterface $op The operation to check.
+     * @return bool Whether the operation is a survey status update with an action.
      */
     public function canHandle(OpInterface $op): bool
     {
+        // The handler is reused for every operation of a patch: Start over
+        $this->action = '';
         $isUpdateOperation = $op->getType()->getId() === OpTypeUpdate::ID;
         $isSurveyStatus = $op->getEntityType() === 'surveyStatus';
         $props = $op->getProps();
@@ -144,5 +149,28 @@ class OpHandlerSurveyStatus implements OpHandlerInterface
             !is_array($validationData) ? [] : $validationData,
             $op
         );
+    }
+
+    /**
+     * Checks that the current user may apply the operation, without applying it.
+     *
+     * @param OpInterface $op The operation to check.
+     * @return void
+     * @throws \LimeSurvey\Models\Services\Exception\PermissionDeniedException If the user may not apply the operation.
+     */
+    public function checkPermission(OpInterface $op): void
+    {
+        // The same action canHandle() picks: The last one set in the props
+        $action = '';
+        foreach (['activate', 'deactivate', 'expire'] as $actionCandidate) {
+            if ($op->getProps()[$actionCandidate] ?? false) {
+                $action = $actionCandidate;
+            }
+        }
+        // Expiring is a survey setting, activating and deactivating need the activation permission
+        $permission = $action === 'expire' ? 'surveysettings' : 'surveyactivation';
+        if (!\Permission::model()->hasSurveyPermission((int)$op->getEntityId(), $permission, 'update')) {
+            throw new \LimeSurvey\Models\Services\Exception\PermissionDeniedException('Access denied');
+        }
     }
 }

@@ -1,0 +1,156 @@
+<?php
+
+namespace ls\tests\unit\api\command;
+
+use LimeSurvey\Api\Command\Request\Request;
+use LimeSurvey\Api\Command\Response\ResponseFactory;
+use LimeSurvey\Api\Command\V1\Transformer\Output\TransformerOutputUserPermissions;
+use LimeSurvey\Api\Command\V1\UserPermission;
+use ls\tests\TestBaseClass;
+use Mockery;
+use Permission;
+
+/**
+ * Tests for the effective survey permissions returned by the user-permission REST command.
+ */
+class UserPermissionTest extends TestBaseClass
+{
+    /**
+     * The survey update flag is true with only the survey content update permission.
+     *
+     * @return void
+     */
+    public function testSurveyContentUpdateGivesSurveyUpdate(): void
+    {
+        $effective = $this->getEffectivePermissions(['surveycontent' => ['update']]);
+
+        $this->assertTrue($effective['surveyUpdate']);
+    }
+
+    /**
+     * The survey update flag is true with only the survey settings update permission.
+     *
+     * @return void
+     */
+    public function testSurveySettingsUpdateGivesSurveyUpdate(): void
+    {
+        $effective = $this->getEffectivePermissions(['surveysettings' => ['update']]);
+
+        $this->assertTrue($effective['surveyUpdate']);
+    }
+
+    /**
+     * The survey update flag is false with read permissions only.
+     *
+     * @return void
+     */
+    public function testReadOnlyGivesNoSurveyUpdate(): void
+    {
+        $effective = $this->getEffectivePermissions([
+            'survey' => ['read'],
+            'surveycontent' => ['read'],
+            'surveysettings' => ['read'],
+        ]);
+
+        $this->assertTrue($effective['surveyRead']);
+        $this->assertFalse($effective['surveyUpdate']);
+    }
+
+    /**
+     * Exporting the survey structure needs the survey content export permission.
+     *
+     * @return void
+     */
+    public function testSurveyContentExportGivesSurveyExport(): void
+    {
+        $this->assertTrue(
+            $this->getEffectivePermissions(['surveycontent' => ['read', 'export']])['surveyExport']
+        );
+        $this->assertFalse(
+            $this->getEffectivePermissions(['surveycontent' => ['read']])['surveyExport']
+        );
+    }
+
+    /**
+     * The survey archive needs the response export permission, and the
+     * participant export permission when the survey has a participant table.
+     *
+     * @return void
+     */
+    public function testArchiveExportNeedsResponsesAndParticipantsExport(): void
+    {
+        $responses = ['surveycontent' => ['export'], 'responses' => ['export']];
+        $all = $responses + ['tokens' => ['export']];
+
+        $this->assertTrue($this->getEffectivePermissions($responses)['surveyArchiveExport']);
+        $this->assertFalse($this->getEffectivePermissions($responses, [], true)['surveyArchiveExport']);
+        $this->assertTrue($this->getEffectivePermissions($all, [], true)['surveyArchiveExport']);
+        $this->assertFalse(
+            $this->getEffectivePermissions(['surveycontent' => ['export']])['surveyArchiveExport']
+        );
+    }
+
+    /**
+     * Importing a survey creates a new one, so it needs the global survey create permission.
+     *
+     * @return void
+     */
+    public function testGlobalSurveyCreateGivesSurveyCreate(): void
+    {
+        $this->assertTrue(
+            $this->getEffectivePermissions([], ['surveys' => ['create']])['surveyCreate']
+        );
+        $this->assertFalse($this->getEffectivePermissions([])['surveyCreate']);
+    }
+
+    /**
+     * Activating and deactivating needs the survey activation update permission,
+     * independent of the content and settings update permissions.
+     *
+     * @return void
+     */
+    public function testSurveyActivationUpdateGivesSurveyActivation(): void
+    {
+        $activationOnly = $this->getEffectivePermissions(['surveyactivation' => ['update']]);
+        $this->assertTrue($activationOnly['surveyActivation']);
+        $this->assertFalse($activationOnly['surveyUpdate']);
+
+        $this->assertFalse(
+            $this->getEffectivePermissions(['surveycontent' => ['update']])['surveyActivation']
+        );
+    }
+
+    /**
+     * Runs the command for survey 123 with the given permissions and returns its effective flags.
+     *
+     * @param array<string, string[]> $granted The granted survey rights per permission, e.g. ['surveycontent' => ['update']].
+     * @param array<string, string[]> $global The granted global rights per permission, e.g. ['surveys' => ['create']].
+     * @param bool $hasTokensTable Whether the survey has a participant table.
+     * @return array<string, bool> The effective permissions of the response.
+     */
+    private function getEffectivePermissions(array $granted, array $global = [], bool $hasTokensTable = false): array
+    {
+        $permission = Mockery::mock(Permission::class)->makePartial();
+        $permission->shouldReceive('getPermissions')->andReturn([]);
+        $permission->shouldReceive('hasSurveyPermission')
+            ->andReturnUsing(function ($surveyId, $name, $crud) use ($granted) {
+                return $surveyId === 123 && in_array($crud, $granted[$name] ?? [], true);
+            });
+        $permission->shouldReceive('hasGlobalPermission')
+            ->andReturnUsing(function ($name, $crud) use ($global) {
+                return in_array($crud, $global[$name] ?? [], true);
+            });
+
+        $transformer = Mockery::mock(TransformerOutputUserPermissions::class);
+        $transformer->shouldReceive('transform')->andReturn([]);
+
+        $command = Mockery::mock(
+            UserPermission::class,
+            [$permission, $transformer, new ResponseFactory()]
+        )->makePartial()->shouldAllowMockingProtectedMethods();
+        $command->shouldReceive('surveyHasTokensTable')->andReturn($hasTokensTable);
+        $response = $command->run(new Request(['surveyId' => 123]));
+
+        return $response->getData()['permissions']['effective'];
+    }
+}

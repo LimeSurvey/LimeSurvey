@@ -21,8 +21,9 @@ export const PublishSettings = ({
   )
   const [numberOfQuestions] = useAppState(STATES.NUMBER_OF_QUESTIONS)
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  // Activation has its own permission, independent of updating the survey
+  const [hasSurveyActivationPermission] = useAppState(
+    STATES.HAS_SURVEY_ACTIVATION_PERMISSION
   )
   const surveyHasArchivedResponses = useMemo(
     () => surveyArchives.length > 0,
@@ -44,7 +45,7 @@ export const PublishSettings = ({
       return t('Waiting for changes to be saved...')
     }
 
-    if (!hasSurveyUpdatePermission) {
+    if (!hasSurveyActivationPermission) {
       return getTooltipMessages().NO_PERMISSION
     }
 
@@ -61,7 +62,7 @@ export const PublishSettings = ({
     surveyPublishRunning ||
     operationsLength ||
     numberOfQuestions === 0 ||
-    !hasSurveyUpdatePermission
+    !hasSurveyActivationPermission
 
   const buttonText = isSurveyActive
     ? t('Deactivate')

@@ -26,11 +26,15 @@ use LimeSurvey\ObjectPatch\{
     OpType\OpTypeUpdate
 };
 
-class OpHandlerLanguageSettingsUpdate implements OpHandlerInterface
+class OpHandlerLanguageSettingsUpdate implements OpHandlerInterface, OpHandlerPermissionInterface
 {
     use OpHandlerSurveyTrait;
     use OpHandlerExceptionTrait;
     use OpHandlerValidationTrait;
+    use Traits\OpHandlerPermissionTrait;
+
+    /** The survey permission this operation needs, checked before any operation is applied. */
+    protected const REQUIRED_PERMISSION = ['surveylocale', 'update'];
 
     protected string $entity;
     protected SurveyLanguageSetting $model;

@@ -273,7 +273,8 @@ export const Setting = ({
         if (
           (attribute.attributePath === 'relevance' &&
             process.env.REACT_APP_DEV_MODE) ||
-          attribute.hidden
+          attribute.hidden ||
+          (attribute.action && !hasSurveyUpdatePermission)
         ) {
           return (
             <React.Fragment
@@ -320,11 +321,12 @@ export const Setting = ({
         const isDisabledByActiveSurvey = isDisabledWhenActive && isSurveyActive
 
         const isActionAttribute = !!attribute.action
-        const isActionDisabled =
-          isActionAttribute &&
-          (isTempId(question.qid) || !hasSurveyUpdatePermission)
+        const isActionDisabled = isActionAttribute && isTempId(question.qid)
 
         const isDisabled = isDisabledByActiveSurvey || isActionDisabled
+        const lockTip = isDisabledByActiveSurvey
+          ? getTooltipMessages().ACTIVE_DISABLED
+          : t('Available once the question is saved.')
 
         const options =
           typeof attribute.getOptions === 'function'
@@ -350,8 +352,8 @@ export const Setting = ({
             key={`${question?.qid}-${title}-settings-${attribute.attributePath}${attribute.props.labelText}`}
           >
             <TooltipContainer
-              tip={getTooltipMessages().ACTIVE_DISABLED}
-              showTip={isDisabled}
+              tip={lockTip}
+              showTip={isDisabled && !attribute.component.handlesLockTooltip}
             >
               <attribute.component
                 {...attributeProps}

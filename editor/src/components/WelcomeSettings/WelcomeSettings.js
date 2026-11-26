@@ -80,6 +80,7 @@ export const WelcomeSettings = ({ surveyId }) => {
           value={welcomeImage}
           isSimpleSettings={true}
           wrapperClass={'ms-3 mt-3'}
+          noPermissionDisabled={true}
         />
         <div className="ms-3 mt-3 pt-3 privacy-settings-link-border-top">
           <Button

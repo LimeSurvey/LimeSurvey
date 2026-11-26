@@ -11,6 +11,8 @@ import {
 } from 'components/UIComponents'
 import { DeleteIconFilled, EditIcon } from 'components/icons'
 import { useFileService } from 'hooks'
+import { useFieldLock } from 'hooks/useFieldLock'
+import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 import {
   getImageObjectFromJsonData,
   getAndGenerateImageStyles,
@@ -25,13 +27,35 @@ import classNames from 'classnames'
 // breaks the useEffect dependency below and causes an infinite render loop.
 const EMPTY_IMAGE_VALUE = {}
 
+/**
+ * Renders the image upload with its alignment, opacity, brightness, radius and alt text controls.
+ * @param {Object} props Component properties.
+ * @param {Function} props.update Saves the changed image attribute.
+ * @param {Object|string} props.value The image attribute.
+ * @param {boolean} props.isSimpleSettings Whether the image is shown in the simple settings.
+ * @param {boolean} props.disabled Whether the image is disabled for another reason.
+ * @param {boolean} props.activeDisabled Whether the image is locked because the survey is active.
+ * @param {boolean} props.noPermissionDisabled Whether the image is locked without survey update permission.
+ * @param {boolean} props.noAccessDisabled Whether the image is locked because the user has no access to it.
+ * @param {string} props.wrapperClass Extra classes for the wrapper.
+ * @returns {JSX.Element} The image attributes.
+ */
 export const ImageAttributes = ({
   update,
   value = EMPTY_IMAGE_VALUE,
   isSimpleSettings = false,
   disabled = false,
+  activeDisabled = false,
+  noPermissionDisabled = false,
+  noAccessDisabled = false,
   wrapperClass = '',
 }) => {
+  const { isDisabled, isReadOnly, toolTip } = useFieldLock({
+    activeDisabled,
+    disabled,
+    noPermissionDisabled,
+    noAccessDisabled,
+  })
   const charLimit = 125
   const [show, setShow] = useState(false)
   const [imageState, setImageState] = useState(() =>
@@ -162,131 +186,152 @@ export const ImageAttributes = ({
     <>
       <div className={classNames('mb-3', wrapperClass)}>
         {isSimpleSettings && <hr className="mb-3" />}
-        <DropZone
-          ref={dropzoneRef}
-          key={`dropzone-${previewUrl ? 'with-image' : 'empty'}`}
-          previewUrlInit={previewUrl}
-          onChangePreview={onChangePreview}
-          fileService={fileService}
-          onChange={handleImageChange}
-          labelText={t('Background image')}
-          image={previewUrl}
-          dataTestId="add-image-or-video"
-          trashIconEnabled={false}
-          disabled={disabled}
-          fixedHeight="80px"
-        />
+        <TooltipContainer tip={toolTip} showTip={isDisabled && !!toolTip}>
+          <DropZone
+            ref={dropzoneRef}
+            key={`dropzone-${previewUrl ? 'with-image' : 'empty'}`}
+            previewUrlInit={previewUrl}
+            onChangePreview={onChangePreview}
+            fileService={fileService}
+            onChange={handleImageChange}
+            labelText={t('Background image')}
+            image={previewUrl}
+            dataTestId="add-image-or-video"
+            trashIconEnabled={false}
+            disabled={isDisabled}
+            fixedHeight="80px"
+          />
+        </TooltipContainer>
 
         {previewUrl && (
           <>
-            <div
-              className="mt-2 d-flex justify-content-end"
-              data-testid="image-or-video-edit-delete"
-            >
-              <Button
-                className="ms-2 btn-sm-sidebar"
-                onClick={() => dropzoneRef.current?.open()}
-                variant="secondary"
-                aria-label={t('Replace image')}
+            {/* Replace and delete are hidden while the image is locked */}
+            {!isDisabled && (
+              <div
+                className="mt-2 d-flex justify-content-end"
+                data-testid="image-or-video-edit-delete"
               >
-                <EditIcon className="fill-current" width={16} height={16} />
-              </Button>
-              <Button
-                onClick={handleDeleteImage}
-                variant="secondary"
-                className="ms-2 btn-sm-sidebar"
-                aria-label={t('Delete image')}
+                <Button
+                  className="ms-2 btn-sm-sidebar"
+                  onClick={() => dropzoneRef.current?.open()}
+                  variant="secondary"
+                  aria-label={t('Replace image')}
+                >
+                  <EditIcon className="fill-current" width={16} height={16} />
+                </Button>
+                <Button
+                  onClick={handleDeleteImage}
+                  variant="secondary"
+                  className="ms-2 btn-sm-sidebar"
+                  aria-label={t('Delete image')}
+                >
+                  <DeleteIconFilled width={16} height={16} />
+                </Button>
+              </div>
+            )}
+            {/* The settings stay visible, but can't be changed while locked */}
+            <>
+              <div className={'qe-input-group multi-settings'}>
+                <AlignButtons
+                  update={handleAlignChange}
+                  labelText={t('Alignment')}
+                  value={imageState.imageAlign}
+                  disabled={isDisabled}
+                />
+              </div>
+              <div
+                className={
+                  'qe-input-group image-attributes-range multi-settings'
+                }
               >
-                <DeleteIconFilled width={16} height={16} />
-              </Button>
-            </div>
-            <div className={'qe-input-group multi-settings'}>
-              <AlignButtons
-                update={handleAlignChange}
-                labelText={t('Alignment')}
-                value={imageState.imageAlign}
-              />
-            </div>
-            <div
-              className={'qe-input-group image-attributes-range multi-settings'}
-            >
-              <InputRange
-                key="opacity"
-                onChange={handleOpacityChange}
-                labelText={t('Opacity')}
-                min={0}
-                max={100}
-                value={imageState.imageOpacity}
-                step={1}
-                direction={Direction.Right}
-              />
-            </div>
-            <div
-              className={'qe-input-group image-attributes-range multi-settings'}
-            >
-              <InputRange
-                key="brightness"
-                onChange={handleBrightnessChange}
-                labelText={t('Brightness')}
-                min={-100}
-                max={100}
-                value={imageState.imageBrightness}
-                step={1}
-                direction={Direction.Right}
-              />
-            </div>
-            <div
-              className={'qe-input-group image-attributes-range multi-settings'}
-            >
-              <InputRange
-                key="radius"
-                onChange={handleRadiusChange}
-                labelText={t('Radius')}
-                min={0}
-                max={50}
-                value={imageState.imageRadius}
-                step={1}
-                direction={Direction.Right}
-              />
-            </div>
-            <div className="qe-input-group multi-settings">
-              <Form.Label>{t('Alt text')}</Form.Label>
-              <ToggleButtons
-                id="alt-text-toggle"
-                toggleOptions={getYesNoOptions()}
-                value={showAltText ? '1' : '0'}
-                onChange={handleAltTextToggle}
-              />
-              {showAltText && (
-                <div className="position-relative mt-2">
-                  <Form.Control
-                    value={imageState.imageAltText}
-                    className="textarea"
-                    maxLength={charLimit}
-                    placeholder={t('Image description')}
-                    as="textarea"
-                    rows={6}
-                    data-testid="alt-text"
-                    onChange={(e) => {
-                      if (charLimit) {
-                        let remains = charLimit - e.target.value.length
-                        setRemainingChars(remains) // Update characters remaining every change.
-                      }
-                      handleAltTextChange(e.target.value)
-                    }}
-                  />
-                  <p
-                    className="bottom-0 position-absolute"
-                    style={{
-                      right: '10px',
-                      color: getCharactersColor(remainingChars, charLimit),
-                    }}
-                  >
-                    {remainingChars}/{charLimit}
-                  </p>
-                </div>
-              )}
-            </div>
+                <InputRange
+                  key="opacity"
+                  onChange={handleOpacityChange}
+                  labelText={t('Opacity')}
+                  min={0}
+                  max={100}
+                  value={imageState.imageOpacity}
+                  step={1}
+                  direction={Direction.Right}
+                  disabled={isDisabled}
+                />
+              </div>
+              <div
+                className={
+                  'qe-input-group image-attributes-range multi-settings'
+                }
+              >
+                <InputRange
+                  key="brightness"
+                  onChange={handleBrightnessChange}
+                  labelText={t('Brightness')}
+                  min={-100}
+                  max={100}
+                  value={imageState.imageBrightness}
+                  step={1}
+                  direction={Direction.Right}
+                  disabled={isDisabled}
+                />
+              </div>
+              <div
+                className={
+                  'qe-input-group image-attributes-range multi-settings'
+                }
+              >
+                <InputRange
+                  key="radius"
+                  onChange={handleRadiusChange}
+                  labelText={t('Radius')}
+                  min={0}
+                  max={50}
+                  value={imageState.imageRadius}
+                  step={1}
+                  direction={Direction.Right}
+                  disabled={isDisabled}
+                />
+              </div>
+              <div className="qe-input-group multi-settings">
+                <Form.Label>{t('Alt text')}</Form.Label>
+                <ToggleButtons
+                  id="alt-text-toggle"
+                  toggleOptions={getYesNoOptions()}
+                  value={showAltText ? '1' : '0'}
+                  onChange={handleAltTextToggle}
+                  disabled={isDisabled}
+                />
+                {showAltText && (
+                  <div className="position-relative mt-2">
+                    <Form.Control
+                      value={imageState.imageAltText}
+                      className="textarea"
+                      maxLength={charLimit}
+                      placeholder={t('Image description')}
+                      as="textarea"
+                      rows={6}
+                      data-testid="alt-text"
+                      disabled={isDisabled && !isReadOnly}
+                      readOnly={isReadOnly}
+                      onChange={(e) => {
+                        if (charLimit) {
+                          let remains = charLimit - e.target.value.length
+                          setRemainingChars(remains) // Update characters remaining every change.
+                        }
+                        handleAltTextChange(e.target.value)
+                      }}
+                    />
+                    <p
+                      className="bottom-0 position-absolute"
+                      style={{
+                        right: '10px',
+                        color: getCharactersColor(remainingChars, charLimit),
+                      }}
+                    >
+                      {remainingChars}/{charLimit}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </>
             <ImageEditor
               showModal={show}
               onClose={handleClose}
@@ -306,3 +351,6 @@ export const getCharactersColor = (remainingChars, maxChars) => {
   if (ratio >= 0.06) return '#8F5A00'
   if (ratio >= 0 || ratio < 0) return '#D12323'
 }
+
+// Shows the lock tooltip itself, so Setting doesn't add a second one
+ImageAttributes.handlesLockTooltip = true

@@ -45,7 +45,8 @@ export const DropZone = forwardRef(
     const [previewUrl, setPreviewUrl] = useState(null)
     const [isLoading, setIsLoading] = useState(false)
 
-    const handleOnMouseHover = () => setShowTrashIcon(trashIconEnabled && true)
+    const handleOnMouseHover = () =>
+      setShowTrashIcon(trashIconEnabled && !disabled)
     const handleOnMouseLeave = () => setShowTrashIcon(false)
 
     const setLoading = (value) => {
@@ -202,6 +203,7 @@ export const DropZone = forwardRef(
             variant="outline-light"
             className="image-handle-btn ms-1"
             size="sm"
+            aria-label={t('Delete image')}
             onClick={(event) => {
               handleDelete()
               event.stopPropagation()

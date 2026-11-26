@@ -2,7 +2,7 @@ import 'tests/mocks'
 
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { renderWithProviders } from 'tests/testUtils'
+import { renderWithProviders, setSurveyUpdatePermission } from 'tests/testUtils'
 
 import { RowQuestion } from './RowQuestion'
 
@@ -129,5 +129,35 @@ describe('RowQuestion menu', () => {
     expect(b).toHaveAttribute('aria-expanded', 'true')
     await waitFor(() => expect(a).toHaveAttribute('aria-expanded', 'false'))
     expect(document.querySelectorAll('.dropdown-menu.show')).toHaveLength(1)
+  })
+})
+
+describe('RowQuestion menu without survey update permission', () => {
+  afterEach(async () => {
+    await setSurveyUpdatePermission(true)
+  })
+
+  test('hides the question actions and keeps the read-only items', async () => {
+    await renderWithProviders(
+      <RowQuestion
+        question={question}
+        language="en"
+        provided={{}}
+        snapshot={{}}
+        focused={{}}
+        duplicateQuestion={jest.fn()}
+        deleteQuestion={jest.fn()}
+        toggleQuestionCodes={jest.fn()}
+      />
+    )
+    await setSurveyUpdatePermission(false)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Question menu' })
+    )
+
+    expect(screen.queryByText('Question actions')).toBeNull()
+    expect(screen.queryByText('Duplicate question')).toBeNull()
+    expect(screen.queryByText('Delete question')).toBeNull()
+    expect(screen.getByText('Check logic')).toBeInTheDocument()
   })
 })

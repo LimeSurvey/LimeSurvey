@@ -73,3 +73,76 @@ describe('useBuffer removeAnswersFromBuffer', () => {
     expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([questionText])
   })
 })
+
+describe('useBuffer addToBuffer', () => {
+  const operation = { id: 1, entity: Entities.survey, op: 'update', props: {} }
+  const permissionKey = ['appState', STATES.HAS_SURVEY_UPDATE_PERMISSION]
+
+  beforeEach(() => {
+    queryClient.setQueryData([STATES.BUFFER], [])
+    queryClient.setQueryData([STATES.SURVEY], { survey: { sid: 1 } })
+  })
+
+  afterEach(() => {
+    queryClient.setQueryData(permissionKey, true)
+  })
+
+  test('queues a change with survey update permission', () => {
+    queryClient.setQueryData(permissionKey, true)
+    const { result } = renderHook(() => useBuffer(), { wrapper })
+
+    result.current.addToBuffer(operation)
+
+    expect(queryClient.getQueryData([STATES.BUFFER])).toHaveLength(1)
+  })
+
+  test('sends no change without survey update permission', () => {
+    queryClient.setQueryData(permissionKey, false)
+    const { result } = renderHook(() => useBuffer(), { wrapper })
+
+    result.current.addToBuffer(operation)
+
+    expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([])
+  })
+})
+
+describe('useBuffer addToBuffer survey status', () => {
+  const statusOperation = {
+    id: 1,
+    entity: Entities.surveyStatus,
+    op: 'update',
+    props: { activate: true },
+  }
+  const updateKey = ['appState', STATES.HAS_SURVEY_UPDATE_PERMISSION]
+  const activationKey = ['appState', STATES.HAS_SURVEY_ACTIVATION_PERMISSION]
+
+  beforeEach(() => {
+    queryClient.setQueryData([STATES.BUFFER], [])
+    queryClient.setQueryData([STATES.SURVEY], { survey: { sid: 1 } })
+    queryClient.setQueryData(updateKey, false)
+  })
+
+  afterEach(() => {
+    queryClient.setQueryData(updateKey, true)
+    queryClient.setQueryData(activationKey, true)
+  })
+
+  test('queues an activation with the activation permission only', () => {
+    queryClient.setQueryData(activationKey, true)
+    const { result } = renderHook(() => useBuffer(), { wrapper })
+
+    result.current.addToBuffer(statusOperation)
+
+    expect(queryClient.getQueryData([STATES.BUFFER])).toHaveLength(1)
+  })
+
+  test('sends no activation without the activation permission', () => {
+    queryClient.setQueryData(activationKey, false)
+    queryClient.setQueryData(updateKey, true)
+    const { result } = renderHook(() => useBuffer(), { wrapper })
+
+    result.current.addToBuffer(statusOperation)
+
+    expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([])
+  })
+})

@@ -40,17 +40,20 @@ class Export extends SurveyCommonAction
     }
 
     /**
-     * Export Survey
+     * Exports the survey in the format given by the action request parameter.
+     *
+     * @return void
+     * @throws CHttpException 403 if the user may not export the survey content.
      */
     public function survey()
     {
         $action = Yii::app()->request->getParam('action');
         $iSurveyID = sanitize_int(Yii::app()->request->getParam('surveyid'));
 
-        if (Permission::model()->hasSurveyPermission($iSurveyID, 'surveycontent', 'export')) {
-            $this->surveyexport($action, $iSurveyID);
-            return;
+        if (!Permission::model()->hasSurveyPermission($iSurveyID, 'surveycontent', 'export')) {
+            throw new CHttpException(403, gT("You do not have permission to access this page."));
         }
+        $this->surveyexport($action, $iSurveyID);
     }
 
     /**

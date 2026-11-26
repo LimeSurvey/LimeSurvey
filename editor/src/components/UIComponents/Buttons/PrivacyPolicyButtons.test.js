@@ -1,7 +1,7 @@
 // Import shared mocks
 import 'tests/mocks'
 
-import { renderWithProviders } from 'tests/testUtils'
+import { renderWithProviders, setSurveyUpdatePermission } from 'tests/testUtils'
 import { PrivacyPolicyButtons } from './PrivacyPolicyButtons'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -55,5 +55,32 @@ describe('PrivacyPolicyButtons', () => {
 
     await userEvent.click(noButton)
     expect(output.innerHTML).toBe('0')
+  })
+})
+
+describe('PrivacyPolicyButtons permission lock', () => {
+  const getOptions = () => screen.getAllByRole('radio')
+
+  afterEach(async () => {
+    await setSurveyUpdatePermission(true)
+  })
+
+  test('Should lock the options without survey update permission', async () => {
+    await renderWithProviders(
+      <PrivacyPolicyButtons value={0} noPermissionDisabled={true} />
+    )
+    await setSurveyUpdatePermission(false)
+
+    expect(getOptions()).toHaveLength(3)
+    getOptions().forEach((option) => expect(option).toBeDisabled())
+  })
+
+  test('Should keep the options editable with survey update permission', async () => {
+    await renderWithProviders(
+      <PrivacyPolicyButtons value={0} noPermissionDisabled={true} />
+    )
+    await setSurveyUpdatePermission(true)
+
+    getOptions().forEach((option) => expect(option).toBeEnabled())
   })
 })

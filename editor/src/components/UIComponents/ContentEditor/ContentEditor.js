@@ -25,7 +25,8 @@ export const ContentEditor = ({
   disabled = false,
   replaceVariables = false,
   editorRef,
-  noPermissionDisabled = false,
+  // Editable content changes the survey: Locked without update permission by default
+  noPermissionDisabled = true,
   noAccessDisabled = false,
   showToolTip = true,
   toolTipPlacement = 'top',
@@ -47,8 +48,10 @@ export const ContentEditor = ({
     !RemoveHTMLTagsInString(value).trim()
   )
 
+  // Display-only content (disabled) is never editable: No permission to explain
   const toolTip =
-    (!hasSurveyUpdatePermission && noPermissionDisabled) || noAccessDisabled
+    !disabled &&
+    ((!hasSurveyUpdatePermission && noPermissionDisabled) || noAccessDisabled)
       ? getTooltipMessages().NO_PERMISSION
       : ''
 
