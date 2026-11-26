@@ -2,7 +2,12 @@ import 'tests/mocks'
 
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { renderWithProviders, setSurveyUpdatePermission } from 'tests/testUtils'
+import {
+  renderWithProviders,
+  setAppState,
+  setSurveyUpdatePermission,
+} from 'tests/testUtils'
+import { STATES } from 'helpers'
 
 import { RowQuestion } from './RowQuestion'
 
@@ -159,5 +164,33 @@ describe('RowQuestion menu without survey update permission', () => {
     expect(screen.queryByText('Duplicate question')).toBeNull()
     expect(screen.queryByText('Delete question')).toBeNull()
     expect(screen.getByText('Check logic')).toBeInTheDocument()
+  })
+})
+
+describe('RowQuestion menu without content delete permission', () => {
+  afterEach(async () => {
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, true)
+  })
+
+  test('hides deleting and keeps duplicating', async () => {
+    await renderWithProviders(
+      <RowQuestion
+        question={question}
+        language="en"
+        provided={{}}
+        snapshot={{}}
+        focused={{}}
+        duplicateQuestion={jest.fn()}
+        deleteQuestion={jest.fn()}
+        toggleQuestionCodes={jest.fn()}
+      />
+    )
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, false)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Question menu' })
+    )
+
+    expect(screen.queryByText('Delete question')).toBeNull()
+    expect(screen.getByText('Duplicate question')).toBeInTheDocument()
   })
 })

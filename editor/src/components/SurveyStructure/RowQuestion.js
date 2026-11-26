@@ -46,6 +46,9 @@ export const RowQuestion = ({
   const [hasSurveyUpdatePermission] = useAppState(
     STATES.HAS_SURVEY_UPDATE_PERMISSION
   )
+  const [hasDeletePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
+  )
 
   // Hidden, not disabled, for users without update permission
   const questionActions = hasSurveyUpdatePermission
@@ -62,7 +65,7 @@ export const RowQuestion = ({
           testId: 'duplicate-button',
           disabled: { state: isSurveyActive },
         },
-        {
+        hasDeletePermission && {
           type: 'item',
           label: t('Delete question'),
           icon: 'ri-delete-bin-fill',
@@ -72,7 +75,7 @@ export const RowQuestion = ({
           disabled: { state: isSurveyActive },
         },
         { type: 'divider' },
-      ]
+      ].filter(Boolean)
     : []
 
   return (

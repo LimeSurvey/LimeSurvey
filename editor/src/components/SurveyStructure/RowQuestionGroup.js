@@ -24,8 +24,11 @@ export const RowQuestionGroup = ({
   const { setFocused, focused } = useFocused()
   const { surveyId } = useParams()
   const [showLogicModal, setShowLogicModal] = useState(false)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  const [hasCreatePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
+  )
+  const [hasDeletePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
   )
 
   const handleQuestionsUpdate = (questions) => {
@@ -65,7 +68,8 @@ export const RowQuestionGroup = ({
             onDuplicate: () => duplicateGroup(),
             onDelete: () => deleteGroup(),
             isSurveyActive,
-            hasSurveyUpdatePermission,
+            hasCreatePermission,
+            hasDeletePermission,
           }),
           {
             type: 'item',

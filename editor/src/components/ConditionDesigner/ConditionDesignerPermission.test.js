@@ -2,7 +2,12 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import 'tests/mocks'
-import { renderWithProviders, setSurveyUpdatePermission } from 'tests/testUtils'
+import {
+  renderWithProviders,
+  setAppState,
+  setSurveyUpdatePermission,
+} from 'tests/testUtils'
+import { STATES } from 'helpers'
 
 import { AddScenario } from './AddScenario'
 import { ConditionDesigner } from './ConditionDesigner'
@@ -26,12 +31,16 @@ const questionWithoutCondition = { qid: 1, relevance: '1', scenarios: [] }
 describe('Condition designer without survey update permission', () => {
   afterEach(async () => {
     await setSurveyUpdatePermission(true)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, true)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
   })
 
   test('disables the button to add a scenario', async () => {
     const onShowPanel = jest.fn()
     await renderWithProviders(<AddScenario onShowPanel={onShowPanel} />)
     await setSurveyUpdatePermission(false)
+    // A read-only user may not add content either
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
 
     const add = screen.getByRole('button', { name: 'New logic' })
     expect(add).toBeDisabled()
@@ -49,6 +58,8 @@ describe('Condition designer without survey update permission', () => {
       />
     )
     await setSurveyUpdatePermission(false)
+    // A read-only user may not delete either
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, false)
 
     expect(
       screen.getByRole('button', { name: 'Delete scenario 1' })
@@ -130,5 +141,27 @@ describe('Condition designer without survey update permission', () => {
 
     expect(document.querySelector('[aria-readonly="true"]')).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
+  })
+
+  test('disables deleting a scenario without the content delete permission', async () => {
+    await setSurveyUpdatePermission(true)
+    await renderWithProviders(
+      <ScenarioList question={question} setScenarioToPatch={jest.fn()} />
+    )
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, false)
+
+    expect(
+      screen.getByRole('button', { name: 'Delete scenario 1' })
+    ).toBeDisabled()
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, true)
+  })
+
+  test('disables adding a scenario without the content create permission', async () => {
+    await setSurveyUpdatePermission(true)
+    await renderWithProviders(<AddScenario onShowPanel={jest.fn()} />)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
+
+    expect(screen.getByRole('button', { name: 'New logic' })).toBeDisabled()
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
   })
 })

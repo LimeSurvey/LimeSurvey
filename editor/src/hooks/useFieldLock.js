@@ -1,7 +1,5 @@
-import { STATES } from 'helpers/constants/constants'
 import { getTooltipMessages } from 'helpers/options'
-
-import { useAppState } from './useAppState'
+import { useAreaUpdatePermission } from 'providers/PermissionArea'
 
 /**
  * Resolves whether a settings field is locked and which reason its tooltip shows.
@@ -22,9 +20,8 @@ export const useFieldLock = ({
   noPermissionDisabled = false,
   noAccessDisabled = false,
 }) => {
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
+  // The permission of the field's area, by default the survey content
+  const hasSurveyUpdatePermission = useAreaUpdatePermission()
 
   const isPermissionDisabled =
     (noPermissionDisabled && !hasSurveyUpdatePermission) || noAccessDisabled

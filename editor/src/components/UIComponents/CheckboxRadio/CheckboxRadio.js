@@ -6,6 +6,7 @@ import { useAppState } from '../../../hooks'
 import { STATES } from '../../../helpers'
 import { getTooltipMessages } from 'helpers/options'
 import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
+import { useAreaUpdatePermission } from 'providers/PermissionArea'
 
 export const CheckboxRadio = ({
   id,
@@ -26,9 +27,8 @@ export const CheckboxRadio = ({
 }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
   const [optionsValues, setOptionsValues] = useState(value)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
+  // The permission of the field's area, by default the survey content
+  const hasSurveyUpdatePermission = useAreaUpdatePermission()
   const disabled =
     (isSurveyActive && activeDisabled) ||
     (!hasSurveyUpdatePermission && noPermissionDisabled) ||

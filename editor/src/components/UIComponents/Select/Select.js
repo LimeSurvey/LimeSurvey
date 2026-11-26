@@ -5,10 +5,10 @@ import CreatableSelect from 'react-select/creatable'
 import { format } from 'util'
 import classNames from 'classnames'
 
-import { useAppState } from '../../../hooks'
-import { RemoveHTMLTagsInString, STATES } from '../../../helpers'
+import { RemoveHTMLTagsInString } from '../../../helpers'
 import { getTooltipMessages } from 'helpers/options'
 import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
+import { useAreaUpdatePermission } from 'providers/PermissionArea'
 
 // the reason for using "==" instead of "===" is that sometimes the backend returns numbers and sometimes strings, we want to make sure it works in both cases
 // till we have a backend that is consistent in the types it returns, we need to keep this logic here
@@ -42,9 +42,8 @@ export const Select = ({
   isClearable = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
+  // The permission of the field's area, by default the survey content
+  const hasSurveyUpdatePermission = useAreaUpdatePermission()
 
   options = useMemo(
     () =>

@@ -2,14 +2,13 @@ import classNames from 'classnames'
 import { Fragment, useEffect, useState } from 'react'
 import { ToggleButton, ButtonGroup, Form } from 'react-bootstrap'
 
-import { useAppState } from 'hooks'
-import { STATES } from 'helpers'
 import {
   getOnOffOptions,
   getTooltipMessages,
   ONOFF_BOOLEAN,
 } from 'helpers/options'
 import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
+import { useAreaUpdatePermission } from 'providers/PermissionArea'
 
 const getTwoConditions = () => getOnOffOptions(ONOFF_BOOLEAN)
 
@@ -41,9 +40,8 @@ export const ToggleButtons = ({
   overlayMessage,
 }) => {
   const [options, setOptions] = useState([])
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
+  // The permission of the field's area, by default the survey content
+  const hasSurveyUpdatePermission = useAreaUpdatePermission()
   const isDisabled =
     disabled ||
     activeDisabled ||

@@ -61,10 +61,14 @@ class UserPermission implements CommandInterface
      * Resolves the current user's effective permissions on a survey, including
      * owner, global and survey group inheritance.
      *
-     * The survey-level "Survey" permission has no update right, so surveyUpdate
-     * is true when the user can update the survey content or the survey settings.
-     * The classic editor checks these two on their own pages; the new editor has
-     * only this one flag, and the server still checks each change.
+     * The survey-level "Survey" permission has no update right. The editor
+     * locks each area by the permission the server checks for it:
+     * surveyContentUpdate/Create/Delete (questions, groups, conditions),
+     * surveySettingsUpdate (survey settings), surveyLocaleUpdate (survey texts)
+     * and themeOptionsUpdate (survey settings or global theme update).
+     * surveyUpdate is true when the user has one of the survey-level update
+     * rights; the global theme right alone doesn't count. tokensCreate and
+     * tokensDelete are needed to switch the access mode.
      *
      * The export and import flags match the checks of the classic export and the
      * survey import: Exporting the structure needs survey content export, the
@@ -75,18 +79,33 @@ class UserPermission implements CommandInterface
      * the server checks on its own, independent of surveyUpdate.
      *
      * @param int $surveyId The survey to resolve the permissions for.
-     * @return array<string, bool> The flags surveyRead, surveyUpdate, responsesRead, responsesUpdate,
-     *   surveyActivation, surveyExport, surveyArchiveExport and surveyCreate.
+     * @return array<string, bool> The flags surveyRead, surveyUpdate, the area flags, tokensCreate,
+     *   tokensDelete, responsesRead, responsesUpdate, surveyActivation, surveyExport,
+     *   surveyArchiveExport and surveyCreate.
      */
     private function getEffectiveSurveyPermissions(int $surveyId): array
     {
         $can = fn(string $permission, string $crud): bool =>
             $this->permission->hasSurveyPermission($surveyId, $permission, $crud);
 
+        $contentUpdate = $can('surveycontent', 'update');
+        $settingsUpdate = $can('surveysettings', 'update');
+        $localeUpdate = $can('surveylocale', 'update');
+        $themeOptionsUpdate = $settingsUpdate
+            || $this->permission->hasGlobalPermission('templates', 'update');
+
         return [
             'surveyRead' => $can('survey', 'read'),
-            'surveyUpdate' => $can('surveycontent', 'update')
-                || $can('surveysettings', 'update'),
+            // Survey rights only: The global theme right alone doesn't open a survey
+            'surveyUpdate' => $contentUpdate || $settingsUpdate || $localeUpdate,
+            'surveyContentUpdate' => $contentUpdate,
+            'surveyContentCreate' => $can('surveycontent', 'create'),
+            'surveyContentDelete' => $can('surveycontent', 'delete'),
+            'surveySettingsUpdate' => $settingsUpdate,
+            'surveyLocaleUpdate' => $localeUpdate,
+            'themeOptionsUpdate' => $themeOptionsUpdate,
+            'tokensCreate' => $can('tokens', 'create'),
+            'tokensDelete' => $can('tokens', 'delete'),
             'responsesRead' => $can('responses', 'read')
                 || $can('responses', 'update')
                 || $can('statistics', 'read'),

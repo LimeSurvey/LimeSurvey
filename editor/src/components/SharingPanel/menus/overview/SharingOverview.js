@@ -3,13 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 
 import { createBufferOperation, Entities, STATES } from 'helpers'
-import {
-  useAppState,
-  useBuffer,
-  useErrors,
-  useSurvey,
-  useSurveyUpdatePermission,
-} from 'hooks'
+import { useAppState, useBuffer, useErrors, useSurvey } from 'hooks'
 import { PluginSlot } from 'plugins/PluginSlot'
 import { PLUGIN_SLOTS } from 'plugins/slots'
 
@@ -34,7 +28,10 @@ export const SharingOverview = () => {
   const [link, setLink] = useState('')
   const [selectedLanguage, setSelectedLanguage] = useState(activeLanguage)
 
-  const hasUpdatePermission = useSurveyUpdatePermission(survey)
+  // The alias is survey text: It needs the texts permission
+  const [hasUpdatePermission = false] = useAppState(
+    STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION
+  )
 
   const languageSelectOptions = useMemo(() => {
     const surveyLanguages = survey.language

@@ -11,6 +11,8 @@ use LimeSurvey\Api\Command\V1\SurveyPatch\OpHandlerQuestionCondition;
 use LimeSurvey\Api\Command\V1\SurveyPatch\OpHandlerQuestionGroup;
 use LimeSurvey\Api\Command\V1\SurveyPatch\OpHandlerQuestionUpdate;
 use LimeSurvey\Api\Command\V1\SurveyPatch\OpHandlerSurveyStatus;
+use LimeSurvey\Api\Command\V1\SurveyPatch\OpHandlerSurveyUpdate;
+use LimeSurvey\Api\Command\V1\Transformer\Input\TransformerInputSurvey;
 use LimeSurvey\Api\Command\V1\SurveyPatch\PatcherSurvey;
 use LimeSurvey\DI;
 use LimeSurvey\Models\Services\Exception\NotFoundException;
@@ -30,7 +32,7 @@ class SurveyPatchPermissionTest extends TestBaseClass
     /** @var int A user with read permissions on the survey only. */
     private static int $readOnlyUserId;
 
-    /** @var int A user who may update the survey settings and texts, but not the survey content. */
+    /** @var int A user who may update the survey settings, but not the survey content or texts. */
     private static int $settingsUserId;
 
     /** @var int A question of the test survey. */
@@ -60,14 +62,9 @@ class SurveyPatchPermissionTest extends TestBaseClass
             $login
         )->uid;
 
-        // Saving survey settings also saves the survey texts, so it needs both
         foreach (['survey', 'surveycontent', 'surveysettings', 'surveylocale'] as $permission) {
             self::addSurveyPermission(self::$readOnlyUserId, $permission, false);
-            self::addSurveyPermission(
-                self::$settingsUserId,
-                $permission,
-                in_array($permission, ['surveysettings', 'surveylocale'], true)
-            );
+            self::addSurveyPermission(self::$settingsUserId, $permission, $permission === 'surveysettings');
         }
     }
 
@@ -317,6 +314,31 @@ class SurveyPatchPermissionTest extends TestBaseClass
             self::$questionId,
             ['title' => 'Changed'],
             ['id' => 999999]
+        ));
+    }
+
+    /**
+     * A survey change that carries texts also needs the survey text elements
+     * permission before anything is applied.
+     *
+     * @return void
+     */
+    public function testSurveyChangeWithTextsNeedsTextsPermission(): void
+    {
+        \Yii::app()->session['loginID'] = self::$settingsUserId;
+        $language = \Survey::model()->findByPk(self::$surveyId)->language;
+        $transformer = \Mockery::mock(TransformerInputSurvey::class);
+        $transformer->shouldReceive('transform')
+            ->andReturn([$language => ['surveyls_title' => 'Changed']]);
+        $handler = new OpHandlerSurveyUpdate(\Survey::model(), $transformer);
+
+        $this->expectException(PermissionDeniedException::class);
+        $handler->checkPermission(OpStandard::factory(
+            'survey',
+            'update',
+            self::$surveyId,
+            ['title' => 'Changed'],
+            ['id' => self::$surveyId]
         ));
     }
 

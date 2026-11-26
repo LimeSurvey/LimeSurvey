@@ -121,6 +121,69 @@ class UserPermissionTest extends TestBaseClass
     }
 
     /**
+     * Each editor area gets its own flag: Content (update, create, delete),
+     * settings, texts (surveylocale) and theme options.
+     *
+     * @return void
+     */
+    public function testEachAreaHasItsOwnFlag(): void
+    {
+        $settingsOnly = $this->getEffectivePermissions(['surveysettings' => ['update']]);
+        $this->assertFalse($settingsOnly['surveyContentUpdate']);
+        $this->assertTrue($settingsOnly['surveySettingsUpdate']);
+        $this->assertFalse($settingsOnly['surveyLocaleUpdate']);
+        $this->assertTrue($settingsOnly['themeOptionsUpdate']);
+
+        $content = $this->getEffectivePermissions(['surveycontent' => ['update', 'delete']]);
+        $this->assertTrue($content['surveyContentUpdate']);
+        $this->assertFalse($content['surveyContentCreate']);
+        $this->assertTrue($content['surveyContentDelete']);
+        $this->assertFalse($content['surveySettingsUpdate']);
+
+        $localeOnly = $this->getEffectivePermissions(['surveylocale' => ['update']]);
+        $this->assertTrue($localeOnly['surveyLocaleUpdate']);
+        $this->assertFalse($localeOnly['surveyContentUpdate']);
+    }
+
+    /**
+     * Theme options can also be changed with the global theme update permission.
+     *
+     * @return void
+     */
+    public function testGlobalThemeUpdateGivesThemeOptionsUpdate(): void
+    {
+        $effective = $this->getEffectivePermissions([], ['templates' => ['update']]);
+        $this->assertTrue($effective['themeOptionsUpdate']);
+        $this->assertFalse($effective['surveySettingsUpdate']);
+    }
+
+    /**
+     * The global theme update permission unlocks the theme options, but doesn't
+     * open the editor of a survey the user has no rights on.
+     *
+     * @return void
+     */
+    public function testGlobalThemeUpdateDoesNotGiveSurveyUpdate(): void
+    {
+        $effective = $this->getEffectivePermissions([], ['templates' => ['update']]);
+        $this->assertTrue($effective['themeOptionsUpdate']);
+        $this->assertFalse($effective['surveyUpdate']);
+    }
+
+    /**
+     * Switching the access mode creates or deletes the participant table, which
+     * needs the participant create or delete permission.
+     *
+     * @return void
+     */
+    public function testParticipantRightsGiveTokensFlags(): void
+    {
+        $effective = $this->getEffectivePermissions(['tokens' => ['create']]);
+        $this->assertTrue($effective['tokensCreate']);
+        $this->assertFalse($effective['tokensDelete']);
+    }
+
+    /**
      * Runs the command for survey 123 with the given permissions and returns its effective flags.
      *
      * @param array<string, string[]> $granted The granted survey rights per permission, e.g. ['surveycontent' => ['update']].

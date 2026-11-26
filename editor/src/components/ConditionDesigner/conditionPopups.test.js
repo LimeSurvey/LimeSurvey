@@ -45,9 +45,9 @@ jest.mock('hooks', () => ({
   useSurvey: () => ({ update: mockUpdate }),
   useFocused: () => ({ focused: { qid: 11 } }),
   useExpressionScriptValidation: () => jest.fn(),
-  // Rendered without a QueryClient: The user may update the survey
+  // Rendered without a QueryClient: The user has every survey permission
   useAppState: (key, initValue) =>
-    key === 'has_survey_update_permission'
+    key.startsWith('has_survey_')
       ? [true, jest.fn()]
       : jest.requireActual('hooks').useAppState(key, initValue),
 }))

@@ -23,8 +23,8 @@ import {
 
 /**
  * Lists the question's condition scenarios. A scenario opens in the condition
- * designer, read-only for users without survey update permission, who can't
- * delete it either.
+ * designer, read-only for users without survey update permission. Deleting it
+ * needs the content delete permission.
  * @param {Object} props Component properties.
  * @param {Object} props.question The question with its scenarios.
  * @param {Function} props.setScenarioToPatch Opens a scenario in the condition designer.
@@ -42,8 +42,9 @@ export const ScenarioList = ({
   const { update } = useSurvey(surveyId)
   const { focused } = useFocused()
   const { addToBuffer } = useBuffer()
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  // Deleting a scenario needs the content delete permission
+  const [hasDeletePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
   )
 
   const scenarios = question.scenarios || []
@@ -143,7 +144,7 @@ export const ScenarioList = ({
             <div className="d-flex gap-2">
               <TooltipContainer
                 tip={getTooltipMessages().NO_PERMISSION}
-                showTip={!hasSurveyUpdatePermission}
+                showTip={!hasDeletePermission}
               >
                 <Button
                   className="d-flex align-items-center p-0 text-secondary"
@@ -154,7 +155,7 @@ export const ScenarioList = ({
                       handleDeleteScenario
                     )
                   }
-                  disabled={!hasSurveyUpdatePermission}
+                  disabled={!hasDeletePermission}
                   ariaLabel={format(t('Delete scenario %s'), scenario.scid)}
                 >
                   <CloseCircleIcon />

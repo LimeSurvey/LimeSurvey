@@ -3,8 +3,8 @@ import 'tests/mocks'
 
 import { screen, fireEvent } from '@testing-library/react'
 
-import { renderWithProviders } from 'tests/testUtils'
-import { getSiteUrl } from 'helpers'
+import { renderWithProviders, setAppState } from 'tests/testUtils'
+import { getSiteUrl, STATES } from 'helpers'
 import surveyData from 'helpers/data/survey-detail.json'
 
 import { QuestionFooter } from './QuestionFooter'
@@ -44,5 +44,20 @@ describe('QuestionFooter', () => {
         `/survey/index/action/previewquestion/sid/${surveyData.surveyId}/gid/${question.gid}/qid/${question.qid}/lang/`
       )
     )
+  })
+
+  describe('delete permission', () => {
+    afterEach(async () => {
+      await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, true)
+    })
+
+    test('Hides the delete icon without the content delete permission', async () => {
+      await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, false)
+
+      expect(screen.queryByTestId('question-footer-delete-icon')).toBeNull()
+      expect(
+        screen.getByTestId('question-footer-copy-icon')
+      ).toBeInTheDocument()
+    })
   })
 })

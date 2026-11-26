@@ -2,7 +2,8 @@ import { useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import { queryClient } from 'queryClient'
-import { Entities, OperationsBuffer, STATES } from 'helpers'
+import { Entities, errorToast, OperationsBuffer, STATES } from 'helpers'
+import { getOperationPermissionStates } from 'helpers/Buffer/getOperationPermissionState'
 
 import { useErrors } from './useErrors'
 
@@ -58,13 +59,13 @@ export const useBuffer = () => {
     }
 
     // Safety net behind the locked fields: Without the permission the server
-    // rejects the change, so it isn't queued or sent. Activating and
-    // deactivating has its own permission.
-    const requiredPermission =
-      operation.entity === Entities.surveyStatus
-        ? STATES.HAS_SURVEY_ACTIVATION_PERMISSION
-        : STATES.HAS_SURVEY_UPDATE_PERMISSION
-    if (queryClient.getQueryData(['appState', requiredPermission]) !== true) {
+    // rejects the change, so it isn't queued or sent
+    const isAllowed = getOperationPermissionStates(operation, survey).every(
+      (state) => queryClient.getQueryData(['appState', state]) === true
+    )
+    if (!isAllowed) {
+      // Shown on screen already: Tell the user that it isn't saved
+      errorToast(t("Not saved: You don't have permission for this change."))
       return
     }
 

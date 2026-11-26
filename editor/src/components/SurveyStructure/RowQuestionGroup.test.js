@@ -59,10 +59,15 @@ describe('RowQuestionGroup', () => {
         </DragDropContext>
       )
 
+    // Duplicating a group needs the create right, deleting the delete right
     const setPermission = async (value) => {
       await act(async () => {
         queryClient.setQueryData(
-          ['appState', STATES.HAS_SURVEY_UPDATE_PERMISSION],
+          ['appState', STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION],
+          value
+        )
+        queryClient.setQueryData(
+          ['appState', STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION],
           value
         )
       })
@@ -72,7 +77,7 @@ describe('RowQuestionGroup', () => {
       await setPermission(true)
     })
 
-    test('Shows Duplicate/Delete when the user has survey update permission', async () => {
+    test('Shows Duplicate/Delete when the user may add and delete survey content', async () => {
       await renderRow()
 
       await userEvent.click(
@@ -84,7 +89,7 @@ describe('RowQuestionGroup', () => {
       expect(screen.getByTestId('show-logic-button')).toBeInTheDocument()
     })
 
-    test('Hides Duplicate/Delete when the user lacks survey update permission', async () => {
+    test('Hides Duplicate/Delete when the user may not add or delete survey content', async () => {
       // ComponentWrapper resets the permission to true on mount, so revoke it after render
       await renderRow()
       await setPermission(false)

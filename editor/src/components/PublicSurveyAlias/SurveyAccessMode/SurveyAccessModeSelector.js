@@ -2,8 +2,9 @@ import React, { useMemo, useEffect, useState } from 'react'
 import { Dropdown } from 'react-bootstrap'
 import classNames from 'classnames'
 
-import { ACCESS_MODES } from 'helpers'
-import { useSurveyArchive, useSurveyUpdatePermission } from 'hooks'
+import { ACCESS_MODES, Entities, STATES } from 'helpers'
+import { getOperationPermissionStates } from 'helpers/Buffer/getOperationPermissionState'
+import { useAppState, useSurveyArchive } from 'hooks'
 import { ArrowDownIcon, CheckIcon } from 'components/icons'
 
 import {
@@ -31,7 +32,29 @@ export const SurveyAccessModeSelector = ({
       : surveyAccessModeChangeOptions.open.key
   )
 
-  const hasUpdatePermission = useSurveyUpdatePermission(survey)
+  // The access mode is a survey setting: It needs the settings permission
+  const [hasUpdatePermission = false] = useAppState(
+    STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION
+  )
+  const [canCreateTokens] = useAppState(STATES.HAS_TOKENS_CREATE_PERMISSION)
+  const [canDeleteTokens] = useAppState(STATES.HAS_TOKENS_DELETE_PERMISSION)
+  const permissionValues = {
+    [STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION]: hasUpdatePermission,
+    [STATES.HAS_TOKENS_CREATE_PERMISSION]: canCreateTokens,
+    [STATES.HAS_TOKENS_DELETE_PERMISSION]: canDeleteTokens,
+  }
+  // Switching also creates or deletes the participant table: Only offer the
+  // modes the user may switch to, as the save queue and the server check it
+  const canSelectAccessMode = (key) =>
+    key === selectedAccessMode ||
+    getOperationPermissionStates(
+      {
+        entity: Entities.accessMode,
+        op: 'update',
+        props: { accessMode: surveyAccessModeChangeOptions[key].value },
+      },
+      { access_mode: surveyAccessModeChangeOptions[selectedAccessMode]?.value }
+    ).every((state) => permissionValues[state] === true)
 
   const onAccessModeSelect = (accessModeKey) => {
     const newAccessMode = surveyAccessModeChangeOptions[accessModeKey]
@@ -109,8 +132,9 @@ export const SurveyAccessModeSelector = ({
                 data-testid="access-mode-menu"
                 role="menu"
               >
-                {Object.entries(surveyAccessModeChangeOptions).map(
-                  ([key, option]) => (
+                {Object.entries(surveyAccessModeChangeOptions)
+                  .filter(([key]) => canSelectAccessMode(key))
+                  .map(([key, option]) => (
                     <Dropdown.Item
                       eventKey={key}
                       key={key}
@@ -143,8 +167,7 @@ export const SurveyAccessModeSelector = ({
                         </div>
                       </div>
                     </Dropdown.Item>
-                  )
-                )}
+                  ))}
               </Dropdown.Menu>
             </Dropdown>
           </div>

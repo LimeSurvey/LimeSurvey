@@ -15,6 +15,8 @@ const SurveyStatusSwitchPopup = ({
   responseTableSelectionOptions,
   surveyIsExpired = false,
   navigateToPublication = () => {},
+  // Choices the user may not use, hidden
+  hiddenChoices = [],
 }) => {
   const [choice, setChoice] = useState(null)
 
@@ -26,7 +28,7 @@ const SurveyStatusSwitchPopup = ({
   const cards = getCards({
     selectedChoice: choice,
     navigateToPublication: onNavigateToPublicationClick,
-  })
+  }).filter((card) => !hiddenChoices.includes(card.choice))
 
   const handleAction = useCallback(() => {
     if (onConfirm && choice) {

@@ -3,8 +3,13 @@ import { Button } from 'react-bootstrap'
 import copy from 'copy-text-to-clipboard'
 import classNames from 'classnames'
 
-import { useSurveyUpdatePermission } from 'hooks'
-import { formatUrlPreview, getSiteUrl, getSurveyAccessLink } from 'helpers'
+import { useAppState } from 'hooks'
+import {
+  formatUrlPreview,
+  getSiteUrl,
+  getSurveyAccessLink,
+  STATES,
+} from 'helpers'
 import { CustomizeButton, Input } from 'components/UIComponents'
 import { PluginSlot } from 'plugins/PluginSlot'
 import pluginManager from 'plugins/PluginManager'
@@ -37,7 +42,10 @@ export const PublicSurveyAlias = ({
     [language, survey]
   )
 
-  const hasUpdatePermission = useSurveyUpdatePermission(survey)
+  // The alias is survey text: It needs the texts permission
+  const [hasUpdatePermission = false] = useAppState(
+    STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION
+  )
 
   const [surveyAlias, setSurveyAlias] = useState(alias)
 

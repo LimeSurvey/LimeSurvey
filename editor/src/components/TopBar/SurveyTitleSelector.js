@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Entities, L10ns, RemoveHTMLTagsInString } from 'helpers'
+import { Entities, L10ns, RemoveHTMLTagsInString, STATES } from 'helpers'
 import { ContentEditor } from 'components'
 import { SurveyListComponent } from './SurveyListComponent'
+import { PermissionArea } from 'providers/PermissionArea'
 
 const TITLE_SELECT_OFFSET = 40
 
@@ -60,19 +61,22 @@ export const SurveyTitleSelector = ({
       id="top-bar-select"
     >
       <div className="d-flex justify-content-center">
-        <ContentEditor
-          value={RemoveHTMLTagsInString(surveyTitle)}
-          placeholder={t('Survey title')}
-          update={onSurveyTitleChange}
-          editorRef={titleRef}
-          className="survey-title-content-editor"
-          onBlur={handleSurveyTitleFocusChange(false)}
-          onFocus={handleSurveyTitleFocusChange(true)}
-          onKeyDown={onTitleKeyDown}
-          noPermissionDisabled={true}
-          toolTipPlacement={'bottom'}
-          testId="topbar-survey-title-content-editor"
-        />
+        {/* The survey title is survey text */}
+        <PermissionArea permission={STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION}>
+          <ContentEditor
+            value={RemoveHTMLTagsInString(surveyTitle)}
+            placeholder={t('Survey title')}
+            update={onSurveyTitleChange}
+            editorRef={titleRef}
+            className="survey-title-content-editor"
+            onBlur={handleSurveyTitleFocusChange(false)}
+            onFocus={handleSurveyTitleFocusChange(true)}
+            onKeyDown={onTitleKeyDown}
+            noPermissionDisabled={true}
+            toolTipPlacement={'bottom'}
+            testId="topbar-survey-title-content-editor"
+          />
+        </PermissionArea>
 
         <SurveyListComponent
           surveyId={surveyId}

@@ -3,6 +3,19 @@ import { useParams, useLocation } from 'react-router-dom'
 
 import { useAppState, useAuth, useUserService } from 'hooks'
 import { STATES } from 'helpers'
+import { EFFECTIVE_PERMISSION_STATES } from 'helpers/constants/constants'
+import { queryClient } from 'queryClient'
+
+/**
+ * Sets the app states of the effective permissions, all false while none are loaded.
+ * @param {Object|undefined} effective The effective permissions of the permissions endpoint.
+ * @returns {void}
+ */
+const setEffectivePermissionStates = (effective) => {
+  Object.entries(EFFECTIVE_PERMISSION_STATES).forEach(([flag, state]) => {
+    queryClient.setQueryData(['appState', state], !!effective?.[flag])
+  })
+}
 
 export const PermissionsProvider = ({ children }) => {
   const auth = useAuth()
@@ -12,18 +25,14 @@ export const PermissionsProvider = ({ children }) => {
   const [hasSurveyReadPermission, setHasSurveyReadPermission] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [hasSurveyUpdatePermission, setHasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION,
+  const [hasResponsesReadPermission] = useAppState(
+    STATES.HAS_RESPONSES_READ_PERMISSION,
     false
   )
-  const [, setHasSurveyActivationPermission] = useAppState(
-    STATES.HAS_SURVEY_ACTIVATION_PERMISSION,
+  const [hasResponsesUpdatePermission] = useAppState(
+    STATES.HAS_RESPONSES_UPDATE_PERMISSION,
     false
   )
-  const [hasResponsesReadPermission, setHasResponsesReadPermission] =
-    useAppState(STATES.HAS_RESPONSES_READ_PERMISSION, false)
-  const [hasResponsesUpdatePermission, setHasResponsesUpdatePermission] =
-    useAppState(STATES.HAS_RESPONSES_UPDATE_PERMISSION, false)
   const [permissions, setPermissions] = useAppState(
     STATES.USER_PERMISSIONS,
     null
@@ -56,34 +65,16 @@ export const PermissionsProvider = ({ children }) => {
   }, [auth?.token, surveyId])
 
   useEffect(() => {
-    if (!permissions) {
-      // Clear derived flags when permissions are reset
-      setHasSurveyReadPermission(false)
-      setHasSurveyUpdatePermission(false)
-      setHasSurveyActivationPermission(false)
-      setHasResponsesReadPermission(false)
-      setHasResponsesUpdatePermission(false)
-
-      return
-    }
-
-    // Resolved by the backend, incl. survey group inheritance
-    const { effective } = permissions
+    // Resolved by the backend, incl. survey group inheritance. Cleared while
+    // the permissions are reset.
+    const effective = permissions?.effective
     setHasSurveyReadPermission(!!effective?.surveyRead)
-    setHasSurveyUpdatePermission(!!effective?.surveyUpdate)
-    setHasSurveyActivationPermission(!!effective?.surveyActivation)
-    setHasResponsesReadPermission(!!effective?.responsesRead)
-    setHasResponsesUpdatePermission(!!effective?.responsesUpdate)
+    setEffectivePermissionStates(effective)
 
-    setLoading(false)
-  }, [
-    permissions,
-    setHasSurveyReadPermission,
-    setHasSurveyUpdatePermission,
-    setHasSurveyActivationPermission,
-    setHasResponsesReadPermission,
-    setHasResponsesUpdatePermission,
-  ])
+    if (permissions) {
+      setLoading(false)
+    }
+  }, [permissions, setHasSurveyReadPermission])
 
   // Checked first: After a failed request, permissions stay null
   if (error) {
@@ -118,9 +109,10 @@ export const PermissionsProvider = ({ children }) => {
     return children
   }
 
+  // surveyUpdate: The user may change at least one area of the survey
   if (
     hasSurveyReadPermission ||
-    hasSurveyUpdatePermission ||
+    permissions?.effective?.surveyUpdate ||
     surveyId === '-1'
   ) {
     return children

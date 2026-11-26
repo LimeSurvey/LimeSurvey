@@ -18,6 +18,7 @@ import { TooltipContainer } from 'components'
 
 import { Section } from './Section'
 import { Card } from './Card'
+import { PermissionArea } from 'providers/PermissionArea'
 
 export const SurveyFooter = ({
   language,
@@ -25,8 +26,9 @@ export const SurveyFooter = ({
   update,
 }) => {
   const titleRef = useRef(null)
+  // The end text is survey text: It needs the texts permission
   const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
+    STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION
   )
   const [collapse, setCollapse] = useState(false)
   const { focused = {}, setFocused } = useFocused()
@@ -90,99 +92,106 @@ export const SurveyFooter = ({
       : ''
 
   return (
-    <TooltipContainer
-      tip={getTooltipMessages().NO_PERMISSION}
-      showTip={!hasSurveyUpdatePermission}
-      placement="left"
-    >
-      <Section
-        onClick={handleOnClick}
-        testId="survey-footer-section"
-        className={classNames('survey-footer', {
-          'cursor-not-allowed': !hasSurveyUpdatePermission,
-        })}
+    <PermissionArea permission={STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION}>
+      <TooltipContainer
+        tip={getTooltipMessages().NO_PERMISSION}
+        showTip={!hasSurveyUpdatePermission}
+        placement="left"
       >
-        <div className="collapse-control d-flex justify-content-between mb-2">
-          <div className="d-flex align-items-center gap-3 header">
-            <div>
-              <Button
-                variant="link"
-                className="p-0"
-                onClick={() => setCollapse(!collapse)}
-              >
-                <DownArrow
-                  style={{ cursor: 'pointer' }}
-                  className={classNames('transition-all mb-1', {
-                    'rotate-180': collapse,
-                  })}
-                />
-              </Button>
-            </div>
-            <div>{t('End screen')}</div>
-          </div>
-        </div>
-        <Collapse in={!collapse}>
-          <div>
-            <Card
-              className={classNames('d-flex hover-element', {
-                'focus-element':
-                  focused.info?.type === getQuestionTypeInfo().END_SCREEN.type,
-              })}
-            >
-              <div
-                className={classNames(
-                  'w-100 d-flex flex-column justify-content-between survey-footer-container py-4'
-                )}
-              >
-                <div ref={titleRef} id="survey-footer-title" className="title">
-                  <h6>
-                    <ContentEditor
-                      value={L10ns({
-                        prop: 'endText',
-                        language,
-                        l10ns: languageSettings,
-                      })}
-                      update={(value) => handleUpdate({ endText: value })}
-                      placeholder={t('Enter your end message here.')}
-                      style={{ marginLeft: '-4px' }}
-                      noPermissionDisabled={true}
-                      showToolTip={false}
-                      showToolbar={true}
-                      testId="survey-footer-end-text-content-editor"
-                    />
-                  </h6>
-                </div>
-                <div
-                  className={classNames('ms-1 transition-all', {
-                    'my-3': !collapse,
-                  })}
+        <Section
+          onClick={handleOnClick}
+          testId="survey-footer-section"
+          className={classNames('survey-footer', {
+            'cursor-not-allowed': !hasSurveyUpdatePermission,
+          })}
+        >
+          <div className="collapse-control d-flex justify-content-between mb-2">
+            <div className="d-flex align-items-center gap-3 header">
+              <div>
+                <Button
+                  variant="link"
+                  className="p-0"
+                  onClick={() => setCollapse(!collapse)}
                 >
-                  <div>
-                    <div className="mt-4 ms-1">
-                      <Button
-                        className="finish-button"
-                        testId="survey-footer-finish-button"
-                      >
-                        {finishButtonForwardingUrl ? (
-                          <a
-                            href={finishButtonForwardingUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {finishButtonTitle}
-                          </a>
-                        ) : (
-                          <>{finishButtonTitle}</>
-                        )}
-                      </Button>
+                  <DownArrow
+                    style={{ cursor: 'pointer' }}
+                    className={classNames('transition-all mb-1', {
+                      'rotate-180': collapse,
+                    })}
+                  />
+                </Button>
+              </div>
+              <div>{t('End screen')}</div>
+            </div>
+          </div>
+          <Collapse in={!collapse}>
+            <div>
+              <Card
+                className={classNames('d-flex hover-element', {
+                  'focus-element':
+                    focused.info?.type ===
+                    getQuestionTypeInfo().END_SCREEN.type,
+                })}
+              >
+                <div
+                  className={classNames(
+                    'w-100 d-flex flex-column justify-content-between survey-footer-container py-4'
+                  )}
+                >
+                  <div
+                    ref={titleRef}
+                    id="survey-footer-title"
+                    className="title"
+                  >
+                    <h6>
+                      <ContentEditor
+                        value={L10ns({
+                          prop: 'endText',
+                          language,
+                          l10ns: languageSettings,
+                        })}
+                        update={(value) => handleUpdate({ endText: value })}
+                        placeholder={t('Enter your end message here.')}
+                        style={{ marginLeft: '-4px' }}
+                        noPermissionDisabled={true}
+                        showToolTip={false}
+                        showToolbar={true}
+                        testId="survey-footer-end-text-content-editor"
+                      />
+                    </h6>
+                  </div>
+                  <div
+                    className={classNames('ms-1 transition-all', {
+                      'my-3': !collapse,
+                    })}
+                  >
+                    <div>
+                      <div className="mt-4 ms-1">
+                        <Button
+                          className="finish-button"
+                          testId="survey-footer-finish-button"
+                        >
+                          {finishButtonForwardingUrl ? (
+                            <a
+                              href={finishButtonForwardingUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {finishButtonTitle}
+                            </a>
+                          ) : (
+                            <>{finishButtonTitle}</>
+                          )}
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            </Card>
-          </div>
-        </Collapse>
-      </Section>
-    </TooltipContainer>
+              </Card>
+            </div>
+          </Collapse>
+        </Section>
+      </TooltipContainer>
+    </PermissionArea>
   )
 }

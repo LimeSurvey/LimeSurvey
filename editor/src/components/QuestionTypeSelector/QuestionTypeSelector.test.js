@@ -1,7 +1,8 @@
 // Import shared mocks
 import 'tests/mocks'
 
-import { renderWithProviders } from 'tests/testUtils'
+import { renderWithProviders, setAppState } from 'tests/testUtils'
+import { STATES } from 'helpers'
 import { QuestionTypeSelector } from './'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -191,5 +192,25 @@ describe('QuestionTypeSelector keyboard navigation', () => {
     expect(
       getItems().filter((item) => item.classList.contains('d-none'))
     ).toEqual([])
+  })
+})
+
+describe('QuestionTypeSelector add question group', () => {
+  afterEach(async () => {
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
+  })
+
+  test('is hidden without the content create permission', async () => {
+    await renderWithProviders(<QuestionTypeSelector callBack={jest.fn()} />)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
+
+    expect(screen.queryByText('Add question group')).toBeNull()
+  })
+
+  test('is shown with the content create permission', async () => {
+    await renderWithProviders(<QuestionTypeSelector callBack={jest.fn()} />)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
+
+    expect(screen.getByText('Add question group')).toBeInTheDocument()
   })
 })

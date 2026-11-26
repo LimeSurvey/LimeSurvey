@@ -19,6 +19,7 @@ import {
   isDateInLimits,
   normalizeDateToViews,
 } from 'helpers'
+import { useAreaUpdatePermission } from 'providers/PermissionArea'
 
 /**
  * Parses a stored date value into a dayjs object.
@@ -82,9 +83,8 @@ export const DateTimePickerComponent = ({
 }) => {
   const valueInfo = values?.[0]
 
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
+  // The permission of the field's area, by default the survey content
+  const hasSurveyUpdatePermission = useAreaUpdatePermission()
   const [open, setOpen] = useState(false)
   const [value, setValue] = useState(() =>
     parseInitialValue(valueInfo?.value || defaultValue)

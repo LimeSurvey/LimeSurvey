@@ -11,9 +11,9 @@ const mockAddToBuffer = jest.fn()
 
 // Mock the defining files, not the hooks barrel
 jest.mock('hooks/useAppState', () => ({
-  // The permissions are loaded independently of the survey
+  // The permissions are loaded independently of the survey: All granted
   useAppState: (key, initValue) => [
-    key === 'has_survey_update_permission' ? true : initValue,
+    key.startsWith('has_survey_') ? true : initValue,
     jest.fn(),
   ],
 }))

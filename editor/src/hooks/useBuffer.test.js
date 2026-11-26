@@ -4,7 +4,14 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from 'queryClient'
 import { Entities, STATES } from 'helpers'
 
+import { errorToast } from 'helpers/Alert'
+
 import { useBuffer } from './useBuffer'
+
+jest.mock('helpers/Alert', () => ({
+  ...jest.requireActual('helpers/Alert'),
+  errorToast: jest.fn(),
+}))
 
 const wrapper = ({ children }) => (
   <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -76,7 +83,11 @@ describe('useBuffer removeAnswersFromBuffer', () => {
 
 describe('useBuffer addToBuffer', () => {
   const operation = { id: 1, entity: Entities.survey, op: 'update', props: {} }
-  const permissionKey = ['appState', STATES.HAS_SURVEY_UPDATE_PERMISSION]
+  // A survey settings change needs the survey settings permission
+  const permissionKey = [
+    'appState',
+    STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION,
+  ]
 
   beforeEach(() => {
     queryClient.setQueryData([STATES.BUFFER], [])
@@ -87,7 +98,7 @@ describe('useBuffer addToBuffer', () => {
     queryClient.setQueryData(permissionKey, true)
   })
 
-  test('queues a change with survey update permission', () => {
+  test('queues a settings change with the settings permission', () => {
     queryClient.setQueryData(permissionKey, true)
     const { result } = renderHook(() => useBuffer(), { wrapper })
 
@@ -96,7 +107,23 @@ describe('useBuffer addToBuffer', () => {
     expect(queryClient.getQueryData([STATES.BUFFER])).toHaveLength(1)
   })
 
-  test('sends no change without survey update permission', () => {
+  test('tells the user that a change without permission is not saved', () => {
+    const originalT = global.t
+    // The test setup stubs t() to return nothing: Use the message itself
+    global.t = (message) => message
+    errorToast.mockClear()
+    queryClient.setQueryData(permissionKey, false)
+    const { result } = renderHook(() => useBuffer(), { wrapper })
+
+    result.current.addToBuffer(operation)
+
+    expect(errorToast).toHaveBeenCalledWith(
+      "Not saved: You don't have permission for this change."
+    )
+    global.t = originalT
+  })
+
+  test('sends no settings change without the settings permission', () => {
     queryClient.setQueryData(permissionKey, false)
     const { result } = renderHook(() => useBuffer(), { wrapper })
 

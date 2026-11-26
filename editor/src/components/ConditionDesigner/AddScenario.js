@@ -9,14 +9,15 @@ import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 
 /**
  * Renders the condition designer heading with the button to add a scenario.
- * The button is disabled for users without survey update permission.
+ * The button is disabled for users without the content create permission.
  * @param {Object} props Component properties.
  * @param {Function} props.onShowPanel Opens the condition designer panel.
  * @returns {JSX.Element} The condition designer heading.
  */
 export const AddScenario = ({ onShowPanel }) => {
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  // A new scenario adds conditions: It needs the content create permission
+  const [hasCreatePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
   )
 
   return (
@@ -28,13 +29,13 @@ export const AddScenario = ({ onShowPanel }) => {
           <div className="d-flex align-items-center">
             <TooltipContainer
               tip={getTooltipMessages().NO_PERMISSION}
-              showTip={!hasSurveyUpdatePermission}
+              showTip={!hasCreatePermission}
             >
               <Button
                 variant="secondary"
                 className="add-condition-button d-flex align-items-center justify-content-center"
                 onClick={() => onShowPanel(null, true)}
-                disabled={!hasSurveyUpdatePermission}
+                disabled={!hasCreatePermission}
                 ariaLabel={t('New logic')}
               >
                 <AddIcon className="text-white fill-current" />

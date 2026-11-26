@@ -17,6 +17,10 @@ export const QuestionFooter = ({
 }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
   const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
+  // Deleting needs its own permission: Hidden without it
+  const [hasDeletePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
+  )
   const { surveyId } = useParams()
   const { addToBuffer } = useBuffer()
   const [showDeleteModal, setShowDeleteModal] = useState(false)
@@ -96,28 +100,30 @@ export const QuestionFooter = ({
                 />
               </div>
             </TooltipContainer>
-            <TooltipContainer
-              tip={getTooltipMessages().ACTIVE_DISABLED}
-              showTip={isSurveyActive}
-            >
-              <div
-                style={{
-                  opacity: isSurveyActive && 0.3,
-                  cursor: !isSurveyActive && 'pointer',
-                  pointerEvents: isSurveyActive && 'none',
-                }}
-                onClick={handleRemoveQuestion}
-                data-testid="question-footer-delete-icon"
-                id={'question-footer-delete-icon'}
+            {hasDeletePermission && (
+              <TooltipContainer
+                tip={getTooltipMessages().ACTIVE_DISABLED}
+                showTip={isSurveyActive}
               >
-                <DeleteIcon
-                  className={classNames('footer-icon ', {
-                    'active-icon fill-current': isFocused,
-                    'opacity-0 disabled': !isFocused,
-                  })}
-                />
-              </div>
-            </TooltipContainer>
+                <div
+                  style={{
+                    opacity: isSurveyActive && 0.3,
+                    cursor: !isSurveyActive && 'pointer',
+                    pointerEvents: isSurveyActive && 'none',
+                  }}
+                  onClick={handleRemoveQuestion}
+                  data-testid="question-footer-delete-icon"
+                  id={'question-footer-delete-icon'}
+                >
+                  <DeleteIcon
+                    className={classNames('footer-icon ', {
+                      'active-icon fill-current': isFocused,
+                      'opacity-0 disabled': !isFocused,
+                    })}
+                  />
+                </div>
+              </TooltipContainer>
+            )}
           </>
         )}
       </div>

@@ -2,6 +2,8 @@ import { useNavigate } from 'react-router-dom'
 import React, { useEffect, cloneElement } from 'react'
 
 import { STATES } from 'helpers'
+import { EFFECTIVE_PERMISSION_STATES } from 'helpers/constants/constants'
+import { queryClient } from 'queryClient'
 import { useAppState, useSurvey } from 'hooks'
 
 import { languages } from './constants'
@@ -16,14 +18,6 @@ export const ComponentWrapper = ({ children }) => {
   const [siteSettings = {}, setSiteSettings] = useAppState(
     STATES.SITE_SETTINGS,
     { siteName: 'LimeSurvey', timezone: 'UTC', languages }
-  )
-  const [, setHasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION,
-    true
-  )
-  const [, setHasSurveyActivationPermission] = useAppState(
-    STATES.HAS_SURVEY_ACTIVATION_PERMISSION,
-    true
   )
   const [, setSurveyGroups] = useAppState(STATES.SURVEY_GROUPS, {})
 
@@ -40,8 +34,10 @@ export const ComponentWrapper = ({ children }) => {
   )
 
   useEffect(() => {
-    setHasSurveyUpdatePermission(true)
-    setHasSurveyActivationPermission(true)
+    // Every permission, so the components are editable unless a test says otherwise
+    Object.values(EFFECTIVE_PERMISSION_STATES).forEach((state) =>
+      queryClient.setQueryData(['appState', state], true)
+    )
     setSiteSettings({ siteName: 'LimeSurvey', timezone: 'UTC', languages })
     setSurveyGroups({})
     setActiveLanguage('en')

@@ -39,6 +39,7 @@ import {
   SURVEY_STATUS_SWITCH_TYPES,
   SurveyOverview,
 } from 'components'
+import { getHiddenStatusSwitchChoices } from 'components/SurveyStatusSwitchPopup/getHiddenStatusSwitchChoices'
 
 const SurveyActivationHandler = forwardRef(
   ({ showOverViewModal, setShowOverViewModal }, ref) => {
@@ -59,6 +60,10 @@ const SurveyActivationHandler = forwardRef(
     const [hasSurveyActivationPermission] = useAppState(
       STATES.HAS_SURVEY_ACTIVATION_PERMISSION
     )
+    const [canUpdateSettings] = useAppState(
+      STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION
+    )
+    const [canUpdateContent] = useAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION)
     const [isSurveyActive, setIsSurveyActive] = useAppState(
       STATES.IS_SURVEY_ACTIVE,
       false
@@ -204,6 +209,11 @@ const SurveyActivationHandler = forwardRef(
         onConfirm: (switchType) =>
           handleStatusSwitchAction(switchType, shouldActivate),
         navigateToPublication: () => navigate(getPublicationPath(survey.sid)),
+        // Pausing and keeping the responses need more than the activation right
+        hiddenChoices: getHiddenStatusSwitchChoices({
+          canUpdateSettings,
+          canUpdateContent,
+        }),
       }
 
       const popupOptions = shouldActivate

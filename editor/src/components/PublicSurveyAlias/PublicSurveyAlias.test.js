@@ -14,9 +14,15 @@ describe('PublicSurveyAlias - alias card actions slot', () => {
   const survey = surveyData.survey
   const PluginAction = jest.fn(() => <button>Plugin action</button>)
 
-  const renderComponent = (props = {}) =>
-    render(
-      <QueryClientProvider client={new QueryClient()}>
+  // The alias is survey text: It follows the texts permission
+  const renderComponent = (props = {}, hasTextsPermission = true) => {
+    const client = new QueryClient()
+    client.setQueryData(
+      ['appState', 'has_survey_locale_update_permission'],
+      hasTextsPermission
+    )
+    return render(
+      <QueryClientProvider client={client}>
         <PublicSurveyAlias
           survey={survey}
           update={jest.fn()}
@@ -29,6 +35,7 @@ describe('PublicSurveyAlias - alias card actions slot', () => {
         />
       </QueryClientProvider>
     )
+  }
 
   beforeEach(() => {
     PluginAction.mockClear()
@@ -81,5 +88,17 @@ describe('PublicSurveyAlias - alias card actions slot', () => {
 
     expect(screen.getByText('Customize link')).toBeInTheDocument()
     expect(screen.queryByText('Plugin action')).not.toBeInTheDocument()
+  })
+
+  it('lets the plugin edit the alias with the texts permission only', () => {
+    renderComponent({ showPluginActions: true }, true)
+
+    expect(PluginAction.mock.calls[0][0].hasUpdatePermission).toBe(true)
+  })
+
+  it('does not let the plugin edit the alias without the texts permission', () => {
+    renderComponent({ showPluginActions: true }, false)
+
+    expect(PluginAction.mock.calls[0][0].hasUpdatePermission).toBe(false)
   })
 })

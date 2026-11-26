@@ -37,15 +37,19 @@ export const QuestionGroupHeader = ({
   const { addToBuffer } = useBuffer()
 
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  const [hasCreatePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
+  )
+  const [hasDeletePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
   )
 
   const menuItems = getQuestionGroupMenuItems({
     onDuplicate: () => duplicateGroup(),
     onDelete: () => deleteGroup(),
     isSurveyActive,
-    hasSurveyUpdatePermission,
+    hasCreatePermission,
+    hasDeletePermission,
   })
 
   const openQuestionGroupPreview = () => {

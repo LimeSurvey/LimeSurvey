@@ -46,6 +46,17 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
   })
 
   const testQueryClient = new QueryClient()
+  // The access mode is a survey setting, and switching it creates or deletes
+  // the participant table: The user has all these permissions
+  const grantAll = () =>
+    [
+      'has_survey_settings_update_permission',
+      'has_tokens_create_permission',
+      'has_tokens_delete_permission',
+    ].forEach((state) =>
+      testQueryClient.setQueryData(['appState', state], true)
+    )
+  grantAll()
   const renderComponent = (props = {}) => {
     return render(
       <QueryClientProvider client={testQueryClient}>
@@ -401,6 +412,31 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
 
         assertToastCalledWithTestId('toast-open-mode-with-participants')
       })
+    })
+  })
+
+  describe('Participant permissions', () => {
+    afterEach(() => grantAll())
+
+    it('should not offer closing an open survey without the participant create permission', async () => {
+      testQueryClient.setQueryData(
+        ['appState', 'has_tokens_create_permission'],
+        false
+      )
+      // Earlier tests change the shared survey: Start from an open survey
+      renderComponent({
+        survey: { ...mockSurvey, access_mode: ACCESS_MODES.OPEN_TO_ALL },
+        currentSurveyAccessMode: ACCESS_MODES.OPEN_TO_ALL,
+      })
+
+      fireEvent.click(screen.getByText(t('Anyone with link')))
+
+      await waitFor(() =>
+        expect(
+          screen.getAllByText(t('Anyone with link')).length
+        ).toBeGreaterThan(0)
+      )
+      expect(screen.queryByText(t('Link with access code'))).toBeNull()
     })
   })
 })

@@ -10,12 +10,17 @@ import { Input } from 'components/UIComponents'
 import searchIcon from 'assets/icons/search-icon.svg'
 
 import { getQuestionGroupItem, getQuestionItemsList } from './constants'
+import { useAppState } from 'hooks'
+import { STATES } from 'helpers'
 
 export const QuestionTypeSelector = ({
   callBack,
   disableAddingQuestions = false,
   attributeTypeSelector = false,
 }) => {
+  const [hasCreatePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
+  )
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedItemIndex, setSelectedItemIndex] = useState(-1)
   const searchInputRef = useRef(null)
@@ -216,22 +221,25 @@ export const QuestionTypeSelector = ({
           })}
         >
           <div>
-            <ListGroup variant="flush">
-              <ListGroup.Item className="add-question-group">
-                <AddIcon className="text-primary fill-current ms-1" />
-                <span
-                  className="text-primary label-s ms-1"
-                  onClick={() =>
-                    callBack({
-                      type: getQuestionGroupItem().value,
-                      questionThemeName: getQuestionGroupItem().theme,
-                    })
-                  }
-                >
-                  {t('Add question group')}
-                </span>
-              </ListGroup.Item>
-            </ListGroup>
+            {/* Adding a group needs the content create permission */}
+            {hasCreatePermission && (
+              <ListGroup variant="flush">
+                <ListGroup.Item className="add-question-group">
+                  <AddIcon className="text-primary fill-current ms-1" />
+                  <span
+                    className="text-primary label-s ms-1"
+                    onClick={() =>
+                      callBack({
+                        type: getQuestionGroupItem().value,
+                        questionThemeName: getQuestionGroupItem().theme,
+                      })
+                    }
+                  >
+                    {t('Add question group')}
+                  </span>
+                </ListGroup.Item>
+              </ListGroup>
+            )}
             {process.env.REACT_APP_DEV_MODE && (
               <div className="d-flex align-items-center gap-1">
                 <ClockArrowIcon />

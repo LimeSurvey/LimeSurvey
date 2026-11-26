@@ -145,11 +145,18 @@ class OpHandlerSurveyUpdate implements OpHandlerInterface, OpHandlerPermissionIn
     {
         $surveyId = $this->getSurveyIdFromContext($op);
         $diContainer = \LimeSurvey\DI::getContainer();
-        // SurveyAggregateService::update() saves the language settings first,
-        // which needs the survey text elements update permission as well
-        $diContainer->get(\LimeSurvey\Models\Services\SurveyAggregateService\LanguageSettings::class)
-            ->checkUpdatePermission($surveyId);
         $diContainer->get(SurveyAggregateService::class)
             ->checkSurveySettingsUpdatePermission($surveyId);
+        // Texts in the change are saved as language settings, as in handle()
+        $languageSettings = $diContainer->get(
+            \LimeSurvey\Models\Services\SurveyAggregateService\LanguageSettings::class
+        );
+        $transformedProps = $this->transformer->transform(
+            $op->getProps(),
+            ['surveyID' => $surveyId]
+        );
+        if ($languageSettings->hasLanguageSettingsData($surveyId, $transformedProps)) {
+            $languageSettings->checkUpdatePermission($surveyId);
+        }
     }
 }

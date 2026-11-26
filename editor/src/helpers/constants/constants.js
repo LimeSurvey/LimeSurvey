@@ -42,6 +42,14 @@ export const STATES = {
   NUMBER_OF_QUESTIONS: 'number_of_questions',
   HAS_SURVEY_UPDATE_PERMISSION: 'has_survey_update_permission',
   HAS_SURVEY_ACTIVATION_PERMISSION: 'has_survey_activation_permission',
+  HAS_SURVEY_CONTENT_CREATE_PERMISSION: 'has_survey_content_create_permission',
+  HAS_SURVEY_CONTENT_DELETE_PERMISSION: 'has_survey_content_delete_permission',
+  HAS_SURVEY_SETTINGS_UPDATE_PERMISSION:
+    'has_survey_settings_update_permission',
+  HAS_SURVEY_LOCALE_UPDATE_PERMISSION: 'has_survey_locale_update_permission',
+  HAS_THEME_OPTIONS_UPDATE_PERMISSION: 'has_theme_options_update_permission',
+  HAS_TOKENS_CREATE_PERMISSION: 'has_tokens_create_permission',
+  HAS_TOKENS_DELETE_PERMISSION: 'has_tokens_delete_permission',
   IS_SURVEY_SHARE_MENU_OPEN: 'is_survey_share_menu_open',
   SITE_SETTINGS: 'site_settings',
   SURVEY_GROUPS: 'survey_groups',
@@ -73,6 +81,23 @@ export const STATES = {
   SURVEY_LOGIC: 'survey_logic',
   TOPBAR_CONFIG: 'topbar_config',
   QUESTION_THEME_ATTRIBUTES: 'question_theme_attributes',
+}
+
+// The app states set from the effective permissions of the permissions
+// endpoint. HAS_SURVEY_UPDATE_PERMISSION is the survey content update right,
+// which most of the editor (questions, groups, conditions) needs.
+export const EFFECTIVE_PERMISSION_STATES = {
+  surveyContentUpdate: STATES.HAS_SURVEY_UPDATE_PERMISSION,
+  surveyContentCreate: STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION,
+  surveyContentDelete: STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION,
+  surveySettingsUpdate: STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION,
+  surveyLocaleUpdate: STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION,
+  themeOptionsUpdate: STATES.HAS_THEME_OPTIONS_UPDATE_PERMISSION,
+  tokensCreate: STATES.HAS_TOKENS_CREATE_PERMISSION,
+  tokensDelete: STATES.HAS_TOKENS_DELETE_PERMISSION,
+  surveyActivation: STATES.HAS_SURVEY_ACTIVATION_PERMISSION,
+  responsesRead: STATES.HAS_RESPONSES_READ_PERMISSION,
+  responsesUpdate: STATES.HAS_RESPONSES_UPDATE_PERMISSION,
 }
 
 export const TUTORIALS = {
