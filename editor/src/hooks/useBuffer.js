@@ -57,6 +57,17 @@ export const useBuffer = () => {
       return
     }
 
+    // Safety net behind the locked fields: Without the permission the server
+    // rejects the change, so it isn't queued or sent. Activating and
+    // deactivating has its own permission.
+    const requiredPermission =
+      operation.entity === Entities.surveyStatus
+        ? STATES.HAS_SURVEY_ACTIVATION_PERMISSION
+        : STATES.HAS_SURVEY_UPDATE_PERMISSION
+    if (queryClient.getQueryData(['appState', requiredPermission]) !== true) {
+      return
+    }
+
     operationBuffer.addOperation(operation, updateCurrentOperation)
     operationBuffer.setBufferHash(Math.random())
 
