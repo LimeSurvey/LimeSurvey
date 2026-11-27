@@ -27,21 +27,12 @@ body.error-page {
     height: auto;
   }
 
-  .error-title {
+  .error-tagline {
     margin: 0 0 16px;
     font-weight: $font-weight-600;
     font-size: $font-size-base;
     line-height: $line-height-20;
     color: $g-700;
-
-    p,
-    ul {
-      margin: 0;
-    }
-
-    .text-danger {
-      color: inherit !important;
-    }
   }
 
   .error-image {
@@ -51,7 +42,7 @@ body.error-page {
     margin: 0 auto;
   }
 
-  .error-heading {
+  .error-title {
     margin: 16px 0 24px;
     font-family: $ibm-serif-font-family;
     font-weight: $font-weight-600;
@@ -59,6 +50,15 @@ body.error-page {
     line-height: $line-height-52;
     letter-spacing: -0.017em;
     color: $g-900;
+
+    p,
+    ul {
+      margin: 0;
+    }
+
+    .text-danger {
+      color: inherit !important;
+    }
   }
 
   .error-content {
@@ -89,7 +89,7 @@ body.error-page {
   }
 
   @media (max-width: 768px) {
-    .error-heading {
+    .error-title {
       font-size: $font-size-xl;
       line-height: 32px;
     }

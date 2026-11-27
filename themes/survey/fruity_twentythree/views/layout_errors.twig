@@ -60,15 +60,14 @@
                     {{ image(aSurveyInfo.options.brandlogofile, '', {"class": "logo img-fluid"}) }}
                 </div>
             {% endif %}
-            {# The actual error is the page heading for assistive technology; the generic text below is only visually prominent #}
+            <p class="error-tagline">{{ gT("Something’s wrong, I can smell it…") }}</p>
+            {{ image("./files/error_dog.png", "", {"class": "error-image", "width": 310, "height": 400}) }}
             <h1 class="error-title">
                 {% if aError.error %}
                     {{ aError.error }}
                 {% endif %}
                 {{ aError.title }}
             </h1>
-            {{ image("./files/error_dog.png", "", {"class": "error-image", "width": 310, "height": 400}) }}
-            <p class="error-heading">{{ gT("Something’s wrong, I can smell it…") }}</p>
             <div class="error-content">{{ aError.message }}</div>
             {% if aError.URL %}
                 <div class="error-content">{{ aError.URL }}</div>

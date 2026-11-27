@@ -14189,19 +14189,12 @@ body.error-page .error-illustration {
   min-width: 0;
   height: auto;
 }
-body.error-page .error-title {
+body.error-page .error-tagline {
   margin: 0 0 16px;
   font-weight: 600;
   font-size: 1.14rem;
   line-height: 20px;
   color: #6e748c;
-}
-body.error-page .error-title p,
-body.error-page .error-title ul {
-  margin: 0;
-}
-body.error-page .error-title .text-danger {
-  color: inherit !important;
 }
 body.error-page .error-image {
   display: block;
@@ -14209,7 +14202,7 @@ body.error-page .error-image {
   height: auto;
   margin: 0 auto;
 }
-body.error-page .error-heading {
+body.error-page .error-title {
   margin: 16px 0 24px;
   font-family: "IBMPlexSerif", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   font-weight: 600;
@@ -14217,6 +14210,13 @@ body.error-page .error-heading {
   line-height: 52px;
   letter-spacing: -0.017em;
   color: #1e1e1e;
+}
+body.error-page .error-title p,
+body.error-page .error-title ul {
+  margin: 0;
+}
+body.error-page .error-title .text-danger {
+  color: inherit !important;
 }
 body.error-page .error-content {
   font-weight: 400;
@@ -14242,7 +14242,7 @@ body.error-page .error-trace {
   }
 }
 @media (max-width: 768px) {
-  body.error-page .error-heading {
+  body.error-page .error-title {
     font-size: 1.71rem;
     line-height: 32px;
   }
