@@ -50,7 +50,10 @@ class EncryptUnencryptedParticipantAttributesUpdateTest extends TestBaseClass
     }
 
     /**
-     * Plain text values of an encrypted attribute are encrypted, everything else is left unchanged
+     * Values of an encrypted attribute that cannot be decrypted are encrypted, everything else is left unchanged
+     *
+     * The already encrypted value shows that the current key works, so the value that only looks like a ciphertext
+     * is encrypted as well
      *
      * @return void
      */
@@ -64,17 +67,17 @@ class EncryptUnencryptedParticipantAttributesUpdateTest extends TestBaseClass
         $empty = $this->addValue('Y', '');
         $notEncrypted = $this->addValue('N', 'PLAIN-ON-PURPOSE');
 
-        (new Update_723(\Yii::app()->db, []))->safeUp();
+        (new Update_723(\Yii::app()->db, []))->up();
 
         $this->assertNotSame('ORIGINAL-VALUE', $this->getValue($plainText));
         $this->assertSame('ORIGINAL-VALUE', \LSActiveRecord::decryptSingle($this->getValue($plainText)));
         $this->assertSame($encryptedValue, $this->getValue($alreadyEncrypted));
-        $this->assertSame($looksLikeCiphertext, $this->getValue($ambiguous));
+        $this->assertSame($looksLikeCiphertext, \LSActiveRecord::decryptSingle($this->getValue($ambiguous)));
         $this->assertSame('', $this->getValue($empty));
         $this->assertSame('PLAIN-ON-PURPOSE', $this->getValue($notEncrypted));
 
         $encryptedOnce = $this->getValue($plainText);
-        (new Update_723(\Yii::app()->db, []))->safeUp();
+        (new Update_723(\Yii::app()->db, []))->up();
         $this->assertSame($encryptedOnce, $this->getValue($plainText));
     }
 
