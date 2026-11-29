@@ -130,7 +130,7 @@ class SurveyThemeConfigurationTest extends TestBaseClass
 
     /**
      * Changing the theme color replaces the variation file, whether the survey ID is an int or a string,
-     * and repairs an empty entry saved before.
+     * keeps the other files, removes an empty entry saved before and saves "inherit" as inherit.
      */
     public function testUpdateThemeColorReplacesVariationFile()
     {
@@ -147,14 +147,73 @@ class SurveyThemeConfigurationTest extends TestBaseClass
                 $this->assertSame("css/variations/theme_$color.css", $filesCss['add'][0]);
             }
 
-            $broken = str_replace('css/variations/theme_grape.css', '', \TemplateConfiguration::model()->findByAttributes($criteria)->files_css);
-            \TemplateConfiguration::model()->updateAll(['files_css' => $broken], 'sid = :sid', [':sid' => $survey->sid]);
+            \TemplateConfiguration::model()->updateAll(
+                ['files_css' => '{"add":["","css/theme.css","css/my.css"],"remove":[""]}'],
+                'sid = :sid',
+                [':sid' => $survey->sid]
+            );
             $service->updateThemeOption((int)$survey->sid, ['templateName' => 'fruity_twentythree', 'cssframework' => 'mango']);
             $filesCss = json_decode(\TemplateConfiguration::model()->findByAttributes($criteria)->files_css, true);
-            $this->assertSame('css/variations/theme_mango.css', $filesCss['add'][0]);
+            $this->assertSame(['css/variations/theme_mango.css', 'css/theme.css', 'css/my.css'], $filesCss['add']);
+            $this->assertSame([], $filesCss['remove']);
 
             $service->updateThemeOption((int)$survey->sid, ['templateName' => 'fruity_twentythree', 'cssframework' => 'inherit']);
             $this->assertSame('inherit', \TemplateConfiguration::model()->findByAttributes($criteria)->files_css);
+        } finally {
+            $survey->delete();
+            \Template::resetInstance();
+        }
+    }
+
+    /**
+     * Changing the font replaces the font package, also an empty "font-" entry saved before,
+     * and saves "inherit" as inherit.
+     */
+    public function testUpdateFontReplacesFontPackage()
+    {
+        \Yii::app()->session['loginID'] = 1;
+        $survey = \Survey::model()->insertNewSurvey(['language' => 'en', 'template' => 'fruity_twentythree', 'admin' => 'test']);
+        $criteria = ['sid' => $survey->sid, 'template_name' => 'fruity_twentythree'];
+        $service = new SurveyThemeConfiguration(new \Permission());
+        try {
+            \Template::resetInstance();
+            \TemplateConfiguration::$aPreparedToRender = [];
+            $service->updateThemeOption((int)$survey->sid, ['templateName' => 'fruity_twentythree', 'font' => 'arial']);
+            \TemplateConfiguration::model()->updateAll(
+                ['packages_to_load' => '{"add":["pjax","font-"]}'],
+                'sid = :sid',
+                [':sid' => $survey->sid]
+            );
+
+            $service->updateThemeOption((int)$survey->sid, ['templateName' => 'fruity_twentythree', 'font' => 'georgia']);
+            $packages = json_decode(\TemplateConfiguration::model()->findByAttributes($criteria)->packages_to_load, true);
+            $this->assertSame(['font-websafe', 'pjax'], $packages['add']);
+
+            $service->updateThemeOption((int)$survey->sid, ['templateName' => 'fruity_twentythree', 'font' => 'inherit']);
+            $this->assertSame('inherit', \TemplateConfiguration::model()->findByAttributes($criteria)->packages_to_load);
+        } finally {
+            $survey->delete();
+            \Template::resetInstance();
+        }
+    }
+
+    /**
+     * A variation without data-value (bootswatch) is its own file, and is set in "replace" if its data-mode is "replace".
+     */
+    public function testUpdateThemeColorWithReplaceMode()
+    {
+        \Yii::app()->session['loginID'] = 1;
+        $survey = \Survey::model()->insertNewSurvey(['language' => 'en', 'template' => 'bootswatch', 'admin' => 'test']);
+        $criteria = ['sid' => $survey->sid, 'template_name' => 'bootswatch'];
+        $service = new SurveyThemeConfiguration(new \Permission());
+        try {
+            \Template::resetInstance();
+            \TemplateConfiguration::$aPreparedToRender = [];
+            $service->updateThemeOption((int)$survey->sid, ['templateName' => 'bootswatch', 'cssframework' => 'css/variations/flatly.min.css']);
+            $service->updateThemeOption((int)$survey->sid, ['templateName' => 'bootswatch', 'cssframework' => 'css/variations/cerulean.min.css']);
+            $filesCss = json_decode(\TemplateConfiguration::model()->findByAttributes($criteria)->files_css, true);
+            $this->assertSame('css/variations/cerulean.min.css', end($filesCss['replace']));
+            $this->assertCount(1, preg_grep('#^css/variations/#', array_merge(...array_values($filesCss))));
         } finally {
             $survey->delete();
             \Template::resetInstance();

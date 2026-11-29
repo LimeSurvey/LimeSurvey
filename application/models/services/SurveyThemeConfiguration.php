@@ -143,21 +143,12 @@ class SurveyThemeConfiguration
                 continue;
             }
 
-            // Process replacement for cssframework and font files references
             if ($key === 'cssframework' || $key === 'font') {
-                $oldFileValue = $this->getOptionAttributeDataValue($surveyId, $props['templateName'], $oPreviousOptions->$key, $key);
-                $newFileValue = $this->getOptionAttributeDataValue($surveyId, $props['templateName'], $value, $key);
-
                 $attributeKey = ($key === 'cssframework') ? 'files_css' : 'packages_to_load';
-                $attributeInherited = $model->__get($attributeKey);
-                if ($key === 'cssframework' && $value === 'inherit') {
-                    $attributes[$attributeKey] = 'inherit';
-                } elseif ($newFileValue !== '') {
-                    if ($key === 'cssframework') {
-                        // Repair an empty entry saved by an earlier failed replacement
-                        $attributeInherited = str_replace('""', '"' . $newFileValue . '"', $attributeInherited);
-                    }
-                    $attributes[$attributeKey] = str_replace($oldFileValue, $newFileValue, $attributeInherited);
+                $currentFiles = (string)$model->__get($attributeKey);
+                $files = $this->getFilesForOption($surveyId, $props['templateName'], $key, $value, $currentFiles);
+                if ($files !== null) {
+                    $attributes[$attributeKey] = $files;
                 }
             }
 
@@ -457,42 +448,88 @@ class SurveyThemeConfiguration
         }
     }
 
-     /**
-     * Gets the specific data value for an option based on its value
+    /**
+     * Returns the files_css (cssframework) or packages_to_load (font) value for a selected option,
+     * the same way as the theme options form (themeoptions-core.js) does.
      *
-     * @param integer $iSurveyId The survey ID
-     * @param string $sTemplateName The template name
-     * @param string $optionValue The value of the option to find
-     * @param string $optionType The type of option ('font' || 'cssframework')
-     * @return string
+     * @param int $surveyId
+     * @param string|null $templateName
+     * @param string $optionType 'cssframework' or 'font'
+     * @param string $optionValue the selected option
+     * @param string $currentFiles the current (inherited) files_css or packages_to_load value
+     * @return string|null null if the option is unknown
      */
-    protected function getOptionAttributeDataValue($iSurveyId = 0, $sTemplateName = null, $optionValue = '', $optionType = ''): string
-    {
-        $lowercasedValue = strtolower($optionValue);
-        $oTemplate = Template::model()->getInstance($sTemplateName, $iSurveyId);
-
-        $aOptionAttributes = TemplateManifest::getOptionAttributes($oTemplate->path);
-
-        if (!isset($aOptionAttributes['optionAttributes'][$optionType]['dropdownoptions'])) {
-            return '';
+    protected function getFilesForOption(
+        $surveyId,
+        $templateName,
+        string $optionType,
+        $optionValue,
+        string $currentFiles
+    ): ?string {
+        if ($optionValue === 'inherit') {
+            return 'inherit';
+        }
+        $option = $this->findDropdownOption($surveyId, $templateName, $optionType, (string)$optionValue);
+        if ($option === null) {
+            return null;
         }
 
-        $optionsHtml = $aOptionAttributes['optionAttributes'][$optionType]['dropdownoptions'];
+        if ($optionType === 'font') {
+            $pattern = '/^font-/';
+            $newFile = 'font-' . $option->getAttribute('data-font-package');
+            $mode = 'add';
+        } else {
+            $pattern = '#^css/variations/#';
+            $newFile = $option->getAttribute('data-value') ?: $option->getAttribute('value');
+            $mode = $option->getAttribute('data-mode') === 'replace' ? 'replace' : 'add';
+        }
 
-        $attributeName = ($optionType === 'font') ? 'data-font-package' : 'data-value';
+        $files = json_decode($currentFiles, true);
+        $files = is_array($files) ? $files : [];
+        foreach ($files as $action => $fileList) {
+            if (is_array($fileList)) {
+                $files[$action] = array_values(array_filter($fileList, function ($file) use ($pattern) {
+                    return is_string($file) && $file !== '' && !preg_match($pattern, $file);
+                }));
+            }
+        }
+        if ($mode === 'replace') {
+            $files['replace'][] = $newFile;
+        } else {
+            $files['add'] = array_merge([$newFile], $files['add'] ?? []);
+        }
+        return json_encode($files, JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Finds a dropdown option of the theme by its value (case-insensitive)
+     *
+     * @param int $surveyId
+     * @param string|null $templateName
+     * @param string $optionType 'cssframework' or 'font'
+     * @param string $optionValue
+     * @return \DOMElement|null
+     */
+    protected function findDropdownOption(
+        $surveyId,
+        $templateName,
+        string $optionType,
+        string $optionValue
+    ): ?\DOMElement {
+        $template = Template::model()->getInstance($templateName, $surveyId);
+        $optionAttributes = TemplateManifest::getOptionAttributes($template->path);
+        $optionsHtml = $optionAttributes['optionAttributes'][$optionType]['dropdownoptions'] ?? null;
+        if ($optionsHtml === null) {
+            return null;
+        }
 
         $dom = new \DOMDocument();
         @$dom->loadHTML('<select>' . $optionsHtml . '</select>');
-
-        $options = $dom->getElementsByTagName('option');
-
-        foreach ($options as $option) {
-            $lowercasedAttributeValue = strtolower($option->getAttribute('value'));
-            if ($lowercasedAttributeValue === $lowercasedValue) {
-                return $option->getAttribute($attributeName);
+        foreach ($dom->getElementsByTagName('option') as $option) {
+            if (strtolower($option->getAttribute('value')) === strtolower($optionValue)) {
+                return $option;
             }
         }
-
-        return '';
+        return null;
     }
 }
