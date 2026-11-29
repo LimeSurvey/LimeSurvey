@@ -315,6 +315,9 @@ class SurveyPermissionsController extends LSBaseController
         }
 
         $userid = sanitize_int(Yii::app()->request->getPost('userid'));
+        if (!in_array($userid, getUserList('onlyuidarray'))) {
+            throw new CHttpException(403, gT("You do not have permission to access this user."));
+        }
         $oSurvey = Survey::model()->findByPk($surveyid);
         $oSurveyPermission = new \LimeSurvey\Models\Services\SurveyPermissions($oSurvey, Yii::app()->getConfig('usercontrolSameGroupPolicy'));
 
