@@ -41,7 +41,7 @@
             }
         }
         li > a.disabled,
-        li > button.disabled {
+        li.index-item-current > button {
             color : $g-700;
             &:hover,
             &:focus {

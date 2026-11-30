@@ -12194,8 +12194,7 @@ Responsive navbar-brand image CSS
 #survey-nav #main-dropdown .list-group-item {
   border: none;
 }
-#survey-nav #main-dropdown .list-group-item a.disabled,
-#survey-nav #main-dropdown .list-group-item button.disabled {
+#survey-nav #main-dropdown .list-group-item a.disabled, #survey-nav #main-dropdown .list-group-item.index-item-current > button {
   color: #9094a7;
 }
 #survey-nav #main-dropdown .list-group-item a.index-warning,
@@ -15832,12 +15831,12 @@ body > .bootstrap-select .dropdown-menu {
   background-color: #5076FF !important;
 }
 .dropdown-menu:not(.inner) > li > a.disabled,
-.dropdown-menu:not(.inner) > li > button.disabled {
+.dropdown-menu:not(.inner) > li.index-item-current > button {
   color: #6e748c;
 }
 .dropdown-menu:not(.inner) > li > a.disabled:hover, .dropdown-menu:not(.inner) > li > a.disabled:focus,
-.dropdown-menu:not(.inner) > li > button.disabled:hover,
-.dropdown-menu:not(.inner) > li > button.disabled:focus {
+.dropdown-menu:not(.inner) > li.index-item-current > button:hover,
+.dropdown-menu:not(.inner) > li.index-item-current > button:focus {
   color: #6e748c !important;
   background-color: #ffffff !important;
 }

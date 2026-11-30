@@ -59,7 +59,7 @@
             border : none;
 
             a.disabled,
-            button.disabled {
+            &.index-item-current > button {
                 color: $g-600;
             }
             a.index-warning,

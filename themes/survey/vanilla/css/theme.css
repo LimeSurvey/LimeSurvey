@@ -902,6 +902,11 @@ label::after {
     background-color: var(--bs-gray-200) !important;
 }
 
+/* Current index entry: same color as .dropdown-item.disabled, without .disabled so the Bootstrap arrow keys still reach it */
+.index-item-current > .dropdown-item {
+    color: var(--bs-gray-500);
+}
+
 label {
     font-weight: bold;
 }
