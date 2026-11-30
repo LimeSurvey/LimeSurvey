@@ -23,7 +23,8 @@
 {% set aNavigator = aSurveyInfo.aNavigator %}
 
 {# On the welcome screen (survey is not in "All in one" mode, i.e. Question by Question or Group by Group),
-   the Next/Submit button acts as the "Start survey" button and is moved to the left side #}
+   the Next/Submit button acts as the "Start survey" button and is shown on the left side.
+   It stays in the right column: Only the column is moved, so custom themes relying on this markup keep working #}
 {% set isWelcomeScreen = aSurveyInfo.format != 'A' and aSurveyInfo.include_content == 'firstpage' %}
 
 <!-- PRESENT THE NAVIGATOR -->
@@ -39,16 +40,9 @@
                 {{ gT("Previous") }}
             </button>
         {% endif %}
-
-        {% if isWelcomeScreen %}
-            {{ include('./subviews/navigation/navigator_next_submit_button.twig') }}
-        {% endif %}
     </div>
-    <div class="{{ aSurveyInfo.class.navigatorbuttonr }} col-6 text-end">
-
-        {% if not isWelcomeScreen %}
-            {{ include('./subviews/navigation/navigator_next_submit_button.twig') }}
-        {% endif %}
+    <div class="{{ aSurveyInfo.class.navigatorbuttonr }} col-6 {{ isWelcomeScreen ? 'order-first text-start' : 'text-end' }}">
+        {{ include('./subviews/navigation/navigator_next_submit_button.twig') }}
     </div>
 </div>
 <!-- Extra navigator part -->
