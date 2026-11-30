@@ -213,6 +213,9 @@ class SurveyPermissionsController extends LSBaseController
         );
         $isUserGroup = $action === 'usergroup';
         if ($isUserGroup) {
+            if (!UserGroup::model()->isAuthorizedGroup($id)) {
+                throw new CHttpException(403, gT("You do not have permission to this user group."));
+            }
             $oUserGroup = UserGroup::model()->findByPk($id);
             if (!isset($oUserGroup)) {
                 Yii::app()->user->setFlash('error', gT("Unknown user group."));
@@ -221,6 +224,9 @@ class SurveyPermissionsController extends LSBaseController
             $name = $oUserGroup->name;
             $aPermissions = $PermissionManagerService->getPermissionData();
         } else {
+            if (!in_array($id, getUserList('onlyuidarray'))) {
+                throw new CHttpException(403, gT("You do not have permission to access this user."));
+            }
             $oUser = User::model()->findByPk($id);
             if (!isset($oUser)) {
                 Yii::app()->user->setFlash('error', gT("Unknown user."));
