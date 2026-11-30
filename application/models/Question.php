@@ -13,6 +13,7 @@
 *
 */
 
+use LimeSurvey\Models\Services\QuestionTypeRegistry;
 use LimeSurvey\Models\Services\SurveyDetailService;
 
 /**
@@ -724,79 +725,16 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * This function return the class by question type
-     * @param string question type
-     * @return string Question class to be added to the container
+     * Return the CSS class of the question container for a question type: The 'class' of the question type
+     * definition, see QuestionTypeRegistry.
      *
-     * Maybe move class in typeList ?
-     * //TODO move to QuestionType
+     * @param string|null $sType the question type code
+     * @return string the CSS class, 'generic_question' for an unknown type or a type without class
      */
     public static function getQuestionClass($sType)
     {
-        switch ($sType) {
-            case Question::QT_1_ARRAY_DUAL:
-                return 'array-flexible-dual-scale';
-            case Question::QT_5_POINT_CHOICE:
-                return 'choice-5-pt-radio';
-            case Question::QT_A_ARRAY_5_POINT:
-                return 'array-5-pt';
-            case Question::QT_B_ARRAY_10_CHOICE_QUESTIONS:
-                return 'array-10-pt';
-            case Question::QT_C_ARRAY_YES_UNCERTAIN_NO:
-                return 'array-yes-uncertain-no';
-            case Question::QT_D_DATE:
-                return 'date';
-            case Question::QT_E_ARRAY_INC_SAME_DEC:
-                return 'array-increase-same-decrease';
-            case Question::QT_F_ARRAY:
-                return 'array-flexible-row';
-            case Question::QT_G_GENDER:
-                return 'gender';
-            case Question::QT_H_ARRAY_COLUMN:
-                return 'array-flexible-column';
-            case Question::QT_I_LANGUAGE:
-                return 'language';
-            case Question::QT_J_MAP:
-                return 'map';
-            case Question::QT_K_MULTIPLE_NUMERICAL:
-                return 'numeric-multi';
-            case Question::QT_L_LIST:
-                return 'list-radio';
-            case Question::QT_M_MULTIPLE_CHOICE:
-                return 'multiple-opt';
-            case Question::QT_N_NUMERICAL:
-                return 'numeric';
-            case Question::QT_O_LIST_WITH_COMMENT:
-                return 'list-with-comment';
-            case Question::QT_P_MULTIPLE_CHOICE_WITH_COMMENTS:
-                return 'multiple-opt-comments';
-            case Question::QT_Q_MULTIPLE_SHORT_TEXT:
-                return 'multiple-short-txt';
-            case Question::QT_R_RANKING:
-                return 'ranking';
-            case Question::QT_S_SHORT_FREE_TEXT:
-                return 'text-short';
-            case Question::QT_T_LONG_FREE_TEXT:
-                return 'text-long';
-            case Question::QT_U_HUGE_FREE_TEXT:
-                return 'text-huge';
-            case Question::QT_X_TEXT_DISPLAY:
-                return 'boilerplate';
-            case Question::QT_Y_YES_NO_RADIO:
-                return 'yes-no';
-            case Question::QT_EXCLAMATION_LIST_DROPDOWN:
-                return 'list-dropdown';
-            case Question::QT_COLON_ARRAY_NUMBERS:
-                return 'array-multi-flexi';
-            case Question::QT_SEMICOLON_ARRAY_TEXT:
-                return 'array-multi-flexi-text';
-            case Question::QT_VERTICAL_FILE_UPLOAD:
-                return 'upload-files';
-            case Question::QT_ASTERISK_EQUATION:
-                return 'equation';
-            default:
-                return 'generic_question'; // fallback
-        };
+        $class = (new QuestionTypeRegistry())->get((string) $sType)['class'] ?? null;
+        return is_string($class) && $class !== '' ? $class : 'generic_question';
     }
 
 
@@ -1369,191 +1307,40 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * Returns the renderer object for this question type (or theme).
+     * Returns the renderer object for this question type (or theme), see QuestionTypeRegistry::getImplementation().
      *
      * @param array $aFieldArray Question field array
      * @param string|null $type Question type code, defaults to the type of this question
      * @return QuestionBaseRenderer
-     * @throws InvalidArgumentException If the question type is unknown
+     * @throws InvalidArgumentException If the question type is unknown or has no renderer
      */
     public function getRenderererObject($aFieldArray, $type = null)
     {
         $type = $type ?? $this->type;
         LoadQuestionTypes::load($type);
-        switch ($type) {
-            case Question::QT_X_TEXT_DISPLAY:
-                $oRenderer = new RenderBoilerplate($aFieldArray);
-                break;
-            case Question::QT_5_POINT_CHOICE:
-                $oRenderer = new RenderFivePointChoice($aFieldArray);
-                break;
-            case Question::QT_ASTERISK_EQUATION:
-                $oRenderer = new RenderEquation($aFieldArray);
-                break;
-            case Question::QT_D_DATE:
-                $oRenderer = new RenderDate($aFieldArray);
-                break;
-            case Question::QT_1_ARRAY_DUAL:
-                $oRenderer = new RenderArrayMultiscale($aFieldArray);
-                break;
-            case Question::QT_L_LIST:
-                $oRenderer = new RenderListRadio($aFieldArray);
-                break;
-            case Question::QT_EXCLAMATION_LIST_DROPDOWN:
-                $oRenderer = new RenderListDropdown($aFieldArray);
-                break;
-            case Question::QT_O_LIST_WITH_COMMENT:
-                $oRenderer = new RenderListComment($aFieldArray);
-                break;
-            case Question::QT_R_RANKING:
-                $oRenderer = new RenderRanking($aFieldArray);
-                break;
-            case Question::QT_M_MULTIPLE_CHOICE:
-                $oRenderer = new RenderMultipleChoice($aFieldArray);
-                break;
-            case Question::QT_P_MULTIPLE_CHOICE_WITH_COMMENTS:
-                $oRenderer = new RenderMultipleChoiceWithComments($aFieldArray);
-                break;
-            case Question::QT_I_LANGUAGE:
-                $oRenderer = new RenderLanguageSelector($aFieldArray);
-                break;
-            case Question::QT_Q_MULTIPLE_SHORT_TEXT:
-                $oRenderer = new RenderMultipleShortText($aFieldArray);
-                break;
-            case Question::QT_T_LONG_FREE_TEXT:
-                $oRenderer = new RenderLongFreeText($aFieldArray);
-                break;
-            case Question::QT_U_HUGE_FREE_TEXT:
-                $oRenderer = new RenderHugeFreeText($aFieldArray);
-                break;
-            case Question::QT_K_MULTIPLE_NUMERICAL:
-                $oRenderer = new RenderMultipleNumerical($aFieldArray);
-                break;
-            case Question::QT_A_ARRAY_5_POINT:
-                $oRenderer = new RenderArray5ChoiceQuestion($aFieldArray);
-                break;
-            case Question::QT_B_ARRAY_10_CHOICE_QUESTIONS:
-                $oRenderer = new RenderArray10ChoiceQuestion($aFieldArray);
-                break;
-            case Question::QT_C_ARRAY_YES_UNCERTAIN_NO:
-                $oRenderer = new RenderArrayYesUncertainNo($aFieldArray);
-                break;
-            case Question::QT_E_ARRAY_INC_SAME_DEC:
-                $oRenderer = new RenderArrayOfIncSameDecQuestions($aFieldArray);
-                break;
-            case Question::QT_F_ARRAY:
-                $oRenderer = new RenderArrayFlexibleRow($aFieldArray);
-                break;
-            case Question::QT_G_GENDER:
-                $oRenderer = new RenderGenderDropdown($aFieldArray);
-                break;
-            case Question::QT_H_ARRAY_COLUMN:
-                $oRenderer = new RendererArrayFlexibleColumn($aFieldArray);
-                break;
-            case Question::QT_N_NUMERICAL:
-                $oRenderer = new RenderNumerical($aFieldArray);
-                break;
-            case Question::QT_S_SHORT_FREE_TEXT:
-                $oRenderer = new RenderShortFreeText($aFieldArray);
-                break;
-            case Question::QT_J_MAP:
-                $oRenderer = new RenderMap($aFieldArray);
-                break;
-            case Question::QT_Y_YES_NO_RADIO:
-                $oRenderer = new RenderYesNoRadio($aFieldArray);
-                break;
-            case Question::QT_COLON_ARRAY_NUMBERS:
-                $oRenderer = new RenderArrayMultiFlexNumbers($aFieldArray);
-                break;
-            case Question::QT_SEMICOLON_ARRAY_TEXT:
-                $oRenderer = new RenderArrayMultiFlexText($aFieldArray);
-                break;
-            case Question::QT_VERTICAL_FILE_UPLOAD:
-                $oRenderer = new RenderFileUpload($aFieldArray);
-                break;
-            default:
-                throw new InvalidArgumentException('Missing question type in getRenderererObject');
-                break;
-        };
-
-        return $oRenderer;
+        $rendererClass = (new QuestionTypeRegistry())->getImplementation((string) $type)['renderer'] ?? null;
+        if (!is_string($rendererClass) || $rendererClass === '') {
+            throw new InvalidArgumentException('Missing question type in getRenderererObject');
+        }
+        return new $rendererClass($aFieldArray);
     }
 
     /**
-     * Returns the data set object for this question type (or theme).
+     * Returns the data set object for this question type (or theme), see QuestionTypeRegistry::getImplementation().
      *
      * @param string|null $type Question type code, defaults to the type of this question
      * @return QuestionBaseDataSet
+     * @throws InvalidArgumentException If the question type is unknown or has no data set
      */
     public function getDataSetObject($type = null)
     {
         $type = $type ?? $this->type;
         LoadQuestionTypes::load($type);
-
-        switch ($type) {
-            case Question::QT_X_TEXT_DISPLAY:
-                return new DataSetBoilerplate($this->qid);
-            case Question::QT_5_POINT_CHOICE:
-                return new DataSetFivePointChoice($this->qid);
-            case Question::QT_ASTERISK_EQUATION:
-                return new DataSetEquation($this->qid);
-            case Question::QT_D_DATE:
-                return new DataSetDate($this->qid);
-            case Question::QT_1_ARRAY_DUAL:
-                return new DataSetArrayMultiscale($this->qid);
-            case Question::QT_L_LIST:
-                return new DataSetListRadio($this->qid);
-            case Question::QT_EXCLAMATION_LIST_DROPDOWN:
-                return new DataSetListDropdown($this->qid);
-            case Question::QT_O_LIST_WITH_COMMENT:
-                return new DataSetListWithComment($this->qid);
-            case Question::QT_R_RANKING:
-                return new DataSetRanking($this->qid);
-            case Question::QT_M_MULTIPLE_CHOICE:
-                return new DataSetMultipleChoice($this->qid);
-            case Question::QT_P_MULTIPLE_CHOICE_WITH_COMMENTS:
-                return new DataSetMultipleChoiceWithComments($this->qid);
-            case Question::QT_I_LANGUAGE:
-                return new DataSetLanguage($this->qid);
-            case Question::QT_Q_MULTIPLE_SHORT_TEXT:
-                return new DataSetMultipleShortText($this->qid);
-            case Question::QT_T_LONG_FREE_TEXT:
-                return new DataSetLongFreeText($this->qid);
-            case Question::QT_U_HUGE_FREE_TEXT:
-                return new DataSetHugeFreeText($this->qid);
-            case Question::QT_K_MULTIPLE_NUMERICAL:
-                return new DataSetMultipleNumerical($this->qid);
-            case Question::QT_A_ARRAY_5_POINT:
-                return new DataSetArray5ChoiceQuestion($this->qid);
-            case Question::QT_B_ARRAY_10_CHOICE_QUESTIONS:
-                return new DataSetArray10ChoiceQuestion($this->qid);
-            case Question::QT_C_ARRAY_YES_UNCERTAIN_NO:
-                return new DataSetArrayYesUncertainNo($this->qid);
-            case Question::QT_E_ARRAY_INC_SAME_DEC:
-                return new DataSetArrayOfIncSameDecQuestions($this->qid);
-            case Question::QT_F_ARRAY:
-                return new DataSetArrayFlexibleRow($this->qid);
-            case Question::QT_G_GENDER:
-                return new DataSetGenderDropdown($this->qid);
-            case Question::QT_H_ARRAY_COLUMN:
-                return new DataSetArrayFlexibleColumn($this->qid);
-            case Question::QT_N_NUMERICAL:
-                return new DataSetNumerical($this->qid);
-            case Question::QT_S_SHORT_FREE_TEXT:
-                return new DataSetShortFreeText($this->qid);
-            case Question::QT_J_MAP:
-                return new DataSetMap($this->qid);
-            case Question::QT_Y_YES_NO_RADIO:
-                return new DataSetYesNoRadio($this->qid);
-            case Question::QT_COLON_ARRAY_NUMBERS:
-                return new DataSetArrayMultiFlexNumbers($this->qid);
-            case Question::QT_SEMICOLON_ARRAY_TEXT:
-                return new DataSetArrayMultiFlexText($this->qid);
-            case Question::QT_VERTICAL_FILE_UPLOAD:
-                return new DataSetFileUpload($this->qid);
-            default:
-                throw new InvalidArgumentException('Missing question type in getDataSetObject');
-        };
+        $dataSetClass = (new QuestionTypeRegistry())->getImplementation((string) $type)['dataSet'] ?? null;
+        if (!is_string($dataSetClass) || $dataSetClass === '') {
+            throw new InvalidArgumentException('Missing question type in getDataSetObject');
+        }
+        return new $dataSetClass($this->qid);
     }
 
     /**

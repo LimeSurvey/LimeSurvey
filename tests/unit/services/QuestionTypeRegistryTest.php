@@ -43,8 +43,78 @@ class QuestionTypeRegistryTest extends TestBaseClass
     }
 
     /**
+     * The core question types are implemented by the classes of their folder in application/core/QuestionTypes,
+     * and both core lists have the same types.
+     *
+     * @return void
+     */
+    public function testCoreImplementations(): void
+    {
+        $registry = new QuestionTypeRegistry();
+
+        $this->assertSame(
+            [
+                'import'   => 'questiontypes.ShortFreeText.*',
+                'renderer' => 'RenderShortFreeText',
+                'dataSet'  => 'DataSetShortFreeText',
+            ],
+            $registry->getImplementation(\Question::QT_S_SHORT_FREE_TEXT)
+        );
+        $this->assertEqualsCanonicalizing(
+            array_keys(\QuestionType::coreModelsAttributes()),
+            array_keys(\QuestionType::coreImplementations()),
+            'Both core lists have the same question types'
+        );
+        $this->assertNull($registry->getImplementation('unknown_type'));
+    }
+
+    /**
+     * After importing the classes of a core question type, its renderer and data set classes exist.
+     *
+     * @return void
+     */
+    public function testEveryCoreTypeHasItsClasses(): void
+    {
+        foreach (\QuestionType::coreImplementations() as $code => $implementation) {
+            \LoadQuestionTypes::load((string) $code);
+            $this->assertTrue(
+                is_subclass_of($implementation['renderer'], \QuestionBaseRenderer::class),
+                "The renderer of question type $code exists"
+            );
+            $this->assertTrue(
+                is_subclass_of($implementation['dataSet'], \QuestionBaseDataSet::class),
+                "The data set of question type $code exists"
+            );
+        }
+    }
+
+    /**
+     * Unknown question types keep their fallbacks: The generic CSS class, and an exception for the
+     * renderer and the data set.
+     *
+     * @return void
+     */
+    public function testUnknownTypeFallbacks(): void
+    {
+        $this->assertSame('generic_question', \Question::getQuestionClass('unknown_type'));
+        $this->assertSame('text-short', \Question::getQuestionClass(\Question::QT_S_SHORT_FREE_TEXT));
+
+        $question = new \Question();
+        try {
+            $question->getRenderererObject([], 'unknown_type');
+            $this->fail('No renderer for an unknown type');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertSame('Missing question type in getRenderererObject', $exception->getMessage());
+        }
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Missing question type in getDataSetObject');
+        $question->getDataSetObject('unknown_type');
+    }
+
+    /**
      * A plugin adds a question type: It is listed after the core types, with the missing keys filled in
-     * and unknown keys left out, and QuestionType::modelsAttributes() lists it too.
+     * and unknown keys left out, and QuestionType::modelsAttributes() lists it too. Its implementation is
+     * kept apart from its description.
      *
      * @return void
      */
@@ -55,7 +125,9 @@ class QuestionTypeRegistryTest extends TestBaseClass
                 'description'  => 'Demo text',
                 'group'        => 'Text questions',
                 'subquestions' => 1,
-                'renderer'     => 'NotAKnownKey',
+                'class'        => 'demo-text',
+                'renderer'     => 'RenderDemoText',
+                'unknownKey'   => 'left out',
             ],
         ]);
         $registry = new QuestionTypeRegistry();
@@ -71,13 +143,18 @@ class QuestionTypeRegistryTest extends TestBaseClass
                 'hasdefaultvalues' => 0,
                 'assessable'       => 0,
                 'answerscales'     => 0,
-                'class'            => '',
+                'class'            => 'demo-text',
                 'code'             => 'demo_text',
             ],
             $registry->get('demo_text')
         );
+        $this->assertSame(
+            ['import' => null, 'renderer' => 'RenderDemoText', 'dataSet' => null],
+            $registry->getImplementation('demo_text')
+        );
         $this->assertTrue($registry->has('demo_text'));
         $this->assertArrayHasKey('demo_text', \QuestionType::modelsAttributes());
+        $this->assertSame('demo-text', \Question::getQuestionClass('demo_text'));
     }
 
     /**
@@ -107,6 +184,7 @@ class QuestionTypeRegistryTest extends TestBaseClass
         $invalidCodes = ['Z', '1digit_first', 'has space', str_repeat('a', 31)];
         $pluginTypes = array_fill_keys($invalidCodes, ['description' => 'Invalid code']);
         $pluginTypes['no_array'] = 'Not an array';
+        $pluginTypes['bad_renderer'] = ['renderer' => ['not', 'a', 'class name']];
         $pluginTypes[str_repeat('a', 30)] = ['description' => 'Longest valid code'];
         $this->subscribeTestPlugin($pluginTypes);
 

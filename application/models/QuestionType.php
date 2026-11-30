@@ -477,6 +477,168 @@ class QuestionType extends StaticModel
         ];
     }
 
+    /**
+     * Return how the core question types are implemented: The Yii alias of the folder with their classes,
+     * the class that renders them in the survey and the class that provides their data to the editor.
+     *
+     * @return array<string, array{import: string, renderer: string, dataSet: string}> type code => implementation
+     */
+    public static function coreImplementations()
+    {
+        return [
+            self::QT_1_ARRAY_DUAL => [
+                'import'   => 'questiontypes.ArrayMultiscale.*',
+                'renderer' => 'RenderArrayMultiscale',
+                'dataSet'  => 'DataSetArrayMultiscale',
+            ],
+            self::QT_5_POINT_CHOICE => [
+                'import'   => 'questiontypes.5PointChoice.*',
+                'renderer' => 'RenderFivePointChoice',
+                'dataSet'  => 'DataSetFivePointChoice',
+            ],
+            self::QT_A_ARRAY_5_POINT => [
+                'import'   => 'questiontypes.Array5ChoiceQuestions.*',
+                'renderer' => 'RenderArray5ChoiceQuestion',
+                'dataSet'  => 'DataSetArray5ChoiceQuestion',
+            ],
+            self::QT_B_ARRAY_10_POINT => [
+                'import'   => 'questiontypes.Array10ChoiceQuestions.*',
+                'renderer' => 'RenderArray10ChoiceQuestion',
+                'dataSet'  => 'DataSetArray10ChoiceQuestion',
+            ],
+            self::QT_C_ARRAY_YES_UNCERTAIN_NO => [
+                'import'   => 'questiontypes.ArrayYesUncertainNo.*',
+                'renderer' => 'RenderArrayYesUncertainNo',
+                'dataSet'  => 'DataSetArrayYesUncertainNo',
+            ],
+            self::QT_D_DATE => [
+                'import'   => 'questiontypes.Date.*',
+                'renderer' => 'RenderDate',
+                'dataSet'  => 'DataSetDate',
+            ],
+            self::QT_E_ARRAY_INC_SAME_DEC => [
+                'import'   => 'questiontypes.ArrayOfIncSameDecQuestions.*',
+                'renderer' => 'RenderArrayOfIncSameDecQuestions',
+                'dataSet'  => 'DataSetArrayOfIncSameDecQuestions',
+            ],
+            self::QT_F_ARRAY => [
+                'import'   => 'questiontypes.ArrayFlexibleRow.*',
+                'renderer' => 'RenderArrayFlexibleRow',
+                'dataSet'  => 'DataSetArrayFlexibleRow',
+            ],
+            self::QT_G_GENDER => [
+                'import'   => 'questiontypes.GenderDropdown.*',
+                'renderer' => 'RenderGenderDropdown',
+                'dataSet'  => 'DataSetGenderDropdown',
+            ],
+            self::QT_H_ARRAY_COLUMN => [
+                'import'   => 'questiontypes.ArrayFlexibleColumn.*',
+                'renderer' => 'RendererArrayFlexibleColumn',
+                'dataSet'  => 'DataSetArrayFlexibleColumn',
+            ],
+            self::QT_I_LANGUAGE => [
+                'import'   => 'questiontypes.Language.*',
+                'renderer' => 'RenderLanguageSelector',
+                'dataSet'  => 'DataSetLanguage',
+            ],
+            self::QT_J_MAP => [
+                'import'   => 'questiontypes.Map.*',
+                'renderer' => 'RenderMap',
+                'dataSet'  => 'DataSetMap',
+            ],
+            self::QT_K_MULTIPLE_NUMERICAL => [
+                'import'   => 'questiontypes.MultipleNumericalQuestion.*',
+                'renderer' => 'RenderMultipleNumerical',
+                'dataSet'  => 'DataSetMultipleNumerical',
+            ],
+            self::QT_L_LIST => [
+                'import'   => 'questiontypes.ListRadio.*',
+                'renderer' => 'RenderListRadio',
+                'dataSet'  => 'DataSetListRadio',
+            ],
+            self::QT_M_MULTIPLE_CHOICE => [
+                'import'   => 'questiontypes.MultipleChoice.*',
+                'renderer' => 'RenderMultipleChoice',
+                'dataSet'  => 'DataSetMultipleChoice',
+            ],
+            self::QT_N_NUMERICAL => [
+                'import'   => 'questiontypes.Numerical.*',
+                'renderer' => 'RenderNumerical',
+                'dataSet'  => 'DataSetNumerical',
+            ],
+            self::QT_O_LIST_WITH_COMMENT => [
+                'import'   => 'questiontypes.ListWithComment.*',
+                'renderer' => 'RenderListComment',
+                'dataSet'  => 'DataSetListWithComment',
+            ],
+            self::QT_P_MULTIPLE_CHOICE_WITH_COMMENTS => [
+                'import'   => 'questiontypes.MultipleChoiceWithComments.*',
+                'renderer' => 'RenderMultipleChoiceWithComments',
+                'dataSet'  => 'DataSetMultipleChoiceWithComments',
+            ],
+            self::QT_Q_MULTIPLE_SHORT_TEXT => [
+                'import'   => 'questiontypes.MultipleShortText.*',
+                'renderer' => 'RenderMultipleShortText',
+                'dataSet'  => 'DataSetMultipleShortText',
+            ],
+            self::QT_R_RANKING => [
+                'import'   => 'questiontypes.RankingStyle.*',
+                'renderer' => 'RenderRanking',
+                'dataSet'  => 'DataSetRanking',
+            ],
+            self::QT_S_SHORT_FREE_TEXT => [
+                'import'   => 'questiontypes.ShortFreeText.*',
+                'renderer' => 'RenderShortFreeText',
+                'dataSet'  => 'DataSetShortFreeText',
+            ],
+            self::QT_T_LONG_FREE_TEXT => [
+                'import'   => 'questiontypes.LongFreeText.*',
+                'renderer' => 'RenderLongFreeText',
+                'dataSet'  => 'DataSetLongFreeText',
+            ],
+            self::QT_U_HUGE_FREE_TEXT => [
+                'import'   => 'questiontypes.HugeFreeText.*',
+                'renderer' => 'RenderHugeFreeText',
+                'dataSet'  => 'DataSetHugeFreeText',
+            ],
+            self::QT_X_TEXT_DISPLAY => [
+                'import'   => 'questiontypes.BoilerplateQuestion.*',
+                'renderer' => 'RenderBoilerplate',
+                'dataSet'  => 'DataSetBoilerplate',
+            ],
+            self::QT_Y_YES_NO_RADIO => [
+                'import'   => 'questiontypes.YesNoRadio.*',
+                'renderer' => 'RenderYesNoRadio',
+                'dataSet'  => 'DataSetYesNoRadio',
+            ],
+            self::QT_EXCLAMATION_LIST_DROPDOWN => [
+                'import'   => 'questiontypes.ListDropdown.*',
+                'renderer' => 'RenderListDropdown',
+                'dataSet'  => 'DataSetListDropdown',
+            ],
+            self::QT_VERTICAL_FILE_UPLOAD => [
+                'import'   => 'questiontypes.FileUpload.*',
+                'renderer' => 'RenderFileUpload',
+                'dataSet'  => 'DataSetFileUpload',
+            ],
+            self::QT_ASTERISK_EQUATION => [
+                'import'   => 'questiontypes.Equation.*',
+                'renderer' => 'RenderEquation',
+                'dataSet'  => 'DataSetEquation',
+            ],
+            self::QT_COLON_ARRAY_NUMBERS => [
+                'import'   => 'questiontypes.ArrayMultiFlexNumbers.*',
+                'renderer' => 'RenderArrayMultiFlexNumbers',
+                'dataSet'  => 'DataSetArrayMultiFlexNumbers',
+            ],
+            self::QT_SEMICOLON_ARRAY_TEXT => [
+                'import'   => 'questiontypes.ArrayMultiFlexText.*',
+                'renderer' => 'RenderArrayMultiFlexText',
+                'dataSet'  => 'DataSetArrayMultiFlexText',
+            ],
+        ];
+    }
+
 
     /**
      * Get all type codes of that represent data in text (string longer than char)
