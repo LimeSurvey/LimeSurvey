@@ -57,8 +57,8 @@ var ModalEditor = function () {
             //LimeReplacementFieldsAction: "",
             LimeReplacementFieldsPath : settings.replacementFieldsPath,
             language : settings.language,
-            // Accessible name of the editor region, e.g. "Title editor"
-            applicationTitle: getEditorName(),
+            // Accessible name of the editor region, e.g. "Title editor". CKEditor inserts it as HTML.
+            applicationTitle: encodeHtml(getEditorName()),
             // Accessible name of the editing area, e.g. "Title editor. Press ALT+F10 for the toolbar, ALT+0 for help."
             title: getEditorTitle(),
         };
@@ -89,6 +89,16 @@ var ModalEditor = function () {
         return String(pattern).replace('%s', function () {
             return value;
         });
+    };
+
+    /**
+     * HTML-encodes a text for CKEditor settings that are inserted into its markup as HTML.
+     *
+     * @param {string|undefined} text Plain text
+     * @returns {string|undefined} The encoded text, or undefined if there is no text
+     */
+    var encodeHtml = function (text) {
+        return text === undefined ? undefined : CKEDITOR.tools.htmlEncode(String(text));
     };
 
     /**
