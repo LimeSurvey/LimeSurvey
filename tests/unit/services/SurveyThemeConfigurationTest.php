@@ -157,12 +157,14 @@ class SurveyThemeConfigurationTest extends TestBaseClass
             $this->assertSame(['css/variations/theme_mango.css', 'css/theme.css', 'css/my.css'], $filesCss['add']);
             $this->assertArrayNotHasKey('remove', $filesCss);
 
-            $savedTheme = \TemplateConfiguration::model()->findByAttributes($criteria);
+            \Template::resetInstance();
+            \TemplateConfiguration::$aPreparedToRender = [];
             set_error_handler(function ($severity, $message) {
                 throw new \ErrorException($message, 0, $severity);
             });
             try {
-                $savedTheme->removeFiles();
+                $renderedTheme = \Template::getInstance('fruity_twentythree', $survey->sid);
+                $this->assertSame((int)$survey->sid, (int)$renderedTheme->sid);
             } finally {
                 restore_error_handler();
             }
