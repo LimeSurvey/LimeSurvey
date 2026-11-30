@@ -1235,18 +1235,18 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
 }
 
 /**
- * XMLImportLabelsets()
- * Function resp[onsible to import a labelset from XML format.
- * @param string $sFullFilePath
- * @param mixed $options
- * @return array Array with count of imported labelsets, labels, warning, etc.
+ * Imports one or more label sets from a LimeSurvey label set XML file (.lsl).
+ *
+ * @param string $sFullFilePath Full path of the uploaded .lsl file
+ * @param array $options Import options, 'checkforduplicates' => 'on'|'off'
+ * @return array Counts of imported label sets and labels plus warnings, or 'fatalerror' if the file is not a valid label set file
  */
 function XMLImportLabelsets($sFullFilePath, $options)
 {
     $sXMLdata = (string) file_get_contents($sFullFilePath);
-    $xml = simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
-    if ($xml->LimeSurveyDocType != 'Label set') {
-        throw new Exception('This is not a valid LimeSurvey label set structure XML file.');
+    $xml = @simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
+    if ($xml === false || $xml->LimeSurveyDocType != 'Label set') {
+        return ['fatalerror' => gT("This is not a valid LimeSurvey label set structure XML file.")];
     }
     $aLSIDReplacements = $results = [];
     $results['labelsets'] = 0;
@@ -1518,6 +1518,11 @@ function importSurveyFile($sFullFilePath, $bTranslateLinksFields, $sNewSurveyNam
                         $aTokenCreateResults = array('tokentablecreated' => true);
                         $aImportResults = array_merge($aTokenCreateResults, $aImportResults);
                         $aTokenImportResults = XMLImportTokens(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename, $aImportResults['newsid']);
+                        if (!empty($aTokenImportResults['error'])) {
+                            // The survey is already imported: Report the invalid participant file as a warning
+                            $aTokenImportResults['warnings'][] = $aTokenImportResults['error'];
+                            unset($aTokenImportResults['error']);
+                        }
                     } else {
                         $aTokenImportResults['warnings'][] = gT("Unable to create survey participant list");
                     }
@@ -1533,6 +1538,11 @@ function importSurveyFile($sFullFilePath, $bTranslateLinksFields, $sNewSurveyNam
             foreach ($files as $filename) {
                 if (pathinfo((string) $filename, PATHINFO_EXTENSION) == 'lsi' && tableExists("timings_{$aImportResults['newsid']}")) {
                     $aTimingsImportResults = XMLImportTimings(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename, $aImportResults['newsid'], $aImportResults['FieldReMap']);
+                    if (!empty($aTimingsImportResults['error'])) {
+                        // The survey is already imported: Report the invalid timings file as a warning
+                        $aImportResults['importwarnings'][] = $aTimingsImportResults['error'];
+                        unset($aTimingsImportResults['error']);
+                    }
                     $aImportResults = array_merge($aTimingsImportResults, $aImportResults);
                     unlink(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename);
                     break;
@@ -3802,18 +3812,22 @@ function checkWrongQuestionAttributes($questionId)
 }
 
 /**
- * @param string $sFullFilePath
- * @return mixed
+ * Imports survey participants from a LimeSurvey participant data XML file (.lst).
+ *
+ * @param string $sFullFilePath Full path of the .lst file
+ * @param integer $iSurveyID Survey ID whose participant table receives the data
+ * @param boolean $sCreateMissingAttributeFields Whether to create attribute columns that are missing in the participant table
+ * @return array Number of imported participants and warnings, or 'error' if the file is not a valid participant data file
  */
 function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFields = true)
 {
     Yii::app()->loadHelper('database');
     $survey = Survey::model()->findByPk($iSurveyID);
     $sXMLdata = (string) file_get_contents($sFullFilePath);
-    $xml = simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
+    $xml = @simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
     $results = [];
     $results['warnings'] = array();
-    if ($xml->LimeSurveyDocType != 'Tokens') {
+    if ($xml === false || $xml->LimeSurveyDocType != 'Tokens') {
         $results['error'] = gT("This is not a valid participant data XML file.");
         return $results;
     }
@@ -4357,16 +4371,21 @@ function CSVImportResponses($sFullFilePath, $iSurveyId, $aOptions = array())
 
 
 /**
- * @param string $sFullFilePath
+ * Imports response timings from a LimeSurvey timings data XML file (.lsi).
+ *
+ * @param string $sFullFilePath Full path of the .lsi file
+ * @param integer $iSurveyID Survey ID whose timings table receives the data
+ * @param array $aFieldReMap Map of old field names to new field names after the survey import
+ * @return array Number of imported timing rows, or 'error' if the file is not a valid timings data file
  */
 function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
 {
     Yii::app()->loadHelper('database');
 
     $sXMLdata = (string) file_get_contents($sFullFilePath);
-    $xml = simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
+    $xml = @simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
     $results = [];
-    if ($xml->LimeSurveyDocType != 'Timings') {
+    if ($xml === false || $xml->LimeSurveyDocType != 'Timings') {
         $results['error'] = gT("This is not a valid timings data XML file.");
         return $results;
     }
