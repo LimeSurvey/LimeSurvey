@@ -3973,6 +3973,9 @@ function XMLReadResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
             if ($oXMLReader->name === 'LimeSurveyDocType' && $oXMLReader->nodeType == XMLReader::ELEMENT) {
                 $oXMLReader->read();
                 if ($oXMLReader->value != 'Responses') {
+                    $oXMLReader->close();
+                    // The archive import continues with other tables: Only one table can have IDENTITY_INSERT on
+                    switchMSSQLIdentityInsert('responses_' . $iSurveyID, false);
                     $results['error'] = gT("This is not a valid response data XML file.");
                     return $results;
                 }
