@@ -1,0 +1,124 @@
+
+<!-- List Radio -->
+
+<!-- answer -->
+
+<ul class="ls-answers answers-list radio-list  list-unstyled " role="radiogroup" aria-labelledby="ls-question-text-Q{QID}" aria-describedby="ls-question-help-Q{QID} ls-question-validation-Q{QID}">
+        
+<!-- answer_row -->
+<li id='javatbdQ{QID}_S{A1}' class='answer-item radio-item'  >
+    <input
+        type="radio"
+        value="A1"
+        name="Q{QID}"
+        id="answerQ{QID}A1"
+        
+        aria-labelledby="ls-question-text-Q{QID} answer-label-Q{QID}A1"
+        onclick="if (document.getElementById('answerQ{QID}othertext') != null) document.getElementById('answerQ{QID}othertext').value='';checkconditions(this.value, this.name, this.type)"
+     />
+    <label id="answer-label-Q{QID}A1" for="answerQ{QID}A1" class="control-label radio-label">
+        Answer one
+    </label>
+</li>
+<!-- end of answer_row -->
+
+<!-- answer_row -->
+<li id='javatbdQ{QID}_S{A2}' class='answer-item radio-item'  >
+    <input
+        type="radio"
+        value="A2"
+        name="Q{QID}"
+        id="answerQ{QID}A2"
+        
+        aria-labelledby="ls-question-text-Q{QID} answer-label-Q{QID}A2"
+        onclick="if (document.getElementById('answerQ{QID}othertext') != null) document.getElementById('answerQ{QID}othertext').value='';checkconditions(this.value, this.name, this.type)"
+     />
+    <label id="answer-label-Q{QID}A2" for="answerQ{QID}A2" class="control-label radio-label">
+        Answer two
+    </label>
+</li>
+<!-- end of answer_row -->
+
+<!-- answer_row_other -->
+<li id='javatbdQ{QID}_Cother' class='row answer-item radio-text-item radio-item d-flex ' role='group'  >
+        <!-- Checkbox + label -->
+        <div class="othertext-label-checkox-container  col-auto">
+            <input
+            type="radio"
+            value="-oth-"
+            name="Q{QID}"
+            id="SOTHQ{QID}"
+            
+            aria-labelledby="ls-question-text-Q{QID} label-id-Q{QID}"
+            />
+
+            <label for="SOTHQ{QID}" class="control-label label-radio" id="label-id-Q{QID}">Other:</label>
+        </div>
+
+        <!-- comment -->
+        <div class="text-item other-text-item col-auto">
+            <input
+            type="text"
+            class="form-control input-sm"
+            id="answerQ{QID}othertext"
+            name="Q{QID}_Cother"
+            title="Other:"
+             value=""
+                            aria-labelledby="label-id-Q{QID}"
+                                                            />
+        </div>
+
+            <script>
+        $("#answerQ{QID}othertext").on("keyup",function(){
+            if($.trim($(this).val())!=''){ $('#SOTHQ{QID}').click(); };
+        });
+        (function () {
+            var cb        = document.getElementById('SOTHQ{QID}');
+            var inputText = document.getElementById('answerQ{QID}othertext');
+            var item      = document.getElementById('javatbdQ{QID}_Cother');
+
+            var preClickChecked = false;
+
+            ['.other-text-item', '.othertext-suffix-label'].forEach(function (sel) {
+                var el = item.querySelector(sel);
+                if (!el) { return; }
+                el.addEventListener('mousedown', function () {
+                    preClickChecked = cb.checked;
+                });
+                el.addEventListener('click', function (event) {
+                    event.stopPropagation();
+                    if (event.target.tagName === 'INPUT') { return; }
+                    if (!preClickChecked) {
+                        cb.checked = true;
+                        inputText.focus();
+                        cb.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    // if preClickChecked was true, deselect-singlechoice.js handles it
+                });
+            });
+        }());
+    </script>
+</li>
+<!-- end of answer_row_other -->
+
+<!-- answer_row_noanswer -->
+<li id='javatbdQ{QID}' class="mb-3 answer-item radio-item no-anwser-item">
+    <input
+    type="radio"
+    name="Q{QID}"
+    id="answerQ{QID}"
+    value=""
+    
+    aria-labelledby="ls-question-text-Q{QID} answer-label-Q{QID}-noanswer"
+    onclick="if (document.getElementById('answerQ{QID}othertext') != null) document.getElementById('answerQ{QID}othertext').value='';checkconditions(this.value, this.name, this.type)"
+    />
+    <label id="answer-label-Q{QID}-noanswer" for="answerQ{QID}" class="control-label radio-label">
+        No answer
+    </label>
+</li>
+<!-- endof answer_row_noanswer -->
+
+</ul>
+<input id="javaQ{QID}" disabled="disabled" type="hidden" value="" name="javaQ{QID}" />
+<!-- end of answer -->
+ 

@@ -1,5 +1,7 @@
 <?php
 
+use LimeSurvey\Models\Services\QuestionTypeRegistry;
+
 /**
  * Class QuestionType
  * @property Question $question
@@ -119,14 +121,27 @@ class QuestionType extends StaticModel
     }
 
     /**
-     * @param string $language
-     * @return array
+     * Return all question types: The core types and the types added by plugins, see QuestionTypeRegistry.
+     *
+     * @param string|null $language the language of the core type descriptions, empty for the current language
+     * @return array<string, array> type code => definition
+     */
+    public static function modelsAttributes($language = '')
+    {
+        return (new QuestionTypeRegistry())->getAll($language);
+    }
+
+    /**
+     * Return the core question types, without the types added by plugins.
+     *
+     * @param string|null $language the language of the descriptions, empty for the current language
+     * @return array<string, array> type code => definition
      * Still used in QuestionAdministrationController
      *
      * TODO choose between self::modelsAttributes and QuestionTheme::findQuestionMetaData or QuestionTheme::getAllQuestionMetaData
      * TODO QuestionTheme 1591616914305: Needs to be replaced by @link QuestionTheme::getAllQuestionMetaData() however translations inside the xml need to be inserted first
      */
-    public static function modelsAttributes($language = '')
+    public static function coreModelsAttributes($language = '')
     {
         return [
             self::QT_1_ARRAY_DUAL => [
