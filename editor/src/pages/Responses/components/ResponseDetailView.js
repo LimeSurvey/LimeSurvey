@@ -4,8 +4,6 @@ import { Button } from 'components'
 import { QuestionPreview } from 'components/Survey'
 import { getCellInfo } from '../utils'
 import { getSiteUrl } from 'helpers'
-import { PluginSlot } from 'plugins/PluginSlot'
-import { PLUGIN_SLOTS } from 'plugins/slots'
 
 export const ResponseDetailView = ({
   language,
@@ -96,11 +94,6 @@ export const ResponseDetailView = ({
               {t('Referrer URL')}: {t('Not enabled')}
             </p>
           )}
-          <PluginSlot
-            slotName={PLUGIN_SLOTS.RESPONSE_DETAIL_EXTRA}
-            survey={survey}
-            response={rowData}
-          />
         </div>
         <div className="w-100 p-3 response-detail-view-action-buttons">
           <div className="d-flex justify-content-between gap-2 mb-3 pb-0 pt-0">

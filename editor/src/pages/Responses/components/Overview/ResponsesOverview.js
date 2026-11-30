@@ -175,7 +175,6 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
           hideActions={true}
           hideSelect={true}
           disableUpdatingResponses={true}
-          showExtraColumns={false}
         />
         <div
           onClick={() =>
