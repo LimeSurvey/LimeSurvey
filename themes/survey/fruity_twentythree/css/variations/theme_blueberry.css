@@ -14211,10 +14211,13 @@ body.error-page .error-title {
   letter-spacing: -0.017em;
   color: #1e1e1e;
 }
+body.error-page .error-tagline p,
+body.error-page .error-tagline ul,
 body.error-page .error-title p,
 body.error-page .error-title ul {
   margin: 0;
 }
+body.error-page .error-tagline .text-danger,
 body.error-page .error-title .text-danger {
   color: inherit !important;
 }

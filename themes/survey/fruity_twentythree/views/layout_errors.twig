@@ -60,13 +60,28 @@
                     {{ image(aSurveyInfo.options.brandlogofile, '', {"class": "logo img-fluid"}) }}
                 </div>
             {% endif %}
-            <p class="error-tagline">{{ gT("Something’s wrong, I can smell it…") }}</p>
+            {% set errorText %}{% if aError.error %}{{ aError.error }}{% endif %}{{ aError.title }}{% endset %}
+            {# A very long error does not fit as the heading: it moves to the small line and a short heading is shown instead #}
+            {% set isLongError = errorText|striptags|trim|length > 100 %}
+            <p class="error-tagline">
+                {% if isLongError %}
+                    {{ errorText }}
+                {% else %}
+                    {{ gT("Something’s wrong, I can smell it…") }}
+                {% endif %}
+            </p>
             {{ image("./files/error_dog.png", "", {"class": "error-image", "width": 310, "height": 400}) }}
             <h1 class="error-title">
-                {% if aError.error %}
-                    {{ aError.error }}
+                {% if not isLongError %}
+                    {{ errorText }}
+                {% elseif aError.type == 404 %}
+                    {{ gT("404: Sorry, we couldn’t fetch that one.") }}
+                {% elseif aError.error %}
+                    {# Only HTTP errors set aError.error; their type is the status code #}
+                    {{ gT("%s: Something’s wrong, I can smell it…")|format(aError.type) }}
+                {% else %}
+                    {{ gT("Something’s wrong, I can smell it…") }}
                 {% endif %}
-                {{ aError.title }}
             </h1>
             <div class="error-content">{{ aError.message }}</div>
             {% if aError.URL %}

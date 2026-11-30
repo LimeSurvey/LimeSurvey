@@ -50,7 +50,10 @@ body.error-page {
     line-height: $line-height-52;
     letter-spacing: -0.017em;
     color: $g-900;
+  }
 
+  .error-tagline,
+  .error-title {
     p,
     ul {
       margin: 0;
