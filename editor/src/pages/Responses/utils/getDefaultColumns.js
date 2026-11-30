@@ -5,7 +5,7 @@ import {
   // EditIcon,
   EyeIcon,
 } from 'components/icons'
-import { MeatballMenu } from 'components/MeatballMenu/MeatballMenu'
+import { ResponseActionsMenu } from '../components/ResponsesTable/ResponseActionsMenu'
 
 export const SelectColumnId = 'column-select'
 export const ActionsColumnId = 'response-actions'
@@ -16,6 +16,7 @@ export const getDefaultColumns = ({
   showColumnsManagment = () => {},
   onDownloadAllFilesClick = () => {},
   onDeleteResponseFilesClick = () => {},
+  getExtraActions = () => [],
 }) => {
   return {
     SELECT: {
@@ -45,8 +46,10 @@ export const getDefaultColumns = ({
           <ColumnsIcon />
         </span>
       ),
-      cell: () => (
-        <MeatballMenu
+      cell: ({ row }) => (
+        <ResponseActionsMenu
+          response={row?.original}
+          getExtraActions={getExtraActions}
           shouldDisableIfSurveyActive={false}
           items={[
             {
