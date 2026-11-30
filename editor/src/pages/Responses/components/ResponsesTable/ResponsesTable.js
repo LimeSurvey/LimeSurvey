@@ -16,6 +16,8 @@ import {
   getInitialColumnVisibility,
   generateColumns,
   generateData,
+  getExtraColumns,
+  useExtraResponseActions,
   SelectColumnId,
   ActionsColumnId,
   applyStoredColumnVisibility,
@@ -52,6 +54,7 @@ export const ResponsesTable = ({
   hideActions = false,
   hideSelect = false,
   disableUpdatingResponses = false,
+  showExtraColumns = true,
   deepLinkResponseId = null,
   onResponseModalOpen = () => {},
   onResponseModalClose = () => {},
@@ -175,6 +178,11 @@ export const ResponsesTable = ({
     },
   })
 
+  // Extra "Response actions" of plugins: One hook call per render, each row's menu reads the latest function
+  const getExtraResponseActions = useExtraResponseActions({ survey, table })
+  const extraActionsRef = useRef(getExtraResponseActions)
+  extraActionsRef.current = getExtraResponseActions
+
   useEffect(() => {
     if (!responsesData || !survey.sid) {
       return
@@ -186,6 +194,8 @@ export const ResponsesTable = ({
       showColumnsManagment: () => setShowColumnManagementModal(true),
       onDownloadAllFilesClick: () => handleDownloadAllFiles(false),
       onDeleteResponseFilesClick: () => handleOnActionFilesDeleteClick(),
+      // Through the ref: The actions column is built in an effect, the plugin's function changes per render
+      getExtraActions: (response) => extraActionsRef.current?.(response) ?? [],
     })
 
     /**
@@ -199,11 +209,15 @@ export const ResponsesTable = ({
       questionLabel: meta.questionLabel,
       title: meta.title,
     })
-    const generatedResponseColumns = generateColumns(
-      responsesData.surveyQuestions || surveyQuestions,
-      survey,
-      responsesData.timingFields
-    )
+    const generatedResponseColumns = [
+      ...generateColumns(
+        responsesData.surveyQuestions || surveyQuestions,
+        survey,
+        responsesData.timingFields
+      ),
+      // Columns added by plugins: Part of the column ids compared below
+      ...(showExtraColumns ? getExtraColumns(survey) : []),
+    ]
     const generatedTimingColumns = generatedResponseColumns.filter(
       (column) => column.meta?.columnCategory === 'timing'
     )
