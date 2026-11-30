@@ -3908,8 +3908,7 @@ function XMLImportResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
     libxml_clear_errors();
     try {
         $results = XMLReadResponses($sFullFilePath, $iSurveyID, $aFieldReMap);
-        $aParseErrors = array_filter(libxml_get_errors(), fn($oError) => $oError->level >= LIBXML_ERR_ERROR);
-        if (empty($results['error']) && !empty($aParseErrors)) {
+        if (empty($results['error']) && hasXMLParseErrors()) {
             $results['error'] = gT("This is not a valid response data XML file.");
         }
     } finally {
@@ -3921,7 +3920,24 @@ function XMLImportResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
 }
 
 /**
+ * Checks whether libxml collected an XML parse error since its errors were last cleared.
+ * Needs libxml_use_internal_errors(true), otherwise libxml collects no errors.
+ *
+ * @return bool True if at least one collected error has the level error or fatal
+ */
+function hasXMLParseErrors()
+{
+    foreach (libxml_get_errors() as $oError) {
+        if ($oError->level >= LIBXML_ERR_ERROR) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * Reads a response data XML file and inserts its responses into the survey's response table.
+ * Call it through XMLImportResponses(), which collects the XML parse errors this function checks.
  *
  * @param string $sFullFilePath Full path of the .lsr file
  * @param integer $iSurveyID Survey ID whose response table receives the data
@@ -4046,6 +4062,10 @@ function XMLReadResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
                                 }
                                 $oXMLReader->read();
                             }
+                        }
+                        if (hasXMLParseErrors()) {
+                            // The row is damaged or cut off (XMLReader then closes it by itself): Skip it, XMLImportResponses() reports the file
+                            break 2;
                         }
                         foreach ($rankings as $ranking) {
                             if (isset($aInsertData[$ranking]) && (!is_string($aInsertData[$ranking]))) {

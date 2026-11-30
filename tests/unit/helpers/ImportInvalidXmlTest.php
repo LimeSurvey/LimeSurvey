@@ -174,6 +174,51 @@ class ImportInvalidXmlTest extends TestBaseClass
     }
 
     /**
+     * Gives the cut-off parts of a response file that ends inside its second row.
+     *
+     * @return array[] Test cases with the content of the cut-off second row
+     */
+    public function cutOffResponseRowProvider(): array
+    {
+        return [
+            'cut before the start language' => ['<row><id><![CDATA[2]]></id>'],
+            'cut after the start language' => ['<row><id><![CDATA[2]]></id><startlanguage><![CDATA[en]]></startlanguage><lastpage><![CDATA[1]]>'],
+        ];
+    }
+
+    /**
+     * A response file that ends inside a row imports the complete rows and reports the response file as a warning.
+     *
+     * @dataProvider cutOffResponseRowProvider
+     * @param string $cutOffRow Content of the cut-off second row
+     * @return void
+     */
+    public function testArchiveWithCutOffResponseFileImportsCompleteRows(string $cutOffRow): void
+    {
+        $archive = $this->createArchive(
+            [
+                'survey_368399_responses.lsr' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<document><LimeSurveyDocType>Responses</LimeSurveyDocType><DBVersion>632</DBVersion>"
+                    . "<languages><language>en</language></languages><responses><rows>"
+                    . "<row><id><![CDATA[1]]></id><submitdate><![CDATA[1980-01-01 00:00:00]]></submitdate><lastpage><![CDATA[1]]></lastpage><startlanguage><![CDATA[en]]></startlanguage></row>"
+                    . $cutOffRow,
+            ],
+            false
+        );
+
+        $result = importSurveyFile($archive, false);
+        $this->assertNotEmpty($result['newsid']);
+        $this->deleteSurveyAfterTest($result['newsid']);
+
+        $this->assertArrayNotHasKey('error', $result);
+        $this->assertContains('This is not a valid response data XML file.', $result['importwarnings']);
+        $responseIds = \Yii::app()->db->createCommand()
+            ->select('id')
+            ->from(\Survey::model()->findByPk($result['newsid'])->responsesTableName)
+            ->queryColumn();
+        $this->assertEquals([1], $responseIds);
+    }
+
+    /**
      * Writes content to a temporary file that is removed after the test.
      *
      * @param string $extension File extension
