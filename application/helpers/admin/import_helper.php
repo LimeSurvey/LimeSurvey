@@ -1502,6 +1502,11 @@ function importSurveyFile($sFullFilePath, $bTranslateLinksFields, $sNewSurveyNam
                 if (pathinfo((string) $filename, PATHINFO_EXTENSION) == 'lsr') {
                     //Import the LSS file
                     $aResponseImportResults = XMLImportResponses(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename, $aImportResults['newsid'], $aImportResults['FieldReMap']);
+                    if (!empty($aResponseImportResults['error'])) {
+                        // The survey is already imported: Report the invalid response file as a warning
+                        $aResponseImportResults['warnings'][] = $aResponseImportResults['error'];
+                        unset($aResponseImportResults['error']);
+                    }
                     $aImportResults = array_merge($aResponseImportResults, $aImportResults);
                     $aImportResults['importwarnings'] = array_merge($aImportResults['importwarnings'], $aImportResults['warnings']);
                     unlink(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename);
@@ -1528,7 +1533,7 @@ function importSurveyFile($sFullFilePath, $bTranslateLinksFields, $sNewSurveyNam
                     }
 
                     $aImportResults = array_merge_recursive($aTokenImportResults, $aImportResults);
-                    $aImportResults['importwarnings'] = array_merge($aImportResults['importwarnings'], $aImportResults['warnings']);
+                    $aImportResults['importwarnings'] = array_merge($aImportResults['importwarnings'], $aTokenImportResults['warnings']);
                     unlink(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename);
                     break;
                 }
@@ -3889,10 +3894,42 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
 
 
 /**
- * @param string $sFullFilePath
- * @return mixed
+ * Imports responses from a LimeSurvey response data XML file (.lsr).
+ *
+ * @param string $sFullFilePath Full path of the .lsr file
+ * @param integer $iSurveyID Survey ID whose response table receives the data
+ * @param array $aFieldReMap Map of old field names to new field names after the survey import
+ * @return array Number of imported responses and warnings, or 'error' if the file is not a valid response data file
  */
 function XMLImportResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
+{
+    // Collect XML parser errors instead of raising PHP warnings
+    $bPreviousUseInternalErrors = libxml_use_internal_errors(true);
+    libxml_clear_errors();
+    try {
+        $results = XMLReadResponses($sFullFilePath, $iSurveyID, $aFieldReMap);
+        $aParseErrors = array_filter(libxml_get_errors(), fn($oError) => $oError->level >= LIBXML_ERR_ERROR);
+        if (empty($results['error']) && !empty($aParseErrors)) {
+            $results['error'] = gT("This is not a valid response data XML file.");
+        }
+    } finally {
+        libxml_clear_errors();
+        libxml_use_internal_errors($bPreviousUseInternalErrors);
+    }
+    $results['warnings'] = $results['warnings'] ?? [];
+    return $results;
+}
+
+/**
+ * Reads a response data XML file and inserts its responses into the survey's response table.
+ *
+ * @param string $sFullFilePath Full path of the .lsr file
+ * @param integer $iSurveyID Survey ID whose response table receives the data
+ * @param array $aFieldReMap Map of old field names to new field names after the survey import
+ * @return array Number of imported responses and warnings, or 'error' if the document type is not 'Responses'
+ * @throws Exception If a response cannot be saved
+ */
+function XMLReadResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
 {
     $qidMetadata = null;
     $survey = Survey::model()->findByPk($iSurveyID);

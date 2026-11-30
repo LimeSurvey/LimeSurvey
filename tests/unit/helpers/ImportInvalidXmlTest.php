@@ -77,8 +77,7 @@ class ImportInvalidXmlTest extends TestBaseClass
     public function testArchiveWithNonWellFormedParticipantFileImportsSurvey(): void
     {
         $archive = $this->createArchive(
-            'survey_368399_tokens.lst',
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<document>\n <LimeSurveyDocType>Tokens</LimeSurveyDocType>" . self::BROKEN_XML_TAIL,
+            ['survey_368399_tokens.lst' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<document>\n <LimeSurveyDocType>Tokens</LimeSurveyDocType>" . self::BROKEN_XML_TAIL],
             false
         );
 
@@ -98,8 +97,7 @@ class ImportInvalidXmlTest extends TestBaseClass
     public function testArchiveWithNonWellFormedTimingsFileImportsSurvey(): void
     {
         $archive = $this->createArchive(
-            'survey_368399_timings.lsi',
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<document>\n <LimeSurveyDocType>Timings</LimeSurveyDocType>" . self::BROKEN_XML_TAIL,
+            ['survey_368399_timings.lsi' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<document>\n <LimeSurveyDocType>Timings</LimeSurveyDocType>" . self::BROKEN_XML_TAIL],
             true
         );
 
@@ -109,6 +107,70 @@ class ImportInvalidXmlTest extends TestBaseClass
 
         $this->assertArrayNotHasKey('error', $result);
         $this->assertContains('This is not a valid timings data XML file.', $result['importwarnings']);
+    }
+
+    /**
+     * A survey archive with a non-well-formed response file imports the survey and reports the response file as a warning.
+     *
+     * @return void
+     */
+    public function testArchiveWithNonWellFormedResponseFileImportsSurvey(): void
+    {
+        $archive = $this->createArchive(
+            ['survey_368399_responses.lsr' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<document>\n <LimeSurveyDocType>Responses</LimeSurveyDocType>" . self::BROKEN_XML_TAIL],
+            false
+        );
+
+        $result = importSurveyFile($archive, false);
+        $this->assertNotEmpty($result['newsid']);
+        $this->deleteSurveyAfterTest($result['newsid']);
+
+        $this->assertArrayNotHasKey('error', $result);
+        $this->assertContains('This is not a valid response data XML file.', $result['importwarnings']);
+    }
+
+    /**
+     * A survey archive whose response file has another document type imports the survey and reports the response file as a warning.
+     *
+     * @return void
+     */
+    public function testArchiveWithWrongResponseFileTypeImportsSurvey(): void
+    {
+        $archive = $this->createArchive(
+            ['survey_368399_responses.lsr' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<document>\n <LimeSurveyDocType>Tokens</LimeSurveyDocType>\n</document>\n"],
+            false
+        );
+
+        $result = importSurveyFile($archive, false);
+        $this->assertNotEmpty($result['newsid']);
+        $this->deleteSurveyAfterTest($result['newsid']);
+
+        $this->assertArrayNotHasKey('error', $result);
+        $this->assertContains('This is not a valid response data XML file.', $result['importwarnings']);
+    }
+
+    /**
+     * The response file warning is listed once when the participant file is imported after it.
+     *
+     * @return void
+     */
+    public function testArchiveListsResponseWarningOnce(): void
+    {
+        $archive = $this->createArchive(
+            [
+                'survey_368399_responses.lsr' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<document>\n <LimeSurveyDocType>Responses</LimeSurveyDocType>" . self::BROKEN_XML_TAIL,
+                'survey_368399_tokens.lst' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<document>\n <LimeSurveyDocType>Tokens</LimeSurveyDocType>" . self::BROKEN_XML_TAIL,
+            ],
+            false
+        );
+
+        $result = importSurveyFile($archive, false);
+        $this->assertNotEmpty($result['newsid']);
+        $this->deleteSurveyAfterTest($result['newsid']);
+
+        $warningCounts = array_count_values($result['importwarnings']);
+        $this->assertSame(1, $warningCounts['This is not a valid response data XML file.']);
+        $this->assertSame(1, $warningCounts['This is not a valid participant data XML file.']);
     }
 
     /**
@@ -127,14 +189,13 @@ class ImportInvalidXmlTest extends TestBaseClass
     }
 
     /**
-     * Builds a survey archive from the survey and responses of access_modes_368399.lsa plus one extra file.
+     * Builds a survey archive from the survey and responses of access_modes_368399.lsa plus extra or replaced files.
      *
-     * @param string $extraFileName Name of the extra file inside the archive
-     * @param string $extraFileContent Content of the extra file
+     * @param string[] $extraFiles Content of the extra files by file name, survey_368399_responses.lsr replaces the responses
      * @param bool $saveTimings Whether the survey in the archive saves timings
      * @return string Full path of the archive
      */
-    private function createArchive(string $extraFileName, string $extraFileContent, bool $saveTimings): string
+    private function createArchive(array $extraFiles, bool $saveTimings): string
     {
         $source = new \ZipArchive();
         $source->open(self::$surveysFolder . '/access_modes_368399.lsa');
@@ -148,9 +209,13 @@ class ImportInvalidXmlTest extends TestBaseClass
         $archive = $this->createTempFile('lsa', '');
         $zip = new \ZipArchive();
         $zip->open($archive, \ZipArchive::OVERWRITE);
-        $zip->addFromString('survey_368399.lss', $surveyStructure);
-        $zip->addFromString('survey_368399_responses.lsr', $responses);
-        $zip->addFromString($extraFileName, $extraFileContent);
+        $files = array_merge(
+            ['survey_368399.lss' => $surveyStructure, 'survey_368399_responses.lsr' => $responses],
+            $extraFiles
+        );
+        foreach ($files as $fileName => $fileContent) {
+            $zip->addFromString($fileName, $fileContent);
+        }
         $zip->close();
         return $archive;
     }
