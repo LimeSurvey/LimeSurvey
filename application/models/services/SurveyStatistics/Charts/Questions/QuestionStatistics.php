@@ -382,8 +382,8 @@ class QuestionStatistics implements StatisticsChartInterface
                 'gid' => $question['gid'] ?? null,
                 'code' => $question['title'] ?? null,
                 'type' => $question['type'] ?? null,
-                // Human-readable question type description (e.g. "List (Radio)").
-                'typeLabel' => QuestionType::modelsAttributes($this->language)[$question['type']]['description'] ?? $question['type'] ?? null,
+                // Human-readable question type description (e.g. "List (Radio)"), in the interface language: Null makes gT() use the app language, the default empty string returns English.
+                'typeLabel' => QuestionType::modelsAttributes(null)[$question['type']]['description'] ?? $question['type'] ?? null,
                 // Theme code (e.g. "image_select-listradio") used to resolve the
                 // specific theme display name and image handling on the client.
                 'themeName' => $question['question_theme_name'] ?? null,
