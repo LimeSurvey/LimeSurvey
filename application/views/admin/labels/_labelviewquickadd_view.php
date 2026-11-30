@@ -6,7 +6,7 @@
           '/layouts/partial_modals/modal_header',
           ['modalTitle' => gT('Enter your labels:'), 'modalTitleId' => 'quickadd-title', 'modalTitleClass' => 'h5']
       );
-      ?>
+        ?>
       <div class="modal-body row">
           <p id="quickadd-help"><?php eT('Enter one label per line. You can provide a code by separating code and label text with a semicolon or tab. For multilingual surveys you add the translation(s) on the same line separated with a semicolon or tab.') ?></p>
           <?php // Short name (the modal title), the instructions above are the description ?>
