@@ -491,6 +491,10 @@ class SurveyThemeConfiguration
                 $files[$action] = array_values(array_filter($fileList, function ($file) use ($pattern) {
                     return is_string($file) && $file !== '' && !preg_match($pattern, $file);
                 }));
+                // TemplateConfiguration::getFilesTo() reads index 0 of every list
+                if (empty($files[$action])) {
+                    unset($files[$action]);
+                }
             }
         }
         if ($mode === 'replace') {

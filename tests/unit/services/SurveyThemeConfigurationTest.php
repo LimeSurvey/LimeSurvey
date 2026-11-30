@@ -155,7 +155,17 @@ class SurveyThemeConfigurationTest extends TestBaseClass
             $service->updateThemeOption((int)$survey->sid, ['templateName' => 'fruity_twentythree', 'cssframework' => 'mango']);
             $filesCss = json_decode(\TemplateConfiguration::model()->findByAttributes($criteria)->files_css, true);
             $this->assertSame(['css/variations/theme_mango.css', 'css/theme.css', 'css/my.css'], $filesCss['add']);
-            $this->assertSame([], $filesCss['remove']);
+            $this->assertArrayNotHasKey('remove', $filesCss);
+
+            $savedTheme = \TemplateConfiguration::model()->findByAttributes($criteria);
+            set_error_handler(function ($severity, $message) {
+                throw new \ErrorException($message, 0, $severity);
+            });
+            try {
+                $savedTheme->removeFiles();
+            } finally {
+                restore_error_handler();
+            }
 
             $service->updateThemeOption((int)$survey->sid, ['templateName' => 'fruity_twentythree', 'cssframework' => 'inherit']);
             $this->assertSame('inherit', \TemplateConfiguration::model()->findByAttributes($criteria)->files_css);
