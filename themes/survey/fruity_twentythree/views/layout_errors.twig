@@ -63,13 +63,13 @@
             {% set errorText %}{% if aError.error %}{{ aError.error }}{% endif %}{{ aError.title }}{% endset %}
             {# A very long error does not fit as the heading: it moves to the small line and a short heading is shown instead #}
             {% set isLongError = errorText|striptags|trim|length > 100 %}
-            <p class="error-tagline">
+            <div class="error-tagline">
                 {% if isLongError %}
                     {{ errorText }}
                 {% else %}
                     {{ gT("Something’s wrong, I can smell it…") }}
                 {% endif %}
-            </p>
+            </div>
             {{ image("./files/error_dog.png", "", {"class": "error-image", "width": 310, "height": 400}) }}
             <h1 class="error-title">
                 {% if not isLongError %}
