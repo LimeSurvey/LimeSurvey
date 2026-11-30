@@ -1,4 +1,4 @@
-import { decodeHTMLEntities, SURVEY_MENU_TITLES } from 'helpers';
+import { decodeHTMLEntities, SURVEY_MENU_TITLES } from 'helpers'
 
 export const settingsPanelOptions = (surveyId, menuEntries) => [
   {

@@ -234,7 +234,7 @@ export const SurveySettings = ({ id }) => {
         setRerenderSettings={setRerenderSettings}
       />
       {menu === 'advancedOptions' && <AdvancedOptionsSettings surveyId={id} />}
-      <PluginSlot slotName={PLUGIN_SLOTS.SURVEY_SETTINGS_EXTRA_MENU} /> 
+      <PluginSlot slotName={PLUGIN_SLOTS.SURVEY_SETTINGS_EXTRA_MENU} />
     </div>
   )
 }
