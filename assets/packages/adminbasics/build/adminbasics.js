@@ -17955,7 +17955,8 @@
 	  window.LS = window.LS || {};
 	  LS._confirmDeleteModalCount = (LS._confirmDeleteModalCount || 0) + 1;
 	  const titleId = 'confirm-delete-modal-title-' + LS._confirmDeleteModalCount,
-	    textId = 'confirm-delete-modal-text-' + LS._confirmDeleteModalCount;
+	    textId = 'confirm-delete-modal-text-' + LS._confirmDeleteModalCount,
+	    nameId = 'confirm-delete-modal-name-' + LS._confirmDeleteModalCount;
 	  const combineModal = () => {
 	      const thisContent = contentBlock.clone();
 	      thisContent.append(bodyBlock.clone());
@@ -17973,13 +17974,13 @@
 	      thisContent.append(thisFooter);
 	      modalObject = outerBlock.clone();
 	      // Accessible name of the dialog: The title, or the confirmation question when there is no title.
-	      // The question is copied as text, since AJAX responses replace the body that holds it.
+	      // The question gets its own hidden naming element outside the body, since AJAX responses replace the body.
+	      // It keeps the markup, so text alternatives like image alt texts stay part of the name.
 	      if (confirmTitle !== '') {
 	        modalObject.attr('aria-labelledby', titleId).attr('aria-describedby', textId);
 	      } else {
-	        // DOMParser: Reads the text without loading images or running handlers of the markup
-	        const questionText = new DOMParser().parseFromString(String(confirmText), 'text/html').body.textContent;
-	        modalObject.attr('aria-label', questionText.trim());
+	        thisContent.append($('<div hidden></div>').attr('id', nameId));
+	        modalObject.attr('aria-labelledby', nameId);
 	      }
 	      modalObject.append(innerBlock.clone().append(thisContent));
 	    },
@@ -17999,6 +18000,8 @@
 	      formObject.append($("<input type='hidden'>").attr("name", LS.data.csrfTokenName).attr("value", LS.data.csrfToken));
 	      modalObject.find('.modal-body').append(formObject);
 	      modalObject.find('.modal-body').append($('<p></p>').attr('id', textId).html(confirmText));
+	      // Filled on show, like the body: The markup isn't rendered before the dialog opens
+	      modalObject.find('#' + nameId).html(confirmText);
 	      if (showTextArea !== '') {
 	        modalObject.find('form').append('<textarea id="modalTextArea" name="modalTextArea" class="form-control mb-3"></textarea>');
 	      }
