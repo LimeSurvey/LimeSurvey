@@ -23,6 +23,7 @@ import {
   ResponsesStatistics,
 } from './components'
 import { ResponsesHeader } from './ResponsesHeader'
+import { ActiveFilters } from './components/ActiveFilters'
 import { TAB_KEYS } from './utils'
 import { ResponsesOverview } from './components/Overview/ResponsesOverview'
 import { panelItemsKeys } from './Sidebars'
@@ -453,6 +454,14 @@ export const Responses = () => {
                 setAppliedFilters={setAppliedFilters}
               />
             </div>
+          )}
+          {menu === panelItemsKeys.list && (
+            <ActiveFilters
+              className="mb-3"
+              appliedFilters={appliedFilters}
+              questionOptions={questionOptions}
+              survey={survey}
+            />
           )}
           {renderCurrentMenu()}
         </div>

@@ -9,7 +9,6 @@ import {
   getSurveyFieldKind,
 } from '../ResponsesStatistics/StatisticsFiltersModal/utils'
 
-
 const formatDate = (date) => dayJsHelper(date).format('D MMM YYYY')
 
 const isSet = (value) => value !== '' && value !== null && value !== undefined
