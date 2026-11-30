@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: LimeSurvey language file\n"
 "Report-Msgid-Bugs-To: https://translate.limesurvey.org/\n"
-"POT-Creation-Date: 2026-11-24 06:36:20+00:00\n"
+"POT-Creation-Date: 2026-11-30 13:38:37+00:00\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -104,7 +104,7 @@ msgstr ""
 #: application/controllers/admin/Expressions.php:73
 #: application/controllers/admin/Expressions.php:93
 #: application/controllers/admin/Expressions.php:140
-#: application/controllers/admin/Labels.php:441
+#: application/controllers/admin/Labels.php:443
 #: application/controllers/admin/ParticipantsAction.php:2971
 #: application/controllers/admin/PrintableSurvey.php:38
 #: application/controllers/admin/Saved.php:37
@@ -186,7 +186,7 @@ msgstr ""
 #: application/controllers/SurveyAdministrationController.php:2887
 #: application/controllers/SurveyAdministrationController.php:3657
 #: application/controllers/SurveyPermissionsController.php:73
-#: application/controllers/SurveyPermissionsController.php:235
+#: application/controllers/SurveyPermissionsController.php:241
 #: application/controllers/ThemeOptionsController.php:750
 #: application/controllers/admin/EmailTemplates.php:93
 #: application/controllers/admin/Export.php:1299
@@ -326,7 +326,7 @@ msgstr ""
 
 #: application/controllers/AssessmentController.php:335
 #: application/core/LsDefaultDataSets.php:444
-#: application/models/Survey.php:2619
+#: application/models/Survey.php:2622
 #: application/models/TemplateManifest.php:168
 #: application/views/assessment/assessments_view.php:15
 #: application/views/surveyAdministration/copySurveyResult_view.php:63
@@ -1157,7 +1157,7 @@ msgstr ""
 #: application/controllers/survey/SurveyIndex.php:149
 #: application/core/SurveyCommonAction.php:166
 #: application/helpers/export_helper.php:2303
-#: application/models/services/QuestionAggregateService/QuestionService.php:408
+#: application/models/services/QuestionAggregateService/QuestionService.php:400
 #, gp-priority: high
 msgid "Invalid question ID"
 msgstr ""
@@ -1321,7 +1321,7 @@ msgstr ""
 #: application/controllers/survey/SurveyIndex.php:139
 #: application/core/SurveyCommonAction.php:180
 #: application/helpers/export_helper.php:2148
-#: application/models/services/QuestionAggregateService/QuestionService.php:400
+#: application/models/services/QuestionAggregateService/QuestionService.php:392
 #, gp-priority: high
 msgid "Invalid group ID"
 msgstr ""
@@ -1348,8 +1348,8 @@ msgstr ""
 #: application/controllers/UserManagementController.php:1483
 #: application/controllers/UserManagementController.php:1597
 #: application/controllers/UserRoleController.php:372
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:25
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:58
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:28
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:61
 #: application/extensions/admin/survey/ListSurveysWidget/views/massive_actions/_action_results.php:11
 #: application/extensions/admin/survey/ListSurveysWidget/views/massive_actions/_export_archive_results.php:14
 #: application/models/FailedEmail.php:80 application/models/FailedEmail.php:145
@@ -1448,7 +1448,7 @@ msgstr ""
 
 #: application/controllers/QuestionAdministrationController.php:2660
 #: application/models/ParticipantAttributeName.php:89
-#: application/models/QuestionAttribute.php:491
+#: application/models/QuestionAttribute.php:492
 #: application/models/services/QuestionAttributeProvider.php:31
 msgid "Attribute"
 msgstr ""
@@ -1496,6 +1496,7 @@ msgid "Base language"
 msgstr ""
 
 #: application/controllers/QuickTranslationController.php:87
+#: application/models/services/SurveyAggregateService/GeneralSettings.php:498
 msgid "Invalid language"
 msgstr ""
 
@@ -1547,7 +1548,7 @@ msgstr ""
 #: application/views/admin/token/surveyParticipantView.php:75
 #: application/views/quotas/index.php:71
 #: editor/src/helpers/getSurveyParticipantAttributes.js:16
-#: editor/src/pages/Responses/components/ResponseDetailView.js:62
+#: editor/src/pages/Responses/components/ResponseDetailView.js:68
 #: editor/src/pages/Responses/utils/generateColumns.js:85
 #: themes/survey/bootswatch/config.xml:196
 #: themes/survey/fruity_twentythree/config.xml:321
@@ -1723,7 +1724,7 @@ msgid "Browse responses"
 msgstr ""
 
 #: application/controllers/ResponsesController.php:84
-#: editor/src/pages/Responses/Responses.js:233
+#: editor/src/pages/Responses/Responses.js:249
 msgid "Sorry, this response was not found."
 msgstr ""
 
@@ -1950,7 +1951,7 @@ msgstr ""
 #: application/models/TokenDynamic.php:904 application/models/User.php:970
 #: application/views/SurveysGroupsPermission/subviews/currentUsersList.php:7
 #: application/views/admin/emailtemplates/email_language_template_tab.php:130
-#: application/views/admin/labels/_labelviewtabcontent_view.php:27
+#: application/views/admin/labels/_labelviewtabcontent_view.php:28
 #: application/views/admin/labels/labelsets_view.php:48
 #: application/views/admin/pluginmanager/index.php:92
 #: application/views/admin/survey/subview/accordion/_integration_panel.php:73
@@ -1992,7 +1993,7 @@ msgstr ""
 #: application/controllers/SurveyPermissionsController.php:117
 #: application/controllers/SurveyPermissionsController.php:151
 #: application/controllers/SurveyPermissionsController.php:200
-#: application/controllers/SurveyPermissionsController.php:261
+#: application/controllers/SurveyPermissionsController.php:267
 msgid "No permission or survey does not exist."
 msgstr ""
 
@@ -2271,8 +2272,8 @@ msgstr ""
 
 #: application/controllers/SurveyAdministrationController.php:516
 #: application/core/SurveyCommonAction.php:583
-#: application/extensions/admin/BoxesWidget/BoxesWidget.php:138
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:101
+#: application/extensions/admin/BoxesWidget/BoxesWidget.php:145
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:104
 #: application/helpers/LayoutHelper.php:269
 #: application/views/dashboard/welcome.php:20
 #: application/views/surveyAdministration/tabCreate_view.php:131
@@ -2413,7 +2414,7 @@ msgstr ""
 #: application/views/userManagement/partial/topbarBtns/leftSideButtons.php:47
 #: application/views/userRole/massiveAction/_updatepermissions.php:37
 #: application/views/userRole/partials/_permissions.php:40
-#: editor/src/components/TopBar/TopBarActions.js:139
+#: editor/src/components/TopBar/TopBarActions.js:138
 #: editor/src/pages/Responses/components/BulkActions.js:47
 #, gp-priority: high
 msgid "Export"
@@ -2511,7 +2512,7 @@ msgstr ""
 #: editor/src/components/ConditionDesigner/Overlays/DeleteScenarioOverlay.js:35
 #: editor/src/components/ConditionDesigner/Overlays/ResetAllConditionsOverlay.js:31
 #: editor/src/components/Survey/Questions/QuestionFooter.js:52
-#: editor/src/components/SurveyStructure/RowQuestionsList.js:108
+#: editor/src/components/SurveyStructure/RowQuestionsList.js:104
 #: editor/src/pages/Responses/components/BulkActions.js:59
 #: editor/src/pages/Responses/components/ResponseModals.js:49
 #, gp-priority: high
@@ -2555,7 +2556,7 @@ msgstr ""
 #: application/views/questionAdministration/partial/topbarBtns/questionToolsDropdownItems.php:87
 #: editor/src/components/Survey/Questions/QuestionFooter.js:48
 #: editor/src/components/SurveyStructure/RowQuestion.js:57
-#: editor/src/components/SurveyStructure/RowQuestionsList.js:104
+#: editor/src/components/SurveyStructure/RowQuestionsList.js:100
 #: editor/src/pages/Editor/EditorTutorial.js:127
 msgid "Delete question"
 msgstr ""
@@ -2930,6 +2931,8 @@ msgstr ""
 #: application/models/services/Quotas.php:186
 #: application/models/services/SurveyCondition.php:735
 #: application/models/services/SurveyCondition.php:953
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionMultipleChartsProcessor.php:37
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionProcessor.php:142
 #: application/views/admin/dataentry/content_view.php:611
 #: application/views/admin/dataentry/content_view.php:680
 #: application/views/admin/dataentry/vvimport.php:56
@@ -3111,6 +3114,8 @@ msgstr ""
 #: application/models/services/Quotas.php:185
 #: application/models/services/SurveyCondition.php:733
 #: application/models/services/SurveyCondition.php:952
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionMultipleChartsProcessor.php:37
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionProcessor.php:142
 #: application/views/admin/conditions/deleteAllConditions.php:17
 #: application/views/admin/dataentry/content_view.php:610
 #: application/views/admin/dataentry/content_view.php:678
@@ -3332,8 +3337,8 @@ msgstr ""
 #: application/controllers/admin/Tokens.php:1840
 #: application/core/plugins/TwoFactorAdminLogin/models/TFAUser.php:68
 #: application/core/plugins/TwoFactorAdminLogin/views/_partial/create.php:47
-#: application/extensions/admin/grid/ColumnFilterWidget/views/columns_filter.php:63
-#: application/extensions/admin/grid/ColumnFilterWidget/views/columns_organize.php:72
+#: application/extensions/admin/grid/ColumnFilterWidget/views/columns_filter.php:64
+#: application/extensions/admin/grid/ColumnFilterWidget/views/columns_organize.php:73
 #: application/extensions/admin/grid/FloatingActionsWidget/actions/ParticipantListMassiveActions.php:94
 #: application/extensions/admin/grid/FloatingActionsWidget/actions/QuestionListMassiveActions.php:29
 #: application/extensions/admin/grid/FloatingActionsWidget/actions/SurveyThemeMassiveActions.php:38
@@ -3441,8 +3446,8 @@ msgstr ""
 #: editor/src/components/ImportSurvey/ImportSurveyModal.js:138
 #: editor/src/components/Modals/ComponentModal.js:16
 #: editor/src/components/Modals/ConfirmModal.js:52
-#: editor/src/components/PublicSurveyAlias/PublicSurveyAlias.js:179
-#: editor/src/components/Survey/Questions/QuestionPreview/QuestionPreviewBody.js:136
+#: editor/src/components/PublicSurveyAlias/PublicSurveyAlias.js:180
+#: editor/src/components/Survey/Questions/QuestionPreview/QuestionPreviewBody.js:176
 #: editor/src/components/SurveyStatusSwitchPopup/SurveyStatusSwitchPopupFooter.js:30
 #: editor/src/components/UIComponents/DateRangePicker/DateRangeActions.js:23
 #: editor/src/pages/Responses/components/ColumnsManagement.js:369
@@ -3466,7 +3471,7 @@ msgstr ""
 #: application/views/admin/globalsettings/partial/topbarBtns_surveysettings/rightSideButtons.php:40
 #: application/views/admin/labels/editlabel_view.php:99
 #: application/views/admin/labels/partials/topbarBtns_newimport/rightSideButtons.php:8
-#: application/views/admin/labels/partials/topbarBtns_singlelabelset/rightSideButtons.php:42
+#: application/views/admin/labels/partials/topbarBtns_singlelabelset/rightSideButtons.php:48
 #: application/views/admin/participants/blacklist_view.php:140
 #: application/views/admin/participants/modal_subviews/_editAttribute.php:196
 #: application/views/admin/participants/modal_subviews/_editParticipant.php:8
@@ -3511,7 +3516,7 @@ msgstr ""
 #: application/views/userManagement/partial/edittemplatepermissions.php:63
 #: application/views/userRole/partials/_form.php:12
 #: application/views/userRole/partials/_permissions.php:127
-#: editor/src/components/PublicSurveyAlias/PublicSurveyAlias.js:182
+#: editor/src/components/PublicSurveyAlias/PublicSurveyAlias.js:183
 #: themes/survey/bootswatch/config.xml:255
 #: themes/survey/fruity_twentythree/config.xml:408
 #: themes/survey/vanilla/config.xml:246
@@ -3580,54 +3585,57 @@ msgstr ""
 msgid "Unknown action."
 msgstr ""
 
-#: application/controllers/SurveyPermissionsController.php:218
+#: application/controllers/SurveyPermissionsController.php:217
+#: application/controllers/SurveyPermissionsController.php:294
+#: application/controllers/SurveysGroupsPermissionController.php:252
+msgid "You do not have permission to this user group."
+msgstr ""
+
+#: application/controllers/SurveyPermissionsController.php:221
 msgid "Unknown user group."
 msgstr ""
 
-#: application/controllers/SurveyPermissionsController.php:226
-msgid "Unknown user."
-msgstr ""
-
-#: application/controllers/SurveyPermissionsController.php:276
+#: application/controllers/SurveyPermissionsController.php:228
+#: application/controllers/SurveyPermissionsController.php:282
+#: application/controllers/SurveyPermissionsController.php:325
 #: application/controllers/SurveysGroupsPermissionController.php:375
 #: application/controllers/SurveysGroupsPermissionController.php:428
 msgid "You do not have permission to access this user."
 msgstr ""
 
-#: application/controllers/SurveyPermissionsController.php:280
+#: application/controllers/SurveyPermissionsController.php:232
+msgid "Unknown user."
+msgstr ""
+
+#: application/controllers/SurveyPermissionsController.php:286
 msgid "Successfully saved permissions for user."
 msgstr ""
 
-#: application/controllers/SurveyPermissionsController.php:282
+#: application/controllers/SurveyPermissionsController.php:288
 msgid "Error saving permissions for user."
 msgstr ""
 
-#: application/controllers/SurveyPermissionsController.php:288
-#: application/controllers/SurveysGroupsPermissionController.php:252
-msgid "You do not have permission to this user group."
-msgstr ""
-
-#: application/controllers/SurveyPermissionsController.php:292
+#: application/controllers/SurveyPermissionsController.php:298
 msgid "Successfully saved permissions for user group."
 msgstr ""
 
-#: application/controllers/SurveyPermissionsController.php:294
+#: application/controllers/SurveyPermissionsController.php:300
 msgid "Error saving permissions for user group."
 msgstr ""
 
-#: application/controllers/SurveyPermissionsController.php:298
+#: application/controllers/SurveyPermissionsController.php:304
 msgid "Unknown action. Error saving permissions."
 msgstr ""
 
-#: application/controllers/SurveyPermissionsController.php:313
+#: application/controllers/SurveyPermissionsController.php:319
 msgid "No permission to delete survey permissions from user."
 msgstr ""
 
-#: application/controllers/SurveyPermissionsController.php:323
+#: application/controllers/SurveyPermissionsController.php:332
 msgid "No survey permissions deleted."
 msgstr ""
 
-#: application/controllers/SurveyPermissionsController.php:325
+#: application/controllers/SurveyPermissionsController.php:334
 msgid "Survey permissions deleted."
 msgstr ""
 
@@ -3684,7 +3692,7 @@ msgid "Please contact %s to report this problem."
 msgstr ""
 
 #: application/controllers/SurveysController.php:157
-#: application/views/admin/super/admin_notifications.php:98
+#: application/views/admin/super/admin_notifications.php:100
 msgid "Error %s"
 msgstr ""
 
@@ -3970,7 +3978,7 @@ msgstr ""
 #: application/controllers/UploaderController.php:258
 #: application/controllers/UploaderController.php:371
 #: application/controllers/UploaderController.php:412
-#: application/views/admin/super/admin_notifications.php:100
+#: application/views/admin/super/admin_notifications.php:102
 #, gp-priority: high
 msgid "An unknown error occurred"
 msgstr ""
@@ -4980,6 +4988,10 @@ msgstr ""
 #: application/models/services/SurveyCondition.php:1001
 #: application/models/services/SurveyCondition.php:1020
 #: application/models/services/SurveyCondition.php:1565
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/AbstractQuestionProcessor.php:213
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/DualScaleProcessor.php:49
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/DualScaleProcessor.php:86
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/TextProcessor.php:31
 #: application/views/admin/dataentry/content_view.php:49
 #: application/views/survey/questions/answer/arrays/dualscale/answer.twig:164
 #: application/views/survey/questions/answer/arrays/dualscale/answer.twig:210
@@ -5046,6 +5058,7 @@ msgstr ""
 #: application/helpers/userstatistics_helper.php:1095
 #: application/models/services/Quotas.php:140
 #: application/models/services/SurveyCondition.php:960
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionProcessor.php:124
 #: application/views/admin/dataentry/content_view.php:91
 #: application/views/admin/export/statistics_subviews/_question.php:408
 #: application/views/survey/questions/answer/gender/buttons/answer.twig:21
@@ -5072,6 +5085,7 @@ msgstr ""
 #: application/helpers/userstatistics_helper.php:1096
 #: application/models/services/Quotas.php:139
 #: application/models/services/SurveyCondition.php:961
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionProcessor.php:124
 #: application/views/admin/dataentry/content_view.php:92
 #: application/views/admin/export/statistics_subviews/_question.php:416
 #: application/views/survey/questions/answer/gender/buttons/answer.twig:27
@@ -5129,7 +5143,8 @@ msgstr ""
 #: application/models/services/Export/ExportAnswerFormatter.php:162
 #: application/models/services/SurveyCondition.php:940
 #: application/models/services/SurveyCondition.php:1015
-#: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionProcessor.php:80
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/MultipleChoiceProcessor.php:54
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionProcessor.php:83
 #: application/views/admin/dataentry/content_view.php:166
 #: application/views/admin/dataentry/content_view.php:170
 #: application/views/admin/dataentry/content_view.php:193
@@ -5194,6 +5209,7 @@ msgstr ""
 #: application/helpers/expressions/em_manager_helper.php:3472
 #: application/helpers/userstatistics_helper.php:985
 #: application/models/services/SurveyCondition.php:734
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionMultipleChartsProcessor.php:37
 #: application/views/admin/dataentry/content_view.php:679
 #: application/views/admin/export/statistics_subviews/_question.php:599
 #: application/views/survey/questions/answer/arrays/yesnouncertain/rows/answer_row.twig:59
@@ -5221,6 +5237,7 @@ msgstr ""
 #: application/helpers/expressions/em_manager_helper.php:3475
 #: application/helpers/userstatistics_helper.php:997
 #: application/models/services/SurveyCondition.php:739
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionMultipleChartsProcessor.php:40
 #: application/views/admin/dataentry/content_view.php:702
 #: application/views/admin/export/statistics_subviews/_question.php:646
 #: application/views/survey/questions/answer/arrays/increasesamedecrease/rows/answer_row.twig:46
@@ -5248,6 +5265,7 @@ msgstr ""
 #: application/helpers/expressions/em_manager_helper.php:3476
 #: application/helpers/userstatistics_helper.php:998
 #: application/models/services/SurveyCondition.php:740
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionMultipleChartsProcessor.php:40
 #: application/views/admin/dataentry/content_view.php:703
 #: application/views/admin/export/statistics_subviews/_question.php:653
 #: application/views/survey/questions/answer/arrays/increasesamedecrease/rows/answer_row.twig:61
@@ -5275,6 +5293,7 @@ msgstr ""
 #: application/helpers/expressions/em_manager_helper.php:3477
 #: application/helpers/userstatistics_helper.php:999
 #: application/models/services/SurveyCondition.php:741
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionMultipleChartsProcessor.php:40
 #: application/views/admin/dataentry/content_view.php:704
 #: application/views/admin/export/statistics_subviews/_question.php:660
 #: application/views/survey/questions/answer/arrays/increasesamedecrease/rows/answer_row.twig:76
@@ -5577,8 +5596,8 @@ msgstr ""
 #: application/views/admin/export/exportresults_view.php:23
 #: application/views/admin/export/vv_view.php:110
 #: editor/src/components/TopBar/Button/ActionButton.js:45
-#: editor/src/pages/Responses/Responses.js:420
-#: editor/src/pages/Responses/Responses.js:433
+#: editor/src/pages/Responses/Responses.js:436
+#: editor/src/pages/Responses/Responses.js:449
 msgid "Export results"
 msgstr ""
 
@@ -5647,7 +5666,7 @@ msgstr ""
 #: application/controllers/admin/Export.php:1090
 #: application/controllers/admin/Update.php:218
 #: application/models/services/CopyQuestion.php:446
-#: application/views/admin/super/admin_notifications.php:99
+#: application/views/admin/super/admin_notifications.php:101
 #: application/views/admin/update/check_updates/update_buttons/_updatesavailable_error.php:77
 msgid "Unknown error"
 msgstr ""
@@ -5830,49 +5849,49 @@ msgstr ""
 msgid "Label set list"
 msgstr ""
 
-#: application/controllers/admin/Labels.php:355
-#: application/controllers/admin/Labels.php:529
+#: application/controllers/admin/Labels.php:357
+#: application/controllers/admin/Labels.php:531
 msgid "Label set successfully saved."
 msgstr ""
 
-#: application/controllers/admin/Labels.php:372
+#: application/controllers/admin/Labels.php:374
 msgid "Label set successfully deleted."
 msgstr ""
 
-#: application/controllers/admin/Labels.php:404
+#: application/controllers/admin/Labels.php:406
 msgid "Label set successfully created."
 msgstr ""
 
-#: application/controllers/admin/Labels.php:407
+#: application/controllers/admin/Labels.php:409
 msgid "Label could not be created."
 msgstr ""
 
-#: application/controllers/admin/Labels.php:423
+#: application/controllers/admin/Labels.php:425
 msgid "Label set “%s” was successfully deleted."
 msgstr ""
 
-#: application/controllers/admin/Labels.php:425
+#: application/controllers/admin/Labels.php:427
 msgid "Unable to delete label set %s."
 msgstr ""
 
-#: application/controllers/admin/Labels.php:445
+#: application/controllers/admin/Labels.php:447
 #: application/views/admin/labels/partials/topbarBtns/rightSideButtons.php:11
 msgid "Export multiple label sets"
 msgstr ""
 
-#: application/controllers/admin/Labels.php:508
+#: application/controllers/admin/Labels.php:510
 msgid "Could not save label set: Label set name is empty."
 msgstr ""
 
-#: application/controllers/admin/Labels.php:511
+#: application/controllers/admin/Labels.php:513
 msgid "Could not save label set: Found no answers."
 msgstr ""
 
-#: application/controllers/admin/Labels.php:557
+#: application/controllers/admin/Labels.php:559
 msgid "Label set successfully updated"
 msgstr ""
 
-#: application/controllers/admin/Labels.php:771
+#: application/controllers/admin/Labels.php:773
 #: application/views/admin/survey/Question/_subQuestionsAndAnwsersJsVariables.php:19
 msgid "Label set not found"
 msgstr ""
@@ -6222,6 +6241,7 @@ msgstr ""
 
 #. Shown to survey participants
 #: application/controllers/admin/PluginManagerController.php:411
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:27
 #: application/core/plugins/TwoFactorAdminLogin/views/_partial/error.php:36
 #: application/extensions/AlertWidget/views/alert.php:65
 #: application/extensions/BaselineModalWidget/views/modal.php:18
@@ -6245,7 +6265,7 @@ msgstr ""
 #: application/views/admin/globalsettings/partial/topbarBtns_surveysettings/rightSideButtons.php:9
 #: application/views/admin/labels/_labelviewquickadd_view.php:6
 #: application/views/admin/labels/partials/topbarBtns_export/rightSideButtons.php:9
-#: application/views/admin/labels/partials/topbarBtns_singlelabelset/rightSideButtons.php:9
+#: application/views/admin/labels/partials/topbarBtns_singlelabelset/rightSideButtons.php:11
 #: application/views/admin/participants/attributeMapToken_view.php:118
 #: application/views/admin/participants/attributeMap_view.php:202
 #: application/views/admin/participants/attributeMap_view.php:207
@@ -6316,7 +6336,7 @@ msgstr ""
 #: application/views/admin/emailtemplates/emailtemplates_view.php:92
 #: application/views/admin/globalsettings/partial/topbarBtns/rightSideButtons.php:24
 #: application/views/admin/globalsettings/partial/topbarBtns_surveysettings/rightSideButtons.php:24
-#: application/views/admin/labels/partials/topbarBtns_singlelabelset/rightSideButtons.php:24
+#: application/views/admin/labels/partials/topbarBtns_singlelabelset/rightSideButtons.php:30
 #: application/views/layouts/partial_topbar/right_close_saveclose_save.php:32
 #: application/views/questionAdministration/_copyQuestionTabsLanguages.php:43
 #: application/views/questionAdministration/partial/topbarBtns/copyQuestionTopbarRight_view.php:24
@@ -6513,6 +6533,7 @@ msgstr ""
 #: application/helpers/userstatistics_helper.php:486
 #: application/views/admin/export/statistics_subviews/_question.php:937
 #: editor/src/components/ConditionDesigner/handlers/previousQuestions/typeHandlers/rankingTypeHandler.js:37
+#: editor/src/pages/Responses/components/ResponsesStatistics/ChartsUtils.js:277
 #: editor/src/pages/Responses/components/ResponsesStatistics/StatisticsFiltersModal/utils/buildQuestionOptions.js:264
 #, gp-priority: high
 msgid "Rank %s"
@@ -6679,7 +6700,7 @@ msgstr ""
 #: application/helpers/questionHelper.php:430
 #: application/helpers/questionHelper.php:831
 #: application/helpers/userstatistics_helper.php:2450
-#: application/models/Survey.php:1792 application/models/Survey.php:2641
+#: application/models/Survey.php:1792 application/models/Survey.php:2644
 #: application/views/admin/export/statistics_user_view.php:20
 #: application/views/admin/export/statistics_view.php:23
 #: editor/src/components/SurveySettings/panelOptions.js:114
@@ -6733,7 +6754,7 @@ msgid "Something went wrong! Are the survey menus properly restored?"
 msgstr ""
 
 #: application/controllers/admin/SurveysGroupsController.php:92
-#: application/extensions/admin/BoxesWidget/BoxesWidget.php:155
+#: application/extensions/admin/BoxesWidget/BoxesWidget.php:162
 #: application/views/surveyAdministration/partial/topbarBtns/leftSideButtons.php:9
 msgid "Create survey group"
 msgstr ""
@@ -6763,7 +6784,7 @@ msgstr ""
 #: application/core/LsDefaultDataSets.php:782
 #: application/extensions/admin/survey/SurveySidemenuWidget/views/sidemenu.php:29
 #: application/extensions/admin/survey/SurveySidemenuWidget/views/sidemenu.php:100
-#: application/models/Survey.php:2691 application/models/SurveysGroups.php:327
+#: application/models/Survey.php:2694 application/models/SurveysGroups.php:327
 #: application/models/SurveysGroups.php:482
 #: editor/src/components/SurveySettings/Settings/getNotificationsDataSettingsBlocks.js:237
 msgid "Survey settings"
@@ -7250,8 +7271,8 @@ msgid "Not completed"
 msgstr ""
 
 #: application/controllers/admin/Tokens.php:1893
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:40
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:73
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:43
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:76
 #: application/views/admin/token/exportdialog.php:19
 msgid "Not started"
 msgstr ""
@@ -7606,7 +7627,7 @@ msgid "(Autodetect)"
 msgstr ""
 
 #: application/controllers/admin/UserAction.php:185
-#: application/views/layouts/adminmenu.php:120
+#: application/views/layouts/adminmenu.php:95
 msgid "Account"
 msgstr ""
 
@@ -7996,7 +8017,7 @@ msgid "Usage of processString without a string in your template"
 msgstr ""
 
 #: application/core/LimeMailer.php:703 application/core/LimeMailer.php:746
-#: application/core/LimeMailer.php:777
+#: application/core/LimeMailer.php:785
 msgid "Email was not sent because demo-mode is activated."
 msgstr ""
 
@@ -8032,7 +8053,7 @@ msgid "Open general survey settings"
 msgstr ""
 
 #: application/core/LsDefaultDataSets.php:79
-#: application/core/LsDefaultDataSets.php:81 application/models/Survey.php:2675
+#: application/core/LsDefaultDataSets.php:81 application/models/Survey.php:2678
 #: application/views/admin/survey/subview/surveydashboard/002-surveytextpanel.twig:6
 msgid "Survey text elements"
 msgstr ""
@@ -8151,7 +8172,7 @@ msgid "Overview of questions and groups where you can add, edit and reorder them
 msgstr ""
 
 #: application/core/LsDefaultDataSets.php:332
-#: application/models/Survey.php:2696
+#: application/models/Survey.php:2699
 #: editor/src/components/SurveySettings/panelOptions.js:65
 msgid "Participants"
 msgstr ""
@@ -8179,7 +8200,7 @@ msgid "Edit quotas"
 msgstr ""
 
 #: application/core/LsDefaultDataSets.php:416
-#: application/models/Survey.php:2626
+#: application/models/Survey.php:2629
 #: application/views/surveyAdministration/copySurveyResult_view.php:67
 #: application/views/surveyAdministration/importSurvey_view.php:120
 #: editor/src/components/ImportSurvey/ImportSurveySummary.js:16
@@ -8216,7 +8237,7 @@ msgstr ""
 #: application/core/LsDefaultDataSets.php:499
 #: application/core/LsDefaultDataSets.php:500
 #: application/core/LsDefaultDataSets.php:501
-#: application/models/Survey.php:1848 application/models/Survey.php:2631
+#: application/models/Survey.php:1848 application/models/Survey.php:2634
 #: application/views/admin/export/exportresult_panels/_responses.php:4
 #: application/views/admin/survey/surveybar_statistics.php:18
 #: application/views/admin/survey/surveybar_statistics.php:23
@@ -8483,9 +8504,9 @@ msgstr ""
 #: application/views/installer/populatedb_view.php:22
 #: application/views/installer/precheck_view.php:237
 #: application/views/survey/system/actionButton/movePrevious.php:11
-#: editor/src/pages/Responses/components/ResponseDetailView.js:107
+#: editor/src/pages/Responses/components/ResponseDetailView.js:113
 #: themes/survey/fruity_twentythree/views/subviews/content/quotas.twig:80
-#: themes/survey/fruity_twentythree/views/subviews/navigation/navigator.twig:39
+#: themes/survey/fruity_twentythree/views/subviews/navigation/navigator.twig:40
 #: themes/survey/vanilla/views/subviews/content/quotas.twig:80
 #: themes/survey/vanilla/views/subviews/navigation/navigator.twig:35
 #, gp-priority: high
@@ -8500,8 +8521,8 @@ msgstr ""
 #: application/views/quotas/newanswer_view.php:34
 #: application/views/quotas/newanswertwo_view.php:52
 #: application/views/survey/system/actionButton/moveNext.php:11
-#: editor/src/pages/Responses/components/ResponseDetailView.js:115
-#: themes/survey/fruity_twentythree/views/subviews/navigation/navigator_next_submit_button.twig:41
+#: editor/src/pages/Responses/components/ResponseDetailView.js:121
+#: themes/survey/fruity_twentythree/views/subviews/navigation/navigator_next_submit_button.twig:42
 #: themes/survey/vanilla/views/subviews/navigation/navigator.twig:53
 #, gp-priority: high
 msgid "Next"
@@ -9695,28 +9716,28 @@ msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:60
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:11
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:43
 #, gp-priority: high
 msgid "Jan"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:60
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:12
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:44
 #, gp-priority: high
 msgid "Feb"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:60
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:13
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:45
 #, gp-priority: high
 msgid "Mar"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:60
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:14
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:46
 #, gp-priority: high
 msgid "Apr"
 msgstr ""
@@ -9724,134 +9745,134 @@ msgstr ""
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:60
 #: application/core/QuestionTypes/Date/RenderDate.php:66
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:15
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:30
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:25
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:47
 #, gp-priority: high
 msgid "May"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:60
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:16
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:48
 #, gp-priority: high
 msgid "Jun"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:61
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:17
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:49
 #, gp-priority: high
 msgid "Jul"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:61
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:18
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:50
 #, gp-priority: high
 msgid "Aug"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:61
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:19
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:51
 #, gp-priority: high
 msgid "Sep"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:61
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:20
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:52
 #, gp-priority: high
 msgid "Oct"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:61
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:21
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:53
 #, gp-priority: high
 msgid "Nov"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:61
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:22
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:54
 #, gp-priority: high
 msgid "Dec"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:66
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:26
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:21
 #, gp-priority: high
 msgid "January"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:66
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:27
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:22
 #, gp-priority: high
 msgid "February"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:66
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:28
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:23
 #, gp-priority: high
 msgid "March"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:66
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:29
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:24
 #, gp-priority: high
 msgid "April"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:66
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:31
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:26
 #, gp-priority: high
 msgid "June"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:67
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:32
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:27
 #, gp-priority: high
 msgid "July"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:67
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:33
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:28
 #, gp-priority: high
 msgid "August"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:67
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:34
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:29
 #, gp-priority: high
 msgid "September"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:67
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:35
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:30
 #, gp-priority: high
 msgid "October"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:67
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:36
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:31
 #, gp-priority: high
 msgid "November"
 msgstr ""
 
 #. Shown to survey participants
 #: application/core/QuestionTypes/Date/RenderDate.php:67
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:37
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:32
 #, gp-priority: high
 msgid "December"
 msgstr ""
@@ -9861,7 +9882,7 @@ msgstr ""
 #: application/core/QuestionTypes/Date/RenderDate.php:378
 #: application/views/survey/questions/answer/date/dropdown/rows/day.twig:12
 #: application/views/survey/questions/answer/date/dropdown/rows/day.twig:15
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:51
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:208
 #, gp-priority: high
 msgid "Day"
 msgstr ""
@@ -9871,9 +9892,7 @@ msgstr ""
 #: application/core/QuestionTypes/Date/RenderDate.php:379
 #: application/views/survey/questions/answer/date/dropdown/rows/month.twig:13
 #: application/views/survey/questions/answer/date/dropdown/rows/month.twig:17
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:10
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:25
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:40
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:207
 #, gp-priority: high
 msgid "Month"
 msgstr ""
@@ -9883,7 +9902,7 @@ msgstr ""
 #: application/core/QuestionTypes/Date/RenderDate.php:380
 #: application/views/survey/questions/answer/date/dropdown/rows/year.twig:16
 #: application/views/survey/questions/answer/date/dropdown/rows/year.twig:20
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:90
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:206
 #, gp-priority: high
 msgid "Year"
 msgstr ""
@@ -9893,7 +9912,7 @@ msgstr ""
 #: application/core/QuestionTypes/Date/RenderDate.php:381
 #: application/views/survey/questions/answer/date/dropdown/rows/hour.twig:12
 #: application/views/survey/questions/answer/date/dropdown/rows/hour.twig:15
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:62
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:209
 #, gp-priority: high
 msgid "Hour"
 msgstr ""
@@ -9903,6 +9922,7 @@ msgstr ""
 #: application/core/QuestionTypes/Date/RenderDate.php:382
 #: application/views/survey/questions/answer/date/dropdown/rows/minute.twig:14
 #: application/views/survey/questions/answer/date/dropdown/rows/minute.twig:18
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionDropdowns.js:210
 #, gp-priority: high
 msgid "Minute"
 msgstr ""
@@ -10031,7 +10051,7 @@ msgstr ""
 #: application/views/userRole/massiveAction/_updatepermissions.php:36
 #: application/views/userRole/partials/_import.php:30
 #: application/views/userRole/partials/_permissions.php:38
-#: editor/src/components/TopBar/TopBarActions.js:191
+#: editor/src/components/TopBar/TopBarActions.js:190
 msgid "Import"
 msgstr ""
 
@@ -10187,7 +10207,7 @@ msgstr ""
 #: application/core/plugins/GoogleOAuthSMTP/views/Help.twig:6
 #: application/views/admin/super/_help_menu.php:5
 #: application/views/questionAdministration/textElements.php:10
-#: editor/src/components/TopBar/TopBarActions.js:199
+#: editor/src/components/TopBar/TopBarActions.js:198
 msgid "Help"
 msgstr ""
 
@@ -10516,57 +10536,67 @@ msgstr ""
 msgid "It is currently only compatible with the 'Fruity TwentyThree' theme and themes based on it."
 msgstr ""
 
-#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:31
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:32
 msgid "The new editor was enabled successfully. You can always switch the editor version from your account settings."
 msgstr ""
 
-#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:33
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:34
 msgid "The new editor was successfully deactivated."
 msgstr ""
 
-#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:35
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:36
 msgid "An error occurred while saving."
 msgstr ""
 
-#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:42
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:43
 msgid "Welcome to the new LimeSurvey"
 msgstr ""
 
-#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:57
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:46
+#: application/views/admin/participants/modal_subviews/_addToSurvey.php:7
+#: application/views/admin/participants/modal_subviews/_editAttribute.php:4
+#: application/views/admin/participants/modal_subviews/_showParticipantSurveys.php:4
+#: application/views/layouts/partial_modals/modal_header.php:25
+#: application/views/userManagement/partial/error.php:14
+#: application/views/userManagement/partial/transfersurveys.php:3
+msgid "Dialog"
+msgstr ""
+
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:60
 msgid "Switch to new editor"
 msgstr ""
 
-#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:63
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:66
 #: application/views/admin/editor/_activateEditorItem.php:6
 msgid "Editor version"
 msgstr ""
 
-#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:73
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:77
 msgid "Classic"
 msgstr ""
 
-#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:74
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:78
 #: application/views/admin/tutorialentries/index.php:15
 msgid "New"
 msgstr ""
 
-#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:88
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:92
 msgid "Good to know..."
 msgstr ""
 
-#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:91
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:95
 msgid "You can switch between classic and new editor anytime from your account settings. We recommend trying the new version -  it’s now out of beta, and we’d love to hear your feedback!"
 msgstr ""
 
-#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:119
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:123
 msgid "Previous slide"
 msgstr ""
 
-#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:124
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:128
 msgid "Slides"
 msgstr ""
 
-#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:127
+#: application/core/plugins/ReactEditor/views/_modalActivateDeactivateEditor.php:131
 msgid "Next slide"
 msgstr ""
 
@@ -11009,13 +11039,13 @@ msgstr ""
 
 #: application/extensions/DateTimePickerWidget/DateTimePicker.php:426
 #: application/views/admin/participants/participantsPanel_view.php:43
-#: editor/src/helpers/dateRangeUtils.js:48
+#: editor/src/helpers/dateRangeUtils.js:46
 msgid "Select month"
 msgstr ""
 
 #: application/extensions/DateTimePickerWidget/DateTimePicker.php:427
 #: application/views/admin/participants/participantsPanel_view.php:46
-#: editor/src/helpers/dateRangeUtils.js:49
+#: editor/src/helpers/dateRangeUtils.js:47
 msgid "Select year"
 msgstr ""
 
@@ -11242,7 +11272,7 @@ msgid "No responses"
 msgstr ""
 
 #: application/extensions/admin/BoxesWidget/views/box.php:79
-#: editor/src/pages/Responses/components/ResponsesStatistics/Charts/RankingBarChart.js:188
+#: editor/src/pages/Responses/components/ResponsesStatistics/Charts/RankingBarChart.js:197
 msgid "%d responses"
 msgstr ""
 
@@ -11264,27 +11294,32 @@ msgid "Edit survey"
 msgstr ""
 
 #: application/extensions/admin/BoxesWidget/views/box.php:145
-#: application/extensions/admin/survey/ListSurveysWidget/views/listSurveys.php:41
+#: application/extensions/admin/SearchBoxWidget/SearchBoxWidget.php:78
+#: application/extensions/admin/survey/ListSurveysWidget/views/listSurveys.php:42
 #: application/views/responses/browsetimerow_view.php:22
 msgid "No surveys found."
 msgstr ""
 
-#: application/extensions/admin/BoxesWidget/views/boxes.php:30
+#: application/extensions/admin/BoxesWidget/views/boxes.php:32
 msgid "Load more..."
 msgstr ""
 
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:18
+#: application/extensions/admin/SearchBoxWidget/SearchBoxWidget.php:80
+msgid "%s survey found.|%s surveys found."
+msgstr ""
+
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:21
 #: application/models/Surveymenu.php:266
 msgid "All surveys"
 msgstr ""
 
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:22
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:55
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:25
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:58
 msgid "Survey status"
 msgstr ""
 
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:28
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:61
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:31
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:64
 #: application/helpers/common_helper.php:214 application/models/Plugin.php:181
 #: application/models/Quota.php:99 application/models/Survey.php:1341
 #: application/models/User.php:892
@@ -11292,31 +11327,31 @@ msgstr ""
 msgid "Active"
 msgstr ""
 
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:31
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:64
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:34
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:67
 #: application/models/Survey.php:254
 msgid "Running"
 msgstr ""
 
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:34
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:67
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:37
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:70
 #: application/helpers/common_helper.php:222 application/models/Plugin.php:191
 #: application/models/Survey.php:1308 application/models/User.php:892
 #: application/views/userManagement/massiveAction/_updatestatus.php:7
 msgid "Inactive"
 msgstr ""
 
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:37
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:70
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:40
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:73
 #: application/helpers/common_helper.php:218
 msgid "Expired"
 msgstr ""
 
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:50
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:53
 msgid "Search surveys"
 msgstr ""
 
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:51
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:54
 #: application/models/AdminTheme.php:226
 #: application/views/admin/survey/subview/accordion/_integration_panel.php:38
 #: application/views/questionAdministration/partial/groupView.php:66
@@ -11324,11 +11359,11 @@ msgstr ""
 msgid "Search"
 msgstr ""
 
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:78
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:81
 msgid "Survey group"
 msgstr ""
 
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:80
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:83
 #: application/helpers/admin/export/HtmlWriter.php:72
 #: application/models/Assessment.php:149 application/models/Question.php:1021
 #: application/models/QuestionType.php:108 application/models/Survey.php:1874
@@ -11339,7 +11374,7 @@ msgid "Group"
 msgstr ""
 
 #. Shown to survey participants
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:90
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:93
 #: application/extensions/admin/grid/FloatingActionsWidget/actions/SurveyThemeMassiveActions.php:30
 #: application/extensions/admin/grid/FloatingActionsWidget/actions/SurveyThemeMassiveActions.php:37
 #: application/models/TemplateConfiguration.php:808
@@ -11371,11 +11406,16 @@ msgstr ""
 msgid "Reset"
 msgstr ""
 
-#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:111
-msgid "Box view"
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:112
+#: editor/src/components/TopBar/TopBarActions.js:121
+msgid "View"
 msgstr ""
 
 #: application/extensions/admin/SearchBoxWidget/views/searchBox.php:115
+msgid "Box view"
+msgstr ""
+
+#: application/extensions/admin/SearchBoxWidget/views/searchBox.php:119
 msgid "List view"
 msgstr ""
 
@@ -11418,14 +11458,14 @@ msgstr ""
 msgid "Pagination: %s"
 msgstr ""
 
-#: application/extensions/admin/grid/CLSGridView.php:477
-#: application/extensions/admin/grid/CLSGridView.php:481
+#: application/extensions/admin/grid/CLSGridView.php:488
+#: application/extensions/admin/grid/CLSGridView.php:492
 #: application/extensions/admin/grid/ColumnFilterWidget/views/columns_filter.php:22
 #: application/views/responses/modal_subviews/filterColumns.php:22
 msgid "Select columns"
 msgstr ""
 
-#: application/extensions/admin/grid/CLSGridView.php:481
+#: application/extensions/admin/grid/CLSGridView.php:492
 #: application/extensions/admin/grid/ColumnFilterWidget/views/columns_organize.php:32
 #: editor/src/pages/Responses/components/ColumnsManagement.js:246
 msgid "Organize columns"
@@ -11463,7 +11503,7 @@ msgstr ""
 msgid "Go to last page"
 msgstr ""
 
-#: application/extensions/admin/grid/ColumnFilterWidget/views/columns_filter.php:65
+#: application/extensions/admin/grid/ColumnFilterWidget/views/columns_filter.php:66
 #: application/views/admin/survey/subview/_template_carousel.php:35
 #: application/views/admin/survey/subview/_template_carousel.php:41
 #: application/views/admin/survey/subview/_template_carousel.php:45
@@ -11478,7 +11518,7 @@ msgstr ""
 msgid "Select which columns you want to display inside this table. You can order the columns by drag and drop."
 msgstr ""
 
-#: application/extensions/admin/grid/ColumnFilterWidget/views/columns_organize.php:52
+#: application/extensions/admin/grid/ColumnFilterWidget/views/columns_organize.php:53
 #: application/models/UserGroup.php:371
 #: application/views/questionAdministration/answerOptions.twig:62
 #: application/views/userGroup/viewUserGroup_view.php:76
@@ -11487,7 +11527,7 @@ msgstr ""
 msgid "Actions"
 msgstr ""
 
-#: application/extensions/admin/grid/ColumnFilterWidget/views/columns_organize.php:74
+#: application/extensions/admin/grid/ColumnFilterWidget/views/columns_organize.php:75
 msgid "Confirm selection"
 msgstr ""
 
@@ -11527,7 +11567,7 @@ msgstr ""
 #: application/views/admin/participants/massive_actions/_selector.php:76
 #: application/views/admin/participants/modal_subviews/_shareParticipant.php:70
 #: editor/src/components/TopBar/SurveyNavigation.js:57
-#: editor/src/components/TopBar/TopBarActions.js:97
+#: editor/src/components/TopBar/TopBarActions.js:96
 msgid "Share"
 msgstr ""
 
@@ -11877,7 +11917,7 @@ msgstr ""
 msgid "Remove"
 msgstr ""
 
-#: application/extensions/admin/survey/ListSurveysWidget/views/listSurveys.php:40
+#: application/extensions/admin/survey/ListSurveysWidget/views/listSurveys.php:41
 msgid "List of surveys"
 msgstr ""
 
@@ -11948,7 +11988,7 @@ msgstr ""
 #: application/extensions/admin/survey/SurveySidemenuWidget/views/sidemenu.php:78
 #: application/extensions/admin/survey/SurveySidemenuWidget/views/sidemenu.php:231
 #: application/extensions/admin/survey/SurveySidemenuWidget/views/sidemenu.php:253
-#: application/models/Survey.php:2705
+#: application/models/Survey.php:2708
 msgid "Quick translation"
 msgstr ""
 
@@ -12167,7 +12207,7 @@ msgstr ""
 #: application/helpers/userstatistics_helper.php:2461
 #: application/helpers/userstatistics_helper.php:2553
 #: application/helpers/userstatistics_helper.php:2652
-#: application/models/Survey.php:2651 application/models/Surveymenu.php:329
+#: application/models/Survey.php:2654 application/models/Surveymenu.php:329
 #: application/views/admin/participants/modal_subviews/_addToSurvey.php:23
 #: application/views/admin/super/quickmenu.php:6
 #, gp-priority: high
@@ -12230,12 +12270,12 @@ msgid "Start HTML editor in a popup window"
 msgstr ""
 
 #: application/helpers/admin/htmleditor_helper.php:269
-#: application/views/admin/labels/labelRow.twig:43
+#: application/views/admin/labels/labelRow.twig:45
 msgid "Open editor"
 msgstr ""
 
 #: application/helpers/admin/htmleditor_helper.php:270
-#: application/views/admin/labels/labelRow.twig:44
+#: application/views/admin/labels/labelRow.twig:46
 msgid "Open editor for %s"
 msgstr ""
 
@@ -12564,6 +12604,7 @@ msgstr ""
 #: application/helpers/userstatistics_helper.php:1599
 #: application/helpers/userstatistics_helper.php:1606
 #: application/helpers/userstatistics_helper.php:1611
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/TextProcessor.php:28
 #: application/views/admin/conditions/includes/form_editconditions_header.php:124
 #: application/views/admin/conditions/includes/quickAddConditionForm.php:84
 #: application/views/admin/export/generatestats/_statisticsoutput_header.php:35
@@ -12878,7 +12919,7 @@ msgstr ""
 #: application/helpers/userstatistics_helper.php:1601
 #: application/helpers/userstatistics_helper.php:1606
 #: application/helpers/userstatistics_helper.php:1615
-#: editor/src/pages/Responses/components/ResponsesStatistics/ChartsUtils.js:455
+#: editor/src/pages/Responses/components/ResponsesStatistics/ChartsUtils.js:442
 #: editor/src/pages/Responses/components/ResponsesStatistics/StatisticsTable.js:196
 #, gp-priority: high
 msgid "Percentage"
@@ -13003,7 +13044,7 @@ msgstr ""
 #: application/views/admin/export/generatestats/_header.php:21
 #: editor/src/components/TopBar/Button/ActionButton.js:32
 #: editor/src/components/TopBar/SurveyNavigation.js:59
-#: editor/src/components/TopBar/TopBarActions.js:107
+#: editor/src/components/TopBar/TopBarActions.js:106
 #: editor/src/pages/Responses/Sidebars/getResponsesPanels.js:7
 #, gp-priority: high
 msgid "Results"
@@ -13036,7 +13077,7 @@ msgstr ""
 #: application/helpers/common_helper.php:1630
 #: application/helpers/update/updates/Update_700.php:413
 #: application/models/FailedEmail.php:151
-#: editor/src/pages/Responses/components/ResponseDetailView.js:65
+#: editor/src/pages/Responses/components/ResponseDetailView.js:71
 #: editor/src/pages/Responses/components/ResponsesStatistics/DateTimeTable.js:98
 #: editor/src/pages/Responses/components/ResponsesStatistics/StatisticsFilters.js:95
 #: editor/src/pages/Responses/components/ResponsesStatistics/StatisticsFiltersModal/utils/surveyDataFields.js:12
@@ -13055,13 +13096,13 @@ msgstr ""
 
 #: application/helpers/common_helper.php:1651
 #: application/helpers/update/updates/Update_700.php:452
-#: editor/src/pages/Responses/components/ResponseDetailView.js:68
+#: editor/src/pages/Responses/components/ResponseDetailView.js:74
 msgid "Start language"
 msgstr ""
 
 #: application/helpers/common_helper.php:1658
 #: application/helpers/update/updates/Update_700.php:465
-#: editor/src/pages/Responses/components/ResponseDetailView.js:71
+#: editor/src/pages/Responses/components/ResponseDetailView.js:77
 #: editor/src/pages/Responses/components/ResponsesStatistics/StatisticsFiltersModal/utils/surveyDataFields.js:13
 #: editor/src/pages/Responses/utils/generateColumns.js:174
 msgid "Seed"
@@ -13069,7 +13110,7 @@ msgstr ""
 
 #: application/helpers/common_helper.php:1682
 #: application/helpers/update/updates/Update_700.php:497
-#: editor/src/pages/Responses/components/ResponseDetailView.js:74
+#: editor/src/pages/Responses/components/ResponseDetailView.js:80
 msgid "Date started"
 msgstr ""
 
@@ -13083,15 +13124,15 @@ msgstr ""
 #: application/helpers/update/updates/Update_700.php:525
 #: application/models/SavedControl.php:152
 #: application/views/admin/dataentry/caption_view.php:94
-#: editor/src/pages/Responses/components/ResponseDetailView.js:81
-#: editor/src/pages/Responses/components/ResponseDetailView.js:85
+#: editor/src/pages/Responses/components/ResponseDetailView.js:87
+#: editor/src/pages/Responses/components/ResponseDetailView.js:91
 msgid "IP address"
 msgstr ""
 
 #: application/helpers/common_helper.php:1716
 #: application/helpers/update/updates/Update_700.php:540
-#: editor/src/pages/Responses/components/ResponseDetailView.js:90
-#: editor/src/pages/Responses/components/ResponseDetailView.js:94
+#: editor/src/pages/Responses/components/ResponseDetailView.js:96
+#: editor/src/pages/Responses/components/ResponseDetailView.js:100
 msgid "Referrer URL"
 msgstr ""
 
@@ -13857,6 +13898,7 @@ msgstr ""
 
 #. Shown to survey participants
 #: application/helpers/expressions/em_manager_helper.php:3093
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionInput.js:85
 #, gp-priority: high
 msgid "Answer must be between %s and %s"
 msgstr ""
@@ -14052,6 +14094,8 @@ msgstr ""
 
 #. Shown to survey participants
 #: application/helpers/expressions/em_manager_helper.php:9335
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionInput.js:120
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionInput.js:147
 #, gp-priority: high
 msgid "Date %s is invalid, please review your answer."
 msgstr ""
@@ -16891,7 +16935,7 @@ msgstr ""
 #: application/libraries/Api/Command/V1/SurveyPatch/OpHandlerQuestionL10nUpdate.php:135
 #: application/libraries/Api/Command/V1/SurveyPatch/OpHandlerQuestionUpdate.php:160
 #: application/models/services/QuestionAggregateService/AttributesService.php:193
-#: application/models/services/QuestionAggregateService/QuestionService.php:256
+#: application/models/services/QuestionAggregateService/QuestionService.php:248
 msgid "Could not save question"
 msgstr ""
 
@@ -17241,12 +17285,12 @@ msgstr ""
 
 #: application/models/Box.php:149 application/models/ParticipantShare.php:110
 #: application/models/ParticipantShare.php:125
-#: application/views/homepageSettings/_form.php:117
+#: application/views/homepageSettings/_form.php:118
 msgid "Everybody"
 msgstr ""
 
 #: application/models/Box.php:151
-#: application/views/homepageSettings/_form.php:119
+#: application/views/homepageSettings/_form.php:120
 msgid "Nobody"
 msgstr ""
 
@@ -17766,7 +17810,7 @@ msgstr ""
 #: application/models/Participant.php:150
 #: application/views/admin/participants/modal_subviews/_showParticipantSurveys.php:2
 #: application/views/admin/participants/modal_subviews/_showParticipantSurveys.php:22
-#: application/views/layouts/adminmenu.php:82
+#: application/views/layouts/adminmenu.php:57
 msgid "List active surveys"
 msgstr ""
 
@@ -17813,7 +17857,6 @@ msgstr ""
 #: application/models/Participant.php:391
 #: application/views/admin/globalsettings/_overview.php:28
 #: application/views/admin/super/_configuration_menu.php:55
-#: application/views/layouts/adminmenu.php:35
 msgid "Active surveys"
 msgstr ""
 
@@ -17949,7 +17992,7 @@ msgstr ""
 #: application/models/Permission.php:852
 #: application/views/admin/globalsettings/_overview.php:24
 #: application/views/admin/super/_configuration_menu.php:51
-#: application/views/layouts/adminmenu.php:78
+#: application/views/layouts/adminmenu.php:53
 #: application/views/surveyAdministration/copySurveyResult_view.php:47
 #: application/views/surveyAdministration/importSurvey_view.php:57
 #: editor/src/components/ImportSurvey/ImportSurveySummary.js:5
@@ -18223,7 +18266,7 @@ msgstr ""
 msgid "\"Other\" is used in conditions of: %s. Remove them first."
 msgstr ""
 
-#: application/models/QuestionAttribute.php:838
+#: application/models/QuestionAttribute.php:738
 #: editor/src/components/UIComponents/DateRangePicker/DateInput.js:74
 msgid "Invalid date."
 msgstr ""
@@ -18323,17 +18366,17 @@ msgstr ""
 msgid "Question theme has been successfully converted to the latest LimeSurvey version."
 msgstr ""
 
-#: application/models/QuestionTheme.php:1057
+#: application/models/QuestionTheme.php:1063
 #: application/models/SurveymenuEntries.php:219
 msgid "Template"
 msgstr ""
 
-#: application/models/QuestionTheme.php:1123
-#: application/models/QuestionTheme.php:1124
+#: application/models/QuestionTheme.php:1129
+#: application/models/QuestionTheme.php:1130
 msgid "Question theme error: Missing metadata"
 msgstr ""
 
-#: application/models/QuestionTheme.php:1188
+#: application/models/QuestionTheme.php:1194
 msgid "No question theme directory found for theme type '%s'"
 msgstr ""
 
@@ -18697,67 +18740,67 @@ msgstr ""
 msgid "Closed group"
 msgstr ""
 
-#: application/models/Survey.php:2620
+#: application/models/Survey.php:2623
 msgid "Permission to create, view, update, delete assessments rules for a survey"
 msgstr ""
 
-#: application/models/Survey.php:2627
+#: application/models/Survey.php:2630
 msgid "Permission to create, view, update, delete quota rules for a survey"
 msgstr ""
 
-#: application/models/Survey.php:2632
+#: application/models/Survey.php:2635
 msgid "Permission to create(data entry), view, update, delete, import, export responses"
 msgstr ""
 
-#: application/models/Survey.php:2642
+#: application/models/Survey.php:2645
 msgid "Permission to view statistics"
 msgstr ""
 
-#: application/models/Survey.php:2652
+#: application/models/Survey.php:2655
 msgid "Permission for survey access. Read permission is a requirement to give any further permission to a survey."
 msgstr ""
 
-#: application/models/Survey.php:2661
+#: application/models/Survey.php:2664
 msgid "Survey activation"
 msgstr ""
 
-#: application/models/Survey.php:2662
+#: application/models/Survey.php:2665
 msgid "Permission to activate, deactivate a survey"
 msgstr ""
 
-#: application/models/Survey.php:2666
+#: application/models/Survey.php:2669
 msgid "Survey content"
 msgstr ""
 
-#: application/models/Survey.php:2667
+#: application/models/Survey.php:2670
 msgid "Permission to create, view, update, delete, import, export the questions, groups, answers & conditions of a survey"
 msgstr ""
 
-#: application/models/Survey.php:2676
+#: application/models/Survey.php:2679
 msgid "Permission to view, update the survey text elements, e.g. survey title, survey description, welcome and end message"
 msgstr ""
 
-#: application/models/Survey.php:2682
+#: application/models/Survey.php:2685
 msgid "Survey security"
 msgstr ""
 
-#: application/models/Survey.php:2683
+#: application/models/Survey.php:2686
 msgid "Permission to modify survey security settings"
 msgstr ""
 
-#: application/models/Survey.php:2692
+#: application/models/Survey.php:2695
 msgid "Permission to view, update the survey settings including survey participant list creation"
 msgstr ""
 
-#: application/models/Survey.php:2697
+#: application/models/Survey.php:2700
 msgid "Permission to create, update, delete, import, export participants"
 msgstr ""
 
-#: application/models/Survey.php:2706
+#: application/models/Survey.php:2709
 msgid "Permission to view & update the translations using the quick-translation feature"
 msgstr ""
 
-#: application/models/Survey.php:2837
+#: application/models/Survey.php:2840
 #: application/views/admin/survey/subview/accordion/_publication_panel.php:20
 msgid "Expiration date can't be lower than the start date"
 msgstr ""
@@ -19877,8 +19920,8 @@ msgstr ""
 msgid "Could not store advanced options"
 msgstr ""
 
-#: application/models/services/QuestionAggregateService/QuestionService.php:328
-#: application/models/services/QuestionAggregateService/QuestionService.php:360
+#: application/models/services/QuestionAggregateService/QuestionService.php:320
+#: application/models/services/QuestionAggregateService/QuestionService.php:352
 msgid "Update failed, could not save."
 msgstr ""
 
@@ -20034,6 +20077,16 @@ msgstr ""
 #: application/models/services/SurveyCondition.php:1539
 #: application/views/admin/update/updater/steps/_check_local_errors.php:148
 msgid "Not found"
+msgstr ""
+
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/DualScaleProcessor.php:24
+#: application/models/services/SurveyStatistics/Charts/Questions/QuestionStatistics.php:403
+msgid "Scale A"
+msgstr ""
+
+#: application/models/services/SurveyStatistics/Charts/Questions/Processors/DualScaleProcessor.php:25
+#: application/models/services/SurveyStatistics/Charts/Questions/QuestionStatistics.php:404
+msgid "Scale B"
 msgstr ""
 
 #: application/models/services/UploadValidator.php:47
@@ -20358,7 +20411,7 @@ msgstr ""
 
 #: application/views/admin/conditions/includes/conditions_scenario.php:22
 #: editor/src/components/ConditionDesigner/ConditionItem.js:49
-#: editor/src/components/QuestionTypes/RankingQuestion/RankingQuestionSubquestion.js:68
+#: editor/src/components/QuestionTypes/RankingQuestion/RankingQuestionSubquestion.js:66
 #: editor/src/pages/Responses/components/ResponsesStatistics/StatisticsFiltersModal/FilterSelectionRow.js:21
 msgid "OR"
 msgstr ""
@@ -20641,7 +20694,7 @@ msgstr ""
 #: application/views/admin/update/manage/subscribe.php:49
 #: application/views/admin/update/updater/welcome/_subscribe.php:47
 #: application/views/survey/system/actionButton/moveSubmit.php:11
-#: themes/survey/fruity_twentythree/views/subviews/navigation/navigator_next_submit_button.twig:31
+#: themes/survey/fruity_twentythree/views/subviews/navigation/navigator_next_submit_button.twig:32
 #: themes/survey/vanilla/views/subviews/navigation/navigator.twig:48
 #, gp-priority: high
 msgid "Submit"
@@ -22269,7 +22322,7 @@ msgstr ""
 
 #: application/views/admin/htmleditor/modal_editor_partial.php:7
 #: editor/src/components/TopBar/SurveyNavigation.js:56
-#: editor/src/components/TopBar/TopBarActions.js:87
+#: editor/src/components/TopBar/TopBarActions.js:86
 #: editor/src/components/UIComponents/Dropdown/Dropdown.js:10
 msgid "Editor"
 msgstr ""
@@ -22280,7 +22333,7 @@ msgstr ""
 #: editor/src/components/ConditionDesigner/Overlays/DeleteScenarioOverlay.js:9
 #: editor/src/components/Modals/ComponentModal.js:15
 #: editor/src/components/Modals/ConfirmModal.js:12
-#: editor/src/components/Survey/Questions/QuestionPreview/QuestionPreviewBody.js:144
+#: editor/src/components/Survey/Questions/QuestionPreview/QuestionPreviewBody.js:185
 #: editor/src/components/UIComponents/DateRangePicker/DateRangeActions.js:31
 #: editor/src/pages/Responses/components/ColumnsManagement.js:377
 msgid "Confirm"
@@ -22372,7 +22425,7 @@ msgstr ""
 msgid "Labels for language: %s"
 msgstr ""
 
-#: application/views/admin/labels/_labelviewtabcontent_view.php:66
+#: application/views/admin/labels/_labelviewtabcontent_view.php:68
 #: application/views/questionAdministration/modals.twig:12
 msgid "Quick-add labels"
 msgstr ""
@@ -22472,7 +22525,7 @@ msgid "Label set import summary"
 msgstr ""
 
 #: application/views/admin/labels/import_view.php:37
-#: application/views/admin/labels/labelview_view.php:11
+#: application/views/admin/labels/labelview_view.php:15
 msgid "Labels"
 msgstr ""
 
@@ -22534,11 +22587,11 @@ msgstr ""
 msgid "File"
 msgstr ""
 
-#: application/views/admin/labels/labelRow.twig:48
+#: application/views/admin/labels/labelRow.twig:50
 msgid "Add label"
 msgstr ""
 
-#: application/views/admin/labels/labelRow.twig:51
+#: application/views/admin/labels/labelRow.twig:53
 msgid "Delete label"
 msgstr ""
 
@@ -22551,7 +22604,7 @@ msgid "Label set ID"
 msgstr ""
 
 #: application/views/admin/labels/labelsets_view.php:41
-#: application/views/admin/labels/labelview_view.php:21
+#: application/views/admin/labels/labelview_view.php:25
 #: application/views/admin/participants/modal_subviews/_editAttribute.php:103
 #: application/views/surveyAdministration/copySurveyResult_view.php:51
 #: application/views/surveyAdministration/importSurvey_view.php:61
@@ -22575,6 +22628,7 @@ msgstr ""
 #: application/views/admin/super/admin_notifications.php:14
 #: application/views/admin/super/admin_notifications.php:23
 #: application/views/admin/super/admin_notifications.php:42
+#: application/views/admin/super/admin_notifications.php:54
 #: application/views/admin/super/footer.php:236
 msgid "Notifications"
 msgstr ""
@@ -22917,15 +22971,6 @@ msgstr ""
 
 #: application/views/admin/participants/massive_actions/_update_results.php:30
 msgid "%s participants could not be updated"
-msgstr ""
-
-#: application/views/admin/participants/modal_subviews/_addToSurvey.php:7
-#: application/views/admin/participants/modal_subviews/_editAttribute.php:4
-#: application/views/admin/participants/modal_subviews/_showParticipantSurveys.php:4
-#: application/views/layouts/partial_modals/modal_header.php:25
-#: application/views/userManagement/partial/error.php:14
-#: application/views/userManagement/partial/transfersurveys.php:3
-msgid "Dialog"
 msgstr ""
 
 #: application/views/admin/participants/modal_subviews/_addToSurvey.php:39
@@ -23445,7 +23490,7 @@ msgstr ""
 #: application/views/questionAdministration/partial/topbarBtns/questionTopbarLeft_view.php:13
 #: application/views/questionGroupsAdministration/partial/topbarBtns/groupTopbarLeft_view.php:13
 #: application/views/surveyAdministration/partial/topbar/surveyTopbarLeft_view.php:27
-#: editor/src/components/TopBar/TopBarActions.js:135
+#: editor/src/components/TopBar/TopBarActions.js:134
 #: themes/survey/fruity_twentythree/views/subviews/header/nav_bar.twig:37
 #: themes/survey/vanilla/views/subviews/header/nav_bar.twig:37
 #, gp-priority: high
@@ -23489,7 +23534,7 @@ msgstr ""
 msgid "Loading notifications"
 msgstr ""
 
-#: application/views/admin/super/admin_notifications.php:88
+#: application/views/admin/super/admin_notifications.php:90
 msgid "Delete all notifications"
 msgstr ""
 
@@ -23975,13 +24020,13 @@ msgstr ""
 
 #: application/views/admin/survey/organizeGroupsAndQuestions_view.php:34
 #: application/views/layouts/sidemenu.php:62
-#: editor/src/components/SideBar/SideBarRow.js:187
+#: editor/src/components/SideBar/SideBarRow.js:183
 msgid "Collapse group"
 msgstr ""
 
 #: application/views/admin/survey/organizeGroupsAndQuestions_view.php:34
 #: application/views/layouts/sidemenu.php:63
-#: editor/src/components/SideBar/SideBarRow.js:187
+#: editor/src/components/SideBar/SideBarRow.js:183
 msgid "Expand group"
 msgstr ""
 
@@ -24703,7 +24748,7 @@ msgid "Import a question"
 msgstr ""
 
 #: application/views/admin/survey/surveybar_displayexport.php:20
-#: editor/src/components/TopBar/TopBarActions.js:143
+#: editor/src/components/TopBar/TopBarActions.js:142
 msgid "Survey structure (.lss)"
 msgstr ""
 
@@ -24813,7 +24858,7 @@ msgstr ""
 
 #: application/views/admin/survey/surveybar_displayexport.php:116
 #: application/views/admin/survey/surveybar_displayexport.php:141
-#: editor/src/components/TopBar/TopBarActions.js:182
+#: editor/src/components/TopBar/TopBarActions.js:181
 msgid "Printable survey"
 msgstr ""
 
@@ -25654,6 +25699,7 @@ msgstr ""
 #: application/views/admin/token/dummytokenform.php:144
 #: application/views/survey/questions/answer/date/dropdown/answer.twig:38
 #: application/views/survey/questions/answer/date/selector/answer.twig:38
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionInput.js:187
 #, gp-priority: high
 msgid "Format: %s"
 msgstr ""
@@ -26934,7 +26980,6 @@ msgid "Create a new survey"
 msgstr ""
 
 #: application/views/dashboard/welcome.php:22
-#: application/views/layouts/adminmenu.php:42
 msgid "List surveys"
 msgstr ""
 
@@ -27028,15 +27073,15 @@ msgstr ""
 msgid "Select icon"
 msgstr ""
 
-#: application/views/homepageSettings/_form.php:80
+#: application/views/homepageSettings/_form.php:81
 msgid "Chosen icon:"
 msgstr ""
 
-#: application/views/homepageSettings/_form.php:118
+#: application/views/homepageSettings/_form.php:119
 msgid "Only admin"
 msgstr ""
 
-#: application/views/homepageSettings/_form.php:141
+#: application/views/homepageSettings/_form.php:142
 msgid "Fields with %s*%s are required."
 msgstr ""
 
@@ -27345,17 +27390,28 @@ msgstr ""
 msgid "Try now"
 msgstr ""
 
-#: application/views/layouts/adminmenu.php:48
-#: application/views/layouts/adminmenu.php:130
-msgid "Logout"
+#: application/views/layouts/adminmenu.php:21
+msgid "Toggle navigation"
 msgstr ""
 
-#: application/views/layouts/adminmenu.php:60
+#: application/views/layouts/adminmenu.php:29
+msgid "Main menu"
+msgstr ""
+
+#: application/views/layouts/adminmenu.php:35
 msgid "Click here to change maintenance mode setting."
 msgstr ""
 
-#: application/views/layouts/adminmenu.php:62
+#: application/views/layouts/adminmenu.php:37
 msgid "Maintenance mode is active!"
+msgstr ""
+
+#: application/views/layouts/adminmenu.php:75
+msgid "User menu"
+msgstr ""
+
+#: application/views/layouts/adminmenu.php:105
+msgid "Logout"
 msgstr ""
 
 #: application/views/layouts/installer.php:23
@@ -27697,11 +27753,11 @@ msgid "A mandatory unique alphanumeric code for each subquestion (1-20 character
 msgstr ""
 
 #: application/views/questionAdministration/subquestions.twig:53
-#: editor/src/components/QuestionTypes/ArrayQuestion/ArrayColumnsTitles/ArrayColumnsTitles.js:106
-#: editor/src/components/QuestionTypes/ArrayQuestion/ArrayRows/ArrayRow.js:127
+#: editor/src/components/QuestionTypes/ArrayQuestion/ArrayColumnsTitles/ArrayColumnsTitles.js:102
+#: editor/src/components/QuestionTypes/ArrayQuestion/ArrayRows/ArrayRow.js:123
 #: editor/src/components/QuestionTypes/ArrayQuestion/ArrayRows/ArrayRows.js:51
 #: editor/src/components/QuestionTypes/MultipleChoice/MultipleChoiceSubquestion.js:144
-#: editor/src/components/QuestionTypes/QuestionModes/OptionQuestionEditMode.js:143
+#: editor/src/components/QuestionTypes/QuestionModes/OptionQuestionEditMode.js:145
 #: editor/src/components/QuestionTypes/QuestionModes/OptionQuestionViewMode.js:546
 #: editor/src/components/QuestionsParticipantMode/ArrayParticipantMode/ArrayParticipantMode.js:197
 #: editor/src/components/QuestionsParticipantMode/ArrayParticipantMode/ArrayParticipantMode.js:284
@@ -27790,19 +27846,19 @@ msgstr ""
 msgid "Open full-screen editor"
 msgstr ""
 
-#: application/views/questionAdministration/textElements.php:131
+#: application/views/questionAdministration/textElements.php:133
 msgid "Use for all languages"
 msgstr ""
 
-#: application/views/questionAdministration/textElements.php:140
+#: application/views/questionAdministration/textElements.php:142
 msgid "The script for this language will not be used because \"Use for all languages\" is set on the base language's script."
 msgstr ""
 
-#: application/views/questionAdministration/textElements.php:162
+#: application/views/questionAdministration/textElements.php:164
 msgid "This optional script field will be wrapped, so that the script is correctly executed after the question is displayed."
 msgstr ""
 
-#: application/views/questionAdministration/textElements.php:163
+#: application/views/questionAdministration/textElements.php:165
 msgid "You do not have sufficient permissions to update the script."
 msgstr ""
 
@@ -27815,7 +27871,7 @@ msgid "Error: You have to enter a group title for each language."
 msgstr ""
 
 #: application/views/questionGroupsAdministration/addGroup_view.php:20
-#: editor/src/components/QuestionTypeSelector/QuestionTypeSelector.js:229
+#: editor/src/components/QuestionTypeSelector/QuestionTypeSelector.js:231
 msgid "Add question group"
 msgstr ""
 
@@ -27940,7 +27996,7 @@ msgstr ""
 #: application/views/quotas/newanswererror_view.php:8
 #: application/views/quotas/newanswertwo_view.php:11
 #: application/views/quotas/viewquotas_quota_members.php:52
-#: editor/src/components/QuestionTypes/QuestionModes/OptionQuestionEditMode.js:210
+#: editor/src/components/QuestionTypes/QuestionModes/OptionQuestionEditMode.js:212
 msgid "Add answer"
 msgstr ""
 
@@ -28233,6 +28289,7 @@ msgstr ""
 
 #. Shown to survey participants
 #: application/views/survey/questions/answer/date/dropdown/answer.twig:27
+#: editor/src/components/QuestionTypes/DateTime/DateQuestionInput.js:90
 #, gp-priority: high
 msgid "Date in the format: %s"
 msgstr ""
@@ -28519,7 +28576,7 @@ msgstr ""
 
 #. Shown to survey participants
 #: application/views/survey/system/privacy/heading.php:9
-#: themes/survey/fruity_twentythree/views/subviews/privacy/privacy.twig:28
+#: themes/survey/fruity_twentythree/views/subviews/privacy/privacy.twig:29
 #: themes/survey/vanilla/views/subviews/privacy/privacy.twig:27
 #, gp-priority: high
 msgid "This survey is anonymous."
@@ -28527,7 +28584,7 @@ msgstr ""
 
 #. Shown to survey participants
 #: application/views/survey/system/privacy/message.php:8
-#: themes/survey/fruity_twentythree/views/subviews/privacy/privacy.twig:32
+#: themes/survey/fruity_twentythree/views/subviews/privacy/privacy.twig:33
 #: themes/survey/vanilla/views/subviews/privacy/privacy.twig:32
 #, gp-priority: high
 msgid "The record of your survey responses does not contain any identifying information about you, unless a specific survey question explicitly asked for it."
@@ -28535,7 +28592,7 @@ msgstr ""
 
 #. Shown to survey participants
 #: application/views/survey/system/privacy/message.php:9
-#: themes/survey/fruity_twentythree/views/subviews/privacy/privacy.twig:35
+#: themes/survey/fruity_twentythree/views/subviews/privacy/privacy.twig:36
 #: themes/survey/vanilla/views/subviews/privacy/privacy.twig:37
 #, gp-priority: high
 msgid "If you used an identifying access code to access this survey, please rest assured that this code will not be stored together with your responses. It is managed in a separate database and will only be updated to indicate whether you did (or did not) complete this survey. There is no way of matching identification access codes with survey responses."
@@ -30001,11 +30058,11 @@ msgstr ""
 msgid "Copied!"
 msgstr ""
 
-#: editor/src/components/PublicSurveyAlias/PublicSurveyAlias.js:92
+#: editor/src/components/PublicSurveyAlias/PublicSurveyAlias.js:93
 msgid "Customize link"
 msgstr ""
 
-#: editor/src/components/PublicSurveyAlias/PublicSurveyAlias.js:147
+#: editor/src/components/PublicSurveyAlias/PublicSurveyAlias.js:148
 msgid "Enter survey alias"
 msgstr ""
 
@@ -30213,12 +30270,12 @@ msgid "Answer order"
 msgstr ""
 
 #: editor/src/components/QuestionSettings/attributes/getDisplayAttributes.js:479
-#: editor/src/components/QuestionTypes/ArrayQuestion/ArrayColumnsTitles/ArrayColumnsTitles.js:239
+#: editor/src/components/QuestionTypes/ArrayQuestion/ArrayColumnsTitles/ArrayColumnsTitles.js:235
 msgid "Header A"
 msgstr ""
 
 #: editor/src/components/QuestionSettings/attributes/getDisplayAttributes.js:488
-#: editor/src/components/QuestionTypes/ArrayQuestion/ArrayColumnsTitles/ArrayColumnsTitles.js:239
+#: editor/src/components/QuestionTypes/ArrayQuestion/ArrayColumnsTitles/ArrayColumnsTitles.js:235
 msgid "Header B"
 msgstr ""
 
@@ -30410,11 +30467,11 @@ msgstr ""
 msgid "2nd time limit message CSS style"
 msgstr ""
 
-#: editor/src/components/QuestionTypeSelector/QuestionTypeSelector.js:195
+#: editor/src/components/QuestionTypeSelector/QuestionTypeSelector.js:197
 msgid "Search for a question type"
 msgstr ""
 
-#: editor/src/components/QuestionTypeSelector/QuestionTypeSelector.js:237
+#: editor/src/components/QuestionTypeSelector/QuestionTypeSelector.js:239
 msgid "Recently used"
 msgstr ""
 
@@ -30438,10 +30495,10 @@ msgstr ""
 msgid "Number"
 msgstr ""
 
-#: editor/src/components/QuestionTypes/ArrayQuestion/ArrayColumnsTitles/ArrayColumnTitle.js:103
-#: editor/src/components/QuestionTypes/ArrayQuestion/ArrayColumnsTitles/ArrayColumnsTitles.js:124
+#: editor/src/components/QuestionTypes/ArrayQuestion/ArrayColumnsTitles/ArrayColumnTitle.js:97
+#: editor/src/components/QuestionTypes/ArrayQuestion/ArrayColumnsTitles/ArrayColumnsTitles.js:120
 #: editor/src/components/QuestionTypes/ArrayQuestion/ArrayRows/ArrayRows.js:66
-#: editor/src/components/QuestionTypes/QuestionModes/OptionQuestionEditMode.js:142
+#: editor/src/components/QuestionTypes/QuestionModes/OptionQuestionEditMode.js:144
 #: editor/src/components/QuestionTypes/QuestionModes/OptionQuestionViewMode.js:545
 #: editor/src/components/QuestionsParticipantMode/ArrayParticipantMode/ArrayParticipantMode.js:214
 #: editor/src/components/QuestionsParticipantMode/ArrayParticipantMode/ArrayParticipantMode.js:237
@@ -30457,13 +30514,6 @@ msgstr ""
 
 #: editor/src/components/QuestionTypes/AssessmentValueInput.js:44
 msgid "Assessment value for answer option %s"
-msgstr ""
-
-#: editor/src/components/QuestionTypes/DateTime/DateTime.js:124
-#: editor/src/pages/Responses/components/ResponsesStatistics/StatisticsFilters.js:101
-#: editor/src/pages/Responses/components/ResponsesStatistics/StatisticsFiltersModal/sources/fields/NumberRangeField.js:10
-#: editor/src/pages/Responses/components/ResponsesStatistics/StatisticsTable.js:47
-msgid "Min"
 msgstr ""
 
 #: editor/src/components/QuestionTypes/FileUpload/FileRejectionItems.js:9
@@ -30510,7 +30560,7 @@ msgid "Drag the marker or click the map to set the location"
 msgstr ""
 
 #: editor/src/components/QuestionTypes/MultipleChoice/MultipleChoice.js:131
-#: editor/src/components/QuestionTypes/QuestionModes/OptionQuestionEditMode.js:210
+#: editor/src/components/QuestionTypes/QuestionModes/OptionQuestionEditMode.js:212
 #: editor/src/components/QuestionTypes/RankingAdvancedQuestion/RankingAdvancedQuestion.js:195
 #: editor/src/components/QuestionTypes/RankingQuestion/RankingQuestionSubquestions.js:90
 msgid "Add subquestion"
@@ -30526,12 +30576,12 @@ msgstr ""
 msgid "Subquestion already exists"
 msgstr ""
 
-#: editor/src/components/QuestionTypes/RankingAdvancedQuestion/RankingAdvancedQuestionSubquestions.js:121
+#: editor/src/components/QuestionTypes/RankingAdvancedQuestion/RankingAdvancedQuestionSubquestions.js:119
 #: editor/src/components/QuestionTypes/RankingAdvancedQuestion/RankingAdvancedQuestionSubquestionsPlaceholder.js:48
 msgid "Subquestion option"
 msgstr ""
 
-#: editor/src/components/QuestionTypes/RankingQuestion/RankingQuestionSubquestion.js:62
+#: editor/src/components/QuestionTypes/RankingQuestion/RankingQuestionSubquestion.js:60
 msgid "Add text here..."
 msgstr ""
 
@@ -30666,19 +30716,19 @@ msgstr ""
 msgid "Share your survey and collect responses"
 msgstr ""
 
-#: editor/src/components/SideBar/QuestionContextMenu.js:25
+#: editor/src/components/SideBar/QuestionContextMenu.js:21
 msgid "Show/hide question codes"
 msgstr ""
 
-#: editor/src/components/SideBar/QuestionContextMenu.js:45
+#: editor/src/components/SideBar/QuestionContextMenu.js:31
 msgid "Copy question code"
 msgstr ""
 
-#: editor/src/components/SideBar/SideBarRow.js:122
+#: editor/src/components/SideBar/SideBarRow.js:118
 msgid "Question group menu"
 msgstr ""
 
-#: editor/src/components/SideBar/SideBarRow.js:123
+#: editor/src/components/SideBar/SideBarRow.js:119
 msgid "Question menu"
 msgstr ""
 
@@ -30696,7 +30746,7 @@ msgid "Are you sure you want to delete this question group? This action cannot b
 msgstr ""
 
 #: editor/src/components/Survey/Questions/QuestionFooter.js:50
-#: editor/src/components/SurveyStructure/RowQuestionsList.js:106
+#: editor/src/components/SurveyStructure/RowQuestionsList.js:102
 msgid "Are you sure you want to delete this question? This action cannot be reverted."
 msgstr ""
 
@@ -30709,11 +30759,11 @@ msgstr ""
 msgid "You don't have permission to view this response."
 msgstr ""
 
-#: editor/src/components/Survey/Questions/QuestionPreview/QuestionPreviewBody.js:82
+#: editor/src/components/Survey/Questions/QuestionPreview/QuestionPreviewBody.js:112
 msgid "You don't have permission to update this response."
 msgstr ""
 
-#: editor/src/components/Survey/Questions/QuestionPreview/QuestionPreviewBody.js:103
+#: editor/src/components/Survey/Questions/QuestionPreview/QuestionPreviewBody.js:143
 msgid "Responses updated!"
 msgstr ""
 
@@ -30741,8 +30791,8 @@ msgstr ""
 #. Shown to survey participants
 #: editor/src/components/Survey/SurveyHeader.js:330
 #: themes/survey/fruity_twentythree/views/layout_survey_list.twig:161
-#: themes/survey/fruity_twentythree/views/subviews/navigation/navigator_next_submit_button.twig:36
 #: themes/survey/fruity_twentythree/views/subviews/navigation/navigator_next_submit_button.twig:37
+#: themes/survey/fruity_twentythree/views/subviews/navigation/navigator_next_submit_button.twig:38
 #: themes/survey/vanilla/views/layout_survey_list.twig:159
 #, gp-priority: high
 msgid "Start survey"
@@ -31077,7 +31127,7 @@ msgstr ""
 msgid "What is your question group about?"
 msgstr ""
 
-#: editor/src/components/SurveyStructure/RowQuestionsList.js:164
+#: editor/src/components/SurveyStructure/RowQuestionsList.js:160
 msgid "Question group is empty."
 msgstr ""
 
@@ -31101,50 +31151,46 @@ msgstr ""
 msgid "Back to classic editor"
 msgstr ""
 
-#: editor/src/components/TopBar/TopBarActions.js:73
+#: editor/src/components/TopBar/TopBarActions.js:72
 msgid "Navigate"
 msgstr ""
 
-#: editor/src/components/TopBar/TopBarActions.js:77
+#: editor/src/components/TopBar/TopBarActions.js:76
 msgid "Workspace"
 msgstr ""
 
-#: editor/src/components/TopBar/TopBarActions.js:82
-#: editor/src/components/TopBar/TopBarActions.js:92
-#: editor/src/components/TopBar/TopBarActions.js:102
-#: editor/src/components/TopBar/TopBarActions.js:114
+#: editor/src/components/TopBar/TopBarActions.js:81
+#: editor/src/components/TopBar/TopBarActions.js:91
+#: editor/src/components/TopBar/TopBarActions.js:101
+#: editor/src/components/TopBar/TopBarActions.js:113
 msgid "Current page"
 msgstr ""
 
-#: editor/src/components/TopBar/TopBarActions.js:122
-msgid "View"
-msgstr ""
-
-#: editor/src/components/TopBar/TopBarActions.js:126
+#: editor/src/components/TopBar/TopBarActions.js:125
 msgid "Question codes"
 msgstr ""
 
-#: editor/src/components/TopBar/TopBarActions.js:150
+#: editor/src/components/TopBar/TopBarActions.js:149
 msgid "Survey archive"
 msgstr ""
 
-#: editor/src/components/TopBar/TopBarActions.js:156
+#: editor/src/components/TopBar/TopBarActions.js:155
 msgid "Only available for active surveys"
 msgstr ""
 
-#: editor/src/components/TopBar/TopBarActions.js:161
+#: editor/src/components/TopBar/TopBarActions.js:160
 msgid "queXML format (.xml)"
 msgstr ""
 
-#: editor/src/components/TopBar/TopBarActions.js:168
+#: editor/src/components/TopBar/TopBarActions.js:167
 msgid "Tab-separated-values format (.txt)"
 msgstr ""
 
-#: editor/src/components/TopBar/TopBarActions.js:175
+#: editor/src/components/TopBar/TopBarActions.js:174
 msgid "Printable survey (.html)"
 msgstr ""
 
-#: editor/src/components/TopBar/TopBarActions.js:203
+#: editor/src/components/TopBar/TopBarActions.js:202
 msgid "Interactive help"
 msgstr ""
 
@@ -31344,15 +31390,15 @@ msgstr ""
 msgid "Yes, delete"
 msgstr ""
 
-#: editor/src/helpers/dateRangeUtils.js:46
+#: editor/src/helpers/dateRangeUtils.js:44
 msgid "Today"
 msgstr ""
 
-#: editor/src/helpers/dateRangeUtils.js:47
+#: editor/src/helpers/dateRangeUtils.js:45
 msgid "Select week"
 msgstr ""
 
-#: editor/src/helpers/dateRangeUtils.js:52
+#: editor/src/helpers/dateRangeUtils.js:50
 msgid "Custom range"
 msgstr ""
 
@@ -31557,19 +31603,19 @@ msgstr ""
 msgid "Page doesn't exist"
 msgstr ""
 
-#: editor/src/pages/Responses/Responses.js:170
+#: editor/src/pages/Responses/Responses.js:186
 msgid "Export failed"
 msgstr ""
 
-#: editor/src/pages/Responses/Responses.js:393
+#: editor/src/pages/Responses/Responses.js:409
 msgid "Responses could not be loaded"
 msgstr ""
 
-#: editor/src/pages/Responses/Responses.js:402
+#: editor/src/pages/Responses/Responses.js:418
 msgid "Loading responses..."
 msgstr ""
 
-#: editor/src/pages/Responses/Responses.js:433
+#: editor/src/pages/Responses/Responses.js:449
 msgid "Exporting..."
 msgstr ""
 
@@ -31657,16 +31703,16 @@ msgstr ""
 msgid "View all responses"
 msgstr ""
 
-#: editor/src/pages/Responses/components/ResponseDetailView.js:77
+#: editor/src/pages/Responses/components/ResponseDetailView.js:83
 msgid "Last action"
 msgstr ""
 
-#: editor/src/pages/Responses/components/ResponseDetailView.js:85
-#: editor/src/pages/Responses/components/ResponseDetailView.js:94
+#: editor/src/pages/Responses/components/ResponseDetailView.js:91
+#: editor/src/pages/Responses/components/ResponseDetailView.js:100
 msgid "Not enabled"
 msgstr ""
 
-#: editor/src/pages/Responses/components/ResponseDetailView.js:125
+#: editor/src/pages/Responses/components/ResponseDetailView.js:131
 msgid "Export response"
 msgstr ""
 
@@ -31808,19 +31854,19 @@ msgstr ""
 msgid "Minimum/Maximum"
 msgstr ""
 
-#: editor/src/pages/Responses/components/ResponsesStatistics/Charts/RankingBarChart.js:66
+#: editor/src/pages/Responses/components/ResponsesStatistics/Charts/RankingBarChart.js:74
 msgid "Click to view all rankings for this option"
 msgstr ""
 
-#: editor/src/pages/Responses/components/ResponsesStatistics/Charts/RankingBarChart.js:93
+#: editor/src/pages/Responses/components/ResponsesStatistics/Charts/RankingBarChart.js:101
 msgid "Average rank: %s"
 msgstr ""
 
-#: editor/src/pages/Responses/components/ResponsesStatistics/Charts/RankingBarChart.js:170
+#: editor/src/pages/Responses/components/ResponsesStatistics/Charts/RankingBarChart.js:181
 msgid "Rank distribution for:"
 msgstr ""
 
-#: editor/src/pages/Responses/components/ResponsesStatistics/Charts/RankingBarChart.js:187
+#: editor/src/pages/Responses/components/ResponsesStatistics/Charts/RankingBarChart.js:196
 msgid "%s response"
 msgstr ""
 
@@ -31832,15 +31878,15 @@ msgstr ""
 msgid "Yesterday"
 msgstr ""
 
-#: editor/src/pages/Responses/components/ResponsesStatistics/ChartsUtils.js:451
+#: editor/src/pages/Responses/components/ResponsesStatistics/ChartsUtils.js:438
 msgid "%s participant selected this option"
 msgstr ""
 
-#: editor/src/pages/Responses/components/ResponsesStatistics/ChartsUtils.js:452
+#: editor/src/pages/Responses/components/ResponsesStatistics/ChartsUtils.js:439
 msgid "%s participants selected this option"
 msgstr ""
 
-#: editor/src/pages/Responses/components/ResponsesStatistics/ChartsUtils.js:483
+#: editor/src/pages/Responses/components/ResponsesStatistics/ChartsUtils.js:470
 msgid "Click to view comments"
 msgstr ""
 
@@ -31978,6 +32024,12 @@ msgstr ""
 
 #: editor/src/pages/Responses/components/ResponsesStatistics/StatisticsFilters.js:81
 msgid "Completion state"
+msgstr ""
+
+#: editor/src/pages/Responses/components/ResponsesStatistics/StatisticsFilters.js:101
+#: editor/src/pages/Responses/components/ResponsesStatistics/StatisticsFiltersModal/sources/fields/NumberRangeField.js:10
+#: editor/src/pages/Responses/components/ResponsesStatistics/StatisticsTable.js:47
+msgid "Min"
 msgstr ""
 
 #: editor/src/pages/Responses/components/ResponsesStatistics/StatisticsFilters.js:115
@@ -32135,7 +32187,7 @@ msgstr ""
 msgid "%s MB"
 msgstr ""
 
-#: editor/src/pages/Responses/components/ResponsesTable/ResponsesTable.js:360
+#: editor/src/pages/Responses/components/ResponsesTable/ResponsesTable.js:369
 msgid "No files to download!"
 msgstr ""
 
@@ -32525,7 +32577,26 @@ msgid "Your privacy policy text is shown here."
 msgstr ""
 
 #. Shown to survey participants
-#: themes/survey/fruity_twentythree/views/layout_errors.twig:77
+#: themes/survey/fruity_twentythree/views/layout_errors.twig:70
+#: themes/survey/fruity_twentythree/views/layout_errors.twig:83
+#, gp-priority: high
+msgid "Something’s wrong, I can smell it…"
+msgstr ""
+
+#. Shown to survey participants
+#: themes/survey/fruity_twentythree/views/layout_errors.twig:78
+#, gp-priority: high
+msgid "404: Sorry, we couldn’t fetch that one."
+msgstr ""
+
+#. Shown to survey participants
+#: themes/survey/fruity_twentythree/views/layout_errors.twig:81
+#, gp-priority: high
+msgid "%s: Something’s wrong, I can smell it…"
+msgstr ""
+
+#. Shown to survey participants
+#: themes/survey/fruity_twentythree/views/layout_errors.twig:94
 #: themes/survey/vanilla/views/layout_errors.twig:78
 #, gp-priority: high
 msgid "For further information please contact %s:"
@@ -32840,7 +32911,7 @@ msgstr ""
 
 #. Shown to survey participants
 #: themes/survey/fruity_twentythree/views/subviews/messages/bootstrap_alert_modal.twig:46
-#: themes/survey/fruity_twentythree/views/subviews/navigation/navigator_next_submit_button.twig:26
+#: themes/survey/fruity_twentythree/views/subviews/navigation/navigator_next_submit_button.twig:27
 #: themes/survey/vanilla/views/subviews/messages/bootstrap_alert_modal.twig:44
 #, gp-priority: high
 msgid "Continue without answering"
@@ -32886,13 +32957,13 @@ msgid "Change the language"
 msgstr ""
 
 #. Shown to survey participants
-#: themes/survey/fruity_twentythree/views/subviews/navigation/navigator.twig:38
+#: themes/survey/fruity_twentythree/views/subviews/navigation/navigator.twig:39
 #, gp-priority: high
 msgid "Previous page"
 msgstr ""
 
 #. Shown to survey participants
-#: themes/survey/fruity_twentythree/views/subviews/navigation/navigator_next_submit_button.twig:40
+#: themes/survey/fruity_twentythree/views/subviews/navigation/navigator_next_submit_button.twig:41
 #, gp-priority: high
 msgid "Next page"
 msgstr ""
