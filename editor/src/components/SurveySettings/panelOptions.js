@@ -1,8 +1,4 @@
-import {
-  PAGES,
-  SURVEY_MENU_TITLES,
-  getSiteUrl,
-} from 'helpers'
+import { PAGES, SURVEY_MENU_TITLES, getSiteUrl } from 'helpers'
 import { getTooltipMessages } from 'helpers/options'
 
 export const presentationOptions = (surveyId, menuEntries) => [
