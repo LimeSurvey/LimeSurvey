@@ -17706,15 +17706,17 @@
 	};
 
 	/**
-	 * Links of the admin menu that are announced as buttons (role="button") must react to Space like
+	 * Links of the admin pages that are announced as buttons (role="button") must react to Space like
 	 * buttons do (WCAG 2.1.1 Keyboard). Enter already works on links.
 	 *
 	 * Safe to call multiple times — the listener is only attached once per page load.
 	 */
-	const BUTTON_LINK_SELECTORS = ['#notification-li .admin-notification-link', '#notification-clear-all > a', '#feature-preview-button', '#admin-menu-user-button'].join(', ');
+	const BUTTON_LINK_SELECTORS = ['#notification-li .admin-notification-link', '#notification-clear-all > a', '#feature-preview-button', '#admin-menu-user-button',
+	// Icons of the dashboard box form
+	'.option-icon-link'].join(', ');
 
 	/**
-	 * Lets Space activate the admin menu links that are announced as buttons.
+	 * Lets Space activate the admin links that are announced as buttons.
 	 *
 	 * @return {void}
 	 */
@@ -18001,7 +18003,8 @@
 	      modalObject.find('.modal-body').append(formObject);
 	      modalObject.find('.modal-body').append($('<p></p>').attr('id', textId).html(confirmText));
 	      // Filled on show, like the body: The markup isn't rendered before the dialog opens
-	      modalObject.find('#' + nameId).html(confirmText);
+	      // Without ids: The copy must not duplicate ids of the question in the body
+	      modalObject.find('#' + nameId).html(confirmText).find('[id]').removeAttr('id');
 	      if (showTextArea !== '') {
 	        modalObject.find('form').append('<textarea id="modalTextArea" name="modalTextArea" class="form-control mb-3"></textarea>');
 	      }

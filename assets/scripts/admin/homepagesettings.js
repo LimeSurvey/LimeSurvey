@@ -142,13 +142,9 @@ $(document).on('ready  pjax:scriptcomplete', function(){
             $('#chosen-icon').attr('class', icon + ' text-success');
             // Text alternative of the chosen icon
             $('#chosen-icon-label').text($icon.attr('data-icon-label') || '');
+            // Bootstrap closes the menu, which hides the focused link: Keyboard users continue at "Select icon"
+            $(ev.currentTarget).closest('.btn-group').find('[data-bs-toggle="dropdown"]').trigger('focus');
         });
-        // The links are announced as buttons, so Space chooses the icon too (Enter already works on links)
-        $('.option-icon').parent('a').off('keydown.optionicon').on('keydown.optionicon', function (ev) {
-            if (ev.key === ' ') {
-                ev.preventDefault();
-                $(ev.currentTarget).trigger('click');
-            }
-        });
+        // Space on the links (announced as buttons) is handled by adminbasics (accessibility/spaceActivatesButtonLinks.js)
     }
 });

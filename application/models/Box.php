@@ -127,7 +127,9 @@ class Box extends CActiveRecord
     }
 
     /**
-     * @return string
+     * Returns the icon of the box for the box list, with its name as text alternative.
+     *
+     * @return string The HTML of the icon
      */
     public function getSpanIcon()
     {
@@ -144,7 +146,7 @@ class Box extends CActiveRecord
      * available filled is told apart: "ri-user-line" => "User (outline)"
      *
      * @param string $icon The icon class
-     * @return string
+     * @return string The readable name of the icon
      */
     public static function getIconLabel($icon)
     {

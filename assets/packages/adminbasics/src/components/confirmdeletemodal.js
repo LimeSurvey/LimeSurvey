@@ -100,7 +100,8 @@ const ConfirmDeleteModal = function (options) {
             modalObject.find('.modal-body').append(formObject)
             modalObject.find('.modal-body').append($('<p></p>').attr('id', textId).html(confirmText));
             // Filled on show, like the body: The markup isn't rendered before the dialog opens
-            modalObject.find('#' + nameId).html(confirmText);
+            // Without ids: The copy must not duplicate ids of the question in the body
+            modalObject.find('#' + nameId).html(confirmText).find('[id]').removeAttr('id');
 
             if (showTextArea !== '') {
                 modalObject.find('form').append('<textarea id="modalTextArea" name="modalTextArea" class="form-control mb-3"></textarea>');
