@@ -22,6 +22,7 @@ use LimeSurvey\PluginManager\PluginEvent;
  *                 'import'      => 'DemoPlugin.questiontypes.*',
  *                 'renderer'    => 'RenderDemoText',
  *                 'dataSet'     => 'DataSetDemoText',
+ *                 'storesLike'  => 'S',
  *             ],
  *         ]);
  *     }
@@ -53,16 +54,27 @@ class QuestionTypeRegistry
     ];
 
     /**
-     * @var array<string, null> keys that name the classes of a question type, with their default values:
+     * @var array<string, null> keys that say how a question type is implemented, with their default values:
      *      'import' is the Yii alias of the folder with the classes, imported before they are used,
      *      'renderer' renders the question in the survey (extends QuestionBaseRenderer),
-     *      'dataSet' provides the question data to the editor (extends QuestionBaseDataSet)
+     *      'dataSet' provides the question data to the editor (extends QuestionBaseDataSet),
+     *      'storesLike' is the code of the core type whose answers are stored the same way, see getStorageType(),
+     *      'themeFolder' is the folder with the config.xml of the base question theme of the type, absolute or
+     *      relative to the root directory, see installThemes()
      */
     public const IMPLEMENTATION_DEFAULTS = [
-        'import'   => null,
-        'renderer' => null,
-        'dataSet'  => null,
+        'import'      => null,
+        'renderer'    => null,
+        'dataSet'     => null,
+        'storesLike'  => null,
+        'themeFolder' => null,
     ];
+
+    /**
+     * @var string[] keys of DEFAULTS that depend on how the answers are stored: A plugin type that stores its
+     *      answers like a core type gets the values of that core type
+     */
+    private const DATA_KEYS = ['subquestions', 'other', 'hasdefaultvalues', 'assessable', 'answerscales'];
 
     /** @var string pattern of a valid plugin question type code */
     private const PLUGIN_CODE_PATTERN = '/^[A-Za-z][A-Za-z0-9_]{1,29}$/';
@@ -129,6 +141,20 @@ class QuestionTypeRegistry
     }
 
     /**
+     * Return the core question type whose answers are stored like the answers of this question type: The
+     * response columns, the expression manager, the exports and the statistics handle the question like a
+     * question of that type. For a core type, an unknown type and a plugin type without 'storesLike', it's
+     * the type itself.
+     *
+     * @param string $code the question type code
+     * @return string the code of the type that stores the answers
+     */
+    public function getStorageType(string $code): string
+    {
+        return $this->getPluginTypes()['implementations'][$code]['storesLike'] ?? $code;
+    }
+
+    /**
      * Return the core type definitions, built once per request for each language.
      *
      * @param string|null $language the language of the descriptions, empty for the current language
@@ -165,8 +191,75 @@ class QuestionTypeRegistry
             $pluginManager->dispatchEvent($event);
             self::$pluginTypes = ['subscriptions' => $subscriptions]
                 + $this->validatePluginTypes((array) $event->get('questionTypes'));
+            // After the cache is set: Installing a theme may ask the registry again
+            $this->installThemes(self::$pluginTypes['implementations']);
         }
         return self::$pluginTypes;
+    }
+
+    /**
+     * Install the missing base question themes of the plugin types from their theme folder: The question
+     * type selectors list the question themes, and the question attributes are read from the config.xml
+     * of the base theme. The theme is marked as core theme, so that it can't be uninstalled in the theme
+     * list: The plugin manages it. Errors are logged.
+     *
+     * @param array<string, array> $implementations type code => implementation of the plugin types
+     * @return void
+     */
+    private function installThemes(array $implementations): void
+    {
+        $themeFolders = [];
+        foreach ($implementations as $code => $implementation) {
+            if ($implementation['themeFolder'] !== null) {
+                $themeFolders[$code] = $implementation['themeFolder'];
+            }
+        }
+        if (empty($themeFolders)) {
+            return;
+        }
+        $criteria = new \CDbCriteria();
+        $criteria->compare('extends', '');
+        $criteria->addInCondition('question_type', array_keys($themeFolders));
+        foreach (\QuestionTheme::model()->findAll($criteria) as $installedTheme) {
+            unset($themeFolders[$installedTheme->question_type]);
+        }
+        $rootDir = rtrim((string) App()->getConfig('rootdir'), '/\\');
+        foreach ($themeFolders as $code => $themeFolder) {
+            try {
+                $absoluteFolder = preg_match('#^([a-zA-Z]:)?[/\\\\]#', $themeFolder)
+                    ? $themeFolder
+                    : $rootDir . '/' . $themeFolder;
+                $metaData = \QuestionTheme::getQuestionMetaData($absoluteFolder);
+                if ((string) $metaData['questionType'] !== (string) $code) {
+                    $this->logThemeNotInstalled($code, 'its config.xml is for question type ' . $metaData['questionType']);
+                    continue;
+                }
+                $metaData['coreTheme'] = 1;
+                $theme = new \QuestionTheme();
+                $theme->setAttributes(\QuestionTheme::getMetaDataArray($metaData), false);
+                if (!$theme->save()) {
+                    $this->logThemeNotInstalled($code, json_encode($theme->errors));
+                }
+            } catch (\Exception $exception) {
+                $this->logThemeNotInstalled($code, $exception->getMessage());
+            }
+        }
+    }
+
+    /**
+     * Log a plugin question type whose base question theme could not be installed.
+     *
+     * @param string $code the question type code
+     * @param string $reason why the theme could not be installed
+     * @return void
+     */
+    private function logThemeNotInstalled(string $code, string $reason): void
+    {
+        \Yii::log(
+            sprintf('The question theme of question type "%s" added by a plugin could not be installed: %s', $code, $reason),
+            \CLogger::LEVEL_WARNING,
+            'application.services.QuestionTypeRegistry'
+        );
     }
 
     /**
@@ -211,12 +304,20 @@ class QuestionTypeRegistry
                 $this->logInvalidType($code, implode(', ', array_keys($notStrings)) . ' must be a string');
                 continue;
             }
+            $storesLike = $implementation['storesLike'];
+            if ($storesLike !== null && !in_array($storesLike, $coreCodes, true)) {
+                $this->logInvalidType($code, 'storesLike must be the code of a core question type');
+                continue;
+            }
             // Only the known keys: QuestionType::applyToQuestion() sets each key as a model property
-            $definitions[$code] = array_merge(
-                self::DEFAULTS,
-                array_intersect_key($definition, self::DEFAULTS),
-                ['code' => $code]
-            );
+            $definition = array_merge(self::DEFAULTS, array_intersect_key($definition, self::DEFAULTS));
+            if ($storesLike !== null) {
+                $definition = array_merge(
+                    $definition,
+                    array_intersect_key($this->getCoreTypes('')[$storesLike], array_flip(self::DATA_KEYS))
+                );
+            }
+            $definitions[$code] = $definition + ['code' => $code];
             $implementations[$code] = $implementation;
         }
         return ['definitions' => $definitions, 'implementations' => $implementations];

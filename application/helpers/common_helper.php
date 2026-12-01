@@ -1799,8 +1799,19 @@ function createFieldMap($survey, $style = 'short', $force_refresh = false, $ques
     $_groupOrder = -1;
 
     $questionTypeMetaData = QuestionTheme::findQuestionMetaDataForAllTypes();
+    $questionTypeRegistry = new \LimeSurvey\Models\Services\QuestionTypeRegistry();
+    /** @var array<int, string> question ID => plugin question type, for the questions of plugin types */
+    $pluginQuestionTypes = [];
     foreach ($questions as $arow) {
         //For each question, create the appropriate field(s))
+
+        // A plugin question type stores its answers like a core type: Its fields get the type of that core
+        // type (see QuestionTypeRegistry::getStorageType()), and 'questiontype' keeps the type of the question
+        $storageType = $questionTypeRegistry->getStorageType((string) $arow['type']);
+        if ($storageType !== (string) $arow['type']) {
+            $pluginQuestionTypes[$arow['qid']] = (string) $arow['type'];
+            $arow['type'] = $storageType;
+        }
 
         ++$questionSeq;
 
@@ -2323,6 +2334,11 @@ function createFieldMap($survey, $style = 'short', $force_refresh = false, $ques
 
         if (isset($fieldmap[$fieldname]['typename'])) {
                     $fieldmap[$fieldname]['typename'] = $typename[$fieldname] = $arow['typename'];
+        }
+    }
+    foreach ($fieldmap as $fieldname => $field) {
+        if (isset($field['qid'], $pluginQuestionTypes[$field['qid']])) {
+            $fieldmap[$fieldname]['questiontype'] = $pluginQuestionTypes[$field['qid']];
         }
     }
     App()->setLanguage($sOldLanguage);

@@ -149,12 +149,41 @@ class QuestionTypeRegistryTest extends TestBaseClass
             $registry->get('demo_text')
         );
         $this->assertSame(
-            ['import' => null, 'renderer' => 'RenderDemoText', 'dataSet' => null],
+            ['import' => null, 'renderer' => 'RenderDemoText', 'dataSet' => null, 'storesLike' => null, 'themeFolder' => null],
             $registry->getImplementation('demo_text')
         );
+        $this->assertSame('demo_text', $registry->getStorageType('demo_text'), 'Without storesLike, the type stores itself');
         $this->assertTrue($registry->has('demo_text'));
         $this->assertArrayHasKey('demo_text', \QuestionType::modelsAttributes());
         $this->assertSame('demo-text', \Question::getQuestionClass('demo_text'));
+    }
+
+    /**
+     * A plugin type that stores its answers like a core type gets the data related settings of that type,
+     * whatever the plugin says, and the core type as storage type.
+     *
+     * @return void
+     */
+    public function testPluginTypeStoresLikeCoreType(): void
+    {
+        $this->subscribeTestPlugin([
+            'demo_list' => [
+                'description'  => 'Demo list',
+                'subquestions' => 1,
+                'storesLike'   => \Question::QT_L_LIST,
+            ],
+        ]);
+        $registry = new QuestionTypeRegistry();
+
+        $list = $registry->get(\Question::QT_L_LIST);
+        $demoList = $registry->get('demo_list');
+        foreach (['subquestions', 'other', 'hasdefaultvalues', 'assessable', 'answerscales'] as $key) {
+            $this->assertSame($list[$key], $demoList[$key], "'$key' is the one of the list question");
+        }
+        $this->assertSame('Demo list', $demoList['description']);
+        $this->assertSame(\Question::QT_L_LIST, $registry->getStorageType('demo_list'));
+        $this->assertSame(\Question::QT_S_SHORT_FREE_TEXT, $registry->getStorageType(\Question::QT_S_SHORT_FREE_TEXT));
+        $this->assertSame('unknown_type', $registry->getStorageType('unknown_type'));
     }
 
     /**
@@ -185,6 +214,7 @@ class QuestionTypeRegistryTest extends TestBaseClass
         $pluginTypes = array_fill_keys($invalidCodes, ['description' => 'Invalid code']);
         $pluginTypes['no_array'] = 'Not an array';
         $pluginTypes['bad_renderer'] = ['renderer' => ['not', 'a', 'class name']];
+        $pluginTypes['bad_storage'] = ['storesLike' => 'demo_text'];
         $pluginTypes[str_repeat('a', 30)] = ['description' => 'Longest valid code'];
         $this->subscribeTestPlugin($pluginTypes);
 

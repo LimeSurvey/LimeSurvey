@@ -4030,6 +4030,8 @@ class LimeExpressionManager
                 'jsResultVar_on' => $jsVarName_on,
                 'jsResultVar'    => $jsVarName,
                 'type'           => $type,
+                // The type of the question, when it differs from the type that stores its answers (plugin types)
+                'questionType'   => $fielddata['questiontype'] ?? $type,
                 'hidden'         => $hidden,
                 'gid'            => $groupNum,
                 'mandatory'      => $mandatory,
