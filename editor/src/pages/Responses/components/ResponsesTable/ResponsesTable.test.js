@@ -1,17 +1,20 @@
 import 'tests/mocks'
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { Toast } from 'helpers'
-import pluginManager from 'plugins/PluginManager'
-import { PLUGIN_SLOTS } from 'plugins/slots'
+import { getResponsesExtraColumns } from 'shared/getResponsesExtraColumns'
+import { useResponseExtraActions } from 'shared/useResponseExtraActions'
 import { ResponsesTable } from './ResponsesTable'
 
-jest.mock('plugins/PluginManager', () => ({
-  __esModule: true,
-  default: { getPlugin: jest.fn(), hasPlugin: jest.fn() },
+// The extension points the cloud edition overrides: CE ships them empty
+jest.mock('shared/getResponsesExtraColumns', () => ({
+  getResponsesExtraColumns: jest.fn(() => []),
+}))
+jest.mock('shared/useResponseExtraActions', () => ({
+  useResponseExtraActions: jest.fn(() => []),
 }))
 
 jest.mock('helpers', () => ({
@@ -170,40 +173,10 @@ describe('ResponsesTable - bulk "Download files" action', () => {
   })
 })
 
-describe('ResponsesTable - extra columns from plugins', () => {
-  beforeAll(() => {
-    globalThis.t = (text) => text
-  })
-
-  beforeEach(() => {
-    pluginManager.getPlugin.mockImplementation((slot) =>
-      slot === PLUGIN_SLOTS.RESPONSES_TABLE_EXTRA_COLUMNS
-        ? () => [
-            {
-              id: 'extraColumn',
-              header: 'Extra',
-              accessorFn: (row) => row.id,
-              cell: ({ row }) => `Extra ${row.original.id}`,
-            },
-          ]
-        : undefined
-    )
-  })
-
-  afterEach(() => {
-    pluginManager.getPlugin.mockReset()
-  })
-
-  test('renders the extra columns of the plugin registry', () => {
-    renderResponsesTable()
-
-    expect(screen.getByText('Extra')).toBeInTheDocument()
-    expect(screen.getByText('Extra 1')).toBeInTheDocument()
-    expect(screen.getByText('Extra 2')).toBeInTheDocument()
-  })
-
-  test('renders no extra columns when showExtraColumns is false', () => {
-    render(
+// The responses table with its actions column, inside the react-query provider its row menus need
+const renderFullTable = (props = {}) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
       <ResponsesTable
         survey={survey}
         showFilters={false}
@@ -215,57 +188,106 @@ describe('ResponsesTable - extra columns from plugins', () => {
         setPagination={noop}
         columnsFilters={stableColumnsFilters}
         setColumnsFilters={noop}
-        hideActions={true}
-        showExtraColumns={false}
+        {...props}
       />
+    </QueryClientProvider>
+  )
+
+const extraColumn = {
+  id: 'extraColumn',
+  header: 'Extra',
+  accessorFn: (row) => row.id,
+  cell: ({ row }) => `Extra ${row.original.id}`,
+  // Overridden by the table: Sorting and filtering run on the server, which doesn't know the column
+  enableSorting: true,
+  enableColumnFilter: true,
+}
+
+describe('ResponsesTable - extra columns (shared/getResponsesExtraColumns)', () => {
+  beforeAll(() => {
+    globalThis.t = (text) => text
+  })
+
+  beforeEach(() => {
+    getResponsesExtraColumns.mockImplementation(() => [extraColumn])
+  })
+
+  afterEach(() => {
+    getResponsesExtraColumns.mockReset()
+    getResponsesExtraColumns.mockImplementation(() => [])
+  })
+
+  test('gets the survey and shows the extra columns after the question columns', () => {
+    renderResponsesTable()
+
+    expect(getResponsesExtraColumns).toHaveBeenCalledWith({ survey })
+    const headers = screen
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent)
+    const questionIndex = headers.findIndex((text) =>
+      text.includes('Upload a file')
     )
+    const extraIndex = headers.findIndex((text) => text.includes('Extra'))
+    expect(questionIndex).toBeGreaterThan(-1)
+    expect(extraIndex).toBeGreaterThan(questionIndex)
+    expect(screen.getByText('Extra 1')).toBeInTheDocument()
+    expect(screen.getByText('Extra 2')).toBeInTheDocument()
+  })
+
+  test('extra columns cannot be sorted, even if the server lists them as sortable', () => {
+    const responsesData = buildResponsesData()
+    responsesData._meta.sortableColumns = ['extraColumn']
+
+    renderResponsesTable(responsesData)
+
+    const header = screen
+      .getAllByRole('columnheader')
+      .find((th) => th.textContent.includes('Extra'))
+    expect(header).not.toHaveAttribute('aria-sort')
+    expect(
+      within(header).queryByRole('button', { name: /^Sort by/ })
+    ).toBeNull()
+  })
+
+  test('shows no extra columns when showExtraColumns is false, as in the overview preview', () => {
+    renderFullTable({ hideActions: true, showExtraColumns: false })
 
     expect(screen.queryByText('Extra')).not.toBeInTheDocument()
   })
 })
 
-describe('ResponsesTable - extra response actions from plugins', () => {
+describe('ResponsesTable - extra response actions (shared/useResponseExtraActions)', () => {
   beforeAll(() => {
     globalThis.t = (text) => text
   })
 
   afterEach(() => {
-    pluginManager.getPlugin.mockReset()
+    useResponseExtraActions.mockReset()
+    useResponseExtraActions.mockImplementation(() => [])
   })
 
-  test('offers the plugin actions of each row for that row', async () => {
-    const usePluginActions = jest.fn(() => (response) => [
+  test('gets the survey, the row response and the table, and shows its items right before deleting the response', async () => {
+    useResponseExtraActions.mockImplementation(({ response }) => [
       { label: `Extra for ${response.id}`, onClick: () => {} },
     ])
-    pluginManager.getPlugin.mockImplementation((slot) =>
-      slot === PLUGIN_SLOTS.RESPONSE_ACTIONS_EXTRA_ITEMS
-        ? usePluginActions
-        : undefined
-    )
     const user = userEvent.setup()
-    // The row menus read app state through react-query
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <ResponsesTable
-          survey={survey}
-          showFilters={false}
-          sortedColumnId={null}
-          sorting={stableSorting}
-          setSorting={noop}
-          responsesData={buildResponsesData()}
-          pagination={{ pageIndex: 0, pageSize: 10 }}
-          setPagination={noop}
-          columnsFilters={stableColumnsFilters}
-          setColumnsFilters={noop}
-        />
-      </QueryClientProvider>
-    )
+    renderFullTable()
 
     await user.click(screen.getAllByTestId('meatball-menu-button')[1])
 
-    expect(await screen.findByText('Extra for 2')).toBeInTheDocument()
-    expect(usePluginActions).toHaveBeenCalledWith(
-      expect.objectContaining({ survey })
+    expect(useResponseExtraActions).toHaveBeenCalledWith(
+      expect.objectContaining({
+        survey,
+        response: expect.objectContaining({ id: 2 }),
+        table: expect.objectContaining({ getRowModel: expect.any(Function) }),
+      })
     )
+    const labels = screen
+      .getAllByRole('button')
+      .map((button) => button.textContent.trim())
+      .filter((label) => label)
+    const extraIndex = labels.indexOf('Extra for 2')
+    expect(extraIndex).toBeGreaterThan(-1)
+    expect(labels[extraIndex + 1]).toBe('Delete this response')
   })
 })
