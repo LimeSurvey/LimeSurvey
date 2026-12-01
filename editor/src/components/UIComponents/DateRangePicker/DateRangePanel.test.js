@@ -4,6 +4,13 @@ import { fireEvent, render, screen } from '@testing-library/react'
 
 import { DateRangePanel } from './DateRangePanel'
 
+// The user's date format preference is unknown: The fallback formats are shown
+jest.mock('hooks', () => ({
+  ...jest.requireActual('hooks'),
+  useUserDateFormat: (fallback) => fallback,
+  useUserDateFnsFormat: () => 'PP',
+}))
+
 global.t = (key) => key
 
 const renderPanel = (props = {}) => {
@@ -45,7 +52,6 @@ const days = (...dates) =>
 describe('DateRangePanel', () => {
   test('offers the statistics presets', () => {
     renderPanel()
-
     ;[
       'Today',
       'Select week',

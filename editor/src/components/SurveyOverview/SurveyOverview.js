@@ -7,8 +7,8 @@ import {
   PublicSurveyAlias,
   SurveyDatabaseAlert,
 } from 'components'
-import { ACCESS_MODES, PAGES, SURVEY_MENU_TITLES } from 'helpers'
-import { useStatisticsAtGlance } from 'hooks'
+import { ACCESS_MODES, PAGES, SURVEY_MENU_TITLES, dayJsHelper } from 'helpers'
+import { useStatisticsAtGlance, useUserDateFormat } from 'hooks'
 import { getSharingPanels } from 'shared/getSharingPanels'
 import { BrandedQRCode } from 'shared/BrandedQRCode'
 import { CheckIcon, EyeIcon, StopIcon } from 'components/icons'
@@ -44,6 +44,7 @@ export const SurveyOverview = ({
     enabled: survey?.active === true && survey?.hasResponsesTable === true,
   })
   const surveyTitle = survey?.languageSettings?.[survey?.language]?.title
+  const userDateFormat = useUserDateFormat()
   const dateCreated = new Date(survey.dateCreated)
 
   useEffect(() => {
@@ -238,7 +239,11 @@ export const SurveyOverview = ({
                   className="survey-overview-content-editor"
                 />
               </div>
-              <div className="reg12">{dateCreated.toLocaleDateString()}</div>
+              <div className="reg12">
+                {userDateFormat
+                  ? dayJsHelper(dateCreated).format(userDateFormat)
+                  : dateCreated.toLocaleDateString()}
+              </div>
             </div>
             <div>
               <Button

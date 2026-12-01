@@ -68,6 +68,7 @@ describe('formatDay / formatTime', () => {
 
   test('returns an empty string without a value', () => {
     expect(formatDay('', 'en-US')).toBe('')
+    expect(formatDay('2023-01-08', 'de', 'dd.MM.yyyy')).toBe('08.01.2023')
     expect(formatTime(null, 'en-US')).toBe('')
   })
 })

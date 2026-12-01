@@ -10,6 +10,8 @@ import { DayButton, DayPicker } from '@daypicker/react'
 import { endOfYear, startOfMonth, startOfYear } from 'date-fns'
 import classNames from 'classnames'
 
+import { useUserDateFnsFormat } from 'hooks'
+
 import { useDayPickerSetup } from 'components/UIComponents/DateRangePicker/DateRangeCalendar'
 import { DateRangePanelModal } from 'components/UIComponents/DateRangePicker/DateRangePanelModal'
 
@@ -72,6 +74,7 @@ export const DateTimeCalendar = ({
     calendarState.month ?? startOfMonth(toDate(latest) ?? new Date())
   const { locale, formatters, components, weekStartsOn } =
     useDayPickerSetup(month)
+  const dateFormat = useUserDateFnsFormat()
   const selected = toDate(calendarState.selectedDate)
   const startMonth = startOfYear(
     toDate(earliest) && toDate(earliest) < month ? toDate(earliest) : month
@@ -177,7 +180,7 @@ export const DateTimeCalendar = ({
                 type="text"
                 readOnly
                 className="form-control"
-                value={formatDay(earliest, locale.code)}
+                value={formatDay(earliest, locale.code, dateFormat)}
                 aria-label={t('Earliest date')}
               />
               <button
@@ -198,7 +201,7 @@ export const DateTimeCalendar = ({
                 type="text"
                 readOnly
                 className="form-control"
-                value={formatDay(latest, locale.code)}
+                value={formatDay(latest, locale.code, dateFormat)}
                 aria-label={t('Latest date')}
               />
               <button
