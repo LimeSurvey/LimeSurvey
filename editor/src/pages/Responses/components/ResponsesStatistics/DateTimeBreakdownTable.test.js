@@ -26,8 +26,12 @@ const dataRows = () => screen.getAllByRole('row').length - 1
 const loadMore = () => screen.queryByRole('button', { name: 'Load more' })
 
 describe('DateTimeBreakdownTable', () => {
+  afterEach(() => {
+    useUserDateFnsFormat.mockReturnValue('PP')
+  })
+
   test('shows the days in the user date format', () => {
-    useUserDateFnsFormat.mockReturnValueOnce('dd.MM.yyyy')
+    useUserDateFnsFormat.mockReturnValue('dd.MM.yyyy')
     render(<DateTimeBreakdownTable rows={makeRows(1)} hasTime showDate />)
 
     expect(screen.getByText('14.01.2026')).toBeInTheDocument()

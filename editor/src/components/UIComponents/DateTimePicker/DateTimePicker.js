@@ -20,6 +20,10 @@ import {
   normalizeDateToViews,
 } from 'helpers'
 
+// The UI language's short date format ("L"), which MUI shows when no format is given
+const getLocaleShortDateFormat = () =>
+  dayJsHelper.Ls[dayJsHelper.locale()]?.formats?.L ?? 'MM/DD/YYYY'
+
 /**
  * Parses a stored date value into a dayjs object.
  *
@@ -112,9 +116,10 @@ export const DateTimePickerComponent = ({
   const [siteSettings] = useAppState(STATES.SITE_SETTINGS)
   const [userDetails] = useAppState(STATES.USER_DETAIL)
   const userDateFormat = useUserDateFormat()
-  // Without a question format the picker shows the user's date format preference, with the time
+  // Without a question format the picker shows the user's date format preference with the time, or
+  // the UI language's short date (MUI's default) while the preference is unknown
   const displayFormat =
-    format ?? (userDateFormat ? `${userDateFormat} HH:mm` : undefined)
+    format ?? `${userDateFormat ?? getLocaleShortDateFormat()} HH:mm`
   const appTimezone = siteSettings?.timezone ? siteSettings.timezone : null
   const timezone = userDetails?.timezone ? userDetails.timezone : appTimezone
 
@@ -231,15 +236,10 @@ export const DateTimePickerComponent = ({
     setOpen(false)
   }
 
-  // Parses typed text in the picker's timezone, strictly in the shown format when there is one
+  // Parses typed text strictly in the shown format, in the picker's timezone when there is one
   const parseTypedDate = (inputValue) => {
     if (!timezone) {
-      return displayFormat
-        ? dayJsHelper(inputValue, displayFormat, true)
-        : dayJsHelper(inputValue)
-    }
-    if (!displayFormat) {
-      return dayJsHelper.tz(inputValue, timezone)
+      return dayJsHelper(inputValue, displayFormat, true)
     }
 
     // dayjs.tz() has no strict mode: Only accept text that reads back the same
