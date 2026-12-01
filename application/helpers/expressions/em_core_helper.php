@@ -1301,7 +1301,7 @@ class ExpressionManager
                 }
                 if ($bracket == 0) { // Last close bracket : get the static final function and reset
                     //~ $staticString = LimeExpressionManager::ProcessStepString("{".$staticStringToParse."}",array(),3,true);
-                    $staticString = $this->sProcessStringContainingExpressions("{" . $staticStringToParse . "}", 0, 3, 1, -1, -1, true); // As static : no gseq,qseq etc …
+                    $staticString = $this->processStaticExpression($staticStringToParse, 3);
                     $stringParts[] = "'" . addcslashes($staticString, "'") . "'";
                     $staticStringToParse = "";
                 }
@@ -1340,7 +1340,7 @@ class ExpressionManager
                         } else {
                             if (preg_match("/\.(" . $this->getRegexpStaticValidAttributes() . ")$/", (string) $token[0])) {
                                 /* This is a static variables : set as static */
-                                $static = $this->sProcessStringContainingExpressions("{" . $token[0] . "}", 0, 1, 1, -1, -1, true);
+                                $static = $this->processStaticExpression($token[0], 1);
                                 $stringParts[] = "'" . addcslashes($static, "'") . "'";
                             } else {
                                 $jsName = $this->GetVarAttribute($token[0], 'jsName', '');
@@ -1435,6 +1435,20 @@ class ExpressionManager
             $this->jsExpression = '(' . $mainClause . ')';
         }
         return $this->jsExpression;
+    }
+
+    /**
+     * Get the static value of an expression for the JavaScript of the current expression.
+     * Uses a copy of the expression manager: Processing the expression on this one would replace the current
+     * group and question position and the variables used, and the following expressions would be static too.
+     * @param string $expression The expression without the curly braces
+     * @param integer $numRecursionLevels Number of levels of recursive substitution to perform
+     * @return string The static value
+     */
+    private function processStaticExpression($expression, $numRecursionLevels)
+    {
+        $staticExpressionManager = clone $this;
+        return $staticExpressionManager->sProcessStringContainingExpressions("{" . $expression . "}", 0, $numRecursionLevels, 1, -1, -1, true);
     }
 
     /**
