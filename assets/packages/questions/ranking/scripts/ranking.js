@@ -31,7 +31,16 @@ var RankingQuestion = function (options) {
     };
 
     //define HTML snippets
-    var screenReader = "<div class='visually-hidden'>" + $('#question' + questionId + ' .em_default').html() + "</div><div aria-hidden='true'>" + LSvar.lang.rankhelp + "</div>"
+    var helpTip = "<div>" + LSvar.lang.rankhelp + "</div><div>" + LSvar.lang.rankbuttonshelp + "</div>";
+
+    // Buttons to rank without drag-and-drop: keyboard, screen reader, single click or tap
+    var accessibility = RankingAccessibility({
+        questionId: questionId,
+        maxAnswers: max_answers,
+        onChange: function () {
+            updateDragDropRank();
+        }
+    });
 
     //define functions
     var createSorting = function () {
@@ -85,9 +94,9 @@ var RankingQuestion = function (options) {
 
         },
         fixScreenReaderCompatibility = function () {
-            // Hide the default answers list but display for media oral or screen reader
-            // We are in javascript, then default tip can be replaced
-            $('#question' + questionId + ' .em_default').html(screenReader);
+            // The lists are used by everybody, the dropdowns only keep the values: the default tip (about the dropdowns) can be replaced
+            $('#question' + questionId + ' .em_default').html(helpTip);
+            accessibility.init();
             $('#question' + questionId + ' .answers-list').on("change", ".select-item", {
                     source: false
                 },
@@ -156,6 +165,7 @@ var RankingQuestion = function (options) {
             $('#sortable-rank-' + questionId + ' li').removeClass("text-error");
             $('#sortable-choice-' + questionId + ' li').removeClass("text-error");
             $('#sortable-rank-' + questionId + ' li:gt(' + (max_answers * 1 - 1) + ')').addClass("text-error");
+            accessibility.refresh();
         },
         fixDisableDropdown = function() {
             /* Since due to ajax mode : loaded after default triggerEmRelevanceSubQuestion : must set disable on unavailbale option (sreen reader) */
