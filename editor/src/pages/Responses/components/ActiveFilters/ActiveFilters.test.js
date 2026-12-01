@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -36,14 +37,30 @@ const includedFilter = () => ({
   included: INCLUDED.COMPLETE,
 })
 
-const renderChips = (appliedFilters) =>
-  render(
+// Stands in for the Responses page, which owns the expanded state. Changing
+// `tab` remounts the chips, as switching between the tabs does.
+const Page = ({ appliedFilters, tab = 'statistics' }) => {
+  const [expanded, setExpanded] = useState(false)
+  return (
     <ActiveFilters
+      key={tab}
       appliedFilters={appliedFilters}
       questionOptions={questionOptions}
       survey={{}}
+      expanded={expanded}
+      setExpanded={setExpanded}
     />
   )
+}
+
+const renderChips = (appliedFilters) => {
+  const result = render(<Page appliedFilters={appliedFilters} />)
+  return {
+    ...result,
+    rerenderChips: (filters, tab) =>
+      result.rerender(<Page appliedFilters={filters} tab={tab} />),
+  }
+}
 
 const chipList = () => screen.getByRole('list', { name: 'Active filters' })
 
@@ -127,6 +144,57 @@ describe('ActiveFilters', () => {
       await user.click(
         within(chipList()).getByRole('button', { name: 'Show less' })
       )
+      expect(within(chipList()).getAllByText(/Q001|Included/)).toHaveLength(1)
+    })
+
+    test('starts on one line again after the chips fitted in between', async () => {
+      const user = userEvent.setup()
+      const manyFilters = [questionFilter(), includedFilter(), questionFilter()]
+      const { rerenderChips } = renderChips(manyFilters)
+
+      await user.click(
+        within(chipList()).getByRole('button', { name: 'Show more' })
+      )
+      rerenderChips([questionFilter()])
+      rerenderChips(manyFilters)
+
+      expect(within(chipList()).getAllByText(/Q001|Included/)).toHaveLength(1)
+      expect(
+        within(chipList()).getByRole('button', { name: 'Show more' })
+      ).toBeInTheDocument()
+    })
+
+    test('stays expanded when switching to the other tab and back', async () => {
+      const user = userEvent.setup()
+      const manyFilters = [questionFilter(), includedFilter(), questionFilter()]
+      const { rerenderChips } = renderChips(manyFilters)
+
+      await user.click(
+        within(chipList()).getByRole('button', { name: 'Show more' })
+      )
+      rerenderChips(manyFilters, 'responses')
+
+      expect(within(chipList()).getAllByText(/Q001|Included/)).toHaveLength(3)
+      expect(
+        within(chipList()).getByRole('button', { name: 'Show less' })
+      ).toBeInTheDocument()
+
+      rerenderChips(manyFilters, 'statistics')
+
+      expect(within(chipList()).getAllByText(/Q001|Included/)).toHaveLength(3)
+    })
+
+    test('starts on one line again after all filters were removed', async () => {
+      const user = userEvent.setup()
+      const manyFilters = [questionFilter(), includedFilter(), questionFilter()]
+      const { rerenderChips } = renderChips(manyFilters)
+
+      await user.click(
+        within(chipList()).getByRole('button', { name: 'Show more' })
+      )
+      rerenderChips([])
+      rerenderChips(manyFilters)
+
       expect(within(chipList()).getAllByText(/Q001|Included/)).toHaveLength(1)
     })
   })

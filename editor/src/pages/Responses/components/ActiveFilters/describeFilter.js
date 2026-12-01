@@ -1,3 +1,4 @@
+import { format } from 'util'
 import { dayJsHelper, getSurveyParticipantAttributes } from 'helpers'
 
 import {
@@ -64,9 +65,8 @@ const questionValues = (filter, question) => {
         [array.columnLabel2, array.columns2, filter.column2],
       ]
         .filter(([, , value]) => isSet(value))
-        .map(
-          ([header, columns, value]) =>
-            `${row} (${header}): ${labelOf(columns, value)}`
+        .map(([header, columns, value]) =>
+          format(t('%s (%s): %s'), row, header, labelOf(columns, value))
         )
     }
     case 'arrayGrid': {
@@ -85,7 +85,9 @@ const questionValues = (filter, question) => {
       ]
     case 'fileUpload': {
       const uploaded = filter.fileUploaded === FILE_UPLOADED.YES
-      const lines = [`${t('File uploaded')}: ${uploaded ? t('Yes') : t('No')}`]
+      const lines = [
+        format(t('File uploaded: %s'), uploaded ? t('Yes') : t('No')),
+      ]
       if (uploaded && filter.textValue !== '') {
         lines.push(quote(filter.textValue))
       }
@@ -120,7 +122,10 @@ const describeSurveyData = (filter) => {
 
   switch (getSurveyFieldKind(filter.surveyField)) {
     case FIELD_KIND.INCLUDED: {
-      const label = `${field}: ${includedLabels()[filter.included]}`
+      const label = format(
+        t('Included responses: %s'),
+        includedLabels()[filter.included]
+      )
       return { label, heading: label, lines: [] }
     }
     case FIELD_KIND.DATE_RANGE: {
@@ -134,13 +139,13 @@ const describeSurveyData = (filter) => {
     }
     case FIELD_KIND.NUMBER_RANGE: {
       const range = formatRange(filter.numberMin, filter.numberMax)
-      const label = range ? `${field}: ${range}` : field
+      const label = range ? format(t('%s: %s'), field, range) : field
       return { label, heading: label, lines: [] }
     }
     case FIELD_KIND.LANGUAGE_MULTI:
       return {
         label: filter.languages.length
-          ? `${field} (${filter.languages.length})`
+          ? format(t('Language (%s)'), filter.languages.length)
           : field,
         heading: field,
         lines: filter.languages,
@@ -156,7 +161,7 @@ const describeParticipant = (filter, survey) => {
     filter.attribute
   )
   const label = isSet(filter.attributeValue)
-    ? `${attribute}: ${filter.attributeValue}`
+    ? format(t('%s: %s'), attribute, filter.attributeValue)
     : attribute
   return { label, heading: label, lines: [] }
 }

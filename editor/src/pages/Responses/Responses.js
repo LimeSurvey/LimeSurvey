@@ -51,6 +51,7 @@ export const Responses = () => {
   const exportOptionsRef = useRef(null)
 
   const [appliedFilters, setAppliedFilters] = useState([])
+  const [filtersExpanded, setFiltersExpanded] = useState(false)
   const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
   const [hasResponsesUpdatePermission] = useAppState(
     STATES.HAS_RESPONSES_UPDATE_PERMISSION
@@ -335,6 +336,8 @@ export const Responses = () => {
             questionOptions={questionOptions}
             appliedFilters={appliedFilters}
             setAppliedFilters={setAppliedFilters}
+            filtersExpanded={filtersExpanded}
+            setFiltersExpanded={setFiltersExpanded}
             filterSet={filterSet}
             onFilterError={showFilterError}
           />
@@ -461,6 +464,8 @@ export const Responses = () => {
               appliedFilters={appliedFilters}
               questionOptions={questionOptions}
               survey={survey}
+              expanded={filtersExpanded}
+              setExpanded={setFiltersExpanded}
             />
           )}
           {renderCurrentMenu()}

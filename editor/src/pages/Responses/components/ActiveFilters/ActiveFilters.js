@@ -27,6 +27,8 @@ export const ActiveFilters = ({
   appliedFilters = [],
   questionOptions = [],
   survey,
+  expanded = false,
+  setExpanded = () => {},
   className,
 }) => {
   const chips = useMemo(
@@ -37,13 +39,15 @@ export const ActiveFilters = ({
       })),
     [appliedFilters, questionOptions, survey]
   )
-  const [expanded, setExpanded] = useState(false)
   const [visibleCount, setVisibleCount] = useState(chips.length)
   const measureRef = useRef(null)
 
   useLayoutEffect(() => {
     const measure = measureRef.current
-    if (!measure) return undefined
+    if (!measure) {
+      setExpanded(false)
+      return undefined
+    }
 
     const update = () => {
       if (!measure.clientWidth) {
@@ -54,14 +58,16 @@ export const ActiveFilters = ({
         ...measure.querySelectorAll('.responses-active-filters-chip'),
       ].map((chip) => chip.offsetWidth)
       const toggle = measure.querySelector('.responses-active-filters-toggle')
-      setVisibleCount(
-        countChipsOnOneLine(
-          chipWidths,
-          measure.clientWidth,
-          toggle?.offsetWidth ?? 0,
-          CHIP_GAP
-        )
+      const count = countChipsOnOneLine(
+        chipWidths,
+        measure.clientWidth,
+        toggle?.offsetWidth ?? 0,
+        CHIP_GAP
       )
+      setVisibleCount(count)
+      if (count >= chips.length) {
+        setExpanded(false)
+      }
     }
 
     update()

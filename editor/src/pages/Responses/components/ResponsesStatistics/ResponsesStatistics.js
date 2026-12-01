@@ -22,6 +22,8 @@ export const ResponsesStatistics = ({
   questionOptions = [],
   appliedFilters = [],
   setAppliedFilters,
+  filtersExpanded,
+  setFiltersExpanded,
   filterSet = [],
   onFilterError,
 }) => {
@@ -100,6 +102,8 @@ export const ResponsesStatistics = ({
         appliedFilters={appliedFilters}
         questionOptions={questionOptions}
         survey={survey}
+        expanded={filtersExpanded}
+        setExpanded={setFiltersExpanded}
       />
       {renderContent()}
       <div ref={loadMoreRef} className="responses-statistics-load-more">
