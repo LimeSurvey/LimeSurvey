@@ -21,6 +21,8 @@
  */
 class AdminTheme extends CFormModel
 {
+    use TwigSandboxIteratorTrait;
+
     /** @var string[] The admin themes shipped with LimeSurvey, in themes/admin */
     const STANDARD_ADMIN_THEMES = ['Sea_Green', 'Sea_Green_WCAG_AA'];
 
