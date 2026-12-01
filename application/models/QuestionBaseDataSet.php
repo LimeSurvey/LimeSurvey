@@ -106,15 +106,16 @@ abstract class QuestionBaseDataSet extends StaticModel
 
     /**
      * Returns the config.xml of the base question theme of a question type: The one in the theme folder a plugin
-     * gives for its question type (see QuestionTypeRegistry), else the one in the core view folder of the type.
+     * gives for its question type (see QuestionTypeRegistry::getThemeFolder()), else the one in the core view
+     * folder of the type.
      *
      * @param string $questionType the question type code
      * @return string|null the absolute path of the config.xml, or null for a type without a theme folder
      */
     private static function getBaseThemeConfigPath(string $questionType): ?string
     {
-        $themeFolder = (new QuestionTypeRegistry())->getImplementation($questionType)['themeFolder'] ?? null;
-        if (is_string($themeFolder) && $themeFolder !== '') {
+        $themeFolder = (new QuestionTypeRegistry())->getThemeFolder($questionType);
+        if ($themeFolder !== null) {
             return $themeFolder . '/config.xml';
         }
         $sFolderName = QuestionTemplate::getFolderName($questionType);

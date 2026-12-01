@@ -1032,12 +1032,15 @@ function sendSurveyHttpHeaders()
 }
 
 /**
+* Returns a stored response value as it is shown to people: e.g. the answer text instead of the answer code, or
+* a formatted date. Used by the response view, the notifications and the printable answers.
+*
 * @param integer $iSurveyID The Survey ID
 * @param string $sFieldCode Field code of the particular field
 * @param string $sValue The stored response value
-* @param string $sLanguage Initialized limesurvey_lang object for the resulting response data
-* @param Question|null $question
-* @return string
+* @param string $sLanguage The language of the answer texts
+* @param Question|null $question The question of the field, if already loaded, to read its attributes
+* @return string The value to show, or the stored value if there is nothing to convert
 */
 function getExtendedAnswer($iSurveyID, $sFieldCode, $sValue, $sLanguage, $question = null)
 {
@@ -1063,6 +1066,20 @@ function getExtendedAnswer($iSurveyID, $sFieldCode, $sValue, $sLanguage, $questi
         // If it is a comment field there is nothing to convert here
         if (str_ends_with((string)($fields['aid'] ?? ''), 'comment')) {
             return $sValue;
+        }
+
+        // A question type added by a plugin can give the text of its answers, e.g. when they are stored as an
+        // image (see QuestionTypeRegistry::formatAnswer())
+        if (isset($fields['questiontype'])) {
+            $answerText = (new \LimeSurvey\Models\Services\QuestionTypeRegistry())->formatAnswer(
+                (string) $fields['questiontype'],
+                (string) $sValue,
+                (string) $sLanguage,
+                $fields
+            );
+            if ($answerText !== null) {
+                return $answerText;
+            }
         }
 
         //Find out the question type

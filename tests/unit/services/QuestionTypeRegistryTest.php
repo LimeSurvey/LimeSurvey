@@ -173,7 +173,14 @@ class QuestionTypeRegistryTest extends TestBaseClass
             $registry->get('demo_text')
         );
         $this->assertSame(
-            ['import' => null, 'renderer' => 'RenderDemoText', 'dataSet' => null, 'storesLike' => null, 'themeFolder' => null],
+            [
+                'import'          => null,
+                'renderer'        => 'RenderDemoText',
+                'dataSet'         => null,
+                'storesLike'      => null,
+                'themeFolder'     => null,
+                'answerFormatter' => null,
+            ],
             $registry->getImplementation('demo_text')
         );
         $this->assertSame('demo_text', $registry->getStorageType('demo_text'), 'Without storesLike, the type stores itself');
@@ -275,15 +282,209 @@ class QuestionTypeRegistryTest extends TestBaseClass
     }
 
     /**
-     * Subscribe a test plugin that adds question types in the 'listQuestionTypes' event.
+     * A plugin translates the descriptions of its question types into the application language, so the
+     * registry asks it again for another language, and keeps the types of each language.
      *
-     * @param array $questionTypes type code => definition, added by the plugin
      * @return void
      */
-    private function subscribeTestPlugin(array $questionTypes): void
+    public function testPluginTypesAreDescribedInTheCurrentLanguage(): void
+    {
+        $dispatches = 0;
+        $this->subscribeTestPlugin(function () use (&$dispatches) {
+            $dispatches++;
+            return ['demo_text' => ['description' => 'Demo text ' . \Yii::app()->getLanguage()]];
+        });
+        $registry = new QuestionTypeRegistry();
+        $language = \Yii::app()->getLanguage();
+        try {
+            \Yii::app()->setLanguage('en');
+            $this->assertSame('Demo text en', $registry->get('demo_text')['description']);
+            \Yii::app()->setLanguage('de');
+            $this->assertSame('Demo text de', $registry->get('demo_text')['description']);
+            \Yii::app()->setLanguage('en');
+            $this->assertSame('Demo text en', $registry->get('demo_text')['description']);
+            $this->assertSame(2, $dispatches, 'The event is dispatched once per language');
+        } finally {
+            \Yii::app()->setLanguage($language);
+        }
+    }
+
+    /**
+     * A plugin type can give the text of its stored answers with a static method. Without one, or when it
+     * can't be called, the registry returns null, and the answer is shown like the answers of the storesLike
+     * type.
+     *
+     * @return void
+     */
+    public function testPluginTypeFormatsItsAnswers(): void
+    {
+        $this->subscribeTestPlugin([
+            'demo_text'   => [
+                'storesLike'      => \Question::QT_T_LONG_FREE_TEXT,
+                'answerFormatter' => self::class . '::formatDemoAnswer',
+            ],
+            'demo_plain'  => ['storesLike' => \Question::QT_T_LONG_FREE_TEXT],
+            'demo_broken' => [
+                'storesLike'      => \Question::QT_T_LONG_FREE_TEXT,
+                'answerFormatter' => self::class . '::missingMethod',
+            ],
+        ]);
+        $registry = new QuestionTypeRegistry();
+
+        $this->assertSame(
+            'Demo answer in de of Q12: stored value',
+            $registry->formatAnswer('demo_text', 'stored value', 'de', ['fieldname' => 'Q12'])
+        );
+        $this->assertNull($registry->formatAnswer('demo_plain', 'stored value', 'de'));
+        $this->assertNull($registry->formatAnswer('demo_broken', 'stored value', 'de'));
+        $this->assertNull($registry->formatAnswer(\Question::QT_T_LONG_FREE_TEXT, 'stored value', 'de'));
+        $this->assertNull($registry->formatAnswer('unknown_type', 'stored value', 'de'));
+    }
+
+    /**
+     * The answer formatter of the 'demo_text' type in testPluginTypeFormatsItsAnswers().
+     *
+     * @param string $value the stored answer
+     * @param string $language the language of the text
+     * @param array $field the field of the answer
+     * @return string the answer text, with the language and the field name
+     */
+    public static function formatDemoAnswer(string $value, string $language, array $field): string
+    {
+        return sprintf('Demo answer in %s of %s: %s', $language, $field['fieldname'] ?? '', $value);
+    }
+
+    /**
+     * The theme folder of a plugin type is absolute: A relative one is relative to the root directory, the
+     * folder of the application folder.
+     *
+     * @return void
+     */
+    public function testThemeFolderIsAbsolute(): void
+    {
+        $this->subscribeTestPlugin([
+            'demo_relative' => ['themeFolder' => 'tests/tmp/missing_theme_folder'],
+            'demo_absolute' => ['themeFolder' => '/var/missing_theme_folder'],
+            'demo_none'     => [],
+        ]);
+        $registry = new QuestionTypeRegistry();
+        $rootDir = str_replace('\\', '/', dirname(\Yii::app()->getBasePath()));
+
+        $this->assertSame($rootDir . '/tests/tmp/missing_theme_folder', $registry->getThemeFolder('demo_relative'));
+        $this->assertSame('/var/missing_theme_folder', $registry->getThemeFolder('demo_absolute'));
+        $this->assertNull($registry->getThemeFolder('demo_none'));
+        $this->assertNull($registry->getThemeFolder(\Question::QT_S_SHORT_FREE_TEXT));
+    }
+
+    /**
+     * The installed base theme of a plugin type gets the data related settings of the type definition, even
+     * if its config.xml says otherwise: Here the type stores like short free text, without subquestions and
+     * 'other', but the config.xml has both.
+     *
+     * @return void
+     */
+    public function testInstalledThemeHasTheSettingsOfTheDefinition(): void
+    {
+        $themeFolder = self::$tempFolder . '/question_types/demo_settings';
+        $this->writeThemeFolder($themeFolder, 'demo_settings', [
+            '<subquestions>0</subquestions>' => '<subquestions>1</subquestions><other>1</other>',
+        ]);
+        try {
+            $this->subscribeTestPlugin([
+                'demo_settings' => ['storesLike' => \Question::QT_S_SHORT_FREE_TEXT, 'themeFolder' => $themeFolder],
+            ]);
+            (new QuestionTypeRegistry())->getAll();
+
+            $theme = \QuestionTheme::model()->findByAttributes(['question_type' => 'demo_settings', 'extends' => '']);
+            $this->assertNotNull($theme, 'The base theme is installed');
+            $settings = json_decode($theme->settings, true);
+            $this->assertSame('0', $settings['subquestions']);
+            $this->assertFalse($settings['other']);
+            $this->assertSame('1', $settings['hasdefaultvalues'], 'Short free text has default values');
+            $this->assertSame('text-short', $settings['class'], 'Settings that are not about the data are kept');
+        } finally {
+            \QuestionTheme::model()->deleteAllByAttributes(['question_type' => 'demo_settings']);
+            @unlink($themeFolder . '/config.xml');
+            @rmdir($themeFolder);
+            @rmdir(dirname($themeFolder));
+        }
+    }
+
+    /**
+     * When parallel requests installed the base theme of a plugin type more than once, the copies are deleted
+     * and the theme with the lowest ID is kept.
+     *
+     * @return void
+     */
+    public function testDuplicateBaseThemesAreRemoved(): void
+    {
+        $ids = [];
+        try {
+            for ($copy = 0; $copy < 3; $copy++) {
+                $theme = new \QuestionTheme();
+                $theme->setAttributes(\QuestionTheme::getMetaDataArray([
+                    'name'         => 'demo_duplicate',
+                    'questionType' => 'demo_duplicate',
+                    'extends'      => '',
+                    'xml_path'     => 'tests/tmp/demo_duplicate',
+                    'title'        => 'Demo duplicate',
+                    'creationDate' => '2026-12-01',
+                    'version'      => '1.0',
+                    'apiVersion'   => '1',
+                    'description'  => '',
+                    'type'         => 'question_theme',
+                    'coreTheme'    => 1,
+                ]), false);
+                $this->assertTrue($theme->save(false), 'Saved like a parallel request would');
+                $ids[] = (int) $theme->id;
+            }
+            $method = new \ReflectionMethod(QuestionTypeRegistry::class, 'removeDuplicateThemes');
+            $method->setAccessible(true);
+            $method->invoke(new QuestionTypeRegistry(), 'demo_duplicate');
+
+            $remaining = array_map(function ($theme) {
+                return (int) $theme->id;
+            }, \QuestionTheme::model()->findAllByAttributes(['question_type' => 'demo_duplicate']));
+            $this->assertSame([min($ids)], $remaining);
+        } finally {
+            \QuestionTheme::model()->deleteAllByAttributes(['question_type' => 'demo_duplicate']);
+        }
+    }
+
+    /**
+     * Write a theme folder with the config.xml of short free text for a plugin question type.
+     *
+     * @param string $folder the theme folder
+     * @param string $code the question type code
+     * @param array<string, string> $replacements more replacements in the config.xml: search => replace
+     * @return void
+     */
+    private function writeThemeFolder(string $folder, string $code, array $replacements): void
+    {
+        if (!is_dir($folder)) {
+            mkdir($folder, 0777, true);
+        }
+        $xml = file_get_contents(
+            \Yii::app()->getConfig('rootdir') . '/application/views/survey/questions/answer/shortfreetext/config.xml'
+        );
+        $replacements += [
+            '<name>shortfreetext</name>'   => '<name>' . $code . '</name>',
+            '<questionType>S</questionType>' => '<questionType>' . $code . '</questionType>',
+        ];
+        file_put_contents($folder . '/config.xml', strtr($xml, $replacements));
+    }
+
+    /**
+     * Subscribe a test plugin that adds question types in the 'listQuestionTypes' event.
+     *
+     * @param array|\Closure $questionTypes type code => definition, added by the plugin, or a function that
+     *      returns them each time the event is dispatched
+     * @return void
+     */
+    private function subscribeTestPlugin($questionTypes): void
     {
         $plugin = new class (\Yii::app()->getPluginManager(), null) extends \PluginBase {
-            /** @var array type code => definition */
+            /** @var array|\Closure type code => definition, or a function that returns them */
             public $questionTypes = [];
 
             /**
@@ -304,7 +505,8 @@ class QuestionTypeRegistryTest extends TestBaseClass
             {
                 /** @var PluginEvent $event */
                 $event = $this->getEvent();
-                $event->append('questionTypes', $this->questionTypes);
+                $questionTypes = $this->questionTypes;
+                $event->append('questionTypes', $questionTypes instanceof \Closure ? $questionTypes() : $questionTypes);
             }
         };
         $plugin->questionTypes = $questionTypes;

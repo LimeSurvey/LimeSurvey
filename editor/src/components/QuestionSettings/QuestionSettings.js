@@ -29,6 +29,7 @@ import { getQuestionSettings } from './getQuestionSettings'
 import { buildSettingsFromAttributes } from './dynamic'
 import { typeChangeKeepsAnswerOptions } from './typeChangeKeepsAnswerOptions'
 import { getQuestionTypeInfo } from '../QuestionTypes'
+import { isPluginQuestionTheme } from '../QuestionTypes/getQuestionComponent'
 import { ScenarioList } from 'components/ConditionDesigner/ScenarioList'
 import { ConditionDesigner } from 'components/ConditionDesigner/ConditionDesigner'
 import { AddScenario } from 'components/ConditionDesigner/AddScenario'
@@ -328,11 +329,13 @@ export const QuestionSettings = ({ surveyId }) => {
     return <></>
   }
 
+  // Unsupported: a disabled theme, or one that neither core nor a plugin shows in the editor
   const isQuestionDisabled =
     getDisabledQuestionTypes().includes(focused.questionThemeName) ||
-    !Object.values(getQuestionTypeInfo())
+    (!Object.values(getQuestionTypeInfo())
       .map((q) => q.theme)
-      .includes(focused.questionThemeName)
+      .includes(focused.questionThemeName) &&
+      !isPluginQuestionTheme(focused.questionThemeName))
 
   const shouldShowExpandCollapseAll =
     !isQuestionDisabled &&

@@ -17,8 +17,9 @@ export const PLUGIN_SLOTS = {
   FEEDBACK_FORM_OPEN: 'feedback:form:open',
   CONTENT_EDITOR: 'content:editor:extra', // extra logic for editable content ( contentEditable & tinymce)
   // The editor entries of question types added by plugins, keyed by question theme name:
-  // { [questionThemeName]: { view, edit, preview, category, sortOrder } }. The components show the question
-  // (see getQuestionComponent()), category and sortOrder place it in the question type selector, because
+  // { [questionThemeName]: { view, edit, preview, cell, category, sortOrder } }. The components show the
+  // question (see getQuestionComponent()), the optional cell component its answers in the responses table
+  // (see getPluginCellComponent()), category and sortOrder place it in the question type selector, because
   // react/questiontypes.xml doesn't list it (see getQuestionItemsList())
   QUESTION_TYPES: 'questiontypes:components',
 }

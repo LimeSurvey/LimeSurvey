@@ -1,7 +1,11 @@
 import pluginManager from 'plugins/PluginManager'
 import { PLUGIN_SLOTS } from 'plugins/slots'
 
-import { getQuestionComponent } from './getQuestionComponent'
+import {
+  getPluginCellComponent,
+  getQuestionComponent,
+  isPluginQuestionTheme,
+} from './getQuestionComponent'
 
 jest.mock('plugins/PluginManager', () => ({
   __esModule: true,
@@ -78,5 +82,65 @@ describe('getQuestionComponent', () => {
     expect(
       getQuestionComponent(coreComponents, 'unknown_theme', 'view')
     ).toBeUndefined()
+  })
+})
+
+describe('isPluginQuestionTheme', () => {
+  afterEach(() => {
+    pluginManager.getPlugin.mockReset()
+  })
+
+  it('is true for a plugin question theme with a component for the editor', () => {
+    registerPluginQuestionTypes({
+      demo_text: { view: PluginView, edit: PluginEdit },
+      demo_edit_only: { edit: PluginEdit },
+    })
+
+    expect(isPluginQuestionTheme('demo_text')).toBe(true)
+    expect(isPluginQuestionTheme('demo_edit_only')).toBe(true)
+  })
+
+  it('is false for a plugin question theme without a component for the editor', () => {
+    registerPluginQuestionTypes({
+      demo_preview_only: { preview: PluginPreview, category: 'text' },
+    })
+
+    expect(isPluginQuestionTheme('demo_preview_only')).toBe(false)
+    expect(isPluginQuestionTheme('unknown_theme')).toBe(false)
+  })
+
+  it("doesn't let a plugin make a core question theme supported", () => {
+    registerPluginQuestionTypes({
+      ranking: { view: PluginView, edit: PluginEdit },
+      hugefreetext: { view: PluginView, edit: PluginEdit },
+    })
+
+    expect(isPluginQuestionTheme('ranking')).toBe(false)
+    expect(isPluginQuestionTheme('hugefreetext')).toBe(false)
+  })
+})
+
+describe('getPluginCellComponent', () => {
+  const PluginCell = () => null
+
+  afterEach(() => {
+    pluginManager.getPlugin.mockReset()
+  })
+
+  it('returns the cell component of a plugin question theme', () => {
+    registerPluginQuestionTypes({ demo_text: { cell: PluginCell } })
+
+    expect(getPluginCellComponent('demo_text')).toBe(PluginCell)
+  })
+
+  it('returns no cell component when the plugin has none, or for a core question theme', () => {
+    registerPluginQuestionTypes({
+      demo_text: { view: PluginView },
+      longfreetext: { cell: PluginCell },
+    })
+
+    expect(getPluginCellComponent('demo_text')).toBeUndefined()
+    expect(getPluginCellComponent('longfreetext')).toBeUndefined()
+    expect(getPluginCellComponent('unknown_theme')).toBeUndefined()
   })
 })

@@ -60,14 +60,17 @@ class QuestionTypeRegistry
      *      'dataSet' provides the question data to the editor (extends QuestionBaseDataSet),
      *      'storesLike' is the code of the core type whose answers are stored the same way, see getStorageType(),
      *      'themeFolder' is the folder with the config.xml of the base question theme of the type, absolute or
-     *      relative to the root directory, see installThemes()
+     *      relative to the root directory, see getThemeFolder() and installThemes(),
+     *      'answerFormatter' is a static method ('Class::method') that returns a stored answer as plain text for
+     *      the response view, the notifications and the printable answers, see formatAnswer()
      */
     public const IMPLEMENTATION_DEFAULTS = [
-        'import'      => null,
-        'renderer'    => null,
-        'dataSet'     => null,
-        'storesLike'  => null,
-        'themeFolder' => null,
+        'import'          => null,
+        'renderer'        => null,
+        'dataSet'         => null,
+        'storesLike'      => null,
+        'themeFolder'     => null,
+        'answerFormatter' => null,
     ];
 
     /**
@@ -83,9 +86,10 @@ class QuestionTypeRegistry
     private static array $coreTypes = [];
 
     /**
-     * @var array{subscriptions: mixed, definitions: array<string, array>, implementations: array<string, array>}|null
-     *      the question types added by plugins, collected once per request and again when the subscriptions
-     *      to the event change
+     * @var array{subscriptions: mixed, languages: array<string, array{definitions: array<string, array>, implementations: array<string, array>}>}|null
+     *      the question types added by plugins per application language (the plugins translate their
+     *      descriptions), collected once per request and language, and again when the subscriptions to the
+     *      event change
      */
     private static ?array $pluginTypes = null;
 
@@ -128,8 +132,8 @@ class QuestionTypeRegistry
      * Return the classes that implement a question type.
      *
      * @param string $code the question type code
-     * @return array{import: string|null, renderer: string|null, dataSet: string|null}|null the keys of
-     *      IMPLEMENTATION_DEFAULTS, or null if there is no question type with this code
+     * @return array<string, string|null>|null the keys of IMPLEMENTATION_DEFAULTS (a core type has only 'import',
+     *      'renderer' and 'dataSet'), or null if there is no question type with this code
      */
     public function getImplementation(string $code): ?array
     {
@@ -155,6 +159,52 @@ class QuestionTypeRegistry
     }
 
     /**
+     * Return the folder with the config.xml of the base question theme of a plugin question type.
+     *
+     * @param string $code the question type code
+     * @return string|null the absolute folder, or null for a core type, an unknown type and a plugin type
+     *      without 'themeFolder'
+     */
+    public function getThemeFolder(string $code): ?string
+    {
+        $themeFolder = $this->getPluginTypes()['implementations'][$code]['themeFolder'] ?? null;
+        return $themeFolder === null ? null : $this->getAbsolutePath($themeFolder);
+    }
+
+    /**
+     * Return a stored answer of a plugin question type as plain text, for the response view, the notifications
+     * and the printable answers (see getExtendedAnswer()): The 'answerFormatter' of the type gets the answer,
+     * the language and the field. A type stored as an image or as data, for example, shows a short text
+     * instead.
+     *
+     * @param string $code the question type code
+     * @param string $value the stored answer
+     * @param string $language the language of the text
+     * @param array $field the field of the answer, from createFieldMap()
+     * @return string|null the answer as plain text (not HTML), or null to show the answer like an answer of the
+     *      'storesLike' type: for a type without 'answerFormatter', or when it returns no string
+     */
+    public function formatAnswer(string $code, string $value, string $language, array $field = []): ?string
+    {
+        $formatter = $this->getPluginTypes()['implementations'][$code]['answerFormatter'] ?? null;
+        if ($formatter === null) {
+            return null;
+        }
+        // The formatter may be one of the classes of the type
+        \LoadQuestionTypes::load($code);
+        if (!is_callable($formatter)) {
+            \Yii::log(
+                sprintf('The answer formatter "%s" of question type "%s" can not be called', $formatter, $code),
+                \CLogger::LEVEL_WARNING,
+                'application.services.QuestionTypeRegistry'
+            );
+            return null;
+        }
+        $text = call_user_func($formatter, $value, $language, $field);
+        return is_string($text) ? $text : null;
+    }
+
+    /**
      * Return the core type definitions, built once per request for each language.
      *
      * @param string|null $language the language of the descriptions, empty for the current language
@@ -172,7 +222,8 @@ class QuestionTypeRegistry
 
     /**
      * Return the valid question types added by plugins, with the missing keys filled in. The event is
-     * dispatched once per request, and again when the subscriptions to it change.
+     * dispatched once per request and application language, because the plugins translate the descriptions,
+     * and again when the subscriptions to it change.
      *
      * @return array{definitions: array<string, array>, implementations: array<string, array>}
      *      type code => definition, and type code => implementation
@@ -186,15 +237,23 @@ class QuestionTypeRegistry
             return ['definitions' => [], 'implementations' => []];
         }
         $subscriptions = $pluginManager->getSubscriptions(self::EVENT);
-        if (self::$pluginTypes === null || self::$pluginTypes['subscriptions'] !== $subscriptions) {
+        $subscriptionsChanged = self::$pluginTypes === null || self::$pluginTypes['subscriptions'] !== $subscriptions;
+        if ($subscriptionsChanged) {
+            self::$pluginTypes = ['subscriptions' => $subscriptions, 'languages' => []];
+        }
+        $language = (string) App()->getLanguage();
+        if (!isset(self::$pluginTypes['languages'][$language])) {
             $event = new PluginEvent(self::EVENT);
             $pluginManager->dispatchEvent($event);
-            self::$pluginTypes = ['subscriptions' => $subscriptions]
-                + $this->validatePluginTypes((array) $event->get('questionTypes'));
-            // After the cache is set: Installing a theme may ask the registry again
-            $this->installThemes(self::$pluginTypes['implementations']);
+            self::$pluginTypes['languages'][$language] = $this->validatePluginTypes(
+                (array) $event->get('questionTypes')
+            );
+            if ($subscriptionsChanged) {
+                // After the cache is set: Installing a theme may ask the registry again
+                $this->installThemes(self::$pluginTypes['languages'][$language]);
+            }
         }
-        return self::$pluginTypes;
+        return self::$pluginTypes['languages'][$language];
     }
 
     /**
@@ -203,47 +262,135 @@ class QuestionTypeRegistry
      * of the base theme. The theme is marked as core theme, so that it can't be uninstalled in the theme
      * list: The plugin manages it. Errors are logged.
      *
-     * @param array<string, array> $implementations type code => implementation of the plugin types
+     * Console commands don't install themes: Their 'rootdir' setting is the folder they are started from,
+     * which would make the stored paths of the theme absolute. The next web request installs them.
+     *
+     * @param array{definitions: array<string, array>, implementations: array<string, array>} $pluginTypes
+     *      the plugin types, see validatePluginTypes()
      * @return void
      */
-    private function installThemes(array $implementations): void
+    private function installThemes(array $pluginTypes): void
     {
+        if (App() instanceof \CConsoleApplication) {
+            return;
+        }
         $themeFolders = [];
-        foreach ($implementations as $code => $implementation) {
+        foreach ($pluginTypes['implementations'] as $code => $implementation) {
             if ($implementation['themeFolder'] !== null) {
-                $themeFolders[$code] = $implementation['themeFolder'];
+                $themeFolders[$code] = $this->getAbsolutePath($implementation['themeFolder']);
             }
         }
         if (empty($themeFolders)) {
             return;
         }
         $criteria = new \CDbCriteria();
-        $criteria->compare('extends', '');
+        $criteria->select = 'question_type';
+        $criteria->addCondition('extends = :extends');
+        $criteria->params[':extends'] = '';
         $criteria->addInCondition('question_type', array_keys($themeFolders));
         foreach (\QuestionTheme::model()->findAll($criteria) as $installedTheme) {
             unset($themeFolders[$installedTheme->question_type]);
         }
-        $rootDir = rtrim((string) App()->getConfig('rootdir'), '/\\');
         foreach ($themeFolders as $code => $themeFolder) {
             try {
-                $absoluteFolder = preg_match('#^([a-zA-Z]:)?[/\\\\]#', $themeFolder)
-                    ? $themeFolder
-                    : $rootDir . '/' . $themeFolder;
-                $metaData = \QuestionTheme::getQuestionMetaData($absoluteFolder);
+                $metaData = \QuestionTheme::getQuestionMetaData($themeFolder);
                 if ((string) $metaData['questionType'] !== (string) $code) {
                     $this->logThemeNotInstalled($code, 'its config.xml is for question type ' . $metaData['questionType']);
                     continue;
                 }
                 $metaData['coreTheme'] = 1;
+                $metaData['settings'] = $this->getThemeSettings(
+                    (string) $metaData['settings'],
+                    $pluginTypes['definitions'][$code]
+                );
                 $theme = new \QuestionTheme();
                 $theme->setAttributes(\QuestionTheme::getMetaDataArray($metaData), false);
-                if (!$theme->save()) {
+                if ($theme->save()) {
+                    $this->removeDuplicateThemes((string) $code);
+                } elseif (!$this->hasBaseTheme((string) $code)) {
+                    // Not when a parallel request installed it in the meantime
                     $this->logThemeNotInstalled($code, json_encode($theme->errors));
                 }
             } catch (\Exception $exception) {
                 $this->logThemeNotInstalled($code, $exception->getMessage());
             }
         }
+    }
+
+    /**
+     * Return the settings of a base question theme with the values of the question type definition for the
+     * keys of DATA_KEYS: The editors read them from the theme (e.g. the new editor adds example subquestions
+     * to a new question when 'subquestions' is set), the backend from the definition, so they must not differ.
+     * They are written the way config.xml gives them: numbers as strings, 'other' as '1' or false.
+     *
+     * @param string $settings the settings from the config.xml, as JSON
+     * @param array $definition the question type definition, see validatePluginTypes()
+     * @return string the settings as JSON
+     */
+    private function getThemeSettings(string $settings, array $definition): string
+    {
+        $themeSettings = json_decode($settings, true);
+        $themeSettings = is_array($themeSettings) ? $themeSettings : [];
+        foreach (self::DATA_KEYS as $key) {
+            $value = $definition[$key];
+            $themeSettings[$key] = is_bool($value) ? ($value ? '1' : false) : (string) $value;
+        }
+        return (string) json_encode($themeSettings);
+    }
+
+    /**
+     * Check if a question type has a base question theme.
+     *
+     * @param string $code the question type code
+     * @return bool true if the base question theme is installed
+     */
+    private function hasBaseTheme(string $code): bool
+    {
+        return \QuestionTheme::model()->exists(
+            'question_type = :question_type AND extends = :extends',
+            [':question_type' => $code, ':extends' => '']
+        );
+    }
+
+    /**
+     * Delete the base question themes of a question type that parallel requests installed more than once: The
+     * registry checks and inserts without a lock, and the name of a question theme isn't unique in the
+     * database. Every request keeps the theme with the lowest ID.
+     *
+     * @param string $code the question type code
+     * @return void
+     */
+    private function removeDuplicateThemes(string $code): void
+    {
+        $ids = App()->db->createCommand()
+            ->select('id')
+            ->from(\QuestionTheme::model()->tableName())
+            ->where(
+                'question_type = :question_type AND extends = :extends',
+                [':question_type' => $code, ':extends' => '']
+            )
+            ->order('id')
+            ->queryColumn();
+        if (count($ids) > 1) {
+            \QuestionTheme::model()->deleteByPk(array_slice($ids, 1));
+        }
+    }
+
+    /**
+     * Return a path given by a plugin question type as absolute path: A relative path is relative to the
+     * root directory of LimeSurvey, the folder of the application folder. Not to the 'rootdir' setting,
+     * which is the folder a console command is started from.
+     *
+     * @param string $path the absolute path, or the path relative to the root directory
+     * @return string the absolute path, with forward slashes
+     */
+    private function getAbsolutePath(string $path): string
+    {
+        $path = str_replace('\\', '/', $path);
+        if (!preg_match('#^([a-zA-Z]:)?/#', $path)) {
+            $path = str_replace('\\', '/', dirname(App()->getBasePath())) . '/' . $path;
+        }
+        return $path;
     }
 
     /**

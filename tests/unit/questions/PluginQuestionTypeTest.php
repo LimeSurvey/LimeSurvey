@@ -230,6 +230,44 @@ class PluginQuestionTypeTest extends TestBaseClass
     }
 
     /**
+     * The response view, the notifications and the printable answers show the answer as the answer formatter
+     * of the type gives it, with the field of the answer. Other questions are not affected.
+     *
+     * @return void
+     */
+    public function testAnswerIsShownAsTheTypeFormatsIt(): void
+    {
+        $this->assertSame(
+            'Formatted in en (Q' . self::$qid . '): ' . self::ANSWER,
+            getExtendedAnswer(self::$surveyId, 'Q' . self::$qid, self::ANSWER, 'en')
+        );
+        $this->assertSame('', getExtendedAnswer(self::$surveyId, 'Q' . self::$qid, '', 'en'), 'Empty stays empty');
+
+        $list = \Question::model()->findByAttributes(
+            ['sid' => self::$surveyId, 'parent_qid' => 0, 'title' => 'ListRadio']
+        );
+        $answerCode = \Answer::model()->findByAttributes(['qid' => $list->qid])->code;
+        $this->assertStringEndsWith(
+            "[$answerCode]",
+            getExtendedAnswer(self::$surveyId, 'Q' . $list->qid, $answerCode, 'en'),
+            'A list question shows its answer text and code as before'
+        );
+    }
+
+    /**
+     * The answer formatter of the test type, see testAnswerIsShownAsTheTypeFormatsIt().
+     *
+     * @param string $value the stored answer
+     * @param string $language the language of the text
+     * @param array $field the field of the answer
+     * @return string the answer text, with the language and the field name
+     */
+    public static function formatAnswer(string $value, string $language, array $field): string
+    {
+        return sprintf('Formatted in %s (%s): %s', $language, $field['fieldname'] ?? '', $value);
+    }
+
+    /**
      * A saved answer is in the response export.
      *
      * @return void
@@ -432,14 +470,15 @@ class PluginQuestionTypeTest extends TestBaseClass
             {
                 $this->getEvent()->append('questionTypes', [
                     $this->questionType => [
-                        'description' => 'Demo text',
-                        'group'       => 'Text questions',
-                        'class'       => 'demo-text',
-                        'import'      => 'questiontypes.ShortFreeText.*',
-                        'renderer'    => 'RenderShortFreeText',
-                        'dataSet'     => 'DataSetShortFreeText',
-                        'storesLike'  => \Question::QT_S_SHORT_FREE_TEXT,
-                        'themeFolder' => $this->themeFolder,
+                        'description'     => 'Demo text',
+                        'group'           => 'Text questions',
+                        'class'           => 'demo-text',
+                        'import'          => 'questiontypes.ShortFreeText.*',
+                        'renderer'        => 'RenderShortFreeText',
+                        'dataSet'         => 'DataSetShortFreeText',
+                        'storesLike'      => \Question::QT_S_SHORT_FREE_TEXT,
+                        'themeFolder'     => $this->themeFolder,
+                        'answerFormatter' => PluginQuestionTypeTest::class . '::formatAnswer',
                     ],
                 ]);
             }

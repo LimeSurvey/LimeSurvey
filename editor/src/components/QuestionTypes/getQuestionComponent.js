@@ -1,5 +1,7 @@
 import pluginManager from 'plugins/PluginManager'
 import { PLUGIN_SLOTS } from 'plugins/slots'
+import { getNotSupportedQuestionTypeInfo } from './getNotSupportedQuestionTypeInfo'
+import { getQuestionTypeInfo } from './getQuestionTypeInfo'
 
 /**
  * Returns the question types added by plugins (PLUGIN_SLOTS.QUESTION_TYPES), keyed by question theme name.
@@ -7,7 +9,7 @@ import { PLUGIN_SLOTS } from 'plugins/slots'
  * They are read when they are needed, not when this module is loaded: A plugin registry may import
  * components that import this module.
  *
- * @returns {Object<string, {view: ?Function, edit: ?Function, preview: ?Function, category: ?string, sortOrder: ?number}>}
+ * @returns {Object<string, {view: ?Function, edit: ?Function, preview: ?Function, cell: ?Function, category: ?string, sortOrder: ?number}>}
  *   The editor entries of the plugin question types
  */
 export const getPluginQuestionTypes = () =>
@@ -33,4 +35,54 @@ export const getQuestionComponent = (
   }
 
   return getPluginQuestionTypes()[questionThemeName]?.[mode]
+}
+
+/**
+ * Returns whether a question theme is one of the core question themes the editor knows: the ones it renders
+ * and the ones it only previews.
+ *
+ * @param {string} questionThemeName The question theme name
+ * @returns {boolean} True for a core question theme
+ */
+const isCoreQuestionTheme = (questionThemeName) =>
+  [
+    ...Object.values(getQuestionTypeInfo()),
+    ...Object.values(getNotSupportedQuestionTypeInfo()),
+  ].some(({ theme }) => theme === questionThemeName)
+
+/**
+ * Returns whether a question theme belongs to a question type added by a plugin that the editor can show:
+ * The plugin registered a component for the editor ('view' or 'edit'). The editor supports such a question
+ * like a core question: The question isn't greyed out and its settings can be changed. A plugin can't make a
+ * core question theme supported.
+ *
+ * @param {string} questionThemeName The question theme name
+ * @returns {boolean} True if a plugin shows the question theme in the editor
+ */
+export const isPluginQuestionTheme = (questionThemeName) => {
+  const pluginQuestionType = getPluginQuestionTypes()[questionThemeName]
+
+  // The plugin entry first: Without one, the core themes don't need to be checked
+  return (
+    !!(pluginQuestionType?.view || pluginQuestionType?.edit) &&
+    !isCoreQuestionTheme(questionThemeName)
+  )
+}
+
+/**
+ * Returns the component a question type added by a plugin shows its answers with in the responses table
+ * ('cell'), e.g. a signature as image. It gets the values of the cell, like the preview component. Without
+ * it, the answers are shown as text. A plugin can't replace the cell of a core question theme.
+ *
+ * @param {string} questionThemeName The question theme name
+ * @returns {Function|undefined} The component, or undefined to show the answers as text
+ */
+export const getPluginCellComponent = (questionThemeName) => {
+  // The plugin entry first: This runs for every cell of the responses table
+  const cell = getPluginQuestionTypes()[questionThemeName]?.cell
+  if (!cell || isCoreQuestionTheme(questionThemeName)) {
+    return undefined
+  }
+
+  return cell
 }
