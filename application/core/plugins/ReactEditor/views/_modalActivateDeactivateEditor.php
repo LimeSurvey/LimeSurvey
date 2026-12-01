@@ -123,9 +123,9 @@ $slidesJson = htmlspecialchars(json_encode($slides), ENT_QUOTES, 'UTF-8');
                                     aria-label="<?= gT('Previous slide') ?>">
                                 <span class="ri-arrow-left-line"></span>
                             </button>
+                            <?php // The tablist role is set together with the tabs (activateEditor.js): a tablist without tabs is invalid ?>
                             <div class="editor-slider-dots"
-                                 role="tablist"
-                                 aria-label="<?= gT('Slides') ?>"></div>
+                                 data-label="<?= gT('Slides') ?>"></div>
                             <button type="button"
                                     class="editor-slider-arrow editor-slider-arrow--next"
                                     aria-label="<?= gT('Next slide') ?>">
