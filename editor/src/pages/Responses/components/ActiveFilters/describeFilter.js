@@ -117,6 +117,11 @@ const describeQuestion = (filter, questionOptions) => {
   }
 }
 
+const describeFieldRange = (field, range) => {
+  const label = range ? format(t('%s: %s'), field, range) : field
+  return { label, heading: label, lines: [] }
+}
+
 const describeSurveyData = (filter) => {
   const field = labelOf(getSurveyDataFieldOptions(), filter.surveyField)
 
@@ -128,20 +133,16 @@ const describeSurveyData = (filter) => {
       )
       return { label, heading: label, lines: [] }
     }
-    case FIELD_KIND.DATE_RANGE: {
-      // The dates are the chip; which date they bound is in the tooltip.
-      const range = formatRange(filter.dateFrom, filter.dateTo, formatDate)
-      return {
-        label: range || field,
-        heading: field,
-        lines: range ? [range] : [],
-      }
-    }
-    case FIELD_KIND.NUMBER_RANGE: {
-      const range = formatRange(filter.numberMin, filter.numberMax)
-      const label = range ? format(t('%s: %s'), field, range) : field
-      return { label, heading: label, lines: [] }
-    }
+    case FIELD_KIND.DATE_RANGE:
+      return describeFieldRange(
+        field,
+        formatRange(filter.dateFrom, filter.dateTo, formatDate)
+      )
+    case FIELD_KIND.NUMBER_RANGE:
+      return describeFieldRange(
+        field,
+        formatRange(filter.numberMin, filter.numberMax)
+      )
     case FIELD_KIND.LANGUAGE_MULTI:
       return {
         label: filter.languages.length

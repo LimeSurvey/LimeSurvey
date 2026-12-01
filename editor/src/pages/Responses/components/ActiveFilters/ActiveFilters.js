@@ -1,4 +1,11 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { format } from 'util'
 import classNames from 'classnames'
 
 import { TooltipContainer } from 'components'
@@ -29,6 +36,7 @@ export const ActiveFilters = ({
   survey,
   expanded = false,
   setExpanded = () => {},
+  onRemove,
   className,
 }) => {
   const chips = useMemo(
@@ -41,6 +49,19 @@ export const ActiveFilters = ({
   )
   const [visibleCount, setVisibleCount] = useState(chips.length)
   const measureRef = useRef(null)
+  const removeButtonsRef = useRef(new Map())
+  const pendingFocusRef = useRef(undefined)
+
+  useEffect(() => {
+    const focusId = pendingFocusRef.current
+    if (focusId === undefined) return
+    pendingFocusRef.current = undefined
+
+    const target =
+      (focusId !== null && removeButtonsRef.current.get(focusId)) ||
+      document.querySelector('.filter-button')
+    target?.focus()
+  }, [chips])
 
   useLayoutEffect(() => {
     const measure = measureRef.current
@@ -84,6 +105,17 @@ export const ActiveFilters = ({
   const isExpanded = expanded && hasMore
   const shownChips = isExpanded ? chips : chips.slice(0, visibleCount)
 
+  const removeChip = (id) => {
+    // A visible neighbour, so the focus never lands on a chip hidden behind
+    // "Show more". Only when the removed chip was the only one shown, take
+    // the next chip: it becomes the first, and the first is always shown.
+    const index = shownChips.findIndex((chip) => chip.id === id)
+    const neighbour =
+      shownChips[index + 1] ?? shownChips[index - 1] ?? chips[index + 1]
+    pendingFocusRef.current = neighbour ? neighbour.id : null
+    onRemove(id)
+  }
+
   return (
     <div className={classNames('responses-active-filters', className)}>
       <div
@@ -93,7 +125,18 @@ export const ActiveFilters = ({
       >
         {chips.map((chip) => (
           <span key={chip.id} className="responses-active-filters-chip">
-            {chip.label}
+            <span>
+              <span className="responses-active-filters-chip-label">
+                {chip.label}
+              </span>
+            </span>
+            <button
+              type="button"
+              className="responses-active-filters-chip-remove"
+              tabIndex={-1}
+            >
+              <i className="ri-close-line" />
+            </button>
           </span>
         ))}
         <button
@@ -109,16 +152,34 @@ export const ActiveFilters = ({
         aria-label={t('Active filters')}
       >
         {shownChips.map((chip) => (
-          <li key={chip.id}>
+          <li key={chip.id} className="responses-active-filters-chip">
             <TooltipContainer
               tip={<ChipTooltip chip={chip} />}
               placement="bottom"
               tooltipClassName="responses-active-filters-tooltip"
             >
-              <span className="responses-active-filters-chip" tabIndex={0}>
+              <span
+                className="responses-active-filters-chip-label"
+                tabIndex={0}
+              >
                 {chip.label}
               </span>
             </TooltipContainer>
+            <button
+              type="button"
+              className="responses-active-filters-chip-remove"
+              aria-label={format(t('Remove filter %s'), chip.label)}
+              ref={(button) => {
+                if (button) {
+                  removeButtonsRef.current.set(chip.id, button)
+                } else {
+                  removeButtonsRef.current.delete(chip.id)
+                }
+              }}
+              onClick={() => removeChip(chip.id)}
+            >
+              <i className="ri-close-line" aria-hidden="true" />
+            </button>
           </li>
         ))}
         {hasMore && (

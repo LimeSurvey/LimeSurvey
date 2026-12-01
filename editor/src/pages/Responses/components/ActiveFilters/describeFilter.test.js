@@ -223,19 +223,18 @@ describe('describeFilter', () => {
       })
     })
 
-    test('show a date range as the chip and name the date in the tooltip', () => {
+    test.each([
+      [SURVEY_FIELD.SUBMIT_DATE, 'Submit date: 10 Apr 2026 – 22 Apr 2026'],
+      [SURVEY_FIELD.LAST_ACTION, 'Date last action: 10 Apr 2026 – 22 Apr 2026'],
+    ])('name the date field "%s" next to its range', (surveyField, label) => {
       expect(
         chipFor(
-          surveyData(SURVEY_FIELD.SUBMIT_DATE, {
+          surveyData(surveyField, {
             dateFrom: '2026-04-10',
             dateTo: '2026-04-22',
           })
         )
-      ).toEqual({
-        label: '10 Apr 2026 – 22 Apr 2026',
-        heading: 'Submit date',
-        lines: ['10 Apr 2026 – 22 Apr 2026'],
-      })
+      ).toEqual({ label, heading: label, lines: [] })
     })
 
     test('show the response ID range', () => {

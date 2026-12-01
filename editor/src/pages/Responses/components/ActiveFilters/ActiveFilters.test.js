@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -37,19 +37,40 @@ const includedFilter = () => ({
   included: INCLUDED.COMPLETE,
 })
 
-// Stands in for the Responses page, which owns the expanded state. Changing
-// `tab` remounts the chips, as switching between the tabs does.
+const responseIdFilter = () => ({
+  ...createEmptyFilter(),
+  source: SOURCE.SURVEY_DATA,
+  surveyField: SURVEY_FIELD.RESPONSE_ID,
+  numberMin: '10',
+  numberMax: '50',
+})
+
+// Stands in for the Responses page, which owns the filters, the expanded state
+// and the Filter button. Changing `tab` remounts the chips, as switching
+// between the tabs does.
 const Page = ({ appliedFilters, tab = 'statistics' }) => {
+  const [filters, setFilters] = useState(appliedFilters)
   const [expanded, setExpanded] = useState(false)
+
+  useEffect(() => setFilters(appliedFilters), [appliedFilters])
+
   return (
-    <ActiveFilters
-      key={tab}
-      appliedFilters={appliedFilters}
-      questionOptions={questionOptions}
-      survey={{}}
-      expanded={expanded}
-      setExpanded={setExpanded}
-    />
+    <>
+      <button type="button" className="filter-button">
+        Filter
+      </button>
+      <ActiveFilters
+        key={tab}
+        appliedFilters={filters}
+        questionOptions={questionOptions}
+        survey={{}}
+        expanded={expanded}
+        setExpanded={setExpanded}
+        onRemove={(id) =>
+          setFilters((current) => current.filter((filter) => filter.id !== id))
+        }
+      />
+    </>
   )
 }
 
@@ -64,25 +85,102 @@ const renderChips = (appliedFilters) => {
 
 const chipList = () => screen.getByRole('list', { name: 'Active filters' })
 
+const chipLabels = () =>
+  within(chipList())
+    .getAllByRole('listitem')
+    .map((chip) => chip.textContent)
+
+const removeButton = (label) =>
+  within(chipList()).getByRole('button', { name: `Remove filter ${label}` })
+
 describe('ActiveFilters', () => {
   beforeAll(() => {
     globalThis.t = (text) => text
   })
 
   test('renders nothing when no filter is applied', () => {
-    const { container } = renderChips([])
+    renderChips([])
 
-    expect(container).toBeEmptyDOMElement()
+    expect(
+      screen.queryByRole('list', { name: 'Active filters' })
+    ).not.toBeInTheDocument()
   })
 
   test('shows one chip per applied filter row', () => {
     renderChips([questionFilter(), includedFilter()])
 
-    const chips = within(chipList()).getAllByRole('listitem')
-    expect(chips.map((chip) => chip.textContent)).toEqual([
-      'Q001 (2)',
-      'Included responses: Complete',
-    ])
+    expect(chipLabels()).toEqual(['Q001 (2)', 'Included responses: Complete'])
+  })
+
+  describe('removing a filter', () => {
+    const threeFilters = () => [
+      questionFilter(),
+      includedFilter(),
+      responseIdFilter(),
+    ]
+
+    test('the ✕ drops only that filter row', async () => {
+      const user = userEvent.setup()
+      renderChips(threeFilters())
+
+      await user.click(removeButton('Included responses: Complete'))
+
+      expect(chipLabels()).toEqual(['Q001 (2)', 'Response ID: 10 – 50'])
+    })
+
+    test('the ✕ can be reached with the keyboard', async () => {
+      const user = userEvent.setup()
+      renderChips([questionFilter()])
+
+      await user.tab() // Filter button
+      await user.tab() // chip label, for its tooltip
+      await user.tab()
+
+      expect(removeButton('Q001 (2)')).toHaveFocus()
+    })
+
+    test('Enter on the ✕ removes the filter', async () => {
+      const user = userEvent.setup()
+      renderChips([questionFilter()])
+
+      removeButton('Q001 (2)').focus()
+      await user.keyboard('{Enter}')
+
+      expect(
+        screen.queryByRole('list', { name: 'Active filters' })
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Filter' })).toHaveFocus()
+    })
+
+    test('hands the focus to the next chip', async () => {
+      const user = userEvent.setup()
+      renderChips(threeFilters())
+
+      await user.click(removeButton('Included responses: Complete'))
+
+      expect(removeButton('Response ID: 10 – 50')).toHaveFocus()
+    })
+
+    test('hands the focus to the previous chip after the last one', async () => {
+      const user = userEvent.setup()
+      renderChips(threeFilters())
+
+      await user.click(removeButton('Response ID: 10 – 50'))
+
+      expect(removeButton('Included responses: Complete')).toHaveFocus()
+    })
+
+    test('hands the focus to the Filter button once no chip is left', async () => {
+      const user = userEvent.setup()
+      renderChips([questionFilter()])
+
+      await user.click(removeButton('Q001 (2)'))
+
+      expect(
+        screen.queryByRole('list', { name: 'Active filters' })
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Filter' })).toHaveFocus()
+    })
   })
 
   test('skips rows that are not complete, as they are not applied', () => {
@@ -196,6 +294,64 @@ describe('ActiveFilters', () => {
       rerenderChips(manyFilters)
 
       expect(within(chipList()).getAllByText(/Q001|Included/)).toHaveLength(1)
+    })
+
+    test('stays expanded while removing chips, until the rest fit', async () => {
+      const user = userEvent.setup()
+      renderChips([
+        questionFilter(),
+        includedFilter(),
+        responseIdFilter(),
+        questionFilter(),
+      ])
+
+      await user.click(
+        within(chipList()).getByRole('button', { name: 'Show more' })
+      )
+      await user.click(removeButton('Response ID: 10 – 50'))
+
+      expect(chipLabels()).toHaveLength(3 + 1) // + "Show less"
+      expect(
+        within(chipList()).getByRole('button', { name: 'Show less' })
+      ).toBeInTheDocument()
+
+      await user.click(removeButton('Included responses: Complete'))
+
+      expect(chipLabels()).toEqual(['Q001 (2)', 'Q001 (2)'])
+    })
+
+    describe('removing a chip while collapsed', () => {
+      const fourFilters = () => [
+        questionFilter(),
+        includedFilter(),
+        responseIdFilter(),
+        {
+          ...createEmptyFilter(),
+          source: SOURCE.SURVEY_DATA,
+          surveyField: SURVEY_FIELD.SEED,
+        },
+      ]
+
+      test('hands the focus to the previous shown chip, not a hidden one', async () => {
+        jest
+          .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+          .mockReturnValue(320)
+        const user = userEvent.setup()
+        renderChips(fourFilters())
+
+        await user.click(removeButton('Included responses: Complete'))
+
+        expect(removeButton('Q001 (2)')).toHaveFocus()
+      })
+
+      test('hands the focus to the next chip when only one was shown', async () => {
+        const user = userEvent.setup()
+        renderChips(fourFilters())
+
+        await user.click(removeButton('Q001 (2)'))
+
+        expect(removeButton('Included responses: Complete')).toHaveFocus()
+      })
     })
   })
 })

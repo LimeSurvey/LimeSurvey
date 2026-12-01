@@ -52,6 +52,10 @@ export const Responses = () => {
 
   const [appliedFilters, setAppliedFilters] = useState([])
   const [filtersExpanded, setFiltersExpanded] = useState(false)
+
+  const removeAppliedFilter = useCallback((id) => {
+    setAppliedFilters((filters) => filters.filter((filter) => filter.id !== id))
+  }, [])
   const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
   const [hasResponsesUpdatePermission] = useAppState(
     STATES.HAS_RESPONSES_UPDATE_PERMISSION
@@ -338,6 +342,7 @@ export const Responses = () => {
             setAppliedFilters={setAppliedFilters}
             filtersExpanded={filtersExpanded}
             setFiltersExpanded={setFiltersExpanded}
+            onRemoveFilter={removeAppliedFilter}
             filterSet={filterSet}
             onFilterError={showFilterError}
           />
@@ -466,6 +471,7 @@ export const Responses = () => {
               survey={survey}
               expanded={filtersExpanded}
               setExpanded={setFiltersExpanded}
+              onRemove={removeAppliedFilter}
             />
           )}
           {renderCurrentMenu()}

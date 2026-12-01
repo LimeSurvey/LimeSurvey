@@ -32,17 +32,44 @@
   }
 
   &-chip {
-    @include truncate;
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     max-width: 240px;
-    padding: 2px 8px;
+    padding: 2px 4px 2px 8px;
     border: 1px solid $grape;
     border-radius: $border-radius-xs;
     color: $grape;
     font-size: $font-size-xs;
     line-height: 20px;
     vertical-align: middle;
-    cursor: default;
+
+    > span {
+      display: flex;
+      min-width: 0;
+    }
+
+    &-label {
+      @include truncate;
+      cursor: default;
+    }
+
+    &-remove {
+      display: inline-flex;
+      flex-shrink: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        color: $grapeDark;
+      }
+    }
   }
 
   &-toggle {
