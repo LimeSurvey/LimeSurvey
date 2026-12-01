@@ -5,6 +5,7 @@ namespace LimeSurvey\Api\Command\V1;
 use LimeExpressionManager;
 use Permission;
 use Question;
+use QuestionAttribute;
 use Survey;
 use LimeSurvey\Api\Command\{
     CommandInterface,
@@ -56,17 +57,31 @@ class ExpressionScriptValidate implements CommandInterface
 
         $questionId = (int) $request->getData('questionId');
         $question = $this->question->findByPk($questionId);
-        if (!$question || $question->sid !== $surveyId) {
+        if (!$question || (int) $question->sid !== $surveyId) {
             return $this->responseFactory->makeErrorNotFound(
                 (new ResponseDataError(self::ERROR_QUESTION_NOT_FOUND, 'Question not found'))->toArray()
             );
         }
 
         $expression = (string) ($request->getData('expression') ?? '');
-        if (trim($expression) === '') {
+        $isDateLimit = $request->getData('dateLimit') === true;
+        if (trim($expression) === '' || ($isDateLimit && $this->isDateLimitLiteral($expression))) {
             return $this->responseFactory->makeSuccess([
                 'valid' => true,
                 'diagnostics' => [],
+            ]);
+        }
+
+        // The runtime wraps date limits in its own braces, so outer braces break them
+        if ($isDateLimit && preg_match('/^\s*\{[\s\S]*\}\s*$/', $expression) === 1) {
+            return $this->responseFactory->makeSuccess([
+                'valid' => false,
+                'diagnostics' => [[
+                    'from' => 0,
+                    'to' => $this->utf16Length($expression),
+                    'severity' => 'error',
+                    'message' => gT('Enter the expression without curly braces.'),
+                ]],
             ]);
         }
 
@@ -74,7 +89,8 @@ class ExpressionScriptValidate implements CommandInterface
             $expression,
             $surveyId,
             $questionId,
-            $survey->language
+            $survey->language,
+            !$isDateLimit
         );
         $hasErrors = array_filter(
             $diagnostics,
@@ -94,7 +110,8 @@ class ExpressionScriptValidate implements CommandInterface
         string $expression,
         int $surveyId,
         int $questionId,
-        string $language
+        string $language,
+        bool $unwrap = true
     ): array {
         SetSurveyLanguage($surveyId, $language);
         LimeExpressionManager::StartSurvey(
@@ -108,7 +125,7 @@ class ExpressionScriptValidate implements CommandInterface
             true
         );
 
-        [$validationExpression, $byteOffset] = $this->unwrapExpression($expression);
+        [$validationExpression, $byteOffset] = $unwrap ? $this->unwrapExpression($expression) : [$expression, 0];
         $validationResult = LimeExpressionManager::validateExpression($validationExpression, $questionId);
         $diagnostics = [];
 
@@ -185,6 +202,16 @@ class ExpressionScriptValidate implements CommandInterface
         }
 
         return [$expression, 0];
+    }
+
+    /**
+     * The runtime uses a year or a YYYY-MM-DD date in date_min/date_max as is; anything else is an expression
+     */
+    private function isDateLimitLiteral(string $value): bool
+    {
+        $value = trim($value);
+        return preg_match('/^[0-9]{4}$/', $value) === 1
+            || preg_match(QuestionAttribute::DATE_LIMIT_PATTERN, $value) === 1;
     }
 
     private function utf16Length(string $value): int

@@ -216,7 +216,7 @@ class questionHelper
             'sortorder' => 110,
             'inputtype' => 'text',
             'expression' => 2, /* What for "tomorrow" etc ....*/
-            "help" => gT('Minimum allowed date. Enter a date in YYYY-MM-DD format or a textual description (e.g. "now", "tomorrow", "+1 month"). Expressions are supported but must use YYYY-MM-DD format. For dropdown display: only the year is restricted when the date variable is on a different page.'),
+            "help" => gT('Minimum allowed date: a year (YYYY), a date in YYYY-MM-DD format or an expression without curly braces, e.g. a question code. Write relative dates in quotes, e.g. "today" or "+1 month". For dropdown display: only the year is restricted when the date variable is on a different page.'),
             "caption" => gT('Minimum date')
         );
 
@@ -226,7 +226,7 @@ class questionHelper
             'sortorder' => 111,
             'inputtype' => 'text',
             'expression' => 2,
-            "help" => gT('Maximum allowed date. Enter a date in YYYY-MM-DD format or a textual description (e.g. "now", "tomorrow", "+1 month"). Expressions are supported but must use YYYY-MM-DD format. For dropdown display: only the year is restricted when the date variable is on a different page.'),
+            "help" => gT('Maximum allowed date: a year (YYYY), a date in YYYY-MM-DD format or an expression without curly braces, e.g. a question code. Write relative dates in quotes, e.g. "today" or "+1 month". For dropdown display: only the year is restricted when the date variable is on a different page.'),
             "caption" => gT('Maximum date')
         );
 

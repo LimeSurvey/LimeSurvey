@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { STATES, isTempId, isTrue } from 'helpers'
 import { getTooltipMessages } from 'helpers/options'
 import { useAppState, useExpressionScriptValidation } from 'hooks'
-import { SettingsWrapper } from 'components/UIComponents'
+import { DateLimitInput, SettingsWrapper } from 'components/UIComponents'
 
 import { TooltipContainer } from '../TooltipContainer/TooltipContainer'
 
@@ -334,7 +334,8 @@ export const Setting = ({
         const attributeProps = {
           ...attribute.props,
           ...(options ? { options } : {}),
-          ...(attribute.attributePath === 'attributes.equation'
+          ...(attribute.attributePath === 'attributes.equation' ||
+          attribute.component === DateLimitInput
             ? { validateExpression }
             : {}),
           ...(attribute.action
