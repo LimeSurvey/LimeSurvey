@@ -23,9 +23,20 @@
     <p class="note"><?php echo sprintf(gT('Fields with %s are required.'), '<span class="required">*</span>'); ?></p>
 
 
-    <?php
-    $this->widget('ext.AlertWidget.AlertWidget', ['errorSummaryModel' => $model]);
-    ?>
+    <?php // Focusable, so the error summary is read after the page reloaded with input errors ?>
+    <div id="surveys-groups-form-errors" tabindex="-1">
+        <?php
+        $this->widget('ext.AlertWidget.AlertWidget', ['errorSummaryModel' => $model]);
+        ?>
+    </div>
+    <?php if ($model->hasErrors()) : ?>
+        <script>
+            $(function () {
+                $('#surveys-groups-form .error').filter('input, select, textarea').attr('aria-invalid', 'true');
+                $('#surveys-groups-form-errors').trigger('focus');
+            });
+        </script>
+    <?php endif; ?>
 
     <?php echo $form->hiddenField($model, 'owner_id'); ?>
     <?php echo $form->hiddenField($model, 'gsid'); ?>
