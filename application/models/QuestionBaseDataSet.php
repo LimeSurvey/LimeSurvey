@@ -3,6 +3,7 @@
 use LimeSurvey\Datavalueobjects\GeneralOption;
 use LimeSurvey\Datavalueobjects\SwitchOption;
 use LimeSurvey\Datavalueobjects\FormElement;
+use LimeSurvey\Models\Services\QuestionTypeRegistry;
 
 /**
  * This is a base class to enable all question types to extend the general settings.
@@ -22,14 +23,15 @@ abstract class QuestionBaseDataSet extends StaticModel
     }
 
     /**
-     * Returns a preformatted block of the general settings for the question editor
+     * Returns a preformatted block of the general settings for the question editor. Only the settings listed in
+     * the config.xml of the base question theme of the type are shown.
      *
-     * @param int $iQuestionID
-     * @param int $sQuestionType
-     * @param string $sLanguage
-     * @param null   $questionThemeName
+     * @param int|null $iQuestionID the question, or null for a new question of the survey in the request
+     * @param string|null $sQuestionType the question type code, or null for the type of the question
+     * @param string|null $sLanguage the language, or null for the survey's base language
+     * @param string|null $questionThemeName the question theme (not used)
      *
-     * @return array
+     * @return array<string, mixed> the general setting objects, indexed by setting name
      * @throws CException
      */
     public function getGeneralSettingsArray($iQuestionID = null, $sQuestionType = null, $sLanguage = null, $questionThemeName = null)
@@ -83,9 +85,8 @@ abstract class QuestionBaseDataSet extends StaticModel
         }
 
         // load visible general settings from config.xml
-        $sFolderName = QuestionTemplate::getFolderName($this->sQuestionType);
-        $sXmlFilePath = App()->getConfig('rootdir') . '/application/views/survey/questions/answer/' . $sFolderName . '/config.xml';
-        if (file_exists($sXmlFilePath)) {
+        $sXmlFilePath = self::getBaseThemeConfigPath((string) $this->sQuestionType);
+        if ($sXmlFilePath !== null && file_exists($sXmlFilePath)) {
             // load xml file
             $xml_config = simplexml_load_file($sXmlFilePath);
             $aXmlAttributes = json_decode(json_encode((array)$xml_config->generalattributes), true);
@@ -101,5 +102,25 @@ abstract class QuestionBaseDataSet extends StaticModel
         }
 
         return $generalOptionsFiltered;
+    }
+
+    /**
+     * Returns the config.xml of the base question theme of a question type: The one in the theme folder a plugin
+     * gives for its question type (see QuestionTypeRegistry), else the one in the core view folder of the type.
+     *
+     * @param string $questionType the question type code
+     * @return string|null the absolute path of the config.xml, or null for a type without a theme folder
+     */
+    private static function getBaseThemeConfigPath(string $questionType): ?string
+    {
+        $themeFolder = (new QuestionTypeRegistry())->getImplementation($questionType)['themeFolder'] ?? null;
+        if (is_string($themeFolder) && $themeFolder !== '') {
+            return $themeFolder . '/config.xml';
+        }
+        $sFolderName = QuestionTemplate::getFolderName($questionType);
+        if ($sFolderName === null) {
+            return null;
+        }
+        return App()->getConfig('rootdir') . '/application/views/survey/questions/answer/' . $sFolderName . '/config.xml';
     }
 }

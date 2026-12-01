@@ -9,14 +9,14 @@ use LimeSurvey\Models\Services\QuestionTypeRegistry;
 use LimeSurvey\Models\Services\ReactQuestionTypeConfig;
 
 /**
- * A question type added by a plugin works through the whole backend: The test plugin adds 'demo_text',
+ * A question type added by a plugin works through the whole backend: The test plugin adds 'registry_test_text',
  * which reuses the classes of short free text and stores its answers like it. Its base question theme is
- * installed from its theme folder, a copy of the short free text config.xml with the type 'demo_text'.
+ * installed from its theme folder, a copy of the short free text config.xml with the type 'registry_test_text'.
  */
 class PluginQuestionTypeTest extends TestBaseClass
 {
     /** @var string the question type code of the test plugin */
-    private const TYPE = 'demo_text';
+    private const TYPE = 'registry_test_text'; // Not 'demo_text', which a local test plugin may use
 
     /** @var int the survey ID of the imported fixture, see setUpBeforeClass() */
     private const SURVEY_ID = 731907;
@@ -177,6 +177,29 @@ class PluginQuestionTypeTest extends TestBaseClass
         $classes = (new \SurveyRuntimeHelper())->getCurrentQuestionClasses(self::$qid);
         $this->assertStringContainsString('demo-text', $classes);
         $this->assertStringNotContainsString('text-short', $classes);
+    }
+
+    /**
+     * The question editor takes the general settings of the type from the config.xml in its theme folder: The
+     * test theme leaves out the validation setting that short free text has. A plugin type has no core view
+     * folder.
+     *
+     * @return void
+     */
+    public function testGeneralSettingsComeFromTheThemeFolder(): void
+    {
+        $question = \Question::model()->findByPk(self::$qid);
+
+        $settings = $question->getDataSetObject()->getGeneralSettingsArray(self::$qid, self::TYPE);
+        $this->assertArrayHasKey('mandatory', $settings);
+        $this->assertArrayNotHasKey('preg', $settings, 'The validation setting is left out by the test theme');
+
+        $shortTextSettings = $question->getDataSetObject(\Question::QT_S_SHORT_FREE_TEXT)
+            ->getGeneralSettingsArray(self::$qid, \Question::QT_S_SHORT_FREE_TEXT);
+        $this->assertArrayHasKey('preg', $shortTextSettings, 'Short free text keeps its validation setting');
+
+        $this->assertNull(\QuestionTemplate::getFolderName(self::TYPE));
+        $this->assertSame('shortfreetext', \QuestionTemplate::getFolderName(\Question::QT_S_SHORT_FREE_TEXT));
     }
 
     /**
@@ -344,7 +367,7 @@ class PluginQuestionTypeTest extends TestBaseClass
 
     /**
      * Write the theme folder of the test type: The config.xml of short free text, with the name, title,
-     * type and CSS class of the test type.
+     * type and CSS class of the test type, and without the validation setting in the general settings.
      *
      * @param string $folder the theme folder
      * @return void
@@ -358,8 +381,20 @@ class PluginQuestionTypeTest extends TestBaseClass
             \Yii::app()->getConfig('rootdir') . '/application/views/survey/questions/answer/shortfreetext/config.xml'
         );
         $xml = str_replace(
-            ['<name>shortfreetext</name>', '<title>Short free text</title>', '<questionType>S</questionType>', '<class>text-short</class>'],
-            ['<name>' . self::TYPE . '</name>', '<title>Demo text</title>', '<questionType>' . self::TYPE . '</questionType>', '<class>demo-text</class>'],
+            [
+                '<name>shortfreetext</name>',
+                '<title>Short free text</title>',
+                '<questionType>S</questionType>',
+                '<class>text-short</class>',
+                '<attribute>preg</attribute>',
+            ],
+            [
+                '<name>' . self::TYPE . '</name>',
+                '<title>Demo text</title>',
+                '<questionType>' . self::TYPE . '</questionType>',
+                '<class>demo-text</class>',
+                '',
+            ],
             $xml
         );
         file_put_contents($folder . '/config.xml', $xml);
@@ -373,6 +408,9 @@ class PluginQuestionTypeTest extends TestBaseClass
     private static function createTestPlugin(): \PluginBase
     {
         $plugin = new class (\Yii::app()->getPluginManager(), null) extends \PluginBase {
+            /** @var string the code of the test type */
+            public $questionType;
+
             /** @var string the theme folder of the test type */
             public $themeFolder;
 
@@ -393,7 +431,7 @@ class PluginQuestionTypeTest extends TestBaseClass
             public function listQuestionTypes()
             {
                 $this->getEvent()->append('questionTypes', [
-                    'demo_text' => [
+                    $this->questionType => [
                         'description' => 'Demo text',
                         'group'       => 'Text questions',
                         'class'       => 'demo-text',
@@ -406,6 +444,7 @@ class PluginQuestionTypeTest extends TestBaseClass
                 ]);
             }
         };
+        $plugin->questionType = self::TYPE;
         $plugin->themeFolder = self::$themeFolder;
         return $plugin;
     }

@@ -14,17 +14,41 @@ class QuestionTypeRegistryTest extends TestBaseClass
     /** @var \PluginBase[] the test plugins subscribed to the event */
     private $plugins = [];
 
+    /** @var array<array{0: \iPlugin, 1: string}> the subscriptions of other plugins, set aside during a test */
+    private $otherSubscriptions = [];
+
     /**
-     * Remove the subscriptions of the test plugins.
+     * Set aside the subscriptions of other plugins to the event, e.g. of a plugin active in a development
+     * installation or in Cloud, so the registry sees only the test plugins.
+     *
+     * @return void
+     */
+    public function setUp(): void
+    {
+        parent::setUp();
+        $pluginManager = \Yii::app()->getPluginManager();
+        $this->otherSubscriptions = $pluginManager->getSubscriptions(QuestionTypeRegistry::EVENT);
+        foreach ($this->otherSubscriptions as [$plugin]) {
+            $pluginManager->unsubscribe($plugin, QuestionTypeRegistry::EVENT);
+        }
+    }
+
+    /**
+     * Remove the subscriptions of the test plugins and restore the ones of the other plugins.
      *
      * @return void
      */
     public function tearDown(): void
     {
+        $pluginManager = \Yii::app()->getPluginManager();
         foreach ($this->plugins as $plugin) {
-            \Yii::app()->getPluginManager()->unsubscribe($plugin, QuestionTypeRegistry::EVENT);
+            $pluginManager->unsubscribe($plugin, QuestionTypeRegistry::EVENT);
         }
         $this->plugins = [];
+        foreach ($this->otherSubscriptions as [$plugin, $function]) {
+            $pluginManager->subscribe($plugin, QuestionTypeRegistry::EVENT, $function);
+        }
+        $this->otherSubscriptions = [];
         parent::tearDown();
     }
 
