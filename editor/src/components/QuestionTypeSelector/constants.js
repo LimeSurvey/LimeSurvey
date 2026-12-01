@@ -1,4 +1,5 @@
 import { getQuestionTypeInfo } from '../QuestionTypes'
+import { getPluginQuestionTypes } from '../QuestionTypes/getQuestionComponent'
 import {
   TableIcon,
   QuestionInserterRankIcon,
@@ -26,10 +27,15 @@ export const getQuestionGroupItem = () => ({
   theme: getQuestionTypeInfo().QUESTION_GROUP.theme,
 })
 
+/** @type {number} Sort order of a plugin question type whose editor entry doesn't set one: After the others */
+const PLUGIN_DEFAULT_SORT_ORDER = 1000
+
 /**
  * Returns the question types grouped by category for the question type selector.
- * Only themes the editor can render (same theme and type) are offered, not the ones an administrator hid,
- * and the dev-only ones only in dev mode.
+ * Only themes the editor can render (same theme and type, or a theme with a view component added by a
+ * plugin) are offered, not the ones an administrator hid, and the dev-only ones only in dev mode.
+ * react/questiontypes.xml doesn't list the question types of plugins: Their editor entry
+ * (PLUGIN_SLOTS.QUESTION_TYPES) names their category and sort order.
  * @param {{name: string, title: string, icon: string}[]} categories Categories from useQuestionTypes
  * @param {Object<string, Object>} questionTypes Question types from useQuestionTypes, keyed by theme name
  * @returns {{title: string, icon: ?JSX.Element, items: {value: string, label: string, theme: string}[]}[]}
@@ -41,14 +47,29 @@ export const getQuestionItemsList = (categories = [], questionTypes = {}) => {
       .filter((info) => info.isQuestionType !== false)
       .map((info) => `${info.type}:${info.theme}`)
   )
+  const pluginQuestionTypes = getPluginQuestionTypes()
   const isDevMode = !!process.env.REACT_APP_DEV_MODE
-  const offeredTypes = Object.values(questionTypes).filter(
-    (questionType) =>
-      questionType.category &&
-      questionType.visible !== false &&
-      (isDevMode || !questionType.devOnly) &&
-      renderableTypes.has(`${questionType.type}:${questionType.name}`)
-  )
+  const offeredTypes = Object.values(questionTypes)
+    .map((questionType) => {
+      const pluginQuestionType = pluginQuestionTypes[questionType.name]
+      if (!pluginQuestionType || questionType.category) {
+        return questionType
+      }
+
+      return {
+        ...questionType,
+        category: pluginQuestionType.category,
+        sortOrder: pluginQuestionType.sortOrder ?? PLUGIN_DEFAULT_SORT_ORDER,
+      }
+    })
+    .filter(
+      (questionType) =>
+        questionType.category &&
+        questionType.visible !== false &&
+        (isDevMode || !questionType.devOnly) &&
+        (renderableTypes.has(`${questionType.type}:${questionType.name}`) ||
+          !!pluginQuestionTypes[questionType.name]?.view)
+    )
 
   return categories.map((category) => {
     const Icon = CATEGORY_ICONS[category.icon]
