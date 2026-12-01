@@ -249,6 +249,22 @@ describe('ResponsesTable - extra columns (shared/getResponsesExtraColumns)', () 
     ).toBeNull()
   })
 
+  test('extra columns can be neither sorted nor filtered, even if the column asks for it', () => {
+    // The actions hook gets the table of each row: Read the column's state from TanStack itself
+    let table
+    useResponseExtraActions.mockImplementation((args) => {
+      table = args.table
+      return []
+    })
+
+    renderFullTable()
+
+    const column = table.getColumn('extraColumn')
+    expect(column.getCanFilter()).toBe(false)
+    expect(column.getCanSort()).toBe(false)
+    useResponseExtraActions.mockImplementation(() => [])
+  })
+
   test('shows no extra columns when showExtraColumns is false, as in the overview preview', () => {
     renderFullTable({ hideActions: true, showExtraColumns: false })
 
