@@ -34,6 +34,9 @@ Thank you to everyone who helped with this new release!
 
 CHANGE LOG
 ------------------------------------------------------
+Changes from 5.6.95 (SondagesPro) to 5.6.96 (SondagesPro) December 2, 2026
+- Fixed issue: getConfig in twig always return false
+
 Changes from 5.6.94 (SondagesPro) to 5.6.95 (SondagesPro) November 24, 2026
 - Important: the Twig sandbox now also applies to Yii models. Survey themes and plugin views that read a model property or method outside the allow-list get an error, see README.md
 - Fixed issue [security] #20843: Authorization bypass in survey participant table restore
