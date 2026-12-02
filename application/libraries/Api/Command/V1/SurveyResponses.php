@@ -372,7 +372,8 @@ class SurveyResponses implements CommandInterface
             $criteria,
             $sort,
             $dataMap,
-            $validColumns
+            $validColumns,
+            (int) $this->getSurveyId($request)
         );
         $this->applyFilterSet($criteria, $filterSet, $request);
         $this->applyFieldSelection($criteria, $request);

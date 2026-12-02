@@ -116,4 +116,100 @@ class OpHandlerResponseContainConditionTest extends TestCondition
             $criteria->params
         );
     }
+
+    /**
+     * Encrypted columns hold ciphertext, so the search runs on the decrypted
+     * values and matches the ciphertexts whose plain text contains the term.
+     */
+    public function testEncryptedKeyMatchesDecryptedValues(): void
+    {
+        $match = \LSActiveRecord::encryptSingle('2345');
+        $other = \LSActiveRecord::encryptSingle('678');
+        $handler = $this->encryptedHandler(['Q1'], ['Q1' => [$match, $other]]);
+
+        $criteria = $handler->execute('Q1', '34');
+
+        $this->assertSame([], $criteria->params);
+        $this->assertStringContainsString(App()->db->quoteValue($match), $criteria->condition);
+        $this->assertStringNotContainsString(App()->db->quoteValue($other), $criteria->condition);
+        $this->assertStringContainsString(' IN (', $criteria->condition);
+    }
+
+    /**
+     * No decrypted value contains the term: the encrypted column matches no row.
+     */
+    public function testEncryptedKeyWithoutMatchMatchesNothing(): void
+    {
+        $handler = $this->encryptedHandler(['Q1'], ['Q1' => [\LSActiveRecord::encryptSingle('678')]]);
+
+        $criteria = $handler->execute('Q1', '34');
+
+        $this->assertSame('1=0', $criteria->condition);
+        $this->assertSame([], $criteria->params);
+    }
+
+    /**
+     * Plain and encrypted columns can be searched together.
+     */
+    public function testMixedKeysKeepLikeForPlainColumns(): void
+    {
+        $match = \LSActiveRecord::encryptSingle('Abc');
+        $handler = $this->encryptedHandler(['Q1'], ['Q1' => [$match]]);
+
+        $criteria = $handler->execute(['Q1', 'Q2'], 'b');
+
+        $paramName = array_key_first($criteria->params);
+        $this->assertSame([$paramName => '%b%'], $criteria->params);
+        $this->assertStringContainsString(App()->db->quoteValue($match), $criteria->condition);
+        $this->assertStringContainsString(' OR ', $criteria->condition);
+    }
+
+    /**
+     * A handler whose encrypted columns and stored values are given, since
+     * tests cannot create encrypted response tables.
+     *
+     * @param string[] $encrypted Encrypted column names
+     * @param array<string, string[]> $stored Stored ciphertexts per column
+     * @return ContainConditionHandler
+     */
+    private function encryptedHandler(array $encrypted, array $stored): ContainConditionHandler
+    {
+        $handler = new class ($encrypted, $stored) extends ContainConditionHandler {
+            /** @var string[] */
+            private array $encrypted;
+            /** @var array<string, string[]> */
+            private array $stored;
+
+            /**
+             * @param string[] $encrypted Encrypted column names
+             * @param array<string, string[]> $stored Stored ciphertexts per column
+             */
+            public function __construct(array $encrypted, array $stored)
+            {
+                $this->encrypted = $encrypted;
+                $this->stored = $stored;
+            }
+
+            /**
+             * @param string $key Column name
+             * @return bool Whether the column is listed as encrypted
+             */
+            protected function isEncryptedField(string $key): bool
+            {
+                return in_array($key, $this->encrypted, true);
+            }
+
+            /**
+             * @param string $key Column name
+             * @return string[] The given ciphertexts
+             */
+            protected function distinctStoredValues(string $key): array
+            {
+                return $this->stored[$key] ?? [];
+            }
+        };
+        $handler->setSurveyId(1);
+
+        return $handler;
+    }
 }

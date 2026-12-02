@@ -10,6 +10,7 @@ use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\NullCondition
 use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\RangeConditionHandler;
 use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\DateRangeConditionHandler;
 use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\GreaterThanConditionHandler;
+use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\SurveyContextAwareInterface;
 
 class FilterPatcher
 {
@@ -23,21 +24,27 @@ class FilterPatcher
     }
 
     /**
-     * @param array $filterParams
-     * @param \LSDbCriteria $criteria
-     * @param \CSort $sort
+     * Merge the filter and sort params into the criteria and sort.
+     *
+     * @param array $filterParams The "filters" and "sort" request params
+     * @param \LSDbCriteria $criteria Criteria the filter conditions are merged into
+     * @param \CSort $sort Replaced by the requested sort order
      * @param array $dataMap Static attribute map of the response transformer.
      * @param array $validColumns Real response columns (system + nested
      *   question/subquestion columns) used to validate filter keys. When empty
      *   no validation is performed, preserving the previous behaviour.
+     * @param int|null $surveyId The survey whose responses are filtered, so
+     *   handlers can tell how a column is stored (e.g. encrypted). Null when unknown.
      * @param-out \CSort $sort
+     * @return void
      */
     public function apply(
         array $filterParams,
         \LSDbCriteria &$criteria,
         \CSort &$sort,
         array $dataMap = array(),
-        array $validColumns = array()
+        array $validColumns = array(),
+        ?int $surveyId = null
     ): void {
         $sort->defaultOrder = "id DESC";
         if (!empty($filterParams['sort'])) {
@@ -80,6 +87,9 @@ class FilterPatcher
                     $op = (new $handler());
                     if (!$op instanceof HandlerInterface) {
                         throw new \InvalidArgumentException('Handler must implement HandlerInterface.');
+                    }
+                    if ($op instanceof SurveyContextAwareInterface) {
+                        $op->setSurveyId($surveyId);
                     }
                     $filterType = $filterParam['filterMethod'];
                     if ($op->canHandle($filterType)) {
