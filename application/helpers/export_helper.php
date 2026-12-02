@@ -102,11 +102,11 @@ function quoteSPSS($sText, $sQuoteChar, $aField)
  * Exports CSV response data for SPSS and R
  *
  * @param int $iSurveyID The survey ID
- * @param string $iLength Maximum text length data, usually 255 for SPSS <v16 and 16384 for SPSS 16 and later
+ * @param int|string $iLength Maximum text length data, usually 255 for SPSS <v16 and 16384 for SPSS 16 and later
  * @param string $na Value for N/A data
  * @param string $sEmptyAnswerValue Value for empty data ('')
- * @param string $q sep Quote separator. Use ' for SPSS, " for R
- * @param bool $header logical $header If TRUE, adds SQGA code as column headings (used by export to R)
+ * @param string $q Quote character: ' for SPSS, " for R
+ * @param bool $header If true, adds the column names as the first row (used by the export to R)
  * @param string $sLanguage Language code of the export, the survey's base language if empty
  * @return void The data is sent to the output
  */
@@ -287,15 +287,16 @@ function SPSSExportData($iSurveyID, $iLength, $na = '', $sEmptyAnswerValue = '',
  *
  * @param array $row The response row, with upper case column names
  * @param array $field A rank variable from SPSSFieldMap(), its 'code' is the rank (1 for the first)
- * @return string|null The item code, an empty string if the response ranked fewer items,
- *                     null if the question has no ranking
+ * @return string|null The item code; an empty string if the response ranked fewer items or none
+ *                     (a skipped ranking is stored as "[]"); null if the question was not shown
  */
 function SPSSGetRankedCode(array $row, array $field)
 {
-    $rankedCodes = Question::decodeRankedCodes($row['Q' . $field['qid']] ?? null);
-    if ($rankedCodes === null) {
+    $rawValue = $row['Q' . $field['qid']] ?? null;
+    if ($rawValue === null) {
         return null;
     }
+    $rankedCodes = Question::decodeRankedCodes($rawValue) ?? [];
     return $rankedCodes[(int) $field['code'] - 1] ?? '';
 }
 
@@ -323,24 +324,33 @@ function SPSSGetValues($field, $qidattributes, $language)
     }
     $answers = array();
     if ($field['LStype'] === Question::QT_R_RANKING) {
-        // Ranking items are subquestions: each rank variable holds the code of the item ranked there
-        $items = Yii::app()->db->createCommand()
-            ->select('sq.title, l10n.question')
-            ->from('{{questions}} sq')
-            ->join(
-                '{{question_l10ns}} l10n',
-                'l10n.qid = sq.qid AND l10n.language = :language',
-                [':language' => $language]
-            )
-            ->where('sq.parent_qid = :qid', [':qid' => (int) $field['qid']])
-            ->order('sq.question_order ASC')
-            ->queryAll();
-        foreach ($items as $item) {
-            $answers[] = array(
-                'code' => $item['title'],
-                'value' => mb_substr(stripTagsFull($item['question'], false), 0, $length_vallabel),
-            );
+        // Ranking items are subquestions: each rank variable holds the code of the item ranked there.
+        // All rank variables of a question share the labels, so they are read once per question.
+        static $rankingItemLabels = [];
+        $cacheKey = $field['qid'] . '_' . $language;
+        if (!isset($rankingItemLabels[$cacheKey])) {
+            // Items without a text in this language keep their code as label, so their code still sets the SPSS type
+            $items = Yii::app()->db->createCommand()
+                ->select('sq.title, l10n.question')
+                ->from('{{questions}} sq')
+                ->leftJoin(
+                    '{{question_l10ns}} l10n',
+                    'l10n.qid = sq.qid AND l10n.language = :language',
+                    [':language' => $language]
+                )
+                ->where('sq.parent_qid = :qid', [':qid' => (int) $field['qid']])
+                ->order('sq.question_order ASC')
+                ->queryAll();
+            $rankingItemLabels[$cacheKey] = [];
+            foreach ($items as $item) {
+                $label = mb_substr(stripTagsFull((string) $item['question'], false), 0, $length_vallabel);
+                $rankingItemLabels[$cacheKey][] = array(
+                    'code' => $item['title'],
+                    'value' => $label !== '' ? $label : $item['title'],
+                );
+            }
         }
+        $answers = $rankingItemLabels[$cacheKey];
     } elseif (strpos("!LOFWZWH1", (string) $field['LStype']) !== false) {
         if (substr((string) $field['code'], -5) == 'other' || substr((string) $field['code'], -7) == 'comment') {
             //We have a comment field, so free text
@@ -492,7 +502,7 @@ function SPSSGetValues($field, $qidattributes, $language)
         }
         // For questions types with answer options, if all answer codes are numeric but "Other" option is enabled,
         // field should be exported as SPSS type 'A', size 6. See issue #16939
-        if (strpos("!LORFH1", (string) $field['LStype']) !== false && $spsstype == 'F') {
+        if (strpos("!LOFH1", (string) $field['LStype']) !== false && $spsstype == 'F') {
             $oQuestion = Question::model()->findByPk($field["qid"]);
             if ($oQuestion->other == 'Y') {
                 $spsstype = 'A';
