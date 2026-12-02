@@ -7,8 +7,7 @@ import React, {
 } from 'react'
 import { format } from 'util'
 import classNames from 'classnames'
-
-import { TooltipContainer } from 'components'
+import { OverlayTrigger, Tooltip } from 'react-bootstrap'
 
 import { isFilterComplete } from '../ResponsesStatistics/StatisticsFiltersModal/utils'
 import { TIME_FRAME_ID, describeTimeFrame } from '../TimeFrame/timeFrame'
@@ -32,6 +31,15 @@ const ChipTooltip = ({ chip }) => (
   </div>
 )
 
+const chipDetails = ({ label, heading, text, lines }) =>
+  [
+    heading && !label.includes(heading) ? heading : null,
+    text && text !== label ? text : null,
+    ...lines,
+  ]
+    .filter(Boolean)
+    .join(', ')
+
 export const ActiveFilters = ({
   appliedFilters = [],
   questionOptions = [],
@@ -45,15 +53,16 @@ export const ActiveFilters = ({
 }) => {
   const locale = useDateLocale()
   const chips = useMemo(
-    () => [
-      ...(timeFrame
-        ? [{ id: TIME_FRAME_ID, ...describeTimeFrame(timeFrame, locale) }]
-        : []),
-      ...appliedFilters.filter(isFilterComplete).map((filter) => ({
-        id: filter.id,
-        ...describeFilter(filter, { questionOptions, survey, locale }),
-      })),
-    ],
+    () =>
+      [
+        ...(timeFrame
+          ? [{ id: TIME_FRAME_ID, ...describeTimeFrame(timeFrame, locale) }]
+          : []),
+        ...appliedFilters.filter(isFilterComplete).map((filter) => ({
+          id: filter.id,
+          ...describeFilter(filter, { questionOptions, survey, locale }),
+        })),
+      ].map((chip) => ({ ...chip, details: chipDetails(chip) })),
     [appliedFilters, questionOptions, survey, timeFrame, locale]
   )
   const [visibleCount, setVisibleCount] = useState(chips.length)
@@ -142,10 +151,8 @@ export const ActiveFilters = ({
       >
         {chips.map((chip) => (
           <span key={chip.id} className="responses-active-filters-chip">
-            <span>
-              <span className="responses-active-filters-chip-label">
-                {chip.label}
-              </span>
+            <span className="responses-active-filters-chip-label">
+              {chip.label}
             </span>
             <button
               type="button"
@@ -165,23 +172,35 @@ export const ActiveFilters = ({
         </button>
       </div>
       <ul
-        className="responses-active-filters-list"
+        className={classNames('responses-active-filters-list', {
+          'is-collapsed': hasMore && !isExpanded,
+        })}
         aria-label={t('Active filters')}
       >
         {shownChips.map((chip) => (
           <li key={chip.id} className="responses-active-filters-chip">
-            <TooltipContainer
-              tip={<ChipTooltip chip={chip} />}
+            <OverlayTrigger
               placement="bottom"
-              tooltipClassName="responses-active-filters-tooltip"
+              offset={[0, 10]}
+              overlay={
+                <Tooltip
+                  id={`responses-active-filter-${chip.id}`}
+                  className="responses-active-filters-tooltip"
+                >
+                  <ChipTooltip chip={chip} />
+                </Tooltip>
+              }
             >
               <span
                 className="responses-active-filters-chip-label"
                 tabIndex={0}
               >
                 {chip.label}
+                {chip.details && (
+                  <span className="visually-hidden">, {chip.details}</span>
+                )}
               </span>
-            </TooltipContainer>
+            </OverlayTrigger>
             <button
               type="button"
               className="responses-active-filters-chip-remove"
@@ -200,7 +219,7 @@ export const ActiveFilters = ({
           </li>
         ))}
         {hasMore && (
-          <li>
+          <li className="responses-active-filters-more">
             <button
               type="button"
               className="responses-active-filters-toggle"

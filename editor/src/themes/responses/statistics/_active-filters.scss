@@ -14,6 +14,14 @@
     > li {
       min-width: 0;
     }
+
+    &.is-collapsed {
+      flex-wrap: nowrap;
+    }
+  }
+
+  &-more {
+    flex-shrink: 0;
   }
 
   // Off-screen single-line copy, only used to measure the chips.
@@ -35,7 +43,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    max-width: 240px;
+    max-width: min(240px, 100%);
     padding: 2px 4px 2px 8px;
     border: 1px solid $grape;
     border-radius: $border-radius-xs;
@@ -44,13 +52,9 @@
     line-height: 20px;
     vertical-align: middle;
 
-    > span {
-      display: flex;
-      min-width: 0;
-    }
-
     &-label {
       @include truncate;
+      min-width: 0;
       cursor: default;
     }
 

@@ -98,7 +98,11 @@ const chipList = () => screen.getByRole('list', { name: 'Active filters' })
 const chipLabels = () =>
   within(chipList())
     .getAllByRole('listitem')
-    .map((chip) => chip.textContent)
+    .map(
+      (chip) =>
+        chip.querySelector('.responses-active-filters-chip-label')?.firstChild
+          .textContent ?? chip.textContent
+    )
 
 const removeButton = (label) =>
   within(chipList()).getByRole('button', { name: `Remove filter ${label}` })
@@ -269,6 +273,43 @@ describe('ActiveFilters', () => {
     ).toEqual(['Product management', 'Product design'])
   })
 
+  test('describes the focused label with its tooltip, for screen readers', async () => {
+    const user = userEvent.setup()
+    renderChips([questionFilter()])
+    const label = within(chipList()).getByText('Q001 (2)')
+
+    label.focus()
+    const tooltip = await screen.findByRole('tooltip')
+
+    expect(label).toHaveAttribute('aria-describedby', tooltip.id)
+    await user.tab()
+    expect(label).not.toHaveAttribute('aria-describedby')
+  })
+
+  test('reads out the tooltip details with the label', () => {
+    render(
+      <Page
+        appliedFilters={[questionFilter(), includedFilter()]}
+        initialTimeFrame={{ from: '2026-04-10', to: '2026-04-22' }}
+      />
+    )
+
+    const labels = [
+      ...chipList().querySelectorAll('.responses-active-filters-chip-label'),
+    ].map((label) => label.textContent)
+
+    expect(labels).toEqual([
+      '10 Apr 2026 – 22 Apr 2026, Date range (Date last action)',
+      'Q001 (2), What is your current role in the organization?, Product management, Product design',
+      'Included responses: Complete',
+    ])
+    expect(
+      chipList().querySelectorAll(
+        '.responses-active-filters-chip-label .visually-hidden'
+      )
+    ).toHaveLength(2)
+  })
+
   test('has no "Show more" when every chip fits', () => {
     renderChips([questionFilter(), includedFilter()])
 
@@ -306,6 +347,19 @@ describe('ActiveFilters', () => {
         within(chipList()).getByRole('button', { name: 'Show less' })
       )
       expect(within(chipList()).getAllByText(/Q001|Included/)).toHaveLength(1)
+    })
+
+    test('keeps the list on one line only while collapsed', async () => {
+      const user = userEvent.setup()
+      renderChips([questionFilter(), includedFilter(), questionFilter()])
+
+      expect(chipList()).toHaveClass('is-collapsed')
+
+      await user.click(
+        within(chipList()).getByRole('button', { name: 'Show more' })
+      )
+
+      expect(chipList()).not.toHaveClass('is-collapsed')
     })
 
     test('starts on one line again after the chips fitted in between', async () => {
