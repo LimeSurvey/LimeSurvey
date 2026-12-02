@@ -673,7 +673,7 @@ class LS_Twig_Extension extends Twig_Extension
      * @param string $name The configuration key to read.
      * @return mixed The configuration value when allowed, `false` otherwise.
      */
-    public static function getConfig($item)
+    public static function getConfig($name)
     {
         /* Core allowedlist */
         $coreAllowedList = self::getAllowedConfig();
