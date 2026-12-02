@@ -5,14 +5,14 @@ msgid ""
 msgstr ""
 "Project-Id-Version: LimeSurvey language file\n"
 "Report-Msgid-Bugs-To: https://translate.limesurvey.org/\n"
-"POT-Creation-Date: 2026-11-30 13:38:37+00:00\n"
+"POT-Creation-Date: 2026-12-01 09:40:24+00:00\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "PO-Revision-Date: 2026-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LimeSurvey Team <c_schmitz@users.sourceforge.net>\n"
-"X-Poedit-KeywordsList: gT;ngT:1,2;eT;neT:1,2;t\n"
+"X-Poedit-KeywordsList: gT;ngT:1,2;eT;neT:1,2;gTPlural:1,2;eTPlural:1,2;t\n"
 "X-Poedit-SourceCharset: utf-8\n"
 "X-Poedit-Basepath: ..\\..\\..\\\n"
 "X-Poedit-SearchPath-0: .\n"
@@ -342,7 +342,7 @@ msgstr ""
 #. Shown to survey participants
 #: application/controllers/AssessmentController.php:428
 #: application/controllers/UploaderController.php:411
-#: application/models/Assessment.php:106 application/models/Box.php:174
+#: application/models/Assessment.php:106 application/models/Box.php:204
 #: application/models/User.php:592
 #: application/views/questionAdministration/partial/topbarBtns/questionTopbarRight_view.php:17
 #: application/views/questionGroupsAdministration/partial/topbarBtns/groupTopbarRight_view.php:9
@@ -1887,6 +1887,18 @@ msgstr ""
 msgid "%s KB"
 msgstr ""
 
+#: application/controllers/ResponsesController.php:693
+msgid "A response was not deleted."
+msgid_plural "%d responses were not deleted."
+msgstr[0] ""
+msgstr[1] ""
+
+#: application/controllers/ResponsesController.php:694
+msgid "A timing record was not deleted."
+msgid_plural "%d timing records were not deleted."
+msgstr[0] ""
+msgstr[1] ""
+
 #: application/controllers/ResponsesController.php:703
 #: application/controllers/ResponsesController.php:705
 msgid "Response(s) deleted."
@@ -1918,6 +1930,12 @@ msgstr ""
 #: application/controllers/ResponsesController.php:925
 msgid "Error: Could not delete some files: "
 msgstr ""
+
+#: application/controllers/ResponsesController.php:935
+msgid "%d file deleted."
+msgid_plural "%d files deleted."
+msgstr[0] ""
+msgstr[1] ""
 
 #: application/controllers/ResponsesController.php:968
 #: application/controllers/ResponsesController.php:982
@@ -2448,7 +2466,7 @@ msgstr ""
 #: application/extensions/admin/grid/FloatingActionsWidget/actions/UserManagementMassiveActions.php:157
 #: application/extensions/admin/survey/LanguagesWidget/LanguagesWidget.php:21
 #: application/extensions/admin/survey/ListSurveysWidget/views/massive_actions/_selector.php:27
-#: application/models/Assessment.php:118 application/models/Box.php:190
+#: application/models/Assessment.php:118 application/models/Box.php:220
 #: application/models/FailedEmail.php:243 application/models/LabelSet.php:142
 #: application/models/ParticipantAttributeName.php:130
 #: application/models/Permission.php:667 application/models/Permission.php:676
@@ -3345,7 +3363,7 @@ msgstr ""
 #: application/extensions/admin/survey/LanguagesWidget/LanguagesWidget.php:22
 #: application/extensions/admin/survey/ListSurveysWidget/views/massive_actions/_export_archive_results.php:44
 #: application/helpers/SurveyRuntimeHelper.php:1583
-#: application/models/Box.php:189 application/models/Question.php:857
+#: application/models/Box.php:219 application/models/Question.php:857
 #: application/models/SurveyURLParameter.php:230
 #: application/models/TemplateConfiguration.php:771
 #: application/models/TemplateConfiguration.php:797
@@ -6073,6 +6091,12 @@ msgstr ""
 msgid "Attribute successfully deleted"
 msgstr ""
 
+#: application/controllers/admin/ParticipantsAction.php:1931
+msgid "%s attribute deleted"
+msgid_plural "%s attributes deleted"
+msgstr[0] ""
+msgstr[1] ""
+
 #: application/controllers/admin/ParticipantsAction.php:1937
 msgid "Error. Deleted %s attribute(s). Error message: %s"
 msgstr ""
@@ -6110,6 +6134,12 @@ msgstr ""
 #: application/controllers/admin/ParticipantsAction.php:2693
 msgid "No participant shares were deleted"
 msgstr ""
+
+#: application/controllers/admin/ParticipantsAction.php:2697
+msgid "%s participant share was deleted"
+msgid_plural "%s participant shares were deleted"
+msgstr[0] ""
+msgstr[1] ""
 
 #: application/controllers/admin/ParticipantsAction.php:2733
 #: application/controllers/admin/Themes.php:961
@@ -7065,6 +7095,13 @@ msgstr ""
 msgid "Bounce processing is deactivated either application-wide or for this survey in particular."
 msgstr ""
 
+#: application/controllers/admin/Tokens.php:373
+#: application/controllers/admin/Tokens.php:401
+msgid "Deleted %d survey participant."
+msgid_plural "Deleted %d survey participants."
+msgstr[0] ""
+msgstr[1] ""
+
 #: application/controllers/admin/Tokens.php:375
 msgid "Could not delete survey participants."
 msgstr ""
@@ -7414,6 +7451,24 @@ msgstr ""
 #: application/controllers/admin/Tokens.php:2693
 msgid "Clicking 'Yes' will generate access codes for all those in this participant list that have not been issued one. Continue?"
 msgstr ""
+
+#: application/controllers/admin/Tokens.php:2707
+msgid "Only %d access code has been created."
+msgid_plural "Only %d access codes have been created."
+msgstr[0] ""
+msgstr[1] ""
+
+#: application/controllers/admin/Tokens.php:2708
+msgid "Need %d access code."
+msgid_plural "Need %d access codes."
+msgstr[0] ""
+msgstr[1] ""
+
+#: application/controllers/admin/Tokens.php:2712
+msgid "%d access code has been created."
+msgid_plural "%d access codes have been created."
+msgstr[0] ""
+msgstr[1] ""
 
 #: application/controllers/admin/Tokens.php:2872
 msgid "Bounce settings have been saved."
@@ -9928,6 +9983,15 @@ msgid "Minute"
 msgstr ""
 
 #. Shown to survey participants
+#: application/core/QuestionTypes/FileUpload/RenderFileUpload.php:90
+#: application/views/survey/questions/answer/file_upload/answer.twig:60
+#, gp-priority: high
+msgid "Upload file"
+msgid_plural "Upload files"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Shown to survey participants
 #: application/core/QuestionTypes/ListWithComment/RenderListComment.php:90
 #: application/core/QuestionTypes/ListWithComment/RenderListComment.php:169
 #, gp-priority: high
@@ -10430,6 +10494,43 @@ msgstr ""
 #: application/core/plugins/GoogleOAuthSMTP/views/Help.twig:27
 msgid "On the plugin overview page, click the 'Get new token' link to open Google's consent screen in a new window."
 msgstr ""
+
+#: application/core/plugins/PasswordRequirement/PasswordRequirement.php:192
+#: application/models/User.php:502
+msgid "At least %d character long."
+msgid_plural "At least %d characters long."
+msgstr[0] ""
+msgstr[1] ""
+
+#: application/core/plugins/PasswordRequirement/PasswordRequirement.php:196
+msgid "At most %d character long."
+msgid_plural "At most %d characters long."
+msgstr[0] ""
+msgstr[1] ""
+
+#: application/core/plugins/PasswordRequirement/PasswordRequirement.php:199
+msgid "At least %d lower case letter."
+msgid_plural "At least %d lower case letters."
+msgstr[0] ""
+msgstr[1] ""
+
+#: application/core/plugins/PasswordRequirement/PasswordRequirement.php:202
+msgid "At least %d upper case letter."
+msgid_plural "At least %d upper case letters."
+msgstr[0] ""
+msgstr[1] ""
+
+#: application/core/plugins/PasswordRequirement/PasswordRequirement.php:205
+msgid "At least %d number."
+msgid_plural "At least %d numbers."
+msgstr[0] ""
+msgstr[1] ""
+
+#: application/core/plugins/PasswordRequirement/PasswordRequirement.php:208
+msgid "At least %d special character."
+msgid_plural "At least %d special characters."
+msgstr[0] ""
+msgstr[1] ""
 
 #: application/core/plugins/PasswordRequirement/PasswordRequirement.php:237
 msgid "The settings were not saved: The maximum password length must be at least %d."
@@ -13602,7 +13703,7 @@ msgid "Poorly terminated expression - expected a constant or variable"
 msgstr ""
 
 #: application/helpers/expressions/em_core_helper.php:721
-#: application/helpers/expressions/em_core_helper.php:1881
+#: application/helpers/expressions/em_core_helper.php:1895
 msgid "Undefined variable"
 msgstr ""
 
@@ -13623,7 +13724,7 @@ msgid "Extra token found after expressions"
 msgstr ""
 
 #: application/helpers/expressions/em_core_helper.php:866
-#: application/helpers/expressions/em_core_helper.php:1877
+#: application/helpers/expressions/em_core_helper.php:1891
 msgid "Undefined function"
 msgstr ""
 
@@ -13639,39 +13740,39 @@ msgstr ""
 msgid "Expected right parentheses"
 msgstr ""
 
-#: application/helpers/expressions/em_core_helper.php:1870
+#: application/helpers/expressions/em_core_helper.php:1884
 msgid "Extra right parentheses detected"
 msgstr ""
 
-#: application/helpers/expressions/em_core_helper.php:1889
+#: application/helpers/expressions/em_core_helper.php:1903
 msgid "Unsupported syntax"
 msgstr ""
 
-#: application/helpers/expressions/em_core_helper.php:1896
+#: application/helpers/expressions/em_core_helper.php:1910
 msgid "Missing %s closing right parentheses"
 msgstr ""
 
-#: application/helpers/expressions/em_core_helper.php:1899
+#: application/helpers/expressions/em_core_helper.php:1913
 msgid "Missing %s closing left parentheses"
 msgstr ""
 
-#: application/helpers/expressions/em_core_helper.php:2287
+#: application/helpers/expressions/em_core_helper.php:2301
 msgid "Function must have at least %s argument|Function must have at least %s arguments"
 msgstr ""
 
-#: application/helpers/expressions/em_core_helper.php:2383
+#: application/helpers/expressions/em_core_helper.php:2397
 msgid "Function does not support %s arguments"
 msgstr ""
 
-#: application/helpers/expressions/em_core_helper.php:2384
+#: application/helpers/expressions/em_core_helper.php:2398
 msgid "Function supports this many arguments, where -1=unlimited: %s"
 msgstr ""
 
-#: application/helpers/expressions/em_core_helper.php:2676
+#: application/helpers/expressions/em_core_helper.php:2690
 msgid "Tried to pop value off of empty stack"
 msgstr ""
 
-#: application/helpers/expressions/em_core_helper.php:3533
+#: application/helpers/expressions/em_core_helper.php:3547
 msgid "Invalid PERL Regular Expression: %s"
 msgstr ""
 
@@ -14262,11 +14363,35 @@ msgid "Starting in 2.05, variable names should only contain letters and numbers;
 msgstr ""
 
 #. Shown to survey participants
+#: application/helpers/expressions/em_manager_helper.php:10442
+#, gp-priority: high
+msgid "This question has at least %d error."
+msgid_plural "This question has at least %d errors."
+msgstr[0] ""
+msgstr[1] ""
+
+#. Shown to survey participants
 #: application/helpers/expressions/em_manager_helper.php:10468
 #: application/helpers/expressions/em_manager_helper.php:10473
 #, gp-priority: high
 msgid "Question ID %s"
 msgstr ""
+
+#. Shown to survey participants
+#: application/helpers/expressions/em_manager_helper.php:10504
+#, gp-priority: high
+msgid "%d question contains warnings that need to be verified."
+msgid_plural "%d questions contain warnings that need to be verified."
+msgstr[0] ""
+msgstr[1] ""
+
+#. Shown to survey participants
+#: application/helpers/expressions/em_manager_helper.php:10512
+#, gp-priority: high
+msgid "%d question contains errors that need to be corrected."
+msgid_plural "%d questions contain errors that need to be corrected."
+msgstr[0] ""
+msgstr[1] ""
 
 #. Shown to survey participants
 #: application/helpers/expressions/em_manager_helper.php:10518
@@ -14359,6 +14484,12 @@ msgstr ""
 #: application/helpers/expressions/warnings/EMWarningAssignment.php:23
 msgid "Assigning a new value to a variable."
 msgstr ""
+
+#: application/helpers/expressions/warnings/EMWarningHTMLBaker.php:30
+msgid "This question has at least %d warning."
+msgid_plural "This question has at least %d warnings."
+msgstr[0] ""
+msgstr[1] ""
 
 #: application/helpers/expressions/warnings/EMWarningInvalidComparison.php:23
 msgid "This expression uses a possibly invalid comparison. Are you sure you didn't mean to do a numerical comparison? See manual for more information."
@@ -17279,30 +17410,30 @@ msgstr ""
 msgid "Display this box to:"
 msgstr ""
 
-#: application/models/Box.php:147
+#: application/models/Box.php:177
 msgid "Superadmin only"
 msgstr ""
 
-#: application/models/Box.php:149 application/models/ParticipantShare.php:110
+#: application/models/Box.php:179 application/models/ParticipantShare.php:110
 #: application/models/ParticipantShare.php:125
-#: application/views/homepageSettings/_form.php:118
+#: application/views/homepageSettings/_form.php:128
 msgid "Everybody"
 msgstr ""
 
-#: application/models/Box.php:151
-#: application/views/homepageSettings/_form.php:120
+#: application/models/Box.php:181
+#: application/views/homepageSettings/_form.php:130
 msgid "Nobody"
 msgstr ""
 
-#: application/models/Box.php:157
+#: application/models/Box.php:187
 msgid "Can't find user group!"
 msgstr ""
 
-#: application/models/Box.php:181
+#: application/models/Box.php:211
 msgid "Delete box"
 msgstr ""
 
-#: application/models/Box.php:193
+#: application/models/Box.php:223
 msgid "Are you sure you want to delete this box?"
 msgstr ""
 
@@ -17804,8 +17935,11 @@ msgid "Edit this participant"
 msgstr ""
 
 #: application/models/Participant.php:141
+#: application/views/admin/participants/modal_subviews/_addToSurvey.php:5
 msgid "Add participant to survey"
-msgstr ""
+msgid_plural "Add participants to survey"
+msgstr[0] ""
+msgstr[1] ""
 
 #: application/models/Participant.php:150
 #: application/views/admin/participants/modal_subviews/_showParticipantSurveys.php:2
@@ -19578,6 +19712,12 @@ msgstr ""
 #: application/models/User.php:433 application/models/User.php:484
 msgid "The new password can not be empty."
 msgstr ""
+
+#: application/models/User.php:438
+msgid "Password must be at least %d character long"
+msgid_plural "Password must be at least %d characters long"
+msgstr[0] ""
+msgstr[1] ""
 
 #: application/models/User.php:475
 msgid "Your new password was not saved because the old password was wrong."
@@ -22641,6 +22781,12 @@ msgstr ""
 msgid "No attributes found."
 msgstr ""
 
+#: application/views/admin/participants/attributeMapCSV_view.php:2
+msgid "Select which fields to import as attributes with your %d participant."
+msgid_plural "Select which fields to import as attributes with your %d participants."
+msgstr[0] ""
+msgstr[1] ""
+
 #: application/views/admin/participants/attributeMapCSV_view.php:9
 msgid "CSV field names "
 msgstr ""
@@ -22972,6 +23118,12 @@ msgstr ""
 #: application/views/admin/participants/massive_actions/_update_results.php:30
 msgid "%s participants could not be updated"
 msgstr ""
+
+#: application/views/admin/participants/modal_subviews/_addToSurvey.php:15
+msgid "Add the selected participant to survey."
+msgid_plural "Add the %d selected participants to survey."
+msgstr[0] ""
+msgstr[1] ""
 
 #: application/views/admin/participants/modal_subviews/_addToSurvey.php:39
 msgid "Display survey participant list after addition?"
@@ -25723,6 +25875,12 @@ msgstr ""
 msgid "Sending reminders..."
 msgstr ""
 
+#: application/views/admin/token/emailwarning.php:5
+msgid "There are more emails pending than can be sent in one batch. Continue sending emails by clicking below, or wait %s%d%s second."
+msgid_plural "There are more emails pending than can be sent in one batch. Continue sending emails by clicking below, or wait %s%d%s seconds."
+msgstr[0] ""
+msgstr[1] ""
+
 #: application/views/admin/token/emailwarning.php:8
 msgid "There are {EMAILCOUNT} emails still to be sent."
 msgstr ""
@@ -25730,6 +25888,12 @@ msgstr ""
 #: application/views/admin/token/emailwarning.php:21
 msgid "Cancel automatic sending"
 msgstr ""
+
+#: application/views/admin/token/emailwarning.php:73
+msgid "%d second to go"
+msgid_plural "%d seconds to go"
+msgstr[0] ""
+msgstr[1] ""
 
 #: application/views/admin/token/emailwarning.php:117
 msgid "There are more emails pending than can be sent in one batch. Continue sending emails by clicking below."
@@ -25909,6 +26073,12 @@ msgstr ""
 #: application/views/admin/token/managetokenattributes.php:224
 msgid "Add/delete survey participant attributes"
 msgstr ""
+
+#: application/views/admin/token/managetokenattributes.php:228
+msgid "There is %d user attribute field in this survey participant list."
+msgid_plural "There are %d user attribute fields in this survey participant list."
+msgstr[0] ""
+msgstr[1] ""
 
 #: application/views/admin/token/managetokenattributes.php:231
 msgid "Number of attribute fields to add:"
@@ -27069,19 +27239,19 @@ msgstr ""
 msgid "Failed emails: %s"
 msgstr ""
 
-#: application/views/homepageSettings/_form.php:68
+#: application/views/homepageSettings/_form.php:72
 msgid "Select icon"
 msgstr ""
 
-#: application/views/homepageSettings/_form.php:81
+#: application/views/homepageSettings/_form.php:87
 msgid "Chosen icon:"
 msgstr ""
 
-#: application/views/homepageSettings/_form.php:119
+#: application/views/homepageSettings/_form.php:129
 msgid "Only admin"
 msgstr ""
 
-#: application/views/homepageSettings/_form.php:142
+#: application/views/homepageSettings/_form.php:152
 msgid "Fields with %s*%s are required."
 msgstr ""
 

@@ -69,7 +69,6 @@ class Update700RebuildTableTest extends TestBaseClass
     private function getTokenCollation(): string
     {
         $method = new \ReflectionMethod(\SurveyActivator::class, 'getCollation');
-        $method->setAccessible(true);
         return $method->invoke(new \SurveyActivator());
     }
 
