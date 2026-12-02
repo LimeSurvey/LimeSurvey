@@ -89,7 +89,7 @@ describe('describeTimeFrame', () => {
   test('shows the bare range, and what it filters on in the tooltip', () => {
     expect(describeTimeFrame(timeFrame)).toEqual({
       label: '10 Apr 2026 – 22 Apr 2026',
-      heading: 'Time frame (Date last action)',
+      heading: 'Date range (Date last action)',
       text: '10 Apr 2026 – 22 Apr 2026',
       lines: [],
     })

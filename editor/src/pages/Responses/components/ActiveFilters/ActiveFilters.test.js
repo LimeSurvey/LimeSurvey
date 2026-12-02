@@ -145,7 +145,7 @@ describe('ActiveFilters', () => {
       )
 
       expect(await screen.findByRole('tooltip')).toHaveTextContent(
-        'Time frame (Date last action)'
+        'Date range (Date last action)'
       )
     })
 

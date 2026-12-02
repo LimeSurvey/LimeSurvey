@@ -61,7 +61,7 @@ export const describeTimeFrame = (timeFrame, locale) => {
   const range = formatTimeFrame(timeFrame, locale)
   return {
     label: range,
-    heading: t('Time frame (Date last action)'),
+    heading: t('Date range (Date last action)'),
     text: range,
     lines: [],
   }

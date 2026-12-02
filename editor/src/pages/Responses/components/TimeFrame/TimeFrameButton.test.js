@@ -59,7 +59,8 @@ describe('TimeFrameButton', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
-  test('keeps its label and shows the range on hover once set', async () => {
+  // The range shows on its chip, not on the button.
+  test('keeps its label and shows no tooltip once a range is set', async () => {
     const user = userEvent.setup()
     render(
       <TimeFrameButton
@@ -67,17 +68,6 @@ describe('TimeFrameButton', () => {
         onChange={jest.fn()}
       />
     )
-
-    await user.hover(screen.getByRole('button', { name: 'All time' }))
-
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      '10 Apr 2026 – 22 Apr 2026'
-    )
-  })
-
-  test('shows no tooltip while no range is set', async () => {
-    const user = userEvent.setup()
-    render(<TimeFrameButton timeFrame={null} onChange={jest.fn()} />)
 
     await user.hover(screen.getByRole('button', { name: 'All time' }))
 
