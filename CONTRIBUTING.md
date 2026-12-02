@@ -7,10 +7,12 @@ get things working in your environment. There are a few guidelines that we
 need contributors to follow so that we can have a chance of keeping on
 top of things.
 
-## Contribut to this unoffical fork
+## Contribute to this unofficial fork
 
-- For security issue : see SECURITY.md. Please report (suspected) security vulnerabilities on [Sondages Pro support](https://support.sondages.pro/open.php?topicId=10) and wait for an answer to create a Pull request.
-- For bug fixing: create a Pull Request.
+Pull requests are accepted only for security issues and blocking bugs. Improvements and new features are not accepted.
+
+- Security issue: do not open a public issue or pull request first. Open a ticket on [Sondages Pro support](https://support.sondages.pro/open.php?topicId=10) (see [SECURITY.md](SECURITY.md)) and wait for an answer before creating a pull request.
+- Blocking bug: create a pull request.
 
 ## Contribute to official version
 
