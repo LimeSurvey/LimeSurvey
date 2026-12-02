@@ -580,8 +580,10 @@ class SurveyIndex extends CAction
         //  - the survey is setup to allow token-response-persistence, or a plugin listens to beforeLoadResponse
         //    (otherwise nobody uses the loaded rows, and a token with many responses would load them all into memory)
 
-        if (!isset($_SESSION['survey_' . $surveyid]['srid']) && $thissurvey['anonymized'] == "N" && $thissurvey['active'] == "Y" && isset($token) && $token != ''
-            && ($thissurvey['tokenanswerspersistence'] == 'Y' || App()->getPluginManager()->hasSubscribers('beforeLoadResponse'))) {
+        if (
+            !isset($_SESSION['survey_' . $surveyid]['srid']) && $thissurvey['anonymized'] == "N" && $thissurvey['active'] == "Y" && isset($token) && $token != ''
+            && ($thissurvey['tokenanswerspersistence'] == 'Y' || App()->getPluginManager()->hasSubscribers('beforeLoadResponse'))
+        ) {
             // load previous answers if any (dataentry with nosubmit)
                 $oResponses = Response::model($surveyid)->findAllByAttributes(array(
                 'token' => $token
