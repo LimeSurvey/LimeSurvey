@@ -112,6 +112,8 @@ class TemplateManifestNestedThemeTest extends TestBaseClass
             $this->assertFalse(\SurveyThemeHelper::isUserThemeSubfolder($name), "Accepted '$name'");
         }
 
+        // The theme folder lists are cached for the whole request, so they must not be built from the temporary root
+        \Yii::app()->setConfig('userthemerootdir', $this->originalThemeRootDir);
         $this->assertTrue(\SurveyThemeHelper::isExistingThemeFolder('vanilla'));
         foreach (['', '.', '..', '../victim', 'vanilla/..', 'generalfiles', null, ['vanilla']] as $name) {
             $this->assertFalse(\SurveyThemeHelper::isExistingThemeFolder($name), 'Accepted ' . json_encode($name));
