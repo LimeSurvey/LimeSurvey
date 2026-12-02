@@ -119,3 +119,37 @@ textarea.form-control {
 .ui-label {
   @include label-s-sidebar;
 }
+
+.setting-label {
+  display: flex;
+  // Not centred: the label keeps its bottom margin, which would push the icon down
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.setting-label-help-toggle {
+  display: inline-flex;
+  align-items: center;
+  height: $line-height-16;
+  border: 0;
+  padding: 0;
+  color: $g-750;
+  background-color: transparent;
+
+  i {
+    font-size: $font-size-base;
+    line-height: 1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $grape;
+    outline-offset: 2px;
+  }
+}
+
+.setting-label-help {
+  margin: 4px 0 6px;
+  color: $g-750;
+  font-size: $font-size-xs;
+  line-height: 16px;
+}
