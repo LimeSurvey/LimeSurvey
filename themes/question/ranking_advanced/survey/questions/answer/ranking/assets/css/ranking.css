@@ -64,11 +64,18 @@
 .ranking-advanced-style .display_block_group .sortable-block.ls-rank-item {
     padding-bottom: calc(max(1.5rem, 24px) + 0.5rem);
 }
-/* Narrow lists (small phones): the three buttons of a ranked block don't fit in one row, the block gets room for two */
+/* Narrow lists (small phones): the three buttons of a ranked block don't fit in one row, the block gets room for two
+   Two limits, the wider one counts: in px for the minimum size of the buttons (24px),
+   in rem for the buttons that grow with a font size above 16px */
 .ranking-advanced-style .display_block_group {
     container-type: inline-size;
 }
 @container (max-width: 332px) {
+    .ranking-advanced-style .sortable-rank .sortable-block.ls-rank-item {
+        padding-bottom: calc(2 * max(1.5rem, 24px) + 0.625rem);
+    }
+}
+@container (max-width: 20.75rem) {
     .ranking-advanced-style .sortable-rank .sortable-block.ls-rank-item {
         padding-bottom: calc(2 * max(1.5rem, 24px) + 0.625rem);
     }
