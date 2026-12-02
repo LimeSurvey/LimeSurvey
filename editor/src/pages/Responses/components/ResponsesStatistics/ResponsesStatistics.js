@@ -25,6 +25,9 @@ export const ResponsesStatistics = ({
   filtersExpanded,
   setFiltersExpanded,
   onRemoveFilter,
+  timeFrame,
+  setTimeFrame,
+  onClearTimeFrame,
   filterSet = [],
   onFilterError,
 }) => {
@@ -90,6 +93,8 @@ export const ResponsesStatistics = ({
           questionOptions={questionOptions}
           appliedFilters={appliedFilters}
           setAppliedFilters={setAppliedFilters}
+          timeFrame={timeFrame}
+          setTimeFrame={setTimeFrame}
         />
         <ToggleButtons
           id="statistics-value-type"
@@ -106,6 +111,8 @@ export const ResponsesStatistics = ({
         expanded={filtersExpanded}
         setExpanded={setFiltersExpanded}
         onRemove={onRemoveFilter}
+        timeFrame={timeFrame}
+        onClearTimeFrame={onClearTimeFrame}
       />
       {renderContent()}
       <div ref={loadMoreRef} className="responses-statistics-load-more">

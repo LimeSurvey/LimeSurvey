@@ -11,6 +11,8 @@ import classNames from 'classnames'
 import { TooltipContainer } from 'components'
 
 import { isFilterComplete } from '../ResponsesStatistics/StatisticsFiltersModal/utils'
+import { TIME_FRAME_ID, describeTimeFrame } from '../TimeFrame/timeFrame'
+import { useDateLocale } from '../../utils/useDateLocale'
 import { countChipsOnOneLine } from './countChipsOnOneLine'
 import { describeFilter } from './describeFilter'
 
@@ -37,29 +39,36 @@ export const ActiveFilters = ({
   expanded = false,
   setExpanded = () => {},
   onRemove,
+  timeFrame = null,
+  onClearTimeFrame = () => {},
   className,
 }) => {
+  const locale = useDateLocale()
   const chips = useMemo(
-    () =>
-      appliedFilters.filter(isFilterComplete).map((filter) => ({
+    () => [
+      ...(timeFrame
+        ? [{ id: TIME_FRAME_ID, ...describeTimeFrame(timeFrame, locale) }]
+        : []),
+      ...appliedFilters.filter(isFilterComplete).map((filter) => ({
         id: filter.id,
-        ...describeFilter(filter, { questionOptions, survey }),
+        ...describeFilter(filter, { questionOptions, survey, locale }),
       })),
-    [appliedFilters, questionOptions, survey]
+    ],
+    [appliedFilters, questionOptions, survey, timeFrame, locale]
   )
   const [visibleCount, setVisibleCount] = useState(chips.length)
   const measureRef = useRef(null)
   const removeButtonsRef = useRef(new Map())
-  const pendingFocusRef = useRef(undefined)
+  const pendingFocusRef = useRef(null)
 
   useEffect(() => {
-    const focusId = pendingFocusRef.current
-    if (focusId === undefined) return
-    pendingFocusRef.current = undefined
+    const pending = pendingFocusRef.current
+    if (!pending) return
+    pendingFocusRef.current = null
 
     const target =
-      (focusId !== null && removeButtonsRef.current.get(focusId)) ||
-      document.querySelector('.filter-button')
+      (pending.chipId && removeButtonsRef.current.get(pending.chipId)) ||
+      document.querySelector(pending.fallback)
     target?.focus()
   }, [chips])
 
@@ -112,8 +121,16 @@ export const ActiveFilters = ({
     const index = shownChips.findIndex((chip) => chip.id === id)
     const neighbour =
       shownChips[index + 1] ?? shownChips[index - 1] ?? chips[index + 1]
-    pendingFocusRef.current = neighbour ? neighbour.id : null
-    onRemove(id)
+    const isTimeFrame = id === TIME_FRAME_ID
+    pendingFocusRef.current = {
+      chipId: neighbour?.id,
+      fallback: isTimeFrame ? '.time-frame-button' : '.filter-button',
+    }
+    if (isTimeFrame) {
+      onClearTimeFrame()
+    } else {
+      onRemove(id)
+    }
   }
 
   return (

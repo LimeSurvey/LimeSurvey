@@ -48,14 +48,22 @@ const responseIdFilter = () => ({
 // Stands in for the Responses page, which owns the filters, the expanded state
 // and the Filter button. Changing `tab` remounts the chips, as switching
 // between the tabs does.
-const Page = ({ appliedFilters, tab = 'statistics' }) => {
+const Page = ({
+  appliedFilters,
+  initialTimeFrame = null,
+  tab = 'statistics',
+}) => {
   const [filters, setFilters] = useState(appliedFilters)
   const [expanded, setExpanded] = useState(false)
+  const [timeFrame, setTimeFrame] = useState(initialTimeFrame)
 
   useEffect(() => setFilters(appliedFilters), [appliedFilters])
 
   return (
     <>
+      <button type="button" className="time-frame-button">
+        All time
+      </button>
       <button type="button" className="filter-button">
         Filter
       </button>
@@ -69,6 +77,8 @@ const Page = ({ appliedFilters, tab = 'statistics' }) => {
         onRemove={(id) =>
           setFilters((current) => current.filter((filter) => filter.id !== id))
         }
+        timeFrame={timeFrame}
+        onClearTimeFrame={() => setTimeFrame(null)}
       />
     </>
   )
@@ -112,6 +122,58 @@ describe('ActiveFilters', () => {
     expect(chipLabels()).toEqual(['Q001 (2)', 'Included responses: Complete'])
   })
 
+  describe('with a time frame', () => {
+    const timeFrame = { from: '2026-04-10', to: '2026-04-22' }
+
+    test('shows it first, as the bare range', () => {
+      render(
+        <Page
+          appliedFilters={[questionFilter()]}
+          initialTimeFrame={timeFrame}
+        />
+      )
+
+      expect(chipLabels()).toEqual(['10 Apr 2026 – 22 Apr 2026', 'Q001 (2)'])
+    })
+
+    test('names what it filters on in the tooltip', async () => {
+      const user = userEvent.setup()
+      render(<Page appliedFilters={[]} initialTimeFrame={timeFrame} />)
+
+      await user.hover(
+        within(chipList()).getByText('10 Apr 2026 – 22 Apr 2026')
+      )
+
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Time frame (Date last action)'
+      )
+    })
+
+    test('its ✕ clears the time frame and keeps the filters', async () => {
+      const user = userEvent.setup()
+      render(
+        <Page
+          appliedFilters={[questionFilter()]}
+          initialTimeFrame={timeFrame}
+        />
+      )
+
+      await user.click(removeButton('10 Apr 2026 – 22 Apr 2026'))
+
+      expect(chipLabels()).toEqual(['Q001 (2)'])
+      expect(removeButton('Q001 (2)')).toHaveFocus()
+    })
+
+    test('hands the focus back to "All time" once no chip is left', async () => {
+      const user = userEvent.setup()
+      render(<Page appliedFilters={[]} initialTimeFrame={timeFrame} />)
+
+      await user.click(removeButton('10 Apr 2026 – 22 Apr 2026'))
+
+      expect(screen.getByRole('button', { name: 'All time' })).toHaveFocus()
+    })
+  })
+
   describe('removing a filter', () => {
     const threeFilters = () => [
       questionFilter(),
@@ -132,6 +194,7 @@ describe('ActiveFilters', () => {
       const user = userEvent.setup()
       renderChips([questionFilter()])
 
+      await user.tab() // All time button
       await user.tab() // Filter button
       await user.tab() // chip label, for its tooltip
       await user.tab()

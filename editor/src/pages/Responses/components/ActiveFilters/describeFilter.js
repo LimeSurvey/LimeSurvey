@@ -1,5 +1,5 @@
 import { format } from 'util'
-import { dayJsHelper, getSurveyParticipantAttributes } from 'helpers'
+import { getSurveyParticipantAttributes } from 'helpers'
 
 import {
   FIELD_KIND,
@@ -9,19 +9,11 @@ import {
   getSurveyDataFieldOptions,
   getSurveyFieldKind,
 } from '../ResponsesStatistics/StatisticsFiltersModal/utils'
-
-const formatDate = (date) => dayJsHelper(date).format('D MMM YYYY')
-
-const isSet = (value) => value !== '' && value !== null && value !== undefined
-
-const formatRange = (min, max, formatValue = String) => {
-  if (isSet(min) && isSet(max)) {
-    return `${formatValue(min)} – ${formatValue(max)}`
-  }
-  if (isSet(min)) return `≥ ${formatValue(min)}`
-  if (isSet(max)) return `≤ ${formatValue(max)}`
-  return ''
-}
+import {
+  formatChipDate,
+  formatRange,
+  isSet,
+} from '../../utils/formatFilterValues'
 
 const quote = (text) => `"${text}"`
 
@@ -35,7 +27,7 @@ const includedLabels = () => ({
   [INCLUDED.INCOMPLETE]: t('Incomplete'),
 })
 
-const questionValues = (filter, question) => {
+const questionValues = (filter, question, formatDate) => {
   const { array = {}, ranking = {} } = question
 
   switch (filter.questionKind ?? question.kind) {
@@ -100,7 +92,7 @@ const questionValues = (filter, question) => {
   }
 }
 
-const describeQuestion = (filter, questionOptions) => {
+const describeQuestion = (filter, questionOptions, formatDate) => {
   const question = questionOptions.find(
     (option) => option.value === filter.questionQid
   )
@@ -108,7 +100,7 @@ const describeQuestion = (filter, questionOptions) => {
     return { label: t('Question'), heading: t('Question'), lines: [] }
   }
 
-  const lines = questionValues(filter, question)
+  const lines = questionValues(filter, question, formatDate)
   return {
     label: `${question.code} (${lines.length})`,
     heading: question.code,
@@ -122,7 +114,7 @@ const describeFieldRange = (field, range) => {
   return { label, heading: label, lines: [] }
 }
 
-const describeSurveyData = (filter) => {
+const describeSurveyData = (filter, formatDate) => {
   const field = labelOf(getSurveyDataFieldOptions(), filter.surveyField)
 
   switch (getSurveyFieldKind(filter.surveyField)) {
@@ -169,16 +161,22 @@ const describeParticipant = (filter, survey) => {
 
 /**
  * @param {Object} filter An applied, complete filter row.
- * @param {Object} context `questionOptions` from buildQuestionOptions and the
- *     `survey` (for the participant attribute names).
+ * @param {Object} context `questionOptions` from buildQuestionOptions, the
+ *     `survey` (for the participant attribute names) and the date-fns
+ *     `locale` the dates are written in, as in the date range picker.
  * @returns {{label: string, heading: string, text?: string, lines: string[]}}
  */
-export const describeFilter = (filter, { questionOptions = [], survey }) => {
+export const describeFilter = (
+  filter,
+  { questionOptions = [], survey, locale }
+) => {
+  const formatDate = (day) => formatChipDate(day, locale)
+
   switch (filter.source) {
     case SOURCE.QUESTION:
-      return describeQuestion(filter, questionOptions)
+      return describeQuestion(filter, questionOptions, formatDate)
     case SOURCE.SURVEY_DATA:
-      return describeSurveyData(filter)
+      return describeSurveyData(filter, formatDate)
     case SOURCE.PARTICIPANT:
       return describeParticipant(filter, survey)
     default:

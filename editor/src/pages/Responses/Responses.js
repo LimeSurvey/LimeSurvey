@@ -24,6 +24,7 @@ import {
 } from './components'
 import { ResponsesHeader } from './ResponsesHeader'
 import { ActiveFilters } from './components/ActiveFilters'
+import { withTimeFrame } from './components/TimeFrame'
 import { TAB_KEYS } from './utils'
 import { ResponsesOverview } from './components/Overview/ResponsesOverview'
 import { panelItemsKeys } from './Sidebars'
@@ -52,6 +53,8 @@ export const Responses = () => {
 
   const [appliedFilters, setAppliedFilters] = useState([])
   const [filtersExpanded, setFiltersExpanded] = useState(false)
+  const [timeFrame, setTimeFrame] = useState(null)
+  const clearTimeFrame = useCallback(() => setTimeFrame(null), [])
 
   const removeAppliedFilter = useCallback((id) => {
     setAppliedFilters((filters) => filters.filter((filter) => filter.id !== id))
@@ -70,7 +73,10 @@ export const Responses = () => {
 
   // The applied filter in the shape the backend accepts. Memoised so the
   // query key only changes when the filter itself does.
-  const filterSet = useMemo(() => toFilterSet(appliedFilters), [appliedFilters])
+  const filterSet = useMemo(
+    () => toFilterSet(withTimeFrame(appliedFilters, timeFrame)),
+    [appliedFilters, timeFrame]
+  )
 
   const {
     responses,
@@ -343,6 +349,9 @@ export const Responses = () => {
             filtersExpanded={filtersExpanded}
             setFiltersExpanded={setFiltersExpanded}
             onRemoveFilter={removeAppliedFilter}
+            timeFrame={timeFrame}
+            setTimeFrame={setTimeFrame}
+            onClearTimeFrame={clearTimeFrame}
             filterSet={filterSet}
             onFilterError={showFilterError}
           />
@@ -460,6 +469,8 @@ export const Responses = () => {
                 questionOptions={questionOptions}
                 appliedFilters={appliedFilters}
                 setAppliedFilters={setAppliedFilters}
+                timeFrame={timeFrame}
+                setTimeFrame={setTimeFrame}
               />
             </div>
           )}
@@ -472,6 +483,8 @@ export const Responses = () => {
               expanded={filtersExpanded}
               setExpanded={setFiltersExpanded}
               onRemove={removeAppliedFilter}
+              timeFrame={timeFrame}
+              onClearTimeFrame={clearTimeFrame}
             />
           )}
           {renderCurrentMenu()}
