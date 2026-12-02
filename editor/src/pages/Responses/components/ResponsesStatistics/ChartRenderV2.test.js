@@ -342,6 +342,26 @@ describe('ChartRendererV2 "other" answers', () => {
 
     expect(screen.queryByTestId('bar-chart-other')).not.toBeInTheDocument()
   })
+
+  test('an "Other" nobody chose opens no list, and is plain text in the table', async () => {
+    await renderCard({
+      data: [
+        ...data,
+        { key: 'other', title: 'Other', value: 0, otherAnswers: [] },
+      ],
+    })
+
+    await userEvent.click(screen.getByTestId('bar-chart-other'))
+    expect(getOtherAnswers()).not.toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByTestId('toggleButton-chart-view-0-option-2')
+    )
+    expect(
+      document.querySelector('.responses-statistics-table-other')
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Other')).toBeInTheDocument()
+  })
 })
 
 describe('ChartRendererV2 date/time question', () => {

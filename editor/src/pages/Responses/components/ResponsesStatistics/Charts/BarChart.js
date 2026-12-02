@@ -10,6 +10,7 @@ import {
   Cell,
   LabelList,
   ReferenceLine,
+  Rectangle,
   ResponsiveContainer,
 } from 'recharts'
 
@@ -17,8 +18,10 @@ import {
   BAR_MAX_SIZE,
   COLORS,
   CustomTooltip,
+  FocusableChartItem,
   TruncatedTick,
   hasOtherAnswers,
+  isOtherItem,
   formatMetricValue,
   getBarChartMinWidth,
   getLabelInterval,
@@ -69,6 +72,8 @@ export const BarChart = ({
   hasComments = false,
   onViewComments,
   onViewOther,
+  isOtherOpen = false,
+  otherListId,
   scrollable = true,
   orientation = ORIENTATION.VERTICAL,
 }) => {
@@ -114,6 +119,16 @@ export const BarChart = ({
     imageItemsByTitle?.get(props.payload?.value) ?? null
 
   const metricUnit = isPercentage ? '%' : undefined
+
+  const openItem = (item) => {
+    if (onViewOther && isOtherItem(item)) {
+      if (hasOtherAnswers(item)) {
+        onViewOther()
+      }
+    } else if (hasComments) {
+      onViewComments?.(item?.key)
+    }
+  }
 
   return (
     <div
@@ -214,13 +229,23 @@ export const BarChart = ({
               dataKey={dataKey}
               nameKey="title"
               data={data}
-              onClick={(entry) => {
-                if (onViewOther && hasOtherAnswers(entry)) {
-                  onViewOther()
-                } else if (hasComments) {
-                  onViewComments?.(entry?.key)
-                }
-              }}
+              onClick={openItem}
+              // eslint-disable-next-line no-unused-vars
+              shape={({ key, ...props }) => (
+                <FocusableChartItem
+                  item={props.payload}
+                  onViewOther={onViewOther}
+                  isOtherOpen={isOtherOpen}
+                  otherListId={otherListId}
+                  onActivate={
+                    hasComments
+                      ? () => onViewComments?.(props.payload?.key)
+                      : undefined
+                  }
+                >
+                  <Rectangle {...props} />
+                </FocusableChartItem>
+              )}
             >
               {data.map((item, index) => {
                 return (

@@ -4,12 +4,14 @@ import {
   PieChart as RechartsPieChart,
   Pie,
   ResponsiveContainer,
+  Sector,
   Tooltip,
 } from 'recharts'
 
 import {
   COLORS,
   CustomTooltip,
+  FocusableChartItem,
   hasOtherAnswers,
   VALUE_TYPE,
   getDisplayMetric,
@@ -262,6 +264,8 @@ export const PieChart = ({
   valueType = VALUE_TYPE.PERCENTAGE,
   isImage = false,
   onViewOther,
+  isOtherOpen = false,
+  otherListId,
 }) => {
   const scrollRef = useRef(null)
 
@@ -334,6 +338,18 @@ export const PieChart = ({
               animationBegin={0}
               animationDuration={600}
               fill="#8884d8"
+              activeIndex={data.map((_, index) => index)}
+              // eslint-disable-next-line no-unused-vars
+              activeShape={({ key, ...props }) => (
+                <FocusableChartItem
+                  item={props.payload}
+                  onViewOther={onViewOther}
+                  isOtherOpen={isOtherOpen}
+                  otherListId={otherListId}
+                >
+                  <Sector {...props} />
+                </FocusableChartItem>
+              )}
               onClick={(entry) => {
                 if (onViewOther && hasOtherAnswers(entry?.payload ?? entry)) {
                   onViewOther()

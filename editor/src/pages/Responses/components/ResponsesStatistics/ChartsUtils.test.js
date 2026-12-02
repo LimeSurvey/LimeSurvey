@@ -1,12 +1,15 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import {
   BAR_MIN_CATEGORY_WIDTH,
   CustomTooltip,
+  FocusableChartItem,
   BAR_SCROLL_THRESHOLD,
   getBarChartMinWidth,
   getCategoryAxisWidth,
   getStatisticsGraphsForType,
   hasOtherAnswers,
+  isOtherItem,
   LABEL_CHAR_WIDTH,
   rankLabel,
   statisticsGraphs,
@@ -100,11 +103,25 @@ describe('getCategoryAxisWidth', () => {
   )
 })
 
-describe('hasOtherAnswers', () => {
+describe('isOtherItem', () => {
   it('is true only for the "other" item that carries its answers', () => {
-    expect(hasOtherAnswers({ key: 'other', otherAnswers: [] })).toBe(true)
-    expect(hasOtherAnswers({ key: 'other' })).toBe(false)
-    expect(hasOtherAnswers({ key: 'A1', otherAnswers: [] })).toBe(false)
+    expect(isOtherItem({ key: 'other', value: 0, otherAnswers: [] })).toBe(true)
+    expect(isOtherItem({ key: 'other' })).toBe(false)
+    expect(isOtherItem({ key: 'A1', otherAnswers: [] })).toBe(false)
+  })
+})
+
+describe('hasOtherAnswers', () => {
+  it('is true only when somebody chose "other"', () => {
+    expect(hasOtherAnswers({ key: 'other', value: 2, otherAnswers: [] })).toBe(
+      true
+    )
+    expect(hasOtherAnswers({ key: 'other', value: 0, otherAnswers: [] })).toBe(
+      false
+    )
+    expect(hasOtherAnswers({ key: 'A1', value: 2, otherAnswers: [] })).toBe(
+      false
+    )
   })
 })
 
@@ -148,6 +165,115 @@ describe('CustomTooltip', () => {
     )
     expect(screen.getByText(OTHER_HINT)).toBeInTheDocument()
     expect(screen.queryByText('Click to view comments')).not.toBeInTheDocument()
+  })
+
+  it('says there is nothing to display when nobody chose "other"', () => {
+    render(
+      <CustomTooltip
+        active
+        payload={[
+          {
+            payload: {
+              key: 'other',
+              value: 0,
+              percentage: 0,
+              otherAnswers: [],
+            },
+          },
+        ]}
+        showOtherHint
+      />
+    )
+    expect(
+      screen.getByText('No "other" answers to display')
+    ).toBeInTheDocument()
+    expect(screen.queryByText(OTHER_HINT)).not.toBeInTheDocument()
+  })
+})
+
+describe('FocusableChartItem', () => {
+  const renderItem = (props) =>
+    render(
+      <svg>
+        <FocusableChartItem {...props}>
+          <rect />
+        </FocusableChartItem>
+      </svg>
+    )
+
+  const other = {
+    key: 'other',
+    title: 'Other',
+    value: 3,
+    percentage: 30,
+    otherAnswers: [{ text: 'Darts', count: 3 }],
+  }
+
+  test('"Other" is a button that reads like its tooltip and opens the list on Enter', async () => {
+    const onViewOther = jest.fn()
+    renderItem({ item: other, onViewOther, otherListId: 'list' })
+
+    const button = screen.getByRole('button', {
+      name: 'Other, 3 participants selected this option, Percentage: 30%',
+    })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(button).not.toHaveAttribute('aria-controls')
+
+    await userEvent.tab()
+    expect(button).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(onViewOther).toHaveBeenCalledTimes(1)
+  })
+
+  test('an open "Other" points to its list', () => {
+    renderItem({
+      item: other,
+      onViewOther: jest.fn(),
+      isOtherOpen: true,
+      otherListId: 'list',
+    })
+
+    const button = screen.getByRole('button')
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(button).toHaveAttribute('aria-controls', 'list')
+  })
+
+  test('an "Other" nobody chose is labelled, but not a Tab stop and opens nothing', async () => {
+    const onViewOther = jest.fn()
+    renderItem({
+      item: { ...other, value: 0, percentage: 0, otherAnswers: [] },
+      onViewOther,
+    })
+
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    const item = screen.getByRole('img', {
+      name: 'Other, 0 participants selected this option, Percentage: 0%, No "other" answers to display',
+    })
+
+    expect(item).not.toHaveAttribute('tabindex')
+    item.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(onViewOther).not.toHaveBeenCalled()
+  })
+
+  test('a regular bar is a button only when a click does something', async () => {
+    const item = { key: 'A1', title: 'Boxing', value: 1, percentage: 10 }
+    const onActivate = jest.fn()
+    const { unmount } = renderItem({ item, onActivate })
+
+    await userEvent.tab()
+    await userEvent.keyboard(' ')
+    expect(onActivate).toHaveBeenCalledTimes(1)
+    expect(
+      screen.getByRole('button', {
+        name: 'Boxing, 1 participant selected this option, Percentage: 10%',
+      })
+    ).toBeInTheDocument()
+    unmount()
+
+    renderItem({ item })
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByRole('img')).toHaveAttribute('tabindex', '0')
   })
 })
 

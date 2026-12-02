@@ -64,7 +64,9 @@ export const OtherAnswersList = ({ id, item, onViewComments }) => {
             <span className="responses-statistics-other-answers-text">
               {text || <em>{t('No text')}</em>}
             </span>
-            <span>{formatResponses(count)}</span>
+            <span className="responses-statistics-other-answers-count">
+              {formatResponses(count)}
+            </span>
           </li>
         ))}
       </ul>

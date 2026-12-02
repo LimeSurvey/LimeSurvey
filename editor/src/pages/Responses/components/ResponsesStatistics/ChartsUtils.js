@@ -431,26 +431,34 @@ export const TooltipShell = ({ children }) => (
   </div>
 )
 
+const formatParticipants = (count) =>
+  count === 1
+    ? format(t('%s participant selected this option'), count)
+    : format(t('%s participants selected this option'), count)
+
 export const TooltipMetricLines = ({ count, percentage }) => (
   <>
-    <div>
-      {count === 1
-        ? format(t('%s participant selected this option'), count)
-        : format(t('%s participants selected this option'), count)}
-    </div>
+    <div>{formatParticipants(count)}</div>
     <div>
       {t('Percentage')}: {percentage}%
     </div>
   </>
 )
 
-export const hasOtherAnswers = (item) =>
+export const isOtherItem = (item) =>
   item?.key === 'other' && Array.isArray(item?.otherAnswers)
 
+export const hasOtherAnswers = (item) => isOtherItem(item) && item.value > 0
+
 export const OtherAnswersHint = () => (
-  <div style={{ textDecoration: 'underline' }}>
-    {t('Click to view all "other" answers')}
+  <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+    <i className="ri-eye-line" />
+    <span>{t('Click to view all "other" answers')}</span>
   </div>
+)
+
+export const NoOtherAnswersHint = () => (
+  <div style={{ marginTop: 8 }}>{t('No "other" answers to display')}</div>
 )
 
 export const CustomTooltip = ({
@@ -463,11 +471,16 @@ export const CustomTooltip = ({
 
   const count = payload[0].payload.value
   const percentage = payload[0].payload.percentage
-  const isOther = showOtherHint && hasOtherAnswers(payload[0].payload)
+  const isOther = showOtherHint && isOtherItem(payload[0].payload)
   return (
     <TooltipShell>
       <TooltipMetricLines count={count} percentage={percentage} />
-      {isOther && <OtherAnswersHint />}
+      {isOther &&
+        (hasOtherAnswers(payload[0].payload) ? (
+          <OtherAnswersHint />
+        ) : (
+          <NoOtherAnswersHint />
+        ))}
       {showCommentsHint && !isOther && (
         <div
           style={{
@@ -483,6 +496,57 @@ export const CustomTooltip = ({
         </div>
       )}
     </TooltipShell>
+  )
+}
+
+/**
+ * Makes one bar or pie slice reachable with Tab, since Recharts 2.1.9 has no
+ * keyboard support. The label reads like the tooltip; Enter and Space do
+ * what a click does. Wraps the shape Recharts would draw (`children`).
+ *
+ * @param item        The data item of the bar or slice
+ * @param onViewOther Toggles the "other" answers list (only on the "other" item)
+ * @param onActivate  What a click on any other item does, if anything
+ */
+export const FocusableChartItem = ({
+  item,
+  onViewOther,
+  isOtherOpen = false,
+  otherListId,
+  onActivate,
+  children,
+}) => {
+  const isOther = !!onViewOther && isOtherItem(item)
+  const opensList = isOther && hasOtherAnswers(item)
+  const action = isOther ? (opensList ? onViewOther : null) : onActivate
+  const label = [
+    item?.title,
+    formatParticipants(item?.value ?? 0),
+    `${t('Percentage')}: ${item?.percentage ?? 0}%`,
+    isOther && !opensList ? t('No "other" answers to display') : null,
+  ]
+    .filter(Boolean)
+    .join(', ')
+
+  const handleKeyDown = (event) => {
+    if (action && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault()
+      action()
+    }
+  }
+
+  return (
+    <g
+      className="responses-statistics-chart-item"
+      tabIndex={item?.value > 0 ? 0 : undefined}
+      role={action ? 'button' : 'img'}
+      aria-label={label}
+      aria-expanded={opensList ? isOtherOpen : undefined}
+      aria-controls={opensList && isOtherOpen ? otherListId : undefined}
+      onKeyDown={handleKeyDown}
+    >
+      {children}
+    </g>
   )
 }
 

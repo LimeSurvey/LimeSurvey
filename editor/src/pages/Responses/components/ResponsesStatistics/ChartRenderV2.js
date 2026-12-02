@@ -45,6 +45,7 @@ import {
   getSegmentedCategories,
   getStatisticsGraphsForType,
   hasOtherAnswers,
+  isOtherItem,
   statisticsGraphs,
   VALUE_TYPE,
   wrapTerm,
@@ -125,6 +126,8 @@ const VIEWS = [
       hasComments,
       onViewComments,
       onViewOther,
+      isOtherOpen,
+      otherListId,
       orientation,
     }) => {
       if (isRanking) {
@@ -138,6 +141,8 @@ const VIEWS = [
           hasComments={hasComments}
           onViewComments={onViewComments}
           onViewOther={onViewOther}
+          isOtherOpen={isOtherOpen}
+          otherListId={otherListId}
           orientation={orientation}
         />
       )
@@ -185,12 +190,21 @@ const VIEWS = [
     // Comment types keep only Bar/Table/Comments in the quick toggle; pie moves
     // to the meatball menu.
     menuOnly: ({ hasComments }) => hasComments,
-    render: ({ data, valueType, isImage, onViewOther }) => (
+    render: ({
+      data,
+      valueType,
+      isImage,
+      onViewOther,
+      isOtherOpen,
+      otherListId,
+    }) => (
       <PieChart
         data={data}
         valueType={valueType}
         isImage={isImage}
         onViewOther={onViewOther}
+        isOtherOpen={isOtherOpen}
+        otherListId={otherListId}
       />
     ),
   },
@@ -452,7 +466,7 @@ export const ChartRendererV2 = ({
   const [commentsAnswer, setCommentsAnswer] = useState(null)
   const [isOtherAnswersOpen, setIsOtherAnswersOpen] = useState(false)
   const otherListId = useId()
-  const otherItem = (data ?? []).find(hasOtherAnswers)
+  const otherItem = (data ?? []).find(isOtherItem)
   const [calendarState, setCalendarState] = useState({})
   const cardRef = useRef(null)
   const isImage = isImageTheme(question?.themeName)
@@ -639,6 +653,7 @@ export const ChartRendererV2 = ({
             )}
             <div>{activeView?.render(renderContext)}</div>
             {isOtherAnswersOpen &&
+              hasOtherAnswers(otherItem) &&
               OTHER_ANSWERS_VIEWS.includes(activeView?.value) && (
                 <OtherAnswersList
                   id={otherListId}

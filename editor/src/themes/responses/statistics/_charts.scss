@@ -692,9 +692,19 @@
   }
 }
 
+// Bars and pie slices reachable with Tab (FocusableChartItem).
+.responses-statistics-chart-item {
+  outline: none;
+
+  &:focus-visible {
+    outline: 2px solid $grape;
+    outline-offset: 2px;
+  }
+}
+
 .responses-statistics-other-answers {
   margin-top: 24px;
-  padding-top: 24px;
+  padding: 24px 20px 0;
   border-top: 1px solid $g-400;
 
   &-header {
@@ -730,11 +740,20 @@
   }
 
   &-text {
+    font-family: $ibm-font-family;
+    font-weight: $font-weight-500;
+    white-space: pre-wrap;
+    word-break: break-word;
     overflow-wrap: anywhere;
 
     em {
       color: $g-700;
     }
+  }
+
+  &-count {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 }
 
