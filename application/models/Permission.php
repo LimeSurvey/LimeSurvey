@@ -433,10 +433,11 @@ class Permission extends LSActiveRecord
 
     /**
      * Give all permission of a specific user without permission control of current user
-     * Used when create survey
-     * @see mantis #16967: https://bugs.limesurvey.org/view.php?id=16967
+     * @deprecated since 7.0 Not used by core anymore: The survey owner always has all permissions on the survey,
+     *     see mantis #16967: https://bugs.limesurvey.org/view.php?id=16967
      * @param integer $iUserID
      * @param integer $iSurveyID
+     * @return void
      */
     public function giveAllSurveyPermissions($iUserID, $iSurveyID)
     {
@@ -866,7 +867,7 @@ class Permission extends LSActiveRecord
                 'import' => false,
                 'export' => false,
                 'title' => gT("Users"),
-                'description' => gT("Permission to create, view, update and delete users"),
+                'description' => gT("Permission to create users, view all users, and update and delete the users you own"),
                 'img' => ' ri-shield-check-fill',
             ),
             'usergroups' => array(

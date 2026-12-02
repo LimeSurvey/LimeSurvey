@@ -205,7 +205,7 @@ $aOptionAttributes['optionAttributes']['brandlogofile']['dropdownoptions'] = $br
                                     </div>
                                     <?php // An inherited color is shown as an empty field with a placeholder, see themeoptions-core.js ?>
                                     <input id="<?= $attributeKey ?>" type="text" name="<?= $attributeKey ?>" data-inheritvalue="<?= CHtml::encode($sParentOption) ?>" value=""
-                                           <?php if ($bInherit) : ?>placeholder="<?= gT("Inherit") ?> [<?= gT("Inherited value:") ?> <?= CHtml::encode($sParentOption) ?>]"<?php endif; ?>
+                                           <?= $bInherit ? 'placeholder="' . gT("Inherit") . ' [' . gT("Inherited value:") . ' ' . CHtml::encode($sParentOption) . ']"' : '' ?>
                                            class="selector_option_value_field selector__color-picker form-control simple_edit_options_<?= $attributeKey ?>"/>
                                     <?php if ($bInherit && isset($sParentOption)) : ?>
                                         <div class="input-group-text">
@@ -373,13 +373,17 @@ $aOptionAttributes['optionAttributes']['brandlogofile']['dropdownoptions'] = $br
                         <div class="row ls-space margin bottom-15">
                             <div class="col-4">
                                 <label>
-                                    <?php printf(gT("Upload an image (maximum size: %d MB):"), getMaximumFileUploadSize() / 1024 / 1024); ?>
+                                    <?php if (isFileUploadSizeLimited()) {
+                                        printf(gT("Upload an image (maximum size: %d MB):"), getMaximumFileUploadSize() / 1024 / 1024);
+                                    } else {
+                                        eT("Upload an image:");
+                                    } ?>
                                 </label>
                             </div>
                             <div class="col-8">
                                 <span id="fileselector_frontend">
                                     <label class="btn btn-outline-secondary" for="upload_image_frontend" role="button" tabindex="0">
-                                    <input class="d-none" id="upload_image_frontend" name="upload_image_frontend" type="file">
+                                    <input class="d-none" id="upload_image_frontend" name="upload_image_frontend" type="file" accept="<?= CHtml::encode(getFileInputAcceptValue(App()->getConfig('allowedthemeimageformats'))) ?>">
                                         <i class="ri-upload-fill ls-space margin right-10"></i>
                                         <?php eT("Upload"); ?>
                                     </label>

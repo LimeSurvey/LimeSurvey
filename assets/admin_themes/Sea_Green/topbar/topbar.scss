@@ -5,6 +5,14 @@
     background-color : $g-200;
     .ls-topbar-buttons {
         margin-bottom : -4px;
+        // Flex items: screen readers read the buttons one by one instead of as one line of text
+        display     : flex;
+        flex-wrap   : wrap;
+        align-items : flex-start;
+        column-gap  : 4px;
+        &.text-end {
+            justify-content : flex-end;
+        }
     }
     .btn {
         margin-bottom : 4px;
@@ -17,5 +25,14 @@
     }
     .topbar-back-link {
         font-weight : $font-weight-600;
+    }
+}
+
+// On small viewports the wrapped topbar can be taller than the screen: Keep it in the page flow,
+// otherwise it covers the content below (WCAG 1.4.10 Reflow). It only wraps on narrow viewports,
+// so short but wide windows (e.g. desktop with docked devtools) keep the sticky topbar.
+@media (max-width: 575.98px), (max-height: 500px) and (max-width: 991.98px) {
+    .topbar.sticky-top {
+        position : static;
     }
 }
