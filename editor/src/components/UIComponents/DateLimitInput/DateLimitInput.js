@@ -102,16 +102,18 @@ export const DateLimitInput = ({
         style={{ width: 0, height: 0 }}
         onChange={(event) => event.target.value && update(event.target.value)}
       />
-      {diagnostics.map((diagnostic, index) => (
-        <Form.Text
-          key={index}
-          className={`d-block ${
-            diagnostic.severity === 'error' ? 'text-danger' : 'text-warning'
-          }`}
-        >
-          {diagnostic.message}
-        </Form.Text>
-      ))}
+      <div aria-live="polite">
+        {diagnostics.map((diagnostic, index) => (
+          <Form.Text
+            key={index}
+            className={`d-block ${
+              diagnostic.severity === 'error' ? 'text-danger' : 'text-warning'
+            }`}
+          >
+            {diagnostic.message}
+          </Form.Text>
+        ))}
+      </div>
       {helpText && (
         <Form.Text className="d-block text-muted">{helpText}</Form.Text>
       )}
