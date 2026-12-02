@@ -321,7 +321,7 @@ $internalConfig = array(
             ),
 
             'sandboxConfig' => array(
-                'tags' => array('if', 'for', 'set', 'autoescape', 'block', 'embed', 'use', 'include', 'macro', 'import'),
+                'tags' => array('if', 'for', 'set', 'autoescape', 'block', 'use', 'include', 'macro', 'import'),
                 'filters' => array(
                     'default',
                     'escape',
