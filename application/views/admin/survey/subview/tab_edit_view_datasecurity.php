@@ -16,7 +16,7 @@ if (isset($scripts)) {
 }
 
 
-$iSurveyID = Yii::app()->request->getParam('surveyid');
+$iSurveyID = (int) Yii::app()->request->getParam('surveyid');
 Yii::app()->session['FileManagerContext'] = "edit:survey:{$iSurveyID}";
 initKcfinder();
 
