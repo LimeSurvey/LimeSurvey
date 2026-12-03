@@ -44,6 +44,9 @@ class RenderMultipleChoice extends QuestionBaseRenderer
     /** @var bool|null whether Other is ticked without text after a blocked submit, computed once per render */
     private $otherInvalid;
 
+    /** @var int|null maximum number of answers (max_answers), null when unlimited */
+    private $maxAnswers;
+
     public const OTHER_POS_END = 'end';
     public const OTHER_POS_START = 'beginning';
     public const OTHER_POS_AFTER_SUBQUESTION = 'specific';
@@ -66,6 +69,8 @@ class RenderMultipleChoice extends QuestionBaseRenderer
             $this->subquestionBeforeOther = $this->getQuestionAttribute('other_position_code');
         }
         $this->otherText = $this->setDefaultIfEmpty($this->getQuestionAttribute('other_replace_text', $this->sLanguage), gT('Other:'));
+
+        $this->maxAnswers = $this->parseAnswerLimit($this->getQuestionAttribute('max_answers'));
     }
 
     public function getMainView()
@@ -275,6 +280,8 @@ class RenderMultipleChoice extends QuestionBaseRenderer
             'basename'         => $this->sSGQA,
             'anscount'         => $this->getQuestionCount(),
             'iNbCols'          => $this->iNbCols,
+            'maxAnswers'       => $this->maxAnswers,
+            'questionId'       => $this->oQuestion->qid,
             /* @deprecated since 6.3.3 : Leave it for old question theme compatibility, be sure to don't add columns */
             'iMaxRowsByColumn' => $this->getQuestionCount() + 3,
             'coreClass'        => $this->sCoreClasses,
@@ -285,6 +292,10 @@ class RenderMultipleChoice extends QuestionBaseRenderer
             'otherMandatoryTipId' => $this->getOtherMandatoryTipId(),
             'otherInvalid'     => $this->isOtherInvalid(),
         ), true);
+
+        if ($this->maxAnswers !== null) {
+            $this->registerAnswerLimitScript($this->maxAnswers);
+        }
 
         $this->registerAssets();
         $this->inputnames[] = $this->sSGQA;
