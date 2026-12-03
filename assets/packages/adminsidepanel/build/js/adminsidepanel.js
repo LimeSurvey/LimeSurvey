@@ -880,7 +880,15 @@ class QuestionExplorer {
     html += '</ul>';
     html += '</div>';
     html += '</div>';
+    var keptFocusSelector = this.focusedControlSelector();
     this.container.innerHTML = html;
+    if (keptFocusSelector && !this.pendingFocusSelector) {
+      // Re-rendering replaced the focused control (e.g. "Expand group"): keep the keyboard focus on it
+      var keptFocusTarget = this.container.querySelector(keptFocusSelector);
+      if (keptFocusTarget) {
+        keptFocusTarget.focus();
+      }
+    }
     this.bindEvents();
     _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].redoTooltips();
     this.initQuestionTooltips();
@@ -1232,6 +1240,29 @@ class QuestionExplorer {
       var value = values[position - 1];
       return value === undefined ? match : String(value);
     });
+  }
+
+  /**
+   * Selector of the explorer control that has the keyboard focus, to find
+   * the same control again after a re-render replaced all elements
+   *
+   * @returns {string|null} the selector, null if the focus is not on such a control
+   */
+  focusedControlSelector() {
+    var focused = document.activeElement;
+    if (!this.container || !focused || !this.container.contains(focused)) {
+      return null;
+    }
+    var toolbarButtons = ['toggle-organizer-btn', 'expand-all-btn', 'collapse-all-btn'];
+    for (var i = 0; i < toolbarButtons.length; i++) {
+      if (focused.classList.contains(toolbarButtons[i])) {
+        return '.' + toolbarButtons[i];
+      }
+    }
+    if (focused.tagName === 'BUTTON' && focused.classList.contains('toggle-questiongroup')) {
+      return 'button.toggle-questiongroup[data-gid="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].parseIntOr(focused.getAttribute('data-gid'), 0) + '"]';
+    }
+    return null;
   }
 
   /**

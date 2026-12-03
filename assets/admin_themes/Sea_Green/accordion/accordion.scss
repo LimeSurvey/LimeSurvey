@@ -21,6 +21,10 @@
         box-shadow: none;
         //box-shadow: $btn-hover-boxshadow;
     }
+    // Keyboard focus indicator
+    &:focus-visible {
+        @include inset-border(2px, $grape90);
+    }
 }
 
 .accordion-item {
@@ -76,6 +80,18 @@
             box-shadow: none;
             //box-shadow: $btn-hover-boxshadow;
         }
+        // Keyboard focus indicator
+        &:focus-visible {
+            @include inset-border(2px, $grape90);
+        }
+    }
+
+    // "Show help" icon links next to the setting labels
+    .question-option-general-setting-block a[data-bs-toggle="collapse"]:focus-visible,
+    .ri-information-fill[tabindex]:focus-visible {
+        outline: 2px solid $grape90;
+        outline-offset: 2px;
+        border-radius: 2px;
     }
 
     .accordion-item {
