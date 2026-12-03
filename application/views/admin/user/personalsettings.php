@@ -530,7 +530,7 @@ echo $oQuestionSelector->getModal();
                                             'aria-describedby' => 'subquestionprefix-help'
                                         ]
                                     );
-    ?>
+?>
                                     <div id="subquestionprefix-help" class="form-text">
                                         <?php eT("Enter up to 3 letters (A-Z)."); ?>
                                     </div>
