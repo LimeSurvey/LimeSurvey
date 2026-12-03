@@ -69,6 +69,23 @@ class OpHandlerQuestionCreateTest extends TestBaseClass
     }
 
     /**
+     * @testdox validation accepts the code of a question type added by a plugin, which has up to 30 characters
+     */
+    public function testQuestionCreateValidationAcceptsPluginTypeCode()
+    {
+        $props = $this->getCorrectProps();
+        $props['question']['type'] = 'demo_text';
+        $op = $this->getOp($props);
+        $validation = $this->getOpHandler()->validateOperation($op);
+        $this->assertIsArray($validation);
+        $this->assertEmpty($validation, json_encode($validation));
+
+        $props['question']['type'] = str_repeat('a', 31);
+        $validation = $this->getOpHandler()->validateOperation($this->getOp($props));
+        $this->assertNotEmpty($validation, 'A code longer than the type column is refused');
+    }
+
+    /**
      * @param array $props
      * @param string $type
      * @return OpStandard

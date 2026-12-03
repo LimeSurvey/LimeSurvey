@@ -1,0 +1,160 @@
+<!-- Multiple Choice -->
+
+<!-- answer -->
+<input type="hidden" name="MULTIQ{QID}" value="3" />
+<div role="group" aria-labelledby="ls-question-text-Q{QID}" aria-describedby="ls-question-help-Q{QID} ls-question-validation-Q{QID}">
+<ul class="list-unstyled ls-answers checkbox-list answers-list  ">
+                    <!-- Row 1 -->
+        <!-- answer_row -->
+<li id='javatbdQ{QID}_S{SQ001}' class='question-item answer-item checkbox-item '>
+    <div class="row">
+        <div class="col-auto">
+            <input
+                type="checkbox"
+                name="Q{QID}_S{SQ001}"
+                id="answerQ{QID}_S{SQ001}"
+                
+                value="Y"
+            />
+            <label for="answerQ{QID}_S{SQ001}" class="checkbox-label control-label">Choice 1</label>
+            <input
+                type="hidden"
+                name="javaQ{QID}_S{SQ001}"
+                id="javaQ{QID}_S{SQ001}"
+                value=""
+            />
+        </div>
+    </div>
+</li>
+<!-- end of answer_row -->
+                    <!-- Row 2 -->
+        <!-- answer_row -->
+<li id='javatbdQ{QID}_S{SQ002}' class='question-item answer-item checkbox-item '>
+    <div class="row">
+        <div class="col-auto">
+            <input
+                type="checkbox"
+                name="Q{QID}_S{SQ002}"
+                id="answerQ{QID}_S{SQ002}"
+                
+                value="Y"
+            />
+            <label for="answerQ{QID}_S{SQ002}" class="checkbox-label control-label">Choice 2</label>
+            <input
+                type="hidden"
+                name="javaQ{QID}_S{SQ002}"
+                id="javaQ{QID}_S{SQ002}"
+                value=""
+            />
+        </div>
+    </div>
+</li>
+<!-- end of answer_row -->
+                    <!-- Row 3 -->
+        
+<!-- answer_row_other -->
+<li id='javatbdQ{QID}_Cother' class='question-item answer-item checkbox-text-item  '>
+    <div class="row">
+        <div class="col-auto d-flex">
+            <!-- Checkbox + label -->
+            <div class="checkbox-item othertext-label-checkox-container">
+                <!-- checkbox -->
+                <input
+                    class="other-checkbox"
+                    type="checkbox"
+                    name="Q{QID}_Cothercbox"
+                    id="answerQ{QID}_Cothercbox"
+                    aria-describedby="hint-Q{QID}_Cother-other"
+                    
+                />
+                <label for="answerQ{QID}_Cothercbox" class="checkbox-label control-label answertext"
+                       id="label-Q{QID}_Cother-other">Other:</label>
+                <span class="visually-hidden" id="hint-Q{QID}_Cother-other">Selecting this option moves the focus to its text field.</span>
+            </div>
+        </div>
+        <div class="col-auto">
+            <div class="text-item other-text-item">
+                <input
+                    class="form-control input-sm mt-1"
+                    type="text"
+                    name="Q{QID}_Cother"
+                    id="answerQ{QID}_Cother"
+                    value=""
+                                            aria-labelledby="label-Q{QID}_Cother-other"
+                                                                                                                    />
+            </div>
+        </div>
+
+        
+        <!-- hidden input -->
+        <input
+            type="hidden"
+            name="javaQ{QID}_Cother"
+            id="javaQ{QID}_Cother"
+            value=""
+        />
+        <!-- announces that typing ticked Other -->
+                <span class="visually-hidden" id="status-Q{QID}_Cother-other" aria-live="polite"
+              data-message="The&#x20;option&#x20;&#x27;Other&#x3A;&#x27;&#x20;has&#x20;been&#x20;selected."></span>
+    </div>
+    <script type='text/javascript'>
+        $(function () {
+            if ($('#answerQ{QID}_Cothercbox').is(':checked') && $.trim($('#answerQ{QID}_Cother').val()).length == 0) {
+                LEMflagMandOther("Q{QID}_Cother", true);
+            }
+        });
+
+        $('#answerQ{QID}_Cother').on('keyup focusout', function (event) {
+            if ($.trim($(this).val()).length > 0) {
+                if (!$("#answerQ{QID}_Cothercbox").is(':checked')) {
+                    $("#answerQ{QID}_Cothercbox").prop("checked", true);
+                    $("#status-Q{QID}_Cother-other").text($("#status-Q{QID}_Cother-other").data('message'));
+                }
+                $(this).removeAttr('aria-invalid');
+            }
+            $("#javaQ{QID}_Cother").val($(this).val());
+            LEMflagMandOther("Q{QID}_Cother", $('#answerQ{QID}_Cothercbox').is(":checked"));
+            checkconditions(this.value, this.name, this.type);
+        });
+
+        $('#answerQ{QID}_Cothercbox').click(function (event) {
+            if (($(this)).is(':checked')) {
+                $("#answerQ{QID}_Cother").focus();
+                LEMflagMandOther("Q{QID}_Cother", true);
+            } else {
+                $("#answerQ{QID}_Cother").val('').removeAttr('aria-invalid');
+                $("#javaQ{QID}_Cother").val('');
+                $("#status-Q{QID}_Cother-other").text('');
+                checkconditions("", "Q{QID}_Cother", "text");
+                LEMflagMandOther("Q{QID}_Cother", false);
+            }
+        });
+        (function () {
+            var cb        = document.getElementById('answerQ{QID}_Cothercbox');
+            var inputText = document.getElementById('answerQ{QID}_Cother');
+            var item      = document.getElementById('javatbdQ{QID}_Cother');
+
+            function handleToggleClick(event) {
+                event.stopPropagation();
+                if (event.target.tagName === 'INPUT') { return; }
+                if (cb.checked) {
+                    cb.checked = false;
+                    inputText.value = '';
+                    document.getElementById('javaQ{QID}_Cother').value = '';
+                    LEMflagMandOther('Q{QID}_Cother', false);
+                    checkconditions('', 'Q{QID}_Cother', 'text');
+                } else {
+                    inputText.focus();
+                    cb.checked = true;
+                    LEMflagMandOther('Q{QID}_Cother', true);
+                }
+            }
+
+            var el = item.querySelector('.other-text-item');
+            if (el) { el.addEventListener('click', handleToggleClick); }
+        }());
+    </script>
+</li> <!-- Form group ; item row -->
+<!-- end of answer_row_other -->
+    </ul>
+</div>

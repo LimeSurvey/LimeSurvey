@@ -459,16 +459,17 @@ class QuestionTemplate extends CFormModel
     }
 
     /**
-     * @param string $type
-     * @return string|null
+     * Returns the core view folder of a question type.
+     *
+     * @param string $type the question type code
+     * @return string|null the folder, or null for an empty type or a type without a core folder (e.g. one added by
+     *  a plugin, see QuestionTypeRegistry)
      * @deprecated use QuestionTheme::getQuestionXMLPathForBaseType
      */
     public static function getFolderName($type)
     {
         if ($type) {
-            $aTypeToFolder  = self::getTypeToFolder();
-            $sFolderName    = $aTypeToFolder[$type];
-            return $sFolderName;
+            return self::getTypeToFolder()[$type] ?? null;
         }
         return null;
     }

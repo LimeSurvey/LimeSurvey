@@ -8,6 +8,7 @@ use LimeSurvey\Api\Command\{
     Response\Response,
     Response\ResponseFactory
 };
+use LimeSurvey\Models\Services\QuestionTypeRegistry;
 use LimeSurvey\Models\Services\ReactQuestionTypeConfig;
 
 /**
@@ -75,9 +76,14 @@ class QuestionTypeList implements CommandInterface
         // A theme name is only unique per extended question type: For a name used twice, the core theme wins
         /** @var \QuestionTheme[] $questionThemes */
         $questionThemes = \QuestionTheme::model()->findAll(['order' => 'core_theme DESC, id ASC']);
+        $questionTypeRegistry = new QuestionTypeRegistry();
         foreach ($questionThemes as $questionTheme) {
             $name = (string) $questionTheme->name;
             if (isset($result[$name])) {
+                continue;
+            }
+            // The themes of a question type that is gone, like the type of a deactivated plugin
+            if (!$questionTypeRegistry->has((string) $questionTheme->question_type)) {
                 continue;
             }
             $overlay = $overlays[$name] ?? null;

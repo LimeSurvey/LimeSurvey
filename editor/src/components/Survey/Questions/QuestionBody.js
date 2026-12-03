@@ -7,6 +7,7 @@ import {
   questionViewComponents,
   questionEditComponents,
 } from '../../QuestionTypes'
+import { getQuestionComponent } from '../../QuestionTypes/getQuestionComponent'
 
 /**
  * The options of a question (answers, subquestions) in edit or view mode.
@@ -35,10 +36,16 @@ export const QuestionBody = ({
   surveySettings,
   isTitleFocused = false,
 }) => {
-  const QuestionViewComponent =
-    questionViewComponents[question.questionThemeName]
-  const QuestionEditComponent =
-    questionEditComponents[question.questionThemeName]
+  const QuestionViewComponent = getQuestionComponent(
+    questionViewComponents,
+    question.questionThemeName,
+    'view'
+  )
+  const QuestionEditComponent = getQuestionComponent(
+    questionEditComponents,
+    question.questionThemeName,
+    'edit'
+  )
 
   const [hasSurveyUpdatePermission] = useAppState(
     STATES.HAS_SURVEY_UPDATE_PERMISSION

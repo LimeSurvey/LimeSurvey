@@ -697,7 +697,7 @@ class QuestionTheme extends LSActiveRecord
     /**
      * Returns all Question Meta Data for the question type selector
      *
-     * @return QuestionTheme[]
+     * @return QuestionTheme[] The visible question themes the selector offers
      */
     public static function findAllQuestionMetaDataForSelector()
     {
@@ -710,7 +710,12 @@ class QuestionTheme extends LSActiveRecord
         $baseQuestions = self::model()->query($criteria, true);
 
         $baseQuestionsModified = [];
+        $questionTypeRegistry = new \LimeSurvey\Models\Services\QuestionTypeRegistry();
         foreach ($baseQuestions as $baseQuestion) {
+            // The themes of a question type that is gone, like the type of a deactivated plugin
+            if (!$questionTypeRegistry->has((string) $baseQuestion->question_type)) {
+                continue;
+            }
             //TODO: should be moved into DB column (question_theme_settings table)
             $sQuestionConfigFile = @file_get_contents($baseQuestion->getXmlPath() . DIRECTORY_SEPARATOR . 'config.xml');  // @see: Now that entity loader is disabled, we can't use simplexml_load_file; so we must read the file with file_get_contents and convert it as a string
             if (!$sQuestionConfigFile) {

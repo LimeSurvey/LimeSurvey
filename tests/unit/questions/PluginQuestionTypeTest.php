@@ -1,0 +1,554 @@
+<?php
+
+namespace ls\tests;
+
+use LimeSurvey\Api\Command\Request\Request;
+use LimeSurvey\Api\Command\Response\ResponseFactory;
+use LimeSurvey\Api\Command\V1\QuestionTypeList;
+use LimeSurvey\Models\Services\QuestionTypeRegistry;
+use LimeSurvey\Models\Services\ReactQuestionTypeConfig;
+
+/**
+ * A question type added by a plugin works through the whole backend: The test plugin adds 'registry_test_text',
+ * which reuses the classes of short free text and stores its answers like it. Its base question theme is
+ * installed from its theme folder, a copy of the short free text config.xml with the type 'registry_test_text'.
+ */
+class PluginQuestionTypeTest extends TestBaseClass
+{
+    /** @var string the question type code of the test plugin */
+    private const TYPE = 'registry_test_text'; // Not 'demo_text', which a local test plugin may use
+
+    /** @var int the survey ID of the imported fixture, see setUpBeforeClass() */
+    private const SURVEY_ID = 731907;
+
+    /** @var string an answer longer than the string(5) column of an unknown type */
+    private const ANSWER = 'An answer longer than five characters';
+
+    /** @var \PluginBase the test plugin */
+    private static $plugin;
+
+    /** @var string the theme folder of the test type */
+    private static $themeFolder;
+
+    /** @var int the ID of the question of the test type */
+    private static $qid;
+
+    /**
+     * Write the theme folder, subscribe the test plugin, then import the survey, turn its short free text
+     * question into the test type and activate the survey.
+     *
+     * @return void
+     */
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+
+        $_POST = [];
+        $_SESSION = [];
+
+        self::$themeFolder = self::$tempFolder . '/question_types/' . self::TYPE;
+        self::writeThemeFolder(self::$themeFolder);
+        self::$plugin = self::createTestPlugin();
+        self::subscribeTestPlugin();
+
+        // Under its own survey ID: getSubQuestions() caches the subquestions per survey ID for the whole PHP
+        // process, so sharing the ID of the file with QuestionTypeBaselineTest would leave stale subquestions
+        self::importSurvey(
+            self::$surveysFolder . '/limesurvey_survey_731906_question_type_registry.lss',
+            1,
+            self::SURVEY_ID
+        );
+        $question = \Question::model()->findByAttributes(
+            ['sid' => self::$surveyId, 'parent_qid' => 0, 'title' => 'ShortText']
+        );
+        $question->type = self::TYPE;
+        $question->question_theme_name = self::TYPE;
+        if (!$question->save()) {
+            throw new \Exception('Could not turn the question into the test type: ' . json_encode($question->errors));
+        }
+        self::$qid = (int) $question->qid;
+        self::$testHelper->activateSurvey(self::$surveyId);
+    }
+
+    /**
+     * Delete the survey, then remove the test plugin, its question theme and its theme folder.
+     *
+     * @return void
+     */
+    public static function tearDownAfterClass(): void
+    {
+        parent::tearDownAfterClass();
+        \Yii::app()->getPluginManager()->unsubscribe(self::$plugin, QuestionTypeRegistry::EVENT);
+        \QuestionTheme::model()->deleteAllByAttributes(['question_type' => self::TYPE]);
+        @unlink(self::$themeFolder . '/config.xml');
+        @rmdir(self::$themeFolder);
+        @rmdir(dirname(self::$themeFolder));
+    }
+
+    /**
+     * Reset request and session data.
+     *
+     * @return void
+     */
+    public function tearDown(): void
+    {
+        $_GET = [];
+        $_POST = [];
+        $_SESSION = [];
+        parent::tearDown();
+    }
+
+    /**
+     * The base question theme of the type is installed from its theme folder, and both question type
+     * selectors list it.
+     *
+     * @return void
+     */
+    public function testThemeIsInstalledAndListed(): void
+    {
+        $theme = \QuestionTheme::model()->findByAttributes(['question_type' => self::TYPE, 'extends' => '']);
+        $this->assertNotNull($theme, 'The base question theme is installed');
+        $this->assertSame(self::TYPE, $theme->name);
+        $this->assertSame(1, (int) $theme->core_theme, 'The plugin manages the theme, it can not be uninstalled');
+        $this->assertSame(\QuestionTheme::getPathRelativeToRootDir(self::$themeFolder), $theme->xml_path);
+
+        $selectorNames = array_map(function ($theme) {
+            return $theme->name;
+        }, \QuestionTheme::findAllQuestionMetaDataForSelector());
+        $this->assertContains(self::TYPE, $selectorNames, 'The classic editor offers the type');
+        $this->assertArrayHasKey(self::TYPE, $this->getEditorQuestionTypes(), 'The new editor offers the type');
+    }
+
+    /**
+     * The type stores its answers like short free text: The data related settings, the fields and the
+     * response column are the ones of short free text, and the field keeps the type of the question.
+     *
+     * @return void
+     */
+    public function testAnswersAreStoredLikeShortFreeText(): void
+    {
+        $registry = new QuestionTypeRegistry();
+        $this->assertSame(\Question::QT_S_SHORT_FREE_TEXT, $registry->getStorageType(self::TYPE));
+        $definition = $registry->get(self::TYPE);
+        $shortText = $registry->get(\Question::QT_S_SHORT_FREE_TEXT);
+        foreach (['subquestions', 'other', 'hasdefaultvalues', 'assessable', 'answerscales'] as $key) {
+            $this->assertSame($shortText[$key], $definition[$key], "'$key' is the one of short free text");
+        }
+        $this->assertSame('demo-text', $definition['class'], 'The CSS class is the one of the plugin');
+
+        $field = createFieldMap(\Survey::model()->findByPk(self::$surveyId), 'full', true, false, 'en')['Q' . self::$qid];
+        $this->assertSame(\Question::QT_S_SHORT_FREE_TEXT, $field['type']);
+        $this->assertSame(self::TYPE, $field['questiontype']);
+
+        $activator = new class (\Survey::model()->findByPk(self::$surveyId)) extends \SurveyActivator {
+            /**
+             * Build the response table definition the same way the survey activation does.
+             *
+             * @return array<string, string> column name => column definition
+             */
+            public function getTableDefinition(): array
+            {
+                $fieldMap = createFieldMap($this->survey, 'full', true, false, $this->survey->language);
+                $this->prepareTableDefinition('', $fieldMap);
+                return $this->tableDefinition;
+            }
+        };
+        $this->assertSame(
+            'text',
+            $activator->getTableDefinition()['Q' . self::$qid],
+            'The response column is the one of short free text'
+        );
+    }
+
+    /**
+     * The question renders with the input of short free text and the CSS class of the plugin type.
+     *
+     * @return void
+     */
+    public function testRendersWithItsOwnCssClass(): void
+    {
+        $question = \Question::model()->findByPk(self::$qid);
+        $this->startSurvey();
+
+        list($html, $inputNames) = $question->getRenderererObject($this->getFieldArray($question))->render();
+
+        $this->assertSame(['Q' . self::$qid], $inputNames);
+        $this->assertStringContainsString('name="Q' . self::$qid . '"', $html);
+        $classes = (new \SurveyRuntimeHelper())->getCurrentQuestionClasses(self::$qid);
+        $this->assertStringContainsString('demo-text', $classes);
+        $this->assertStringNotContainsString('text-short', $classes);
+    }
+
+    /**
+     * The question editor takes the general settings of the type from the config.xml in its theme folder: The
+     * test theme leaves out the validation setting that short free text has. A plugin type has no core view
+     * folder.
+     *
+     * @return void
+     */
+    public function testGeneralSettingsComeFromTheThemeFolder(): void
+    {
+        $question = \Question::model()->findByPk(self::$qid);
+
+        $settings = $question->getDataSetObject()->getGeneralSettingsArray(self::$qid, self::TYPE);
+        $this->assertArrayHasKey('mandatory', $settings);
+        $this->assertArrayNotHasKey('preg', $settings, 'The validation setting is left out by the test theme');
+
+        $shortTextSettings = $question->getDataSetObject(\Question::QT_S_SHORT_FREE_TEXT)
+            ->getGeneralSettingsArray(self::$qid, \Question::QT_S_SHORT_FREE_TEXT);
+        $this->assertArrayHasKey('preg', $shortTextSettings, 'Short free text keeps its validation setting');
+
+        $this->assertNull(\QuestionTemplate::getFolderName(self::TYPE));
+        $this->assertSame('shortfreetext', \QuestionTemplate::getFolderName(\Question::QT_S_SHORT_FREE_TEXT));
+    }
+
+    /**
+     * An answer is saved through the expression manager, and expressions can use the question.
+     *
+     * @return void
+     */
+    public function testAnswerIsSavedAndUsableInExpressions(): void
+    {
+        $this->startSurvey();
+        $this->assertSame(
+            (string) self::$qid,
+            strip_tags(\LimeExpressionManager::ProcessStepString('{ShortText.qid}')),
+            'The expression manager knows the question'
+        );
+
+        $_POST = [
+            'relevance' . self::$qid => 1,
+            'relevanceG0'            => 1,
+            'Q' . self::$qid         => self::ANSWER,
+            'thisstep'               => 1,
+            'sid'                    => self::$surveyId,
+        ];
+        \LimeExpressionManager::JumpTo(1, false, true, true);
+
+        $this->assertSame(self::ANSWER, $_SESSION['responses_' . self::$surveyId]['Q' . self::$qid]);
+        $this->assertStringContainsString(self::ANSWER, \LimeExpressionManager::ProcessStepString('{ShortText}'));
+    }
+
+    /**
+     * The response view, the notifications and the printable answers show the answer as the answer formatter
+     * of the type gives it, with the field of the answer. Other questions are not affected.
+     *
+     * @return void
+     */
+    public function testAnswerIsShownAsTheTypeFormatsIt(): void
+    {
+        $this->assertSame(
+            'Formatted in en (Q' . self::$qid . '): ' . self::ANSWER,
+            getExtendedAnswer(self::$surveyId, 'Q' . self::$qid, self::ANSWER, 'en')
+        );
+        $this->assertSame('', getExtendedAnswer(self::$surveyId, 'Q' . self::$qid, '', 'en'), 'Empty stays empty');
+        // The formatter returns plain text: The response view shows a '<' in it as text, not as a tag
+        $answer = 'Signed by <b>"J. Doe"</b> & more';
+        $this->assertSame(
+            'Formatted in en (Q' . self::$qid . '): ' . $answer,
+            \viewHelper::responseValueToText(getExtendedAnswer(self::$surveyId, 'Q' . self::$qid, $answer, 'en'), $answer)
+        );
+
+        $list = \Question::model()->findByAttributes(
+            ['sid' => self::$surveyId, 'parent_qid' => 0, 'title' => 'ListRadio']
+        );
+        $answerCode = \Answer::model()->findByAttributes(['qid' => $list->qid])->code;
+        $this->assertStringEndsWith(
+            "[$answerCode]",
+            getExtendedAnswer(self::$surveyId, 'Q' . $list->qid, $answerCode, 'en'),
+            'A list question shows its answer text and code as before'
+        );
+    }
+
+    /**
+     * The answer formatter of the test type, see testAnswerIsShownAsTheTypeFormatsIt().
+     *
+     * @param string $value the stored answer
+     * @param string $language the language of the text
+     * @param array $field the field of the answer
+     * @return string the answer text, with the language and the field name
+     */
+    public static function formatAnswer(string $value, string $language, array $field): string
+    {
+        return sprintf('Formatted in %s (%s): %s', $language, $field['fieldname'] ?? '', $value);
+    }
+
+    /**
+     * A saved answer is in the response export.
+     *
+     * @return void
+     */
+    public function testAnswerIsExported(): void
+    {
+        $now = date('Y-m-d H:i:s');
+        \SurveyDynamic::model(self::$surveyId)->insertRecords([
+            'startlanguage' => 'en',
+            'startdate'     => $now,
+            'datestamp'     => $now,
+            'submitdate'    => $now,
+            'Q' . self::$qid => self::ANSWER,
+        ]);
+
+        \Yii::import('application.helpers.admin.export.*', true);
+        \Yii::app()->loadHelper('export');
+        \Yii::app()->loadHelper('admin.exportresults');
+        // The core plugin that registers the CSV writer
+        $csvPlugin = \Plugin::model()->findByAttributes(['name' => 'Authdb']);
+        App()->getPluginManager()->loadPlugin('Authdb', $csvPlugin->id);
+        $options = new \FormattingOptions();
+        $options->selectedColumns = ['Q' . self::$qid];
+        $options->responseMinRecord = 1;
+        $options->responseMaxRecord = \SurveyDynamic::model(self::$surveyId)->getMaxId();
+        $options->responseCompletionState = 'all';
+        $options->headingFormat = 'code';
+        $options->answerFormat = 'long';
+        $options->stripHtmlCode = '0';
+        $options->output = 'file';
+        $file = (new \ExportSurveyResultsService())->exportResponses(self::$surveyId, 'en', 'csv', $options);
+        $csv = file_get_contents($file);
+        unlink($file);
+
+        $this->assertStringContainsString('"' . self::ANSWER . '"', $csv);
+    }
+
+    /**
+     * The survey structure keeps the type through an export and an import.
+     *
+     * @return void
+     */
+    public function testSurveyStructureKeepsTheType(): void
+    {
+        if (!function_exists('surveyGetXMLData')) {
+            \Yii::import('application.helpers.export_helper', true);
+        }
+        $file = self::$tempFolder . '/question_type_registry_export.lss';
+        file_put_contents($file, surveyGetXMLData(self::$surveyId));
+        $result = \importSurveyFile($file, false, null, null);
+        unlink($file);
+        $this->assertNotEmpty($result['newsid'], 'The survey is imported: ' . json_encode($result));
+
+        try {
+            $question = \Question::model()->findByAttributes(
+                ['sid' => $result['newsid'], 'parent_qid' => 0, 'title' => 'ShortText']
+            );
+            $this->assertSame(self::TYPE, $question->type);
+            $this->assertSame(self::TYPE, $question->question_theme_name);
+        } finally {
+            \Yii::app()->session['loginID'] = 1;
+            \Survey::model()->findByPk($result['newsid'])->delete();
+        }
+    }
+
+    /**
+     * Without the plugin, the type is unknown, and the question type selectors don't offer it anymore.
+     *
+     * @return void
+     */
+    public function testTypeIsNotOfferedWithoutThePlugin(): void
+    {
+        \Yii::app()->getPluginManager()->unsubscribe(self::$plugin, QuestionTypeRegistry::EVENT);
+        try {
+            $this->assertFalse((new QuestionTypeRegistry())->has(self::TYPE));
+            $selectorNames = array_map(function ($theme) {
+                return $theme->name;
+            }, \QuestionTheme::findAllQuestionMetaDataForSelector());
+            $this->assertNotContains(self::TYPE, $selectorNames);
+            $this->assertArrayNotHasKey(self::TYPE, $this->getEditorQuestionTypes());
+        } finally {
+            self::subscribeTestPlugin();
+        }
+    }
+
+    /**
+     * A question can get the type of an active plugin, not an unknown type. A question keeping the type of a
+     * deactivated plugin can still be saved.
+     *
+     * @return void
+     */
+    public function testOnlyExistingTypesCanBeSet(): void
+    {
+        $newQuestion = new \Question();
+        $newQuestion->sid = self::$surveyId;
+        $newQuestion->type = self::TYPE;
+        $this->assertTrue($newQuestion->validate(['type']), 'The type of an active plugin');
+        $newQuestion->type = 'shorttext';
+        $this->assertFalse($newQuestion->validate(['type']), 'An unknown type');
+        $newQuestion->type = \Question::QT_S_SHORT_FREE_TEXT;
+        $this->assertTrue($newQuestion->validate(['type']), 'A core type');
+
+        \Yii::app()->getPluginManager()->unsubscribe(self::$plugin, QuestionTypeRegistry::EVENT);
+        try {
+            $question = \Question::model()->findByPk(self::$qid);
+            $this->assertTrue($question->validate(['type']), 'The unchanged type of a deactivated plugin');
+            $newQuestion->type = self::TYPE;
+            $this->assertFalse($newQuestion->validate(['type']), 'The type of a deactivated plugin on a new question');
+        } finally {
+            self::subscribeTestPlugin();
+        }
+    }
+
+    /**
+     * Without the plugin, a question of the type is shown without answer input instead of breaking the page.
+     *
+     * @return void
+     */
+    public function testQuestionIsShownWithoutInputWithoutThePlugin(): void
+    {
+        $question = \Question::model()->findByPk(self::$qid);
+        \Yii::app()->getPluginManager()->unsubscribe(self::$plugin, QuestionTypeRegistry::EVENT);
+        try {
+            $this->startSurvey();
+            list($qanda, $inputNames) = \retrieveAnswers($this->getFieldArray($question));
+        } finally {
+            self::subscribeTestPlugin();
+        }
+
+        $this->assertSame([], $inputNames);
+        $this->assertStringNotContainsString('name="Q' . self::$qid . '"', (string) $qanda[1]);
+    }
+
+    /**
+     * Return the question types the new editor gets from the API, keyed by theme name.
+     *
+     * @return array<string, array> the question types
+     */
+    private function getEditorQuestionTypes(): array
+    {
+        $command = new QuestionTypeList(new ResponseFactory(), new ReactQuestionTypeConfig());
+        return $command->run(new Request([]))->getData()['questionTypes'];
+    }
+
+    /**
+     * Build the field array the survey runtime passes to the question renderer.
+     *
+     * @param \Question $question the question to render
+     * @return array the field array
+     */
+    private function getFieldArray(\Question $question): array
+    {
+        return [$question->qid, 'Q' . $question->qid, $question->title, $question->title, $question->type, $question->gid, 'N', 'N'];
+    }
+
+    /**
+     * Start the survey in group by group mode, as the survey runtime does before rendering the questions.
+     *
+     * @return void
+     */
+    private function startSurvey(): void
+    {
+        \Yii::app()->setConfig('surveyID', self::$surveyId);
+        \Yii::app()->setController(new DummyController('dummyid'));
+        \Yii::app()->loadHelper('qanda');
+        // Set by the survey runtime and needed by the renderers
+        $GLOBALS['thissurvey'] = getSurveyInfo(self::$surveyId);
+        if (!defined('SHOW_NO_ANSWER')) {
+            \setNoAnswerMode($GLOBALS['thissurvey']);
+        }
+        \buildsurveysession(self::$surveyId);
+        // The session is reset after each test, the renderers need the survey ID of EM in it
+        \LimeExpressionManager::SetSurveyId(self::$surveyId);
+        \LimeExpressionManager::StartSurvey(
+            self::$surveyId,
+            'group',
+            self::$testHelper->getSurveyOptions(self::$surveyId),
+            false,
+            0
+        );
+        \LimeExpressionManager::NavigateForwards();
+    }
+
+    /**
+     * Write the theme folder of the test type: The config.xml of short free text, with the name, title,
+     * type and CSS class of the test type, and without the validation setting in the general settings.
+     *
+     * @param string $folder the theme folder
+     * @return void
+     */
+    private static function writeThemeFolder(string $folder): void
+    {
+        if (!is_dir($folder)) {
+            mkdir($folder, 0777, true);
+        }
+        $xml = file_get_contents(
+            \Yii::app()->getConfig('rootdir') . '/application/views/survey/questions/answer/shortfreetext/config.xml'
+        );
+        $xml = str_replace(
+            [
+                '<name>shortfreetext</name>',
+                '<title>Short free text</title>',
+                '<questionType>S</questionType>',
+                '<class>text-short</class>',
+                '<attribute>preg</attribute>',
+            ],
+            [
+                '<name>' . self::TYPE . '</name>',
+                '<title>Demo text</title>',
+                '<questionType>' . self::TYPE . '</questionType>',
+                '<class>demo-text</class>',
+                '',
+            ],
+            $xml
+        );
+        file_put_contents($folder . '/config.xml', $xml);
+    }
+
+    /**
+     * Create the test plugin: It adds the test type, implemented by the short free text classes.
+     *
+     * @return \PluginBase the test plugin
+     */
+    private static function createTestPlugin(): \PluginBase
+    {
+        $plugin = new class (\Yii::app()->getPluginManager(), null) extends \PluginBase {
+            /** @var string the code of the test type */
+            public $questionType;
+
+            /** @var string the theme folder of the test type */
+            public $themeFolder;
+
+            /**
+             * Nothing to initialize: The test subscribes the plugin itself.
+             *
+             * @return void
+             */
+            public function init()
+            {
+            }
+
+            /**
+             * Add the test question type.
+             *
+             * @return void
+             */
+            public function listQuestionTypes()
+            {
+                $this->getEvent()->append('questionTypes', [
+                    $this->questionType => [
+                        'description'     => 'Demo text',
+                        'group'           => 'Text questions',
+                        'class'           => 'demo-text',
+                        'import'          => 'questiontypes.ShortFreeText.*',
+                        'renderer'        => 'RenderShortFreeText',
+                        'dataSet'         => 'DataSetShortFreeText',
+                        'storesLike'      => \Question::QT_S_SHORT_FREE_TEXT,
+                        'themeFolder'     => $this->themeFolder,
+                        'answerFormatter' => PluginQuestionTypeTest::class . '::formatAnswer',
+                    ],
+                ]);
+            }
+        };
+        $plugin->questionType = self::TYPE;
+        $plugin->themeFolder = self::$themeFolder;
+        return $plugin;
+    }
+
+    /**
+     * Subscribe the test plugin to the event of the question type registry.
+     *
+     * @return void
+     */
+    private static function subscribeTestPlugin(): void
+    {
+        \Yii::app()->getPluginManager()->subscribe(self::$plugin, QuestionTypeRegistry::EVENT, 'listQuestionTypes');
+    }
+}
