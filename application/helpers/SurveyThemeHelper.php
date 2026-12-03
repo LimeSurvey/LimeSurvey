@@ -163,13 +163,16 @@ class SurveyThemeHelper
     }
 
     /**
+     * Finds the folder of a config.xml nested inside a user theme folder..
+     *
      * @param string $templateName the theme folder name
-     * @return string|null the folder path with a trailing slash, or null if none was found
+     * @return string|null the folder path with a trailing directory separator, or null if none was found
      */
     public static function getNestedThemeConfigPath($templateName)
     {
         $directory = Yii::app()->getConfig("userthemerootdir") . DIRECTORY_SEPARATOR . $templateName;
-        $paths = CFileHelper::findFiles($directory, ['level' => 200]);
+        // macOS metadata folders (__MACOSX) are skipped, so their "._config.xml" copies are never used.
+        $paths = CFileHelper::findFiles($directory, ['level' => 200, 'exclude' => ['__MACOSX']]);
         foreach ($paths as $path) {
             if (str_contains($path, 'config.xml')) {
                 return substr($path, 0, strrpos($path, '/') + 1);

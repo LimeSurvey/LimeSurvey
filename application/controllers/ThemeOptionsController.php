@@ -592,7 +592,7 @@ class ThemeOptionsController extends LSBaseController
                 $this->redirect(array("themeOptions/index#questionthemes"));
             } else {
                 if (!SurveyThemeHelper::isExistingThemeFolder($templatename)) {
-                    throw new CHttpException(404, sprintf(gT("Theme '%s' was not found."), CHtml::encode((string) $templatename)));
+                    throw new CHttpException(404, sprintf(gT("Theme '%s' was not found.", 'unescaped'), (string) $templatename));
                 }
                 TemplateManifest::importManifest($templatename);
                 $this->redirect(array('themeOptions/index#surveythemes'));

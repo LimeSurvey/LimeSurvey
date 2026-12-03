@@ -47,7 +47,7 @@ class Themes extends SurveyCommonAction
     {
         if (Permission::model()->hasGlobalPermission('templates', 'export')) {
             if (!SurveyThemeHelper::isExistingThemeFolder($templatename)) {
-                throw new CHttpException(404, sprintf(gT("Theme '%s' was not found."), CHtml::encode((string) $templatename)));
+                throw new CHttpException(404, sprintf(gT("Theme '%s' was not found.", 'unescaped'), (string) $templatename));
             }
             $oEditedTemplate = Template::getInstance($templatename, null, null, true);
             $templatedir = $oEditedTemplate->path;
