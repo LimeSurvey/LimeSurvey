@@ -434,7 +434,8 @@ class PluginManagerController extends SurveyCommonAction
         // "Plugins / <name>": the plugin name is the page heading, "Plugins" is its parent in the breadcrumb navigation
         $topbar['title'] = CHtml::encode($plugin['name']);
         $topbar['titleParents'] = [
-            ['text' => gT('Plugins'), 'href' => $topbar['backLink']],
+            // Plain text: the topbar encodes it
+            ['text' => gT('Plugins', 'unescaped'), 'href' => $topbar['backLink']],
         ];
 
         $this->renderWrappedTemplate(

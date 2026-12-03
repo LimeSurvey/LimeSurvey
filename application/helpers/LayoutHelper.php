@@ -102,11 +102,12 @@ class LayoutHelper
         if (!empty($pageData['topbar']['title'])) {
             // The topbar title is HTML (names in it are encoded), the document title is plain text
             $title = html_entity_decode(strip_tags((string) $pageData['topbar']['title']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            // Parent pages shown as breadcrumb in front of the title, e.g. "Plugins / AuditLog"
+            // Parent pages shown as breadcrumb in front of the title, e.g. "Plugins / AuditLog".
+            // Their text is plain text already (the topbar encodes it), so it is used as it is
             $parents = [];
             foreach ((array) ($pageData['topbar']['titleParents'] ?? []) as $parent) {
                 if (!empty($parent['text'])) {
-                    $parents[] = html_entity_decode(strip_tags((string) $parent['text']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    $parents[] = (string) $parent['text'];
                 }
             }
             $parents[] = $title;
