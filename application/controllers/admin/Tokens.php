@@ -3532,7 +3532,7 @@ class Tokens extends SurveyCommonAction
             foreach ($this->getSurveyAttributeFieldNames($survey) as $sFieldName) {
                 $sDescription = $aSavedAttributes[$sFieldName]['description'] ?? '';
                 $aTokenTableFields[$sFieldName] = array(
-                    'description' => $sDescription === '' ? $sFieldName : $sDescription,
+                    'description' => empty($sDescription) ? $sFieldName : $sDescription,
                 );
             }
         }
@@ -3544,7 +3544,7 @@ class Tokens extends SurveyCommonAction
         foreach ($aTokenTableFields as $sKey => $aField) {
             $sLabel = $aField['description'];
             if ($sLabel != $sKey) {
-                $sLabel .= ' - ' . $sKey;
+                $sLabel = sprintf(gT('%s (%s)'), $sLabel, $sKey);
             }
             $aFieldLabels[$sKey] = $sLabel;
         }

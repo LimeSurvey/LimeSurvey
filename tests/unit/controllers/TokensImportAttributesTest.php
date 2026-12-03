@@ -43,9 +43,11 @@ class TokensImportAttributesTest extends TestBaseClass
         \Yii::app()->session['loginID'] = 1;
         \Yii::app()->db->schema->refresh();
         if (self::$testSurvey) {
-            self::$testSurvey->delete();
+            $this->assertTrue(self::$testSurvey->delete());
             self::$testSurvey = null;
         }
+        // Deleting the survey dropped its participant table.
+        \Yii::app()->db->schema->refresh();
         parent::tearDown();
     }
 
@@ -72,7 +74,7 @@ class TokensImportAttributesTest extends TestBaseClass
 
         $fields = $this->getDuplicateCheckFields(self::$testSurvey);
 
-        $this->assertSame('Department - attribute_1', $fields['attribute_1']);
+        $this->assertSame('Department (attribute_1)', $fields['attribute_1']);
         $this->assertSame('attribute_2', $fields['attribute_2']);
         $this->assertArrayHasKey('firstname', $fields);
         $this->assertArrayHasKey('email', $fields);
@@ -95,7 +97,7 @@ class TokensImportAttributesTest extends TestBaseClass
         $this->assertSame(['attribute_1', 'attribute_2'], array_values(getAttributeFieldNames(self::$testSurvey->sid)));
 
         $fields = $this->getDuplicateCheckFields(self::$testSurvey);
-        $this->assertSame('Department - attribute_1', $fields['attribute_1']);
+        $this->assertSame('Department (attribute_1)', $fields['attribute_1']);
         $this->assertSame('attribute_2', $fields['attribute_2']);
     }
 }
