@@ -146,6 +146,9 @@
         background-image: none !important;
         padding: 0 !important;
         text-shadow: none !important;
+        // The file manager gives the current folder a white inner glow: It cannot be seen on the white background,
+        // but covers the light text in the dark mode
+        box-shadow: none !important;
         border: none !important;
         margin-left: 5px !important;
         text-overflow: ellipsis !important;

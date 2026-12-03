@@ -21080,6 +21080,7 @@ table [class^=ri-], table [class*=" ri-"] {
   background-image: none !important;
   padding: 0 !important;
   text-shadow: none !important;
+  box-shadow: none !important;
   border: none !important;
   margin-right: 5px !important;
   text-overflow: ellipsis !important;
@@ -22304,6 +22305,9 @@ a.em-var-error {
   color: #FFB870;
 }
 
+:root .select2-container--bootstrap-5 .select2-selection--single {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23D5D8E2' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
+}
 :root .select2-container--bootstrap-5 .select2-selection,
 :root .select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered,
 :root .select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option {

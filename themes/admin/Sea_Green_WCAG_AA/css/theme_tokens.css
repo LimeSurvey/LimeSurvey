@@ -161,6 +161,9 @@
 :root .lime-toggle-btn-group .btn-group .btn.btn-outline-lime-toggle.toggle-button:not(.disabled) {
   color: #1E1E1E !important;
 }
+:root .lime-toggle-btn-group:not(.light):not(.quick-access) .btn-group .btn-check:not(:checked) + .btn.btn-outline-lime-toggle.toggle-button:not(.disabled):not(.active) {
+  color: #fff !important;
+}
 :root .lime-toggle-btn-group .btn-group .btn.btn-outline-lime-toggle.toggle-button.disabled {
   color: #666B82 !important;
   opacity: 1;

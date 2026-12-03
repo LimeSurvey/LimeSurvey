@@ -232,6 +232,10 @@ a.em-var-error {
 :root {
     // Select2 dropdowns
     .select2-container--bootstrap-5 {
+        // The arrow: The Select2 theme has a dark one, this is the light one of the native selects
+        .select2-selection--single {
+            background-image : escape-svg($form-select-indicator);
+        }
         .select2-selection,
         .select2-selection--single .select2-selection__rendered,
         .select2-dropdown .select2-results__options .select2-results__option {

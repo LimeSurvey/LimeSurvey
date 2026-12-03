@@ -266,8 +266,16 @@ CKEDITOR.editorConfig = function (a) {
             'xml',
         ];
     
-        a.filebrowserBrowseUrl = CKEDITOR.basePath + "../kcfinder/browse.php?type\x3dfiles";
-        a.filebrowserImageBrowseUrl = CKEDITOR.basePath + "../kcfinder/browse.php?type\x3dimages";
+        // Dark mode of the admin pages (data-bs-theme, set by AdminTheme::registerAppearanceMode()): The file browser
+        // gets its dark theme and the text area dark colours. Both are light in the light mode
+        var isDarkMode = document.documentElement.getAttribute("data-bs-theme") === "dark";
+        var fileBrowserTheme = isDarkMode ? "\x26theme\x3ddark" : "";
+        if (isDarkMode) {
+            a.contentsCss = [CKEDITOR.getUrl("contents.css"), CKEDITOR.getUrl("contents-dark.css")];
+        }
+
+        a.filebrowserBrowseUrl = CKEDITOR.basePath + "../kcfinder/browse.php?type\x3dfiles" + fileBrowserTheme;
+        a.filebrowserImageBrowseUrl = CKEDITOR.basePath + "../kcfinder/browse.php?type\x3dimages" + fileBrowserTheme;
         a.filebrowserUploadUrl = CKEDITOR.basePath + "../kcfinder/upload.php?type\x3dfiles";
         a.filebrowserImageUploadUrl = CKEDITOR.basePath + "../kcfinder/upload.php?type\x3dimages";
         a.removeDialogTabs = "link:upload;image:Upload;html5video:Upload";

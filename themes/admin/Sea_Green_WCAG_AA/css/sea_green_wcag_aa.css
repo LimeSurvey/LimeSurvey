@@ -21104,6 +21104,7 @@ table [class^=ri-], table [class*=" ri-"] {
   background-image: none !important;
   padding: 0 !important;
   text-shadow: none !important;
+  box-shadow: none !important;
   border: none !important;
   margin-left: 5px !important;
   text-overflow: ellipsis !important;

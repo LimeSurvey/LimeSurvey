@@ -1,0 +1,27 @@
+/*
+ * Text area of the HTML editor in the dark mode of the admin pages, loaded after contents.css (see config.js).
+ * The colours of the dark mode of the Sea Green admin theme (assets/admin_themes/Sea_Green/_dark_palette.scss).
+ */
+html {
+	color-scheme: dark;
+}
+
+body {
+	/* Text: 14.15:1 on the background */
+	color: #e9eaf0;
+	background-color: #1b1c22;
+}
+
+a {
+	color: #4dd08a;
+}
+
+blockquote,
+hr {
+	border-color: #6e748c;
+}
+
+/* Placeholder of an empty text area (plugin editorplaceholder): 7.27:1 on the background */
+.cke_editable[data-cke-editorplaceholder]::before {
+	color: #a4a9bc;
+}

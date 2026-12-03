@@ -140,6 +140,11 @@ $tokens-dark-text             : #E9EAF0 !default; // 11.94:1 on the dark g-200
         .lime-toggle-btn-group .btn-group .btn.btn-outline-lime-toggle.toggle-button:not(.disabled) {
             color : $g-900 !important;
         }
+        // Toggle buttons on a dark or coloured track (e.g. "Simple / Advanced" of the question settings, purple):
+        // The options that are not selected keep their white text, also in the dark mode
+        .lime-toggle-btn-group:not(.light):not(.quick-access) .btn-group .btn-check:not(:checked) + .btn.btn-outline-lime-toggle.toggle-button:not(.disabled):not(.active) {
+            color : $white !important;
+        }
         // Disabled options (e.g. "Results" while the survey is not active): Readable (4.5:1), but lighter
         .lime-toggle-btn-group .btn-group .btn.btn-outline-lime-toggle.toggle-button.disabled {
             color   : $tokens-disabled-text !important;
