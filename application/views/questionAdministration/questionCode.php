@@ -7,7 +7,8 @@ $class = !$questionEditorView ? 'mb-4 col-12 scoped-responsive-fix-height' : '';
 ?>
 <div class="<?= $class ?>">
     <label for="questionCode"><?= gT('Code'); ?></label>
-    <?php $questionCodeHelp = gT("The question code is used for quick identification of this question and must be unique. It is especially useful if you wish to use the LimeSurvey assessments feature and/or the ExpressionScript."); ?>
+    <?php // Unescaped translation: it is encoded once for the attributes below ?>
+    <?php $questionCodeHelp = gT("The question code is used for quick identification of this question and must be unique. It is especially useful if you wish to use the LimeSurvey assessments feature and/or the ExpressionScript.", 'unescaped'); ?>
     <i class="ri-information-fill"
         data-bs-toggle="tooltip"
         tabindex="0"

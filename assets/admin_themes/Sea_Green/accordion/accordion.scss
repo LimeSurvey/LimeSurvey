@@ -21,9 +21,12 @@
         box-shadow: none;
         //box-shadow: $btn-hover-boxshadow;
     }
-    // Keyboard focus indicator
+    // Keyboard focus needs a visible indicator (WCAG 2.4.7)
     &:focus-visible {
-        @include inset-border(2px, $grape90);
+        box-shadow: inset 0 0 0 2px $grape;
+        // box-shadow is not drawn in forced-colors mode: the transparent outline shows there in a system colour
+        outline: 2px solid transparent;
+        outline-offset: -2px;
     }
 }
 
@@ -80,18 +83,11 @@
             box-shadow: none;
             //box-shadow: $btn-hover-boxshadow;
         }
-        // Keyboard focus indicator
         &:focus-visible {
-            @include inset-border(2px, $grape90);
+            box-shadow: inset 0 0 0 2px $grape;
+            outline: 2px solid transparent;
+            outline-offset: -2px;
         }
-    }
-
-    // "Show help" icon links next to the setting labels
-    .question-option-general-setting-block a[data-bs-toggle="collapse"]:focus-visible,
-    .ri-information-fill[tabindex]:focus-visible {
-        outline: 2px solid $grape90;
-        outline-offset: 2px;
-        border-radius: 2px;
     }
 
     .accordion-item {
@@ -99,5 +95,12 @@
         border-left: none;
         border-right: none;
         border-bottom: 1px solid $g-400;
+    }
+    // "Show help" icon links next to the setting labels
+    .question-option-general-setting-block a[data-bs-toggle="collapse"]:focus-visible,
+    .ri-information-fill[tabindex]:focus-visible {
+        outline: 2px solid $grape90;
+        outline-offset: 2px;
+        border-radius: 2px;
     }
 }
