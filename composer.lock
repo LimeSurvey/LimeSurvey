@@ -2202,16 +2202,16 @@
         },
         {
             "name": "shardj/zf1-future",
-            "version": "1.27.1",
+            "version": "1.27.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Shardj/zf1-future.git",
-                "reference": "dd456d9fc4c23022176ce73617890acfc55e4b66"
+                "reference": "ae00cdf2c841ed0ed06b1731f53ea8580b7c4a30"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Shardj/zf1-future/zipball/dd456d9fc4c23022176ce73617890acfc55e4b66",
-                "reference": "dd456d9fc4c23022176ce73617890acfc55e4b66",
+                "url": "https://api.github.com/repos/Shardj/zf1-future/zipball/ae00cdf2c841ed0ed06b1731f53ea8580b7c4a30",
+                "reference": "ae00cdf2c841ed0ed06b1731f53ea8580b7c4a30",
                 "shasum": ""
             },
             "require": {
@@ -2264,10 +2264,10 @@
             ],
             "support": {
                 "issues": "https://github.com/Shardj/zf1-future/issues",
-                "source": "https://github.com/Shardj/zf1-future/tree/release-1.27.1"
+                "source": "https://github.com/Shardj/zf1-future/tree/release-1.27.2"
             },
-            "time": "2026-11-12T16:36:12+00:00",
-            "published-time": "2026-11-12T16:36:56+00:00"
+            "time": "2026-11-28T10:10:02+00:00",
+            "published-time": "2026-11-28T10:12:13+00:00"
         },
         {
             "name": "symfony/deprecation-contracts",
