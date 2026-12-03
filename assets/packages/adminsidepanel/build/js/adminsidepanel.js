@@ -840,16 +840,23 @@ class QuestionExplorer {
 
     // Toolbar buttons
     html += '<div class="ls-flex-row button-sub-bar mb-2">';
-    html += '<div class="scoped-toolbuttons-right me-2">';
-    html += '<button class="btn btn-sm btn-outline-secondary toggle-organizer-btn" title="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate(allowOrganizer ? 'lockOrganizerTitle' : 'unlockOrganizerTitle') + '">';
-    html += '<i class="' + (allowOrganizer ? 'ri-lock-unlock-fill' : 'ri-lock-fill') + '"></i>';
+    // The three buttons are a list for assistive technology; the list items do not change the layout
+    html += '<div class="scoped-toolbuttons-right me-2" role="list">';
+    html += '<span role="listitem">';
+    html += '<button type="button" class="btn btn-sm btn-outline-secondary toggle-organizer-btn" title="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate(allowOrganizer ? 'lockOrganizerTitle' : 'unlockOrganizerTitle') + '">';
+    html += '<i class="' + (allowOrganizer ? 'ri-lock-unlock-fill' : 'ri-lock-fill') + '" aria-hidden="true"></i>';
     html += '</button>';
-    html += '<button class="btn btn-sm btn-outline-secondary me-2 expand-all-btn" title="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('expandAll') + '">';
-    html += '<i class="ri-expand-up-down-line"></i>';
+    html += '</span>';
+    html += '<span role="listitem">';
+    html += '<button type="button" class="btn btn-sm btn-outline-secondary me-2 expand-all-btn" title="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('expandAll') + '">';
+    html += '<i class="ri-expand-up-down-line" aria-hidden="true"></i>';
     html += '</button>';
-    html += '<button class="btn btn-sm btn-outline-secondary me-2 collapse-all-btn" title="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('collapseAll') + '">';
-    html += '<i class="ri-contract-up-down-line"></i>';
+    html += '</span>';
+    html += '<span role="listitem">';
+    html += '<button type="button" class="btn btn-sm btn-outline-secondary me-2 collapse-all-btn" title="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('collapseAll') + '">';
+    html += '<i class="ri-contract-up-down-line" aria-hidden="true"></i>';
     html += '</button>';
+    html += '</span>';
     html += '</div>';
     html += '</div>';
 
@@ -1147,7 +1154,7 @@ class QuestionExplorer {
           html += '</a>';
           html += '</li>';
         } else if (key === 'language' && Array.isArray(value)) {
-          html += '<li role="separator" class="dropdown-divider"></li>';
+          html += '<li class="dropdown-divider" aria-hidden="true"></li>';
           html += '<li class="dropdown-header">Survey logic file</li>';
           value.forEach(function (language) {
             html += '<li>';
@@ -1192,7 +1199,7 @@ class QuestionExplorer {
     html += '<li><button type="button" class="dropdown-item questionexplorer-move" data-direction="down" ' + dataAttributes + (canMoveDown ? '' : ' disabled') + '>';
     html += '<span class="ri-arrow-down-line" aria-hidden="true"></span> ' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].escapeHtml(_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('moveDown'));
     html += '</button></li>';
-    html += '<li role="separator" class="dropdown-divider"></li>';
+    html += '<li class="dropdown-divider" aria-hidden="true"></li>';
     return html;
   }
 
