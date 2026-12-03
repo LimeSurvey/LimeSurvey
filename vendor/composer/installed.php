@@ -332,9 +332,9 @@
             'dev_requirement' => false,
         ),
         'shardj/zf1-future' => array(
-            'pretty_version' => '1.27.1',
-            'version' => '1.27.1.0',
-            'reference' => 'dd456d9fc4c23022176ce73617890acfc55e4b66',
+            'pretty_version' => '1.27.2',
+            'version' => '1.27.2.0',
+            'reference' => 'ae00cdf2c841ed0ed06b1731f53ea8580b7c4a30',
             'type' => 'library',
             'install_path' => __DIR__ . '/../shardj/zf1-future',
             'aliases' => array(),

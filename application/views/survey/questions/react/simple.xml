@@ -161,7 +161,6 @@
                 <attribute>relevance</attribute>
                 <attribute>add_platform_info</attribute>
                 <attribute>statistics_graphtype</attribute>
-                <attribute>location_mapservice</attribute>
             </attributes>
         </theme>
         <theme>
