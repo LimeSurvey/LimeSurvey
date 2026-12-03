@@ -421,6 +421,43 @@ a.cke_dialog_ui_button_ok {
 .cke_combo_arrow {
     border-top-color : $g-900 !important;
 }
+// Toolbar buttons: The skin has light blue backgrounds for hovered, focused and pressed buttons, where the light icons
+// cannot be seen. The icons reach 3:1 on these backgrounds
+a.cke_button_off:hover,
+a.cke_button_off:focus,
+a.cke_button_off:active,
+a.cke_button_disabled:hover,
+a.cke_button_disabled:focus,
+a.cke_button_disabled:active {
+    background : $g-400 !important;
+}
+.cke_button_on {
+    background : $g-600 !important;
+}
+// Frame of the dropdown lists of the toolbar, their content is styled in assets/packages/ckeditor/contents-dark.css
+.cke_combopanel {
+    background-color : $surface-bg !important;
+    border-color     : $g-600 !important;
+}
+// HTML source view: The editor resets the text colour of every element in its dialogs to a dark grey,
+// so the text without a syntax colour could not be seen on the dark theme of the source view
+.cke_reset_all .CodeMirror pre.CodeMirror-line,
+.cke_reset_all .CodeMirror pre.CodeMirror-line > span {
+    color : $g-900;
+}
+// Buttons above the HTML source view: Their icons are dark images
+.searchCodeButton span,
+.replaceCodeButton span,
+.autoFormat span,
+.CommentSelectedRange span,
+.UncommentSelectedRange span {
+    filter : invert(1);
+}
+// Preview of the image dialog: The same dark background as the text area of the editor
+.cke_dialog .ImagePreviewBox {
+    background-color : $surface-bg !important;
+    border-color     : $g-600 !important;
+}
 
 // A filled alert in the "dark" colour: That colour is the light text colour in the dark mode
 .alert-filled-dark {

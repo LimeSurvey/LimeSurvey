@@ -1,5 +1,6 @@
 /*
  * Text area of the HTML editor in the dark mode of the admin pages, loaded after contents.css (see config.js).
+ * The dropdown lists of the toolbar (format, font, ...) load it too, after the CSS of the skin.
  * The colours of the dark mode of the Sea Green admin theme (assets/admin_themes/Sea_Green/_dark_palette.scss).
  */
 html {
@@ -24,4 +25,27 @@ hr {
 /* Placeholder of an empty text area (plugin editorplaceholder): 7.27:1 on the background */
 .cke_editable[data-cke-editorplaceholder]::before {
 	color: #a4a9bc;
+}
+
+/* Dropdown lists of the toolbar: The skin gives them a light title, white borders and light blue backgrounds */
+.cke_panel_grouptitle {
+	color: #e9eaf0;
+	/* The editor adds a light gradient (uiColor) with a more specific selector */
+	background: #272a33 !important;
+	border-bottom-color: #434756;
+}
+
+.cke_panel_listItem a {
+	border-color: #1b1c22;
+}
+
+.cke_panel_listItem a:hover,
+.cke_panel_listItem a:focus,
+.cke_panel_listItem a:active {
+	background-color: #32353f;
+}
+
+/* Text: 7.69:1 on the background */
+.cke_panel_listItem.cke_selected a {
+	background-color: #434756;
 }

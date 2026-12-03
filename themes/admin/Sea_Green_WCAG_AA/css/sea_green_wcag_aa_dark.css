@@ -22518,6 +22518,42 @@ a.cke_dialog_ui_button_ok {
   border-top-color: #E9EAF0 !important;
 }
 
+a.cke_button_off:hover,
+a.cke_button_off:focus,
+a.cke_button_off:active,
+a.cke_button_disabled:hover,
+a.cke_button_disabled:focus,
+a.cke_button_disabled:active {
+  background: #434756 !important;
+}
+
+.cke_button_on {
+  background: #6E748C !important;
+}
+
+.cke_combopanel {
+  background-color: #1B1C22 !important;
+  border-color: #6E748C !important;
+}
+
+.cke_reset_all .CodeMirror pre.CodeMirror-line,
+.cke_reset_all .CodeMirror pre.CodeMirror-line > span {
+  color: #E9EAF0;
+}
+
+.searchCodeButton span,
+.replaceCodeButton span,
+.autoFormat span,
+.CommentSelectedRange span,
+.UncommentSelectedRange span {
+  filter: invert(1);
+}
+
+.cke_dialog .ImagePreviewBox {
+  background-color: #1B1C22 !important;
+  border-color: #6E748C !important;
+}
+
 .alert-filled-dark {
   background-color: #434756;
   border-color: transparent;
