@@ -196,6 +196,7 @@ class Question extends LSActiveRecord
             array('same_default', 'numerical', 'integerOnly' => true, 'allowEmpty' => true),
             // Core types have one character, plugin types up to 30 (see QuestionTypeRegistry)
             array('type', 'length', 'min' => 1, 'max' => 30),
+            array('type', 'validateTypeExists'),
             array('relevance', 'LSYii_FilterValidator', 'filter' => 'trim', 'skipOnEmpty' => true),
             array('preg', 'safe'),
             array('modulename', 'length', 'max' => 255),
@@ -840,26 +841,26 @@ class Question extends LSActiveRecord
 
     /**
      * Return if question allow other
-     * @return boolean
+     * @return boolean True if the question is no subquestion and its type allows "Other", false for an unknown type
      */
     public function getAllowOther()
     {
         return (
             !$this->parent_qid
-            && $this->getQuestionType()->other
+            && !empty($this->getQuestionType()?->other)
         );
     }
 
     /**
      * Return if question has managed subquestions
-     * usage in rules : allow set other even if existing subquestions 'other' exist (but deleted after)
-     * @return boolean
+     * usage in rules: allow set other even if existing subquestions 'other' exist (but deleted after)
+     * @return boolean True if the question is no subquestion and its type has subquestions, false for an unknown type
      */
     public function getAllowSubquestions()
     {
         return (
             !$this->parent_qid
-            && $this->getQuestionType()->subquestions
+            && !empty($this->getQuestionType()?->subquestions)
         );
     }
 
@@ -1139,6 +1140,25 @@ class Question extends LSActiveRecord
         parent::afterFind();
         $this->savedOther = $this->other;
         $this->savedType = $this->type;
+    }
+
+    /**
+     * Validates that a new or changed type of a question exists: a core type or a type added by an active plugin
+     * (see QuestionTypeRegistry). Otherwise the survey couldn't show the question. An unchanged type isn't checked,
+     * so that a question of a type whose plugin was deactivated can still be saved. Subquestions are not checked.
+     *
+     * @param string $attribute The validated attribute, "type"
+     * @return void
+     */
+    public function validateTypeExists($attribute)
+    {
+        $type = (string) $this->type;
+        if ($this->parent_qid || $type === '' || (!$this->getIsNewRecord() && $type === (string) $this->savedType)) {
+            return;
+        }
+        if (!(new QuestionTypeRegistry())->has($type)) {
+            $this->addError($attribute, sprintf(gT('Unknown question type: %s', 'unescaped'), $type));
+        }
     }
 
     /**

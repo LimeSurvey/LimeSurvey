@@ -155,8 +155,19 @@ function retrieveAnswers($ia)
     $oQuestion = Question::model()->findByPk($ia[0]);
     $oQuestionTemplate = QuestionTemplate::getNewInstance($oQuestion);
     $oQuestionTemplate->registerAssets(); // Register the custom assets of the question template, if needed
-    $oRenderer = $oQuestion->getRenderererObject($ia);
-    $values = $oRenderer->render();
+    try {
+        $oRenderer = $oQuestion->getRenderererObject($ia);
+    } catch (InvalidArgumentException $exception) {
+        // The question type is unknown, e.g. a type added by a plugin that was deactivated afterwards: The question
+        // is shown without answer input, so that the rest of the page still works
+        Yii::log(
+            sprintf('Question %s of type "%s" can not be shown: %s', $ia[0], $oQuestion->type, $exception->getMessage()),
+            CLogger::LEVEL_ERROR,
+            'application.helpers.qanda'
+        );
+        $oRenderer = null;
+    }
+    $values = $oRenderer ? $oRenderer->render() : ['', []];
 
 
     if (isset($values)) {

@@ -1078,7 +1078,9 @@ function getExtendedAnswer($iSurveyID, $sFieldCode, $sValue, $sLanguage, $questi
                 $fields
             );
             if ($answerText !== null) {
-                return $answerText;
+                // The formatter returns plain text, this function returns HTML like the answer texts it shows: A
+                // '<' in the text must not become a tag
+                return htmlspecialchars($answerText, ENT_QUOTES, 'UTF-8');
             }
         }
 
@@ -1617,10 +1619,10 @@ function getFieldName(string $tableName, string $fieldName, array $rawQuestions,
 * @param ?boolean $force_refresh - Forces to really refresh the array, not just take the session copy
 * @param bool|int $questionid Limit to a certain qid only (for question preview) - default is false
 * @param string $sLanguage The language to use
-* @param array $aDuplicateQIDs
+* @param array $aDuplicateQIDs Filled with the questions whose field name is already used: question ID => fieldname, question and group ID
 * @param array $surveyReplacements needed to replace qids with the correct values, for example during import
 * @param bool $includeAllAnswerOptions Include all answer options in the fieldmap (e.g. ignore min-max answers values) - default is false
-* @return array
+* @return array The fields keyed by field name, each with its question data (type, question ID, group ID, ...)
 */
 function createFieldMap($survey, $style = 'short', $force_refresh = false, $questionid = false, $sLanguage = '', &$aDuplicateQIDs = array(), $surveyReplacements = [], $includeAllAnswerOptions = false)
 {

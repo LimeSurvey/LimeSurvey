@@ -697,7 +697,7 @@ class QuestionTheme extends LSActiveRecord
     /**
      * Returns all Question Meta Data for the question type selector
      *
-     * @return QuestionTheme[]
+     * @return QuestionTheme[] The visible question themes the selector offers
      */
     public static function findAllQuestionMetaDataForSelector()
     {

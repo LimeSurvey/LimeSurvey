@@ -242,6 +242,12 @@ class PluginQuestionTypeTest extends TestBaseClass
             getExtendedAnswer(self::$surveyId, 'Q' . self::$qid, self::ANSWER, 'en')
         );
         $this->assertSame('', getExtendedAnswer(self::$surveyId, 'Q' . self::$qid, '', 'en'), 'Empty stays empty');
+        // The formatter returns plain text: The response view shows a '<' in it as text, not as a tag
+        $answer = 'Signed by <b>"J. Doe"</b> & more';
+        $this->assertSame(
+            'Formatted in en (Q' . self::$qid . '): ' . $answer,
+            \viewHelper::responseValueToText(getExtendedAnswer(self::$surveyId, 'Q' . self::$qid, $answer, 'en'), $answer)
+        );
 
         $list = \Question::model()->findByAttributes(
             ['sid' => self::$surveyId, 'parent_qid' => 0, 'title' => 'ListRadio']
@@ -351,6 +357,54 @@ class PluginQuestionTypeTest extends TestBaseClass
         } finally {
             self::subscribeTestPlugin();
         }
+    }
+
+    /**
+     * A question can get the type of an active plugin, not an unknown type. A question keeping the type of a
+     * deactivated plugin can still be saved.
+     *
+     * @return void
+     */
+    public function testOnlyExistingTypesCanBeSet(): void
+    {
+        $newQuestion = new \Question();
+        $newQuestion->sid = self::$surveyId;
+        $newQuestion->type = self::TYPE;
+        $this->assertTrue($newQuestion->validate(['type']), 'The type of an active plugin');
+        $newQuestion->type = 'shorttext';
+        $this->assertFalse($newQuestion->validate(['type']), 'An unknown type');
+        $newQuestion->type = \Question::QT_S_SHORT_FREE_TEXT;
+        $this->assertTrue($newQuestion->validate(['type']), 'A core type');
+
+        \Yii::app()->getPluginManager()->unsubscribe(self::$plugin, QuestionTypeRegistry::EVENT);
+        try {
+            $question = \Question::model()->findByPk(self::$qid);
+            $this->assertTrue($question->validate(['type']), 'The unchanged type of a deactivated plugin');
+            $newQuestion->type = self::TYPE;
+            $this->assertFalse($newQuestion->validate(['type']), 'The type of a deactivated plugin on a new question');
+        } finally {
+            self::subscribeTestPlugin();
+        }
+    }
+
+    /**
+     * Without the plugin, a question of the type is shown without answer input instead of breaking the page.
+     *
+     * @return void
+     */
+    public function testQuestionIsShownWithoutInputWithoutThePlugin(): void
+    {
+        $question = \Question::model()->findByPk(self::$qid);
+        \Yii::app()->getPluginManager()->unsubscribe(self::$plugin, QuestionTypeRegistry::EVENT);
+        try {
+            $this->startSurvey();
+            list($qanda, $inputNames) = \retrieveAnswers($this->getFieldArray($question));
+        } finally {
+            self::subscribeTestPlugin();
+        }
+
+        $this->assertSame([], $inputNames);
+        $this->assertStringNotContainsString('name="Q' . self::$qid . '"', (string) $qanda[1]);
     }
 
     /**
