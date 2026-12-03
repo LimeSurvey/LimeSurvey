@@ -45,7 +45,9 @@
       position: absolute;
       border: none;
       outline: none;
-      color: $white;
+      // The select lies under the survey title, which shows the text. Its own text must not be seen:
+      // White text was only hidden on the white page, not in the dark mode
+      color: transparent;
       z-index: 1;
 
       option {

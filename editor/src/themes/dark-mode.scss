@@ -64,6 +64,30 @@ $dark-text-grape: #b39bff;
   --bs-link-color-rgb: #{to-rgb($dark-text-green)};
   --bs-link-hover-color: #{tint-color($dark-text-green, 20%)};
   --bs-link-hover-color-rgb: #{to-rgb(tint-color($dark-text-green, 20%))};
+
+  // Popups (SweetAlert2): Their background is white in the light mode
+  --swal2-background: #{$dark-surface-bg};
+  --swal2-color: #{$dark-g-900};
+  --swal2-close-button-color: #{$dark-g-700};
+  --swal2-input-background: #{$dark-g-200};
+  --swal2-footer-border-color: #{$dark-g-400};
+
+  // Code editor (components/UIComponents/ContentEditor/CodeEditor/CodeEditor.js and
+  // ExpressionScriptEditor/expressionScriptExtensions.js). The colours of the expressions reach
+  // at least 4.5:1 on the background and on the active line
+  --ls-code-bg: #{$dark-surface-bg};
+  --ls-code-border: #{$dark-g-600};
+  --ls-code-gutter-bg: #{$dark-g-200};
+  --ls-code-active-gutter-bg: #{$dark-g-400};
+  --ls-code-active-line-bg: #{$dark-g-200};
+  --ls-code-selection-bg: #2f4a78;
+  --ls-code-text: #{$dark-g-900};
+  --ls-code-function: #8ab4ff;
+  --ls-code-string: #{$dark-g-700};
+  --ls-code-variable: #7fb0ff;
+  --ls-code-keyword: #{$dark-text-grape};
+  --ls-code-number: #e8a76f;
+  --ls-code-error: #{$dark-text-red};
 }
 
 // White and light backgrounds. The Bootstrap variables behind them are also used for white and light text
@@ -549,8 +573,15 @@ $dark-text-grape: #b39bff;
     color: $dark-g-700;
   }
 
-  // Tutorial: The tooltip keeps its light green background, so its text stays dark
+  // Tutorial: The tooltip keeps its light green background, so its text stays dark.
+  // The text classes (e.g. semi18) take their colour from the variables, so they get the light mode values here
   .tutorial-tooltip {
+    --ls-g-900: #{$g-900-base};
+    --ls-g-900-bg: #{$g-900-base};
+    --ls-g-700: #{$g-700-base};
+    --ls-g-300: #{$g-300-base};
+    // The arrow buttons take their colour from the Bootstrap text colour
+    --bs-body-color: #{$g-900-base};
     color: $g-900-base;
   }
 
