@@ -59,7 +59,6 @@ class TokensImportAttributesTest extends TestBaseClass
     private function getDuplicateCheckFields(\Survey $survey): array
     {
         $method = new \ReflectionMethod(\Tokens::class, 'getImportDuplicateCheckFields');
-        $method->setAccessible(true);
         return $method->invoke($this->controller, $survey);
     }
 
@@ -90,7 +89,6 @@ class TokensImportAttributesTest extends TestBaseClass
     public function testCreatedParticipantTableIsKnownInTheSameRequest(): void
     {
         $method = new \ReflectionMethod(\Tokens::class, 'verifyAndCreateTokenTable');
-        $method->setAccessible(true);
         $method->invoke($this->controller, self::$testSurvey);
 
         $this->assertTrue(self::$testSurvey->hasTokensTable);
