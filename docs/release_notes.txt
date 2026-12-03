@@ -34,6 +34,12 @@ Thank you to everyone who helped with this new release!
 
 CHANGE LOG
 ------------------------------------------------------
+Changes from 5.6.96 (SondagesPro) to 5.6.97 (SondagesPro) December 3, 2026
+- Important: the Twig embed tag is no longer allowed in survey themes, no core theme uses it
+- Fixed issue [security]: Twig sandbox bypass with a dynamic embed parent
+- Fixed issue [security] #20908: Missing authorization vulnerability in survey permissions
+- Fixed issue [security] #20886: Bounce account settings readable in survey themes through aSurveyInfo
+
 Changes from 5.6.95 (SondagesPro) to 5.6.96 (SondagesPro) December 2, 2026
 - Fixed issue: getConfig in twig always return false
 
