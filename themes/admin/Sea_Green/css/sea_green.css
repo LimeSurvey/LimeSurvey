@@ -21353,6 +21353,8 @@ input[type=checkbox]:checked:after {
 }
 input[type=checkbox]:focus-visible:after {
   box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8146F6;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
 .checkbox input[type=checkbox] {
@@ -21428,6 +21430,8 @@ input[type=checkbox]:focus-visible:after {
 }
 .checkbox input[type=checkbox]:focus-visible:after {
   box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8146F6;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
 .checkbox-inline input[type=checkbox] {
@@ -21503,6 +21507,8 @@ input[type=checkbox]:focus-visible:after {
 }
 .checkbox-inline input[type=checkbox]:focus-visible:after {
   box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8146F6;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
 .form-check-input:focus {
