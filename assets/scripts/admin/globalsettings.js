@@ -162,14 +162,14 @@ function bindSendTestEmail() {
         event.preventDefault();
         var modal = $('#sendtestemail-confirmation-modal');
         var href = $(this).data('href');
-        modal.find('.ajaxloader').show();
         modal.find('.modal-content').html('');
-        modal.modal('show');
         $.ajax({
             url: href,
             success: function (html) {
                 modal.find('.ajaxloader').hide();
                 modal.find('.modal-content').html(html);
+                // The title is part of the loaded content: the dialog is shown once it has its name
+                modal.modal('show');
             }
         });
     });
