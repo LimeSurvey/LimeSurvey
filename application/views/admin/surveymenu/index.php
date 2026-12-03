@@ -75,7 +75,8 @@ echo viewHelper::getViewTestTag('surveyMenus');
 <input type="hidden" id="surveymenu_open_url_selected_entry" value="0"/>
 <!-- modal! -->
 
-<div class="modal fade" id="editcreatemenu" tabindex="-1" role="dialog">
+<?php // The title is part of the form loaded by ajax (_form.php) ?>
+<div class="modal fade" id="editcreatemenu" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="editcreatemenu-title editcreatemenu-title-dialogsr">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
         </div>
@@ -161,5 +162,21 @@ echo viewHelper::getViewTestTag('surveyMenus');
         })
     }
     surveyMenuEntryFunctions();
+
+    // The create / edit dialogs are opened by script: give the focus back to the control that opened them
+    // (for an action of a row menu, which is hidden again, to the button of that menu)
+    $('#editcreatemenu, #editcreatemenuentry').on('show.bs.modal', function () {
+        var opener = document.activeElement;
+        var $menu = $(opener).closest('.dropdown-menu[data-for-ls-dropdown-toggle-id]');
+        if ($menu.length) {
+            opener = document.querySelector('[data-ls-dropdown-toggle-id="' + $menu.attr('data-for-ls-dropdown-toggle-id') + '"]');
+        }
+        $(this).data('opener', opener);
+    }).on('hidden.bs.modal', function () {
+        var opener = $(this).data('opener');
+        if (opener && document.body.contains(opener) && $(opener).is(':visible')) {
+            opener.focus();
+        }
+    });
 </script>
 
