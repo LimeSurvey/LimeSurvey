@@ -2488,7 +2488,16 @@ class Sidebar {
     const isRTL = _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].getComputed('isRTL');
     const grow = e.key === 'ArrowRight' !== !!isRTL;
     const current = typeof this.sideBarWidth === 'string' ? parseInt(this.sideBarWidth) : this.sideBarWidth;
-    const maxWidth = Math.floor(screen.width / 2);
+    if (!grow && current <= 250) {
+      // Same as dragging the handle below the minimum width: collapse the side menu
+      this.toggleCollapse();
+      _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].commit('changeSidebarwidth', 340);
+      // The handle is not available while collapsed: continue on the button that expands the side menu again
+      $(this.container).find('.expand-sidebar-btn').trigger('focus');
+      return;
+    }
+    // Same limits as dragging: half of the screen, and never wider than the window
+    const maxWidth = Math.max(250, Math.min(Math.floor(screen.width / 2), window.innerWidth - 24));
     const newWidth = Math.max(250, Math.min(maxWidth, current + (grow ? 20 : -20)));
     this.sideBarWidth = newWidth;
     _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].commit('changeSidebarwidth', newWidth);
@@ -2837,7 +2846,7 @@ class Sidebar {
       html += '<div class="ls-flex-item grow-10 col-12">' + '<ul class="nav nav-tabs" id="adminsidepanel-sidebar-tablist" role="tablist">' + '<li class="nav-item" role="presentation">' + '<a id="adminsidepanel__sidebar--selectorSettingsButton" class="nav-link sidebar-tab-link' + (settingsSelected ? ' active' : '') + '" href="#settings" data-tab="settings" role="tab" aria-controls="sidemenu-container" aria-selected="' + (settingsSelected ? 'true' : 'false') + '" tabindex="' + (settingsSelected ? '0' : '-1') + '">' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('settings') + '</a>' + '</li>' + '<li class="nav-item" role="presentation">' + '<a id="adminsidepanel__sidebar--selectorStructureButton" class="nav-link sidebar-tab-link' + (structureSelected ? ' active' : '') + '" href="#structure" data-tab="questiontree" role="tab" aria-controls="questionexplorer-container" aria-selected="' + (structureSelected ? 'true' : 'false') + '" tabindex="' + (structureSelected ? '0' : '-1') + '">' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('structure') + '</a>' + '</li>' + '</ul>' + '</div>';
     } else {
       const arrowClass = isRTL ? 'ri-arrow-left-s-line' : 'ri-arrow-right-s-line';
-      html += '<button class="btn btn-outline-secondary ls-space padding left-15 right-15 expand-sidebar-btn">' + '<i class="' + arrowClass + '"></i>' + '</button>';
+      html += '<button type="button" class="btn btn-outline-secondary ls-space padding left-15 right-15 expand-sidebar-btn" aria-label="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].escapeHtml(_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('expandSidebar')) + '">' + '<i class="' + arrowClass + '" aria-hidden="true"></i>' + '</button>';
     }
     html += '</div>';
     html += '</div>';

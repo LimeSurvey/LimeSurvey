@@ -20782,8 +20782,9 @@ table [class^=ri-], table [class*=" ri-"] {
   box-shadow: none;
 }
 .accordion-button:focus-visible {
-  outline: none;
-  box-shadow: inset -2px 0 0 rgba(123, 97, 255, 0.9), inset 2px 0 0 rgba(123, 97, 255, 0.9), inset 0 -2px 0 rgba(123, 97, 255, 0.9), inset 0 2px 0 rgba(123, 97, 255, 0.9);
+  box-shadow: inset 0 0 0 2px #8146F6;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
 }
 
 .accordion-item {
@@ -20838,8 +20839,16 @@ table [class^=ri-], table [class*=" ri-"] {
 }
 #advanced-question-editor .accordion-button:focus-visible,
 #copy-question .accordion-button:focus-visible {
-  outline: none;
-  box-shadow: inset -2px 0 0 rgba(123, 97, 255, 0.9), inset 2px 0 0 rgba(123, 97, 255, 0.9), inset 0 -2px 0 rgba(123, 97, 255, 0.9), inset 0 2px 0 rgba(123, 97, 255, 0.9);
+  box-shadow: inset 0 0 0 2px #8146F6;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+#advanced-question-editor .accordion-item,
+#copy-question .accordion-item {
+  border-top: none;
+  border-right: none;
+  border-left: none;
+  border-bottom: 1px solid #D3D5DA;
 }
 #advanced-question-editor .question-option-general-setting-block a[data-bs-toggle=collapse]:focus-visible,
 #advanced-question-editor .ri-information-fill[tabindex]:focus-visible,
@@ -20848,13 +20857,6 @@ table [class^=ri-], table [class*=" ri-"] {
   outline: 2px solid rgba(123, 97, 255, 0.9);
   outline-offset: 2px;
   border-radius: 2px;
-}
-#advanced-question-editor .accordion-item,
-#copy-question .accordion-item {
-  border-top: none;
-  border-right: none;
-  border-left: none;
-  border-bottom: 1px solid #D3D5DA;
 }
 
 /* See https://manual.limesurvey.org/Expression_Manager#Syntax_Highlighting for color,  */
