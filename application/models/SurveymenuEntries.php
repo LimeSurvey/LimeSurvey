@@ -259,7 +259,8 @@ class SurveymenuEntries extends LSActiveRecord
                 return "<i class='fa fa-" . CHtml::encode($data->menu_icon) . "' aria-hidden='true'></i>"
                     . "<span class='visually-hidden'>" . CHtml::encode($data->menu_icon) . "</span>";
             case 'image':
-                return '<img width="60px" src="' . CHtml::encode($data->menu_icon) . '" alt="' . CHtml::encode($data->menu_title) . '" />';
+                // The alternative text names the icon (file name without path and extension), like the icon name of the font icons
+                return '<img width="60px" src="' . CHtml::encode($data->menu_icon) . '" alt="' . CHtml::encode(pathinfo((string) $data->menu_icon, PATHINFO_FILENAME)) . '" />';
             case 'remix':
                 return "<i class='icon " . CHtml::encode($data->menu_icon) . "' aria-hidden='true'></i>"
                     . "<span class='visually-hidden'>" . CHtml::encode($data->menu_icon) . "</span>";
