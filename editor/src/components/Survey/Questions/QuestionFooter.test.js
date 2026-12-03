@@ -112,6 +112,24 @@ describe('QuestionFooter label sets', () => {
     ).not.toBeInTheDocument()
   })
 
+  test.each([
+    ['single', 'SINGLE_CHOICE_IMAGE_SELECT'],
+    ['multiple', 'MULTIPLE_CHOICE_IMAGE_SELECT'],
+  ])(
+    'Does not show the save label set icon for %s choice image select questions',
+    async (_, typeKey) => {
+      await renderFooter({
+        questionThemeName: getQuestionTypeInfo()[typeKey].theme,
+        answers: [{ aid: 1, code: 'A1', l10ns: {} }],
+        subquestions: [{ qid: 2, title: 'SQ001', l10ns: {} }],
+      })
+
+      expect(
+        screen.queryByTestId('question-footer-save-label-set-icon')
+      ).not.toBeInTheDocument()
+    }
+  )
+
   test('Does not show the save label set icon when the question is not focused', async () => {
     await renderFooter(
       {

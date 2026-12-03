@@ -85,29 +85,59 @@ class LabelSetService
             // No set can contain an invalid language code, so the filter matches nothing
             return [];
         }
-        $matchingSets = [];
-        foreach ($this->labelSet->findAll(['order' => 'label_name']) as $labelSet) {
-            if (!array_diff($languages, $labelSet->getLanguageArray())) {
-                $matchingSets[(int)$labelSet->lid] = $labelSet;
+
+        // One query: The language filter, the label counts and, without plugins, the update check
+        // run in SQL, so no model per set is loaded and no list of ids is built
+        [$conditions, $params] = $this->getLanguageConditions($languages);
+        $select = [
+            'ls.lid',
+            'ls.label_name',
+            'ls.languages',
+            'COALESCE(stats.labelcount, 0) AS labelcount',
+            'COALESCE(stats.assessmentcount, 0) AS assessmentcount',
+        ];
+        $askPlugins = false;
+        if ($onlyUpdatable && !$this->hasGlobalUpdatePermission()) {
+            [$updateCondition, $updateParams] = $this->getDefaultUpdateCondition();
+            $params = array_merge($params, $updateParams);
+            $askPlugins = $this->hasPermissionPlugins();
+            if ($askPlugins) {
+                // Plugins decide per set before the default rules: Only mark the default here
+                $select[] = '(CASE WHEN ' . $updateCondition . ' THEN 1 ELSE 0 END) AS defaultupdate';
+            } else {
+                $conditions[] = $updateCondition;
             }
         }
-        if ($onlyUpdatable && !$this->hasGlobalUpdatePermission()) {
-            $ownerIds = array_map(static fn (LabelSet $labelSet): int => (int)$labelSet->owner_id, $matchingSets);
-            $matchingSets = array_intersect_key($matchingSets, array_flip($this->filterUpdatableIds($ownerIds)));
+
+        $command = $this->app->db->createCommand()
+            ->select($select)
+            ->from('{{labelsets}} ls')
+            ->leftJoin(
+                '(SELECT lid, COUNT(*) AS labelcount,'
+                . ' SUM(CASE WHEN assessment_value <> 0 THEN 1 ELSE 0 END) AS assessmentcount'
+                . ' FROM {{labels}} GROUP BY lid) stats',
+                'stats.lid = ls.lid'
+            )
+            ->order('ls.label_name');
+        if ($conditions) {
+            $command->where(implode(' AND ', $conditions), $params);
+        } elseif ($params) {
+            $command->params = $params;
         }
 
-        $labelStats = $this->getLabelStats(
-            array_map(static fn (LabelSet $labelSet): int => (int)$labelSet->lid, $matchingSets)
-        );
         $result = [];
-        foreach ($matchingSets as $labelSet) {
-            $stats = $labelStats[(int)$labelSet->lid] ?? ['labelcount' => 0, 'assessmentcount' => 0];
+        foreach ($command->queryAll() as $row) {
+            $lid = (int)$row['lid'];
+            if ($askPlugins && !($this->getPluginPermission($lid) ?? (bool)$row['defaultupdate'])) {
+                continue;
+            }
             $result[] = [
-                'lid' => (int)$labelSet->lid,
-                'name' => flattenText($labelSet->label_name),
-                'languages' => $labelSet->getLanguageArray(),
-                'labelCount' => (int)$stats['labelcount'],
-                'hasAssessmentValues' => (int)$stats['assessmentcount'] > 0,
+                'lid' => $lid,
+                'name' => flattenText($row['label_name']),
+                // Split like LabelSet::getLanguageArray()
+                'languages' => explode(' ', (string)$row['languages']),
+                'labelCount' => (int)$row['labelcount'],
+                'hasAssessmentValues' => (int)$row['assessmentcount'] > 0,
             ];
         }
         return $result;
@@ -116,8 +146,9 @@ class LabelSetService
     /**
      * Whether the current user may overwrite at least one label set.
      *
-     * The editor asks for it on every load, so it costs a fixed number of queries,
-     * however many label sets there are, and doesn't count labels like getLabelSets() does.
+     * The editor asks for it on every load. Without permission plugins, it is one query
+     * however many label sets there are. With plugins, they are asked per set until one set
+     * qualifies, starting with the sets the default rules allow.
      *
      * @return bool True when there is a label set the user may overwrite
      */
@@ -126,16 +157,101 @@ class LabelSetService
         if ($this->hasGlobalUpdatePermission()) {
             return $this->labelSet->exists();
         }
-        // Only the ids and owners, no model per set
-        $rows = $this->app->db->createCommand()
-            ->select(['lid', 'owner_id'])
-            ->from('{{labelsets}}')
-            ->queryAll();
-        $ownerIds = [];
-        foreach ($rows as $row) {
-            $ownerIds[(int)$row['lid']] = (int)$row['owner_id'];
+        [$updateCondition, $params] = $this->getDefaultUpdateCondition();
+        $db = $this->app->db;
+
+        if (!$this->hasPermissionPlugins()) {
+            $lid = $db->createCommand()
+                ->select('ls.lid')
+                ->from('{{labelsets}} ls')
+                ->where($updateCondition, $params)
+                ->limit(1)
+                ->queryScalar();
+            return $lid !== false;
         }
-        return !empty($this->filterUpdatableIds($ownerIds));
+
+        // Streamed, so the loop can stop at the first set without reading the others
+        $reader = $db->createCommand()
+            ->select(['ls.lid', '(CASE WHEN ' . $updateCondition . ' THEN 1 ELSE 0 END) AS defaultupdate'])
+            ->from('{{labelsets}} ls')
+            ->order(['defaultupdate DESC', 'ls.lid'])
+            ->query($params);
+        try {
+            foreach ($reader as $row) {
+                if ($this->getPluginPermission((int)$row['lid']) ?? (bool)$row['defaultupdate']) {
+                    return true;
+                }
+            }
+        } finally {
+            $reader->close();
+        }
+        return false;
+    }
+
+    /**
+     * SQL conditions that keep only the label sets containing all of the languages.
+     *
+     * The languages column holds the codes separated by single spaces (see LabelSet::getLanguageArray()).
+     * Language codes only contain letters and dashes, so they can't contain LIKE wildcards.
+     *
+     * @param string[] $languages Language codes from normaliseLanguages()
+     * @return array{0: string[], 1: array<string, string>} The conditions on the alias "ls", and their params
+     */
+    protected function getLanguageConditions(array $languages): array
+    {
+        $conditions = [];
+        $params = [];
+        foreach (array_values($languages) as $index => $language) {
+            $conditions[] = "(ls.languages = :language{$index} OR ls.languages LIKE :languageStart{$index}"
+                . " OR ls.languages LIKE :languageEnd{$index} OR ls.languages LIKE :languageMiddle{$index})";
+            $params[":language{$index}"] = $language;
+            $params[":languageStart{$index}"] = $language . ' %';
+            $params[":languageEnd{$index}"] = '% ' . $language;
+            $params[":languageMiddle{$index}"] = '% ' . $language . ' %';
+        }
+        return [$conditions, $params];
+    }
+
+    /**
+     * SQL condition for the label sets the current user may overwrite when no plugin decides,
+     * for a user without the global update right.
+     *
+     * The same rules Permission::hasPermission() applies after the plugins: The owner, a superadmin
+     * or a label set permission row with the update right.
+     *
+     * @return array{0: string, 1: array<string, int|string>} The condition on the alias "ls", and its params
+     */
+    protected function getDefaultUpdateCondition(): array
+    {
+        $userId = (int)$this->permission->getUserId();
+        if ($userId <= 0) {
+            return ['1 = 0', []];
+        }
+        if ($this->permission->hasGlobalPermission('superadmin', 'read')) {
+            return ['1 = 1', []];
+        }
+        $condition = '(ls.owner_id = :updateOwnerId OR EXISTS (SELECT 1 FROM {{permissions}} p'
+            . ' WHERE p.entity = :updateEntity AND p.permission = :updatePermission'
+            . ' AND p.uid = :updateUserId AND p.update_p <> 0 AND p.entity_id = ls.lid))';
+        return [
+            $condition,
+            [
+                ':updateOwnerId' => $userId,
+                ':updateEntity' => 'labelset',
+                ':updatePermission' => 'labelset',
+                ':updateUserId' => $userId,
+            ],
+        ];
+    }
+
+    /**
+     * Whether a plugin may decide about label set permissions (beforeHasPermission).
+     *
+     * @return bool True when the plugins have to be asked per set
+     */
+    protected function hasPermissionPlugins(): bool
+    {
+        return $this->app->getPluginManager()->hasSubscribers('beforeHasPermission');
     }
 
     /**
@@ -366,41 +482,6 @@ class LabelSetService
     }
 
     /**
-     * Ids of the label sets the current user may overwrite, for a user without the global update right.
-     *
-     * The same decision LabelSet::hasPermission('labelset', 'update') makes per set (see
-     * Permission::hasPermission()): A plugin decision first, else the owner, a superadmin or a
-     * label set permission row. It costs one query for all sets instead of two per set.
-     *
-     * @param array<int, int> $ownerIds Owner id of each label set, keyed by label set id
-     * @return int[] Ids of the sets the user may overwrite
-     */
-    protected function filterUpdatableIds(array $ownerIds): array
-    {
-        $userId = (int)$this->permission->getUserId();
-        $isSuperAdmin = (bool)$this->permission->hasGlobalPermission('superadmin', 'read');
-        $grantedIds = $this->app->db->createCommand()
-            ->select('entity_id')
-            ->from('{{permissions}}')
-            ->where(
-                'entity = :entity AND permission = :permission AND uid = :uid AND update_p <> 0',
-                [':entity' => 'labelset', ':permission' => 'labelset', ':uid' => $userId]
-            )
-            ->queryColumn();
-        $grantedIds = array_flip(array_map('intval', $grantedIds));
-
-        $updatableIds = [];
-        foreach ($ownerIds as $lid => $ownerId) {
-            $mayUpdate = $this->getPluginPermission($lid)
-                ?? ($userId > 0 && ($ownerId === $userId || $isSuperAdmin || isset($grantedIds[$lid])));
-            if ($mayUpdate) {
-                $updatableIds[] = $lid;
-            }
-        }
-        return $updatableIds;
-    }
-
-    /**
      * What plugins decide about updating a label set, asked the way Permission::hasPermission() asks.
      *
      * @param int $lid Label set id
@@ -434,35 +515,6 @@ class LabelSetService
     protected function hasGlobalUpdatePermission(): bool
     {
         return (bool)$this->permission->hasGlobalPermission('labelsets', 'update');
-    }
-
-    /**
-     * Count the labels, and the labels with an assessment value, of the given label sets in one query.
-     *
-     * @param int[] $lids Ids of the label sets to count
-     * @return array<int, array{labelcount: int|string, assessmentcount: int|string}> Counts keyed by label set id
-     */
-    protected function getLabelStats(array $lids): array
-    {
-        if (empty($lids)) {
-            return [];
-        }
-        $rows = $this->app->db->createCommand()
-            ->select([
-                'lid',
-                'COUNT(*) AS labelcount',
-                'SUM(CASE WHEN assessment_value <> 0 THEN 1 ELSE 0 END) AS assessmentcount',
-            ])
-            ->from('{{labels}}')
-            ->where(['in', 'lid', $lids])
-            ->group('lid')
-            ->queryAll();
-
-        $stats = [];
-        foreach ($rows as $row) {
-            $stats[(int)$row['lid']] = $row;
-        }
-        return $stats;
     }
 
     /**

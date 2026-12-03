@@ -682,10 +682,88 @@ class LabelSetServiceTest extends TestBaseClass
             {
                 return $this->pluginPermissions[$lid] ?? null;
             }
+
+            /**
+             * The fake plugin always takes part.
+             *
+             * @return bool Always true
+             */
+            protected function hasPermissionPlugins(): bool
+            {
+                return true;
+            }
         };
         $service->pluginPermissions = [(int)$adminSet->lid => true, (int)$ownSet->lid => false];
 
         $this->assertSame(['plugin grants'], array_keys($this->onlyTestSets($service->getLabelSets([], true))));
+        $this->assertTrue($service->hasUpdatableLabelSet());
+    }
+
+    /**
+     * With a permission plugin, the editor's permission request asks it per set, but stops at the
+     * first set the user may overwrite and starts with the sets the default rules allow.
+     *
+     * @return void
+     */
+    public function testUpdatableCheckWithPluginsStopsAtTheFirstSet(): void
+    {
+        $this->createLabelSet('admin set');
+        \Yii::app()->user->setId(self::$users['creator']->uid);
+        $ownSet = $this->createLabelSet('own set');
+        $service = new class (\LabelSet::model(), \Permission::model(), \Yii::app()) extends LabelSetService {
+            /** @var int[] Label set ids the fake plugin was asked about */
+            public array $askedLids = [];
+
+            /**
+             * The fake plugin doesn't decide, it only records the question.
+             *
+             * @param int $lid Label set id
+             * @return bool|null Always null
+             */
+            protected function getPluginPermission(int $lid): ?bool
+            {
+                $this->askedLids[] = $lid;
+                return null;
+            }
+
+            /**
+             * The fake plugin always takes part.
+             *
+             * @return bool Always true
+             */
+            protected function hasPermissionPlugins(): bool
+            {
+                return true;
+            }
+        };
+
+        $this->assertTrue($service->hasUpdatableLabelSet());
+        $this->assertSame([(int)$ownSet->lid], $service->askedLids);
+    }
+
+    /**
+     * The language filter matches whole codes only: "de" doesn't match "de-informal".
+     *
+     * @return void
+     */
+    public function testListFilterMatchesWholeLanguageCodes(): void
+    {
+        $label = [['code' => 'A1', 'l10ns' => ['en' => 'Yes', 'de-informal' => 'Ja', 'de' => 'Ja']]];
+        $this->createLabelSet('informal', ['en', 'de-informal'], $label);
+        $this->createLabelSet('formal last', ['en', 'de'], $label);
+        $this->createLabelSet('formal middle', ['en', 'de', 'fr'], $label);
+        $this->createLabelSet('formal only', ['de'], $label);
+
+        $service = $this->getService();
+        $this->assertSame(
+            ['formal last', 'formal middle', 'formal only'],
+            array_keys($this->onlyTestSets($service->getLabelSets(['de'])))
+        );
+        $this->assertSame(['informal'], array_keys($this->onlyTestSets($service->getLabelSets(['de-informal']))));
+        $this->assertSame(
+            ['formal last', 'formal middle', 'informal'],
+            array_keys($this->onlyTestSets($service->getLabelSets(['en'])))
+        );
     }
 
     /**

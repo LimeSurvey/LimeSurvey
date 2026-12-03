@@ -21,12 +21,13 @@ class UserPermission implements CommandInterface
     protected LabelSetService $labelSetService;
 
     /**
-     * Constructor
+     * Create the command with its dependencies.
      *
-     * @param Permission $permission
-     * @param TransformerOutputUserPermissions $transformOutputUserPermissions
-     * @param ResponseFactory $responseFactory
-     * @param LabelSetService $labelSetService
+     * @param Permission $permission Permission model for the global and survey checks
+     * @param TransformerOutputUserPermissions $transformOutputUserPermissions Turns the user's permission rows
+     *        into the response shape
+     * @param ResponseFactory $responseFactory Builds the response
+     * @param LabelSetService $labelSetService Tells whether the user may overwrite a label set
      */
     public function __construct(
         Permission $permission,
@@ -41,10 +42,12 @@ class UserPermission implements CommandInterface
     }
 
     /**
-     * Run user permission command
+     * Return the permissions of the current user.
      *
-     * @param Request $request
-     * @return Response
+     * With a survey id, the response also has the effective survey and label set permissions.
+     *
+     * @param Request $request Request with the optional "surveyId"
+     * @return Response Success response with the permissions
      */
     public function run(Request $request)
     {
@@ -72,7 +75,7 @@ class UserPermission implements CommandInterface
      * Update rights can also be granted per label set (or by a plugin), and the global
      * right is no use without a set to overwrite, so the sets are checked like the overwrite list.
      *
-     * @return array<string, bool>
+     * @return array<string, bool> "labelSetsCreate" and "labelSetsUpdate", true when the user may do it
      */
     private function getEffectiveLabelSetPermissions(): array
     {

@@ -643,10 +643,10 @@ describe('OptionQuestionEditMode label sets', () => {
     handleLabelSetLoad.mockReset()
   })
 
-  const renderEditMode = (isFocused) =>
+  const renderEditMode = (isFocused, testQuestion = question) =>
     renderWithProviders(
       <OptionQuestionEditMode
-        question={question}
+        question={testQuestion}
         isFocused={isFocused}
         handleLabelSetLoad={handleLabelSetLoad}
         language="en"
@@ -669,6 +669,20 @@ describe('OptionQuestionEditMode label sets', () => {
   test('Hides the load label set link without survey update permission', async () => {
     // QuestionBody passes isFocused=false when the user lacks update permission
     await renderEditMode(false)
+
+    expect(screen.getByTestId('add-child-button')).toBeInTheDocument()
+    expect(
+      screen.queryByTestId('load-label-set-button')
+    ).not.toBeInTheDocument()
+  })
+
+  test('Hides the load label set link on image select questions', async () => {
+    // Their option text is the image path, so label texts would become broken images
+    await renderEditMode(true, {
+      ...question,
+      questionThemeName: getQuestionTypeInfo().SINGLE_CHOICE_IMAGE_SELECT.theme,
+      attributes: {},
+    })
 
     expect(screen.getByTestId('add-child-button')).toBeInTheDocument()
     expect(

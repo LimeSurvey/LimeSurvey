@@ -149,8 +149,10 @@ export const OptionQuestionEditMode = ({
 
   const UiComponentToRender = isImageTheme ? ImageChoice : ContentEditor
 
+  // In the image select themes, the option text is the image path: Label texts aren't images
+  const supportsLabelSets = !isImageTheme
   // isFocused is only true when the user may update the survey
-  const canLoadLabelSet = isFocused && !isSurveyActive
+  const canLoadLabelSet = isFocused && supportsLabelSets && !isSurveyActive
   // The modal calls onLoad from an earlier render once the label set arrives.
   // Meanwhile the question may have lost focus, the survey been activated, or the
   // question changed (e.g. by an autosave), so use the state of the latest render:
@@ -695,7 +697,7 @@ export const OptionQuestionEditMode = ({
             </Button>
           </div>
         </TooltipContainer>
-        {isFocused && (
+        {isFocused && supportsLabelSets && (
           <TooltipContainer
             tip={getTooltipMessages().ACTIVE_DISABLED}
             showTip={isSurveyActive}
@@ -717,7 +719,7 @@ export const OptionQuestionEditMode = ({
           </TooltipContainer>
         )}
       </div>
-      {isFocused && (
+      {isFocused && supportsLabelSets && (
         <LoadLabelSetModal
           show={showLoadLabelSetModal}
           onHide={() => setShowLoadLabelSetModal(false)}

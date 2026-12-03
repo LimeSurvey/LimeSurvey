@@ -14,6 +14,7 @@ import {
   questionEditComponents,
   singleChoiceThemes,
 } from 'components/QuestionTypes'
+import { getImageSelectThemes } from 'components/QuestionTypes/imageOptionSettings'
 
 // Stable fallback, so the save modal's language options aren't rebuilt on every render
 const NO_LANGUAGES = []
@@ -37,10 +38,12 @@ export const QuestionFooter = ({
   // Resolved by the backend, incl. per label set update rights
   const canCreateLabelSet = !!permissions?.effective?.labelSetsCreate
   const canUpdateLabelSet = !!permissions?.effective?.labelSetsUpdate
-  // Label sets are only supported for list/multiple choice style questions for now
+  // Label sets are only supported for list/multiple choice style questions for now, and not
+  // for the image select themes: Their option text is the image path, not a label text
   const supportsLabelSets =
     questionEditComponents[question.questionThemeName] ===
-    OptionQuestionEditMode
+      OptionQuestionEditMode &&
+    !getImageSelectThemes().includes(question.questionThemeName)
   const canSaveLabelSet =
     supportsLabelSets && (canCreateLabelSet || canUpdateLabelSet)
   const isSingleChoiceTheme = singleChoiceThemes.includes(
