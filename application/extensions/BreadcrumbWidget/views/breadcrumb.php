@@ -17,7 +17,6 @@ $ariaLabel = $breadcrumbTrail !== '' ? gT("Breadcrumb") . ': ' . $breadcrumbTrai
             $text = $breadcrumbArray['text'];
             $title = array_key_exists('title', $breadcrumbArray) ? $breadcrumbArray['title'] : '';
             $lastOne = count($breadcrumbs) === $i + 1;
-            $textPlain = strip_tags($text);
             ?>
             <li class="breadcrumb-item <?= $lastOne ? 'active' : '' ?>" <?= $lastOne ? 'aria-current="page"' : '' ?> data-bs-toggle="tooltip"
                 title="<?= CHtml::encode($breadcrumbArray['fullText']) ?>">
@@ -28,9 +27,6 @@ $ariaLabel = $breadcrumbTrail !== '' ? gT("Breadcrumb") . ': ' . $breadcrumbTrai
                         <?= $text ?>
                     </a>
                 <?php else : ?>
-                    <?php if ($lastOne && $textPlain !== '') : ?>
-                        <span class="visually-hidden"><?= gT("Current page:") ?> </span>
-                    <?php endif; ?>
                     <?= $text ?>
                 <?php endif; ?>
             </li>
