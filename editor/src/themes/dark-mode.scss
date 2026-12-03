@@ -304,6 +304,12 @@ $dark-text-grape: #b39bff;
     }
   }
 
+  // Radio button icons (e.g. the choices of the dialogs to stop or reactivate a survey): A dark background instead
+  // of the white one, the border and the dot get the light colours by the rules above
+  svg .radio-icon-background {
+    fill: $dark-surface-bg;
+  }
+
   // Dropdowns (react-select): The library sets its colours with generated classes
   .select__control,
   .pagination-select__control {
