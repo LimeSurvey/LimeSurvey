@@ -500,12 +500,22 @@ class SettingsWidget extends CWidget
             ],
             $metaData['editorOptions'] ?? []
         );
+        // The editor consists of many controls: its wrapper is a group that is named by the
+        // label of the setting and described by its help text
+        $wrapperOptions = ['class' => 'jsoneditor-wrapper', 'role' => 'group'];
+        if (!empty($metaData['labelOptions']['id'])) {
+            $wrapperOptions['aria-labelledby'] = $metaData['labelOptions']['id'];
+        }
+        if (!empty($metaData['htmlOptions']['aria-describedby'])) {
+            $wrapperOptions['aria-describedby'] = $metaData['htmlOptions']['aria-describedby'];
+        }
         return $this->widget(
             'ext.yii-jsoneditor.JsonEditor',
             [
                 'name'          => $name,
                 'value'         => $value,
-                'editorOptions' => $editorOptions
+                'editorOptions' => $editorOptions,
+                'htmlOptions'   => $wrapperOptions
             ],
             true
         );

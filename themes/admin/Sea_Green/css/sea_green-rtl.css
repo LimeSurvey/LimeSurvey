@@ -20774,6 +20774,8 @@ table [class^=ri-], table [class*=" ri-"] {
 }
 .accordion-button:focus-visible {
   box-shadow: inset 0 0 0 2px #8146F6;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
 }
 
 .accordion-item {
@@ -20829,6 +20831,8 @@ table [class^=ri-], table [class*=" ri-"] {
 #advanced-question-editor .accordion-button:focus-visible,
 #copy-question .accordion-button:focus-visible {
   box-shadow: inset 0 0 0 2px #8146F6;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
 }
 #advanced-question-editor .accordion-item,
 #copy-question .accordion-item {
