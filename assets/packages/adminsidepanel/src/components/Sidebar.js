@@ -260,7 +260,16 @@ class Sidebar {
         const isRTL = StateManager.getComputed('isRTL');
         const grow = (e.key === 'ArrowRight') !== !!isRTL;
         const current = typeof this.sideBarWidth === 'string' ? parseInt(this.sideBarWidth) : this.sideBarWidth;
-        const maxWidth = Math.floor(screen.width / 2);
+        if (!grow && current <= 250) {
+            // Same as dragging the handle below the minimum width: collapse the side menu
+            this.toggleCollapse();
+            StateManager.commit('changeSidebarwidth', 340);
+            // The handle is not available while collapsed: continue on the button that expands the side menu again
+            $(this.container).find('.expand-sidebar-btn').trigger('focus');
+            return;
+        }
+        // Same limits as dragging: half of the screen, and never wider than the window
+        const maxWidth = Math.max(250, Math.min(Math.floor(screen.width / 2), window.innerWidth - 24));
         const newWidth = Math.max(250, Math.min(maxWidth, current + (grow ? 20 : -20)));
         this.sideBarWidth = newWidth;
         StateManager.commit('changeSidebarwidth', newWidth);
@@ -674,8 +683,8 @@ class Sidebar {
             '</div>';
         } else {
             const arrowClass = isRTL ? 'ri-arrow-left-s-line' : 'ri-arrow-right-s-line';
-            html += '<button class="btn btn-outline-secondary ls-space padding left-15 right-15 expand-sidebar-btn">' +
-                '<i class="' + arrowClass + '"></i>' +
+            html += '<button type="button" class="btn btn-outline-secondary ls-space padding left-15 right-15 expand-sidebar-btn" aria-label="' + UIHelpers.escapeHtml(UIHelpers.translate('expandSidebar')) + '">' +
+                '<i class="' + arrowClass + '" aria-hidden="true"></i>' +
             '</button>';
         }
 
