@@ -287,6 +287,9 @@ class QuestionStatistics implements StatisticsChartInterface
                     }
                 }
             }
+            if (isset($item['otherAnswers']) && is_callable($item['otherAnswers'])) {
+                $item['otherAnswers'] = $item['otherAnswers']();
+            }
             // Deferred stats block (numerical input); dropped when null.
             if (isset($item['stats']) && is_callable($item['stats'])) {
                 $stats = $item['stats']();
