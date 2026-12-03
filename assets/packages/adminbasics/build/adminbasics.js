@@ -17706,15 +17706,17 @@
 	};
 
 	/**
-	 * Links of the admin menu that are announced as buttons (role="button") must react to Space like
+	 * Links of the admin pages that are announced as buttons (role="button") must react to Space like
 	 * buttons do (WCAG 2.1.1 Keyboard). Enter already works on links.
 	 *
 	 * Safe to call multiple times — the listener is only attached once per page load.
 	 */
-	const BUTTON_LINK_SELECTORS = ['#notification-li .admin-notification-link', '#notification-clear-all > a', '#feature-preview-button', '#admin-menu-user-button'].join(', ');
+	const BUTTON_LINK_SELECTORS = ['#notification-li .admin-notification-link', '#notification-clear-all > a', '#feature-preview-button', '#admin-menu-user-button',
+	// Icons of the dashboard box form
+	'.option-icon-link'].join(', ');
 
 	/**
-	 * Lets Space activate the admin menu links that are announced as buttons.
+	 * Lets Space activate the admin links that are announced as buttons.
 	 *
 	 * @return {void}
 	 */
@@ -17728,6 +17730,46 @@
 	      e.preventDefault();
 	      this.click();
 	    }
+	  });
+	};
+
+	/**
+	 * Announces the loading overlay (#ls-loading) to screen readers (WCAG 4.1.3 Status Messages).
+	 *
+	 * The overlay is a status region with a static, visually hidden "Loading..." text that is only
+	 * shown and hidden ($('#ls-loading').show()). Showing an unchanged live region is not announced
+	 * reliably, so its text is set again every time the overlay becomes visible.
+	 *
+	 * Safe to call multiple times — the observer is only attached once per overlay element.
+	 */
+	const announceLoading = () => {
+	  const loading = document.getElementById('ls-loading');
+	  if (!loading || loading.dataset.announceLoadingBound === '1' || typeof MutationObserver === 'undefined') {
+	    return;
+	  }
+	  const textElement = loading.querySelector('.visually-hidden');
+	  if (!textElement) {
+	    return;
+	  }
+	  loading.dataset.announceLoadingBound = '1';
+	  const text = textElement.textContent;
+	  let wasVisible = window.getComputedStyle(loading).display !== 'none';
+	  // Pending restore of the text: A newer appearance of the overlay replaces it, so that one gets the full delay
+	  let restoreTimeout = null;
+	  new MutationObserver(() => {
+	    const isVisible = window.getComputedStyle(loading).display !== 'none';
+	    if (isVisible && !wasVisible) {
+	      window.clearTimeout(restoreTimeout);
+	      textElement.textContent = '';
+	      restoreTimeout = window.setTimeout(() => {
+	        restoreTimeout = null;
+	        textElement.textContent = text;
+	      }, 100);
+	    }
+	    wasVisible = isVisible;
+	  }).observe(loading, {
+	    attributes: true,
+	    attributeFilter: ['style', 'class']
 	  });
 	};
 
@@ -17910,12 +17952,20 @@
 	    closeButton = $(closeButtonHTML),
 	    confirmButton = $(confirmButtonHTML);
 	  let modalObject = null;
+
+	  // Every link gets its own modal: Unique ids for the title and the text that name the dialog
+	  window.LS = window.LS || {};
+	  LS._confirmDeleteModalCount = (LS._confirmDeleteModalCount || 0) + 1;
+	  const titleId = 'confirm-delete-modal-title-' + LS._confirmDeleteModalCount,
+	    textId = 'confirm-delete-modal-text-' + LS._confirmDeleteModalCount,
+	    nameId = 'confirm-delete-modal-name-' + LS._confirmDeleteModalCount;
 	  const combineModal = () => {
 	      const thisContent = contentBlock.clone();
 	      thisContent.append(bodyBlock.clone());
 	      if (confirmTitle !== '') {
 	        const thisHeader = headerBlock.clone();
 	        headlineBlock.text(confirmTitle);
+	        headlineBlock.attr('id', titleId);
 	        thisHeader.append(headlineBlock);
 	        thisHeader.append(closeIcon.clone());
 	        thisContent.prepend(thisHeader);
@@ -17925,6 +17975,15 @@
 	      thisFooter.append(confirmButton.clone());
 	      thisContent.append(thisFooter);
 	      modalObject = outerBlock.clone();
+	      // Accessible name of the dialog: The title, or the confirmation question when there is no title.
+	      // The question gets its own hidden naming element outside the body, since AJAX responses replace the body.
+	      // It keeps the markup, so text alternatives like image alt texts stay part of the name.
+	      if (confirmTitle !== '') {
+	        modalObject.attr('aria-labelledby', titleId).attr('aria-describedby', textId);
+	      } else {
+	        thisContent.append($('<div hidden></div>').attr('id', nameId));
+	        modalObject.attr('aria-labelledby', nameId);
+	      }
 	      modalObject.append(innerBlock.clone().append(thisContent));
 	    },
 	    addForm = function () {
@@ -17942,7 +18001,10 @@
 	      }
 	      formObject.append($("<input type='hidden'>").attr("name", LS.data.csrfTokenName).attr("value", LS.data.csrfToken));
 	      modalObject.find('.modal-body').append(formObject);
-	      modalObject.find('.modal-body').append('<p>' + confirmText + '</p>');
+	      modalObject.find('.modal-body').append($('<p></p>').attr('id', textId).html(confirmText));
+	      // Filled on show, like the body: The markup isn't rendered before the dialog opens
+	      // Without ids: The copy must not duplicate ids of the question in the body
+	      modalObject.find('#' + nameId).html(confirmText).find('[id]').removeAttr('id');
 	      if (showTextArea !== '') {
 	        modalObject.find('form').append('<textarea id="modalTextArea" name="modalTextArea" class="form-control mb-3"></textarea>');
 	      }
@@ -18664,6 +18726,7 @@
 	      restoreFocusAfterModal();
 	      skipToMainContent();
 	      spaceActivatesButtonLinks();
+	      appendToLoad(announceLoading);
 	      bindNotLoggedInHandler();
 	    },
 	    appendToLoad = (fn, event, root, delay) => {

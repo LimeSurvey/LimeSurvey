@@ -11,10 +11,19 @@ import searchIcon from 'assets/icons/search-icon.svg'
 
 import { getQuestionGroupItem, getQuestionItemsList } from './constants'
 
+/**
+ * Lists the question types grouped by category, with a search field.
+ * @param {Object} props
+ * @param {Function} props.callBack Called with {type, questionThemeName} of the selected item
+ * @param {boolean} props.disableAddingQuestions Whether the items can't be selected
+ * @param {boolean} props.attributeTypeSelector Whether the selector is shown in the question settings
+ * @param {string} [props.onlyType] Lists only the themes of this question type, e.g. in an active survey
+ */
 export const QuestionTypeSelector = ({
   callBack,
   disableAddingQuestions = false,
   attributeTypeSelector = false,
+  onlyType,
 }) => {
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedItemIndex, setSelectedItemIndex] = useState(-1)
@@ -26,9 +35,12 @@ export const QuestionTypeSelector = ({
 
   const filteredItemsLists = getQuestionItemsList().reduce(
     (result, currentItem) => {
+      // Hidden items are left out, so that the keyboard navigation can't reach them
       const filteredItems = currentItem.items.filter(
-        (item) => item.label.toLowerCase().includes(searchTerm.toLowerCase())
-        // && !item.hidden
+        (item) =>
+          item.label.toLowerCase().includes(searchTerm.toLowerCase()) &&
+          !item.hidden &&
+          (!onlyType || item.value === onlyType)
       )
 
       if (filteredItems.length) {
@@ -111,9 +123,9 @@ export const QuestionTypeSelector = ({
 
   const renderData = (data) => {
     const rows = []
+    // Items are numbered across all rows, like in the Enter handler
+    let previousItemsTotal = 0
     for (let i = 0; i < data.length; i += 3) {
-      let previousItemsTotal = 0
-
       const rowItems =
         data.slice(i, i + 3).length === 3
           ? data.slice(i, i + 3)

@@ -25,12 +25,17 @@ export const QuestionTypeAttribute = ({
     Operations.update,
     Entities.question
   )
+  // An active survey keeps the type: A queued theme change of the same type may be changed again
   const isTypeChangeQueued =
-    !!queuedQuestionUpdate?.props?.type && !queuedQuestionUpdate.error
+    !isSurveyActive &&
+    !!queuedQuestionUpdate?.props?.type &&
+    !queuedQuestionUpdate.error
   const disabled =
     (isSurveyActive && activeDisabled) ||
     !hasSurveyUpdatePermission ||
     isTypeChangeQueued
+  // An active survey keeps the question type, only its theme can be changed
+  const onlyType = isSurveyActive ? focused?.type : undefined
 
   const questionTypeSelectorPopover = (
     <Popover
@@ -45,6 +50,7 @@ export const QuestionTypeAttribute = ({
           })
         }
         attributeTypeSelector={true}
+        onlyType={onlyType}
       />
     </Popover>
   )
