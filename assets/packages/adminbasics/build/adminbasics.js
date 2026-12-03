@@ -18271,6 +18271,14 @@
 	        header: fileManagerIframe.contentWindow.document.head,
 	        linkUrl: baseUrl + "/themes/admin/Sea_Green/css/sea_green.css"
 	      });
+	      // Dark mode of the admin pages (data-bs-theme, set by AdminTheme::registerAppearanceMode()):
+	      // The dark colours of Sea Green on top
+	      if (document.documentElement.getAttribute("data-bs-theme") === "dark") {
+	        handleAppendCssLink({
+	          header: fileManagerIframe.contentWindow.document.head,
+	          linkUrl: baseUrl + "/themes/admin/Sea_Green/css/sea_green_dark.css"
+	        });
+	      }
 	      handleAppendCssLink({
 	        header: fileManagerIframe.contentWindow.document.head,
 	        linkUrl: baseUrl + "/assets/fonts/font-src/remix/remixicon.css"

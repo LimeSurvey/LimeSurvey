@@ -1,5 +1,5 @@
 .top-bar {
-  background-color: white;
+  background-color: $surface-bg;
   align-items: center;
   position: sticky;
   top: 0;
@@ -28,8 +28,8 @@
 
     .survey-title-content-editor {
       z-index: 100;
-      color: $black;
-      background-color: $white;
+      color: $text-black;
+      background-color: $surface-bg;
       .content-editable {
         padding: 4px 0;
         min-width: fit-content;
@@ -45,11 +45,13 @@
       position: absolute;
       border: none;
       outline: none;
-      color: $white;
+      // The select lies under the survey title, which shows the text. Its own text must not be seen:
+      // White text was only hidden on the white page, not in the dark mode
+      color: transparent;
       z-index: 1;
 
       option {
-        color: black;
+        color: $text-black;
       }
     }
   }
@@ -151,7 +153,7 @@
     font-style: $font-style-base;
     font-weight: 800;
     font-size: 15px;
-    color: #1e1e1e;
+    color: $g-900;
     font-family: 'IBM Plex Sans', sans-serif;
     line-height: 24px;
     width: auto;
@@ -211,7 +213,7 @@
       .btn-outline-lime-toggle.active,
       .btn-outline-lime-toggle.dropdown-toggle.show,
       .btn-outline-lime-toggle:active {
-        background-color: $white;
+        background-color: $surface-bg;
         color: $g-750;
       }
 
@@ -255,6 +257,11 @@
   flex-shrink: 0;
   border-radius: 3px;
   background: $g-200;
+
+  // The eye icon has no fill of its own: It takes the text colour of the button, which is light in the dark mode
+  svg {
+    fill: currentColor;
+  }
 }
 
 .preview-button-flyout {
@@ -266,7 +273,7 @@
   width: 226px;
   flex-direction: column;
   padding: 8px 12px;
-  background: $white;
+  background: $surface-bg;
   border: 1px solid $g-900;
   border-radius: 2px;
   box-shadow: 0 2px 6px 0 $elevation-shadow-soft;
