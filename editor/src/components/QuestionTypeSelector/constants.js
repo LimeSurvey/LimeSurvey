@@ -222,3 +222,13 @@ export const getQuestionItemsList = () => [
     ],
   },
 ]
+
+/**
+ * Returns the selectable themes of a question type.
+ * @param {string} type The question type, e.g. 'L'
+ * @returns {Object[]} The items of the question type selector with this type
+ */
+export const getQuestionThemesOfType = (type) =>
+  getQuestionItemsList()
+    .flatMap((group) => group.items)
+    .filter((item) => item.value === type && !item.hidden)
