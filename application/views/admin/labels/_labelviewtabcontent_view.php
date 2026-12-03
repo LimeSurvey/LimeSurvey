@@ -22,13 +22,15 @@ $codeids = '';
                 <thead>
                 <tr>
                     <?php // The ids are used to name the input fields of the rows (labelRow.twig) ?>
-                    <?php if ($first) : ?>
+                    <?php if ($first && $updatePermission) : ?>
                         <th><?php eT('Position'); ?></th>
                     <?php endif; ?>
                     <th id="labelth-code-<?= $lslanguage ?>"><?php eT("Code") ?></th>
                     <th id="labelth-assessment-<?= $lslanguage ?>"><?php eT("Assessment value") ?></th>
                     <th id="labelth-title-<?= $lslanguage ?>"><?php eT("Title") ?></th>
-                    <th><?php eT("Action") ?></th>
+                    <?php if ($updatePermission) : ?>
+                        <th><?php eT("Action") ?></th>
+                    <?php endif; ?>
                 </tr>
                 </thead>
 
