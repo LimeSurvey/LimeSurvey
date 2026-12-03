@@ -1,12 +1,12 @@
 <div class="modal fade" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="quickadd-title quickadd-title-dialogsr" id='quickadd'>
   <div class="modal-dialog">
     <div class="modal-content">
-      <div class="modal-header">
-        <h2 class="modal-title h5" id="quickadd-title"><?php eT('Enter your labels:') ?></h2>
-        <?php // Only read as part of the dialog name ("…, Dialog"), see modal_header.php ?>
-        <span class="visually-hidden" id="quickadd-title-dialogsr" aria-hidden="true"><?php eT('Dialog') ?></span>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php eT('Close') ?>"></button>
-      </div>
+      <?php
+      Yii::app()->getController()->renderPartial(
+          '/layouts/partial_modals/modal_header',
+          ['modalTitle' => gT('Enter your labels:'), 'modalTitleId' => 'quickadd-title', 'modalTitleClass' => 'h5']
+      );
+        ?>
       <div class="modal-body row">
           <p id="quickadd-help"><?php eT('Enter one label per line. You can provide a code by separating code and label text with a semicolon or tab. For multilingual surveys you add the translation(s) on the same line separated with a semicolon or tab.') ?></p>
           <?php // Short name (the modal title), the instructions above are the description ?>
