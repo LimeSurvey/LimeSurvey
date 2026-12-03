@@ -354,6 +354,74 @@ abstract class QuestionBaseRenderer extends StaticModel
         return trim((string) $value) == '' ? $default : $value;
     }
 
+    /**
+     * Parse a "number of answers" limit (max_answers / min_answers).
+     *
+     * The attribute may hold a number or an expression. Only a plain number can
+     * be enforced in the browser, so anything else is treated as "no limit"
+     * and keeps being validated on the server as before.
+     *
+     * @param mixed $raw
+     * @return int|null
+     */
+    protected function parseAnswerLimit($raw): ?int
+    {
+        $value = trim((string) $raw);
+        if ($value === '' || !ctype_digit($value)) {
+            return null;
+        }
+        $limit = (int) $value;
+        return $limit > 0 ? $limit : null;
+    }
+
+    /**
+     * Register the client side guard that blocks selecting more than N answers.
+     *
+     * The message reuses the wording of the existing num_answers tip in
+     * em_manager_helper.php so that only one string has to be translated.
+     *
+     * @param int $maxAnswers
+     * @return void
+     */
+    protected function registerAnswerLimitScript(int $maxAnswers)
+    {
+        $this->aScriptFiles[] = [
+            'path' => Yii::app()->getConfig('generalscripts') . 'multiplechoice_answer_limit.js',
+            'position' => LSYii_ClientScript::POS_BEGIN,
+        ];
+        // The id must contain the question id: CClientScript stores scripts as
+        // $scripts[$position][$id], so a fixed id lets the last question on a
+        // page overwrite the others.
+        $this->addScript(
+            'multiAnswerLimit_' . $this->oQuestion->qid,
+            sprintf(
+                'LSMultiAnswerLimit.init(%d, %d, %s);',
+                $this->oQuestion->qid,
+                $maxAnswers,
+                json_encode($this->getAnswerLimitMessage($maxAnswers), JSON_UNESCAPED_UNICODE)
+            ),
+            LSYii_ClientScript::POS_POSTSCRIPT
+        );
+    }
+
+    /**
+     * Message shown when the respondent tries to select too many answers.
+     *
+     * Reuses the "select" variants of the num_answers tip in
+     * em_manager_helper.php, so that the client side message and the server
+     * side validation message stay identical and share one translation.
+     *
+     * @param int $maxAnswers
+     * @return string
+     */
+    protected function getAnswerLimitMessage(int $maxAnswers): string
+    {
+        if ($maxAnswers === 1) {
+            return gT("Please select at most one answer.");
+        }
+        return sprintf(gT("Please select at most %s answers."), $maxAnswers);
+    }
+
     protected function registerAssets()
     {
         $this->applyPackages();
