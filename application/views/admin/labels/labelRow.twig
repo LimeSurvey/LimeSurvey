@@ -20,8 +20,9 @@
     {% else %}
         <td>
             {# Drag handle. With the keyboard the label is moved with the arrow up / down keys (labels.js) #}
+            {# data-label-pattern: the names of the row controls follow the code when it is edited (sync_label in labels.js) #}
             <span class="ri-menu-fill bigIcons label-move-handle" role="button" tabindex="0"
-                  aria-label="{{ sprintf(gT("Move label %s. Use the arrow up and arrow down keys."), code|escape) }}"></span>
+                  aria-label="{{ sprintf(gT("Move label %s. Use the arrow up and arrow down keys."), code|escape) }}" data-label-pattern="{{ gT("Move label %s. Use the arrow up and arrow down keys.") }}"></span>
         </td>
 
         <td>
@@ -46,16 +47,16 @@
                     data-target-field-id="title_{{ language }}_{{ rowId }}"
                     data-bs-toggle="tooltip"
                     title="{{ gT("Open editor") }}"
-                    aria-label="{{ sprintf(gT("Open editor for %s"), code|escape) }}">
+                    aria-label="{{ sprintf(gT("Open editor for %s"), code|escape) }}" data-label-pattern="{{ gT("Open editor for %s") }}">
                     <i class="ri-file-edit-line" aria-hidden="true"></i>
                 </button>
                 {% if first %}
                     <button class="btn btn-outline-secondary btn-sm btnaddanswer" type="button" data-bs-toggle="tooltip" title="{{ gT("Add label") }}"
-                        aria-label="{{ sprintf(gT("Add label after %s"), code|escape) }}">
+                        aria-label="{{ sprintf(gT("Add label after %s"), code|escape) }}" data-label-pattern="{{ gT("Add label after %s") }}">
                         <i class="ri-add-circle-fill text-primary" aria-hidden="true"></i>
                     </button>
                     <button class="btn btn-outline-secondary btn-sm btndelanswer" type="button" data-bs-toggle="tooltip" title="{{ gT("Delete label") }}"
-                        aria-label="{{ sprintf(gT("Delete label %s"), code|escape) }}">
+                        aria-label="{{ sprintf(gT("Delete label %s"), code|escape) }}" data-label-pattern="{{ gT("Delete label %s") }}">
                         <i class="ri-indeterminate-circle-fill text-danger" aria-hidden="true"></i>
                     </button>
                 {% endif %}
