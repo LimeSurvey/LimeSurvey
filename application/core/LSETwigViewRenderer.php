@@ -39,6 +39,11 @@ class LSETwigViewRenderer extends ETwigViewRenderer
     public $user_extensions = [];
 
     /**
+     * @var string[] Keys of the survey info arrays (aSurveyInfo, surveyInfo) that must not reach the templates
+     */
+    private const HIDDEN_SURVEY_INFO_KEYS = ['bounceaccounttype', 'bounceaccounthost', 'bounceaccountuser', 'bounceaccountpass', 'bounceaccountencryption'];
+
+    /**
      * @inheritdoc
      */
     function init()
@@ -309,7 +314,7 @@ window.addEventListener('message', function(event) {
                     // Add 'question_template_attribute' globally so it's available on includes.
                     $this->_twig->addGlobal("question_template_attribute", $oQuestionTemplate->getCustomAttributes());
                     $sBaseLanguage = Survey::model()->findByPk($_SESSION['LEMsid'])->language;
-                    $aData['surveyInfo'] = getSurveyInfo($_SESSION['LEMsid'], $sBaseLanguage);
+                    $aData['surveyInfo'] = $this->removeHiddenSurveyInfo(getSurveyInfo($_SESSION['LEMsid'], $sBaseLanguage));
                     $aData['this'] = App()->getController();
             } else {
                 $this->_twig->addGlobal("question_template_attribute", null);
@@ -373,7 +378,7 @@ window.addEventListener('message', function(event) {
             //  aData and surveyInfo variables are accessible from question type twig files
             $aData['aData'] = $aData;
             $sBaseLanguage = Survey::model()->findByPk($_SESSION['LEMsid'])->language;
-            $aData['surveyInfo'] = getSurveyInfo($_SESSION['LEMsid'], $sBaseLanguage);
+            $aData['surveyInfo'] = $this->removeHiddenSurveyInfo(getSurveyInfo($_SESSION['LEMsid'], $sBaseLanguage));
             $aData['this'] = App()->getController();
 
             $aData['question_template_attribute'] = null;
@@ -756,8 +761,22 @@ window.addEventListener('message', function(event) {
                 }
             }
         }
+        $aData["aSurveyInfo"] = $this->removeHiddenSurveyInfo($aData["aSurveyInfo"]);
 
         return $aData;
+    }
+
+    /**
+     * Removes the keys of a survey info array that the templates must not read.
+     *
+     * The survey info array contains all attributes of the survey, and the sandbox does not check array keys.
+     *
+     * @param array $surveyInfo the survey info
+     * @return array the survey info without the hidden keys
+     */
+    private function removeHiddenSurveyInfo(array $surveyInfo)
+    {
+        return array_diff_key($surveyInfo, array_flip(self::HIDDEN_SURVEY_INFO_KEYS));
     }
 
 

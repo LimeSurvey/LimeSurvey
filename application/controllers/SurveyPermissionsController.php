@@ -194,6 +194,9 @@ class SurveyPermissionsController extends LSBaseController
         );
         $isUserGroup = $action === 'usergroup';
         if ($isUserGroup) {
+            if (shouldFilterUserGroupList() && !in_array($id, getUserGroupList())) {
+                throw new CHttpException(403, gT("You do not have permission to this user group."));
+            }
             $oUserGroup = UserGroup::model()->findByPk($id);
             if (!isset($oUserGroup)) {
                 Yii::app()->user->setFlash('error', gT("Unknown usergroup."));
@@ -202,6 +205,9 @@ class SurveyPermissionsController extends LSBaseController
             $name = $oUserGroup->name;
             $aPermissions = $PermissionManagerService->getPermissionData();
         } else {
+            if (!in_array($id, getUserList('onlyuidarray'))) {
+                throw new CHttpException(403, gT("You do not have permission to access this user."));
+            }
             $oUser = User::model()->findByPk($id);
             if (!isset($oUser)) {
                 Yii::app()->user->setFlash('error', gT("Unknown user."));
@@ -296,6 +302,9 @@ class SurveyPermissionsController extends LSBaseController
         }
 
         $userid = sanitize_int(Yii::app()->request->getPost('userid'));
+        if (!in_array($userid, getUserList('onlyuidarray'))) {
+            throw new CHttpException(403, gT("You do not have permission to access this user."));
+        }
         $oSurvey = Survey::model()->findByPk($surveyid);
         $oSurveyPermission = new \LimeSurvey\Models\Services\SurveyPermissions($oSurvey, Yii::app()->getConfig('usercontrolSameGroupPolicy'));
 
