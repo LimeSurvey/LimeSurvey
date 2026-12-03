@@ -400,6 +400,7 @@ class UploaderController extends SurveyController
                      filenameFld: '" . gT('File name', 'js') . "',
                      errorNoMoreFiles: '" . gT('Sorry, no more files can be uploaded!', 'js') . "',
                      errorOnlyAllowed: '" . gT('Sorry, only %s files can be uploaded for this question!', 'js') . "',
+                     errorFileTooBig: '" . gT('Sorry, this file is too large. Only files up to %s KB are allowed.', 'js') . "',
                      uploading: '" . gT('Uploading', 'js') . "',
                      selectfile: '" . gT('Select file', 'js') . "',
                      errorNeedMore: '" . gT('Please upload %s more file(s).', 'js') . "',
@@ -460,6 +461,7 @@ class UploaderController extends SurveyController
                     . "uploadurl : '" . $this->createUrl('/uploader/index/mode/upload/') . "', "
                     . "csrfToken: " . ls_json_encode(Yii::app()->request->csrfToken) . ", " // does not need quotes as json_encode already encodes
                     . "showpopups: '" . Yii::app()->getConfig("showpopups") . "', "
+                    . "maxUploadSize: " . (isFileUploadSizeLimited() ? floor(getMaximumFileUploadSize() / 1024) : 0) . ", " // in KB, 0 if PHP sets no limit
                     . "uploadLang: " . $sLangScript
                     . "});
             });
