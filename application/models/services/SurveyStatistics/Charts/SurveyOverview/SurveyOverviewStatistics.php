@@ -54,6 +54,11 @@ class SurveyOverviewStatistics implements StatisticsChartInterface
         );
     }
 
+    /**
+     * Returns the select clause for the average completion time in seconds for the current database driver.
+     *
+     * @return string|CDbExpression Select clause aliased as avgcompletiontime
+     */
     private function getDateDiffClause()
     {
         switch (\Yii::app()->db->getDriverName()) {
@@ -63,7 +68,7 @@ class SurveyOverviewStatistics implements StatisticsChartInterface
             case 'mssql':
             case 'sqlsrv':
             case 'dblib':
-                return "AVG(CASE WHEN COALESCE(submitdate, 0) <> 0 THEN datediff(s, startdate, submitdate) END) AS avgcompletiontime";
+                return "AVG(CASE WHEN COALESCE(submitdate, 0) <> 0 THEN CAST(DATEDIFF_BIG(s, startdate, submitdate) AS FLOAT) END) AS avgcompletiontime";
             case 'pgsql':
                 return "AVG(CASE WHEN submitdate IS NOT NULL THEN EXTRACT(EPOCH FROM (submitdate - startdate)) END) AS avgcompletiontime";
             default:
