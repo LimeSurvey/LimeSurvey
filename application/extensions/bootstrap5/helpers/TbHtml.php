@@ -4590,8 +4590,11 @@ EOD;
         $closeOptions['class'] = 'btn-close';
         $headingOptions = TbArray::popValue('headingOptions', $htmlOptions, array());
         $closeLabel = TbArray::popValue('closeLabel', $htmlOptions, self::CLOSE_TEXT);
-        // The close button only shows an icon: it needs an accessible name
-        TbArray::defaultValue('aria-label', gT('Close'), $closeOptions);
+        // The close button only shows an icon: it needs an accessible name.
+        // With a visible close label that label is the name.
+        if ($closeLabel === self::CLOSE_TEXT) {
+            TbArray::defaultValue('aria-label', gT('Close'), $closeOptions);
+        }
         $closeButton = self::closeButton($closeLabel, $closeOptions);
         self::addCssClass('modal-title', $headingOptions);
         // The modal title is a level 2 heading (below the page title) that keeps the look of the former h5
