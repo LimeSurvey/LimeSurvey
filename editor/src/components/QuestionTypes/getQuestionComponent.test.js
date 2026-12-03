@@ -76,6 +76,14 @@ describe('getQuestionComponent', () => {
     )
   })
 
+  it("doesn't let a plugin add a component to a core question theme core has none for", () => {
+    registerPluginQuestionTypes({ hugefreetext: { view: PluginView } })
+
+    expect(
+      getQuestionComponent(coreComponents, 'hugefreetext', 'view')
+    ).toBeUndefined()
+  })
+
   it('returns no component for an unknown question theme, also without plugin question types', () => {
     registerPluginQuestionTypes(undefined)
 
@@ -90,22 +98,25 @@ describe('isPluginQuestionTheme', () => {
     pluginManager.getPlugin.mockReset()
   })
 
-  it('is true for a plugin question theme with a component for the editor', () => {
+  it('is true for a plugin question theme with a view component', () => {
     registerPluginQuestionTypes({
       demo_text: { view: PluginView, edit: PluginEdit },
-      demo_edit_only: { edit: PluginEdit },
+      demo_view_only: { view: PluginView },
     })
 
     expect(isPluginQuestionTheme('demo_text')).toBe(true)
-    expect(isPluginQuestionTheme('demo_edit_only')).toBe(true)
+    expect(isPluginQuestionTheme('demo_view_only')).toBe(true)
   })
 
-  it('is false for a plugin question theme without a component for the editor', () => {
+  it('is false for a plugin question theme without a view component', () => {
     registerPluginQuestionTypes({
       demo_preview_only: { preview: PluginPreview, category: 'text' },
+      // The editor shows a question with its view component, without one it stays empty
+      demo_edit_only: { edit: PluginEdit },
     })
 
     expect(isPluginQuestionTheme('demo_preview_only')).toBe(false)
+    expect(isPluginQuestionTheme('demo_edit_only')).toBe(false)
     expect(isPluginQuestionTheme('unknown_theme')).toBe(false)
   })
 

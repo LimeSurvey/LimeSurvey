@@ -88,6 +88,8 @@ describe('getQuestionItemsList', () => {
       demo_text: { view: PluginView, category: 'second' },
       no_category: { view: PluginView },
       no_view: { category: 'first' },
+      // A core question theme the editor doesn't support: A plugin can't make it supported
+      hugefreetext: { view: PluginView, category: 'first' },
     }
 
     try {
@@ -100,6 +102,7 @@ describe('getQuestionItemsList', () => {
           ...unlisted,
         }),
         no_view: makeType('no_view', { type: 'no_view', ...unlisted }),
+        hugefreetext: makeType('hugefreetext', { type: 'U', ...unlisted }),
         yesno: makeType('yesno', { type: 'Y', category: 'second' }),
       })
 

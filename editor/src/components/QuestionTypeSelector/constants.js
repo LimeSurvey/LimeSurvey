@@ -1,5 +1,8 @@
 import { getQuestionTypeInfo } from '../QuestionTypes'
-import { getPluginQuestionTypes } from '../QuestionTypes/getQuestionComponent'
+import {
+  getPluginQuestionTypes,
+  isPluginQuestionTheme,
+} from '../QuestionTypes/getQuestionComponent'
 import {
   TableIcon,
   QuestionInserterRankIcon,
@@ -32,8 +35,8 @@ const PLUGIN_DEFAULT_SORT_ORDER = 1000
 
 /**
  * Returns the question types grouped by category for the question type selector.
- * Only themes the editor can render (same theme and type, or a theme with a view component added by a
- * plugin) are offered, not the ones an administrator hid, and the dev-only ones only in dev mode.
+ * Only themes the editor can render (same theme and type, or a theme a plugin shows, see isPluginQuestionTheme)
+ * are offered, not the ones an administrator hid, and the dev-only ones only in dev mode.
  * react/questiontypes.xml doesn't list the question types of plugins: Their editor entry
  * (PLUGIN_SLOTS.QUESTION_TYPES) names their category and sort order.
  * @param {{name: string, title: string, icon: string}[]} categories Categories from useQuestionTypes
@@ -68,7 +71,7 @@ export const getQuestionItemsList = (categories = [], questionTypes = {}) => {
         questionType.visible !== false &&
         (isDevMode || !questionType.devOnly) &&
         (renderableTypes.has(`${questionType.type}:${questionType.name}`) ||
-          !!pluginQuestionTypes[questionType.name]?.view)
+          isPluginQuestionTheme(questionType.name))
     )
 
   return categories.map((category) => {

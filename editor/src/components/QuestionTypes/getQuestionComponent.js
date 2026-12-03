@@ -17,8 +17,8 @@ export const getPluginQuestionTypes = () =>
 
 /**
  * Returns the component that shows a question theme in the given mode: The core component, or else the
- * component of a question type added by a plugin. A plugin can't replace the component of a core question
- * theme.
+ * component of a question type added by a plugin. A plugin can't replace or add the component of a core
+ * question theme, also not for a mode core has no component for.
  *
  * @param {Object<string, Function>} coreComponents The core components of the mode, keyed by question theme name
  * @param {string} questionThemeName The question theme name
@@ -34,7 +34,13 @@ export const getQuestionComponent = (
     return coreComponents[questionThemeName]
   }
 
-  return getPluginQuestionTypes()[questionThemeName]?.[mode]
+  // The plugin entry first: This runs for every question
+  const pluginComponent = getPluginQuestionTypes()[questionThemeName]?.[mode]
+  if (!pluginComponent || isCoreQuestionTheme(questionThemeName)) {
+    return undefined
+  }
+
+  return pluginComponent
 }
 
 /**
@@ -52,22 +58,18 @@ const isCoreQuestionTheme = (questionThemeName) =>
 
 /**
  * Returns whether a question theme belongs to a question type added by a plugin that the editor can show:
- * The plugin registered a component for the editor ('view' or 'edit'). The editor supports such a question
- * like a core question: The question isn't greyed out and its settings can be changed. A plugin can't make a
- * core question theme supported.
+ * The plugin registered a 'view' component, which shows the question in the editor ('edit', for the focused
+ * question, is optional). The editor supports such a question like a core question: The question type selector
+ * offers it, the question isn't greyed out and its settings can be changed. A plugin can't make a core question
+ * theme supported.
  *
  * @param {string} questionThemeName The question theme name
  * @returns {boolean} True if a plugin shows the question theme in the editor
  */
-export const isPluginQuestionTheme = (questionThemeName) => {
-  const pluginQuestionType = getPluginQuestionTypes()[questionThemeName]
-
+export const isPluginQuestionTheme = (questionThemeName) =>
   // The plugin entry first: Without one, the core themes don't need to be checked
-  return (
-    !!(pluginQuestionType?.view || pluginQuestionType?.edit) &&
-    !isCoreQuestionTheme(questionThemeName)
-  )
-}
+  !!getPluginQuestionTypes()[questionThemeName]?.view &&
+  !isCoreQuestionTheme(questionThemeName)
 
 /**
  * Returns the component a question type added by a plugin shows its answers with in the responses table
