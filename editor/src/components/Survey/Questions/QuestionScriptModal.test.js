@@ -12,9 +12,10 @@ import { QuestionScriptModal } from './QuestionScriptModal'
 jest.mock(
   'components/UIComponents/ContentEditor/CodeEditor/CodeEditor',
   () => ({
-    CodeEditor: ({ value, onChange }) => (
+    CodeEditor: ({ value, onChange, readOnly }) => (
       <textarea
         data-testid="script-code"
+        readOnly={readOnly}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
@@ -30,7 +31,14 @@ const languages = [
 const scripts = { en: 'console.log("en")', de: 'console.log("de")' }
 
 const renderModal = async (props = {}) => {
-  const onSave = props.onSave ?? jest.fn(() => Promise.resolve())
+  // The server saves every changed part
+  const onSave =
+    props.onSave ??
+    jest.fn((changes) =>
+      Promise.resolve(
+        Object.fromEntries(Object.keys(changes).map((part) => [part, true]))
+      )
+    )
   const onClose = jest.fn()
   await renderWithProviders(
     <QuestionScriptModal
@@ -91,7 +99,7 @@ describe('QuestionScriptModal', () => {
     await userEvent.type(code, 'alert(1)')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(onSave).toHaveBeenCalledWith({ de: 'alert(1)' })
+    expect(onSave).toHaveBeenCalledWith({ scripts: { de: 'alert(1)' } })
     expect(
       await screen.findByText('Your changes have been saved')
     ).toBeInTheDocument()
@@ -123,8 +131,10 @@ describe('QuestionScriptModal', () => {
     expect(onSave).toHaveBeenCalledTimes(1)
   })
 
-  test('shows an error when saving fails', async () => {
-    await renderModal({ onSave: jest.fn(() => Promise.reject()) })
+  test('shows an error when the server refuses the changes', async () => {
+    await renderModal({
+      onSave: jest.fn(() => Promise.resolve({ scripts: false })),
+    })
 
     await userEvent.type(screen.getByTestId('script-code'), ';')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -132,6 +142,49 @@ describe('QuestionScriptModal', () => {
     expect(
       await screen.findByText('Your changes could not be saved.')
     ).toBeInTheDocument()
+  })
+
+  test('shows an error when saving crashes', async () => {
+    const consoleError = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => {})
+    await renderModal({
+      onSave: jest.fn(() => Promise.reject(new Error('crash'))),
+    })
+
+    await userEvent.type(screen.getByTestId('script-code'), ';')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(
+      await screen.findByText('Your changes could not be saved.')
+    ).toBeInTheDocument()
+    expect(consoleError).toHaveBeenCalledWith(new Error('crash'))
+    consoleError.mockRestore()
+  })
+
+  test('a part the server saved counts as saved, also when the other part was refused', async () => {
+    const onSave = jest
+      .fn()
+      .mockResolvedValueOnce({ scripts: false, sameScript: true })
+      .mockResolvedValueOnce({ sameScript: true })
+    await renderModal({ onSave })
+
+    await userEvent.type(screen.getByTestId('script-code'), ';')
+    const sameScript = screen.getByRole('checkbox', {
+      name: 'Use for all languages',
+    })
+    await userEvent.click(sameScript)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Your changes could not be saved.')
+
+    // Changing it back must be sent, the server has it checked now
+    await userEvent.click(sameScript)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(onSave).toHaveBeenLastCalledWith({
+      scripts: { en: `${scripts.en};` },
+      sameScript: false,
+    })
   })
 
   test('Cancel closes without saving', async () => {
@@ -142,5 +195,84 @@ describe('QuestionScriptModal', () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     expect(onSave).not.toHaveBeenCalled()
+  })
+
+  describe('Use for all languages', () => {
+    const sameScriptWarning =
+      /The script for this language will not be used because "Use for all languages"/
+
+    test('is only on the base language tab', async () => {
+      await renderModal()
+
+      expect(
+        screen.getByRole('checkbox', { name: 'Use for all languages' })
+      ).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('tab', { name: 'German' }))
+
+      expect(
+        screen.queryByRole('checkbox', { name: 'Use for all languages' })
+      ).not.toBeInTheDocument()
+    })
+
+    test('warns on the other languages only while it is checked', async () => {
+      await renderModal()
+
+      await userEvent.click(screen.getByRole('tab', { name: 'German' }))
+      expect(screen.queryByText(sameScriptWarning)).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('tab', { name: 'English' }))
+      await userEvent.click(
+        screen.getByRole('checkbox', { name: 'Use for all languages' })
+      )
+      expect(screen.queryByText(sameScriptWarning)).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('tab', { name: 'German' }))
+      expect(screen.getByText(sameScriptWarning)).toBeInTheDocument()
+      // The script of the language stays editable, as in the classic editor
+      expect(screen.getByTestId('script-code')).not.toHaveAttribute('readonly')
+    })
+
+    test('is saved on its own, without unchanged scripts', async () => {
+      const { onSave } = await renderModal()
+
+      await userEvent.click(
+        screen.getByRole('checkbox', { name: 'Use for all languages' })
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(onSave).toHaveBeenCalledWith({ sameScript: true })
+      expect(
+        await screen.findByText('Your changes have been saved')
+      ).toBeInTheDocument()
+    })
+
+    test('starts checked when the question uses it', async () => {
+      await renderModal({ sameScript: true })
+
+      expect(
+        screen.getByRole('checkbox', { name: 'Use for all languages' })
+      ).toBeChecked()
+    })
+  })
+
+  describe('without permission to save scripts', () => {
+    test('shows the scripts read-only, with a note and without Save', async () => {
+      await renderModal({ readOnly: true })
+
+      expect(screen.getByTestId('script-code')).toHaveAttribute('readonly')
+      expect(
+        screen.getByRole('checkbox', { name: 'Use for all languages' })
+      ).toBeDisabled()
+      expect(
+        screen.getByText(
+          'You do not have sufficient permissions to update the script.'
+        )
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Save' })
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+    })
   })
 })

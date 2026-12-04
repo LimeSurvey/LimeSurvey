@@ -69,6 +69,7 @@ export const CodeEditor = ({
   className = 'text-start',
   extensions = htmlExtensions,
   title = '',
+  readOnly = false,
   onChange = (newValue) => {
     document.getElementById(id)?.setAttribute('data-value', newValue)
   },
@@ -88,6 +89,7 @@ export const CodeEditor = ({
         className={className}
         theme={codeEditorTheme}
         extensions={extensions}
+        readOnly={readOnly}
         onChange={onChange}
       />
     </>

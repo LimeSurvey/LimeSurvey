@@ -39,6 +39,9 @@ export const QuestionHeader = ({
   const [attributeDescriptions] = useAppState(STATES.ATTRIBUTE_DESCRIPTIONS)
   const [allLanguages] = useAppState(STATES.ALL_AVAILABLE_LANGUAGES)
   const [userDetails] = useAppState(STATES.USER_DETAIL)
+  const [hasScriptUpdatePermission] = useAppState(
+    STATES.HAS_SCRIPT_UPDATE_PERMISSION
+  )
   const showScriptEdit = useShowScriptEdit()
   const saveScripts = useSaveQuestionScripts(question, handleUpdate)
   const [showScriptModal, setShowScriptModal] = useState(false)
@@ -173,6 +176,8 @@ export const QuestionHeader = ({
               onClose={() => setShowScriptModal(false)}
               languages={scriptLanguages}
               scripts={savedScripts}
+              sameScript={!!question.sameScript}
+              readOnly={!hasScriptUpdatePermission}
               onSave={saveScripts}
             />
           </div>

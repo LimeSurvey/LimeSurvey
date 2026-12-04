@@ -46,7 +46,7 @@ describe('useSaveQuestionScripts', () => {
     let savePromise
     act(() => {
       savePromise = result.current
-        .saveScripts({ en: 'new', de: 'neu' })
+        .saveScripts({ scripts: { en: 'new', de: 'neu' } })
         .then(() => (saved = true))
     })
 
@@ -72,16 +72,13 @@ describe('useSaveQuestionScripts', () => {
     expect(saved).toBe(true)
   })
 
-  test('rejects and restores the old script when the server refuses the scripts', async () => {
+  test('reports and restores the old script when the server refuses the scripts', async () => {
     const question = { qid: 12, l10ns: { en: { script: 'old' } } }
     const { result } = renderSaveScripts(question)
 
     let outcome
     act(() => {
-      outcome = result.current.saveScripts({ en: 'alert(1)' }).then(
-        () => 'saved',
-        () => 'failed'
-      )
+      outcome = result.current.saveScripts({ scripts: { en: 'alert(1)' } })
     })
 
     const operations = getBuffer()
@@ -91,7 +88,7 @@ describe('useSaveQuestionScripts', () => {
         validationErrors: [{ ...operations[0] }],
       })
     })
-    await expect(outcome).resolves.toBe('failed')
+    await expect(outcome).resolves.toEqual({ scripts: false })
     expect(question.l10ns.en.script).toBe('old')
   })
 
@@ -101,7 +98,9 @@ describe('useSaveQuestionScripts', () => {
 
     let saved = false
     act(() => {
-      result.current.saveScripts({ en: 'new' }).then(() => (saved = true))
+      result.current
+        .saveScripts({ scripts: { en: 'new' } })
+        .then(() => (saved = true))
     })
 
     // The title was sent before the script: Its patch finishes first
@@ -135,7 +134,9 @@ describe('useSaveQuestionScripts', () => {
 
     let saved = false
     act(() => {
-      result.current.saveScripts({ en: 'new' }).then(() => (saved = true))
+      result.current
+        .saveScripts({ scripts: { en: 'new' } })
+        .then(() => (saved = true))
     })
 
     // Once the question is created, its operations carry the real id
@@ -145,5 +146,84 @@ describe('useSaveQuestionScripts', () => {
       })
     })
     expect(saved).toBe(true)
+  })
+
+  describe('Use for all languages', () => {
+    test('is saved as a question update', async () => {
+      const question = { qid: 12, sameScript: false, l10ns: {} }
+      const { result } = renderSaveScripts(question)
+
+      let saved = false
+      act(() => {
+        result.current
+          .saveScripts({ sameScript: true })
+          .then(() => (saved = true))
+      })
+
+      expect(question.sameScript).toBe(true)
+      expect(getBuffer()).toEqual([
+        expect.objectContaining({
+          id: 12,
+          entity: 'question',
+          op: 'update',
+          props: { sameScript: true },
+        }),
+      ])
+
+      await act(async () => {
+        result.current.triggerCallbacks(getBuffer(), { operationsApplied: 1 })
+      })
+      expect(saved).toBe(true)
+    })
+
+    test('with scripts, the save waits for both', async () => {
+      const question = { qid: 12, sameScript: false, l10ns: {} }
+      const { result } = renderSaveScripts(question)
+
+      let saved = false
+      act(() => {
+        result.current
+          .saveScripts({ scripts: { en: 'new' }, sameScript: true })
+          .then(() => (saved = true))
+      })
+
+      const [l10nOperation, questionOperation] = getBuffer()
+      expect(l10nOperation.entity).toBe('questionL10n')
+      expect(questionOperation.entity).toBe('question')
+
+      await act(async () => {
+        result.current.triggerCallbacks([l10nOperation], {
+          operationsApplied: 1,
+        })
+      })
+      expect(saved).toBe(false)
+
+      await act(async () => {
+        result.current.triggerCallbacks([questionOperation], {
+          operationsApplied: 1,
+        })
+      })
+      expect(saved).toBe(true)
+    })
+
+    test('is restored when the server refuses it', async () => {
+      const question = { qid: 12, sameScript: false, l10ns: {} }
+      const { result } = renderSaveScripts(question)
+
+      let outcome
+      act(() => {
+        outcome = result.current.saveScripts({ sameScript: true })
+      })
+
+      const operations = getBuffer()
+      await act(async () => {
+        result.current.triggerCallbacks(operations, {
+          operationsApplied: 0,
+          validationErrors: [{ ...operations[0] }],
+        })
+      })
+      await expect(outcome).resolves.toEqual({ sameScript: false })
+      expect(question.sameScript).toBe(false)
+    })
   })
 })

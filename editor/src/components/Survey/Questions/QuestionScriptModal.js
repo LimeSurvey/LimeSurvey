@@ -1,13 +1,29 @@
 import { useId, useRef, useState } from 'react'
 import Modal from 'react-bootstrap/Modal'
 import { Button } from 'react-bootstrap'
-import { CheckCircleFill, ExclamationTriangleFill } from 'react-bootstrap-icons'
+import {
+  CheckCircleFill,
+  ExclamationTriangleFill,
+  InfoCircleFill,
+} from 'react-bootstrap-icons'
 import { javascript } from '@codemirror/lang-javascript'
 import classNames from 'classnames'
 
 import { CodeEditor } from 'components/UIComponents/ContentEditor/CodeEditor/CodeEditor'
+import { FormCheck } from 'components/UIComponents/FormCheck/FormCheck'
 
 const javascriptExtensions = [javascript()]
+
+// The outlined messages of the modal: Saved, not saved, warnings and notes
+const StatusAlert = ({ variant, Icon, role, children }) => (
+  <div
+    className={`alert alert-outline-${variant} d-flex align-items-center gap-2 mt-3 mb-0`}
+    role={role}
+  >
+    <Icon className="flex-shrink-0" aria-hidden="true" />
+    {children}
+  </div>
+)
 
 const SAVE_STATUS = {
   idle: 'idle',
@@ -23,13 +39,17 @@ const SAVE_STATUS = {
  * @param {function} onClose called by Cancel and the close button: Unsaved changes are discarded
  * @param {{code: string, label: string}[]} languages the survey languages, base language first
  * @param {Object<string, string>} scripts the saved script per language code
- * @param {function} onSave gets the changed scripts per language code, returns a promise that resolves once they are saved
+ * @param {boolean} sameScript whether the base language's script is used for all languages
+ * @param {boolean} readOnly whether the user may only look at the scripts, without saving
+ * @param {function} onSave gets the changes as {scripts, sameScript}, only the changed parts, returns a promise that resolves with true for each part the server saved, false for each it refused
  */
 export const QuestionScriptModal = ({
   show,
   onClose,
   languages = [],
   scripts = {},
+  sameScript = false,
+  readOnly = false,
   onSave,
 }) => {
   const idPrefix = useId()
@@ -38,14 +58,26 @@ export const QuestionScriptModal = ({
 
   const [savedScripts, setSavedScripts] = useState(scripts)
   const [draftScripts, setDraftScripts] = useState(scripts)
+  const [savedSameScript, setSavedSameScript] = useState(sameScript)
+  const [draftSameScript, setDraftSameScript] = useState(sameScript)
   const [activeLanguage, setActiveLanguage] = useState(languages[0]?.code)
   const [saveStatus, setSaveStatus] = useState(SAVE_STATUS.idle)
+
+  const baseLanguage = languages[0]?.code
+  const isBaseLanguage = activeLanguage === baseLanguage
 
   // Every opening starts from the saved scripts, on the base language
   const handleEnter = () => {
     setSavedScripts(scripts)
     setDraftScripts(scripts)
-    setActiveLanguage(languages[0]?.code)
+    setSavedSameScript(sameScript)
+    setDraftSameScript(sameScript)
+    setActiveLanguage(baseLanguage)
+    setSaveStatus(SAVE_STATUS.idle)
+  }
+
+  const handleSameScriptChange = (checked) => {
+    setDraftSameScript(checked)
     setSaveStatus(SAVE_STATUS.idle)
   }
 
@@ -62,16 +94,35 @@ export const QuestionScriptModal = ({
         .filter(([code, script]) => script !== (savedScripts[code] ?? ''))
     )
 
-    if (!Object.keys(changedScripts).length) {
+    const changes = {}
+    if (Object.keys(changedScripts).length) {
+      changes.scripts = changedScripts
+    }
+    if (draftSameScript !== savedSameScript) {
+      changes.sameScript = draftSameScript
+    }
+
+    if (!Object.keys(changes).length) {
       setSaveStatus(SAVE_STATUS.saved)
       return
     }
 
     setSaveStatus(SAVE_STATUS.saving)
     try {
-      await onSave(changedScripts)
-      setSavedScripts((current) => ({ ...current, ...changedScripts }))
-      setSaveStatus(SAVE_STATUS.saved)
+      const saved = await onSave(changes)
+      // Each part the server saved is the new saved state, also when the
+      // other part was refused: Changing it back must be sent again
+      if (saved.scripts) {
+        setSavedScripts((current) => ({ ...current, ...changedScripts }))
+      }
+      if (saved.sameScript) {
+        setSavedSameScript(changes.sameScript)
+      }
+      setSaveStatus(
+        Object.values(saved).every(Boolean)
+          ? SAVE_STATUS.saved
+          : SAVE_STATUS.error
+      )
     } catch (error) {
       // A failed save has no reason, a crash while saving has one
       if (error) {
@@ -101,7 +152,7 @@ export const QuestionScriptModal = ({
       onHide={onClose}
       onEnter={handleEnter}
       // Keyboard and screen reader users start at the base language's tab
-      onEntered={() => tabRefs.current[languages[0]?.code]?.focus()}
+      onEntered={() => tabRefs.current[baseLanguage]?.focus()}
       aria-labelledby={titleId}
       className="question-script-modal"
       dialogClassName="question-script-dialog"
@@ -147,6 +198,13 @@ export const QuestionScriptModal = ({
           id={`${idPrefix}-panel`}
           aria-labelledby={`${idPrefix}-tab-${activeLanguage}`}
         >
+          {draftSameScript && !isBaseLanguage && (
+            <StatusAlert variant="warning" Icon={ExclamationTriangleFill}>
+              {t(
+                'The script for this language will not be used because "Use for all languages" is set on the base language\'s script.'
+              )}
+            </StatusAlert>
+          )}
           {/* Resizable by its corner, the editor fills it */}
           <div className="question-script-code">
             <CodeEditor
@@ -157,43 +215,55 @@ export const QuestionScriptModal = ({
               height="100%"
               width="100%"
               extensions={javascriptExtensions}
+              readOnly={readOnly}
               onChange={handleChange}
             />
           </div>
+          {isBaseLanguage && (
+            <FormCheck
+              id={`${idPrefix}-same-script`}
+              className="mt-3"
+              type="checkbox"
+              label={t('Use for all languages')}
+              checked={draftSameScript}
+              noAccessDisabled={readOnly}
+              update={handleSameScriptChange}
+            />
+          )}
         </div>
+        {readOnly && (
+          <StatusAlert variant="info" Icon={InfoCircleFill}>
+            {t('You do not have sufficient permissions to update the script.')}
+          </StatusAlert>
+        )}
         {saveStatus === SAVE_STATUS.saved && (
-          <div
-            className="alert alert-outline-success d-flex align-items-center gap-2 mt-3 mb-0"
-            role="status"
-          >
-            <CheckCircleFill className="flex-shrink-0" aria-hidden="true" />
+          <StatusAlert variant="success" Icon={CheckCircleFill} role="status">
             {t('Your changes have been saved')}
-          </div>
+          </StatusAlert>
         )}
         {saveStatus === SAVE_STATUS.error && (
-          <div
-            className="alert alert-outline-danger d-flex align-items-center gap-2 mt-3 mb-0"
+          <StatusAlert
+            variant="danger"
+            Icon={ExclamationTriangleFill}
             role="alert"
           >
-            <ExclamationTriangleFill
-              className="flex-shrink-0"
-              aria-hidden="true"
-            />
             {t('Your changes could not be saved.')}
-          </div>
+          </StatusAlert>
         )}
       </Modal.Body>
       <Modal.Footer>
         <Button variant="secondary" onClick={onClose}>
           {t('Cancel')}
         </Button>
-        <Button
-          variant="primary"
-          onClick={handleSave}
-          disabled={saveStatus === SAVE_STATUS.saving}
-        >
-          {t('Save')}
-        </Button>
+        {!readOnly && (
+          <Button
+            variant="primary"
+            onClick={handleSave}
+            disabled={saveStatus === SAVE_STATUS.saving}
+          >
+            {t('Save')}
+          </Button>
+        )}
       </Modal.Footer>
     </Modal>
   )
