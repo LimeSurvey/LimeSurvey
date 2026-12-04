@@ -25,7 +25,7 @@
 }
 
 .generic-toast {
-  background-color: white;
+  background-color: $surface-bg;
   border: 1px $g-900 solid;
   border-radius: 8px;
   min-width: fit-content;
@@ -150,7 +150,8 @@ $alert-outline-status: (
 @each $state, $color in $alert-outline-status {
   .alert-outline-#{$state} {
     --bs-alert-color: #{$g-900};
-    --bs-alert-bg: #{$white};
+    // The surface colour: White in the light mode, dark in the dark mode, where the text is light
+    --bs-alert-bg: #{$surface-bg};
     --bs-alert-border-color: #{$g-900};
     box-shadow: inset $alert-outline-bar-width 0 0 $color;
     padding: 0.625rem 1rem 0.625rem calc(#{$alert-outline-bar-width} + 0.5rem);

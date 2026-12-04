@@ -2,53 +2,45 @@
 
 namespace LimeSurvey\Helpers\Update;
 
-use CException;
-
+/**
+ * Adds the quota_exit column to the response tables that are missing it
+ *
+ * Update_715 skipped all response tables when upgrading from a version before 7.0 in one go:
+ * tableExists() still used the table names from before Update_700 renamed survey_<sid> to responses_<sid>.
+ * This update runs after Update_715 in every upgrade, so it repairs both new and earlier upgrades.
+ */
 class Update_724 extends DatabaseUpdateBase
 {
     /**
-     * Adds the encryption_method column to surveys and surveys_groupsettings tables.
-     * Sets the global default (gsid=0) to 'B' (Basic encryption method).
-     *
      * @inheritDoc
-     * @throws CException
      */
     #[\Override]
     public function up()
     {
-        /* Create or alter encryption_method column, handling cases where dev git users may already have it */
-        $surveysTable = $this->db->schema->getTable('{{surveys}}', true);
-        if (!isset($surveysTable->columns['encryption_method'])) {
-            addColumn('{{surveys}}', 'encryption_method', "string(1) DEFAULT 'I'");
-        } else {
-            alterColumn('{{surveys}}', 'encryption_method', "string(1)", true, 'I');
+        // Get all active survey IDs (includes expired surveys)
+        $activeSurveyIds = $this->db->createCommand()
+            ->select('sid')
+            ->from('{{surveys}}')
+            ->where("active='Y'")
+            ->queryColumn();
+        foreach ($activeSurveyIds as $surveyId) {
+            $responseTableName = "{{responses_" . $surveyId . "}}";
+            // Read the table itself, not the cached table names that tableExists() uses
+            $table = $this->db->schema->getTable($responseTableName, true);
+            if (!$table || isset($table->columns['quota_exit'])) {
+                continue;
+            }
+            try {
+                setTransactionBookmark();
+                $this->db->createCommand()->addColumn($responseTableName, 'quota_exit', 'integer');
+            } catch (\Exception $e) {
+                rollBackToTransactionBookmark();
+                \Yii::log(
+                    sprintf("Could not add the quota_exit column to %s: %s", $responseTableName, $e->getMessage()),
+                    \CLogger::LEVEL_ERROR,
+                    'application.db.update'
+                );
+            }
         }
-
-        $groupSettingsTable = $this->db->schema->getTable('{{surveys_groupsettings}}', true);
-        if (!isset($groupSettingsTable->columns['encryption_method'])) {
-            addColumn('{{surveys_groupsettings}}', 'encryption_method', "string(1) DEFAULT 'I'");
-        } else {
-            alterColumn('{{surveys_groupsettings}}', 'encryption_method', "string(1)", true, 'I');
-        }
-        /* Set global one to B (basic) if it's not hardened (only if I), didn't update any response table */
-        $this->db->createCommand()->update("{{surveys_groupsettings}}", ["encryption_method" => "B"], "gsid = 0 AND (encryption_method IS NULL OR encryption_method <> 'H')");
-        /* Active surveys : existing responses are encrypted with Basic, the method can not be changed while active */
-        $this->db->createCommand()->update("{{surveys}}", ["encryption_method" => "B"], "active = 'Y' AND (encryption_method IS NULL OR encryption_method = 'I')");
-
-        /* Create the duplicatefinder in participants for checking duplicate */
-        $participantsTable = $this->db->schema->getTable('{{participants}}', true);
-        if (!isset($participantsTable->columns['duplicatefinder'])) {
-            addColumn('{{participants}}', 'duplicatefinder', "string(64) NOT NULL DEFAULT ''");
-        } else {
-            alterColumn('{{participants}}', 'duplicatefinder', "string(64)", false, '');
-        }
-        /* Add the index , do not break if it already exist */
-        try {
-            setTransactionBookmark();
-            $this->db->createCommand()->createIndex('{{participants_duplicatefinder}}', '{{participants}}', ['duplicatefinder'], false);
-        } catch (\Exception $e) {
-            rollBackToTransactionBookmark();
-        }
-        /* Existing participants keep an empty duplicatefinder : filled by the CPDB maintenance (invaliduplicatefinder scope) */
     }
 }

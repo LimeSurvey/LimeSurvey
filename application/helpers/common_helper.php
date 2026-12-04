@@ -4042,6 +4042,10 @@ function getFullResponseTable($iSurveyID, $iResponseID, $sLanguageCode, $bHonorC
                 }
             }
         } else {
+            // A column can be missing from older response tables (e.g. quota_exit): Skip it
+            if (!$idrow->hasAttribute($fname['fieldname'])) {
+                continue;
+            }
             $answer = getExtendedAnswer($iSurveyID, $fname['fieldname'], $idrow[$fname['fieldname']], $sLanguageCode, $questions[$fname['qid']] ?? null);
             $aResultTable[$fname['fieldname']] = array($question, '', $answer);
             continue;

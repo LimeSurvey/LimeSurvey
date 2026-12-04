@@ -177,7 +177,8 @@ class Participant extends LSActiveRecord
             ],
         ];
         $dropdownItems[] = [
-            'title'            => gT('Add participant to survey'),
+            // Same text as the modal title in _addToSurvey.php, a msgid can only be a plural entry or a plain one
+            'title'            => gTPlural('Add participant to survey', 'Add participants to survey', 1),
             'linkClass'        => 'action_participant_addToSurvey',
             'iconClass'        => 'ri-user-add-fill',
             'enabledCondition' => $this->userHasPermissionToAddToSurvey(),

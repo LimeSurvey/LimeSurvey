@@ -69,7 +69,7 @@
   }
 
   .form-check-input:checked[type='checkbox'] {
-    background-color: $g-800;
+    background-color: $g-800-bg;
     color: $white;
 
     &::before {
