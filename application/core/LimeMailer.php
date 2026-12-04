@@ -141,6 +141,7 @@ class LimeMailer extends PHPMailer
      * @inheritdoc
      * Default exception to false (we use getError or getDebug)
      * WIP Set all needed fixed in params
+     * @param bool|null $exceptions whether PHPMailer should throw exceptions instead of only setting the error
      */
     public function __construct($exceptions = false)
     {
@@ -155,8 +156,8 @@ class LimeMailer extends PHPMailer
         $emailcharset = Yii::app()->getConfig("emailcharset");
 
         /* Set language for errors */
-        if (!$this->SetLanguage(Yii::app()->getConfig("defaultlang"), APPPATH . '/vendor/phpmailer/language/')) {
-            $this->SetLanguage('en', APPPATH . '/vendor/phpmailer/language/');
+        if (!self::setLanguage(Yii::app()->getConfig("defaultlang"), APPPATH . '/vendor/phpmailer/language/')) {
+            self::setLanguage('en', APPPATH . '/vendor/phpmailer/language/');
         }
         /* Default language to current one */
         $this->mailLanguage = Yii::app()->getLanguage();
@@ -804,8 +805,8 @@ class LimeMailer extends PHPMailer
 
     /**
      * preResend function that sets values for the resending process @see resend()
-     * @param $resendVars array variables needed for a resend [message_type,Subject,uniqueid,boundary[1],boundary[2],boundary[3],MIMEBody]
-     * @return bool
+     * @param array $resendVars variables needed for a resend [message_type,Subject,uniqueid,boundary[1],boundary[2],boundary[3],MIMEBody]
+     * @return bool true if the saved email is ready to be sent, false on error
      * @throws \PHPMailer\PHPMailer\Exception
      */
     public function preResend(array $resendVars): bool
@@ -832,7 +833,7 @@ class LimeMailer extends PHPMailer
                 call_user_func_array([$this, 'addAnAddress'], $params);
             }
             if (count($this->to) + count($this->cc) + count($this->bcc) < 1) {
-                throw new Exception($this->lang('provide_address'), self::STOP_CRITICAL);
+                throw new Exception(self::lang('provide_address'), self::STOP_CRITICAL);
             }
 
             //Validate From, Sender, and ConfirmReadingTo addresses
@@ -845,7 +846,7 @@ class LimeMailer extends PHPMailer
                 if (!static::validateAddress($this->{$address_kind})) {
                     $error_message = sprintf(
                         '%s (%s): %s',
-                        $this->lang('invalid_address'),
+                        self::lang('invalid_address'),
                         $address_kind,
                         $this->{$address_kind}
                     );
@@ -893,7 +894,13 @@ class LimeMailer extends PHPMailer
                 );
             }
 
-            //Sign with DKIM if enabled
+            //Sign with DKIM if enabled and params are valid
+            if (!static::isValidHost($this->DKIM_domain)) {
+                $this->DKIM_domain = '';
+            }
+            if (!$this->validateDKIMSelector($this->DKIM_selector)) {
+                $this->DKIM_selector = '';
+            }
             if (
                 !empty($this->DKIM_domain)
                 && !empty($this->DKIM_selector)
