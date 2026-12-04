@@ -85,4 +85,38 @@ class ResponseParticipantForGridTest extends TestBaseClass
         $this->assertSame($participant->firstname, $firstName);
         $this->assertSame($participant->lastname, $lastName);
     }
+
+    /**
+     * The responses list of a survey without participant table works after the list of a survey with one.
+     * The participant table state of one survey must not be used for another survey.
+     *
+     * @return void
+     */
+    public function testResponseListOfSurveyWithoutParticipantTableAfterSurveyWithOne()
+    {
+        $participantJoin = 'tokens_' . self::$surveyId;
+        $this->assertStringContainsString($participantJoin, \Response::model(self::$surveyId)->search()->getCriteria()->join);
+
+        \Survey::model()->resetCache();
+        $result = \importSurveyFile(self::$surveysFolder . '/limesurvey_survey_161359_quickTranslation.lss', false);
+        $this->assertEmpty($result['error'] ?? null, 'The survey without participant table could not be imported.');
+        $otherSurvey = \Survey::model()->findByPk($result['newsid']);
+        try {
+            (new \SurveyActivator($otherSurvey))->activate();
+            $this->assertFalse(tableExists('tokens_' . $otherSurvey->sid));
+
+            $otherSearch = \Response::model($otherSurvey->sid)->search();
+            $this->assertSame(0, (int) $otherSearch->getTotalItemCount());
+            $this->assertStringNotContainsString('tokens_', (string) $otherSearch->getCriteria()->join);
+            $this->assertStringContainsString(
+                $participantJoin,
+                \Response::model(self::$surveyId)->search()->getCriteria()->join,
+                'The participant table of the first survey is joined again.'
+            );
+        } finally {
+            \Yii::app()->session['loginID'] = 1;
+            \Yii::app()->db->schema->refresh();
+            $otherSurvey->delete();
+        }
+    }
 }

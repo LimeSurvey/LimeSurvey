@@ -35,7 +35,7 @@ class ExpressionManager
      * so it does not end a single-quoted string. A quote directly followed by an operator word
      * (e.g. 'a'and'b') still ends the string.
      */
-    const RDP_REGEX_INNER_APOSTROPHE = '(?<=\\p{L}\')(?!(?:and|or|eq|ne|lt|le|gt|ge)\\b)\\p{L}';
+    public const RDP_REGEX_INNER_APOSTROPHE = '(?<=\\p{L}\')(?!(?:and|or|eq|ne|lt|le|gt|ge)\\b)\\p{L}';
 
     // These are the allowable variable suffixes for variables - each represents an attribute of a variable that can be updated on same page
     private $aRDP_regexpVariableAttribute = array(
@@ -107,7 +107,7 @@ class ExpressionManager
     private $hyperlinkSyntaxHighlighting = true; // TODO - change this back to false
     private $sgqaNaming = false;
 
-    function __construct()
+    public function __construct()
     {
         /* EM core string must be in adminlang : keep the actual for resetting at end. See bug #12208 */
         /**
@@ -1301,7 +1301,7 @@ class ExpressionManager
                 }
                 if ($bracket == 0) { // Last close bracket : get the static final function and reset
                     //~ $staticString = LimeExpressionManager::ProcessStepString("{".$staticStringToParse."}",array(),3,true);
-                    $staticString = $this->sProcessStringContainingExpressions("{" . $staticStringToParse . "}", 0, 3, 1, -1, -1, true); // As static : no gseq,qseq etc …
+                    $staticString = $this->processStaticExpression($staticStringToParse, 3);
                     $stringParts[] = "'" . addcslashes($staticString, "'") . "'";
                     $staticStringToParse = "";
                 }
@@ -1340,7 +1340,7 @@ class ExpressionManager
                         } else {
                             if (preg_match("/\.(" . $this->getRegexpStaticValidAttributes() . ")$/", (string) $token[0])) {
                                 /* This is a static variables : set as static */
-                                $static = $this->sProcessStringContainingExpressions("{" . $token[0] . "}", 0, 1, 1, -1, -1, true);
+                                $static = $this->processStaticExpression($token[0], 1);
                                 $stringParts[] = "'" . addcslashes($static, "'") . "'";
                             } else {
                                 $jsName = $this->GetVarAttribute($token[0], 'jsName', '');
@@ -1435,6 +1435,20 @@ class ExpressionManager
             $this->jsExpression = '(' . $mainClause . ')';
         }
         return $this->jsExpression;
+    }
+
+    /**
+     * Get the static value of an expression for the JavaScript of the current expression.
+     * Uses a copy of the expression manager: Processing the expression on this one would replace the current
+     * group and question position and the variables used, and the following expressions would be static too.
+     * @param string $expression The expression without the curly braces
+     * @param integer $numRecursionLevels Number of levels of recursive substitution to perform
+     * @return string The static value
+     */
+    private function processStaticExpression($expression, $numRecursionLevels)
+    {
+        $staticExpressionManager = clone $this;
+        return $staticExpressionManager->sProcessStringContainingExpressions("{" . $expression . "}", 0, $numRecursionLevels, 1, -1, -1, true);
     }
 
     /**
@@ -2179,7 +2193,7 @@ class ExpressionManager
      * @param string $src
      * @return string
      */
-    function ExpandThisVar($src)
+    public function ExpandThisVar($src)
     {
         /** @var array */
         static $cache = [];
@@ -2764,7 +2778,7 @@ class ExpressionManager
      * Show a table of allowable ExpressionScript Engine functions
      * @return string
      */
-    static function ShowAllowableFunctions()
+    public static function ShowAllowableFunctions()
     {
         $em = new ExpressionManager();
         $output = "<div class='h3'>Functions Available within ExpressionScript Engine</div>\n";
@@ -2787,7 +2801,7 @@ class ExpressionManager
      * Show a table of allowable ExpressionScript Engine functions
      * @return string
      */
-    static function GetAllowableFunctions()
+    public static function GetAllowableFunctions()
     {
         $em = new ExpressionManager();
         return $em->RDP_ValidFunctions;

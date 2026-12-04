@@ -36,8 +36,8 @@ class LSYii_ClientScript extends CClientScript
      * The script is rendered at the end of the body section.
      * only for scripts not script files
      */
-    const POS_POSTSCRIPT = 5;
-    const POS_PREBEGIN = 6;
+    public const POS_POSTSCRIPT = 5;
+    public const POS_PREBEGIN = 6;
     /**
      * Packages that must never be published through the asset manager.
      * These packages reference sibling packages using runtime-relative paths
@@ -112,6 +112,33 @@ class LSYii_ClientScript extends CClientScript
         if (!empty($this->coreScripts[$sName])) {
             unset($this->coreScripts[$sName]);
         }
+    }
+
+    /**
+     * Removes a script block that was registered with registerScript()
+     *
+     * @param string $id ID of the script block
+     * @param int|null $position The position the script block was registered at, null for every position
+     * @return void
+     */
+    public function unregisterScript($id, $position = null)
+    {
+        foreach (array_keys($this->scripts) as $scriptPosition) {
+            if ($position === null || $position === $scriptPosition) {
+                unset($this->scripts[$scriptPosition][$id]);
+            }
+        }
+    }
+
+    /**
+     * Removes a meta tag that was registered with an ID, see registerMetaTag()
+     *
+     * @param string $id ID of the meta tag
+     * @return void
+     */
+    public function unregisterMetaTag($id)
+    {
+        unset($this->metaTags[$id]);
     }
 
     /**
@@ -429,8 +456,10 @@ class LSYii_ClientScript extends CClientScript
                 }
             }
             if (!empty($package['css'])) {
+                // A package can limit its CSS files to a media type or media query with "cssMedia"
+                $cssMedia = isset($package['cssMedia']) && is_string($package['cssMedia']) ? $package['cssMedia'] : '';
                 foreach ($package['css'] as $css) {
-                                    $cssFiles[$baseUrl . '/' . $css] = '';
+                    $cssFiles[$baseUrl . '/' . $css] = $cssMedia;
                     if (strpos((string) $name, 'survey-template-') === 0 && basename((string) $css) === 'custom.css') {
                         $this->templateCustomCssFiles[] = $baseUrl . '/' . $css;
                     }
