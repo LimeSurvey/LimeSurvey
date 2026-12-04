@@ -10,6 +10,8 @@ import { javascript } from '@codemirror/lang-javascript'
 import classNames from 'classnames'
 
 import { CodeEditor } from 'components/UIComponents/ContentEditor/CodeEditor/CodeEditor'
+import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
+import { EyeIcon } from 'components/icons'
 import { FormCheck } from 'components/UIComponents/FormCheck/FormCheck'
 
 const javascriptExtensions = [javascript()]
@@ -41,6 +43,9 @@ const SAVE_STATUS = {
  * @param {Object<string, string>} scripts the saved script per language code
  * @param {boolean} sameScript whether the base language's script is used for all languages
  * @param {boolean} readOnly whether the user may only look at the scripts, without saving
+ * @param {function(string): string} getPreviewUrl gives the question preview's URL for a language code
+ * @param {string} previewWindowName the browser tab of the preview: Previewing again reloads it
+ * @param {boolean} canPreview false while the question isn't created on the server yet
  * @param {function} onSave gets the changes as {scripts, sameScript}, only the changed parts, returns a promise that resolves with true for each part the server saved, false for each it refused
  */
 export const QuestionScriptModal = ({
@@ -50,6 +55,9 @@ export const QuestionScriptModal = ({
   scripts = {},
   sameScript = false,
   readOnly = false,
+  getPreviewUrl,
+  previewWindowName,
+  canPreview = true,
   onSave,
 }) => {
   const idPrefix = useId()
@@ -65,6 +73,30 @@ export const QuestionScriptModal = ({
 
   const baseLanguage = languages[0]?.code
   const isBaseLanguage = activeLanguage === baseLanguage
+
+  const hasUnsavedChanges =
+    draftSameScript !== savedSameScript ||
+    languages.some(
+      ({ code }) => (draftScripts[code] ?? '') !== (savedScripts[code] ?? '')
+    )
+
+  const isPreviewBlocked = hasUnsavedChanges || !canPreview
+  const previewBlockedHint = t(
+    'You have unsaved changes. Save to preview them.'
+  )
+
+  const handlePreview = () => {
+    if (isPreviewBlocked) {
+      return
+    }
+    const previewWindow = window.open(
+      getPreviewUrl(activeLanguage),
+      previewWindowName
+    )
+    if (previewWindow) {
+      previewWindow.opener = null
+    }
+  }
 
   // Every opening starts from the saved scripts, on the base language
   const handleEnter = () => {
@@ -168,30 +200,59 @@ export const QuestionScriptModal = ({
             'This optional script field will be wrapped, so that the script is correctly executed after the question is displayed.'
           )}
         </p>
-        <div
-          className="question-script-tabs d-flex"
-          role="tablist"
-          aria-label={t('Languages')}
-        >
-          {languages.map(({ code, label }, index) => (
-            <button
-              key={code}
-              ref={(element) => (tabRefs.current[code] = element)}
-              type="button"
-              role="tab"
-              id={`${idPrefix}-tab-${code}`}
-              aria-controls={`${idPrefix}-panel`}
-              aria-selected={code === activeLanguage}
-              tabIndex={code === activeLanguage ? 0 : -1}
-              className={classNames('question-script-tab', {
-                active: code === activeLanguage,
+        <div className="d-flex justify-content-between align-items-start gap-3">
+          <div
+            className="question-script-tabs d-flex"
+            role="tablist"
+            aria-label={t('Languages')}
+          >
+            {languages.map(({ code, label }, index) => (
+              <button
+                key={code}
+                ref={(element) => (tabRefs.current[code] = element)}
+                type="button"
+                role="tab"
+                id={`${idPrefix}-tab-${code}`}
+                aria-controls={`${idPrefix}-panel`}
+                aria-selected={code === activeLanguage}
+                tabIndex={code === activeLanguage ? 0 : -1}
+                className={classNames('question-script-tab', {
+                  active: code === activeLanguage,
+                })}
+                onClick={() => setActiveLanguage(code)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <TooltipContainer
+            tip={previewBlockedHint}
+            showTip={isPreviewBlocked}
+            placement="left"
+          >
+            {/* aria-disabled instead of disabled: The button stays focusable,
+                so keyboard users get the tooltip too */}
+            <Button
+              variant="light"
+              className={classNames('question-script-preview', {
+                'is-disabled': isPreviewBlocked,
               })}
-              onClick={() => setActiveLanguage(code)}
-              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              aria-label={t('Preview question (opens in new tab)')}
+              aria-disabled={isPreviewBlocked}
+              aria-describedby={
+                isPreviewBlocked ? `${idPrefix}-preview-hint` : undefined
+              }
+              onClick={handlePreview}
             >
-              {label}
-            </button>
-          ))}
+              <EyeIcon />
+            </Button>
+          </TooltipContainer>
+          {isPreviewBlocked && (
+            <span id={`${idPrefix}-preview-hint`} className="visually-hidden">
+              {previewBlockedHint}
+            </span>
+          )}
         </div>
         <div
           role="tabpanel"

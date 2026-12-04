@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useParams } from 'react-router-dom'
 import classNames from 'classnames'
 
 import { queryClient } from 'queryClient'
@@ -9,6 +10,7 @@ import {
   createBufferOperation,
   decodeHTMLEntities,
   Entities,
+  getQuestionPreviewUrl,
   hasTempId,
   STATES,
 } from 'helpers'
@@ -31,6 +33,7 @@ export const QuestionHeader = ({
   setIsTitleFocused,
 }) => {
   const { addToBuffer } = useBuffer()
+  const { surveyId } = useParams()
   const [errors, setErrors] = useState('')
   const { getError } = useErrors()
 
@@ -178,6 +181,18 @@ export const QuestionHeader = ({
               scripts={savedScripts}
               sameScript={!!question.sameScript}
               readOnly={!hasScriptUpdatePermission}
+              getPreviewUrl={(previewLanguage) =>
+                getQuestionPreviewUrl({
+                  surveyId,
+                  question,
+                  language: previewLanguage,
+                })
+              }
+              previewWindowName={`question-preview-${question.qid}`}
+              canPreview={
+                !hasTempId(question.qid?.toString()) &&
+                !hasTempId(question.gid?.toString())
+              }
               onSave={saveScripts}
             />
           </div>

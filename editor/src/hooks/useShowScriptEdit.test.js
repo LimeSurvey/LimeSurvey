@@ -27,7 +27,30 @@ const renderShowScriptEdit = () => {
 }
 
 describe('useShowScriptEdit', () => {
-  beforeEach(() => mockGetUserSettingByName.mockReset())
+  // npm test runs in demo mode, where the setting isn't loaded
+  const demoMode = process.env.REACT_APP_DEMO_MODE
+
+  beforeEach(() => {
+    mockGetUserSettingByName.mockReset()
+    delete process.env.REACT_APP_DEMO_MODE
+  })
+
+  afterEach(() => {
+    // Assigning undefined would set the string "undefined"
+    if (demoMode === undefined) {
+      delete process.env.REACT_APP_DEMO_MODE
+    } else {
+      process.env.REACT_APP_DEMO_MODE = demoMode
+    }
+  })
+
+  test('is off and not loaded in demo mode', async () => {
+    process.env.REACT_APP_DEMO_MODE = 'true'
+    const { result } = renderShowScriptEdit()
+
+    expect(result.current).toBe(false)
+    expect(mockGetUserSettingByName).not.toHaveBeenCalled()
+  })
 
   test('is on when the setting is "1"', async () => {
     mockGetUserSettingByName.mockResolvedValue('1')

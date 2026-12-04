@@ -47,6 +47,8 @@ const renderModal = async (props = {}) => {
       languages={languages}
       scripts={scripts}
       onSave={onSave}
+      getPreviewUrl={(language) => `/preview/${language}`}
+      previewWindowName="question-preview-12"
       {...props}
     />
   )
@@ -273,6 +275,101 @@ describe('QuestionScriptModal', () => {
         screen.queryByRole('button', { name: 'Save' })
       ).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+    })
+  })
+
+  describe('preview', () => {
+    const previewName = 'Preview question (opens in new tab)'
+    const unsavedHint = 'You have unsaved changes. Save to preview them.'
+
+    // The opened preview tab
+    let previewWindow
+
+    beforeEach(() => {
+      previewWindow = { opener: window }
+      jest.spyOn(window, 'open').mockImplementation(() => previewWindow)
+    })
+
+    afterEach(() => {
+      window.open.mockRestore()
+    })
+
+    test('cuts the preview tab off from the editor: The script must not reach it', async () => {
+      await renderModal()
+
+      await userEvent.click(screen.getByRole('button', { name: previewName }))
+
+      expect(previewWindow.opener).toBeNull()
+    })
+
+    test("is disabled while the question isn't created on the server yet", async () => {
+      await renderModal({ canPreview: false })
+      const preview = screen.getByRole('button', { name: previewName })
+
+      expect(preview).toHaveAttribute('aria-disabled', 'true')
+      expect(preview).toHaveAccessibleDescription(unsavedHint)
+      await userEvent.click(preview)
+      expect(window.open).not.toHaveBeenCalled()
+    })
+
+    test('opens the saved question in the preview tab, in the language of the tab', async () => {
+      await renderModal()
+
+      await userEvent.click(screen.getByRole('button', { name: previewName }))
+      expect(window.open).toHaveBeenLastCalledWith(
+        '/preview/en',
+        'question-preview-12'
+      )
+
+      await userEvent.click(screen.getByRole('tab', { name: 'German' }))
+      await userEvent.click(screen.getByRole('button', { name: previewName }))
+      expect(window.open).toHaveBeenLastCalledWith(
+        '/preview/de',
+        'question-preview-12'
+      )
+    })
+
+    test('is disabled while a script has unsaved changes, and enabled again after Save', async () => {
+      await renderModal()
+      const preview = screen.getByRole('button', { name: previewName })
+
+      await userEvent.type(screen.getByTestId('script-code'), ';')
+
+      expect(preview).toHaveAttribute('aria-disabled', 'true')
+      expect(preview).toHaveAccessibleDescription(unsavedHint)
+      await userEvent.click(preview)
+      expect(window.open).not.toHaveBeenCalled()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await screen.findByText('Your changes have been saved')
+
+      expect(preview).toHaveAttribute('aria-disabled', 'false')
+      await userEvent.click(preview)
+      expect(window.open).toHaveBeenCalled()
+    })
+
+    test('is disabled while "Use for all languages" has an unsaved change', async () => {
+      await renderModal()
+
+      await userEvent.click(
+        screen.getByRole('checkbox', { name: 'Use for all languages' })
+      )
+
+      expect(screen.getByRole('button', { name: previewName })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      )
+    })
+
+    test('stays focusable while disabled and explains why in a tooltip', async () => {
+      await renderModal()
+      await userEvent.type(screen.getByTestId('script-code'), ';')
+
+      const preview = screen.getByRole('button', { name: previewName })
+      preview.focus()
+
+      expect(preview).toHaveFocus()
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(unsavedHint)
     })
   })
 })
