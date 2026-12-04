@@ -1,0 +1,146 @@
+// Import shared mocks
+import 'tests/mocks'
+
+import React from 'react'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { renderWithProviders } from 'tests/testUtils'
+
+import { QuestionScriptModal } from './QuestionScriptModal'
+
+// jsdom can't run CodeMirror: A textarea with the same value and onChange
+jest.mock(
+  'components/UIComponents/ContentEditor/CodeEditor/CodeEditor',
+  () => ({
+    CodeEditor: ({ value, onChange }) => (
+      <textarea
+        data-testid="script-code"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    ),
+  })
+)
+
+const languages = [
+  { code: 'en', label: 'English' },
+  { code: 'de', label: 'German' },
+]
+
+const scripts = { en: 'console.log("en")', de: 'console.log("de")' }
+
+const renderModal = async (props = {}) => {
+  const onSave = props.onSave ?? jest.fn(() => Promise.resolve())
+  const onClose = jest.fn()
+  await renderWithProviders(
+    <QuestionScriptModal
+      show
+      onClose={onClose}
+      languages={languages}
+      scripts={scripts}
+      onSave={onSave}
+      {...props}
+    />
+  )
+  // The providers show the modal once the translations are loaded
+  await screen.findByTestId('script-code')
+  return { onSave, onClose }
+}
+
+describe('QuestionScriptModal', () => {
+  test('moves the focus to the base language tab when it opens', async () => {
+    await renderModal()
+
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'English' })).toHaveFocus()
+    )
+  })
+  test('shows the base language first and switches the script with the tab', async () => {
+    await renderModal()
+
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['English', 'German'])
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByTestId('script-code')).toHaveValue(scripts.en)
+
+    await userEvent.click(screen.getByRole('tab', { name: 'German' }))
+
+    expect(screen.getByRole('tab', { name: 'German' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    expect(screen.getByTestId('script-code')).toHaveValue(scripts.de)
+  })
+
+  test('arrow keys move between the language tabs', async () => {
+    await renderModal()
+
+    screen.getByRole('tab', { name: 'English' }).focus()
+    await userEvent.keyboard('{ArrowRight}')
+
+    expect(screen.getByRole('tab', { name: 'German' })).toHaveFocus()
+    expect(screen.getByTestId('script-code')).toHaveValue(scripts.de)
+  })
+
+  test('saves only the changed languages, stays open and confirms', async () => {
+    const { onSave, onClose } = await renderModal()
+
+    await userEvent.click(screen.getByRole('tab', { name: 'German' }))
+    const code = screen.getByTestId('script-code')
+    await userEvent.clear(code)
+    await userEvent.type(code, 'alert(1)')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(onSave).toHaveBeenCalledWith({ de: 'alert(1)' })
+    expect(
+      await screen.findByText('Your changes have been saved')
+    ).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  test('hides the confirmation again on the next change', async () => {
+    await renderModal()
+
+    await userEvent.type(screen.getByTestId('script-code'), ';')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Your changes have been saved')
+
+    await userEvent.type(screen.getByTestId('script-code'), ';')
+
+    expect(
+      screen.queryByText('Your changes have been saved')
+    ).not.toBeInTheDocument()
+  })
+
+  test('does not save the same changes twice', async () => {
+    const { onSave } = await renderModal()
+
+    await userEvent.type(screen.getByTestId('script-code'), ';')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Your changes have been saved')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(onSave).toHaveBeenCalledTimes(1)
+  })
+
+  test('shows an error when saving fails', async () => {
+    await renderModal({ onSave: jest.fn(() => Promise.reject()) })
+
+    await userEvent.type(screen.getByTestId('script-code'), ';')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(
+      await screen.findByText('Your changes could not be saved.')
+    ).toBeInTheDocument()
+  })
+
+  test('Cancel closes without saving', async () => {
+    const { onSave, onClose } = await renderModal()
+
+    await userEvent.type(screen.getByTestId('script-code'), ';')
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(onSave).not.toHaveBeenCalled()
+  })
+})

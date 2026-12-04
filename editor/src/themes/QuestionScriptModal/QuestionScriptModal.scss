@@ -1,0 +1,53 @@
+// Question script modal, see components/Survey/Questions/QuestionScriptModal.js
+.modal-dialog.question-script-dialog {
+  min-width: 0;
+  width: 75vw;
+  max-width: min(1280px, calc(100vw - 2rem));
+}
+
+.question-script-modal {
+  .question-script-description {
+    @include reg14;
+    margin-bottom: 24px;
+  }
+
+  // Language tabs
+  .question-script-tab {
+    @include reg16;
+    background-color: $g-200;
+    border: 0;
+    border-top: 2px solid transparent;
+    color: $g-900;
+    padding: 10px 24px;
+
+    &.active {
+      background-color: $white;
+      border-top-color: $grape;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $grape;
+      outline-offset: -2px;
+    }
+  }
+
+  // The user can make the code field taller by its corner, the editor fills it
+  .question-script-code {
+    height: 300px;
+    min-height: 150px;
+    max-height: 70vh;
+    overflow: hidden;
+    resize: vertical;
+    margin-top: 16px;
+
+    // The wrapper of @uiw/react-codemirror has no height of its own: Without
+    // this, the editor's height of 100% would only be as tall as the code
+    > div {
+      height: 100%;
+    }
+
+    .cm-editor {
+      text-align: start;
+    }
+  }
+}
