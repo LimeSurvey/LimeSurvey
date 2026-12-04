@@ -525,7 +525,7 @@ function LEMconvert_value( fValueToReplace, iStrict, sTranslateFromList, sTransl
             }
             fCurrentDiff = Math.abs(aFromValues[i] - fValueToReplace);
             if (fCurrentDiff === 0) {
-                return aToValues[i];
+                return aToValues[i].trim();
             } else if (i === 0) {
                 fMinimumDiff = fCurrentDiff;
             } else if ( fMinimumDiff > fCurrentDiff ) {
@@ -534,7 +534,7 @@ function LEMconvert_value( fValueToReplace, iStrict, sTranslateFromList, sTransl
             }
         }
         if ( iStrict != 1 ) {
-            return aToValues[iNearestIndex];
+            return aToValues[iNearestIndex].trim();
         }
     }
     return null;
