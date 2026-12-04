@@ -20,6 +20,9 @@ use LimeSurvey\Models\Services\SurveySessionState;
 
 class UploaderController extends SurveyController
 {
+    /** @var int bytes reserved in post_max_size for the upload request's other fields and multipart framing */
+    const UPLOAD_REQUEST_OVERHEAD = 16384;
+
     /**
      * Handles file upload question requests: file download, delete and upload (mode=upload),
      * otherwise renders the upload modal content (a fragment for AJAX requests, a full page otherwise).
@@ -461,7 +464,7 @@ class UploaderController extends SurveyController
                     . "uploadurl : '" . $this->createUrl('/uploader/index/mode/upload/') . "', "
                     . "csrfToken: " . ls_json_encode(Yii::app()->request->csrfToken) . ", " // does not need quotes as json_encode already encodes
                     . "showpopups: '" . Yii::app()->getConfig("showpopups") . "', "
-                    . "maxUploadSize: " . (isFileUploadSizeLimited() ? floor(getMaximumFileUploadSize() / 1024) : 0) . ", " // in KB, 0 if PHP sets no limit
+                    . "maxUploadSize: " . self::getBrowserUploadSizeLimit() . ", " // in KB, 0 if PHP sets no limit
                     . "uploadLang: " . $sLangScript
                     . "});
             });
@@ -502,5 +505,29 @@ class UploaderController extends SurveyController
             throw new CHttpException(400, sprintf(gT("Invalid upload question %s in survey %s"), $qid, $surveyid));
         }
         throw new CHttpException(400);
+    }
+
+    /**
+     * Returns the largest file the browser may upload without the request exceeding the PHP limits.
+     * The upload request also carries the CSRF token, the other form fields and the multipart framing,
+     * so a margin is kept below post_max_size: a request above it would lose all its data.
+     *
+     * @return int the limit in KB, 0 if PHP sets no limit
+     */
+    public static function getBrowserUploadSizeLimit()
+    {
+        $limits = [];
+        $postMaxSize = convertPHPSizeToBytes(ini_get('post_max_size'));
+        if ($postMaxSize > 0) {
+            $limits[] = $postMaxSize - self::UPLOAD_REQUEST_OVERHEAD;
+        }
+        $uploadMaxFilesize = convertPHPSizeToBytes(ini_get('upload_max_filesize'));
+        if ($uploadMaxFilesize > 0) {
+            $limits[] = $uploadMaxFilesize;
+        }
+        if (empty($limits)) {
+            return 0;
+        }
+        return max(1, (int) floor(min($limits) / 1024));
     }
 }
