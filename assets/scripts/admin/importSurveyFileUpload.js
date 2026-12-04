@@ -13,6 +13,15 @@ $(document).on('ready  pjax:scriptcomplete', function(){
         return;
     }
 
+    //the heading above the drop zone is not a second label of the file field, but a click on it still opens the file dialog
+    const heading = document.getElementById('fileUpload-label');
+    if (heading) {
+        heading.style.cursor = 'pointer';
+        heading.addEventListener('click', function () {
+            inputFieldFile.click();
+        });
+    }
+
     /**
      * Append file name to text field.
      *
