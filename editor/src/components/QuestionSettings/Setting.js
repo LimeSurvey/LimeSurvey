@@ -4,6 +4,7 @@ import { STATES, isTempId, isTrue } from 'helpers'
 import { getTooltipMessages } from 'helpers/options'
 import { useAppState, useExpressionScriptValidation } from 'hooks'
 import { SettingsWrapper } from 'components/UIComponents'
+import { getQuestionThemesOfType } from 'components/QuestionTypeSelector'
 
 import { TooltipContainer } from '../TooltipContainer/TooltipContainer'
 
@@ -301,7 +302,6 @@ export const Setting = ({
         )
 
         const ATTRIBUTES_DISABLED_WHEN_ACTIVE = [
-          'questionThemeName',
           'encrypted',
           'attributes.save_as_default',
           'defaultAttributeValuesActions',
@@ -314,9 +314,15 @@ export const Setting = ({
           isAttributeUnset(attribute.attributePath, attribute.languageBased) &&
           getImpliedValue(attribute.attributePath) === undefined
 
+        // An active survey keeps the question type: Its theme can only be changed if it has others
+        const isThemeLockedWhenActive =
+          attribute.attributePath === 'questionThemeName' &&
+          getQuestionThemesOfType(question?.type).length < 2
+
         const isDisabledWhenActive =
           ATTRIBUTES_DISABLED_WHEN_ACTIVE.includes(attribute.attributePath) ||
-          attribute.disableWhenActive
+          attribute.disableWhenActive ||
+          isThemeLockedWhenActive
 
         const isDisabledByActiveSurvey = isDisabledWhenActive && isSurveyActive
 

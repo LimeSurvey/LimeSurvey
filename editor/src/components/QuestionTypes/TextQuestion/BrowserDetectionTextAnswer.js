@@ -2,8 +2,6 @@ import React, { useEffect, useState } from 'react'
 import { Form } from 'react-bootstrap'
 import Bowser from 'bowser'
 
-import { ContentEditor } from 'components/UIComponents'
-
 import './TextQuestion.scss'
 
 /**
@@ -29,9 +27,6 @@ export const BrowserDetectionTextAnswer = ({ attributes = {} }) => {
   return (
     <div className={'question-body-content'}>
       <div className="d-flex gap-2 align-items-center justify-content-center">
-        {attributes.prefix?.value && (
-          <ContentEditor disabled={true} value={attributes.prefix?.value} />
-        )}
         <Form.Group className="flex-grow-1">
           <Form.Control
             type={'text'}
@@ -41,9 +36,6 @@ export const BrowserDetectionTextAnswer = ({ attributes = {} }) => {
             disabled={true}
           />
         </Form.Group>
-        {attributes.suffix?.value && (
-          <ContentEditor disabled={true} value={attributes.suffix?.value} />
-        )}
       </div>
     </div>
   )

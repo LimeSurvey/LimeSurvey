@@ -13,10 +13,19 @@ import { getQuestionGroupItem, getQuestionItemsList } from './constants'
 import { useAppState } from 'hooks'
 import { STATES } from 'helpers'
 
+/**
+ * Lists the question types grouped by category, with a search field.
+ * @param {Object} props
+ * @param {Function} props.callBack Called with {type, questionThemeName} of the selected item
+ * @param {boolean} props.disableAddingQuestions Whether the items can't be selected
+ * @param {boolean} props.attributeTypeSelector Whether the selector is shown in the question settings
+ * @param {string} [props.onlyType] Lists only the themes of this question type, e.g. in an active survey
+ */
 export const QuestionTypeSelector = ({
   callBack,
   disableAddingQuestions = false,
   attributeTypeSelector = false,
+  onlyType,
 }) => {
   const [hasCreatePermission] = useAppState(
     STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
@@ -35,7 +44,8 @@ export const QuestionTypeSelector = ({
       const filteredItems = currentItem.items.filter(
         (item) =>
           item.label.toLowerCase().includes(searchTerm.toLowerCase()) &&
-          !item.hidden
+          !item.hidden &&
+          (!onlyType || item.value === onlyType)
       )
 
       if (filteredItems.length) {
