@@ -36,17 +36,20 @@ class Themes extends SurveyCommonAction
     }
 
     /**
-     * Exports a template
+     * Exports a template as a zip file download.
      *
      * @access public
-     * @param string $templatename
+     * @param string $templatename the theme folder name
      * @return void
+     * @throws CHttpException if the theme folder does not exist
      */
     public function templatezip($templatename)
     {
-        $oEditedTemplate = Template::getInstance($templatename, null, null, true);
-
         if (Permission::model()->hasGlobalPermission('templates', 'export')) {
+            if (!SurveyThemeHelper::isExistingThemeFolder($templatename)) {
+                throw new CHttpException(404, sprintf(gT("Theme '%s' was not found.", 'unescaped'), (string) $templatename));
+            }
+            $oEditedTemplate = Template::getInstance($templatename, null, null, true);
             $templatedir = $oEditedTemplate->path;
             $tempdir = Yii::app()->getConfig('tempdir');
 
