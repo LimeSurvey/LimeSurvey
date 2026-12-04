@@ -2,7 +2,6 @@
 
 namespace LimeSurvey\Models\Services\SurveyStatistics\Charts\Questions\Processors;
 
-use LimeSurvey\Models\Services\SurveyStatistics\Charts\StatisticsChartDTO;
 use Question;
 use RuntimeException;
 use Survey;
@@ -20,6 +19,7 @@ class SingleOptionProcessor extends AbstractQuestionProcessor
     /**
      * @inheritDoc
      */
+    #[\Override]
     public function rt(): void
     {
         $this->rt = 'Q' . $this->question['qid'];
@@ -27,9 +27,10 @@ class SingleOptionProcessor extends AbstractQuestionProcessor
 
     /**
      * @inheritDoc
-     * @return StatisticsChartDTO
+     * @return array Single chart plan
      */
-    public function process(): StatisticsChartDTO
+    #[\Override]
+    public function process(): array
     {
         $this->rt();
 
@@ -41,15 +42,11 @@ class SingleOptionProcessor extends AbstractQuestionProcessor
 
         $this->addSpecialOptions($legend, $dataItems);
 
-        $totalResponses = array_sum(array_column($dataItems, 'value'));
-
-        return new StatisticsChartDTO(
-            $title,
-            $legend,
-            $dataItems,
-            $totalResponses,
-            ['question' => $this->question]
-        );
+        return [
+            'title' => $title,
+            'legend' => $legend,
+            'data' => $dataItems,
+        ];
     }
 
     /**
@@ -65,41 +62,26 @@ class SingleOptionProcessor extends AbstractQuestionProcessor
         ) {
             $this->addOtherOption($legend, $dataItems);
         }
-
-        if ($this->question['type'] === Question::QT_O_LIST_WITH_COMMENT) {
-            $this->addCommentOption($legend, $dataItems);
-        }
+        // List-with-comment (O): the comment texts are surfaced via the
+        // comments view, so they are intentionally not charted here.
     }
 
     /**
-     * @param array $legend
-     * @param array $dataItems
+     * Append the "Other" option to the legend and the chart data.
+     *
+     * @param array $legend Legend keys, extended in place
+     * @param array $dataItems Chart data items, extended in place
+     * @return void
      */
     private function addOtherOption(array &$legend, array &$dataItems): void
     {
         $mfield = $this->rt . '_Cother';
         $legend[] = 'other';
-        $count = $this->countFieldResponses($mfield);
         $dataItems[] = [
             'key' => 'other',
-            'value' => $count,
-            'title' => gT('Other')
-        ];
-    }
-
-    /**
-     * @param array $legend
-     * @param array $dataItems
-     */
-    private function addCommentOption(array &$legend, array &$dataItems): void
-    {
-        $mfield = $this->rt . '_Ccomment';
-        $legend[] = 'comment';
-        $count = $this->countFieldResponses($mfield);
-        $dataItems[] = [
-            'key' => 'comment',
-            'value' => $count,
-            'title' => gT('Comments')
+            'value' => $this->countFieldResponses($mfield),
+            'title' => gT('Other', 'unescaped'),
+            'otherAnswers' => $this->groupOtherAnswers($mfield),
         ];
     }
 
@@ -133,12 +115,14 @@ class SingleOptionProcessor extends AbstractQuestionProcessor
     }
 
     /**
-     * @return array
+     * Build the chart plan of a gender question.
+     *
+     * @return array Chart plan with the question title, the legend and one data item per gender
      */
     private function handleGender(): array
     {
         $codes = ['F', 'M'];
-        $labels = ['Female', 'Male'];
+        $labels = [gT('Female', 'unescaped'), gT('Male', 'unescaped')];
 
         [$legend, $items] = $this->buildItemsFromCodes($this->rt, $codes, $labels);
         return [
@@ -149,12 +133,14 @@ class SingleOptionProcessor extends AbstractQuestionProcessor
     }
 
     /**
-     * @return array
+     * Build the chart plan of a yes/no question.
+     *
+     * @return array Chart plan with the question title, the legend and the "Yes" and "No" data items
      */
     private function handleYesNo(): array
     {
         $codes = ['Y', 'N'];
-        $labels = ['Yes', 'No'];
+        $labels = [gT('Yes', 'unescaped'), gT('No', 'unescaped')];
 
         [$legend, $items] = $this->buildItemsFromCodes($this->rt, $codes, $labels);
         return [

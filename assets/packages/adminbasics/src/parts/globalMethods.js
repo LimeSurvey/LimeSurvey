@@ -13,30 +13,59 @@ const globalWindowMethods = {
         LOG.warn('LS.unrenderBootstrapSwitch is deprecated.');
     },
     // ==================================================================================
-    validatefilename: (form, strmessage) => {
-        if (form.the_file.value == "") {
-            $('#pleaseselectfile-popup').modal();
-            form.the_file.focus();
-            return false ;
+    /**
+     * Checks that a file was chosen in the "the_file" input of an import form.
+     * If not, the message is shown at the file input by the browser's form validation,
+     * which works on every page and inside modals without extra markup.
+     *
+     * @param {HTMLFormElement} form The import form, it must contain a file input named "the_file"
+     * @param {string} message The translated message to show when no file was chosen
+     * @return {boolean} True if a file was chosen
+     */
+    validatefilename: (form, message) => {
+        const fileInput = form.the_file;
+        if (fileInput.value !== "") {
+            fileInput.setCustomValidity('');
+            return true;
         }
-        return true ;
+        if (message) {
+            fileInput.setCustomValidity(message);
+            // The custom message makes the input invalid: Remove it as soon as a file is chosen
+            fileInput.addEventListener('change', () => fileInput.setCustomValidity(''), {once: true});
+        }
+        fileInput.focus();
+        fileInput.reportValidity();
+        return false;
     },
     doToolTip: () => {
-        // Dispose existing Bootstrap Tooltip instances on trigger elements
+        // A trigger whose tooltip is currently shown (or fading in/out) points to it via aria-describedby
+        const getVisibleTip = (el) => {
+            const tipId = el.getAttribute('aria-describedby');
+            const tip = tipId ? document.getElementById(tipId) : null;
+            return (tip && tip.classList.contains('tooltip')) ? tip : null;
+        };
+        const liveTips = new Set();
+
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
-            var instance = bootstrap.Tooltip.getInstance(el);
+            const instance = bootstrap.Tooltip.getInstance(el);
             if (instance) {
+                // Bootstrap 5.1 does not cancel a running fade transition on dispose, its callback
+                // then crashes on the disposed instance (this._config is null) - so keep visible ones
+                const visibleTip = getVisibleTip(el);
+                if (visibleTip) {
+                    liveTips.add(visibleTip);
+                    return;
+                }
                 try { instance.dispose(); } catch (e) {}
             }
-        });
-        // Remove any orphaned tooltip popups left in the DOM
-        document.querySelectorAll('.tooltip.bs-tooltip-auto, .tooltip.bs-tooltip-top, .tooltip.bs-tooltip-bottom, .tooltip.bs-tooltip-start, .tooltip.bs-tooltip-end, .tooltip.show').forEach(function (el) {
-            el.remove();
+            new bootstrap.Tooltip(el);
         });
 
-        // Reinit all tooltips
-        document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (tooltipTriggerEl) {
-            new bootstrap.Tooltip(tooltipTriggerEl);
+        // Remove any orphaned tooltip popups left in the DOM
+        document.querySelectorAll('.tooltip.bs-tooltip-auto, .tooltip.bs-tooltip-top, .tooltip.bs-tooltip-bottom, .tooltip.bs-tooltip-start, .tooltip.bs-tooltip-end, .tooltip.show').forEach(function (el) {
+            if (!liveTips.has(el)) {
+                el.remove();
+            }
         });
     },
     doSelect2: () => {

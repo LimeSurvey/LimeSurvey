@@ -327,6 +327,31 @@ class Template extends LSActiveRecord
     }
 
     /**
+     * Find an existing theme (installed or only present as folder) whose name matches case-insensitively.
+     * Theme names must be unique regardless of case: Most databases compare them case-insensitively,
+     * and so do the filesystems of Windows and macOS.
+     *
+     * @param string $sTemplateName The name to check
+     * @param string $sIgnoreName An existing theme name to ignore (e.g. the theme being renamed)
+     * @return string|null The name of the conflicting theme, or null if there is none
+     */
+    public static function findNameConflict($sTemplateName, $sIgnoreName = '')
+    {
+        Yii::import('application.helpers.SurveyThemeHelper');
+        $aExistingNames = array_merge(
+            array_keys(self::getTemplateList()),
+            array_keys(self::getAllTemplatesDirectories())
+        );
+        foreach ($aExistingNames as $sExistingName) {
+            $sExistingName = (string) $sExistingName;
+            if ($sExistingName !== $sIgnoreName && strcasecmp($sExistingName, (string) $sTemplateName) === 0) {
+                return $sExistingName;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Get the template path for any template : test if template exists
      *
      * @param string $sTemplateName
@@ -575,7 +600,8 @@ class Template extends LSActiveRecord
             $getNewInstance = true;
         } elseif (
             !self::$instance instanceof TemplateManifest
-            && !(self::$instance->sid === $iSurveyId && self::$instance->gsid === $iSurveyGroupId)
+            // IDs are cast because some database drivers return them as strings
+            && !((int)self::$instance->sid === (int)$iSurveyId && (int)self::$instance->gsid === (int)$iSurveyGroupId)
         ) {
             // if the current instance matches the requested surveys sid and gsid, generate a new one
             $getNewInstance = true;
@@ -585,7 +611,8 @@ class Template extends LSActiveRecord
         }
         if ($getNewInstance) {
             self::$instance = self::getTemplateConfiguration($sTemplateName, $iSurveyId, $iSurveyGroupId, $bForceXML);
-            self::$instance->prepareTemplateRendering($sTemplateName, $iSurveyId);
+            // An already prepared instance is returned if there is one, the new one is then not prepared
+            self::$instance = self::$instance->prepareTemplateRendering($sTemplateName, $iSurveyId);
         }
 
         return self::getLastInstance(false);
@@ -675,7 +702,7 @@ class Template extends LSActiveRecord
     }
 
     /**
-     * Change the template name inside DB and the manifest (called from template editor)
+     * Change the template name inside DB (including theme permissions) and the manifest (called from template editor)
      * NOTE: all tests (like template exist, etc) are done from template controller.
      *
      * @param string $sNewName The newname of the template
@@ -686,10 +713,12 @@ class Template extends LSActiveRecord
         $this->deleteAssetVersion();
         Survey::model()->updateAll(array('template' => $sNewName), "template = :oldname", array(':oldname' => $this->name));
         SurveysGroupsettings::model()->updateAll(['template' => $sNewName], "template = :oldname", [':oldname' => $this->name]);
-        Template::model()->updateAll(array('name' => $sNewName, 'folder' => $sNewName), "name = :oldname", array(':oldname' => $this->name));
+        // Not with updateAll(): On MSSQL Yii leaves "name" out of the update, as it is the primary key of the model (see primaryKey()) and the table has an identity column
+        Yii::app()->db->createCommand()->update('{{templates}}', array('name' => $sNewName, 'folder' => $sNewName), "name = :oldname", array(':oldname' => $this->name));
         Template::model()->updateAll(array('extends' => $sNewName), "extends = :oldname", array(':oldname' => $this->name));
         TemplateConfiguration::rename($this->name, $sNewName);
         TemplateManifest::rename($this->name, $sNewName);
+        Permission::renameThemePermissions($this->name, $sNewName);
     }
 
     /**

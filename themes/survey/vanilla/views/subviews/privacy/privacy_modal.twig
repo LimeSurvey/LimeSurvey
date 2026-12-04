@@ -21,7 +21,7 @@
 {%endif %}
 {% if aSurveyInfo.datasecurity_error %}
 <div class="{{ aSurveyInfo.class.activealert }} alert alert-danger alert-dismissible alert-dismissible {% if not aSurveyInfo.datasecuritynotaccepted %}ls-js-hidden {% endif %}" {{ aSurveyInfo.attr.activealert }} id="datasecurity_error">
-	<a {{ aSurveyInfo.attr.activealertbutton }} class="{{ aSurveyInfo.class.activealertbutton }} btn-close" aria-hidden="true"></a>
+	<button {{ aSurveyInfo.attr.activealertbutton }} class="{{ aSurveyInfo.class.activealertbutton }} btn-close"></button>
 	{{ aSurveyInfo.datasecurity_error }}
 </div>
 	{% if aSurveyInfo.datasecuritynotaccepted %}
@@ -29,8 +29,9 @@
 	{% endif %}
 {% endif %}
 <div class="form-check">
+    {% set dataSecurityNoticeLabel = include('./subviews/privacy/privacy_datasecurity_notice_label.twig') %}
     <input required class="{{ aSurveyInfo.class.privacydataseccheckbox }} form-check-input" {{ privacychecked }} type="checkbox" name="datasecurity_accepted" id="datasecurity_accepted" aria-describedby="{{ describedbyprivacy }}"/>
-    <label for="datasecurity_accepted" class="form-check-label fw-bold {{ aSurveyInfo.class.privacydataseccheckboxlabel }}">{{ aSurveyInfo.datasecurity_notice_label }}</label>
+    <label for="datasecurity_accepted" class="form-check-label fw-bold {{ aSurveyInfo.class.privacydataseccheckboxlabel }}">{{ dataSecurityNoticeLabel }}</label>
 </div>
 <div class="collapse fade mb-3" id="data-security-modal-{{aSurveyInfo.sid}}">
     <div class="card card-primary">

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 
 import {
@@ -13,12 +13,13 @@ import {
   DuplicateQuestionGroup,
   getReorganizedQuestionGroups,
   InsertElementAndIncrementProperty,
-  RandomNumber,
+  isFocusInsideGroup,
+  getGroupIndexForDeletion,
   STATES,
 } from 'helpers'
 import { ConfirmModal } from 'components/Modals'
 
-import QuestionGroup from './QuestionGroup'
+import { QuestionGroup } from './QuestionGroup'
 
 export const QuestionGroups = ({
   language,
@@ -28,16 +29,21 @@ export const QuestionGroups = ({
 }) => {
   const { focused = {}, setFocused, unFocus } = useFocused()
   const { addToBuffer } = useBuffer()
-  const [deleteState, setDeleteState] = useState({ show: false, index: null })
+  const [deleteState, setDeleteState] = useState({
+    show: false,
+    index: null,
+    gid: null,
+  })
   const { surveyId } = useParams()
   const { clearSurveyRequestTimestamp } = useSurveyRequestTimestamp()
   const [, setSurveyRefreshRequired] = useAppState(
     STATES.SURVEY_REFRESH_REQUIRED
   )
-
-  const keys = useMemo(() => {
-    return [...Array(questionGroups.length)].map(() => `Q${RandomNumber()}`)
-  }, [questionGroups.length])
+  const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
+  const canModifyGroups = !isSurveyActive && hasSurveyUpdatePermission
 
   const handleUpdate = (index, questionGroup) => {
     update([
@@ -47,28 +53,17 @@ export const QuestionGroups = ({
     ])
   }
 
-  const addQuestionGroup = (index, newQuestionGroup) => {
-    const newQuestionGroupIndex = index + 1
-
-    const updatedQuestionGroups = [
-      ...questionGroups.slice(0, newQuestionGroupIndex),
-      newQuestionGroup,
-      ...questionGroups.slice(newQuestionGroupIndex),
-    ].map((questionGroup, index) => {
-      questionGroup.sortOrder = index + 1
-      return questionGroup
-    })
-
-    update(updatedQuestionGroups)
-    setFocused(newQuestionGroup, newQuestionGroupIndex)
-  }
-
   const handleGroupDeletion = (index) => {
-    setDeleteState({ show: true, index })
+    if (!canModifyGroups) return
+    setDeleteState({ show: true, index, gid: questionGroups[index]?.gid })
   }
 
   const handleConfirmGroupDeletion = () => {
-    const { index } = deleteState
+    const index = getGroupIndexForDeletion(questionGroups, deleteState.gid)
+    if (!canModifyGroups || index === -1) {
+      setDeleteState({ show: false, index: null, gid: null })
+      return
+    }
     const updatedQuestionGroups = [...questionGroups]
     updatedQuestionGroups.splice(index, 1)
     update(updatedQuestionGroups)
@@ -79,14 +74,15 @@ export const QuestionGroups = ({
 
     addToBuffer(operation)
 
-    if (!focused.qid && focused.gid === questionGroups[index].gid) {
+    if (isFocusInsideGroup(focused, questionGroups[index])) {
       unFocus()
     }
 
-    setDeleteState({ show: false, index: null })
+    setDeleteState({ show: false, index: null, gid: null })
   }
 
   const handleQuestionGroupDuplication = (questionGroup, index) => {
+    if (!canModifyGroups) return
     const duplicatedQuestionGroup = DuplicateQuestionGroup(questionGroup)
     const updatedQuestionGroups = InsertElementAndIncrementProperty(
       questionGroups,
@@ -141,24 +137,24 @@ export const QuestionGroups = ({
     <div>
       <ConfirmModal
         show={deleteState.show}
-        onHide={() => setDeleteState({ show: false, index: null })}
+        onHide={() => setDeleteState({ show: false, index: null, gid: null })}
         onConfirm={handleConfirmGroupDeletion}
         title={t('Delete question group')}
         description={t(
           'Are you sure you want to delete this question group? This action cannot be reverted.'
         )}
-        confirmButtonText={t('Delete')}
+        confirmButtonText={t('Delete group')}
+        id="delete-question-group-modal"
       />
       {questionGroups.map((questionGroup, index) => {
         previousQuestionsTotal += questionGroup.questions.length
         return (
-          <div key={`questionGroup-${keys[index]}`}>
+          <div
+            key={`questionGroup-${questionGroup.appKey || questionGroup.gid}`}
+          >
             <QuestionGroup
               language={language}
               questionGroup={questionGroup}
-              addQuestionGroup={(questionGroup) =>
-                addQuestionGroup(index, questionGroup)
-              }
               update={(questionGroup) => handleUpdate(index, questionGroup)}
               duplicateGroup={() =>
                 handleQuestionGroupDuplication(questionGroup, index)

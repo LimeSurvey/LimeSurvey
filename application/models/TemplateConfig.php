@@ -22,6 +22,8 @@
  */
 class TemplateConfig extends CActiveRecord
 {
+    use TwigSandboxIteratorTrait;
+
     /** @var string $sTemplateName The template name */
     public $sTemplateName = '';
 
@@ -171,8 +173,9 @@ class TemplateConfig extends CActiveRecord
             $oMotherTemplate = $oRTemplate->oMotherTemplate;
             if (!($oMotherTemplate instanceof TemplateConfiguration)) {
                 if (!$force && App()->twigRenderer->getPathOfFile($sFile)) {
-                    // return dummy template , new self broke (No DB : TODO : must fix init of self)
-                    $templateConfig = new TemplateConfig();
+                    // File is provided by a plugin: return a dummy template.
+                    // A null scenario skips CActiveRecord init, which would look for a non-existent DB table.
+                    $templateConfig = new TemplateConfig(null);
                     $templateConfig->sTemplateName = null;
                     return $templateConfig;
                 }
@@ -351,7 +354,8 @@ class TemplateConfig extends CActiveRecord
 
         $aClassAndAttributes['class']['outerframe'] = ' outerframe ';
         $aClassAndAttributes['class']['maincol'] = ' ';
-        $aClassAndAttributes['attr']['html'] = $thissurvey['attr']['body'] = $aClassAndAttributes['attr']['outerframe'] = $thissurvey['attr']['mainrow'] = $thissurvey['attr']['maincol'] = '';
+        $aClassAndAttributes['attr']['html'] = $thissurvey['attr']['body'] = $thissurvey['attr']['mainrow'] = $thissurvey['attr']['maincol'] = '';
+        $aClassAndAttributes['attr']['outerframe'] = ' tabindex="-1" ';
 
         // User forms
         $aClassAndAttributes['class']['maincoldivdiva']               = '  ';
@@ -360,6 +364,8 @@ class TemplateConfig extends CActiveRecord
         $aClassAndAttributes['class']['maincoldivdivbul']             = '  ';
         $aClassAndAttributes['class']['maincoldivdivbdiv']            = ' ';
         $aClassAndAttributes['class']['maincolform']                  = '  ';
+        $aClassAndAttributes['class']['maincolformmandatoryinfo']     = ' text-muted large d-block mb-3 ';
+        $aClassAndAttributes['class']['maincolformmandatoryinfoasterisk'] = ' text-danger ';
         $aClassAndAttributes['class']['maincolformlabel']             = '  ';
         $aClassAndAttributes['class']['maincolformlabelsmall']        = ' superset ';
         $aClassAndAttributes['class']['maincolformlabelspan']         = ' ';
@@ -388,10 +394,12 @@ class TemplateConfig extends CActiveRecord
         $aClassAndAttributes['class']['maincolformdivddivbdivbutton'] = '  ';
 
 
-        $aClassAndAttributes['attr']['maincolformdivainput']          = ' type="password" id="token" name="token" value="" required ';
+        $aClassAndAttributes['attr']['maincoldivdiva']                = ' role="heading" aria-level="2" ';
+        $aClassAndAttributes['attr']['maincolformdivainput']          = ' type="password" id="token" name="token" value="" required aria-labelledby="token-label" ';
         $aClassAndAttributes['attr']['maincoldivdivbul']              = ' role="alert" ';
-        $aClassAndAttributes['attr']['maincolformlabel']              = ' for="token"';
+        $aClassAndAttributes['attr']['maincolformlabel']              = ' id="token-label" for="token" ';
         $aClassAndAttributes['attr']['maincolformlabelsmall']         = ' aria-hidden="true" ';
+        $aClassAndAttributes['attr']['maincolformmandatoryinfo']      = ' ';
         $aClassAndAttributes['attr']['maincolformdivblabel']          = ' for="loadsecurity" ';
         $aClassAndAttributes['attr']['maincolformdivblabelsmall']     = ' aria-hidden="true" ';
         $aClassAndAttributes['attr']['maincolformdivbdivdivinput']    = ' type="text" size="15" maxlength="15" id="loadsecurity" name="loadsecurity" value="" alt="" required ';
@@ -447,20 +455,21 @@ class TemplateConfig extends CActiveRecord
         $aClassAndAttributes['class']['returntosurveydiva']    = ' ls-return ';
 
         $aClassAndAttributes['attr']['loadformul']             = ' role="alert"';
-        $aClassAndAttributes['attr']['saveformrowlabel']       = ' for="savename" ';
+        $aClassAndAttributes['attr']['saveformrowlabel']       = ' for="loadname" ';
         $aClassAndAttributes['attr']['saveformrowlabelsmall']  = ' aria-hidden="true" ';
         $aClassAndAttributes['attr']['saveformrowcolinput']    = ' type="text"  name="loadname" value="" required ';
         $aClassAndAttributes['attr']['passwordrowinputi']      = ' type="password" id="loadpass" name="loadpass" value="" required ';
 
         $aClassAndAttributes['attr']['passwordrowcol']         = ' for="loadpass" ';
         $aClassAndAttributes['attr']['passwordrowcolsmall']    = ' aria-hidden="true"';
-        $aClassAndAttributes['attr']['captcharowcoldivdivimg'] = ' alt="captcha" ';
+        $aClassAndAttributes['attr']['captcharowcoldivdivimg'] = ' alt="' . gT("Image showing the equation to solve") . '" ';
         $aClassAndAttributes['attr']['captcharowcoldivinput']  = '  type="text" size="5" maxlength="3" id="loadsecurity" name="loadsecurity" value="" alt="" ';
         $aClassAndAttributes['attr']['loadrowcolbutton']       = '  type="submit" id="loadbutton" name="loadall"  value="reload" ';
 
         $aClassAndAttributes['attr']['savemessage'] = $aClassAndAttributes['attr']['savemessagetext'] = $aClassAndAttributes['attr']['savemessagetitle'] = $aClassAndAttributes['attr']['loadform'] = $aClassAndAttributes['attr']['savemessagetextp'] = $aClassAndAttributes['attr']['savemessagetextpb'] = '';
         $aClassAndAttributes['attr']['loadformulli'] = $aClassAndAttributes['attr']['saveform'] = $aClassAndAttributes['attr']['saveformrow'] = $aClassAndAttributes['attr']['saveformrowlabelspan'] = $aClassAndAttributes['attr']['saveformrowcol'] = $aClassAndAttributes['attr']['passwordrow'] = '';
-        $aClassAndAttributes['attr']['passwordrowcolspan'] = $aClassAndAttributes['attr']['captcharow'] = $aClassAndAttributes['attr']['captcharowlabel'] = $aClassAndAttributes['attr']['captcharowcol'] = $aClassAndAttributes['attr']['captcharowcoldiv'] = $aClassAndAttributes['attr']['loadrow'] = '';
+        $aClassAndAttributes['attr']['passwordrowcolspan'] = $aClassAndAttributes['attr']['captcharow'] = $aClassAndAttributes['attr']['captcharowcol'] = $aClassAndAttributes['attr']['captcharowcoldiv'] = $aClassAndAttributes['attr']['loadrow'] = '';
+        $aClassAndAttributes['attr']['captcharowlabel'] = ' for="loadsecurity" ';
         $aClassAndAttributes['attr']['loadrowcol'] = $aClassAndAttributes['class']['returntosurvey'] = $aClassAndAttributes['attr']['returntosurveydiv'] = $aClassAndAttributes['class']['returntosurveydiva'] = '';
 
         //Ã‚Â Save
@@ -512,7 +521,7 @@ class TemplateConfig extends CActiveRecord
         $aClassAndAttributes['attr']['saveformsurveydivdlabelsmall']   = ' aria-hidden="true" ';
         $aClassAndAttributes['attr']['saveformsurveydivelabel']        = ' for="saveemail" ';
         $aClassAndAttributes['attr']['saveformsurveydivflabel']        = ' for="loadsecurity" ';
-        $aClassAndAttributes['attr']['saveformsurveydivfdivdivdivimg'] = ' alt="captcha" ';
+        $aClassAndAttributes['attr']['saveformsurveydivfdivdivdivimg'] = ' alt="' . gT("Image showing the equation to solve") . '" ';
         $aClassAndAttributes['attr']['saveformsurveydivfdivdivinput']  = ' type="text" size="5" maxlength="3" id="loadsecurity" name="loadsecurity" value="" alt="" ';
         $aClassAndAttributes['attr']['saveformsurveydivgdivbutton']    = ' type="submit" id="savebutton" name="savesubmit" value="save"';
 
@@ -538,7 +547,8 @@ class TemplateConfig extends CActiveRecord
 
         $aClassAndAttributes['attr']['navigatorcollbutton'] = '  type="submit" name="move" ';
         $aClassAndAttributes['attr']['navigatorcolrbutton'] = '  type="submit" name="move" value="confirmquota" ';
-        $aClassAndAttributes['attr']['completedwrapper'] = $aClassAndAttributes['attr']['completedtext'] = $aClassAndAttributes['attr']['quotamessage'] = $aClassAndAttributes['attr']['navigator'] = $aClassAndAttributes['attr']['navigatorcoll'] = $aClassAndAttributes['attr']['navigatorcolr'] = $aClassAndAttributes['attr']['completedquotaurl'] = '';
+        $aClassAndAttributes['attr']['quotamessage'] = ' role="heading" aria-level="2" ';
+        $aClassAndAttributes['attr']['completedwrapper'] = $aClassAndAttributes['attr']['completedtext'] = $aClassAndAttributes['attr']['navigator'] = $aClassAndAttributes['attr']['navigatorcoll'] = $aClassAndAttributes['attr']['navigatorcolr'] = $aClassAndAttributes['attr']['completedquotaurl'] = '';
 
         // Register
         $aClassAndAttributes['class']['register']                 = ' register-container';
@@ -655,12 +665,19 @@ class TemplateConfig extends CActiveRecord
         $aClassAndAttributes['class']['modalbody']         = ' modal-body ';
         $aClassAndAttributes['class']['modalfooter']       = ' modal-footer ';
         $aClassAndAttributes['class']['modalfooterlink']   = ' btn btn-outline-secondary ';
+        $aClassAndAttributes['class']['modalfooterbutton'] = ' btn btn-outline-secondary ';
 
         $aClassAndAttributes['attr']['modalheader']       = ' style="min-height:40px;" '; // Todo: move to CSS
-        $aClassAndAttributes['attr']['modalclosebutton']  = ' type="button" data-bs-dismiss="modal" aria-hidden="true" ';
-        $aClassAndAttributes['attr']['modalfooterlink']   = ' href="#" data-bs-dismiss="modal" ';
+        $aClassAndAttributes['attr']['modalclosebutton']  = ' type="button" data-bs-dismiss="modal" ';
+        $aClassAndAttributes['attr']['modalfooterlink']   = ' data-bs-dismiss="modal" ';
+        $aClassAndAttributes['attr']['modalfooterbutton'] = ' type="button" data-bs-dismiss="modal" ';
 
-        $aClassAndAttributes['attr']['alertmodal'] = $aClassAndAttributes['attr']['modaldialog'] = $aClassAndAttributes['attr']['modalcontent'] = $aClassAndAttributes['attr']['modaltitle'] = $aClassAndAttributes['attr']['modalbody'] = $aClassAndAttributes['attr']['modalfooter'] = '';
+        // tabindex lets Bootstrap move the focus into the modal when it opens, and alertSurveyDialog() move it to the message; the title and message give it a name and description for screen readers
+        $aClassAndAttributes['attr']['alertmodal']        = ' tabindex="-1" aria-labelledby="bootstrap-alert-box-modal-title" aria-describedby="bootstrap-alert-box-modal-body" ';
+        $aClassAndAttributes['attr']['modaltitle']        = ' id="bootstrap-alert-box-modal-title" ';
+        $aClassAndAttributes['attr']['modalbody']         = ' id="bootstrap-alert-box-modal-body" tabindex="-1" ';
+
+        $aClassAndAttributes['attr']['modaldialog'] = $aClassAndAttributes['attr']['modalcontent'] = $aClassAndAttributes['attr']['modalfooter'] = '';
 
         // Soft Mandatory Checkbox
         $aClassAndAttributes['class']['mandsoftcheckbox'] = '';
@@ -849,7 +866,7 @@ class TemplateConfig extends CActiveRecord
     public function __toString()
     {
         $s = '';
-        foreach ($this as $k => $v) {
+        foreach ($this->getAttributes() as $k => $v) {
             $s .= " <strong> $k : </strong>  $v  <br/>";
         }
 
@@ -862,6 +879,10 @@ class TemplateConfig extends CActiveRecord
 
     /**
      * Uninstalls the selected surveytheme and deletes database entry and configuration
+     * Return value can be : 
+     *    - true : Template was uninstalled, No TemplateConfiguration were uninstalled
+     *    - integer : Template was unsintalled and tells how many TemplateConfigurations were uninstalled
+     *    - false : Template was not uninstalled : lack of permission Not template of this name, issue when delete.
      * @param string $templatename Name of Template
      * @return bool|int
      * @throws CDbException
@@ -872,10 +893,16 @@ class TemplateConfig extends CActiveRecord
             $oTemplate = Template::model()->findByAttributes(['name' => $templatename]);
             if ($oTemplate) {
                 if ($oTemplate->delete()) {
-                    return TemplateConfiguration::model()->deleteAll(
+                    $count = TemplateConfiguration::model()->deleteAll(
                         'template_name=:templateName',
                         [':templateName' => $templatename]
                     );
+                    if ($count) {
+                        /* Number of TemplateConfiguration uninstalled */
+                        return $count;
+                    }
+                    /* No TemplateConfiguration, only Template */
+                    return true;
                 }
             }
         }
@@ -885,18 +912,20 @@ class TemplateConfig extends CActiveRecord
     /**
      * Uninstalls all surveythemes that are being extended from the supplied surveytheme name
      * @param $templateName
-     * @return void
+     * @return bool
      * @throws CDbException
      */
-    public static function uninstallThemesRecursive($templateName): void
+    public static function uninstallThemesRecursive($templateName): bool
     {
         $extendedTemplates = Template::model()->findAll('extends=:templateName', [':templateName' => $templateName]);
         if (!empty($extendedTemplates)) {
             foreach ($extendedTemplates as $extendedTemplate) {
-                self::uninstallThemesRecursive($extendedTemplate->name);
+                if (!self::uninstallThemesRecursive($extendedTemplate->name)) {
+                    return false;
+                }
             }
         }
-        self::uninstall($templateName);
+        return boolval(self::uninstall($templateName));
     }
 
     /**
@@ -913,21 +942,39 @@ class TemplateConfig extends CActiveRecord
         // check compatibility with current limesurvey version
         $isCompatible = TemplateConfig::isCompatible($themePath);
         if ($isCompatible === false) {
-            self::uninstallThemesRecursive($themeName);
-            if ($redirect) {
-                if (method_exists(App(), 'setFlashMessage')) {
+            // If the theme was written for a version lower than 6 it should be uninstalled.
+            // Themes targeting version 6 or higher are kept for now (temporary workaround).
+            $extensionConfig = ExtensionConfig::loadFromFile($themePath);
+            if (self::isThemeTooOldToKeep($extensionConfig)) {
+                if (self::uninstallThemesRecursive($themeName)) {
+                    if ($redirect) {
+                        if (method_exists(App(), 'setFlashMessage')) {
+                            App()->setFlashMessage(
+                                sprintf(
+                                    gT("Theme '%s' has been uninstalled because it's not compatible with this LimeSurvey version."),
+                                    $themeName
+                                ),
+                                'error'
+                            );
+                            App()->getController()->redirect(["themeOptions/index", "#" => "surveythemes"]);
+                        }
+                        App()->end();
+                    }
+                } else {
                     App()->setFlashMessage(
                         sprintf(
-                            gT("Theme '%s' has been uninstalled because it's not compatible with this LimeSurvey version."),
-                            $themeName
+                            gT("The '%s' theme is not compatible with this LimeSurvey version. It could not be uninstalled. Please contact %s regarding this issue."),
+                            $themeName,
+                            App()->getConfig('siteadminname'),
                         ),
                         'error'
                     );
-                    App()->getController()->redirect(["themeOptions/index", "#" => "surveythemes"]);
                 }
-                App()->end();
+            } else {
+                /** TODO: temporary disabling of uninstalling themes to rework it after LS7 release has been completed #AT-2266 */
+                return true;
             }
-        } elseif ((!$isCompatible) && $redirect) {
+        } elseif (($isCompatible === null) && $redirect) {
             App()->setFlashMessage(
                 sprintf(
                     gT("Theme '%s' was not found."),
@@ -938,14 +985,50 @@ class TemplateConfig extends CActiveRecord
         }
         // add more tests here
 
-        // all checks succeeded, continue loading the theme
+        // all checks succeeded, continue loading the theme if it compatible
+        return boolval($isCompatible);
+    }
+
+    /**
+     * Returns true when all compatibility versions declared in the theme config are strictly below
+     * the minimum allowed major version (current LimeSurvey major version minus one).
+     *
+     * Example: if the running LS is 7.x the minimum allowed major is 6, so a theme that only
+     * declares compatibility with 5.x or lower is considered too old and should be uninstalled.
+     * A theme that declares at least one version >= minimum allowed major is kept.
+     *
+     * @param ExtensionConfig|null $extensionConfig
+     * @return bool
+     */
+    private static function isThemeTooOldToKeep(?ExtensionConfig $extensionConfig): bool
+    {
+        if ($extensionConfig === null) {
+            return false;
+        }
+        if (
+            !isset($extensionConfig->xml->compatibility)
+            || !isset($extensionConfig->xml->compatibility->version)
+        ) {
+            return false;
+        }
+
+        $lsVersion = require App()->getBasePath() . '/config/version.php';
+        $currentMajor = (int) substr((string) $lsVersion['versionnumber'], 0, 1);
+        $minimumAllowedMajor = $currentMajor - 1;
+
+        foreach ($extensionConfig->xml->compatibility->version as $version) {
+            if ((int) substr((string) $version, 0, 1) >= $minimumAllowedMajor) {
+                // At least one declared compatibility version is recent enough to keep
+                return false;
+            }
+        }
         return true;
     }
+
 
     /**
      * Checks if theme is compatible with the current limesurvey version
      * @param $themePath
-     * @param bool $redirect
      * @return bool|null
      */
     public static function isCompatible($themePath)
@@ -1163,10 +1246,17 @@ class TemplateConfig extends CActiveRecord
 
 
     /**
-     * Change the mother template configuration depending on template settings
-     * @var $sType     string   the type of settings to change (css or js)
-     * @var $aSettings array    array of local setting
-     * @return array
+     * Reconciles this template's own file settings (add/replace) against its ancestor
+     * templates' packages: for each locally-existing file it removes the corresponding
+     * entry from every ancestor package up the inheritance chain (so the local file is
+     * the only one loaded), and for each file that doesn't exist locally it locates the
+     * nearest ancestor that provides it and registers it there instead.
+     * The colour variation (css/variations/...) of this template replaces the variations
+     * of the ancestors, see replaceAncestorVariations().
+     *
+     * @param string $sType the type of settings to change ('css' or 'js')
+     * @param array $aSettings array of local file settings (file names) to reconcile
+     * @return array the (possibly reduced) array of local file settings
      */
     protected function changeMotherConfiguration($sType, $aSettings)
     {
@@ -1176,16 +1266,25 @@ class TemplateConfig extends CActiveRecord
             // Else, we must remove it from current package, and if it doesn't exist in mother template definition,
             // we must add it.
             // (and leave it in moter template definition if it already exists.)
+            if ($sType === 'css') {
+                $aSettings = $this->replaceAncestorVariations($aSettings);
+            }
             foreach ($aSettings as $key => $sFileName) {
                 if (!is_string($sFileName)) {
                     continue;
                 }
                 if (file_exists($this->path . $sFileName)) {
-                    App()->clientScript->removeFileFromPackage(
-                        $this->oMotherTemplate->sPackageName,
-                        $sType,
-                        $sFileName
-                    );
+                    // The file being replaced/removed may have been declared by any ancestor
+                    // in the inheritance chain, not just the direct mother template (mantis #14980).
+                    // Walk the whole chain so it gets removed from whichever package actually
+                    // registered it, instead of leaving it (and thus loading it) further up.
+                    foreach ($this->getAncestorTemplates() as $oAncestorTemplate) {
+                        App()->clientScript->removeFileFromPackage(
+                            $oAncestorTemplate->sPackageName,
+                            $sType,
+                            $sFileName
+                        );
+                    }
                 } else {
                     // File doesn't exist locally, so it should be removed
                     $key = array_search($sFileName, $aSettings);
@@ -1208,6 +1307,76 @@ class TemplateConfig extends CActiveRecord
             }
         }
         return $aSettings;
+    }
+
+    /**
+     * A theme uses only one colour variation (css/variations/...): The variation of this template
+     * takes the place of the variations in the ancestor packages, so these are not loaded too and
+     * the load order stays the same (mantis #14980).
+     * If this template lists more than one variation, the last one is used.
+     * If the variation file isn't found in this template or an ancestor, the ancestor packages are
+     * left unchanged and changeMotherConfiguration() reports the missing file.
+     *
+     * @param array $aSettings the css files of this template
+     * @return array the css files of this template, without the variations that are not loaded with its package
+     */
+    protected function replaceAncestorVariations($aSettings)
+    {
+        $aVariations = preg_grep('#^css/variations/#', array_filter($aSettings, 'is_string'));
+        if (empty($aVariations)) {
+            return $aSettings;
+        }
+        $key = array_key_last($aVariations);
+        $sVariation = $aVariations[$key];
+        // The other variations of this template are not loaded at all
+        $aSettings = array_diff_key($aSettings, array_diff_key($aVariations, [$key => true]));
+
+        if (file_exists($this->path . $sVariation)) {
+            // Loaded with the package of this template
+            $oRTemplate = $this;
+        } else {
+            $oRTemplate = $this->getTemplateForAsset($sVariation, $this);
+            if (!$oRTemplate) {
+                return $aSettings;
+            }
+            unset($aSettings[$key]);
+        }
+        $bPlaced = ($oRTemplate === $this);
+        foreach ($this->getAncestorTemplates() as $oAncestorTemplate) {
+            $sPackageName = $oAncestorTemplate->sPackageName;
+            if (empty(App()->clientScript->packages[$sPackageName]['css'])) {
+                continue;
+            }
+            $aCssFiles = (array) App()->clientScript->packages[$sPackageName]['css'];
+            foreach (preg_grep('#^css/variations/#', $aCssFiles) as $iIndex => $sFileName) {
+                if (!$bPlaced && $sPackageName === $oRTemplate->sPackageName) {
+                    $aCssFiles[$iIndex] = $sVariation;
+                    $bPlaced = true;
+                } else {
+                    unset($aCssFiles[$iIndex]);
+                }
+            }
+            App()->clientScript->packages[$sPackageName]['css'] = $aCssFiles;
+        }
+        if (!$bPlaced) {
+            App()->clientScript->addFileToPackage($oRTemplate->sPackageName, 'css', $sVariation);
+        }
+        return $aSettings;
+    }
+
+    /**
+     * Get the ancestor templates of this template, from the mother template up to the root template
+     * @return TemplateConfiguration[]
+     */
+    protected function getAncestorTemplates()
+    {
+        $aAncestorTemplates = [];
+        $oAncestorTemplate = $this->oMotherTemplate;
+        while ($oAncestorTemplate instanceof TemplateConfiguration) {
+            $aAncestorTemplates[] = $oAncestorTemplate;
+            $oAncestorTemplate = $oAncestorTemplate->oMotherTemplate;
+        }
+        return $aAncestorTemplates;
     }
 
     /**

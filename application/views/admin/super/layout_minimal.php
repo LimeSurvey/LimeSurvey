@@ -8,7 +8,6 @@ $this->showHeaders($aData);
 //The adminmenu bar will be generated from /admin/super/adminmenu.php
 
 echo "<!-- BEGIN LAYOUT_MAIN -->";
-// Generated through /admin/super/fullpagebar_view
 $this->updatenotification();
 $this->notifications();
 
@@ -16,7 +15,7 @@ $this->notifications();
 echo ' <div id="pjax-file-load-container" class="ls-flex-row col-12"><div style="height:2px;width:0px;"></div></div>';
 
 echo '<!-- Full page, started in SurveyCommonAction::renderWrappedTemplate() -->
-    <div class="container-fluid" id="in_survey_common_action">
+    <div class="container-fluid" id="in_survey_common_action" role="main">
 ';
 
 echo $content;

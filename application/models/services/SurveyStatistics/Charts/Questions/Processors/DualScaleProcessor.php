@@ -2,24 +2,27 @@
 
 namespace LimeSurvey\Models\Services\SurveyStatistics\Charts\Questions\Processors;
 
-use LimeSurvey\Models\Services\SurveyStatistics\Charts\StatisticsChartDTO;
-use Yii;
-
 class DualScaleProcessor extends AbstractQuestionProcessor
 {
+    #[\Override]
     public function rt(): void
     {
         $this->rt = 'Q' . $this->question['qid'];
     }
 
+    /**
+     * Build one stacked bar per subquestion and scale of a dual-scale array question.
+     *
+     * @return array Chart plan with the question title, the legend and one data entry per subquestion and scale
+     */
+    #[\Override]
     public function process()
     {
         $this->rt();
-        $db = Yii::app()->db;
 
         $scaleName = [
-            0 => $this->question['attributes']['dualscale_headerA'] ?? 'Scale A',
-            1 => $this->question['attributes']['dualscale_headerB'] ?? 'Scale B',
+            0 => flattenText($this->question['attributes']['dualscale_headerA'] ?? gT('Scale A', 'unescaped'), false, true),
+            1 => flattenText($this->question['attributes']['dualscale_headerB'] ?? gT('Scale B', 'unescaped'), false, true),
         ];
 
         $answersByScale = [0 => [], 1 => []];
@@ -27,107 +30,64 @@ class DualScaleProcessor extends AbstractQuestionProcessor
             $answersByScale[(int)$ans['scale_id']][] = $ans;
         }
 
-        [$sql, $aliasMap] = $this->buildSinglePassSql($this->question['subQuestions'], $answersByScale);
-
-        $row = $db->createCommand($sql)->queryRow();
-        if (!$row) {
-            return [];
-        }
-
-        $qTitleBase = flattenText($this->question['question']);
-        $charts = [];
-
+        $data = [];
         foreach ($this->question['subQuestions'] as $subQuestion) {
-            $subCode = $subQuestion['title'];
-            $subLabel = $subQuestion['question'] ?? $subCode;
-
             foreach ([0, 1] as $scaleId) {
-                $legend = [];
-                $dataItems = [];
+                $field = $this->rt . "_S" . $subQuestion['qid'] . '#' . $scaleId;
 
+                $segments = [];
                 foreach ($answersByScale[$scaleId] as $ans) {
-                    $code  = (string)$ans['code'];
-                    $label = (string)$ans['answer'];
-
-                    $alias = $aliasMap[$subCode][$scaleId]['answers'][$code];
-                    $cnt   = (int)($row[$alias] ?? 0);
-
-                    $legend[]    = $label;
-                    $dataItems[] = ['key' => $code, 'value' => $cnt, 'title' => $label];
+                    $code = (string)$ans['code'];
+                    $segments[] = [
+                        'key' => $code,
+                        'title' => (string)$ans['answer'],
+                        'value' => $this->read($this->batch->countValue($field, $code)),
+                    ];
                 }
+                $segments[] = [
+                    'key' => 'NoAnswer',
+                    'title' => gT('No answer', 'unescaped'),
+                    'value' => $this->read($this->batch->countBlank($field)),
+                ];
 
-                $blankAlias = $aliasMap[$subCode][$scaleId]['blank'];
-                $blankCnt   = (int)($row[$blankAlias] ?? 0);
-
-                $legend[]    = 'NoAnswer';
-                $dataItems[] = ['key' => 'NoAnswer', 'value' => $blankCnt, 'title' => 'No answer'];
-
-                $title = "{$qTitleBase} [{$scaleName[$scaleId]}] [{$subLabel}]";
-                $charts[] = new StatisticsChartDTO($title, $legend, $dataItems, $this->calculateTotal($dataItems), ['question' => $this->question]);
+                $data[] = [
+                    'key' => $subQuestion['title'] . '#' . $scaleId,
+                    'title' => $subQuestion['question'] ?? $subQuestion['title'],
+                    'scaleTitle' => (string)$scaleName[$scaleId],
+                    'segments' => $segments,
+                ];
             }
         }
 
-        return $charts;
+        return [
+            'title' => $this->question['question'],
+            'legend' => $this->buildLegend($answersByScale),
+            'data' => $data,
+        ];
     }
 
     /**
-     * Build one SELECT that returns:
-     * - COUNT(*) AS __total
-     * - SUM(CASE WHEN `field` = 'CODE' THEN 1 END) AS `alias` for each answer
-     * - SUM(CASE WHEN `field` IS NULL OR `field`='' THEN 1 END) AS `alias_blank` per field
+     * Build the legend from the answer labels of both scales, without duplicates, plus "No answer".
      *
-     * @return array{0:string,1:array} [$sql, $aliasMap]
+     * @param array<int, array[]> $answersByScale Answer options grouped by scale id (0 and 1)
+     * @return string[] Unique answer labels followed by the translated "No answer" label
      */
-    protected function buildSinglePassSql(array $subQuestions, array $answersByScale): array
+    private function buildLegend(array $answersByScale): array
     {
-        $db = Yii::app()->db;
-        $selects = ['COUNT(*) AS __total'];
-        $aliasMap = [];
-
-        foreach ($subQuestions as $sq) {
-            $subCode = $sq['title'];
-
-            foreach ([0, 1] as $scaleId) {
-                $field = $this->rt . "_S" . $sq['qid'] . '#' . $scaleId;
-                $col   = $db->quoteColumnName($field);
-
-                // answers
-                foreach ($answersByScale[$scaleId] as $ans) {
-                    $code  = (string)$ans['code'];
-                    $value = $db->quoteValue($code);
-                    $alias = $this->aliasFor($subCode, $scaleId, $code);
-
-                    $selects[] = "SUM(CASE WHEN {$col} = {$value} THEN 1 ELSE 0 END) AS " . dbQuoteFields($alias);
-                    $aliasMap[$subCode][$scaleId]['answers'][$code] = $alias;
+        $legend = [];
+        foreach ([0, 1] as $scaleId) {
+            foreach ($answersByScale[$scaleId] as $ans) {
+                $label = (string)$ans['answer'];
+                if (!in_array($label, $legend, true)) {
+                    $legend[] = $label;
                 }
-
-                // blank per field
-                $blankAlias = $this->aliasForBlank($subCode, $scaleId);
-                $selects[]  = "SUM(CASE WHEN {$col} IS NULL OR {$col} = '' THEN 1 ELSE 0 END) AS " . dbQuoteFields($blankAlias);
-                $aliasMap[$subCode][$scaleId]['blank'] = $blankAlias;
             }
         }
+        $noAnswer = gT('No answer', 'unescaped');
+        if (!in_array($noAnswer, $legend, true)) {
+            $legend[] = $noAnswer;
+        }
 
-        $where = '';
-        $sql = 'SELECT ' . implode(",\n  ", $selects) . "\nFROM {{responses_{$this->surveyId}}}{$where}";
-
-        return [$sql, $aliasMap];
-    }
-
-    protected function aliasFor(string $subCode, int $scaleId, string $code): string
-    {
-        return 'f_' . $this->slug($subCode) . '_s' . $scaleId . '_' . $this->slug($code);
-    }
-
-    protected function aliasForBlank(string $subCode, int $scaleId): string
-    {
-        return 'f_' . $this->slug($subCode) . '_s' . $scaleId . '_blank';
-    }
-
-    protected function slug(string $s): string
-    {
-        $s = preg_replace('/[^A-Za-z0-9_]+/', '_', $s);
-        $s = trim($s, '_');
-        return substr($s, 0, 40) ?: 'x';
+        return $legend;
     }
 }

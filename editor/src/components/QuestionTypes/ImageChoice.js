@@ -22,6 +22,7 @@ export const ImageChoice = ({
   value,
   isNoAnswer,
   groupName,
+  checked = null,
   defaultChecked = false,
   errors,
   setErrors = () => {},
@@ -81,6 +82,7 @@ export const ImageChoice = ({
             type={inputType}
             name={'image-choice-' + idSuffix}
             data-testid={'image-choice-' + idSuffix}
+            checked={checked}
             defaultChecked={defaultChecked}
             groupName={groupName}
             update={(value) => update(value)}
@@ -95,7 +97,7 @@ export const ImageChoice = ({
         )}
         {isFocused && <div>&nbsp;</div>}
         {!isNoAnswer && !initLoading && (
-          <div className="border border-3 border-secondary rounded">
+          <div className="image-choice-preview border border-3 border-secondary rounded">
             <div className={classNames({ 'd-none': showLoader })}>
               <Image
                 src={previewUrl && isValidImg ? previewUrl : NoImageFound}

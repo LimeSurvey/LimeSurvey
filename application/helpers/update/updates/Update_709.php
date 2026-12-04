@@ -3,8 +3,6 @@
 namespace LimeSurvey\Helpers\Update;
 
 use CException;
-use Question;
-use SurveyDynamic;
 use Yii;
 
 class Update_709 extends DatabaseUpdateBase
@@ -20,12 +18,22 @@ class Update_709 extends DatabaseUpdateBase
     {
         addColumn("{{responses_" . $sid . "}}", "Q{$parent_qid}", "JSON");
         $alterElements = [];
+        $quotedCols = [];
         foreach ($cols as $col) {
-            $alterElements[] = (!count($alterElements) ?
-            "CASE WHEN LENGTH(" . $this->db->quoteColumnName($col) . ") > 0 THEN CONCAT('\"', " . $this->db->quoteColumnName($col) . ", '\"') ELSE '' END," :
-            "CASE WHEN LENGTH(" . $this->db->quoteColumnName($col) . ") > 0 THEN CONCAT(',\"', " . $this->db->quoteColumnName($col) . ", '\"') ELSE '' END,");
+            $quotedCol = $this->db->quoteColumnName($col);
+            $quotedCols[] = $quotedCol;
+            // JSON_QUOTE() both quotes AND escapes the value (", \, control chars, ...),
+            // so we never build invalid JSON from the raw cell content.
+            // Emit NULL (not '') for empty values so CONCAT_WS skips them and never
+            // produces a leading/trailing/double comma, which would be invalid JSON.
+            $alterElements[] = "CASE WHEN LENGTH({$quotedCol}) > 0 THEN JSON_QUOTE({$quotedCol}) ELSE NULL END";
         }
-        $updateCommand = "UPDATE {{responses_" . $sid . "}} SET Q{$parent_qid} = CONCAT('[', " . implode($alterElements) . " ']')";
+        $concatWs = "CONCAT_WS(',', " . implode(',', $alterElements) . ")";
+        // Only store NULL when every underlying sub-question column is genuinely NULL
+        // (never answered at all). If at least one column is a non-NULL empty string,
+        // the response was recorded as "empty" and should yield '[]', not NULL.
+        $allNullCheck = "COALESCE(" . implode(',', $quotedCols) . ") IS NULL";
+        $updateCommand = "UPDATE {{responses_" . $sid . "}} SET Q{$parent_qid} = CASE WHEN {$allNullCheck} THEN NULL ELSE CONCAT('[', {$concatWs}, ']') END";
         $this->db->createCommand($updateCommand)->execute();
         foreach ($cols as $col) {
             dropColumn("{{responses_" . $sid . "}}", $col);
@@ -43,12 +51,22 @@ class Update_709 extends DatabaseUpdateBase
     {
         addColumn("{{responses_" . $sid . "}}", "Q{$parent_qid}", "json");
         $alterElements = [];
+        $quotedCols = [];
         foreach ($cols as $col) {
-            $alterElements[] = (!count($alterElements) ?
-            "CASE WHEN LEN(" . $this->db->quoteColumnName($col) . ") > 0 THEN CONCAT('\"', " . $this->db->quoteColumnName($col) . ", '\"') ELSE '' END," :
-            "CASE WHEN LEN(" . $this->db->quoteColumnName($col) . ") > 0 THEN CONCAT(',\"', " . $this->db->quoteColumnName($col) . ", '\"') ELSE '' END,");
+            $quotedCol = $this->db->quoteColumnName($col);
+            $quotedCols[] = $quotedCol;
+            // STRING_ESCAPE(..., 'json') escapes ", \, control chars, ... per JSON rules;
+            // we still add the surrounding quotes ourselves since it only escapes content.
+            // Emit NULL (not '') for empty values so CONCAT_WS skips them and never
+            // produces a leading/trailing/double comma, which would be invalid JSON.
+            $alterElements[] = "CASE WHEN DATALENGTH({$quotedCol}) > 0 THEN CONCAT('\"', STRING_ESCAPE({$quotedCol}, 'json'), '\"') ELSE NULL END";
         }
-        $updateCommand = "UPDATE {{responses_" . $sid . "}} SET Q{$parent_qid} = CONCAT('[', " . implode($alterElements) . " ']')";
+        $concatWs = "CONCAT_WS(',', " . implode(',', $alterElements) . ")";
+        // Only store NULL when every underlying sub-question column is genuinely NULL
+        // (never answered at all). If at least one column is a non-NULL empty string,
+        // the response was recorded as "empty" and should yield '[]', not NULL.
+        $allNullCheck = "COALESCE(" . implode(',', $quotedCols) . ") IS NULL";
+        $updateCommand = "UPDATE {{responses_" . $sid . "}} SET Q{$parent_qid} = CASE WHEN {$allNullCheck} THEN NULL ELSE CONCAT('[', {$concatWs}, ']') END";
         $this->db->createCommand($updateCommand)->execute();
         foreach ($cols as $col) {
             dropColumn("{{responses_" . $sid . "}}", $col);
@@ -68,13 +86,22 @@ class Update_709 extends DatabaseUpdateBase
         $this->db->createCommand("alter table {{responses_" . $sid . "}} add column {$newColumn} json")->execute();
 
         $alterElements = [];
+        $quotedCols = [];
         foreach ($cols as $col) {
-            $alterElements[] = (!count($alterElements) ?
-            "CASE WHEN LENGTH(" . $this->db->quoteColumnName($col) . ") > 0 THEN CONCAT('\"', " . $this->db->quoteColumnName($col) . ", '\"') ELSE '' END," :
-            "CASE WHEN LENGTH(" . $this->db->quoteColumnName($col) . ") > 0 THEN CONCAT(',\"', " . $this->db->quoteColumnName($col) . ", '\"') ELSE '' END,");
+            $quotedCol = $this->db->quoteColumnName($col);
+            $quotedCols[] = $quotedCol;
+            // to_json() both quotes AND escapes the value (", \, control chars, ...),
+            // so we never build invalid JSON from the raw cell content.
+            // Emit NULL (not '') for empty values so concat_ws skips them and never
+            // produces a leading/trailing/double comma, which would be invalid JSON.
+            $alterElements[] = "CASE WHEN LENGTH({$quotedCol}) > 0 THEN to_json({$quotedCol})::text ELSE NULL END";
         }
-
-        $updateCommand = "UPDATE {{responses_{$sid}}} SET {$newColumn} = (CONCAT('[', " . implode($alterElements) . " ']')::json)";
+        $concatWs = "concat_ws(',', " . implode(',', $alterElements) . ")";
+        // Only store NULL when every underlying sub-question column is genuinely NULL
+        // (never answered at all). If at least one column is a non-NULL empty string,
+        // the response was recorded as "empty" and should yield '[]', not NULL.
+        $allNullCheck = "COALESCE(" . implode(',', $quotedCols) . ") IS NULL";
+        $updateCommand = "UPDATE {{responses_{$sid}}} SET {$newColumn} = (CASE WHEN {$allNullCheck} THEN NULL ELSE CONCAT('[', {$concatWs}, ']') END)::json";
         $this->db->createCommand($updateCommand)->execute();
         foreach ($cols as $col) {
             dropColumn("{{responses_" . $sid . "}}", $col);
@@ -174,7 +201,7 @@ class Update_709 extends DatabaseUpdateBase
     protected function updateRankingSubQuestionTypes()
     {
         $typeCol = $this->db->quoteColumnName('type');
-        $rankingKey = Question::QT_R_RANKING;
+        $rankingKey = 'R';
 
         switch (Yii::app()->db->getDriverName()) {
             case 'mysqli':
@@ -193,41 +220,51 @@ class Update_709 extends DatabaseUpdateBase
     }
 
     /**
+     * Collects the table column names using Yii's database-agnostic schema method
+     * Works with MySQL, PostgreSQL, SQL Server and any other Yii1-supported driver
+     * @param string $table the table name
+     * @return array array of column names
+     */
+    protected function findColumns(string $table): array
+    {
+        $tableSchema = $this->db->getSchema()->getTable($table);
+        if ($tableSchema === null) {
+            return [];
+        }
+        return array_keys($tableSchema->columns);
+    }
+    /**
      * Adjust ranking questions to be of JSON type
      *
      * @inheritDoc
      * @throws CException
      */
+    #[\Override]
     public function up()
     {
         $this->updateRankingSubQuestionTypes();
 
-        $rankingKey = Question::QT_R_RANKING;
-        $rankingQuestionQuery = "
-            SELECT s.sid AS sid, q1.qid AS parent_qid, q2.qid AS qid
-            FROM {{surveys}} s
-            JOIN {{questions}} q1
-            ON s.sid = q1.sid AND s.active = 'Y'
-            JOIN {{questions}} q2
-            ON q1." . $this->db->quoteColumnName("type") . " = '{$rankingKey}' AND q1.qid = q2.parent_qid
-            ORDER BY q1.sid, q1.qid, q2.question_order
-        ";
-        $rankingQuestionResult = $this->db->createCommand($rankingQuestionQuery)->query();
+        $rankingKey = 'R';
+        $rankingQuestionResult = $this->db->createCommand()
+            ->select('s.sid AS sid, q1.qid AS parent_qid, q2.qid AS qid')
+            ->from('{{surveys}} s')
+            ->join('{{questions}} q1', 's.sid = q1.sid AND s.active = :active', [':active' => 'Y'])
+            ->join('{{questions}} q2', 'q1.' . $this->db->quoteColumnName('type') . ' = :rankingKey AND q1.qid = q2.parent_qid', [':rankingKey' => $rankingKey])
+            ->order('q1.sid, q1.qid, q2.question_order')
+            ->query();
         $sid = null;
         $alterMap = [];
-        $model = null;
         $columns = null;
         foreach ($rankingQuestionResult as $rqr) {
             if ($rqr['sid'] !== $sid) {
                 $sid = $rqr['sid'];
                 $alterMap[$sid] = [];
-                $model = SurveyDynamic::model($sid);
-                $columns = $model->metaData->columns;
+                $columns = $this->findColumns((Yii::app()->db->tablePrefix ?? "") . "responses_{$sid}");
             }
             if (!isset($alterMap[$sid][$rqr['parent_qid']])) {
                 $alterMap[$sid][$rqr['parent_qid']] = [];
             }
-            if (isset($columns["Q{$rqr["parent_qid"]}_S{$rqr["qid"]}"])) {
+            if (in_array("Q{$rqr["parent_qid"]}_S{$rqr["qid"]}", $columns)) {
                 $alterMap[$sid][$rqr['parent_qid']][] = "Q{$rqr["parent_qid"]}_S{$rqr["qid"]}";
             };
         }

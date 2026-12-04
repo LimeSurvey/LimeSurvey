@@ -1,13 +1,13 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 
 import { Button } from 'components'
 import { QuestionPreview } from 'components/Survey'
 import { getCellInfo } from '../utils'
-import { getSiteUrl } from 'helpers'
+import { getSiteUrl, getSurveyDateFormatsByLanguage } from 'helpers'
 
 export const ResponseDetailView = ({
   language,
-  survey,
+  survey = {},
   onSave,
   showResponseDetails,
   canGoNextResponse,
@@ -15,34 +15,45 @@ export const ResponseDetailView = ({
   rowInfo = {},
   disableUpdatingResponses = false,
 }) => {
-  const rowCells = rowInfo.getVisibleCells()
-  const questionsInfo = {}
+  // Built once per survey, so the date questions' settings aren't computed again on every render
+  const surveySettings = useMemo(
+    () => ({
+      showNoAnswer: survey.showNoAnswer,
+      languages: survey.languages,
+      dateFormats: getSurveyDateFormatsByLanguage(survey),
+    }),
+    [survey.showNoAnswer, survey.languages, survey.languageSettings]
+  )
+  // All cells, so questions hidden in the table's column management are shown too
+  const rowCells = rowInfo.getAllCells()
   const rowData = rowInfo?.original || {}
+  const addedQids = new Set()
+  const questionsInfo = []
 
-  rowCells.map((cell) => {
+  rowCells.forEach((cell) => {
     const question = cell.column.columnDef?.meta?.question
 
-    if (!question || questionsInfo[question.qid]) {
+    if (!question || addedQids.has(question.qid)) {
       return
     }
 
-    questionsInfo[question.qid] = getCellInfo(cell, rowInfo)
+    addedQids.add(question.qid)
+    questionsInfo.push(getCellInfo(cell, rowInfo))
   })
+
+  // Show the questions in survey order, independent of the table's column order and pinning
+  questionsInfo.sort((a, b) => a.questionNumber - b.questionNumber)
 
   return (
     <div key={rowData?.id} className="response-detail-view">
       <div className="response-questions">
-        {Object.entries(questionsInfo).map(([, questionInfo], index) => {
+        {questionsInfo.map((questionInfo) => {
           return (
-            <React.Fragment key={'response-detail-view-' + index}>
+            <React.Fragment key={'response-detail-view-' + questionInfo.qid}>
               <QuestionPreview
                 language={language}
                 valueInfo={questionInfo}
-                surveySettings={{
-                  showNoAnswer: survey.showNoAnswer,
-                  languages: survey.languages,
-                }}
-                questionNumber={questionInfo?.meta?.questionNumber}
+                surveySettings={surveySettings}
                 onSave={onSave}
                 onCancel={() => {}}
                 disableUpdatingResponses={disableUpdatingResponses}
@@ -71,14 +82,24 @@ export const ResponseDetailView = ({
           <p className="user-response-paragraph">
             {t('Last action')}: {rowData.dateLastAction}
           </p>
-          <p className="user-response-paragraph">
-            {t('IP address')}:{' '}
-            {rowData.ipAddr ? rowData.ipAddr : t('Not enabled')}
-          </p>
-          <p className="user-response-paragraph">
-            {t('Referrer URL')}:{' '}
-            {rowData.refUrl ? rowData.refUrl : t('Not enabled')}
-          </p>
+          {survey?.ipAddr ? (
+            <p className="user-response-paragraph">
+              {t('IP address')}: {rowData.ipAddr}
+            </p>
+          ) : (
+            <p className="user-response-paragraph">
+              {t('IP address')}: {t('Not enabled')}
+            </p>
+          )}
+          {survey?.refUrl ? (
+            <p className="user-response-paragraph">
+              {t('Referrer URL')}: {rowData.refUrl}
+            </p>
+          ) : (
+            <p className="user-response-paragraph">
+              {t('Referrer URL')}: {t('Not enabled')}
+            </p>
+          )}
         </div>
         <div className="w-100 p-3 response-detail-view-action-buttons">
           <div className="d-flex justify-content-between gap-2 mb-3 pb-0 pt-0">

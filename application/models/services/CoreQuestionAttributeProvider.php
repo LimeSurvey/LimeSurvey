@@ -9,6 +9,7 @@ namespace LimeSurvey\Models\Services;
 class CoreQuestionAttributeProvider extends QuestionAttributeProvider
 {
     /** @inheritdoc */
+    #[\Override]
     public function getDefinitions($options = [])
     {
         /** @var string question type */
@@ -17,7 +18,6 @@ class CoreQuestionAttributeProvider extends QuestionAttributeProvider
             return [];
         }
 
-        /** @var boolean */
         $advancedOnly = !empty($options['advancedOnly']);
 
         return $this->getQuestionAttributes($questionType, $advancedOnly);
@@ -28,9 +28,8 @@ class CoreQuestionAttributeProvider extends QuestionAttributeProvider
      *
      * @param string $questionType : type of question (this is the attribute 'question_type' in table question_theme)
      * @param boolean $advancedOnly If true, only fetch advanced attributes
-     * @return array<string,array> the attribute settings for this question type
-     *                 returns values from getGeneralAttributesFromXml and getAdvancedAttributesFromXml if this fails
-     *                 getAttributesDefinition and getDefaultSettings are returned
+     * @return array<string,array> the attribute settings for this question type, from the config.xml of its base
+     *                 question theme
      *
      * @throws \CException
      */
@@ -45,7 +44,6 @@ class CoreQuestionAttributeProvider extends QuestionAttributeProvider
         }
         $advancedAttributes = $this->getAdvancedAttributesFromXml($xmlFilePath);
 
-        /** @var array<string,array> An array of question attributes */
         $attributes = array_merge($generalAttributes, $advancedAttributes);
 
         return $attributes;
@@ -64,7 +62,7 @@ class CoreQuestionAttributeProvider extends QuestionAttributeProvider
         $attributes = [];
 
         if (file_exists($xmlFilePath)) {
-            $extensionConfig = \ExtensionConfig::loadFromFile($xmlFilePath);
+            $extensionConfig = \ExtensionConfig::loadFromFileCached($xmlFilePath);
             $xmlAttributes = $extensionConfig->getNodeAsArray('generalattributes');
             // if only one attribute, then it doesn't return numeric index
             if (!empty($xmlAttributes) && !array_key_exists('0', $xmlAttributes['attribute'])) {
@@ -102,7 +100,7 @@ class CoreQuestionAttributeProvider extends QuestionAttributeProvider
         $attributes = [];
 
         if (file_exists($xmlFilePath)) {
-            $extensionConfig = \ExtensionConfig::loadFromFile($xmlFilePath);
+            $extensionConfig = \ExtensionConfig::loadFromFileCached($xmlFilePath);
             $xmlAttributes = $extensionConfig->getNodeAsArray('attributes');
             // if only one attribute, then it doesn't return numeric index
             if (!empty($xmlAttributes) && !array_key_exists('0', $xmlAttributes['attribute'])) {

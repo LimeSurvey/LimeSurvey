@@ -8,15 +8,26 @@ import {
   createBufferOperation,
   getDisabledQuestionTypes,
   errorToast,
+  getQuestionById,
   isTempId,
 } from 'helpers'
-import { useAppState, useBuffer, useFocused, useSurvey } from 'hooks'
+import {
+  useAppState,
+  useBuffer,
+  useCloseConditionPopups,
+  useFocused,
+  useQuestionAttributes,
+  useSurvey,
+} from 'hooks'
 import { SideBarHeader } from 'components/SideBar'
 import { CloseIcon } from 'components/icons'
 import { ToggleButtons } from 'components/UIComponents'
+import { ConfirmModal } from 'components/Modals'
 
 import { Setting } from './Setting'
 import { getQuestionSettings } from './getQuestionSettings'
+import { buildSettingsFromAttributes } from './dynamic'
+import { typeChangeKeepsAnswerOptions } from './typeChangeKeepsAnswerOptions'
 import { getQuestionTypeInfo } from '../QuestionTypes'
 import { ScenarioList } from 'components/ConditionDesigner/ScenarioList'
 import { ConditionDesigner } from 'components/ConditionDesigner/ConditionDesigner'
@@ -32,38 +43,116 @@ export const QuestionSettings = ({ surveyId }) => {
     { isAdvanced: false }
   )
   const { survey, update, language } = useSurvey(surveyId)
-  const { addToBuffer } = useBuffer()
+  const { addToBuffer, removeAnswersFromBuffer } = useBuffer()
   const [conditionDesignerPanels, setConditionDesignerPanels] = useState({
     isConditionPanelOpen: false,
     isExpressionScriptPanelOpen: false,
   })
   const [scenarioToPatch, setScenarioToPatch] = useState(null)
   const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
+  const [, setSurveyRefreshRequired] = useAppState(
+    STATES.SURVEY_REFRESH_REQUIRED
+  )
 
   // holds the scenario ID currently has a new conditions (waiting for temp condition IDs to be replaced)
   const [pendingScenarioName, setPendingScenarioName] = useState(null)
+  const [expandedAdvancedSections, setExpandedAdvancedSections] = useState({})
+  // Type change waiting for confirmation: { qid, value }
+  const [pendingTypeChange, setPendingTypeChange] = useState(null)
 
-  const {
-    focused = {},
-    unFocus,
-    setFocused,
-    groupIndex,
-    questionIndex,
-  } = useFocused()
+  const { focused = {}, unFocus, setFocused } = useFocused()
+
+  // The survey is the source of truth; `focused` is only a snapshot. Its qid
+  // can be missing from the survey, and its stored indices are only corrected
+  // by EditorContextController in an effect after the survey changes. Resolve
+  // the question and its position from the qid instead.
+  // Not memoized: survey updates mutate the question groups in place, so the
+  // survey reference can stay the same while the question object is replaced.
+  const isSurveyLoaded = Array.isArray(survey?.questionGroups)
+  const { question, groupIndex, questionIndex, questionNumber } =
+    focused?.qid != null && isSurveyLoaded
+      ? getQuestionById(focused.qid, survey)
+      : {}
+  // When it is missing, this panel renders nothing. Removing the focus is left
+  // to EditorContextController, which waits for the deep link to be handled.
+  const isFocusedQuestionMissing =
+    focused?.qid != null && isSurveyLoaded && !question
 
   useEffect(() => {
     closeConditionDesignerPanels()
+    setPendingTypeChange(null)
   }, [focused?.qid])
+
+  const {
+    attributes: { attributesDetails = {} },
+  } = useQuestionAttributes()
+  const themeAttributes =
+    attributesDetails[focused?.questionThemeName]?.attributes
+
+  // Close the condition popups when the question changes, is gone, or this
+  // panel unmounts. Condition actions also look the question up when they run.
+  useCloseConditionPopups(focused?.qid, isFocusedQuestionMissing)
 
   const questionSettings = useMemo(() => {
     if (!focused?.qid) {
       return []
     }
 
+    const settings = buildSettingsFromAttributes(themeAttributes)
+    if (settings.length) {
+      return settings
+    }
+
+    // Falls back to the hardcoded settings when the backend config isn't available.
     return getQuestionSettings()[focused.questionThemeName]
-  }, [focused?.questionThemeName])
+  }, [focused?.qid, focused?.questionThemeName, themeAttributes])
+
+  const allQuestionAttributes = useMemo(
+    () => (questionSettings || []).flatMap((setting) => setting.attributes),
+    [questionSettings]
+  )
+
+  const advancedQuestionSettings = useMemo(() => {
+    const simpleSettingsTitle = getQuestionAttributesTitles().SIMPLE
+
+    return (questionSettings || []).filter(
+      (setting) =>
+        setting.title !== simpleSettingsTitle && setting.title !== ' '
+    )
+  }, [questionSettings])
+
+  const areAllAdvancedSectionsExpanded =
+    advancedQuestionSettings.length > 0 &&
+    advancedQuestionSettings.every(
+      (setting) => !!expandedAdvancedSections[setting.title]
+    )
+
+  useEffect(() => {
+    if (!questionSettingsOptions?.isAdvanced) {
+      return
+    }
+
+    setExpandedAdvancedSections((previousState) => {
+      const nextSections = advancedQuestionSettings.reduce((acc, setting) => {
+        acc[setting.title] =
+          typeof previousState[setting.title] === 'boolean'
+            ? previousState[setting.title]
+            : false
+
+        return acc
+      }, {})
+
+      return {
+        ...previousState,
+        ...nextSections,
+      }
+    })
+  }, [questionSettingsOptions?.isAdvanced, advancedQuestionSettings])
 
   const handleOnQuestionCodeClick = () => {
+    if (!question) {
+      return
+    }
     setFocused(focused, groupIndex, questionIndex)
   }
 
@@ -83,6 +172,30 @@ export const QuestionSettings = ({ surveyId }) => {
     toggleConditionDesignerPanels(null, false, false)
   }
 
+  const handleSectionToggle = (sectionTitle, isExpanded) => {
+    setExpandedAdvancedSections((previousState) => ({
+      ...previousState,
+      [sectionTitle]: isExpanded,
+    }))
+  }
+
+  const handleToggleAllSections = () => {
+    const shouldExpandAll = !areAllAdvancedSectionsExpanded
+
+    const nextExpandedSections = advancedQuestionSettings.reduce(
+      (acc, setting) => {
+        acc[setting.title] = shouldExpandAll
+        return acc
+      },
+      {}
+    )
+
+    setExpandedAdvancedSections((previousState) => ({
+      ...previousState,
+      ...nextExpandedSections,
+    }))
+  }
+
   const handleUpdate = (question) => {
     const updatedQuestionGroups = [...survey.questionGroups]
     updatedQuestionGroups[groupIndex].questions[questionIndex] = question
@@ -94,12 +207,59 @@ export const QuestionSettings = ({ surveyId }) => {
     setFocused(question, groupIndex, questionIndex)
   }
 
-  const updateAttribute = (value, isAttribute = true) => {
+  /**
+   * Updates saved defaults for the given question type.
+   * @param {string} questionType Question type code.
+   * @param {boolean} hasDefaults Whether saved defaults exist.
+   * @param {Object} attributes Saved attribute values.
+   * @returns {void}
+   */
+  const updateDefaultValuesAvailability = (
+    questionType,
+    hasDefaults,
+    attributes
+  ) => {
+    const questionTypeDefaultAttributeValues = {
+      ...(survey.questionTypeDefaultAttributeValues ?? {}),
+    }
+    if (hasDefaults) {
+      questionTypeDefaultAttributeValues[questionType] = attributes
+    } else {
+      delete questionTypeDefaultAttributeValues[questionType]
+    }
+
+    update({
+      questionTypeDefaultAttributeValues,
+    })
+  }
+
+  // Updates the question and queues the patch
+  const updateAttribute = (
+    value,
+    isAttribute = true,
+    isTypeChangeConfirmed = false
+  ) => {
     const question =
       survey?.questionGroups?.[groupIndex]?.questions?.[questionIndex]
 
     if (!question) {
       errorToast('Invalid question group or question')
+      return
+    }
+
+    const isTypeChange =
+      !isAttribute && !!value.type && value.type !== question.type
+    const hasAnswerOptions = question.answers?.length > 0
+    const keepsAnswerOptions = typeChangeKeepsAnswerOptions(
+      survey.answerOptionLayouts,
+      question.type,
+      value.type
+    )
+    const deletesAnswerOptions =
+      isTypeChange && hasAnswerOptions && !keepsAnswerOptions
+
+    if (deletesAnswerOptions && !isTypeChangeConfirmed) {
+      setPendingTypeChange({ qid: question.qid, value })
       return
     }
 
@@ -120,15 +280,47 @@ export const QuestionSettings = ({ surveyId }) => {
 
       addToBuffer(operation)
     } else {
-      handleUpdate({ ...updatedQuestion, ...value })
+      if (value.saveAsDefault || value.clearDefault) {
+        updateDefaultValuesAvailability(
+          updatedQuestion.type,
+          Boolean(value.saveAsDefault),
+          updatedQuestion.attributes
+        )
+        setSurveyRefreshRequired(true)
+      } else if (deletesAnswerOptions) {
+        // The server deletes the answer options and their conditions: Drop queued answer
+        // changes, and reload after saving so other questions' conditions are current
+        removeAnswersFromBuffer(updatedQuestion.qid)
+        handleUpdate({ ...updatedQuestion, ...value, answers: [] })
+        setSurveyRefreshRequired(true)
+      } else {
+        handleUpdate({ ...updatedQuestion, ...value })
+      }
 
       const operation = createBufferOperation(updatedQuestion.qid)
         .question()
         .update({
           ...value,
+          ...(value.saveAsDefault || value.clearDefault
+            ? { type: updatedQuestion.type }
+            : {}),
         })
 
       addToBuffer(operation)
+    }
+  }
+
+  // Applies the confirmed type change if its question is still focused
+  const confirmTypeChange = () => {
+    if (!pendingTypeChange) {
+      return
+    }
+    const { qid, value } = pendingTypeChange
+    setPendingTypeChange(null)
+    const question =
+      survey?.questionGroups?.[groupIndex]?.questions?.[questionIndex]
+    if (question?.qid === qid) {
+      updateAttribute(value, false, true)
     }
   }
 
@@ -142,11 +334,24 @@ export const QuestionSettings = ({ surveyId }) => {
       .map((q) => q.theme)
       .includes(focused.questionThemeName)
 
-  if (focused && typeof focused.qid === 'number') {
+  const shouldShowExpandCollapseAll =
+    !isQuestionDisabled &&
+    !!questionSettingsOptions?.isAdvanced &&
+    advancedQuestionSettings.length > 0
+
+  if (isFocusedQuestionMissing) {
+    return null
+  }
+
+  if (question && typeof focused.qid === 'number') {
     if (conditionDesignerPanels.isConditionPanelOpen || scenarioToPatch) {
       return (
         <ConditionDesigner
           key={`condition-designer-${focused.qid}`}
+          question={question}
+          groupIndex={groupIndex}
+          questionIndex={questionIndex}
+          isFirstQuestion={questionNumber === 1}
           survey={survey}
           update={update}
           language={language}
@@ -157,12 +362,13 @@ export const QuestionSettings = ({ surveyId }) => {
       )
     }
     if (
-      focused.relevance !== null &&
+      question.relevance != null &&
       conditionDesignerPanels.isExpressionScriptPanelOpen
     ) {
       return (
         <ExpressionScript
           key={`expression-script-${focused.qid}`}
+          question={question}
           onNavigateBack={closeConditionDesignerPanels}
         />
       )
@@ -175,6 +381,15 @@ export const QuestionSettings = ({ surveyId }) => {
       data-testid="question-settings"
       id="sidebar-question-settings"
     >
+      <ConfirmModal
+        show={!!pendingTypeChange}
+        onHide={() => setPendingTypeChange(null)}
+        onConfirm={confirmTypeChange}
+        title={t('Change question type')}
+        description={t(
+          'Changing the question type will delete its answer options and any conditions on them.'
+        )}
+      />
       <SideBarHeader className="right-side-bar-header primary">
         <div
           onClick={handleOnQuestionCodeClick}
@@ -182,9 +397,23 @@ export const QuestionSettings = ({ surveyId }) => {
         >
           {t('Question settings')}
         </div>
-        <Button variant="link" style={{ padding: 0 }} onClick={unFocus}>
-          <CloseIcon className="text-black fill-current" />
-        </Button>
+        <div className="d-flex align-items-center gap-2">
+          {shouldShowExpandCollapseAll && (
+            <Button
+              variant="link"
+              className="p-0 text-primary"
+              onClick={handleToggleAllSections}
+            >
+              {areAllAdvancedSectionsExpanded
+                ? t('Collapse all')
+                : t('Expand all')}
+            </Button>
+          )}
+
+          <Button variant="link" style={{ padding: 0 }} onClick={unFocus}>
+            <CloseIcon className="text-black fill-current" />
+          </Button>
+        </div>
       </SideBarHeader>
       {!isQuestionDisabled && (
         <>
@@ -204,18 +433,28 @@ export const QuestionSettings = ({ surveyId }) => {
           </div>
 
           {questionSettings?.map((setting, index) => {
+            const isSimpleSettings =
+              getQuestionAttributesTitles().SIMPLE === setting.title
+
             return (
               <Setting
                 key={`${setting.title}-${index}`}
                 question={focused}
                 isAdvanced={!!questionSettingsOptions?.isAdvanced}
-                simpleSettings={
-                  getQuestionAttributesTitles().SIMPLE === setting.title
-                }
+                simpleSettings={isSimpleSettings}
                 handleUpdate={updateAttribute}
                 title={setting.title}
                 attributes={setting.attributes}
+                allAttributes={allQuestionAttributes}
                 language={activeLanguage}
+                hasDefaultAttributeValues={
+                  Object.keys(
+                    survey.questionTypeDefaultAttributeValues?.[focused.type] ??
+                      {}
+                  ).length > 0
+                }
+                sectionExpanded={expandedAdvancedSections[setting.title]}
+                onSectionToggle={handleSectionToggle}
               />
             )
           })}
@@ -231,25 +470,27 @@ export const QuestionSettings = ({ surveyId }) => {
         </>
       )}
       <div id="condition-designer">
-        {!focused || (focused && isTempId(focused.qid)) ? null : (
+        {!question || isTempId(focused.qid) ? null : (
           <>
             <AddScenario
               key={`add-scenario-${focused.qid}`}
               onShowPanel={toggleConditionDesignerPanels}
             />
 
-            {focused.scenarios?.length ? (
+            {question.scenarios?.length ? (
               <ScenarioList
-                key={`scenario-list-${focused.qid}-${focused.scenarios.length}`}
+                key={`scenario-list-${focused.qid}-${question.scenarios.length}`}
+                question={question}
                 setScenarioToPatch={setScenarioToPatch}
                 pendingScenarioName={pendingScenarioName}
                 setPendingScenarioName={setPendingScenarioName}
               />
             ) : null}
 
-            {focused.relevance != null && (
+            {question.relevance != null && (
               <ExpressionScriptInputBox
                 key={`condition-expression-trigger-${focused.qid}`}
+                question={question}
                 onShowPanel={toggleConditionDesignerPanels}
                 onNavigateBack={closeConditionDesignerPanels}
               />

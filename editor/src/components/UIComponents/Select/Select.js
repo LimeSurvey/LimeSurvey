@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import { Form } from 'react-bootstrap'
 import ReactSelect from 'react-select'
+import CreatableSelect from 'react-select/creatable'
+import { format } from 'util'
 import classNames from 'classnames'
-import { useQueryClient } from '@tanstack/react-query'
 
 import { useAppState } from '../../../hooks'
-import { STATES } from '../../../helpers'
+import { RemoveHTMLTagsInString, STATES } from '../../../helpers'
 import { getTooltipMessages } from 'helpers/options'
 import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
 
@@ -22,6 +23,7 @@ export const Select = ({
   onChange = () => {},
   update = () => {},
   value,
+  disabled = false,
   activeDisabled = false,
   noPermissionDisabled = false,
   noAccessDisabled = false,
@@ -30,38 +32,49 @@ export const Select = ({
   isMultiselect = false,
   defaultValue = options[0],
   menuStyle = {},
+  menuClassName = '',
   placeholder = t('Please choose...'),
   menuPlacement = 'auto',
+  menuPosition = 'absolute',
+  formatOptionLabel,
+  // Lets the user type a value that is not in the options list
+  isCreatable = false,
+  isClearable = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false)
-  const [canUseAppState, setCanUseAppState] = useState(false)
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
 
-  useEffect(() => {
-    try {
-      useQueryClient()
-      setCanUseAppState(true)
-    } catch (error) {
-      setCanUseAppState(false)
-    }
-  }, [])
+  options = useMemo(
+    () =>
+      options.map((option) => ({
+        ...option,
+        label: RemoveHTMLTagsInString(option.label),
+      })),
+    [options]
+  )
 
-  const [isSurveyActive] = canUseAppState
-    ? useAppState(STATES.IS_SURVEY_ACTIVE)
-    : [true]
-  const [hasSurveyUpdatePermission] = canUseAppState
-    ? useAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION)
-    : [true]
-
-  const disabled =
-    (isSurveyActive && activeDisabled) ||
+  // Callers pass activeDisabled already resolved against the survey's active
+  // state, so it locks the select on its own.
+  const permissionDisabled =
+    activeDisabled ||
     (!hasSurveyUpdatePermission && noPermissionDisabled) ||
     noAccessDisabled
-  const toolTip =
-    isSurveyActive && activeDisabled
-      ? getTooltipMessages().ACTIVE_DISABLED
-      : getTooltipMessages().NO_PERMISSION
+  const toolTip = activeDisabled
+    ? getTooltipMessages().ACTIVE_DISABLED
+    : getTooltipMessages().NO_PERMISSION
 
-  if (
+  if (isCreatable && !isMultiselect && value !== null && value !== undefined) {
+    // A value that is not one of the options was typed in, so show it as is
+    value =
+      value === ''
+        ? null
+        : (optionFilter(options, 'value', value) ?? {
+            label: String(value),
+            value,
+          })
+  } else if (
     value !== null &&
     value !== undefined &&
     !isMultiselect &&
@@ -86,9 +99,24 @@ export const Select = ({
       const updateValue = selectedOption.map((option) => option.value)
       update(updateValue)
     } else {
-      update(selectedOption.value)
+      // selectedOption is null when the selection was cleared
+      update(selectedOption?.value ?? '')
     }
   }
+
+  const handleOnCreateOption = (inputValue) => {
+    const newValue = inputValue.trim()
+    onChange({ label: newValue, value: newValue })
+    update(newValue)
+  }
+
+  const SelectComponent = isCreatable ? CreatableSelect : ReactSelect
+  const creatableProps = isCreatable
+    ? {
+        onCreateOption: handleOnCreateOption,
+        formatCreateLabel: (inputValue) => format(t('Use "%s"'), inputValue),
+      }
+    : {}
 
   const handleOnMenuOpen = () => {
     setIsOpen(true)
@@ -108,10 +136,12 @@ export const Select = ({
       data-testid={dataTestId}
     >
       {labelText && <Form.Label htmlFor="select">{labelText}</Form.Label>}
-      <TooltipContainer tip={toolTip} showTip={disabled}>
-        <ReactSelect
+      <TooltipContainer tip={toolTip} showTip={permissionDisabled}>
+        <SelectComponent
+          {...creatableProps}
           classNames={{
             control: () => 'select',
+            menu: () => menuClassName,
           }}
           classNamePrefix="select"
           defaultValue={defaultValue}
@@ -121,7 +151,9 @@ export const Select = ({
           placeholder={placeholder}
           isMulti={isMultiselect}
           menuPlacement={menuPlacement}
+          menuPosition={menuPosition}
           menuPortalTarget={document.body}
+          formatOptionLabel={formatOptionLabel}
           components={{
             IndicatorSeparator: () => null,
           }}
@@ -141,6 +173,9 @@ export const Select = ({
               ...base,
               color: '#6E748C',
               minWidth: 'fit-content',
+              // 1px less than the react-select default to make up for the 2px border, so the select is 38px high
+              paddingTop: '7px',
+              paddingBottom: '7px',
             }),
             control: (baseStyles) => ({
               ...baseStyles,
@@ -168,8 +203,8 @@ export const Select = ({
               wordWrap: 'break-word',
             }),
           }}
-          isDisabled={disabled}
-          isClearable={false}
+          isDisabled={disabled || permissionDisabled}
+          isClearable={isClearable}
           onMenuOpen={handleOnMenuOpen}
           onMenuClose={handleOnMenuClose}
         />

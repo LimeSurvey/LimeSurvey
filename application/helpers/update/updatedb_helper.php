@@ -42,13 +42,38 @@ use LimeSurvey\Helpers\Update\DatabaseUpdateBase;
 */
 
 /**
+ * Deletes the file cache that the web application uses (tmp/runtime/cache), including its cached table schemas.
+ *
+ * Needed when the current application does not use that cache itself: the console sets YII_DEBUG,
+ * so its cache component is a CDummyCache and flushing it leaves the web side's stale schema in place.
+ *
+ * @see https://bugs.limesurvey.org/view.php?id=20772
+ * @return void
+ */
+function flushWebFileCache()
+{
+    if (Yii::app()->cache instanceof CFileCache) {
+        // Already flushed with the application cache
+        return;
+    }
+    try {
+        $fileCache = new CFileCache();
+        $fileCache->init();
+        $fileCache->flush();
+    } catch (\Throwable $t) {
+        Yii::log('Failed to flush the file cache: ' . $t->getMessage(), 'error', 'application.db.update');
+    }
+}
+
+/**
  * Executes all required database migrations from the given previous DB version up to the configured target DB version.
  *
  * @param int $iOldDBVersion The previous database version to upgrade from.
  * @param bool $bSilent If true, attempt a silent update; the function will return `false` and perform no updates when one or more critical versions are included in the required update range.
+ * @param string|null &$sAbortReason Set to the reason when the update is refused before any update step ran, so the database was not changed.
  * @return bool `true` if all updates were applied successfully, `false` otherwise.
  */
-function db_upgrade_all($iOldDBVersion, $bSilent = false)
+function db_upgrade_all($iOldDBVersion, $bSilent = false, &$sAbortReason = null)
 {
     /**
      * If you add a new database version add any critical database version numbers to this array. See link
@@ -64,28 +89,86 @@ function db_upgrade_all($iOldDBVersion, $bSilent = false)
     }
     // If DBVersion is older than 132 don't allow database update
     if ($iOldDBVersion < 132) {
+        $sAbortReason = sprintf(gT('Updating from database version %s is not supported, the oldest database version that can be updated is 132.'), $iOldDBVersion);
+        return false;
+    }
+
+    // Make sure the database server meets the documented minimum requirements
+    // before starting any migration. Otherwise a migration can fail halfway
+    // through (e.g. adding a JSON column on an unsupported MariaDB version) and
+    // leave the database in an inconsistent state.
+    try {
+        $requirement = \LimeSurvey\Helpers\DbVersionHelper::getConnectionRequirement(Yii::app()->getDb());
+    } catch (CDbException $e) {
+        Yii::log('Could not verify database version before update: ' . $e->getMessage(), 'error', 'application.db.update');
+        $sAbortReason = 'Could not verify database version before update: ' . $e->getMessage();
+        return false;
+    }
+    if (!$requirement['supported']) {
+        $message = sprintf(
+            gT('The database update was aborted because your database server does not meet the minimum requirements. %s %s or newer is required, but the server reports version %s. Please upgrade your database server and try again.'),
+            $requirement['type'],
+            $requirement['minimumLabel'],
+            $requirement['current']
+        );
+        if (!$bSilent && Yii::app()->hasComponent('user')) {
+            Yii::app()->user->setFlash('error', $message);
+        }
+        Yii::log($message, 'error', 'application.db.update');
+        $sAbortReason = $message;
         return false;
     }
 
     // Try to acquire database update lock
-    if (!getDatabaseUpdateLock()) {
+    if (!getDatabaseUpdateLock(false, $sLockError)) {
+        $sAbortReason = $sLockError ?: 'Could not acquire the database update lock.';
+        Yii::app()->user->setFlash('error', $sAbortReason);
+        return false;
+    }
+
+    // A previous update that failed or was interrupted leaves the database half-migrated.
+    // Running the updates again on top of that can silently destroy data, so refuse it.
+    $sIncompleteUpdate = getIncompleteDatabaseUpdateMarker();
+    if ($sIncompleteUpdate !== null) {
+        $message = getIncompleteDatabaseUpdateMessage($sIncompleteUpdate);
+        if (!$bSilent && Yii::app()->hasComponent('user')) {
+            Yii::app()->user->setFlash('error', $message);
+        }
+        Yii::log($message, 'error', 'application.db.update');
+        $sAbortReason = $message;
+        releaseDatabaseUpdateLock();
         return false;
     }
 
     // Enable maintenance mode during critical updates so survey participants
     // see a maintenance page. Preserve the previous value to restore it afterwards.
-    $bIsCriticalUpdate = count(array_intersect($aCriticalDBVersions, $aAllUpdates)) > 0;
-    $sPreviousMaintenanceMode = App()->getConfig('maintenancemode');
-    $bMaintenanceModeRestored = true;
-    if ($bIsCriticalUpdate && $sPreviousMaintenanceMode !== 'hard') {
-        SettingGlobal::setSetting('maintenancemode', 'hard');
-        $bMaintenanceModeRestored = false;
+    // "hard" and "hard-cli" are left as they are, "hard-cli" must stay until the command
+    // line lifts it. The mode is read from the settings_global row of the database being
+    // updated, the only place it is set: with a custom config (console.php updatedb
+    // path/to/config.php) the application config still holds the values of the default
+    // installation. A missing row means "off" and is removed again afterwards.
+    // The row is read and written with plain queries: models must not be used while the
+    // schema is being updated.
+    $isCriticalUpdate = count(array_intersect($aCriticalDBVersions, $aAllUpdates)) > 0;
+    $previousMaintenanceMode = Yii::app()->db->createCommand()
+        ->select('stg_value')
+        ->from('{{settings_global}}')
+        ->where('stg_name = :name', [':name' => 'maintenancemode'])
+        ->queryScalar();
+    $previousMaintenanceMode = $previousMaintenanceMode === false ? null : (string) $previousMaintenanceMode;
+    // An object, not a by-reference variable: Psalm cannot see that the shutdown function reads a
+    // by-reference variable, and the automatic Psalm fixes in CI deleted its "unused" assignments
+    $maintenanceModeState = new stdClass();
+    $maintenanceModeState->restored = true;
+    if ($isCriticalUpdate && !SettingGlobal::areParticipantsLocked($previousMaintenanceMode ?? SettingGlobal::MAINTENANCE_MODE_OFF)) {
+        writeMaintenanceModeRow(SettingGlobal::MAINTENANCE_MODE_HARD);
+        $maintenanceModeState->restored = false;
 
         // Safety net: restore maintenance mode even on fatal error / timeout.
-        register_shutdown_function(function () use ($sPreviousMaintenanceMode, &$bMaintenanceModeRestored) {
-            if (!$bMaintenanceModeRestored) {
+        register_shutdown_function(function () use ($previousMaintenanceMode, $maintenanceModeState) {
+            if (!$maintenanceModeState->restored) {
                 try {
-                    SettingGlobal::setSetting('maintenancemode', $sPreviousMaintenanceMode);
+                    writeMaintenanceModeRow($previousMaintenanceMode);
                 } catch (\Throwable $t) {
                     // DB may be unavailable at this point, nothing we can do.
                 }
@@ -111,6 +194,8 @@ function db_upgrade_all($iOldDBVersion, $bSilent = false)
             $options .= ' ROW_FORMAT=DYNAMIC'; // Same than create-database
         }
     }
+    // Stays in place if the update throws or the process dies, see getIncompleteDatabaseUpdateMarker()
+    setIncompleteDatabaseUpdateMarker($iOldDBVersion);
     try {
         // Get all relevant files from updates/ folder
         $updates = getRelevantUpdates($iOldDBVersion, Yii::app()->db, $options);
@@ -118,6 +203,7 @@ function db_upgrade_all($iOldDBVersion, $bSilent = false)
             // NB: safeUp() wraps up() inside a transaction and also updates DBVersion.
             $update->safeUp();
         }
+        clearIncompleteDatabaseUpdateMarker();
     } catch (Exception $e) {
         Yii::app()->setConfig('Updating', false);
         // Activate schema caching
@@ -136,12 +222,16 @@ function db_upgrade_all($iOldDBVersion, $bSilent = false)
             . htmlspecialchars($e->getMessage())
             . '</p><br />'
             . sprintf(gT('File %s, line %s.'), $file, $trace[1]['line'])
+            . '<p>'
+            . gT('Your database is probably in an inconsistent state now. Please restore the database backup you made before the update, then start the update again.')
+            . '</p>'
         );
         // Restore previous maintenance mode if it was changed
-        if (!$bMaintenanceModeRestored) {
+        if (!$maintenanceModeState->restored) {
             try {
-                SettingGlobal::setSetting('maintenancemode', $sPreviousMaintenanceMode);
-                $bMaintenanceModeRestored = true;
+                writeMaintenanceModeRow($previousMaintenanceMode);
+                // Keeps the shutdown function from writing the previous mode a second time
+                $maintenanceModeState->restored = true;
             } catch (\Throwable $t) {
                 Yii::log('Failed to restore maintenance mode: ' . $t->getMessage(), 'error', 'application.db.update');
             }
@@ -182,6 +272,7 @@ function db_upgrade_all($iOldDBVersion, $bSilent = false)
     if (method_exists(Yii::app()->cache, 'gc')) {
         Yii::app()->cache->gc();
     }
+    flushWebFileCache();
 
     // Inform superadmin about update
     $superadmins = User::model()->getSuperAdmins();
@@ -197,10 +288,11 @@ function db_upgrade_all($iOldDBVersion, $bSilent = false)
     fixLanguageConsistencyAllSurveys();
 
     // Restore previous maintenance mode if it was changed
-    if (!$bMaintenanceModeRestored) {
+    if (!$maintenanceModeState->restored) {
         try {
-            SettingGlobal::setSetting('maintenancemode', $sPreviousMaintenanceMode);
-            $bMaintenanceModeRestored = true;
+            writeMaintenanceModeRow($previousMaintenanceMode);
+            // Keeps the shutdown function from writing the previous mode a second time
+            $maintenanceModeState->restored = true;
         } catch (\Throwable $t) {
             Yii::log('Failed to restore maintenance mode: ' . $t->getMessage(), 'error', 'application.db.update');
         }
@@ -217,9 +309,10 @@ function db_upgrade_all($iOldDBVersion, $bSilent = false)
  * The lock is automatically released if the current process finishes
  *
  * @param bool $bRelease If true, release the lock instead of acquiring it.
+ * @param string|null &$sError Set to a human-readable reason when acquiring the lock fails.
  * @return boolean True if the lock was established (or released), otherwise false
  */
-function getDatabaseUpdateLock($bRelease = false)
+function getDatabaseUpdateLock($bRelease = false, &$sError = null)
 {
     static $pLock = null;
     if ($bRelease) {
@@ -231,18 +324,80 @@ function getDatabaseUpdateLock($bRelease = false)
         return true;
     }
     if ($pLock !== null) {
+        $sError = 'The database update lock has already been acquired by this process.';
         return false;
     }
-    $pLock = @fopen(Yii::app()->getRuntimePath() . DIRECTORY_SEPARATOR . 'dbupdate.lock', 'w+');
+    $sLockFile = Yii::app()->getRuntimePath() . DIRECTORY_SEPARATOR . 'dbupdate.lock';
+    $pLock = @fopen($sLockFile, 'w+');
     if (!$pLock) {
+        $sError = sprintf(
+            'Could not open the database update lock file "%s". Check that the file (and its directory) are writable by the user running this process.',
+            $sLockFile
+        );
         return false;
     }
     if (flock($pLock, LOCK_EX | LOCK_NB)) {
+        // Allow other system users (e.g. web server vs. CLI/cron) to also acquire this lock.
+        @chmod($sLockFile, 0666);
         return true;
     }
     fclose($pLock);
     $pLock = null;
+    $sError = sprintf(
+        'Another process is currently holding the database update lock ("%s"). Please wait for it to finish, or remove the lock file if you are sure no update is running.',
+        $sLockFile
+    );
     return false;
+}
+
+/**
+ * Checks whether another process currently holds the database update lock, without
+ * acquiring it. Meant for display purposes (e.g. the update confirmation screen), so a
+ * user isn't invited to start an update that would immediately fail because one is
+ * already running elsewhere (CLI, cron, another browser tab, ...).
+ *
+ * @return bool True if another process currently holds the lock.
+ */
+function isDatabaseUpdateLockHeld()
+{
+    $sLockFile = Yii::app()->getRuntimePath() . DIRECTORY_SEPARATOR . 'dbupdate.lock';
+    if (!file_exists($sLockFile)) {
+        return false;
+    }
+    $pLock = @fopen($sLockFile, 'r');
+    if (!$pLock) {
+        // Can't check (e.g. permission issue): don't block the UI over it.
+        return false;
+    }
+    $bLocked = !flock($pLock, LOCK_EX | LOCK_NB);
+    if (!$bLocked) {
+        flock($pLock, LOCK_UN);
+    }
+    fclose($pLock);
+    return $bLocked;
+}
+
+/**
+ * Writes the maintenancemode row of settings_global and the running configuration, with plain
+ * queries so that it can be used while the schema is being updated.
+ *
+ * @param string|null $mode The value to store, null removes the row (maintenance mode "off")
+ * @return void
+ */
+function writeMaintenanceModeRow($mode)
+{
+    $db = Yii::app()->db;
+    $condition = 'stg_name = :name';
+    $params = [':name' => 'maintenancemode'];
+    if ($mode === null) {
+        $db->createCommand()->delete('{{settings_global}}', $condition, $params);
+    } elseif ($db->createCommand()->select('COUNT(*)')->from('{{settings_global}}')->where($condition, $params)->queryScalar()) {
+        // Updated in place: no moment without a row in which other requests would see "off"
+        $db->createCommand()->update('{{settings_global}}', ['stg_value' => $mode], $condition, $params);
+    } else {
+        $db->createCommand()->insert('{{settings_global}}', ['stg_name' => 'maintenancemode', 'stg_value' => $mode]);
+    }
+    Yii::app()->setConfig('maintenancemode', $mode ?? SettingGlobal::MAINTENANCE_MODE_OFF);
 }
 
 /**
@@ -251,6 +406,63 @@ function getDatabaseUpdateLock($bRelease = false)
 function releaseDatabaseUpdateLock()
 {
     getDatabaseUpdateLock(true);
+}
+
+/**
+ * Returns the marker that db_upgrade_all() writes before running the updates and removes
+ * once all of them have succeeded. If it exists while no update is running, a previous
+ * update failed or was interrupted (error, timeout, killed process) and left the database
+ * in an inconsistent state that only a backup restore can fix.
+ *
+ * @return string|null The database version the incomplete update started from, or null if there is none.
+ */
+function getIncompleteDatabaseUpdateMarker()
+{
+    $value = Yii::app()->db->createCommand()
+        ->select('stg_value')
+        ->from('{{settings_global}}')
+        ->where('stg_name = :name', [':name' => 'DBUpdateIncomplete'])
+        ->queryScalar();
+    return $value === false ? null : (string) $value;
+}
+
+/**
+ * Writes the incomplete database update marker, see getIncompleteDatabaseUpdateMarker().
+ *
+ * @param int $iOldDBVersion The database version the update starts from.
+ * @return void
+ */
+function setIncompleteDatabaseUpdateMarker($iOldDBVersion)
+{
+    clearIncompleteDatabaseUpdateMarker();
+    Yii::app()->db->createCommand()->insert(
+        '{{settings_global}}',
+        ['stg_name' => 'DBUpdateIncomplete', 'stg_value' => (string) $iOldDBVersion]
+    );
+}
+
+/**
+ * Removes the incomplete database update marker, see getIncompleteDatabaseUpdateMarker().
+ *
+ * @return void
+ */
+function clearIncompleteDatabaseUpdateMarker()
+{
+    Yii::app()->db->createCommand()->delete('{{settings_global}}', 'stg_name = :name', [':name' => 'DBUpdateIncomplete']);
+}
+
+/**
+ * Returns the message explaining that a previous database update did not complete.
+ *
+ * @param string $sOldDBVersion The database version the incomplete update started from.
+ * @return string
+ */
+function getIncompleteDatabaseUpdateMessage($sOldDBVersion)
+{
+    return sprintf(
+        gT('A previous database update (starting from database version %s) failed or was interrupted, so your database is probably in an inconsistent state. Please restore the database backup you made before the update, then start the update again.'),
+        $sOldDBVersion
+    );
 }
 
 /**
@@ -1214,7 +1426,6 @@ function upgradeSurveyTables402($sMySQLCollation)
  */
 function upgradeTokenTables402($sMySQLCollation)
 {
-    $oDB = Yii::app()->db;
     if (Yii::app()->db->driverName != 'pgsql') {
         $aTables = dbGetTablesLike("tokens%");
         if (!empty($aTables)) {
@@ -1606,33 +1817,28 @@ function createSurveysGroupSettingsTable(CDbConnection $oDB)
     addPrimaryKey('surveys_groupsettings', array('gsid'));
 
     // insert settings for global level
-    $settings1 = new SurveysGroupsettings();
-    $settings1->setToDefault();
-    $settings1->gsid = 0;
     // get global settings from db
     $globalSetting1 = $oDB->createCommand()->select('stg_value')->from('{{settings_global}}')->where("stg_name=:stg_name", array('stg_name' => 'showqnumcode'))->queryRow();
     $globalSetting2 = $oDB->createCommand()->select('stg_value')->from('{{settings_global}}')->where("stg_name=:stg_name", array('stg_name' => 'showgroupinfo'))->queryRow();
     $globalSetting3 = $oDB->createCommand()->select('stg_value')->from('{{settings_global}}')->where("stg_name=:stg_name", array('stg_name' => 'shownoanswer'))->queryRow();
     $globalSetting4 = $oDB->createCommand()->select('stg_value')->from('{{settings_global}}')->where("stg_name=:stg_name", array('stg_name' => 'showxquestions'))->queryRow();
-    // set db values to model
-    $settings1->showqnumcode = ($globalSetting1 === false || $globalSetting1['stg_value'] == 'choose') ? 'X' : str_replace(array('both', 'number', 'code', 'none'), array('B', 'N', 'C', 'X'), (string) $globalSetting1['stg_value']);
-    $settings1->showgroupinfo = ($globalSetting2 === false || $globalSetting2['stg_value'] == 'choose') ? 'B' : str_replace(array('both', 'name', 'description', 'none'), array('B', 'N', 'D', 'X'), (string) $globalSetting2['stg_value']);
-    $settings1->shownoanswer = ($globalSetting3 === false || $globalSetting3['stg_value'] == '2') ? 'Y' : str_replace(array('1', '0'), array('Y', 'N'), (string) $globalSetting3['stg_value']);
-    $settings1->showxquestions = ($globalSetting4 === false || $globalSetting4['stg_value'] == 'choose') ? 'Y' : str_replace(array('show', 'hide'), array('Y', 'N'), (string) $globalSetting4['stg_value']);
-
-    // Quick hack to remote ipanonymize.
-    // TODO: Don't use models in updatedb_helper.
-    $attributes = $settings1->attributes;
-    unset($attributes['ipanonymize']);
-    // Same as ipanonymize, stale schema persists on model after column is removed from db,
-    // and interacts with older updates
-    if (isset($attributes['nokeyboard'])) {
-        unset($attributes['nokeyboard']);
-    }
-    /* Added in 649 update */
-    unset($attributes['showregisterpolicy']);
-    unset($attributes['showtokenpolicy']);
-
+    $globalSetting5 = $oDB->createCommand()->select('stg_value')->from('{{settings_global}}')->where("stg_name=:stg_name", array('stg_name' => 'defaulttheme'))->queryRow();
+    // Plain SQL instead of the SurveysGroupsettings model: Its setToDefault() validated the default theme, which uninstalled an
+    // incompatible theme and redirected in the middle of the update. The theme is validated later when it is used.
+    // Columns not set here get their default value from the table definition above.
+    $attributes = array(
+        'gsid' => 0,
+        'owner_id' => 1,
+        'admin' => substr((string) App()->getConfig('siteadminname'), 0, 50),
+        'adminemail' => substr((string) App()->getConfig('siteadminemail'), 0, 254),
+        'format' => 'G',
+        'template' => ($globalSetting5 === false || $globalSetting5['stg_value'] === '') ? App()->getConfig('defaulttheme') : substr((string) $globalSetting5['stg_value'], 0, 100),
+        'usecaptcha' => 'N',
+        'showqnumcode' => ($globalSetting1 === false || $globalSetting1['stg_value'] == 'choose') ? 'X' : str_replace(array('both', 'number', 'code', 'none'), array('B', 'N', 'C', 'X'), (string) $globalSetting1['stg_value']),
+        'showgroupinfo' => ($globalSetting2 === false || $globalSetting2['stg_value'] == 'choose') ? 'B' : str_replace(array('both', 'name', 'description', 'none'), array('B', 'N', 'D', 'X'), (string) $globalSetting2['stg_value']),
+        'shownoanswer' => ($globalSetting3 === false || $globalSetting3['stg_value'] == '2') ? 'Y' : str_replace(array('1', '0'), array('Y', 'N'), (string) $globalSetting3['stg_value']),
+        'showxquestions' => ($globalSetting4 === false || $globalSetting4['stg_value'] == 'choose') ? 'Y' : str_replace(array('show', 'hide'), array('Y', 'N'), (string) $globalSetting4['stg_value']),
+    );
     $oDB->createCommand()->insert("{{surveys_groupsettings}}", $attributes);
 
     //this will fail because of using model in updatedb_helper ...
@@ -2545,32 +2751,72 @@ function upgradeTokens148()
 {
     $aTables = dbGetTablesLike("tokens%");
     foreach ($aTables as $sTable) {
-        addColumn($sTable, 'participant_id', "string(50)");
-        addColumn($sTable, 'blacklisted', "string(17)");
+        $tokenTableSchema = Yii::app()->db->getSchema()->getTable($sTable, true);
+        if ($tokenTableSchema === null) {
+            continue;
+        }
+        if (!isset($tokenTableSchema->columns['participant_id'])) {
+            addColumn($sTable, 'participant_id', "string(50)");
+        }
+        if (!isset($tokenTableSchema->columns['blacklisted'])) {
+            addColumn($sTable, 'blacklisted', "string(17)");
+        }
     }
 }
 
 
 
+/**
+ * Copies the values of the translatable question attributes to each survey language (DB version 148 added the
+ * language column to the question_attributes table)
+ *
+ * @return void
+ */
 function upgradeQuestionAttributes148()
 {
-    $sSurveyQuery = "SELECT sid,language,additional_languages FROM {{surveys}}";
-    $oSurveyResult = Yii::app()->db->createCommand($sSurveyQuery)->query();
-    $aAllAttributes = \LimeSurvey\Helpers\questionHelper::getAttributesDefinitions();
-    foreach ($oSurveyResult->readAll() as $aSurveyRow) {
-        $iSurveyID = $aSurveyRow['sid'];
-        $aLanguages = array_merge(array($aSurveyRow['language']), explode(' ', (string) $aSurveyRow['additional_languages']));
-        $sAttributeQuery = "select q.qid,attribute,value from {{question_attributes}} qa , {{questions}} q where q.qid=qa.qid and sid={$iSurveyID}";
-        $oAttributeResult =  Yii::app()->db->createCommand($sAttributeQuery)->query();
-        foreach ($oAttributeResult->readAll() as $aAttributeRow) {
-            if (isset($aAllAttributes[$aAttributeRow['attribute']]['i18n']) && $aAllAttributes[$aAttributeRow['attribute']]['i18n']) {
-                Yii::app()->getDb()->createCommand("delete from {{question_attributes}} where qid={$aAttributeRow['qid']} and attribute='{$aAttributeRow['attribute']}'")->execute();
-                foreach ($aLanguages as $sLanguage) {
-                    $sAttributeInsertQuery = "insert into {{question_attributes}} (qid,attribute,value,language) VALUES({$aAttributeRow['qid']},'{$aAttributeRow['attribute']}','{$aAttributeRow['value']}','{$sLanguage}' )";
-                    modifyDatabase("", $sAttributeInsertQuery);
-                }
-            }
+    // Fixed list: The question attribute definitions can't be read from the question themes at this DB version
+    $i18nAttributes = [
+        'choice_title',
+        'dropdown_prepostfix',
+        'dualscale_headerA',
+        'dualscale_headerB',
+        'em_validation_q_tip',
+        'em_validation_sq_tip',
+        'other_replace_text',
+        'placeholder',
+        'prefix',
+        'printable_help',
+        'rank_title',
+        'suffix',
+        'time_limit_countdown_message',
+        'time_limit_message',
+        'time_limit_warning_2_message',
+        'time_limit_warning_message',
+    ];
+    $db = Yii::app()->getDb();
+    $attributeList = implode(',', array_map([$db, 'quoteValue'], $i18nAttributes));
+    // All the rows have no language yet: The language column was just added
+    $surveyAttributesCondition = "language IS NULL AND attribute IN ({$attributeList})"
+        . " AND qid IN (SELECT qid FROM {{questions}} WHERE sid = :sid)";
+    $surveys = $db->createCommand("SELECT sid, language, additional_languages FROM {{surveys}}")->queryAll();
+    foreach ($surveys as $survey) {
+        $languages = array_unique(array_filter(array_merge(
+            [$survey['language']],
+            explode(' ', trim((string) $survey['additional_languages']))
+        )));
+        if (empty($languages)) {
+            continue;
         }
+        // Copy the values to each language first, then delete the rows without language: A failure doesn't lose values
+        foreach ($languages as $language) {
+            $db->createCommand(
+                "INSERT INTO {{question_attributes}} (qid, attribute, value, language)"
+                . " SELECT qid, attribute, value, :language FROM {{question_attributes}}"
+                . " WHERE {$surveyAttributesCondition}"
+            )->execute([':language' => $language, ':sid' => $survey['sid']]);
+        }
+        $db->createCommand("DELETE FROM {{question_attributes}} WHERE {$surveyAttributesCondition}")
+            ->execute([':sid' => $survey['sid']]);
     }
 }
 
@@ -2624,12 +2870,6 @@ function upgradeSurveys145()
         $aDefaultTexts = templateDefaultTexts($sLanguage, 'unescaped');
         unset($sLanguage);
         $aDefaultTexts['admin_detailed_notification'] = $aDefaultTexts['admin_detailed_notification'] . $aDefaultTexts['admin_detailed_notification_css'];
-        $sSurveyUpdateQuery = "update {{surveys_languagesettings}} set
-        email_admin_responses_subj=" . $aDefaultTexts['admin_detailed_notification_subject'] . ",
-        email_admin_responses=" . $aDefaultTexts['admin_detailed_notification'] . ",
-        email_admin_notification_subj=" . $aDefaultTexts['admin_notification_subject'] . ",
-        email_admin_notification=" . $aDefaultTexts['admin_notification'] . "
-        where surveyls_survey_id=" . $aSurveyRow['surveyls_survey_id'];
         Yii::app()->getDb()->createCommand()->update('{{surveys_languagesettings}}', array('email_admin_responses_subj' => $aDefaultTexts['admin_detailed_notification_subject'],
             'email_admin_responses' => $aDefaultTexts['admin_detailed_notification'],
             'email_admin_notification_subj' => $aDefaultTexts['admin_notification_subject'],
@@ -2648,7 +2888,7 @@ function upgradeSurveyPermissions145()
     } else {
         $sTableName = '{{survey_permissions}}';
         foreach ($oPermissionResult as $aPermissionRow) {
-            $sPermissionInsertQuery = Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'assessments',
+            Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'assessments',
                 'create_p' => $aPermissionRow['define_questions'],
                 'read_p' => $aPermissionRow['define_questions'],
                 'update_p' => $aPermissionRow['define_questions'],
@@ -2656,7 +2896,7 @@ function upgradeSurveyPermissions145()
                 'sid' => $aPermissionRow['sid'],
                 'uid' => $aPermissionRow['uid']));
 
-            $sPermissionInsertQuery = Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'quotas',
+            Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'quotas',
                 'create_p' => $aPermissionRow['define_questions'],
                 'read_p' => $aPermissionRow['define_questions'],
                 'update_p' => $aPermissionRow['define_questions'],
@@ -2664,7 +2904,7 @@ function upgradeSurveyPermissions145()
                 'sid' => $aPermissionRow['sid'],
                 'uid' => $aPermissionRow['uid']));
 
-            $sPermissionInsertQuery = Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'responses',
+            Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'responses',
                 'create_p' => $aPermissionRow['browse_response'],
                 'read_p' => $aPermissionRow['browse_response'],
                 'update_p' => $aPermissionRow['browse_response'],
@@ -2674,23 +2914,23 @@ function upgradeSurveyPermissions145()
                 'sid' => $aPermissionRow['sid'],
                 'uid' => $aPermissionRow['uid']));
 
-            $sPermissionInsertQuery = Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'statistics',
+            Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'statistics',
                 'read_p' => $aPermissionRow['browse_response'],
                 'sid' => $aPermissionRow['sid'],
                 'uid' => $aPermissionRow['uid']));
 
-            $sPermissionInsertQuery = Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'survey',
+            Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'survey',
                 'read_p' => 1,
                 'delete_p' => $aPermissionRow['delete_survey'],
                 'sid' => $aPermissionRow['sid'],
                 'uid' => $aPermissionRow['uid']));
 
-            $sPermissionInsertQuery = Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'surveyactivation',
+            Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'surveyactivation',
                 'update_p' => $aPermissionRow['activate_survey'],
                 'sid' => $aPermissionRow['sid'],
                 'uid' => $aPermissionRow['uid']));
 
-            $sPermissionInsertQuery = Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'surveycontent',
+            Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'surveycontent',
                 'create_p' => $aPermissionRow['define_questions'],
                 'read_p' => $aPermissionRow['define_questions'],
                 'update_p' => $aPermissionRow['define_questions'],
@@ -2700,19 +2940,19 @@ function upgradeSurveyPermissions145()
                 'sid' => $aPermissionRow['sid'],
                 'uid' => $aPermissionRow['uid']));
 
-            $sPermissionInsertQuery = Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'surveylocale',
+            Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'surveylocale',
                 'read_p' => $aPermissionRow['edit_survey_property'],
                 'update_p' => $aPermissionRow['edit_survey_property'],
                 'sid' => $aPermissionRow['sid'],
                 'uid' => $aPermissionRow['uid']));
 
-            $sPermissionInsertQuery = Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'surveysettings',
+            Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'surveysettings',
                 'read_p' => $aPermissionRow['edit_survey_property'],
                 'update_p' => $aPermissionRow['edit_survey_property'],
                 'sid' => $aPermissionRow['sid'],
                 'uid' => $aPermissionRow['uid']));
 
-            $sPermissionInsertQuery = Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'tokens',
+            Yii::app()->getDb()->createCommand()->insert($sTableName, array('permission' => 'tokens',
                 'create_p' => $aPermissionRow['activate_survey'],
                 'read_p' => $aPermissionRow['activate_survey'],
                 'update_p' => $aPermissionRow['activate_survey'],
@@ -3076,11 +3316,38 @@ function dropPrimaryKey($sTablename, $oldPrimaryKeyColumn = null)
 }
 
 /**
-* @param string $sTablename
+* @param string $sTablename : without { }
+* @param string|string[] $aColumns the primary keys as string or columns
 */
 function addPrimaryKey($sTablename, $aColumns)
 {
-    return Yii::app()->db->createCommand()->addPrimaryKey('PK_' . $sTablename . '_' . randomChars(12, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'), '{{' . $sTablename . '}}', $aColumns);
+    $tablePrefix = App()->getDb()->tablePrefix;
+    $indexTableName = $sTablename;
+    if ($tablePrefix !== '' && strpos($indexTableName, $tablePrefix) === 0) {
+        $indexTableName = substr($indexTableName, strlen($tablePrefix));
+    }
+    $date = date('YmdHis');
+    $maxRandomLength = 12;
+    $minRandomLength = 4;
+    // Reserve space for the prefix, separators, timestamp and minimum random string.
+    $maxTableNameLength = 63 - strlen('PK__' . $date . '_') - $minRandomLength;
+    if (strlen($indexTableName) > $maxTableNameLength) {
+        $indexTableName = substr($indexTableName, 0, $maxTableNameLength);
+    }
+    // Use as many random characters as possible, up to 12.
+    $randomLength = min(
+        $maxRandomLength,
+        63 - strlen('PK_' . $indexTableName . '_' . $date . '_')
+    );
+    $indexname = 'PK_' . $indexTableName
+        . '_' . $date
+        . '_' . randomChars($randomLength, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890');
+
+    return Yii::app()->db->createCommand()->addPrimaryKey(
+        $indexname,
+        '{{' . $sTablename . '}}',
+        $aColumns
+    );
 }
 
 /**
@@ -3117,8 +3384,10 @@ function modifyPrimaryKey($sTablename, $aColumns)
 
 
 /**
+* Converts all tables and the database default to the given character set and collation (MySQL only)
 * @param string $sEncoding
 * @param string $sCollation
+* @return void
 */
 function fixMySQLCollations($sEncoding, $sCollation)
 {
@@ -3132,7 +3401,34 @@ function fixMySQLCollations($sEncoding, $sCollation)
         };
     }
     $sDatabaseName = getDBConnectionStringProperty('dbname');
-    Yii::app()->getDb()->createCommand("ALTER DATABASE `$sDatabaseName` DEFAULT CHARACTER SET {$sEncoding} COLLATE {$sCollation};");
+    try {
+        Yii::app()->getDb()->createCommand("ALTER DATABASE `$sDatabaseName` DEFAULT CHARACTER SET {$sEncoding} COLLATE {$sCollation};")->execute();
+    } catch (Exception $e) {
+        // Missing ALTER privilege on the database: Tables are created with explicit charset options anyway
+    };
+    if ($sEncoding === 'utf8mb4') {
+        fixMySQLConfigCharset();
+    }
+}
+
+/**
+* Replaces a MySQL connection charset of utf8 (utf8mb3) with utf8mb4 in config.php, if the file is writable.
+* @return void
+*/
+function fixMySQLConfigCharset()
+{
+    $sConfigFile = Yii::app()->getBasePath() . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'config.php';
+    if (!is_file($sConfigFile) || !is_writable($sConfigFile)) {
+        return;
+    }
+    $sContent = file_get_contents($sConfigFile);
+    if ($sContent === false) {
+        return;
+    }
+    $sNewContent = preg_replace('/([\'"]charset[\'"]\s*=>\s*)([\'"])utf8(?:mb3)?\2/i', '$1$2utf8mb4$2', $sContent);
+    if ($sNewContent !== null && $sNewContent !== $sContent) {
+        file_put_contents($sConfigFile, $sNewContent, LOCK_EX);
+    }
 }
 
 /**
@@ -3214,24 +3510,31 @@ function fixPostgresSequence($tableName = null)
 {
     $oDB = Yii::app()->getDb();
     $query = "SELECT 'SELECT SETVAL(' ||
-                quote_literal(quote_ident(PGT.schemaname) || '.' || quote_ident(S.relname)) ||
+                quote_literal(quote_ident(SN.nspname) || '.' || quote_ident(S.relname)) ||
                 ', COALESCE(MAX(' ||quote_ident(C.attname)|| '), 1) ) FROM ' ||
-                quote_ident(PGT.schemaname)|| '.'||quote_ident(T.relname)|| ';'
+                quote_ident(TN.nspname)|| '.'||quote_ident(T.relname)|| ';'
             FROM pg_class AS S,
                 pg_depend AS D,
                 pg_class AS T,
                 pg_attribute AS C,
-                pg_tables AS PGT
+                pg_namespace AS SN,
+                pg_namespace AS TN
             WHERE S.relkind = 'S'
                 AND S.oid = D.objid
                 AND D.refobjid = T.oid
                 AND D.refobjid = C.attrelid
                 AND D.refobjsubid = C.attnum
-                AND T.relname = PGT.tablename";
+                AND S.relnamespace = SN.oid
+                AND T.relnamespace = TN.oid
+                AND D.classid = 'pg_class'::regclass
+                AND D.refclassid = 'pg_class'::regclass
+                AND D.deptype IN ('a', 'i')
+                AND C.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
+                AND NOT C.attisdropped";
     if ($tableName != null) {
-        $query .= " AND PGT.tablename= '{{" . $tableName . "}}' ";
+        $query .= " AND T.relname = '{{" . $tableName . "}}' ";
     }
-    $query .= "ORDER BY S.relname;";
+    $query .= " ORDER BY S.relname;";
     $FixingQueries = Yii::app()->db->createCommand($query)->queryColumn();
     foreach ($FixingQueries as $fixingQuery) {
         $oDB->createCommand($fixingQuery)->execute();
@@ -3256,8 +3559,6 @@ function runAddPrimaryKeyonAnswersTable400(&$oDB)
         $oDB->createCommand()->renameTable('{{answers}}', 'answertemp');
         $oDB->createCommand()->createIndex('answer_idx_10', 'answertemp', ['qid', 'code', 'scale_id']);
 
-        $dataReader = $oDB->createCommand("SELECT qid, code, scale_id FROM answertemp group by qid, code, scale_id")->query();
-
         $oDB->createCommand()->createTable('{{answers}}', [
             'aid' =>  "pk",
             'qid' => 'integer NOT NULL',
@@ -3270,7 +3571,6 @@ function runAddPrimaryKeyonAnswersTable400(&$oDB)
         ]);
 
         $dataReader = $oDB->createCommand("SELECT qid, code, scale_id FROM answertemp group by qid, code, scale_id")->query();
-        $iCounter = 1;
         while (($row = $dataReader->read()) !== false) {
             $dataBlock = $oDB->createCommand("SELECT * FROM answertemp WHERE qid={$row['qid']} AND code='{$row['code']}' AND scale_id={$row['scale_id']}")->queryRow();
             $oDB->createCommand()->insert('{{answers}}', $dataBlock);

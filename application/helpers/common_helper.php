@@ -1,5 +1,8 @@
 <?php
 
+use LimeSurvey\Models\Services\ExpressionManagerSessionState;
+use LimeSurvey\Models\Services\SurveySessionState;
+
 if (!defined('BASEPATH')) {
     exit('No direct script access allowed');
 }
@@ -47,6 +50,7 @@ function eT($sToTranslate, $sEscapeMode = 'html')
 
 /**
  * Translation helper function for plural forms
+ * @deprecated Use gTPlural(), translators get only one field for both forms of "singular|plural"
  * @param string $sTextToTranslate
  * @param integer $iCount
  * @param string $sEscapeMode
@@ -59,6 +63,7 @@ function ngT($sTextToTranslate, $iCount, $sEscapeMode = 'html')
 
 /**
  * Translation helper function for plural forms which outputs right away
+ * @deprecated Use eTPlural(), translators get only one field for both forms of "singular|plural"
  * @param string $sToTranslate
  * @param integer $iCount
  * @param string $sEscapeMode
@@ -66,6 +71,43 @@ function ngT($sTextToTranslate, $iCount, $sEscapeMode = 'html')
 function neT($sToTranslate, $iCount, $sEscapeMode = 'html')
 {
     echo ngT($sToTranslate, $iCount, $sEscapeMode);
+}
+
+/**
+ * Translation helper function for gettext plural forms (msgid / msgid_plural)
+ *
+ * Unlike ngT(), translators get one field per plural form of their language.
+ * Placeholders are not replaced, use sprintf(), e.g.
+ * sprintf(gTPlural('%d file', '%d files', $count), $count)
+ *
+ * @param string $sSingular The source text for one item
+ * @param string $sPlural The source text for several items
+ * @param integer $iCount The number of items, selects the plural form
+ * @param string $sEscapeMode Valid values are html (this is the default, js and unescaped)
+ * @param string|null $sLanguage Defaults to the application language
+ * @return string
+ */
+function gTPlural($sSingular, $sPlural, $iCount, $sEscapeMode = 'html', $sLanguage = null)
+{
+    return quoteText(
+        App()->getMessages()->translatePlural($sSingular, $sPlural, (int)$iCount, $sLanguage),
+        $sEscapeMode
+    );
+}
+
+/**
+ * As gTPlural(), but echoes directly
+ *
+ * @param string $sSingular The source text for one item
+ * @param string $sPlural The source text for several items
+ * @param integer $iCount The number of items, selects the plural form
+ * @param string $sEscapeMode Valid values are html (this is the default, js and unescaped)
+ * @param string|null $sLanguage Defaults to the application language
+ * @return void
+ */
+function eTPlural($sSingular, $sPlural, $iCount, $sEscapeMode = 'html', $sLanguage = null)
+{
+    echo gTPlural($sSingular, $sPlural, $iCount, $sEscapeMode, $sLanguage);
 }
 
 
@@ -659,9 +701,10 @@ function getGroupListLang($gid, $language, $surveyid)
 
 /**
  * Returns a user list. If 'usercontrolSameGroupPolicy' is set and set to true, only users which are in the same
- * group as me (--> logged in user) will be returned. Superadmin always gets the full list of users.
+ * group as me (--> logged in user) will be returned. Superadmins and users with the global permission to view
+ * users always get the full list of users.
  *
- * @param $outputformat string could be 'onlyuidarray' which only returns array with userids, default is 'fullinfoarray'
+ * @param string $outputformat could be 'onlyuidarray' which only returns array with userids, default is 'fullinfoarray'
  * @return array returns a list of user ids (param='onlyuidarray') or a list with full user details (e.g. uid, name, full_name etc.)
  */
 function getUserList($outputformat = 'fullinfoarray')
@@ -671,17 +714,19 @@ function getUserList($outputformat = 'fullinfoarray')
     }
     $usercontrolSameGroupPolicy = Yii::app()->getConfig('usercontrolSameGroupPolicy');
     if (
-        !Permission::model()->hasGlobalPermission('superadmin', 'read') && isset($usercontrolSameGroupPolicy) &&
+        !Permission::model()->hasGlobalPermission('superadmin', 'read') &&
+        !Permission::model()->hasGlobalPermission('users', 'read') &&
+        isset($usercontrolSameGroupPolicy) &&
         $usercontrolSameGroupPolicy == true
     ) {
         if (isset($myuid)) {
-            $userGroupList = getUserGroupList();
+            $userGroupList = UserGroup::model()->getAuthorizedGroupIds();
             $criteria = new CDBCriteria();
             $criteria->order = 'full_name, users_name, t.uid';
             $criteria->with = 'groups';
             /* users in usergroup */
             $criteria->addInCondition('groups.ugid', $userGroupList);
-            /* childs of this user */
+            /* children of this user */
             $criteria->compare('parent_id', $myuid, false, 'OR');
             /* himself */
             $criteria->compare('t.uid', $myuid, false, 'OR');
@@ -765,8 +810,8 @@ function getSurveyInfo($surveyid, $languagecode = '', $force = false)
     if (isset($staticSurveyInfo[$surveyid][$languagecode])) {
         $thissurvey = $staticSurveyInfo[$surveyid][$languagecode];
     } else {
-        $result = SurveyLanguageSetting::model()->with('survey')->findByPk(array('surveyls_survey_id' => $surveyid, 'surveyls_language' => $languagecode));
-        $resultBaseLanguage = SurveyLanguageSetting::model()->with('survey')->findByPk(array('surveyls_survey_id' => $surveyid, 'surveyls_language' => $oSurvey->language));
+        $result = SurveyLanguageSetting::model()->findByPk(array('surveyls_survey_id' => $surveyid, 'surveyls_language' => $languagecode));
+        $resultBaseLanguage = SurveyLanguageSetting::model()->findByPk(array('surveyls_survey_id' => $surveyid, 'surveyls_language' => $oSurvey->language));
         if (is_null($result)) {
             // When additional language was added, but not saved it does not exists
             // We should revert to the base language then
@@ -774,7 +819,7 @@ function getSurveyInfo($surveyid, $languagecode = '', $force = false)
             $result = $resultBaseLanguage;
         }
         if ($result) {
-            $aSurveyAttributes = array_replace($result->survey->attributes, $aSurveyOptions);
+            $aSurveyAttributes = array_replace($oSurvey->attributes, $aSurveyOptions);
             $thissurvey = array_merge($aSurveyAttributes, $result->attributes);
             $thissurvey['name'] = $thissurvey['surveyls_title'];
             if (($languagecode != $oSurvey->language) && empty($thissurvey['name']) || $thissurvey['name'] == '') {
@@ -810,7 +855,7 @@ function getSurveyInfo($surveyid, $languagecode = '', $force = false)
             $thissurvey['email_confirm'] = $thissurvey['surveyls_email_confirm'];
             $thissurvey['email_register_subj'] = $thissurvey['surveyls_email_register_subj'];
             $thissurvey['email_register'] = $thissurvey['surveyls_email_register'];
-            $thissurvey['attributedescriptions'] = $result->survey->tokenAttributes;
+            $thissurvey['attributedescriptions'] = $oSurvey->tokenAttributes;
             $thissurvey['attributecaptions'] = $result->attributeCaptions;
             $thissurvey['googleanalyticsapikey'] = $oSurvey->getGoogleanalyticsapikey();
             $thissurvey['hastokenstable'] = $oSurvey->hasTokensTable;
@@ -825,10 +870,10 @@ function getSurveyInfo($surveyid, $languagecode = '', $force = false)
                 $thissurvey['urldescrip'] = $thissurvey['surveyls_url'];
             }
 
-            if ($result->survey->owner_id == -1 && !empty($oSurvey->oOptions->owner_id)) {
+            if ($oSurvey->owner_id == -1 && !empty($oSurvey->oOptions->owner_id)) {
                 $thissurvey['owner_username'] = User::model()->find("uid=:uid", array(':uid' => $oSurvey->oOptions->owner_id))['users_name'];
-            } elseif (!empty($result->survey->owner->users_name)) {
-                $thissurvey['owner_username'] = $result->survey->owner->users_name;
+            } elseif (!empty($oSurvey->owner->users_name)) {
+                $thissurvey['owner_username'] = $oSurvey->owner->users_name;
             } else {
                 $thissurvey['owner_username'] = '';
             }
@@ -1001,20 +1046,18 @@ function getExtendedAnswer($iSurveyID, $sFieldCode, $sValue, $sLanguage, $questi
         return '';
     }
     $survey = Survey::model()->findByPk($iSurveyID);
-    $rawQuestions = Question::model()->findAll("sid = :sid", [":sid" => $iSurveyID]);
-    $found = false;
-    foreach ($rawQuestions as $rawQuestion) {
-        $found = $found || (strpos($sFieldCode, "Q{$rawQuestion->qid}") === 0);
-    }
-    //Fieldcode used to determine question, $sValue used to match against answer code
-    //Returns NULL if question type does not suit
-    if ($found) {
+    /* @var boolean : it's look like question */
+    /* Just do a quickest test, happen multiple time in browse real createFieldMap after */
+    $looksLikeQuestion = isset($sFieldCode[1]) && $sFieldCode[0] === 'Q' && ctype_digit($sFieldCode[1]);
+    //Returns $sValue if question type does not suit
+    if ($looksLikeQuestion) {
         //Only check if it looks like a real fieldcode
         $fieldmap = createFieldMap($survey, 'short', false, false, $sLanguage);
         if (isset($fieldmap[$sFieldCode])) {
             $fields = $fieldmap[$sFieldCode];
         } else {
-            return '';
+            /* Not in fieldmap : return the raw value */
+            return $sValue;
         }
 
         // If it is a comment field there is nothing to convert here
@@ -1193,6 +1236,15 @@ function getExtendedAnswer($iSurveyID, $sFieldCode, $sValue, $sLanguage, $questi
                 $sValue = convertDateTimeFormat($sValue, "Y-m-d H:i:s", $dateformatdetails['phpdate'] . ' H:i:s');
             }
             break;
+        case 'quota_exit':
+            // Try to get quota name
+            if (trim((string) $sValue) !== '') {
+                $quota = Quota::model()->findByAttributes(['sid' => $iSurveyID, 'id' => $sValue]);
+                if ($quota) {
+                    $this_answer = $quota->name;
+                }
+            }
+            break;
     }
     if (isset($this_answer)) {
         return $this_answer . " [$sValue]";
@@ -1202,14 +1254,14 @@ function getExtendedAnswer($iSurveyID, $sFieldCode, $sValue, $sLanguage, $questi
 }
 
 /**
- * This functions generates a a summary containing the SGQA for questions of a survey, enriched with options per question
- * It can be used for the generation of statistics. Derived from StatisticsUserController
+ * Generates the list of statistics field names (e.g. "KQ12_S34") for the questions of a survey,
+ * as expected by statistics_helper::generate_statistics(). Derived from StatisticsUserController
  * @param int $iSurveyID Id of the Survey in question
  * @param array $aFilters an array which is the result of a query in Questions model
- * @param string $sLanguage
- * @return array The summary
+ * @param string|null $sLanguage
+ * @return string[] The statistics field names
  */
-function createCompleteSGQA($iSurveyID, $aFilters, $sLanguage)
+function getStatisticsFieldNames($iSurveyID, $aFilters, $sLanguage)
 {
     $allfields = [];
     foreach ($aFilters as $flt) {
@@ -1228,7 +1280,7 @@ function createCompleteSGQA($iSurveyID, $aFilters, $sLanguage)
 
                 //go through all the (multiple) answers
                 foreach ($result as $row) {
-                    $myfield2 = $flt['type'] . $myfield . reset($row);
+                    $myfield2 = $flt['type'] . $myfield . "_S" . $row['qid'];
                     $allfields[] = $myfield2;
                 }
                 break;
@@ -1251,6 +1303,7 @@ function createCompleteSGQA($iSurveyID, $aFilters, $sLanguage)
             case Question::QT_T_LONG_FREE_TEXT: // Long free text
             case Question::QT_U_HUGE_FREE_TEXT: // Huge free text
             case Question::QT_S_SHORT_FREE_TEXT: // Short free text
+            case Question::QT_J_MAP: // Map
                 $myfield = "T$myfield";
                 $allfields[] = $myfield;
                 break;
@@ -1261,7 +1314,8 @@ function createCompleteSGQA($iSurveyID, $aFilters, $sLanguage)
                 foreach ($result as $row) {
                     $fresult = Question::model()->getQuestionsForStatistics('title, question', "parent_qid=$flt[qid] AND language = '{$sLanguage}' AND scale_id = 1", 'question_order');
                     foreach ($fresult as $frow) {
-                        $myfield2 = $myfield . reset($row) . "_" . $frow['title'];
+                        // Array (Text) fields are handled like free text fields ("T" prefix)
+                        $myfield2 = ($flt['type'] == Question::QT_SEMICOLON_ARRAY_TEXT ? "T" : "") . $myfield . "_S" . $row['qid'] . "_S" . $frow['qid'];
                         $allfields[] = $myfield2;
                     }
                 }
@@ -1269,12 +1323,9 @@ function createCompleteSGQA($iSurveyID, $aFilters, $sLanguage)
             case Question::QT_R_RANKING: // Ranking
                 //get some answers
                 $result = Question::model()->getQuestionsForStatistics('title, question', "parent_qid=$flt[qid] AND language = '{$sLanguage}'", 'question_order');
-                //get number of answers
                 //loop through all answers. if there are 3 items to rate there will be 3 statistics
-                $i = 0;
                 foreach ($result as $row) {
-                    $i++;
-                    $myfield2 = "R" . $myfield . $i . "-" . strlen($i);
+                    $myfield2 = "R" . $myfield . "_S" . $row['qid'] . "-" . strlen((string) $row['qid']);
                     $allfields[] = $myfield2;
                 }
 
@@ -1288,10 +1339,10 @@ function createCompleteSGQA($iSurveyID, $aFilters, $sLanguage)
                 //loop through answers
                 foreach ($result as $row) {
                     //----------------- LABEL 1 ---------------------
-                    $myfield2 = $myfield . reset($row) . "#0";
+                    $myfield2 = $myfield . "_S" . $row['qid'] . "#0";
                     $allfields[] = $myfield2;
                     //----------------- LABEL 2 ---------------------
-                    $myfield2 = $myfield . reset($row) . "#1";
+                    $myfield2 = $myfield . "_S" . $row['qid'] . "#1";
                     $allfields[] = $myfield2;
                 }   //end WHILE -> loop through all answers
                 break;
@@ -1310,6 +1361,19 @@ function createCompleteSGQA($iSurveyID, $aFilters, $sLanguage)
     }
 
     return $allfields;
+}
+
+/**
+ * Generates the list of statistics field names for the questions of a survey
+ * @deprecated Use getStatisticsFieldNames() instead
+ * @param int $iSurveyID Id of the Survey in question
+ * @param array $aFilters an array which is the result of a query in Questions model
+ * @param string|null $sLanguage
+ * @return string[] The statistics field names
+ */
+function createCompleteSGQA($iSurveyID, $aFilters, $sLanguage)
+{
+    return getStatisticsFieldNames($iSurveyID, $aFilters, $sLanguage);
 }
 
 /**
@@ -1400,27 +1464,21 @@ function getFieldName(string $tableName, string $fieldName, array $rawQuestions,
                     if ($code === '') {
                         return "Q{$qid}";
                     }
-                    $commentText = false;
-                    $currentQuestion = null;
-                    $excludeSubquestion = false;
+                    $subquestionQids = [];
                     foreach ($questions as $question) {
-                        if ($question->title === $code) {
-                            $currentQuestion = $question;
-                        } elseif (in_array($code, ["other", "comment", "othercomment", $question->title . "other", $question->title . "comment", $question->title . "othercomment"])) {
-                            $currentQuestion = $question;
-                            $commentText = $code;
-                            if (strpos($code, $question->title) === 0) {
-                                $commentText = substr($code, strlen($question->title));
-                            } else {
-                                $excludeSubquestion = true;
-                            }
+                        if ($question->parent_qid) {
+                            $subquestionQids[$question->title] = $question->qid;
                         }
                     }
-                    if ($currentQuestion) {
-                        $newFieldName = "Q{$qid}" . ($excludeSubquestion ? "" : "_S{$currentQuestion->qid}");
-                        if ($commentText) {
-                            $newFieldName = $newFieldName . "_C" . $commentText;
-                        }
+                    if (isset($subquestionQids[$code])) {
+                        // A subquestion with exactly this code, even if it is coded "other", "comment" or "othercomment"
+                        $newFieldName = "Q{$qid}_S{$subquestionQids[$code]}";
+                    } elseif (strlen($code) > 7 && substr($code, -7) === 'comment' && isset($subquestionQids[substr($code, 0, -7)])) {
+                        // The comment field of a subquestion (multiple choice with comments)
+                        $newFieldName = "Q{$qid}_S{$subquestionQids[substr($code, 0, -7)]}_Ccomment";
+                    } elseif ($code === 'other' || $code === 'othercomment') {
+                        // The "Other" field of the question itself and its comment
+                        $newFieldName = "Q{$qid}_C{$code}";
                     }
                     break;
                 case \Question::QT_SEMICOLON_ARRAY_TEXT:
@@ -1448,6 +1506,7 @@ function getFieldName(string $tableName, string $fieldName, array $rawQuestions,
                 case \Question::QT_G_GENDER:
                 case \Question::QT_I_LANGUAGE:
                 case \Question::QT_S_SHORT_FREE_TEXT:
+                case \Question::QT_J_MAP:
                 case \Question::QT_T_LONG_FREE_TEXT:
                 case \Question::QT_U_HUGE_FREE_TEXT:
                 case \Question::QT_X_TEXT_DISPLAY:
@@ -1501,7 +1560,7 @@ function getFieldName(string $tableName, string $fieldName, array $rawQuestions,
                         if (($iRankingSuffix > 0) && isset($subQuestions[($iRankingSuffix - 1)])) {
                             $qid = $subQuestions[($iRankingSuffix - 1)]->qid;
                             $newFieldName = "Q{$rootQuestion->qid}_{$prefix}" . $qid;
-                        } else if (count($subQuestions)) {
+                        } elseif (count($subQuestions)) {
                             $minSortOrder = $subQuestions[0]->question_order;
                             $diff = 0;
                             if ($minSortOrder === 0) {
@@ -1659,6 +1718,14 @@ function createFieldMap($survey, $style = 'short', $force_refresh = false, $ques
         }
     }
 
+    // Add 'quota_exit' to fieldmap.
+    $fieldmap["quota_exit"] = array("fieldname" => "quota_exit", 'type' => "quota_exit", 'sid' => $surveyid, "gid" => "", "qid" => "", "aid" => "");
+    if ($style == "full") {
+        $fieldmap["quota_exit"]['title'] = "";
+        $fieldmap["quota_exit"]['question'] = gT("Quota exit");
+        $fieldmap["quota_exit"]['group_name'] = "";
+    }
+
     $sOldLanguage = App()->language;
     App()->setLanguage($sLanguage);
     // Collect all default values once so don't need separate query for each question with defaults
@@ -1798,7 +1865,8 @@ function createFieldMap($survey, $style = 'short', $force_refresh = false, $ques
                         'sid' => $surveyid,
                         "gid" => $arow['gid'],
                         "qid" => $arow['qid'],
-                        "aid" => "other");
+                        "aid" => "other",
+                        "suffix" => "_Cother");
                         if (isset($answerColumnDefinition)) {
                             $fieldmap[$fieldname]['answertabledefinition'] = $answerColumnDefinition;
                         }
@@ -1832,7 +1900,8 @@ function createFieldMap($survey, $style = 'short', $force_refresh = false, $ques
                     'sid' => $surveyid,
                     "gid" => $arow['gid'],
                     "qid" => $arow['qid'],
-                    "aid" => "comment");
+                    "aid" => "comment",
+                    "suffix" => "_Ccomment");
                     if (isset($answerColumnDefinition)) {
                         $fieldmap[$fieldname]['answertabledefinition'] = $answerColumnDefinition;
                     }
@@ -2009,7 +2078,7 @@ function createFieldMap($survey, $style = 'short', $force_refresh = false, $ques
                 $fieldmap[$fieldname]['usedinconditions'] = $usedinconditions;
                 $fieldmap[$fieldname]['questionSeq'] = $questionSeq;
                 $fieldmap[$fieldname]['groupSeq'] = $groupSeq;
-                $fieldmap[$fieldname]['SQrelevance'] = $arow['relevance'];
+                // No SQrelevance: This is the question itself, not a subquestion
             }
             foreach ($abrows as $abrow) {
                 $i++;
@@ -2186,6 +2255,31 @@ function createFieldMap($survey, $style = 'short', $force_refresh = false, $ques
                     $fieldmap[$fieldname]['groupSeq'] = $groupSeq;
                     $fieldmap[$fieldname]['other'] = $arow['other'];
                 }
+                if ($arow['type'] == Question::QT_M_MULTIPLE_CHOICE && $survey->hasOtherCheckedColumn($arow['qid'])) {
+                    // Own variable: question relevance goes on the last $fieldname and EM skips the otherchecked field
+                    $otherCheckedFieldname = "Q{$arow['qid']}_Cotherchecked";
+                    if (isset($fieldmap[$otherCheckedFieldname])) {
+                        $aDuplicateQIDs[$arow['qid']] = array('fieldname' => $otherCheckedFieldname, 'question' => $arow['question'], 'gid' => $arow['gid']);
+                    }
+                    $fieldmap[$otherCheckedFieldname] = array("fieldname" => $otherCheckedFieldname, 'type' => $arow['type'], 'sid' => $surveyid, "gid" => $arow['gid'], "qid" => $arow['qid'], "aid" => "otherchecked", "suffix" => "_Cotherchecked");
+                    if (isset($answerColumnDefinition)) {
+                        $fieldmap[$otherCheckedFieldname]['answertabledefinition'] = $answerColumnDefinition;
+                    }
+
+                    if ($style == "full") {
+                        $fieldmap[$otherCheckedFieldname]['title'] = $arow['title'];
+                        $fieldmap[$otherCheckedFieldname]['question'] = $arow['question'];
+                        $fieldmap[$otherCheckedFieldname]['subquestion'] = gT('Other (selected)');
+                        $fieldmap[$otherCheckedFieldname]['group_name'] = $arow['group_name'];
+                        $fieldmap[$otherCheckedFieldname]['mandatory'] = $arow['mandatory'];
+                        $fieldmap[$otherCheckedFieldname]['encrypted'] = $arow['encrypted'];
+                        $fieldmap[$otherCheckedFieldname]['hasconditions'] = $conditions;
+                        $fieldmap[$otherCheckedFieldname]['usedinconditions'] = $usedinconditions;
+                        $fieldmap[$otherCheckedFieldname]['questionSeq'] = $questionSeq;
+                        $fieldmap[$otherCheckedFieldname]['groupSeq'] = $groupSeq;
+                        $fieldmap[$otherCheckedFieldname]['other'] = $arow['other'];
+                    }
+                }
                 if ($arow['type'] == Question::QT_P_MULTIPLE_CHOICE_WITH_COMMENTS) {
                     $fieldname = "Q{$arow['qid']}_Cothercomment";
                     if (isset($fieldmap[$fieldname])) {
@@ -2235,10 +2329,8 @@ function createFieldMap($survey, $style = 'short', $force_refresh = false, $ques
 
     if ($questionid === false) {
         // If the fieldmap was randomized, the master will contain the proper order.  Copy that fieldmap with the new language settings.
-        if (isset(Yii::app()->session['responses_' . $surveyid]['fieldmap-' . $surveyid . '-randMaster'])) {
-            $masterFieldmap = Yii::app()->session['responses_' . $surveyid]['fieldmap-' . $surveyid . '-randMaster'];
-            $mfieldmap = Yii::app()->session['responses_' . $surveyid][$masterFieldmap];
-
+        $mfieldmap = SurveySessionState::forSurvey((int) $surveyid)->getRandomizedFieldMap();
+        if ($mfieldmap !== null) {
             foreach ($mfieldmap as $fieldname => $mf) {
                 if (isset($fieldmap[$fieldname])) {
                     // This array holds the keys of translatable attributes
@@ -2272,7 +2364,7 @@ function hasFileUploadQuestion($iSurveyID)
 /**
 * This function generates an array containing the fieldcode, and matching data in the same order as the activate script
 *
-* @param string $surveyid The Survey ID
+* @param int $surveyid The Survey ID
 * @param string $style 'short' (default) or 'full' - full creates extra information like default values
 * @param boolean $force_refresh - Forces to really refresh the array, not just take the session copy
 * @param int|false $questionid Limit to a certain qid only (for question preview) - default is false
@@ -2298,7 +2390,7 @@ function createTimingsFieldMap($surveyid, $style = 'full', $force_refresh = fals
     //do something
     $fields = createFieldMap($survey, $style, $force_refresh, $questionid, $sLanguage);
     $fieldmap = [];
-    $fieldmap['interviewtime'] = array('fieldname' => 'interviewtime', 'type' => 'interview_time', 'sid' => $surveyid, 'gid' => '', 'qid' => '', 'aid' => '', 'suffix' => '', 'question' => gT('Total time'), 'title' => 'interviewtime');
+    $fieldmap['interviewtime'] = array('fieldname' => 'interviewtime', 'type' => 'interview_time', 'sid' => $surveyid, 'gid' => '', 'qid' => '', 'aid' => '', 'suffix' => '', 'question' => gT('Total time (in s)'), 'title' => 'interviewtime');
     foreach ($fields as $field) {
         if (!empty($field['gid'])) {
             // field for time spent on page
@@ -2476,7 +2568,7 @@ function jsonEscape(string $str, $strip_tags = false, $htmldecode = false)
 }
 
 /**
-*  This functions removes all HTML tags, Javascript, CRs, linefeeds and other strange chars from a given text
+*  This functions removes all HTML tags, Javascript, CSS style blocks, CRs, linefeeds and other strange chars from a given text
 *
 * @param string $sTextToFlatten  Text you want to clean
 * @param boolean $bKeepSpan set to true for keep span, used for expression manager. Default: false
@@ -2489,6 +2581,8 @@ function jsonEscape(string $str, $strip_tags = false, $htmldecode = false)
 function flattenText($sTextToFlatten, $bKeepSpan = false, $bDecodeHTMLEntities = false, $sCharset = 'UTF-8', $bStripNewLines = true)
 {
     $sNicetext = stripJavaScript($sTextToFlatten);
+    // strip_tags() keeps the content of <style> elements: Remove the whole block, like the <script> ones
+    $sNicetext = (string) preg_replace('@<style[^>]*?>.*?</style>@si', '', $sNicetext);
     // When stripping tags, add a space before closing tags so that strings with embedded HTML tables don't get concatenated
     $sNicetext = str_replace(array('</td', '</th'), array(' </td', ' </th'), $sNicetext);
     if ($bKeepSpan) {
@@ -2870,6 +2964,12 @@ function isCaptchaEnabled($screen, $captchamode = '')
 /**
 * Check if a table does exist in the database
 *
+* Uses schema->getTableNames() rather than schema->getTable($sTableName) on purpose:
+* getTableNames() issues a single lightweight "SHOW TABLES" query (cached per schema),
+* while getTable() additionally runs "SHOW FULL COLUMNS" and "SHOW CREATE TABLE" per call
+* to build the full column/constraint metadata, which is unnecessary overhead when all
+* that is needed is an existence check.
+*
 * @param string $sTableName Table name to check for (without dbprefix!))
 * @return boolean True or false if table exists or not
 */
@@ -2920,32 +3020,45 @@ function dateShift($date, $toDateFormat, $toTimezone = null, $fromTimezone = 'UT
 }
 
 /**
- * Gets the UTC of the date to be stored
- * @param string|null $date
- * @return string|null
+ * Returns the display timezone of the current admin user.
+ * This is their personal timezone if it is set and valid, otherwise the global display timezone,
+ * the same way LSYii_Controller resolves it. An empty personal setting means "use the global setting".
+ * @return string|null Timezone identifier, empty/null if none is configured (UTC)
+ */
+function getAdminDisplayTimezone()
+{
+    $userSetting = \SettingsUser::getUserSetting('displayTimezone');
+    if (!empty($userSetting->stg_value) && in_array($userSetting->stg_value, timezone_identifiers_list(), true)) {
+        return $userSetting->stg_value;
+    }
+    return \Yii::app()->getConfig('displayTimezone');
+}
+
+/**
+ * Converts a date entered in the display timezone of the current admin user to UTC, for storage.
+ * @param string|null $date Date in the admin's display timezone, in a format accepted by DateTime
+ * @return string|null Date in UTC in 'Y-m-d H:i:s' format, unchanged if empty
  */
 function getUTCOfDate(?string $date = null)
 {
     if (!$date) {
         return $date;
     }
-    $userSetting = \SettingsUser::getUserSetting('displayTimezone');
-    $tz = $userSetting->stg_value ?? \Yii::app()->getConfig('displayTimezone');
+    $tz = getAdminDisplayTimezone();
     return dateShift($date, "Y-m-d H:i:s", 'UTC', $tz);
 }
 
 /**
- * Gets the date of the UTC to be displayed
- * @param string|null $date
- * @return string|null
+ * Converts a date stored in UTC to the display timezone of the current admin user.
+ * @param string|null $date Date in UTC, in a format accepted by DateTime
+ * @return string|null Date in the admin's display timezone in 'Y-m-d H:i:s' format, unchanged if empty
  */
 function getDateOfUTC(?string $date = null)
 {
     if (!$date) {
         return $date;
     }
-    $userSetting = \SettingsUser::getUserSetting('displayTimezone');
-    $tz = $userSetting->stg_value ?? \Yii::app()->getConfig('displayTimezone');
+    $tz = getAdminDisplayTimezone();
     return dateShift($date, "Y-m-d H:i:s", $tz, 'UTC');
 }
 
@@ -2967,7 +3080,8 @@ function dateShiftRelative($date, $toDateFormat, $modifier, $timeZone = 'UTC')
 }
 
 
-function convertTimezoneDiffToHours(){
+function convertTimezoneDiffToHours()
+{
     $desiredTimezone = new DateTimeZone(Yii::app()->getConfig('displayTimezone') ?: 'UTC');
     // Get the current time in the desired timezone
     $currentDateTime = new DateTime('now', new DateTimeZone(date_default_timezone_get()));
@@ -3201,16 +3315,20 @@ function hasResources($id, $type = 'survey')
 /**
  * Creates a random sequence of characters
  *
+ * Uses a cryptographically secure random number generator, because the result
+ * is used for secrets like participant access codes and password reset keys.
+ *
  * @param integer $length Length of resulting string
  * @param string $pattern To define which characters should be in the resulting string
  * @return string
+ * @throws \Exception If no source of randomness is available
  */
 function randomChars($length, $pattern = "23456789abcdefghijkmnpqrstuvwxyz")
 {
     $patternlength = strlen($pattern) - 1;
     $key = '';
     for ($i = 0; $i < $length; $i++) {
-        $key .= $pattern[mt_rand(0, $patternlength)];
+        $key .= $pattern[random_int(0, $patternlength)];
     }
     return $key;
 }
@@ -3505,7 +3623,8 @@ function cleanCacheTempDirectoryDaily()
 /**
  * Cleans the temporary directory by removing files older than 1 day.
  * It also cleans the 'upload' subdirectory within the temporary directory.
- * Additionally, it calls the 'cleanAssetCacheDirectory' function to clean the asset cache directory.
+ * Additionally, it calls the 'cleanAssetCacheDirectory' function to clean the asset cache directory
+ * and the 'cleanExtensionInstallTempDirectories' function to remove orphaned extension upload folders.
  *
  * @return void
  */
@@ -3531,6 +3650,25 @@ function cleanCacheTempDirectory()
 
     closedir($dp);
     cleanAssetCacheDirectory(60);
+    cleanExtensionInstallTempDirectories();
+}
+
+/**
+ * Removes orphaned extension upload folders (tempdir/install_*) older than 1 day.
+ * These are left behind when a plugin or theme ZIP was uploaded but the installation
+ * was never confirmed or aborted (e.g. the user navigated away or the session expired).
+ *
+ * @return void
+ */
+function cleanExtensionInstallTempDirectories()
+{
+    $threshold = strtotime('-1 days');
+    $installDirs = glob(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . 'install_*', GLOB_ONLYDIR);
+    foreach ($installDirs ?: [] as $path) {
+        if (!is_link($path) && filemtime($path) < $threshold) {
+            rmdirr($path);
+        }
+    }
 }
 /**
  * This function cleans the asset directory by removing directories that are older than a certain threshold.
@@ -3820,12 +3958,14 @@ function enforceSSLMode()
 /**
  * Creates an array with details on a particular response for display purposes
  * Used in Print answers, Detailed response view and Detailed admin notification email
+ * Ranking questions are rendered as a single row from their JSON column.
  *
- * @param mixed $iSurveyID
- * @param mixed $iResponseID
- * @param mixed $sLanguageCode
+ * @param int $iSurveyID Survey ID
+ * @param int $iResponseID Response ID
+ * @param string $sLanguageCode Language used for question and answer texts
  * @param boolean $bHonorConditions Apply conditions
- * @return array
+ * @return array<string, array> Rows keyed by 'gid_…', 'qid_…' or field name
+ * @throws CHttpException If the response does not exist
  */
 function getFullResponseTable($iSurveyID, $iResponseID, $sLanguageCode, $bHonorConditions = true)
 {
@@ -3844,6 +3984,10 @@ function getFullResponseTable($iSurveyID, $iResponseID, $sLanguageCode, $bHonorC
     $aRelevantFields = array();
 
     foreach ($aFieldMap as $sKey => $fname) {
+        // Ranking answers are stored as JSON in the base Q{qid} column; the per-rank _S fields are virtual
+        if (($fname['type'] ?? '') === Question::QT_R_RANKING && !empty($fname['suffix'])) {
+            continue;
+        }
         if (LimeExpressionManager::QuestionIsRelevant($fname['qid']) || $bHonorConditions === false) {
             $aRelevantFields[$sKey] = $fname;
         }
@@ -4147,17 +4291,24 @@ function translateInsertansTags($newsid, $oldsid, $fieldnames)
 *
 * @param integer $iSurveyID The survey ID
 * @param mixed $aCodeMap The codemap array (old_code=>new_code)
+* @param int[]|null $aRestrictToGids When set, only questions/groups in these group IDs are updated (e.g. when importing a single group). The survey end text is left untouched in that case.
 */
-function replaceExpressionCodes($iSurveyID, $aCodeMap)
+function replaceExpressionCodes($iSurveyID, $aCodeMap, $aRestrictToGids = null)
 {
-    $arQuestions = Question::model()->findAll("sid=:sid", array(':sid' => $iSurveyID));
+    $bRestrictToGroups = is_array($aRestrictToGids);
+    $questionCriteria = new CDbCriteria();
+    $questionCriteria->addColumnCondition(['sid' => $iSurveyID]);
+    if ($bRestrictToGroups) {
+        $questionCriteria->addInCondition('gid', $aRestrictToGids);
+    }
+    $arQuestions = Question::model()->findAll($questionCriteria);
     foreach ($arQuestions as $arQuestion) {
         $bModified = false;
         foreach ($aCodeMap as $sOldCode => $sNewCode) {
             // Don't search/replace old codes that are too short or were numeric (because they would not have been usable in EM expressions anyway)
             if (strlen((string) $sOldCode) > 1 && !is_numeric($sOldCode)) {
                 $sOldCode = preg_quote((string) $sOldCode, '~');
-                $arQuestion->relevance = preg_replace("~\b{$sOldCode}~", (string) $sNewCode, (string) $arQuestion->relevance, -1, $iCount);
+                $arQuestion->relevance = preg_replace("~\b{$sOldCode}(?![a-zA-Z0-9])~", (string) $sNewCode, (string) $arQuestion->relevance, -1, $iCount);
                 $bModified = $bModified || $iCount;
             }
         }
@@ -4172,10 +4323,10 @@ function replaceExpressionCodes($iSurveyID, $aCodeMap)
                     $sOldCode = preg_quote((string) $sOldCode, '~');
                     // The following regex only matches the last occurrence of the old code within each pair of brackets, so we apply the replace recursively
                     // to catch all occurrences.
-                    $arQuestionLS->question = recursive_preg_replace("~{[^}]*\K{$sOldCode}(?=[^}]*?})~", $sNewCode, $arQuestionLS->question, -1, $iCount);
+                    $arQuestionLS->question = recursive_preg_replace("~{[^}]*\K{$sOldCode}(?![a-zA-Z0-9])(?=[^}]*?})~", $sNewCode, $arQuestionLS->question, -1, $iCount);
                     $bModified = $bModified || $iCount;
                     // Apply the replacement on question help text
-                    $arQuestionLS->help = recursive_preg_replace("~{[^}]*\K{$sOldCode}(?=[^}]*?})~", $sNewCode, $arQuestionLS->help, -1, $iCount);
+                    $arQuestionLS->help = recursive_preg_replace("~{[^}]*\K{$sOldCode}(?![a-zA-Z0-9])(?=[^}]*?})~", $sNewCode, $arQuestionLS->help, -1, $iCount);
                     $bModified = $bModified || $iCount;
                 }
             }
@@ -4196,7 +4347,7 @@ function replaceExpressionCodes($iSurveyID, $aCodeMap)
                         continue;
                     }
                     $sOldCode = preg_quote((string) $sOldCode, '~');
-                    $defaultValueL10n->defaultvalue = recursive_preg_replace("~{[^}]*\K{$sOldCode}(?=[^}]*?})~", $sNewCode, $defaultValueL10n->defaultvalue, -1, $iCount);
+                    $defaultValueL10n->defaultvalue = recursive_preg_replace("~{[^}]*\K{$sOldCode}(?![a-zA-Z0-9])(?=[^}]*?})~", $sNewCode, $defaultValueL10n->defaultvalue, -1, $iCount);
                     $bModified = $bModified || $iCount;
                 }
                 if ($bModified > 0) {
@@ -4205,12 +4356,17 @@ function replaceExpressionCodes($iSurveyID, $aCodeMap)
             }
         }
     }
-    $arGroups = QuestionGroup::model()->findAll("sid=:sid", array(':sid' => $iSurveyID));
+    $groupCriteria = new CDbCriteria();
+    $groupCriteria->addColumnCondition(['sid' => $iSurveyID]);
+    if ($bRestrictToGroups) {
+        $groupCriteria->addInCondition('gid', $aRestrictToGids);
+    }
+    $arGroups = QuestionGroup::model()->findAll($groupCriteria);
     foreach ($arGroups as $arGroup) {
         $bModified = false;
         foreach ($aCodeMap as $sOldCode => $sNewCode) {
             $sOldCode = preg_quote((string) $sOldCode, '~');
-            $arGroup->grelevance = preg_replace("~\b{$sOldCode}~", (string) $sNewCode, (string) $arGroup->grelevance, -1, $iCount);
+            $arGroup->grelevance = preg_replace("~\b{$sOldCode}(?![a-zA-Z0-9])~", (string) $sNewCode, (string) $arGroup->grelevance, -1, $iCount);
             $bModified = $bModified || $iCount;
         }
         if ($bModified) {
@@ -4219,7 +4375,7 @@ function replaceExpressionCodes($iSurveyID, $aCodeMap)
         foreach ($arGroup->questiongroupl10ns as $arQuestionGroupLS) {
             foreach ($aCodeMap as $sOldCode => $sNewCode) {
                 $sOldCode = preg_quote((string) $sOldCode, '~');
-                $arQuestionGroupLS->description = recursive_preg_replace("~{[^}]*\K{$sOldCode}(?=[^}]*?})~", $sNewCode, $arQuestionGroupLS->description, -1, $iCount);
+                $arQuestionGroupLS->description = recursive_preg_replace("~{[^}]*\K{$sOldCode}(?![a-zA-Z0-9])(?=[^}]*?})~", $sNewCode, $arQuestionGroupLS->description, -1, $iCount);
                 $bModified = $bModified || $iCount;
             }
             if ($bModified) {
@@ -4227,20 +4383,22 @@ function replaceExpressionCodes($iSurveyID, $aCodeMap)
             }
         }
     }
-    // Apply the replacement on survey's end message
-    $surveyLanguageSettings = SurveyLanguageSetting::model()->findAllByAttributes(array('surveyls_survey_id' => $iSurveyID));
-    foreach ($surveyLanguageSettings as $surveyLanguageSetting) {
-        $bModified = false;
-        foreach ($aCodeMap as $sOldCode => $sNewCode) {
-            if (strlen((string) $sOldCode) <= 1 || is_numeric($sOldCode)) {
-                continue;
+    // Apply the replacement on survey's end message (survey-wide, so skip it when restricting to specific groups)
+    if (!$bRestrictToGroups) {
+        $surveyLanguageSettings = SurveyLanguageSetting::model()->findAllByAttributes(array('surveyls_survey_id' => $iSurveyID));
+        foreach ($surveyLanguageSettings as $surveyLanguageSetting) {
+            $bModified = false;
+            foreach ($aCodeMap as $sOldCode => $sNewCode) {
+                if (strlen((string) $sOldCode) <= 1 || is_numeric($sOldCode)) {
+                    continue;
+                }
+                $sOldCode = preg_quote((string) $sOldCode, '~');
+                $surveyLanguageSetting->surveyls_endtext = recursive_preg_replace("~{[^}]*\K{$sOldCode}(?![a-zA-Z0-9])(?=[^}]*?})~", $sNewCode, $surveyLanguageSetting->surveyls_endtext, -1, $iCount);
+                $bModified = $bModified || $iCount;
             }
-            $sOldCode = preg_quote((string) $sOldCode, '~');
-            $surveyLanguageSetting->surveyls_endtext = recursive_preg_replace("~{[^}]*\K{$sOldCode}(?=[^}]*?})~", $sNewCode, $surveyLanguageSetting->surveyls_endtext, -1, $iCount);
-            $bModified = $bModified || $iCount;
-        }
-        if ($bModified) {
-            $surveyLanguageSetting->save();
+            if ($bModified) {
+                $surveyLanguageSetting->save();
+            }
         }
     }
 }
@@ -4414,10 +4572,17 @@ function cleanLanguagesFromSurvey($iSurveyID, $availlangs, $baselang = '')
     foreach ($result as $row) {
         Yii::app()->db->createCommand('delete from {{group_l10ns}} where id =' . $row['id'])->execute();
     }
+
+    // Remove translated question attributes, the other attributes have an empty or NULL language
+    Yii::app()->db->createCommand(
+        "DELETE FROM {{question_attributes}}
+        WHERE qid IN (SELECT qid FROM {{questions}} WHERE sid={$iSurveyID})
+        AND language <> '' AND {$sqllang}"
+    )->execute();
 }
 
 /**
-* fixLanguageConsistency() fixes missing groups, questions, answers, quotas & assessments for languages on a survey
+* fixLanguageConsistency() fixes missing groups, questions, answers, translated question attributes, quotas & assessments for languages on a survey
 * @param int $sid - the currently selected survey
 * @param string $availlangs - space separated list of additional languages in survey - if empty all additional languages of a survey are checked against the base language
 * @param string $baselang - language to use as base (useful when changing the base language) - if empty, it will be picked from the survey
@@ -4509,6 +4674,21 @@ function fixLanguageConsistency($sid, $availlangs = '', $baselang = '')
                 Yii::app()->db->createCommand()->insert('{{answer_l10ns}}', $data);
             }
         }
+    }
+
+    // Translated question attributes: Copy the base language value where the language has none yet
+    foreach ($languagesToCheck as $lang) {
+        Yii::app()->db->createCommand(
+            "INSERT INTO {{question_attributes}} (qid, attribute, value, language)
+            SELECT qa.qid, qa.attribute, qa.value, :language
+            FROM {{question_attributes}} qa
+            JOIN {{questions}} q ON q.qid = qa.qid
+            WHERE q.sid = :sid AND qa.language = :baselang
+            AND NOT EXISTS (
+                SELECT 1 FROM {{question_attributes}} existing
+                WHERE existing.qid = qa.qid AND existing.attribute = qa.attribute AND existing.language = :existinglanguage
+            )"
+        )->execute([':language' => $lang, ':sid' => $sid, ':baselang' => $baselang, ':existinglanguage' => $lang]);
     }
 
     switchMSSQLIdentityInsert('assessments', true);
@@ -4909,45 +5089,22 @@ function checkMoveQuestionConstraintsForConditions($sid, $qid, $newgid = "all")
 
 /**
 * Determines whether the list of user groups will need filtering before viewing.
-* @returns bool
+* @deprecated 7.11.0 Use UserGroup::model()->isFilteredBySameGroupPolicy() instead
+* @return bool
 */
 function shouldFilterUserGroupList()
 {
-    $bUserControlSameGroupPolicy = Yii::app()->getConfig('usercontrolSameGroupPolicy', true);
-    $bUserHasSuperAdminReadPermissions = Permission::model()->hasGlobalPermission('superadmin', 'read');
-    return $bUserControlSameGroupPolicy && !$bUserHasSuperAdminReadPermissions;
+    return UserGroup::model()->isFilteredBySameGroupPolicy();
 }
 
 /**
-* Get a list of all user groups
-* All user group or filtered according to usercontrolSameGroupPolicy
-* @returns array
+* Get the ids of all user groups, or filtered according to usercontrolSameGroupPolicy
+* @deprecated 7.11.0 Use UserGroup::model()->getAuthorizedGroupIds() instead
+* @return int[]
 */
 function getUserGroupList()
 {
-    $sQuery = "SELECT distinct a.ugid, a.name, a.owner_id FROM {{user_groups}} AS a LEFT JOIN {{user_in_groups}} AS b ON a.ugid = b.ugid WHERE 1=1 ";
-    if (shouldFilterUserGroupList()) {
-        $userid = intval(App()->session['loginID']);
-        $sQuery .= " AND (b.uid = {$userid})";
-        $sQuery .= " OR (a.owner_id = {$userid})";
-    }
-    $sQuery .= " ORDER BY name";
-
-    $sresult = App()->db->createCommand($sQuery)->query(); //Checked
-    if (!$sresult) {
-        return "Database Error";
-    }
-    $aGroupNames = [];
-    foreach ($sresult->readAll() as $row) {
-        $aGroupNames[] = $row;
-    }
-    $simplegidarray = array();
-    if (isset($aGroupNames)) {
-        foreach ($aGroupNames as $gn) {
-            $simplegidarray[] = $gn['ugid'];
-        }
-    }
-    return $simplegidarray;
+    return UserGroup::model()->getAuthorizedGroupIds();
 }
 
 /**
@@ -5068,19 +5225,20 @@ function getLabelSets($languages = null)
 
 /**
  * get the header
- * @param bool $meta : not used in any call (2016-10-18)
+ * @param bool $meta Not used in any call (2016-10-18)
  * @return string
  */
 function getHeader($meta = false)
 {
     /* Todo : move this to layout/public.html */
-    $surveyid = Yii::app()->session['LEMsid'];
+    $surveyid = ExpressionManagerSessionState::current()->getSurveyId();
     $oSurvey = Survey::model()->findByPk($surveyid);
     Yii::app()->loadHelper('surveytranslator');
 
     // Set Language // TODO remove one of the Yii::app()->session see bug #5901
-    if (Yii::app()->session['responses_' . $surveyid]['s_lang']) {
-        $languagecode = Yii::app()->session['responses_' . $surveyid]['s_lang'];
+    $sessionLanguage = SurveySessionState::forSurvey((int) $surveyid)->getLanguage();
+    if ($sessionLanguage) {
+        $languagecode = $sessionLanguage;
     } elseif (isset($surveyid) && $surveyid && $oSurvey) {
         $languagecode = $oSurvey->language;
     } else {
@@ -5241,12 +5399,15 @@ function aEncodingsArray()
 * @param    integer $iMaxLength       max length of string
 * @param    integer   $fPosition       int (1|0) or float, .5, .2, etc for position to split
 * @param    string  $sEllipsis      ellipsis ; Default '...'
+* @param    boolean $bStripTags     strip tags first; false for plain text, where a '<' is not the start of a tag
 * @return    string        ellipsized string
 */
-function ellipsize($sString, $iMaxLength, $fPosition = 1, $sEllipsis = '&hellip;')
+function ellipsize($sString, $iMaxLength, $fPosition = 1, $sEllipsis = '&hellip;', $bStripTags = true)
 {
-    // Strip tags
-    $sString = trim(strip_tags($sString));
+    if ($bStripTags) {
+        $sString = strip_tags($sString);
+    }
+    $sString = trim($sString);
     // Is the string long enough to ellipsize?
     if (mb_strlen($sString, 'UTF-8') <= $iMaxLength + 3) {
         return $sString;
@@ -5451,11 +5612,43 @@ function convertPHPSizeToBytes($sSize)
 /**
  * Get the maximum allowed file upload size in bytes
  *
- * @return int The maximum allowed file upload size in bytes
+ * PHP does not enforce a post_max_size or upload_max_filesize of 0 (or less), so such a setting is ignored.
+ *
+ * @return int The maximum allowed file upload size in bytes, PHP_INT_MAX if PHP does not limit it
  **/
 function getMaximumFileUploadSize()
 {
-    return min(convertPHPSizeToBytes(ini_get('post_max_size')), convertPHPSizeToBytes(ini_get('upload_max_filesize')));
+    $limits = array_filter(
+        [convertPHPSizeToBytes(ini_get('post_max_size')), convertPHPSizeToBytes(ini_get('upload_max_filesize'))],
+        function ($limit) {
+            return $limit > 0;
+        }
+    );
+    return empty($limits) ? PHP_INT_MAX : min($limits);
+}
+
+/**
+ * Check if PHP limits the file upload size at all
+ *
+ * @return bool False if both post_max_size and upload_max_filesize are disabled (0)
+ **/
+function isFileUploadSizeLimited()
+{
+    return getMaximumFileUploadSize() < PHP_INT_MAX;
+}
+
+/**
+ * Get the value for the accept attribute of a file input from a list of file extensions
+ *
+ * @param string $extensions Comma-separated file extensions, e.g. the 'allowedthemeimageformats' setting
+ * @return string Comma-separated lowercase extensions with a leading dot, e.g. ".gif,.png"
+ **/
+function getFileInputAcceptValue($extensions)
+{
+    $extensions = array_unique(array_filter(array_map('trim', explode(',', strtolower((string) $extensions))), 'strlen'));
+    return implode(',', array_map(function ($extension) {
+        return '.' . $extension;
+    }, $extensions));
 }
 
 /**
@@ -5743,20 +5936,6 @@ function switchMSSQLIdentityInsert($table, $state)
 }
 
 /**
- * Helper to filter the contents of a .zip file uploaded into the file manager
- */
-function resourceExtractFilter($p_event, &$p_header)
-{
-    $aAllowExtensions = Yii::app()->getConfig('allowedfileuploads');
-    $info = pathinfo((string) $p_header['filename']);
-    if ($p_header['folder'] || !isset($info['extension']) || in_array($info['extension'], $aAllowExtensions)) {
-        return 1;
-    } else {
-        return 0;
-    }
-}
-
-/**
  * Applies preg_replace recursively until $recursion_limit is exceeded or no more replacements are done.
  * @param array|string $pattern
  * @param array|string $replacement
@@ -5975,6 +6154,7 @@ function sortByKeyLengthDescending($input)
  * @param int|null $aid The answer ID (null for parent questions)
  * @return bool
  */
-function isRankingQuestionParent($aid) {
+function isRankingQuestionParent($aid)
+{
     return !isset($aid);
 }

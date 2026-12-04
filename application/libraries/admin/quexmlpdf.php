@@ -19,7 +19,7 @@
 * Tested with TCPDF 5.8.008 - see http://www.tcpdf.org/
 */
 
-require('pdf.php');
+Yii::import('application.libraries.admin.pdf', true);
 
 /**
 * A TCPDF based class to produce queXF compatible questionnaire PDF files and banding description XML from queXML
@@ -38,7 +38,7 @@ class quexmlpdf extends pdf
      *
      * @const float Defaults to 25.4
      */
-    const INCH_IN_MM = 25.4;
+    public const INCH_IN_MM = 25.4;
 
     /**
      * Language for translation
@@ -230,13 +230,14 @@ class quexmlpdf extends pdf
     td.questionSpecifier {font-weight:normal; font-size:12pt;}
     td.vasLabel {font-weight:bold; font-size:10pt; text-align:center;}
     td.questionHelp {font-weight:normal; text-align:right; font-style:italic; font-size:8pt;}
-    td.questionHelpAfter {text-align:center; font-weight:bold; font-size:10pt;}
-    td.questionHelpBefore {text-align:center; font-weight:bold; font-size:12pt;}
+    td.questionHelpAfter {text-align:left; font-weight:bold; font-size:10pt;}
+    td.questionHelpBefore {text-align:left; font-weight:bold; font-size:12pt;}
     td.responseAboveText {font-weight:normal; font-style:normal; text-align:left; font-size:12pt;}
     td.matrixResponseGroupLabel {font-weight:normal; font-style:normal; text-align:left; font-size:12pt;}
     span.sectionTitle {font-size:18pt; font-weight:bold;}
     span.sectionDescription {font-size:14pt; font-weight:bold;}
     div.sectionInfo {font-style:normal; font-size:10pt; text-align:left; font-weight:normal;}
+    td.questionnaireTitle {font-size:18pt; text-align:center; font-weight:bold;}
     td.questionnaireInfo {font-size:14pt; text-align:center; font-weight:bold;}
     </style>";
 
@@ -559,7 +560,7 @@ class quexmlpdf extends pdf
     protected $backgroundColourQuestion = array(241);
 
     /**
-     * The bacground colour of a section
+     * The background colour of a section
      *
      * @var bool  Defaults to array(200,200,200).
      * @since 2010-09-20
@@ -740,6 +741,16 @@ class quexmlpdf extends pdf
         if (!empty($language)) {
             $this->language = $language;
         }
+    }
+
+    /**
+     * Returns the language code of the questionnaire.
+     *
+     * @return string|null The language code set with setLanguage()
+     */
+    protected function getDocumentLanguage()
+    {
+        return $this->language;
     }
 
     /**
@@ -1730,7 +1741,7 @@ class quexmlpdf extends pdf
         }
 
         $this->setBackground('question');
-        return array($x + $linelength, $y, $x + $linelength + $this->singleResponseBoxWidth, $y + $this->singleResponseBoxHeight); //return the posistion for banding
+        return array($x + $linelength, $y, $x + $linelength + $this->singleResponseBoxWidth, $y + $this->singleResponseBoxHeight); //return the position for banding
     }
 
     /**
@@ -1801,7 +1812,7 @@ class quexmlpdf extends pdf
         }
 
         $this->setBackground('question');
-        return array($x, $y, $x + $this->singleResponseBoxWidth, $y + $this->singleResponseBoxHeight); //return the posistion for banding
+        return array($x, $y, $x + $this->singleResponseBoxWidth, $y + $this->singleResponseBoxHeight); //return the position for banding
     }
 
 
@@ -1862,6 +1873,7 @@ class quexmlpdf extends pdf
         $sl = "";
 
         $q['id'] = $xml['id'];
+        $q['title'] = trim((string) $xml->title);
 
         foreach ($xml->questionnaireInfo as $qitmp) {
             if ($qitmp->position == 'after') {
@@ -2130,6 +2142,12 @@ class quexmlpdf extends pdf
         $this->questionnaireId = intval($questionnaire['id']);
         $this->newPage(true); //first page
 
+        //Draw the questionnaire title if exists
+        if (!empty($questionnaire['title'])) {
+            $this->SetTitle($questionnaire['title']);
+            $this->drawTitle($questionnaire['title']);
+        }
+
         //Draw questionnaireInfo before if exists
         if (isset($questionnaire['infobefore'])) {
             $this->drawInfo($questionnaire['infobefore']);
@@ -2357,6 +2375,21 @@ class quexmlpdf extends pdf
     }
 
     /**
+     * Draw the questionnaire title as headline
+     *
+     * @param string $title The questionnaire title (plain text)
+     *
+     * @return void
+     */
+    protected function drawTitle($title)
+    {
+        $this->setBackground('question');
+        $this->writeHTMLCell($this->getColumnWidth(), $this->questionnaireInfoMargin, $this->getColumnX(), $this->GetY() - $this->questionBorderBottom, "<div></div>", 0, 1, true, true);
+        $html = "<table><tr><td width=\"" . $this->getColumnWidth() . "mm\" class=\"questionnaireTitle\">" . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . "</td><td></td></tr></table>";
+        $this->writeHTMLCell($this->getColumnWidth(), 1, $this->getColumnX(), $this->GetY(), $this->style . $html, 0, 1, true, true);
+    }
+
+    /**
      * Draw the questionnaire info specified
      *
      * @author Adam Zammit <adam.zammit@acspri.org.au>
@@ -2497,6 +2530,7 @@ class quexmlpdf extends pdf
                             break;
                         case 'number':
                             $bgtype = 4;
+                            // no break
                         case 'currency':
                         case 'longtext':
                         case 'text':
@@ -2550,6 +2584,7 @@ class quexmlpdf extends pdf
                             break;
                         case 'number':
                             $bgtype = 4;
+                            // no break
                         case 'currency':
                         case 'text':
                             $this->addBoxGroup($bgtype, $varname, $rtext, $response['width']);
@@ -3224,7 +3259,7 @@ class quexmlpdf extends pdf
     }
 
     /**
-     * Draw a horizontal table of respones including "eye guides"
+     * Draw a horizontal table of responses including "eye guides"
      *
      * @param array $categories The response categories
      * @param array $subquestions The subquestions if any
@@ -3789,6 +3824,8 @@ class quexmlpdf extends pdf
      *
      * Draw the barcode and page corners
      *
+     * @param bool $init Whether to always start a new page (first page of the questionnaire)
+     * @return void
      */
     protected function newPage($init = false)
     {
@@ -3805,7 +3842,7 @@ class quexmlpdf extends pdf
             $this->SetHeaderMargin(0);
             $this->SetFooterMargin(0);
 
-            $oTemplate = Template::model()->getInstance();
+            $oTemplate = Template::getInstance(null, $this->questionnaireId);
             $sLogoFileName = $oTemplate->filesPath . Yii::app()->getConfig('pdflogofile');
             if (file_exists($sLogoFileName)) {
                 $result = LSYii_ImageValidator::validateImage($sLogoFileName);

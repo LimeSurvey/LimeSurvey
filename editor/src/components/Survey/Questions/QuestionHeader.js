@@ -92,7 +92,7 @@ export const QuestionHeader = ({
       className="question-header d-flex flex-row"
     >
       <div className="questoin-header-title-container d-flex flex-column">
-        <div className="question-title d-flex align-items-center">
+        <div className="question-title question-title-row d-flex align-items-center">
           <div className="question-number d-flex align-items-center">
             <div data-testid="question-number">{questionNumber}</div>
             <ArrowRightIcon className="text-primary fill-current" />
@@ -110,14 +110,13 @@ export const QuestionHeader = ({
               )}
               innerRef={titleRef}
               placeholder={questionTitlePlaceholder}
-              useRichTextEditor={!process.env.STORYBOOK_DEV}
+              showToolbar={true}
               update={(question) => updateTitle({ question })}
               value={questionTitle}
               testValidation={TestValidation}
               setErrors={setErrors}
               language={language}
               replaceVariables={true}
-              showToolbar={true}
               noPermissionDisabled={true}
               showToolTip={false}
               focus={focusTitle}

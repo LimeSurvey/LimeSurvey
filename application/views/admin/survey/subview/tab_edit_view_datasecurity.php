@@ -16,7 +16,7 @@ if (isset($scripts)) {
 }
 
 
-$iSurveyID = Yii::app()->request->getParam('surveyid');
+$iSurveyID = (int) Yii::app()->request->getParam('surveyid');
 Yii::app()->session['FileManagerContext'] = "edit:survey:{$iSurveyID}";
 initKcfinder();
 
@@ -33,17 +33,17 @@ PrepareEditorScript(false, $this);
                 <input class="btn-check" type="radio" id="showsurveypolicynotice_0" name="showsurveypolicynotice"
                        value="0" <?= $oSurvey->showsurveypolicynotice == 0 ? 'checked' : '' ?> autocomplete="off">
                 <label for="showsurveypolicynotice_0" class="btn btn-outline-secondary">
-                    <?= gT("Don't show"); ?>
+                    <?= gT("Off"); ?>
                 </label>
                 <input class="btn-check" type="radio" id="showsurveypolicynotice_1" name="showsurveypolicynotice"
                        value="1" <?= $oSurvey->showsurveypolicynotice == 1 ? 'checked' : '' ?> autocomplete="off">
                 <label for="showsurveypolicynotice_1" class="btn btn-outline-secondary">
-                    <?= gT("Inline text"); ?>
+                    <?= gT("Inline"); ?>
                 </label>
                 <input class="btn-check" type="radio" id="showsurveypolicynotice_2" name="showsurveypolicynotice"
                        value="2" <?= $oSurvey->showsurveypolicynotice == 2 ? 'checked' : '' ?> autocomplete="off">
                 <label for="showsurveypolicynotice_2" class="btn btn-outline-secondary">
-                    <?= gT("Collapsible text"); ?>
+                    <?= gT("Popup/Collapsible"); ?>
                 </label>
             </div>
         </div>
@@ -65,9 +65,9 @@ PrepareEditorScript(false, $this);
                     : $optionsOnOff
             ]) ?>
             <div id="showtokenpolicy-help" class="form-text"><?php eT(
-                    "Only applies when 'Show privacy policy text with mandatory checkbox' is set to Inline text or Collapsible text.",
-                    'unescaped'
-                ); ?></div>
+                "Only applies when 'Show privacy policy text with mandatory checkbox' is set to Inline text or Collapsible text.",
+                'unescaped'
+            ); ?></div>
         </div>
     </div>
     <div class="col-sm-6">
@@ -83,18 +83,18 @@ PrepareEditorScript(false, $this);
                 'selectOptions' => ($bShowInherited)
                     ? array_merge($optionsOnOff, ['I' => $oSurveyOptions->showregisterpolicy . " ᴵ"])
                     : $optionsOnOff
-            ]) ?>
+                ]) ?>
             <div id="showregisterpolicy-help" class="form-text"><?php eT(
-                    "Only applies when 'Show privacy policy text with mandatory checkbox' is set to Inline text or Collapsible text.",
-                    'unescaped'
-                ); ?></div>
+                "Only applies when 'Show privacy policy text with mandatory checkbox' is set to Inline text or Collapsible text.",
+                'unescaped'
+            ); ?></div>
         </div>
     </div>
 </div>
 
 <nav>
     <div class="nav nav-tabs" id="edit-survey-datasecurity-element-language-selection" role="tablist">
-        <?php foreach ($aTabTitles as $i => $eachtitle): ?>
+        <?php foreach ($aTabTitles as $i => $eachtitle) : ?>
             <button class="nav-link <?= $count == 0 ? "active" : '' ?>" role="tab" data-bs-toggle="tab" data-bs-target="#editdatasecele-<?= $count ?>" type="button">
                 <?= $eachtitle; ?>
             </button>
@@ -102,7 +102,7 @@ PrepareEditorScript(false, $this);
         <?php endforeach; ?>
     </div>
     <div class="tab-content">
-        <?php foreach ($aTabContents as $i => $sTabContent): ?>
+        <?php foreach ($aTabContents as $i => $sTabContent) : ?>
             <?= $sTabContent ?>
         <?php endforeach; ?>
     </div>

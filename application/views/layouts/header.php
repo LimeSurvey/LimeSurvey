@@ -7,7 +7,7 @@
 
 ?>
 <!DOCTYPE html>
-<html lang="<?php echo str_replace('-informal', '', htmlspecialchars((string) $adminlang)); ?>"<?php echo $languageRTL;?> >
+<html lang="<?php echo htmlspecialchars(getHtmlLangAttributeValue((string) $adminlang)); ?>"<?php echo $languageRTL;?> >
 <head>
     <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
@@ -57,6 +57,8 @@
     <?php //$this->widget('ext.LimeDebug.LimeDebug'); ?>
 </head>
 <body>
+    <?php // First focusable element: Skip the navigation bars (see adminbasics accessibility/skipToMainContent.js) ?>
+    <a href="#in_survey_common_action" class="ls-skip-link visually-hidden-focusable btn btn-primary position-absolute top-0 start-0 m-2" style="z-index: 2000;"><?php eT('Skip to main content'); ?></a>
     <div id="beginScripts">
         <###begin###>
     </div>

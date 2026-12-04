@@ -3,10 +3,9 @@ import { useParams } from 'react-router-dom'
 
 import { SideBarRow } from 'components/SideBar/SideBarRow'
 import { RowQuestionsList } from './RowQuestionsList'
-import { MeatballMenu } from 'components/MeatballMenu/MeatballMenu'
 import { ClipBoardIcon } from 'components/icons'
-import { LANGUAGE_CODES } from 'helpers'
-import { useFocused } from 'hooks'
+import { getQuestionGroupMenuItems, LANGUAGE_CODES, STATES } from 'helpers'
+import { useAppState, useFocused } from 'hooks'
 
 import { SurveyLogicModal } from './SurveyLogicModal'
 
@@ -20,20 +19,17 @@ export const RowQuestionGroup = ({
   deleteGroup,
   groupIndex,
   onTitleClick = () => {},
+  isSurveyActive,
 }) => {
   const { setFocused, focused } = useFocused()
   const { surveyId } = useParams()
   const [showLogicModal, setShowLogicModal] = useState(false)
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
+
   const handleQuestionsUpdate = (questions) => {
     update({ ...questionGroup, questions })
-  }
-
-  const handleDuplicate = () => {
-    duplicateGroup()
-  }
-
-  const handleDelete = () => {
-    deleteGroup()
   }
 
   const languageTitle = l10ns[language]?.groupName
@@ -62,21 +58,22 @@ export const RowQuestionGroup = ({
         provided={provided}
         icon={<ClipBoardIcon />}
         isQuestionGroup={true}
-        meatballButton={
-          <MeatballMenu
-            deleteText={t('Delete group')}
-            duplicateText={t('Duplicate group')}
-            handleDelete={handleDelete}
-            handleDuplicate={handleDuplicate}
-            additionalItems={[
-              {
-                label: t('Check logic'),
-                testId: 'show-logic-button',
-                onClick: () => setShowLogicModal(true),
-              },
-            ]}
-          />
-        }
+        menuId="group-meatball-menu"
+        menuToggleId="meatball-menu-button"
+        menuItems={[
+          ...getQuestionGroupMenuItems({
+            onDuplicate: () => duplicateGroup(),
+            onDelete: () => deleteGroup(),
+            isSurveyActive,
+            hasSurveyUpdatePermission,
+          }),
+          {
+            type: 'item',
+            label: t('Check logic'),
+            onClick: () => setShowLogicModal(true),
+            testId: 'show-logic-button',
+          },
+        ]}
         isOpen={isQuestionGroupFocused}
         isFocused={shouldHighlightQuestionGroup}
       >

@@ -4,8 +4,10 @@ import ReactContentEditable from 'react-contenteditable'
 import { useAppState } from 'hooks'
 import {
   RemoveHTMLTagsInString,
+  removePlaceholderBadges,
   ReplaceQuestionCodesWithAnswers,
   STATES,
+  wrapPlaceholdersInBadges,
 } from 'helpers'
 import { PluginSlot } from 'plugins/PluginSlot'
 import { PLUGIN_SLOTS } from 'plugins/slots'
@@ -28,13 +30,22 @@ export const ContentEditable = ({
   const inputRef = useRef(null)
 
   const onChange = (value) => {
-    const parsedValue = RemoveHTMLTagsInString(value, ['br', 'p'])
+    const parsedValue = RemoveHTMLTagsInString(removePlaceholderBadges(value), [
+      'br',
+      'p',
+    ])
     setQuestionTitle(parsedValue)
     handleOnChange(parsedValue)
   }
 
   const handleFocus = () => {
     setIsFocused(true)
+    // Show the raw placeholder text while editing, so the badges don't get in the way.
+    // Use the updater form: react-contenteditable skips re-renders while the html
+    // matches the DOM, so this handler can be from an older render with a stale questionTitle.
+    setQuestionTitle((current) =>
+      removePlaceholderBadges(current?.toString() ?? '')
+    )
     onFocus()
   }
 
@@ -52,14 +63,14 @@ export const ContentEditable = ({
       ? ReplaceQuestionCodesWithAnswers(value, codeToQuestion)
       : value
 
-    setQuestionTitle(title)
+    setQuestionTitle(wrapPlaceholdersInBadges(title?.toString() ?? ''))
   }, [value, codeToQuestion, isFocused])
 
   useEffect(() => {
     if (focus && inputRef.current) {
       inputRef.current?.focus()
     }
-  }, [inputRef.current])
+  }, [focus])
 
   return (
     <>

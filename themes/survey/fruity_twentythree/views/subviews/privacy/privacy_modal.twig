@@ -22,7 +22,7 @@ Show the privacy message and the data security message will be available in a mo
     <div class="ls-privacy-block">
         <div class="{{ aSurveyInfo.class.activealert }} alert alert-danger alert-dismissible alert-dismissible {% if not aSurveyInfo.datasecuritynotaccepted %}ls-js-hidden {% endif %}" {{ aSurveyInfo.attr.activealert }}
              id="datasecurity_error">
-            <a {{ aSurveyInfo.attr.activealertbutton }} class="{{ aSurveyInfo.class.activealertbutton }} btn-close" aria-hidden="true"></a>
+            <button {{ aSurveyInfo.attr.activealertbutton }} class="{{ aSurveyInfo.class.activealertbutton }} btn-close"></button>
             {{ aSurveyInfo.datasecurity_error }}
         </div>
         {% if aSurveyInfo.datasecuritynotaccepted %}
@@ -34,9 +34,10 @@ Show the privacy message and the data security message will be available in a mo
     <div class="row row-cols-lg-auto align-items-center datasecurity-checkbox-container">
         <div class="col-12 checkbox-item">
             <input required class="{{ aSurveyInfo.class.privacydataseccheckbox }} form-check-input" {{ privacychecked }} type="checkbox" name="datasecurity_accepted" id="datasecurity_accepted" aria-describedby="{{ describedbyprivacy }}"/>
+            {% set dataSecurityNoticeLabel = include('./subviews/privacy/privacy_datasecurity_notice_label.twig') %}
             <label for="datasecurity_accepted"
                    class="control-label checkbox-label form-check-label datasecurity-checkbox-label {{ aSurveyInfo.class.privacydataseccheckboxlabel }}">
-                {{ aSurveyInfo.datasecurity_notice_label }}
+                {{ dataSecurityNoticeLabel }}
             </label>
         </div>
     </div>
@@ -46,7 +47,7 @@ Show the privacy message and the data security message will be available in a mo
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">{{ gT('Privacy policy') }}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ gT('Close') }}"></button>
             </div>
             <div id="datasecurity_notice" class="modal-body {{ aSurveyInfo.class.privacydatasecmodalbody }}">
                 {{ aSurveyInfo.datasecurity_notice }}

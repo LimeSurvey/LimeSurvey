@@ -32,6 +32,10 @@ use PhpOffice\PhpSpreadsheet\Style\Conditional;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Style\Protection as StyleProtection;
 use PhpOffice\PhpSpreadsheet\Style\Style;
+use PhpOffice\PhpSpreadsheet\Worksheet\PivotTable\PivotTable;
+use PhpOffice\PhpSpreadsheet\Worksheet\Sparkline\Sparkline;
+use PhpOffice\PhpSpreadsheet\Worksheet\Sparkline\SparklineGroup;
+use PhpOffice\PhpSpreadsheet\Worksheet\Sparkline\SparklineType;
 
 class Worksheet
 {
@@ -128,6 +132,20 @@ class Worksheet
      * @var ArrayObject<int, Table>
      */
     private ArrayObject $tableCollection;
+
+    /**
+     * Collection of SparklineGroup objects.
+     *
+     * @var ArrayObject<int, SparklineGroup>
+     */
+    private ArrayObject $sparklineGroupCollection;
+
+    /**
+     * Collection of PivotTable objects.
+     *
+     * @var ArrayObject<int, PivotTable>
+     */
+    private ArrayObject $pivotTableCollection;
 
     /**
      * Worksheet title.
@@ -325,7 +343,9 @@ class Worksheet
     {
         // Set parent and title
         $this->parent = $parent;
-        $this->setTitle($title, false);
+        // Chart collection must be set before title
+        $this->chartCollection = new ArrayObject();
+        $this->setTitle($title, false, changeChartSheetNames: false);
         // setTitle can change $pTitle
         $this->setCodeName($this->getTitle());
         $this->setSheetState(self::SHEETSTATE_VISIBLE);
@@ -343,8 +363,6 @@ class Worksheet
         $this->drawingCollection = new ArrayObject();
         // In Cell Drawing collection
         $this->inCellDrawingCollection = new ArrayObject();
-        // Chart collection
-        $this->chartCollection = new ArrayObject();
         // Protection
         $this->protection = new Protection();
         // Default row dimension
@@ -355,15 +373,22 @@ class Worksheet
         $this->autoFilter = new AutoFilter('', $this);
         // Table collection
         $this->tableCollection = new ArrayObject();
+        // Sparkline group collection
+        $this->sparklineGroupCollection = new ArrayObject();
+
+        // Pivot table collection
+        $this->pivotTableCollection = new ArrayObject();
     }
 
     /**
      * Disconnect all cells from this Worksheet object,
      * typically so that the worksheet object can be unset.
+     * The worksheet will be in an unusable state after
+     * this method has completed.
      */
     public function disconnectCells(): void
     {
-        if (isset($this->cellCollection)) { //* @phpstan-ignore-line
+        if (isset($this->cellCollection)) { //* @phpstan-ignore isset.initializedProperty (may be null at destruct time)
             $this->cellCollection->unsetWorksheetCells();
             unset($this->cellCollection);
         }
@@ -380,7 +405,7 @@ class Worksheet
             ?->clearCalculationCacheForWorksheet($this->title);
 
         $this->disconnectCells();
-        unset($this->rowDimensions, $this->columnDimensions, $this->tableCollection, $this->drawingCollection, $this->inCellDrawingCollection, $this->chartCollection, $this->autoFilter);
+        unset($this->rowDimensions, $this->columnDimensions, $this->tableCollection, $this->sparklineGroupCollection, $this->drawingCollection, $this->inCellDrawingCollection, $this->chartCollection, $this->autoFilter, $this->pivotTableCollection);
     }
 
     /**
@@ -444,6 +469,9 @@ class Worksheet
         if (str_replace(self::INVALID_CHARACTERS, '', $sheetTitle) !== $sheetTitle) {
             throw new Exception('Invalid character found in sheet title');
         }
+        if (str_starts_with($sheetTitle, "'") || str_ends_with($sheetTitle, "'")) {
+            throw new Exception('Sheet title cannot start or end with apostrophe');
+        }
 
         // Enforce maximum characters allowed for sheet title
         if (StringHelper::countCharacters($sheetTitle) > self::SHEET_TITLE_MAXIMUM_LENGTH) {
@@ -462,7 +490,7 @@ class Worksheet
      */
     public function getCoordinates(bool $sorted = true): array
     {
-        if (!isset($this->cellCollection)) { //* @phpstan-ignore-line
+        if (!isset($this->cellCollection)) { //* @phpstan-ignore isset.initializedProperty (may be null at destruct time)
             return [];
         }
 
@@ -613,7 +641,7 @@ class Worksheet
      */
     public function getChartByName(string $chartName)
     {
-        foreach ($this->chartCollection as $index => $chart) {
+        foreach ($this->chartCollection as $chart) {
             if ($chart->getName() == $chartName) {
                 return $chart;
             }
@@ -796,8 +824,9 @@ class Worksheet
             $this->activePane = $holdActivePane;
         }
         if ($activeSheet !== null && $activeSheet >= 0) {
-            // Not sure what PhpStan doesn't like about next stmt
-            $this->getParent()?->setActiveSheetIndex($activeSheet); // @phpstan-ignore-line
+            // Okay, I get it now - if $activeSheet is not null,
+            // then $this->getParent() must also be non-null.
+            $this->getParent()->setActiveSheetIndex($activeSheet);
         }
         $this->setSelectedCells($selectedCells);
 
@@ -875,7 +904,7 @@ class Worksheet
      *
      * @return $this
      */
-    public function setTitle(string $title, bool $updateFormulaCellReferences = true, bool $validate = true): static
+    public function setTitle(string $title, bool $updateFormulaCellReferences = true, bool $validate = true, bool $changeChartSheetNames = true): static
     {
         // Is this a 'rename' or not?
         if ($this->getTitle() == $title) {
@@ -928,8 +957,59 @@ class Worksheet
                 ReferenceHelper::getInstance()->updateNamedFormulae($this->parent, $oldTitle, $newTitle);
             }
         }
+        if ($changeChartSheetNames) {
+            $this->changeChartSheetNames($oldTitle, $title);
+        }
 
         return $this;
+    }
+
+    private function changeChartSheetNames(string $oldTitle, string $title): void
+    {
+        $worksheets = [$this];
+        if ($this->parent !== null) {
+            $sheets = $this->parent->getAllSheets();
+            if (in_array($this, $sheets, true)) {
+                $worksheets = $sheets;
+            }
+        }
+        $titleq = "'$title'!";
+        $oldTitleq1 = preg_quote("'$oldTitle'!");
+        $oldTitleq2 = preg_quote("$oldTitle!");
+        $preg1 = "/$oldTitleq1|\\b$oldTitleq2/";
+        foreach ($worksheets as $sheet) {
+            foreach ($sheet->getChartCollection() as $chart) {
+                foreach (($chart->getPlotArea()?->getPlotGroup() ?? []) as $plotGroup) {
+                    foreach ($plotGroup->getPlotCategories() as $plotCategory) {
+                        $dataSource = (string) $plotCategory->getDataSource();
+                        $dataSource2 = Preg::replace($preg1, $titleq, $dataSource);
+                        if ($dataSource2 !== $dataSource) {
+                            $plotCategory->setDataSource(
+                                $dataSource2
+                            );
+                        }
+                    }
+                    foreach ($plotGroup->getPlotLabels() as $plotLabel) {
+                        $dataSource = (string) $plotLabel->getDataSource();
+                        $dataSource2 = Preg::replace($preg1, $titleq, $dataSource);
+                        if ($dataSource2 !== $dataSource) {
+                            $plotLabel->setDataSource(
+                                $dataSource2
+                            );
+                        }
+                    }
+                    foreach ($plotGroup->getPlotValues() as $plotValue) {
+                        $dataSource = (string) $plotValue->getDataSource();
+                        $dataSource2 = Preg::replace($preg1, $titleq, $dataSource);
+                        if ($dataSource2 !== $dataSource) {
+                            $plotValue->setDataSource(
+                                $dataSource2
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -1234,8 +1314,7 @@ class Worksheet
                     throw new Exception('Sheet not found for named range: ' . $namedRange->getName());
                 }
 
-                /** @phpstan-ignore-next-line */
-                $cellCoordinate = ltrim(substr($namedRange->getValue(), strrpos($namedRange->getValue(), '!')), '!');
+                $cellCoordinate = ltrim(substr($namedRange->getValue(), (int) strrpos($namedRange->getValue(), '!')), '!');
                 $finalCoordinate = str_replace('$', '', $cellCoordinate);
             }
         }
@@ -1683,7 +1762,7 @@ class Worksheet
     public function duplicateConditionalStyle(array $styles, string $range = ''): static
     {
         foreach ($styles as $cellStyle) {
-            if (!($cellStyle instanceof Conditional)) { // @phpstan-ignore-line
+            if (!($cellStyle instanceof Conditional)) {
                 throw new Exception('Style is not a conditional style');
             }
         }
@@ -2088,12 +2167,18 @@ class Worksheet
     /**
      * Add Table.
      *
+     * @param bool $updateTotalsRowCells Set the empty cells of the table's totals row
+     *            from the totals row formula, function or label of its columns
+     *
      * @return $this
      */
-    public function addTable(Table $table): self
+    public function addTable(Table $table, bool $updateTotalsRowCells = true): self
     {
         $table->setWorksheet($this);
         $this->tableCollection[] = $table;
+        if ($updateTotalsRowCells) {
+            $table->updateTotalsRowCells();
+        }
 
         return $this;
     }
@@ -2167,6 +2252,133 @@ class Worksheet
     public function removeTableCollection(): self
     {
         $this->tableCollection = new ArrayObject();
+
+        return $this;
+    }
+
+    /**
+     * Get collection of SparklineGroups.
+     *
+     * @return ArrayObject<int, SparklineGroup>
+     */
+    public function getSparklineGroupCollection(): ArrayObject
+    {
+        return $this->sparklineGroupCollection;
+    }
+
+    /**
+     * Add a SparklineGroup.
+     *
+     * @return $this
+     */
+    public function addSparklineGroup(SparklineGroup $sparklineGroup): self
+    {
+        $this->sparklineGroupCollection[] = $sparklineGroup;
+
+        return $this;
+    }
+
+    /**
+     * Add a single Sparkline, wrapping it in its own SparklineGroup.
+     *
+     * This is a convenience method for the common case of adding one sparkline
+     * with default formatting; the created group is returned so its formatting
+     * can be adjusted.
+     *
+     * @param SparklineType $type the type of sparkline (defaults to line)
+     */
+    public function addSparkline(Sparkline $sparkline, SparklineType $type = SparklineType::Line): SparklineGroup
+    {
+        $group = new SparklineGroup();
+        $group->setType($type);
+        $group->addSparkline($sparkline);
+        $this->addSparklineGroup($group);
+
+        return $group;
+    }
+
+    /**
+     * Remove all SparklineGroups.
+     *
+     * @return $this
+     */
+    public function removeSparklineGroupCollection(): self
+    {
+        $this->sparklineGroupCollection = new ArrayObject();
+
+        return $this;
+    }
+
+    /**
+     * Get collection of PivotTables.
+     *
+     * @return ArrayObject<int, PivotTable>
+     */
+    public function getPivotTableCollection(): ArrayObject
+    {
+        return $this->pivotTableCollection;
+    }
+
+    /**
+     * Get collection of PivotTables (alias of getPivotTableCollection()).
+     *
+     * @return ArrayObject<int, PivotTable>
+     */
+    public function getPivotTables(): ArrayObject
+    {
+        return $this->pivotTableCollection;
+    }
+
+    /**
+     * Add a PivotTable to this worksheet.
+     *
+     * @return $this
+     */
+    public function addPivotTable(PivotTable $pivotTable): self
+    {
+        $pivotTable->setWorksheet($this);
+        $this->pivotTableCollection[] = $pivotTable;
+
+        return $this;
+    }
+
+    /**
+     * @return string[] array of PivotTable names
+     */
+    public function getPivotTableNames(): array
+    {
+        $pivotTableNames = [];
+
+        foreach ($this->pivotTableCollection as $pivotTable) {
+            $pivotTableNames[] = $pivotTable->getName();
+        }
+
+        return $pivotTableNames;
+    }
+
+    /**
+     * @param string $name the pivot table name to search
+     *
+     * @return null|PivotTable The pivot table from the collection, or null if not found
+     */
+    public function getPivotTableByName(string $name): ?PivotTable
+    {
+        $name = StringHelper::strToUpper($name);
+        foreach ($this->pivotTableCollection as $pivotTable) {
+            if (StringHelper::strToUpper($pivotTable->getName()) === $name) {
+                return $pivotTable;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Remove collection of PivotTables.
+     */
+    public function removePivotTableCollection(): self
+    {
+        $this->pivotTableCollection = new ArrayObject();
 
         return $this;
     }
@@ -2443,6 +2655,18 @@ class Worksheet
         if ($row < 1) {
             throw new Exception('Rows to be deleted should at least start from row 1.');
         }
+        if ($numberOfRows === 0) {
+            return $this;
+        }
+        if ($numberOfRows < 0) {
+            $newRow = max(1, $row + $numberOfRows + 1);
+            $numberOfRows = $row - $newRow + 1;
+            $row = $newRow;
+        }
+        $newHighestRow = $this->cachedHighestRow;
+        if ($newHighestRow >= $row) {
+            $newHighestRow = max($row - 1, $this->cachedHighestRow - $numberOfRows);
+        }
         $startRow = $row;
         $endRow = $startRow + $numberOfRows - 1;
         $removeKeys = [];
@@ -2499,6 +2723,7 @@ class Worksheet
         }
 
         $this->rowDimensions = $holdRowDimensions;
+        $this->cachedHighestRow = $newHighestRow;
 
         return $this;
     }
@@ -2537,6 +2762,19 @@ class Worksheet
             throw new Exception('Column references should not be numeric.');
         }
         $startColumnInt = Coordinate::columnIndexFromString($column);
+        if ($numberOfColumns === 0) {
+            return $this;
+        }
+        if ($numberOfColumns < 0) {
+            $newStartColumnInt = max(1, $startColumnInt + $numberOfColumns + 1);
+            $numberOfColumns = $startColumnInt - $newStartColumnInt + 1;
+            $startColumnInt = $newStartColumnInt;
+            $column = Coordinate::stringFromColumnIndex($startColumnInt);
+        }
+        $newHighestColumn = $this->cachedHighestColumn;
+        if ($newHighestColumn >= $startColumnInt) {
+            $newHighestColumn = max($startColumnInt - 1, $this->cachedHighestColumn - $numberOfColumns);
+        }
         $endColumnInt = $startColumnInt + $numberOfColumns - 1;
         $removeKeys = [];
         $addKeys = [];
@@ -2587,15 +2825,17 @@ class Worksheet
         $this->columnDimensions = $holdColumnDimensions;
 
         if ($pColumnIndex > $highestColumnIndex) {
+            $this->cachedHighestColumn = $newHighestColumn;
+
             return $this;
         }
 
         $maxPossibleColumnsToBeRemoved = $highestColumnIndex - $pColumnIndex + 1;
 
         for ($c = 0, $n = min($maxPossibleColumnsToBeRemoved, $numberOfColumns); $c < $n; ++$c) {
-            $this->cellCollection->removeColumn($highestColumn);
-            $highestColumn = Coordinate::stringFromColumnIndex(Coordinate::columnIndexFromString($highestColumn) - 1);
+            $this->cellCollection->removeColumn(Coordinate::stringFromColumnIndex($highestColumnIndex - $c));
         }
+        $this->cachedHighestColumn = $newHighestColumn;
 
         $this->garbageCollect();
 
@@ -3038,6 +3278,8 @@ class Worksheet
      * @param bool $oldCalculatedValue If calculateFormulas is false and this is true, use oldCalculatedFormula instead.
      *
      * @return mixed[][]
+     *
+     * @psalm-taint-source input
      */
     public function rangeToArray(
         string $range,
@@ -3149,7 +3391,6 @@ class Worksheet
         $hideColumns = !empty($hiddenColumns);
 
         $keys = $this->cellCollection->getSortedCoordinatesInt();
-        $keyIndex = 0;
         $keysCount = count($keys);
         // Loop through rows
         for ($row = $minRow; $row <= $maxRow; ++$row) {
@@ -3301,6 +3542,8 @@ class Worksheet
      * @param bool $oldCalculatedValue If calculateFormulas is false and this is true, use oldCalculatedFormula instead.
      *
      * @return mixed[][]
+     *
+     * @psalm-taint-source input
      */
     public function namedRangeToArray(
         string $definedName,
@@ -3342,6 +3585,8 @@ class Worksheet
      * @param bool $oldCalculatedValue If calculateFormulas is false and this is true, use oldCalculatedFormula instead.
      *
      * @return mixed[][]
+     *
+     * @psalm-taint-source input
      */
     public function toArray(
         mixed $nullValue = null,
@@ -3554,13 +3799,14 @@ class Worksheet
         }
 
         // or if cell is part of a data validation range
+        $isRange = Preg::isMatch('/[: ]/', $cellCoordinate);
         foreach ($this->dataValidationCollection as $key => $dataValidation) {
             $keyParts = explode(' ', $key);
             foreach ($keyParts as $keyPart) {
                 if ($keyPart === $cellCoordinate) {
                     return $dataValidation;
                 }
-                if (str_contains($keyPart, ':')) {
+                if (!$isRange && str_contains($keyPart, ':')) {
                     if (Coordinate::coordinateIsInsideRange($keyPart, $cellCoordinate)) {
                         return $dataValidation;
                     }
@@ -3605,13 +3851,14 @@ class Worksheet
         if (isset($this->dataValidationCollection[$coordinate])) {
             return true;
         }
+        $isRange = Preg::isMatch('/[: ]/', $coordinate);
         foreach ($this->dataValidationCollection as $key => $dataValidation) {
             $keyParts = explode(' ', $key);
             foreach ($keyParts as $keyPart) {
                 if ($keyPart === $coordinate) {
                     return true;
                 }
-                if (str_contains($keyPart, ':')) {
+                if (!$isRange && str_contains($keyPart, ':')) {
                     if (Coordinate::coordinateIsInsideRange($keyPart, $coordinate)) {
                         return true;
                     }
@@ -3810,7 +4057,7 @@ class Worksheet
                     foreach ($currentCollection as $item) {
                         $newTable = clone $item;
                         $newTable->setName($item->getName() . 'clone');
-                        $this->addTable($newTable);
+                        $this->addTable($newTable, false);
                     }
                 } elseif ($key === 'chartCollection') {
                     $currentCollection = $this->chartCollection;

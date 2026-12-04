@@ -378,6 +378,8 @@ class TemplateManifest extends TemplateConfiguration
 
         $thissurvey['aGroups'][1]["showdescription"] = true;
         $thissurvey['aGroups'][1]["aQuestions"][1]["qid"]           = "1";
+        $thissurvey['aGroups'][1]["aQuestions"][1]["SGQ"]           = "1234X56X79";
+        $thissurvey['aGroups'][1]["aQuestions"][1]["type"]          = "L";
         $thissurvey['aGroups'][1]["aQuestions"][1]["mandatory"]     = true;
 
         // If called from command line to generate Twig temp, renderPartial doesn't exist in ConsoleApplication
@@ -390,6 +392,8 @@ class TemplateManifest extends TemplateConfiguration
         $thissurvey['aGroups'][1]["aQuestions"][1]["attributes"]    = 'id="question42"';
 
         $thissurvey['aGroups'][1]["aQuestions"][2]["qid"]           = "1";
+        $thissurvey['aGroups'][1]["aQuestions"][2]["SGQ"]           = "1234X56X78";
+        $thissurvey['aGroups'][1]["aQuestions"][2]["type"]          = "T";
         $thissurvey['aGroups'][1]["aQuestions"][2]["mandatory"]     = false;
         if (method_exists(Yii::app()->getController(), 'renderPartial')) {
             $thissurvey['aGroups'][1]["aQuestions"][2]["answer"]        = Yii::app()->getController()->renderPartial('/admin/themes/templateeditor_question_answer_view', array('alt' => true), true);
@@ -655,8 +659,8 @@ class TemplateManifest extends TemplateConfiguration
             ],
             'post',
             [
-                'id' => 'frmínstalltheme',
-                'name' => 'frmínstalltheme'
+                'id' => 'form_install_theme',
+                'name' => 'form_install_theme'
             ]
         ) .
                 "<input type='hidden' name='templatename' value='" . $this->sTemplateName . "'>
@@ -884,6 +888,33 @@ class TemplateManifest extends TemplateConfiguration
         self::changeNameInDOM($oNewManifest, $sNewName);
         self::changeDateInDOM($oNewManifest);
         $oNewManifest->save($sConfigPath . "/config.xml");
+        self::updateChildrenExtends($sOldName, $sNewName);
+    }
+
+    /**
+     * Update the <extends> node in the manifest of every custom theme (installed or not)
+     * that references $sOldName, so child themes keep resolving their renamed parent.
+     *
+     * @param string $sOldName The previous name of the parent template
+     * @param string $sNewName The new name of the parent template
+     */
+    public static function updateChildrenExtends($sOldName, $sNewName)
+    {
+        Yii::import('application.helpers.SurveyThemeHelper');
+        $aUserThemes = SurveyThemeHelper::getTemplateInFolder(Yii::app()->getConfig('userthemerootdir'));
+        foreach ($aUserThemes as $sThemeName => $sThemePath) {
+            if ($sThemeName === $sNewName || !file_exists($sThemePath . '/config.xml')) {
+                continue;
+            }
+            $oManifest = self::getManifestDOM($sThemePath);
+            $oConfig = $oManifest->getElementsByTagName('config')->item(0);
+            $ometadata = $oConfig->getElementsByTagName('metadata')->item(0);
+            $oExtendsNode = $ometadata->getElementsByTagName('extends')->item(0);
+            if ($oExtendsNode !== null && $oExtendsNode->nodeValue === $sOldName) {
+                self::changeExtendsInDom($oManifest, $sNewName);
+                $oManifest->save($sThemePath . '/config.xml');
+            }
+        }
     }
 
     /**
@@ -995,14 +1026,22 @@ class TemplateManifest extends TemplateConfiguration
     }
 
     /**
-     * Read the config.xml file of the template and push its contents to $this->config
+     * Read the config.xml file of the template and push its contents to $this->config.
+     * A user theme whose config.xml is in a nested folder (e.g. from a zip with an extra level) is moved up first.
+     *
+     * @return void
      * @throws Exception
      */
     private function readManifest(): void
     {
         $this->xmlFile = $this->path . 'config.xml';
 
-        if (!file_exists(realpath($this->xmlFile)) && $path = SurveyThemeHelper::getNestedThemeConfigPath($this->sTemplateName)) {
+        if (
+            !file_exists(realpath($this->xmlFile))
+            && !$this->isStandard
+            && SurveyThemeHelper::isUserThemeSubfolder($this->sTemplateName)
+            && $path = SurveyThemeHelper::getNestedThemeConfigPath($this->sTemplateName)
+        ) {
             $templateDir = Yii::app()->getConfig("userthemerootdir") . DIRECTORY_SEPARATOR . $this->sTemplateName;
             $tempDir = Yii::app()->getConfig("userthemerootdir") . DIRECTORY_SEPARATOR . $this->sTemplateName . '_tmp';
 
@@ -1423,22 +1462,28 @@ class TemplateManifest extends TemplateConfiguration
                     if ($key === 'font') {
                         $dropdownOptionsFonts = TemplateManifest::getFontDropdownOptions();
                         if (!empty($dropdownOptionsFonts)) {
-                            $fontDropdownOptions = simplexml_load_string($dropdownOptionsFonts); // The element to insert
+                            // The font options can contain several optgroups (core and user fonts), so they need a wrapper to be valid XML
+                            $fontDropdownOptions = simplexml_load_string('<fontoptions>' . $dropdownOptionsFonts . '</fontoptions>');
                             if ($fontDropdownOptions !== false) {
-                                $child_dom = dom_import_simplexml($fontDropdownOptions);
-                                // Import the child node into the parent's document
-                                $child_imported = $dropdownOptionsDom->ownerDocument->importNode($child_dom, true);
-                                // If the parent has children, insert before the first one.
-                                if ($dropdownOptionsDom->firstChild) {
-                                    $dropdownOptionsDom->insertBefore($child_imported, $dropdownOptionsDom->firstChild);
-                                } else {
-                                    // If the parent has no children, you can just append it (which makes it the first)
-                                    $dropdownOptionsDom->appendChild($child_imported);
+                                $fontDropdownOptionsDom = dom_import_simplexml($fontDropdownOptions);
+                                // Insert the font optgroups before the existing dropdown options, keeping their order
+                                $firstChild = $dropdownOptionsDom->firstChild;
+                                foreach ($fontDropdownOptionsDom->childNodes as $fontNode) {
+                                    // Import the node into the parent's document
+                                    $importedNode = $dropdownOptionsDom->ownerDocument->importNode($fontNode, true);
+                                    // Appends the node if the parent has no children
+                                    $dropdownOptionsDom->insertBefore($importedNode, $firstChild);
                                 }
                             }
                         }
                     }
-                    $dropdownOptionsString = $dropdownOptions->asXML();
+                    self::translateDropdownOptions($dropdownOptionsDom);
+                    // Only the content of the dropdownoptions element is used: Browsers with the new select parser
+                    // keep the unknown dropdownoptions element inside the select and then don't show the options
+                    $dropdownOptionsString = '';
+                    foreach ($dropdownOptionsDom->childNodes as $childNode) {
+                        $dropdownOptionsString .= $dropdownOptionsDom->ownerDocument->saveXML($childNode);
+                    }
                     $dropdownOptionsArray = [];
                     if (isset($dropdownOptions->optgroup)) {
                         $optgroup = 0;
@@ -1492,6 +1537,34 @@ class TemplateManifest extends TemplateConfiguration
         return false;
     }
 
+    /**
+     * Translates the labels of the optgroups and the texts of the options of a theme option dropdown.
+     * The option values are not changed.
+     *
+     * @param DOMElement $dropdownOptionsDom The dropdownoptions element of a theme option
+     * @return void
+     */
+    private static function translateDropdownOptions(DOMElement $dropdownOptionsDom)
+    {
+        foreach ($dropdownOptionsDom->getElementsByTagName('optgroup') as $optgroup) {
+            $label = trim($optgroup->getAttribute('label'));
+            if ($label !== '') {
+                $optgroup->setAttribute('label', gT($label, 'unescaped'));
+            }
+        }
+        foreach ($dropdownOptionsDom->getElementsByTagName('option') as $option) {
+            $text = trim($option->textContent);
+            if ($text !== '') {
+                $option->textContent = gT($text, 'unescaped');
+            }
+        }
+    }
+
+    /**
+     * Returns the HTML options of the font dropdown, grouped by font package type
+     *
+     * @return string
+     */
     public static function getFontDropdownOptions()
     {
         $fontOptions = '';
@@ -1509,9 +1582,9 @@ class TemplateManifest extends TemplateConfiguration
         foreach ($coreFontPackages as $coreKey => $corePackage) {
             $i += 1;
             if ($i === 1) {
-                $fontOptions .= '<optgroup  label="' . gT("Local server") . ' - ' . gT("Core") . '">';
+                $fontOptions .= '<optgroup  label="' . CHtml::encode(gT("Local server") . ' - ' . gT("Core")) . '">';
             }
-            $fontOptions .= '<option class="font-' . $coreKey . '"     value="' . $coreKey . '"     data-font-package="' . $coreKey . '"      >' . $corePackage['title'] . '</option>';
+            $fontOptions .= '<option class="font-' . CHtml::encode($coreKey) . '"     value="' . CHtml::encode($coreKey) . '"     data-font-package="' . CHtml::encode($coreKey) . '"      >' . CHtml::encode((string)$corePackage['title']) . '</option>';
         }
         if ($i > 0) {
             $fontOptions .= '</optgroup>';
@@ -1522,9 +1595,9 @@ class TemplateManifest extends TemplateConfiguration
         foreach ($userFontPackages as $userKey => $userPackage) {
             $i += 1;
             if ($i === 1) {
-                $fontOptions .= '<optgroup  label="' . gT("Local server") . ' - ' . gT("User") . '">';
+                $fontOptions .= '<optgroup  label="' . CHtml::encode(gT("Local server") . ' - ' . gT("User")) . '">';
             }
-            $fontOptions .= '<option class="font-' . $userKey . '"     value="' . $userKey . '"     data-font-package="' . $userKey . '"      >' . $userPackage['title'] . '</option>';
+            $fontOptions .= '<option class="font-' . CHtml::encode($userKey) . '"     value="' . CHtml::encode($userKey) . '"     data-font-package="' . CHtml::encode($userKey) . '"      >' . CHtml::encode((string)$userPackage['title']) . '</option>';
         }
         if ($i > 0) {
             $fontOptions .= '</optgroup>';

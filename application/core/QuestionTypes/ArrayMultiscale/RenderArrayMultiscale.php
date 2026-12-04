@@ -36,7 +36,7 @@ class RenderArrayMultiscale extends QuestionBaseRenderer
             $this->useDropdownLayout = true;
             $this->sCoreClass .= " dropdown-array";
             $this->answertypeclass .= " dropdown";
-            $this->doDualScaleFunction = "doDualScaleDropDown"; // javascript function to lauch at end of answers
+            $this->doDualScaleFunction = "doDualScaleDropDown"; // javascript function to launch at end of answers
         } else {
             $this->useDropdownLayout = false;
             $this->sCoreClass .= " radio-array";
@@ -112,7 +112,7 @@ class RenderArrayMultiscale extends QuestionBaseRenderer
         $leftheader  = $this->setDefaultIfEmpty($this->getQuestionAttribute('dualscale_headerA', $this->sLanguage), '');
         $rightheader = $this->setDefaultIfEmpty($this->getQuestionAttribute('dualscale_headerB', $this->sLanguage), '');
 
-        $shownoanswer = ($this->oQuestion->mandatory != "Y" && SHOW_NO_ANSWER == 1);
+        $shownoanswer = ($this->oQuestion->mandatory != "Y" && $this->oQuestion->mandatory != "S" && SHOW_NO_ANSWER == 1);
 
         if ($shownoanswer) {
             $this->numrows++;
@@ -160,12 +160,21 @@ class RenderArrayMultiscale extends QuestionBaseRenderer
         $aData['rightclass'] = ($rightexists) ? " header_answer_text_right" : "";
     }
 
+    /**
+     * Add the rows of the dropdown layout to the view data, without the rows left out by their relevance
+     * @param array $aData the view data, by reference
+     * @return void
+     */
     public function parseSubquestionsDropdown(&$aData)
     {
         $anscount = count($this->aSubQuestions[0]);
 
+        $rowIndex = 0;
         foreach ($this->aSubQuestions[0] as $i => $oQuestionRow) {
             $myfname = $this->sSGQA . '_S' . $oQuestionRow->qid;
+            if ($this->isRowStaticallyHidden($myfname)) {
+                continue;
+            }
             $myfname0 = $this->sSGQA . '_S' . $oQuestionRow->qid . "#0";
             $myfid0 = $this->sSGQA . '_S' . $oQuestionRow->qid . "_0";
             $myfname1 = $this->sSGQA . '_S' . $oQuestionRow->qid . "#1";
@@ -184,7 +193,9 @@ class RenderArrayMultiscale extends QuestionBaseRenderer
             $aData['aSubQuestions'][$i]['myfid1'] = $myfid1;
             $aData['aSubQuestions'][$i]['sActualAnswer0'] = $sActualAnswer0;
             $aData['aSubQuestions'][$i]['sActualAnswer1'] = $sActualAnswer1;
-            $aData['aSubQuestions'][$i]['odd'] = ($i % 2);
+            $aData['aSubQuestions'][$i]['odd'] = ($rowIndex % 2);
+            $rowIndex++;
+            $aData['aSubQuestions'][$i]['relevanceClass'] = $this->getCurrentRelevecanceClass($myfname);
             // Set mandatory alert
             $aData['aSubQuestions'][$i]['alert'] = (($this->oQuestion->mandatory == 'Y' || $this->oQuestion->mandatory == 'S') && (in_array($myfname0, $this->aMandatoryViolationSubQ) || in_array($myfname1, $this->aMandatoryViolationSubQ)));
             $aData['aSubQuestions'][$i]['mandatoryviolation'] = (($this->oQuestion->mandatory == 'Y' || $this->oQuestion->mandatory == 'S') && (in_array($myfname0, $this->aMandatoryViolationSubQ) || in_array($myfname1, $this->aMandatoryViolationSubQ)));
@@ -193,24 +204,39 @@ class RenderArrayMultiscale extends QuestionBaseRenderer
 
             $aData['labels0'] = $this->aLabels[0];
             $aData['labels1'] = $this->aLabels[1];
-            $aData['aSubQuestions'][$i]['showNoAnswer0'] = ($sActualAnswer0 != '' && ($this->oQuestion->mandatory != 'Y' && $this->oQuestion->mandatory != 'S') && SHOW_NO_ANSWER);
-            $aData['aSubQuestions'][$i]['showNoAnswer1'] = ($sActualAnswer1 != '' && ($this->oQuestion->mandatory != 'Y' && $this->oQuestion->mandatory != 'S') && SHOW_NO_ANSWER);
+            $showNoAnswer = (
+                $this->oQuestion->mandatory != 'Y'
+                && $this->oQuestion->mandatory != 'S'
+                && SHOW_NO_ANSWER
+            );
+            $aData['aSubQuestions'][$i]['showNoAnswer0'] = $showNoAnswer
+                && ($sActualAnswer0 !== '' || PRESELECT_NO_ANSWER);
+            $aData['aSubQuestions'][$i]['showNoAnswer1'] = $showNoAnswer
+                && ($sActualAnswer1 !== '' || PRESELECT_NO_ANSWER);
 
             $this->inputnames[] = $myfname0;
             $this->inputnames[] = $myfname1;
         }
     }
 
+    /**
+     * Add the rows of the radio layout to the view data, without the rows left out by their relevance
+     * @param array $aData the view data, by reference
+     * @return void
+     */
     public function parseSubquestionsNoDropdown(&$aData)
     {
         $repeatheadings     = Yii::app()->getConfig("repeatheadings");
         $minrepeatheadings  = Yii::app()->getConfig("minrepeatheadings");
         $repeatheadings     = $this->setDefaultIfEmpty($this->getQuestionAttribute('repeat_headings'), $repeatheadings);
-        $anscount = count($this->aSubQuestions[0]);
+        $subQuestions = $this->withoutStaticallyHiddenRows($this->aSubQuestions[0]);
+        $anscount = count($subQuestions);
 
         //Only use the 0 scale
         $fn = 0;
-        foreach ($this->aSubQuestions[0] as $i => $oQuestionRow) {
+        $rowIndex = 0;
+        foreach ($subQuestions as $i => $oQuestionRow) {
+            $myfname = $this->sSGQA . '_S' . $oQuestionRow->qid;
             // Build repeat headings if needed
 
             if (isset($repeatheadings) && $repeatheadings > 0 && ($fn - 1) > 0 && ($fn - 1) % $repeatheadings == 0) {
@@ -236,7 +262,6 @@ class RenderArrayMultiscale extends QuestionBaseRenderer
                 $answertextcenter = "";
             }
 
-            $myfname = $this->sSGQA . '_S' . $oQuestionRow->qid;
             $myfname0 = $this->sSGQA . '_S' . $oQuestionRow->qid . '#0';
             $myfid0 = $this->sSGQA . '_S' . $oQuestionRow->qid . '_0';
             $myfname1 = $this->sSGQA . '_S' . $oQuestionRow->qid . '#1'; // new multi-scale-answer
@@ -253,7 +278,9 @@ class RenderArrayMultiscale extends QuestionBaseRenderer
             $aData['aSubQuestions'][$i]['answertextcenter'] = $answertextcenter;
             $aData['aSubQuestions'][$i]['answertextright'] = $answertextright;
 
-            $aData['aSubQuestions'][$i]['odd'] = ($i % 2);
+            $aData['aSubQuestions'][$i]['odd'] = ($rowIndex % 2);
+            $rowIndex++;
+            $aData['aSubQuestions'][$i]['relevanceClass'] = $this->getCurrentRelevecanceClass($myfname);
 
             // Check the Sub Q mandatory violation
             if (($this->oQuestion->mandatory == 'Y' || $this->oQuestion->mandatory == 'S') && (in_array($myfname0, $this->aMandatoryViolationSubQ) || in_array($myfname1, $this->aMandatoryViolationSubQ))) {
@@ -301,7 +328,7 @@ class RenderArrayMultiscale extends QuestionBaseRenderer
                         // If value is empty, notset should be checked.
                         // string "0" should be considered as valid answer,
                         // so notset should not be checked in that case.
-                        if ($fname0value !== '0' && empty($fname0value)) {
+                        if (PRESELECT_NO_ANSWER && $fname0value !== '0' && empty($fname0value)) {
                             //$answer .= CHECKED;
                             $aData['aSubQuestions'][$i]['myfname0_notset'] = CHECKED;
                         } else {
@@ -325,11 +352,17 @@ class RenderArrayMultiscale extends QuestionBaseRenderer
             $aData['answertextright'] = $answertextright;
             if ($aData['shownoanswer'] && isset($aData['labelans1'])) {
                 if (count($aData['labelans1']) > 0) {
+                    $fname0value = $this->getFromSurveySession($myfname0);
                     $fname1value = $this->getFromSurveySession($myfname1);
-                    // If value is empty, notset should be checked.
+                    // The visible "No answer" column stands for both scales (see dualscale.js),
+                    // so it is only checked if neither scale has a value.
                     // string "0" should be considered as valid answer,
                     // so notset should not be checked in that case.
-                    if ($fname1value !== '0' && empty($fname1value)) {
+                    if (
+                        PRESELECT_NO_ANSWER
+                        && $fname0value !== '0' && empty($fname0value)
+                        && $fname1value !== '0' && empty($fname1value)
+                    ) {
                         #$answer .= CHECKED;
                         $aData['aSubQuestions'][$i]['myfname1_notset'] = CHECKED;
                     } else {
@@ -340,7 +373,7 @@ class RenderArrayMultiscale extends QuestionBaseRenderer
                     // If value is empty, notset should be checked.
                     // string "0" should be considered as valid answer,
                     // so notset should not be checked in that case.
-                    if ($fname0value !== '0' && empty($fname0value)) {
+                    if (PRESELECT_NO_ANSWER && $fname0value !== '0' && empty($fname0value)) {
                         //$answer .= CHECKED;
                         $aData['aSubQuestions'][$i]['myfname0_notset'] = CHECKED;
                     } else {

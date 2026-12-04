@@ -2,51 +2,52 @@ import { useParams } from 'react-router-dom'
 import React, { useEffect, useState } from 'react'
 import classNames from 'classnames'
 
-import { useBuffer, useFocused, useSurvey } from 'hooks'
-import { getQuestionById, QUESTION_RELEVANCE_DEFAULT_VALUE } from 'helpers'
+import { useBuffer, useExpressionScriptValidation, useSurvey } from 'hooks'
+import { QUESTION_RELEVANCE_DEFAULT_VALUE } from 'helpers'
 import { SideBarHeader } from 'components/SideBar'
-import { Button } from 'components/UIComponents'
+import { Button, ExpressionScriptEditor } from 'components/UIComponents'
 import { ArrowLeftIcon } from 'components/icons'
 
 import { handleConditionScriptUpdate } from './handleConditionScriptUpdate'
 import {
+  getConditionState,
   isValidRelevanceValue,
+  runIfConditionUnchanged,
   showConditionOverwriteConfirmationOverlay,
   showUnsavedChangesOverlay,
 } from '../utils'
 
-export const ExpressionScript = ({ onNavigateBack = () => {} }) => {
+export const ExpressionScript = ({ question, onNavigateBack = () => {} }) => {
   const { surveyId } = useParams()
-  const { survey, update } = useSurvey(surveyId)
-  const { focused, groupIndex, questionIndex } = useFocused()
+  const { update } = useSurvey(surveyId)
   const { addToBuffer } = useBuffer()
 
-  const question = getQuestionById(focused.qid, survey).question
-
-  const [content, setContent] = useState(
-    question.relevance === QUESTION_RELEVANCE_DEFAULT_VALUE
-      ? ''
-      : question.relevance
+  const validateExpression = useExpressionScriptValidation(
+    surveyId,
+    question?.qid
   )
 
+  const [content, setContent] = useState(
+    question?.relevance === QUESTION_RELEVANCE_DEFAULT_VALUE
+      ? ''
+      : (question?.relevance ?? '')
+  )
+
+  // Reset the editor when the question's condition changes, e.g. another
+  // session changed it and the survey was refreshed, so "Apply" can't write
+  // the old script back
   useEffect(() => {
     setContent(
-      question.relevance === QUESTION_RELEVANCE_DEFAULT_VALUE
+      question?.relevance === QUESTION_RELEVANCE_DEFAULT_VALUE
         ? ''
-        : question.relevance
+        : (question?.relevance ?? '')
     )
-  }, [focused])
-
-  const handleChange = (e) => {
-    setContent(e.target.value)
-  }
+  }, [question?.qid, question?.relevance])
 
   const handleApply = () => {
     handleConditionScriptUpdate(
       content,
-      survey,
-      questionIndex,
-      groupIndex,
+      question.qid,
       addToBuffer,
       update,
       onNavigateBack
@@ -64,14 +65,24 @@ export const ExpressionScript = ({ onNavigateBack = () => {} }) => {
   }
 
   const handleApplyClick = () => {
-    if (question?.scenarios.length > 0) {
+    if ((question?.scenarios ?? []).length > 0) {
+      // The confirmation only applies to the scenarios it was shown for
+      const shownCondition = getConditionState(question)
       showConditionOverwriteConfirmationOverlay({
-        onConfirm: () => handleApply(content),
+        onConfirm: () =>
+          runIfConditionUnchanged(question.qid, shownCondition, () =>
+            handleApply(content)
+          ),
         onCancel: onNavigateBack,
       })
     } else {
       handleApply(content)
     }
+  }
+
+  // The focused question was removed (e.g. its group was deleted)
+  if (!question) {
+    return null
   }
 
   return (
@@ -114,11 +125,15 @@ export const ExpressionScript = ({ onNavigateBack = () => {} }) => {
           <span className="expression-script-label mb-1">
             {t('Expression script')}
           </span>
-          <div className="d-flex justify-content-center mb-3">
-            <textarea
-              onChange={handleChange}
-              className="expression-script-textarea no-resize"
+          <div className="d-flex justify-content-center mb-3 px-3">
+            <ExpressionScriptEditor
+              id={`expression-script-panel-${question.qid}`}
+              ariaLabel={t('Expression script')}
+              className="expression-script-panel-editor"
+              height="230px"
+              onChange={setContent}
               value={content}
+              validateExpression={validateExpression}
             />
           </div>
         </div>

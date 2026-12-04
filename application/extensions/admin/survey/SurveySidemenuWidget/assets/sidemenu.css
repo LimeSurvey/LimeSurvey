@@ -51,7 +51,7 @@
 }
 #left-sidebar {
     z-index: 1000;
-    top: 61px;
+    top: 60px;
 }
 .topbar {
     height: 60px;
@@ -146,6 +146,8 @@
     }
     .ls-topbar-buttons {
         text-align: right;
+        /* The buttons are flex items (topbar.scss), text-align alone doesn't move them */
+        justify-content: right;
     }
 }
 @media (max-width: 991.98px) {

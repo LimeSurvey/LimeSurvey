@@ -31,8 +31,10 @@ class ListSurveysWidget extends CWidget
     public bool $switch = false;
 
     /**
-     * Run
-     **/
+     * Renders the search box with the number of matching surveys and the survey list below it.
+     *
+     * @return void
+     */
     public function run()
     {
         // Search
@@ -59,16 +61,18 @@ class ListSurveysWidget extends CWidget
 
         $this->pageSize = App()->user->getState('pageSize', App()->params['defaultPageSize']);
 
-        App()->getClientScript()->registerScriptFile(App()->getAssetManager()->publish(dirname(__FILE__) . '/assets/reload.js'));
+        require_once Yii::getPathOfAlias('application.extensions.admin.grid.FloatingActionsWidget.actions.SurveyListMassiveActions') . '.php';
 
-        require_once dirname(__FILE__) . '/../../grid/FloatingActionsWidget/actions/SurveyListMassiveActions.php';
+        // The same data provider is used for the grid, so the surveys are only counted once
+        $dataProvider = $this->model->search();
 
         $this->controller->widget('ext.admin.SearchBoxWidget.SearchBoxWidget', [
             'model' => new Survey('search'),
-            'switch' => $this->switch
+            'switch' => $this->switch,
+            'resultCount' => (int) $dataProvider->getTotalItemCount(),
         ]);
 
-        $this->render('listSurveys');
+        $this->render('listSurveys', ['dataProvider' => $dataProvider]);
     }
 
     /** Initializes the widget */

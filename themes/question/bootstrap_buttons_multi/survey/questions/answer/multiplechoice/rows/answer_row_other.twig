@@ -15,7 +15,7 @@
 #}
 
 <!-- answer_row_other -->
-<div class="bootstrap-buttons-div col-12 {{ max_buttons_row }}">
+<li class="bootstrap-buttons-div col-12 {{ max_buttons_row }}">
     <div id='javatbd{{ myfname }}' class="form-check col-12 {% if checkedState!='' %} active {% endif %}">
 
         <!-- Checkbox + label -->
@@ -27,7 +27,6 @@
                 id="answer{{myfname}}cbox"
                 data-name="{{ name }}other"
                 {{checkedState}}
-                aria-hidden="true"
             />
             <label for="answer{{myfname}}cbox" class="col-12 btn btn-primary {{ button_size_class }}" id="label-{{myfname}}-other">{{othertext}}</label>
 
@@ -41,6 +40,6 @@
             data-name="{{myfname}}"
         />
     </div>
-</div>
+</li>
  <!-- Form group ; item row -->
 <!-- end of answer_row_other -->

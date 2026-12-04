@@ -16,12 +16,18 @@ use LimeSurvey\ExtensionInstaller\FileFetcherUploadZip;
 use LimeSurvey\ExtensionInstaller\PluginInstaller;
 use LimeSurvey\Menu\Menu;
 use LimeSurvey\Menu\MenuItem;
+use LimeSurvey\PluginManager\PasswordSettingMask;
 
 /**
  * @todo Apply new permission 'extensions' instead of 'settings'.
  */
 class PluginManagerController extends SurveyCommonAction
 {
+    /**
+     * Name of the hidden field of the plugin settings form that lists the settings the form shows
+     */
+    public const SHOWN_SETTINGS_FIELD = 'shownPluginSettings';
+
     /**
      * Init
      */
@@ -30,8 +36,14 @@ class PluginManagerController extends SurveyCommonAction
     }
 
     /**
-     * Overview for plugins
+     * Overview for plugins. Renders the plugin list grid and the topbar,
+     * whose middle buttons include the upload/scan-files actions plus any
+     * extra menu items (such as the update checker's "Find updates" button)
+     * contributed via the beforePluginManagerMenuRender event, so they all
+     * appear in the same topbar row.
      * Copied from PluginsController 2015-10-02
+     *
+     * @return void
      */
     public function index()
     {
@@ -57,7 +69,6 @@ class PluginManagerController extends SurveyCommonAction
 
         $aData['data'] = $data;
         $aData['plugins'] = $aoPlugins;
-        $aData['extraMenus'] = $this->getExtraMenus();
 
         if (!Permission::model()->hasGlobalPermission('settings', 'read')) {
             Yii::app()->setFlashMessage(gT("No permission"), 'error');
@@ -79,6 +90,7 @@ class PluginManagerController extends SurveyCommonAction
             [
                 'showUpload' => !Yii::app()->getConfig('demoMode') && !Yii::app()->getConfig('disablePluginUpload'),
                 'scanFilesUrl' => $scanFilesUrl,
+                'extraMenus' => $this->getExtraMenus(),
             ],
             true
         );
@@ -147,13 +159,14 @@ class PluginManagerController extends SurveyCommonAction
             ]
         );
 
-        $data['topbar']['title'] = gT('Plugins - scanned files');
+        $data['topbar']['title'] = gT('Plugins - Scanned files');
         $data['topbar']['backLink'] = $this->getController()->createUrl('/admin/pluginmanager');
         $data['topbar']['middleButtons'] = Yii::app()->getController()->renderPartial(
             '/admin/pluginmanager/partial/topbarBtns/leftSideButtons',
             [
                 'showUpload' => false,
                 'scanFilesUrl' => $scanFilesUrl,
+                'extraMenus' => [],
             ],
             true
         );
@@ -212,11 +225,13 @@ class PluginManagerController extends SurveyCommonAction
 
         $request = Yii::app()->request;
         $pluginId = (int) $request->getPost('pluginId');
+        $redirectUrl = $this->getStatusToggleRedirectUrl($pluginId);
 
         $oPlugin = Plugin::model()->findByPk($pluginId);
         if ($oPlugin && $oPlugin->active == 0) {
             if (!$oPlugin->isCompatible()) {
-                $this->errorAndRedirect(gT('The plugin is not compatible with your version of LimeSurvey.'));
+                Yii::app()->user->setFlash('error', gT('The plugin is not compatible with your version of LimeSurvey.'));
+                $this->getController()->redirect($redirectUrl);
             }
 
             // Load the plugin:
@@ -236,12 +251,12 @@ class PluginManagerController extends SurveyCommonAction
                 } else {
                     Yii::app()->user->setFlash('error', gT('Failed to activate the plugin.'));
                 }
-                $this->getController()->redirect(array('admin/pluginmanager/sa/index/'));
+                $this->getController()->redirect($redirectUrl);
             }
         } else {
             Yii::app()->user->setFlash('error', gT('Found no plugin, or plugin already active.'));
         }
-        $this->getController()->redirect(array('admin/pluginmanager/sa/index/'));
+        $this->getController()->redirect($redirectUrl);
     }
 
     /**
@@ -255,6 +270,7 @@ class PluginManagerController extends SurveyCommonAction
             $this->getController()->redirect(array('/admin/pluginmanager/sa/index'));
         }
         $pluginId = (int) Yii::app()->request->getPost('pluginId');
+        $redirectUrl = $this->getStatusToggleRedirectUrl($pluginId);
         $plugin = Plugin::model()->findByPk($pluginId);
         if ($plugin && $plugin->active) {
             $result = App()->getPluginManager()->dispatchEvent(
@@ -272,18 +288,53 @@ class PluginManagerController extends SurveyCommonAction
                 } else {
                     Yii::app()->user->setFlash('error', gT('Failed to deactivate the plugin.'));
                 }
-                $this->getController()->redirect($this->getPluginManagerUrl());
+                $this->getController()->redirect($redirectUrl);
             }
         } else {
             Yii::app()->user->setFlash('error', gT('Found no plugin, or plugin not active.'));
         }
 
-        $this->getController()->redirect($this->getPluginManagerUrl());
+        $this->getController()->redirect($redirectUrl);
     }
 
     /**
-     * Configure for plugin
-     * @param int $id
+     * Returns the values to save for the settings of a plugin from a submitted settings form.
+     *
+     * The form tells which settings it showed. A plugin can hide settings depending on the
+     * value of other settings, like AuthLDAP does for the settings of the other LDAP mode:
+     * Such settings are left out, so saving does not touch their stored value. A setting the
+     * form showed but did not submit, like an unchecked checkbox, is saved as null.
+     * Without the list of shown settings every setting of the plugin is saved.
+     *
+     * @param array<array-key> $names Names of all settings of the plugin
+     * @param array<array-key,mixed> $post Submitted form values
+     * @return array<array-key,mixed> Values to save indexed by setting name
+     */
+    public static function getSubmittedSettings(array $names, array $post): array
+    {
+        $shownSettings = null;
+        if (isset($post[self::SHOWN_SETTINGS_FIELD]) && is_string($post[self::SHOWN_SETTINGS_FIELD])) {
+            $shownSettings = json_decode($post[self::SHOWN_SETTINGS_FIELD], true);
+        }
+        if (is_array($shownSettings)) {
+            $shownSettings = array_map('strval', array_filter($shownSettings, 'is_scalar'));
+            $names = array_filter($names, function ($name) use ($shownSettings) {
+                return in_array((string) $name, $shownSettings, true);
+            });
+        }
+        $values = [];
+        foreach ($names as $name) {
+            $values[$name] = $post[$name] ?? null;
+        }
+        return $values;
+    }
+
+    /**
+     * Shows the overview and the settings of a plugin and saves the settings when they are submitted.
+     * Stored passwords are not sent to the form, see PasswordSettingMask.
+     *
+     * @param int $id ID of the plugin to configure
+     * @return void
      */
     public function configure($id)
     {
@@ -299,6 +350,11 @@ class PluginManagerController extends SurveyCommonAction
         }
 
         $plugin      = Plugin::model()->findByPk($id);
+        if ($plugin === null) {
+            Yii::app()->user->setFlash('error', gT('The plugin was not found.'));
+            $this->getController()->redirect($url);
+        }
+
         $oPluginObject = App()->getPluginManager()->loadPlugin($plugin->name, $plugin->id, false);
 
         if (empty($oPluginObject)) {
@@ -311,10 +367,11 @@ class PluginManagerController extends SurveyCommonAction
             $this->getController()->redirect($url);
         }
 
-        if ($plugin === null) {
-            Yii::app()->user->setFlash('error', gT('The plugin was not found.'));
-            $this->getController()->redirect($url);
-        }
+        // Stay on the Settings tab when re-rendering after a settings save
+        // (a plain "Save" click re-renders this same action instead of
+        // redirecting, so without this the tab markup would default back to
+        // "Overview").
+        $activeTab = App()->request->isPostRequest ? 'settings' : 'overview';
 
         // If post handle data, yt0 seems to be the submit button
         // TODO: Break out to separate method.
@@ -324,19 +381,27 @@ class PluginManagerController extends SurveyCommonAction
                 $this->getController()->redirect($url);
             }
             $aSettings = $oPluginObject->getPluginSettings(false);
-            $aSave     = array();
-            foreach (array_keys($aSettings) as $name) {
-                $aSave[$name] = App()->request->getPost($name, null);
+            $aSave     = self::getSubmittedSettings(array_keys($aSettings), $_POST);
+            // The form shows a placeholder instead of a stored password: Keep the stored one if it comes back.
+            // A plugin can leave settings out when it returns the current values (AuthLDAP hides the ones
+            // of the other LDAP mode): Those keep their definition, so their type is still known.
+            if (PasswordSettingMask::containsPlaceholder($aSave)) {
+                $aSave = PasswordSettingMask::restore(
+                    $aSave,
+                    array_replace($aSettings, $oPluginObject->getPluginSettings())
+                );
             }
-            $oPluginObject->saveSettings($aSave);
-            Yii::app()->user->setFlash('success', gT('The plugin settings were saved.'));
-            if (App()->request->getPost('redirect')) {
-                $this->getController()->redirect(App()->request->getPost('redirect'), true);
+            // A plugin returns false when it refused the settings and set its own error message, the form stays open then
+            if ($oPluginObject->saveSettings($aSave) !== false) {
+                Yii::app()->user->setFlash('success', gT('The plugin settings were saved.'));
+                if (App()->request->getPost('redirect')) {
+                    $this->getController()->redirect(App()->request->getPost('redirect'), true);
+                }
             }
         }
 
-        // Prepare settings to be send to the view.
-        $aSettings = $oPluginObject->getPluginSettings();
+        // Prepare settings to be send to the view, stored passwords must not reach the browser.
+        $aSettings = PasswordSettingMask::mask($oPluginObject->getPluginSettings());
         // Add button if permission
         $aButtons = array();
         if (Permission::model()->hasGlobalPermission('settings', 'update')) {
@@ -365,8 +430,9 @@ class PluginManagerController extends SurveyCommonAction
         // Send to view plugin properties: name and description
         $aPluginProp = App()->getPluginManager()->getPluginInfo($plugin->name);
 
-        $topbar['title'] = gT('Plugins') . ' ' . $plugin['name'];
         $topbar['backLink'] = $this->getController()->createUrl('/admin/pluginmanager', ['sa' => 'index']);
+        $topbar['title'] = '<a class="ls-link" href="' . CHtml::encode($topbar['backLink']) . '">' . CHtml::encode(gT('Plugins')) . '</a>'
+            . ' <span class="text-muted mx-1">/</span> ' . CHtml::encode($plugin['name']);
 
         $this->renderWrappedTemplate(
             'pluginmanager',
@@ -377,7 +443,8 @@ class PluginManagerController extends SurveyCommonAction
                 'plugin'       => $plugin,
                 'pluginObject' => $oPluginObject,
                 'properties'   => $aPluginProp,
-                'topbar' => $topbar
+                'topbar' => $topbar,
+                'activeTab' => $activeTab,
             ]
         );
     }
@@ -737,6 +804,24 @@ class PluginManagerController extends SurveyCommonAction
     }
 
     /**
+     * Resolves where activate()/deactivate() should redirect to afterwards.
+     * The plugin list's and plugin detail page's status toggle both post a
+     * 'returnTo' flag (never a raw URL, to avoid an open-redirect); when it is
+     * 'configure', the user is sent back to that plugin's detail page instead
+     * of the plugin list.
+     *
+     * @param int $pluginId Plugin id to return to when returning to the detail page
+     * @return string Redirect URL
+     */
+    protected function getStatusToggleRedirectUrl($pluginId)
+    {
+        if (Yii::app()->request->getPost('returnTo') === 'configure') {
+            return $this->getPluginManagerUrl('configure', ['id' => $pluginId]);
+        }
+        return $this->getPluginManagerUrl();
+    }
+
+    /**
      * Sets an error flash message and redirects to plugin manager start page.
      * @param string $msg Error message.
      * @return void
@@ -800,7 +885,7 @@ function pluginExtractFilter($file)
     if (
         $file['is_folder']
         || !isset($info['extension'])
-        || in_array($info['extension'], $aAllowExtensions)
+        || in_array(strtolower($info['extension']), $aAllowExtensions)
     ) {
         return 1;
     } else {

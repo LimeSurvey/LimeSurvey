@@ -1,6 +1,7 @@
 <?php
 
 use LimeSurvey\Models\Services\QuestionAggregateService;
+use LimeSurvey\Models\Services\SurveyDetailService;
 use LimeSurvey\Models\Services\Exception\{
     NotFoundException,
     PermissionDeniedException,
@@ -89,6 +90,7 @@ class QuestionAdministrationController extends LSBaseController
         }
 
         SettingsUser::setUserSetting('last_question', $qid);
+        SettingsUser::setUserSetting('last_question_gid', $question->gid, null, 'Survey', $question->sid);
 
         // Check update permission to determine view mode
         $hasUpdatePermission = Permission::model()->hasSurveyPermission($question->sid, 'surveycontent', 'update');
@@ -129,6 +131,8 @@ class QuestionAdministrationController extends LSBaseController
 
         $oQuestion = $this->getQuestionObject();
         $oQuestion->sid = $surveyid;
+
+        SettingsUser::setUserSetting('last_question_gid', $oQuestion->gid, null, 'Survey', $surveyid);
 
         $this->aData['showSaveAndNewGroupButton'] = true;
         $this->aData['showSaveAndNewQuestionButton'] = true;
@@ -283,10 +287,21 @@ class QuestionAdministrationController extends LSBaseController
 
         $selectormodeclass = $this->getSelectorModeClass();
 
+        $questionThemes = $this->aData['aQuestionTypeList'];
+        if ($question->survey->isActive) {
+            // An active survey keeps the question type, only its theme can be changed
+            $questionThemes = array_filter(
+                $questionThemes,
+                function ($questionTheme) use ($question) {
+                    return $questionTheme->question_type === $question->type;
+                }
+            );
+        }
+
         $viewData = [
             'oSurvey'                => $question->survey,
             'oQuestion'              => $question,
-            'aQuestionTypeGroups'    => $this->getQuestionTypeGroups($this->aData['aQuestionTypeList']),
+            'aQuestionTypeGroups'    => $this->getQuestionTypeGroups($questionThemes),
             'advancedSettings'       => $advancedSettings,
             'generalSettings'        => $generalSettings,
             'showScriptField'       => $showScriptField,
@@ -473,16 +488,26 @@ class QuestionAdministrationController extends LSBaseController
     /**
      * Returns all languages in a specific survey as a JSON document
      *
+     * Note: Requires survey read permission on the survey.
+     *
      * @todo is this action still in use?? where in the frontend?
      *
      * @param int $iSurveyId
      *
      * @return void
+     * @throws CHttpException
      */
     public function actionGetPossibleLanguages($iSurveyId)
     {
         $iSurveyId = (int)$iSurveyId;
-        $aLanguages = Survey::model()->findByPk($iSurveyId)->allLanguages;
+        $oSurvey = Survey::model()->findByPk($iSurveyId);
+        if (empty($oSurvey)) {
+            throw new CHttpException(404, gT("Invalid survey ID"));
+        }
+        if (!Permission::model()->hasSurveyPermission($iSurveyId, 'survey', 'read')) {
+            throw new CHttpException(403, gT("No permission"));
+        }
+        $aLanguages = $oSurvey->allLanguages;
         $this->renderJSON($aLanguages);
     }
 
@@ -490,7 +515,7 @@ class QuestionAdministrationController extends LSBaseController
      * Action called by the FE editor when a save is triggered.
      * This is called for both new question and update.
      *
-     * @return void
+     * @return void Outputs the result as JSON (Ajax) or redirects with a flash message
      * @throws CException
      */
     public function actionSaveQuestionData()
@@ -529,6 +554,8 @@ class QuestionAdministrationController extends LSBaseController
                 $surveyId,
                 $data
             );
+
+            SettingsUser::setUserSetting('last_question_gid', $question->gid, null, 'Survey', $surveyId);
 
             $tabOverviewEditorValue = $request->getPost('tabOverviewEditor');
             // only those two values are valid
@@ -648,9 +675,14 @@ class QuestionAdministrationController extends LSBaseController
                 throw $e->setRedirectUrl($redirectUrl);
             }
 
+            $message = $e->getMessage();
+            // This message is plain text with question codes: Without Ajax it is shown as HTML flash message
+            if (!$calledWithAjax && $e instanceof QuestionHasConditionsException) {
+                $message = CHtml::encode($message);
+            }
             throw new LSUserException(
                 500,
-                $e->getMessage(),
+                $message,
                 0,
                 $redirectUrl
             );
@@ -658,7 +690,10 @@ class QuestionAdministrationController extends LSBaseController
     }
 
     /**
-     * @todo document me
+     * Returns the general options of a question (or of a new question) as JSON.
+     *
+     * Note: Requires surveycontent read permission on the question's survey and on the
+     * survey passed in the request, and the question must belong to that survey.
      *
      * @param int $iQuestionId
      * @param string $sQuestionType
@@ -668,6 +703,7 @@ class QuestionAdministrationController extends LSBaseController
      *
      * @return void|array
      * @throws CException
+     * @throws CHttpException
      */
     public function actionGetGeneralOptions(
         $iQuestionId = null,
@@ -676,6 +712,20 @@ class QuestionAdministrationController extends LSBaseController
         $returnArray = false,  //todo see were this ajaxrequest is done and take out the parameter there and here
         $questionThemeName = null
     ) {
+        // Same survey ID lookup as in getQuestionObject()
+        $iSurveyId = App()->request->getParam('sid') ??
+            App()->request->getParam('surveyid') ??
+            App()->request->getParam('surveyId');
+        $oQuestion = !empty($iQuestionId) ? Question::model()->findByPk((int)$iQuestionId) : null;
+        if (!empty($oQuestion)) {
+            if (!empty($iSurveyId) && (int)$iSurveyId !== (int)$oQuestion->sid) {
+                throw new CHttpException(404, gT("Invalid question ID"));
+            }
+            $iSurveyId = $oQuestion->sid;
+        }
+        if (empty($iSurveyId) || !Permission::model()->hasSurveyPermission((int)$iSurveyId, 'surveycontent', 'read')) {
+            throw new CHttpException(403, gT("No permission"));
+        }
         $aGeneralOptionsArray = $this->getGeneralOptions($iQuestionId, $sQuestionType, $gid, $questionThemeName);
 
         $this->renderJSON($aGeneralOptionsArray);
@@ -697,6 +747,10 @@ class QuestionAdministrationController extends LSBaseController
     {
         $iQuestionId = (int)$iQuestionId;
         $oQuestion = $this->getQuestionObject($iQuestionId, $type, $gid);
+
+        if (!Permission::model()->hasSurveyPermission($oQuestion->sid, 'surveycontent', 'read')) {
+            throw new CHttpException(403, gT("No permission"));
+        }
 
         $aQuestionInformationObject = $this->getCompiledQuestionData($oQuestion);
         $surveyInfo = $this->getCompiledSurveyInfo($oQuestion);
@@ -724,19 +778,23 @@ class QuestionAdministrationController extends LSBaseController
     }
 
     /**
-     * Called via Ajax.
+     * Called via Ajax. Returns a new empty subquestion row for each survey language as JSON.
+     *
+     * The existing codes are read from the "codes" request parameter (JSON array, GET or POST).
+     * POST is used by the question editor, since long code lists exceed the maximum URL length.
      *
      * @param int $surveyid
      * @param int $gid
-     * @param string $codes
      * @param int $scale_id
      * @param int $position
      * @param string $assessmentvisible
      * @return void
+     * @throws CHttpException
      * @todo Permission check hard when both sid and gid are given.
      */
-    public function actionGetSubquestionRowForAllLanguages($surveyid, $gid, $codes, $scale_id, $position = 0, $assessmentvisible = '')
+    public function actionGetSubquestionRowForAllLanguages($surveyid, $gid, $scale_id, $position = 0, $assessmentvisible = '')
     {
+        $codes = App()->getRequest()->getParam('codes', '[]');
         $oSurvey = Survey::model()->findByPk($surveyid);
         if (empty($oSurvey)) {
             throw new CHttpException(404, gT("Invalid survey ID"));
@@ -767,12 +825,24 @@ class QuestionAdministrationController extends LSBaseController
 
     /**
      * AJAX Method to QuickAdd multiple Rows AJAX-based
-     * @todo Permission
+     *
+     * Note: Requires surveycontent update permission, like getSubquestionRowForAllLanguages.
+     *
      * @todo Should be GET, not POST
+     * @param int $surveyid
+     * @param int $gid
      * @return void
+     * @throws CHttpException
      */
     public function actionGetSubquestionRowQuickAdd($surveyid, $gid)
     {
+        $oSurvey = Survey::model()->findByPk($surveyid);
+        if (empty($oSurvey)) {
+            throw new CHttpException(404, gT("Invalid survey ID"));
+        }
+        if (!Permission::model()->hasSurveyPermission($oSurvey->sid, 'surveycontent', 'update')) {
+            throw new CHttpException(403, gT("No permission"));
+        }
         $qid               = '-QUIDPLACEHOLDER-';
         $request           = Yii::app()->request;
         $codes             = $request->getPost('codes');
@@ -786,12 +856,25 @@ class QuestionAdministrationController extends LSBaseController
     }
 
     /**
-     * @todo Permission
+     * AJAX Method to QuickAdd multiple answer option rows
+     *
+     * Note: Requires surveycontent update permission, like getAnswerOptionRowForAllLanguages.
+     *
      * @todo Should be GET, not POST
+     * @param int $surveyid
+     * @param int $gid
      * @return void
+     * @throws CHttpException
      */
     public function actionGetAnswerOptionRowQuickAdd($surveyid, $gid)
     {
+        $oSurvey = Survey::model()->findByPk($surveyid);
+        if (empty($oSurvey)) {
+            throw new CHttpException(404, gT("Invalid survey ID"));
+        }
+        if (!Permission::model()->hasSurveyPermission($oSurvey->sid, 'surveycontent', 'update')) {
+            throw new CHttpException(403, gT("No permission"));
+        }
         $qid               = '-QUIDPLACEHOLDER-';
         $request           = Yii::app()->request;
         $codes             = $request->getPost('codes');
@@ -805,10 +888,22 @@ class QuestionAdministrationController extends LSBaseController
     }
 
     /**
+     * Called via Ajax. Returns a new empty answer option row for each survey language as JSON.
+     *
+     * The existing codes are read from the "codes" request parameter (JSON array, GET or POST).
+     * POST is used by the question editor, since long code lists exceed the maximum URL length.
+     *
+     * @param int $surveyid
+     * @param int $gid
+     * @param int $scale_id
+     * @param int $position
+     * @param string $assessmentvisible
      * @return void
+     * @throws CHttpException
      */
-    public function actionGetAnswerOptionRowForAllLanguages($surveyid, $gid, $codes, $scale_id, $position = 0, $assessmentvisible = '')
+    public function actionGetAnswerOptionRowForAllLanguages($surveyid, $gid, $scale_id, $position = 0, $assessmentvisible = '')
     {
+        $codes = App()->getRequest()->getParam('codes', '[]');
         $oSurvey = Survey::model()->findByPk($surveyid);
         if (empty($oSurvey)) {
             throw new CHttpException(404, gT("Invalid survey ID"));
@@ -879,7 +974,7 @@ class QuestionAdministrationController extends LSBaseController
             'gid'       => $gid,
             'qid'       => $qid,
             'language'  => $language,
-            'question'  => '',
+            'question'  => $this->getParentQuestionFromRequest($surveyid) ?? '',
             'relevance' => '1',
             'oldCode'   => $oldCode,
             'subquestion'  => $oSubquestion
@@ -932,7 +1027,7 @@ class QuestionAdministrationController extends LSBaseController
             'gid'               => $gid,
             'qid'               => $qid,
             'language'          => $language,
-            'question'          => $oQuestion,
+            'question'          => $this->getParentQuestionFromRequest($surveyid) ?? $oQuestion,
             'relevance'         => '1',
             'oldCode'           => $oldCode,
         );
@@ -940,6 +1035,26 @@ class QuestionAdministrationController extends LSBaseController
         $html .= App()->twigRenderer->renderPartial('/questionAdministration/' . $view, $aData);
         $html .= '<!-- end of Inserted Row -->';
         return $html;
+    }
+
+    /**
+     * Returns the saved parent question of a new subquestion/answer option row, taken from the "qid" request parameter.
+     * Used by the placeholder picker of the row's editor.
+     *
+     * @param int $surveyid
+     * @return Question|null null for unsaved questions or if the question doesn't belong to the survey
+     */
+    private function getParentQuestionFromRequest($surveyid)
+    {
+        $parentQid = (int) App()->getRequest()->getParam('qid');
+        if (!$parentQid) {
+            return null;
+        }
+        $parentQuestion = Question::model()->findByPk($parentQid);
+        if (!$parentQuestion || (int) $parentQuestion->sid !== (int) $surveyid || !empty($parentQuestion->parent_qid)) {
+            return null;
+        }
+        return $parentQuestion;
     }
 
     /**
@@ -1054,13 +1169,19 @@ class QuestionAdministrationController extends LSBaseController
     /**
      * Renders the top bar definition for questions as JSON document
      *
+     * Note: Requires surveycontent read permission on the question's survey.
+     *
      * @param int $qid
      * @return false|null|string|string[]
      * @throws CException
+     * @throws CHttpException
      */
     public function actionGetQuestionTopbar($qid = null)
     {
         $oQuestion = $this->getQuestionObject($qid);
+        if (!Permission::model()->hasSurveyPermission($oQuestion->sid, 'surveycontent', 'read')) {
+            throw new CHttpException(403, gT("No permission"));
+        }
         $sid = $oQuestion->sid;
         $gid = $oQuestion->gid;
         $qid = $oQuestion->qid;
@@ -1138,6 +1259,10 @@ class QuestionAdministrationController extends LSBaseController
 
     /**
      * Import the Question
+     *
+     * Note: The question is only imported into a group of the survey the permission was checked on.
+     *
+     * @return void
      */
     public function actionImport()
     {
@@ -1178,7 +1303,8 @@ class QuestionAdministrationController extends LSBaseController
             $fatalerror .= gT("No (valid) survey ID has been provided. Cannot import question.");
         }
 
-        if (!$gid) {
+        // The group must belong to the survey the permission was checked on
+        if (!$gid || !QuestionGroup::model()->exists('gid = :gid AND sid = :sid', [':gid' => $gid, ':sid' => $iSurveyID])) {
             $fatalerror .= gT("No (valid) group ID has been provided. Cannot import question.");
         }
 
@@ -1211,6 +1337,7 @@ class QuestionAdministrationController extends LSBaseController
         fixLanguageConsistency($iSurveyID);
 
         if (isset($aImportResults['fatalerror'])) {
+            unlink($sFullFilepath);
             App()->setFlashMessage($aImportResults['fatalerror'], 'error');
             $this->redirect(['questionAdministration/importView', 'surveyid' => $iSurveyID]);
             return;
@@ -1265,11 +1392,14 @@ class QuestionAdministrationController extends LSBaseController
     /**
      * Load edit default values of a question screen
      *
+     * Note: The question must belong to the given survey and group.
+     *
      * @access public
      * @param int $surveyid
      * @param int $gid
      * @param int $qid
      * @return void
+     * @throws CHttpException
      */
     public function actionEditdefaultvalues($surveyid, $gid, $qid)
     {
@@ -1280,7 +1410,10 @@ class QuestionAdministrationController extends LSBaseController
         $iSurveyID = (int)$surveyid;
         $gid = (int)$gid;
         $qid = (int)$qid;
-        $oQuestion = Question::model()->findByAttributes(['qid' => $qid, 'gid' => $gid,]);
+        $oQuestion = Question::model()->findByAttributes(['qid' => $qid, 'gid' => $gid, 'sid' => $iSurveyID]);
+        if (empty($oQuestion)) {
+            throw new CHttpException(404, gT("Invalid question ID"));
+        }
         // $aQuestionTypeMetadata = QuestionType::modelsAttributes();  this is old!
         // TODO: $questionMetaData should be $questionThemeSettings
         $questionMetaData = QuestionTheme::findQuestionMetaData($oQuestion->type)['settings'];
@@ -1359,6 +1492,8 @@ class QuestionAdministrationController extends LSBaseController
      * Called by ajax from question list.
      * Permission check is done by questions::delete()
      *
+     * Note: The question text is only shown for questions the user may read.
+     *
      * @return void
      * @throws CException
      */
@@ -1369,12 +1504,10 @@ class QuestionAdministrationController extends LSBaseController
 
         foreach ($aQids as $iQid) {
             $oQuestion = Question::model()->with('questionl10ns')->findByPk($iQid);
-            $oSurvey = Survey::model()->findByPk($oQuestion->sid);
-            $sBaseLanguage = $oSurvey->language;
 
             if (is_object($oQuestion)) {
                 $aResults[$iQid]['title'] = viewHelper::flatEllipsizeText(
-                    $oQuestion->questionl10ns[$sBaseLanguage]->question,
+                    $this->getMassActionQuestionText($oQuestion),
                     true,
                     0
                 );
@@ -1487,6 +1620,9 @@ class QuestionAdministrationController extends LSBaseController
     /**
      * Change the question group/order position of multiple questions
      *
+     * Note: Only questions of the target group's survey are moved.
+     *
+     * @return void
      * @throws CException
      */
     public function actionSetMultipleQuestionGroup()
@@ -1497,6 +1633,9 @@ class QuestionAdministrationController extends LSBaseController
         $iQuestionOrder = Yii::app()->request->getPost('questionposition'); // Wanted position
 
         $oQuestionGroup = QuestionGroup::model()->find('gid=:gid', [':gid' => $iGid]); // The New Group object
+        if (empty($oQuestionGroup)) {
+            throw new CHttpException(404, gT("Invalid group ID"));
+        }
         $oSurvey = $oQuestionGroup->survey; // The Survey associated with this group
 
         if (Permission::model()->hasSurveyPermission($oSurvey->sid, 'surveycontent', 'update')) {
@@ -1522,11 +1661,15 @@ class QuestionAdministrationController extends LSBaseController
 
         if (Permission::model()->hasSurveyPermission($iSid, 'surveycontent', 'update')) {
             self::setMultipleQuestionMandatoryState($aQids, $sMandatory, $iSid);
+            EmCacheHelper::flushAtEndOfRequest();
         }
     }
 
     /**
-     * Change the "other" option for applicable question types
+     * Change the "other" option for applicable question types.
+     * Questions whose "Other" is used in conditions keep it on, the response names them.
+     *
+     * @return void Outputs an error message as JSON when questions keep "Other" on
      */
     public function actionChangeMultipleQuestionOtherState()
     {
@@ -1535,7 +1678,18 @@ class QuestionAdministrationController extends LSBaseController
         $sOther = (Yii::app()->request->getPost('other') === '1') ? 'Y' : 'N';
 
         if (Permission::model()->hasSurveyPermission($iSid, 'surveycontent', 'update')) {
-            self::setMultipleQuestionOtherState($aQids, $sOther, $iSid);
+            $refusedQuestionCodes = self::setMultipleQuestionOtherState($aQids, $sOther, $iSid);
+            EmCacheHelper::flushAtEndOfRequest();
+            if (!empty($refusedQuestionCodes)) {
+                // An error status, so the mass action shows the message
+                http_response_code(400);
+                $this->renderJSON([
+                    'message' => sprintf(
+                        gT('"Other" could not be switched off for these questions, because conditions use it: %s.', 'unescaped'),
+                        implode(', ', $refusedQuestionCodes)
+                    ),
+                ], false);
+            }
         }
     }
 
@@ -1566,6 +1720,7 @@ class QuestionAdministrationController extends LSBaseController
             $attributesWithValue,
             $validQuestionTypes
         );
+        EmCacheHelper::flushAtEndOfRequest();
     }
 
     /**
@@ -1573,10 +1728,11 @@ class QuestionAdministrationController extends LSBaseController
      *
      * @param int $gid
      * @param string $classes
+     * @param string $display form_group, or general_option for the question editor general settings
      * @return CWidget|mixed|void
      * @throws Exception
      */
-    public function actionAjaxLoadPositionWidget($gid, $classes = '')
+    public function actionAjaxLoadPositionWidget($gid, $classes = '', $display = 'form_group')
     {
         $oQuestionGroup = QuestionGroup::model()->find('gid=:gid', [':gid' => $gid]);
         if (
@@ -1584,7 +1740,7 @@ class QuestionAdministrationController extends LSBaseController
             Permission::model()->hasSurveyPermission($oQuestionGroup->sid, 'surveycontent', 'read')
         ) {
             $aOptions = [
-                'display'           => 'form_group',
+                'display'           => $display === 'general_option' ? 'general_option' : 'form_group',
                 'oQuestionGroup'    => $oQuestionGroup,
 
             ];
@@ -1604,9 +1760,12 @@ class QuestionAdministrationController extends LSBaseController
 
     /**
      * render selected items for massive action widget
+     *
+     * Note: The question text is only shown for questions the user may read.
+     *
+     * @return void
      * @throws CException
      */
-
     public function actionRenderItemsSelected()
     {
         $aQids = json_decode(Yii::app()->request->getPost('$oCheckedItems', ''));
@@ -1616,13 +1775,11 @@ class QuestionAdministrationController extends LSBaseController
         foreach ($aQids as $sQid) {
             $iQid        = (int)$sQid;
             $oQuestion      = Question::model()->with('questionl10ns')->findByPk($iQid);
-            $oSurvey        = Survey::model()->findByPk($oQuestion->sid);
-            $sBaseLanguage  = $oSurvey->language;
 
             if (is_object($oQuestion)) {
                 $aResults[$iQid]['title'] = substr(
                     viewHelper::flatEllipsizeText(
-                        $oQuestion->questionl10ns[$sBaseLanguage]->question,
+                        $this->getMassActionQuestionText($oQuestion),
                         true,
                         0
                     ),
@@ -1679,21 +1836,20 @@ class QuestionAdministrationController extends LSBaseController
             $questionTheme
         );
 
-        $questionThemeObject = QuestionTheme::model()->find('name=:name', array(':name' => $questionTheme));
         $this->renderPartial("generalSettings", [
             'generalSettings' => $generalSettings,
             'oSurvey' => Survey::model()->findByPk($surveyId),
             'question' => $question,
-            'aQuestionTypeGroups' => $this->getQuestionTypeGroups(QuestionTheme::findAllQuestionMetaDataForSelector()),
-            'questionTheme' => $questionThemeObject,
-            'selectormodeclass' => $this->getSelectorModeClass(),
         ]);
     }
 
     /**
      * Copies a question
      *
+     * Note: The target group must belong to the same survey as the copied question.
+     *
      * @return void
+     * @throws CHttpException
      */
     public function actionCopyQuestion()
     {
@@ -1757,6 +1913,9 @@ class QuestionAdministrationController extends LSBaseController
         //save the copy ...savecopy (submitbtn pressed ...)
         $savePressed = Yii::app()->request->getParam('savecopy');
         if (isset($savePressed) && $savePressed !== null) {
+            if (!QuestionGroup::model()->countByAttributes(['gid' => $newGroupId, 'sid' => $surveyId])) {
+                throw new CHttpException(404, gT("Invalid group ID"));
+            }
             $newTitle = Yii::app()->request->getParam('question')['title'];
 
             $newQuestionL10n = Yii::app()->request->getParam('questionI10N');
@@ -1804,7 +1963,16 @@ class QuestionAdministrationController extends LSBaseController
             $copyOptions['copySettings'] = (int)Yii::app()->request->getParam('copyattributes') === 1;
             $copyQuestionService = new \LimeSurvey\Models\Services\CopyQuestion($copyQuestionValues, $copyOptions);
             if ($copyQuestionService->copyQuestion()) {
-                App()->user->setFlash('success', gT("Saved copied question"));
+                $copyErrors = $copyQuestionService->getCopyErrors();
+                if (empty($copyErrors)) {
+                    App()->user->setFlash('success', gT("Saved copied question"));
+                } else {
+                    App()->user->setFlash(
+                        'warning',
+                        gT("The question was copied, but some parts of it could not be copied:")
+                            . CHtml::tag('ul', [], '<li>' . implode('</li><li>', $copyErrors) . '</li>')
+                    );
+                }
                 $newQuestion = $copyQuestionService->getNewCopiedQuestion();
                 $this->redirect(
                     $this->createUrl(
@@ -2062,25 +2230,39 @@ class QuestionAdministrationController extends LSBaseController
     /**
      * Set the other state for selected Questions
      *
+     * Note: Questions not belonging to the survey are skipped, and so are
+     * questions whose "Other" is used in conditions when switching it off.
+     *
      * @param array $aQids All question id's affected
      * @param string $sOther the "other" value 'Y' or 'N'
      * @param int $iSid survey ID
+     * @return string[] The codes of the questions not switched off, because conditions use their "Other"
      */
     public static function setMultipleQuestionOtherState($aQids, $sOther, $iSid)
     {
+        $refusedQuestionCodes = [];
         foreach ($aQids as $sQid) {
             $iQid = (int)$sQid;
             $oQuestion = Question::model()->findByPk(["qid" => $iQid], 'sid=:sid', [':sid' => $iSid]);
+            if (empty($oQuestion)) {
+                continue;
+            }
             // Only set the other state for question types that have this attribute (and no parent_qid)
             if ($oQuestion->getAllowOther()) {
                 $oQuestion->other = $sOther;
-                $oQuestion->save();
+                // The validation refuses to switch "Other" off while conditions use it
+                if (!$oQuestion->save() && !empty($oQuestion->getOtherConditionQuestionCodes())) {
+                    $refusedQuestionCodes[] = $oQuestion->title;
+                }
             }
         }
+        return $refusedQuestionCodes;
     }
 
     /**
      * Set the mandatory state for selected Questions
+     *
+     * Note: Questions not belonging to the survey are skipped.
      *
      * @param array $aQids All question id's affected
      * @param string $sMandatory The mandatory va
@@ -2091,6 +2273,9 @@ class QuestionAdministrationController extends LSBaseController
         foreach ($aQids as $sQid) {
             $iQid = (int)$sQid;
             $oQuestion = Question::model()->findByPk(["qid" => $iQid], 'sid=:sid', [':sid' => $iSid]);
+            if (empty($oQuestion)) {
+                continue;
+            }
             // These are the questions types that have no mandatory property - so ignore them
             if ($oQuestion->type != Question::QT_X_TEXT_DISPLAY && $oQuestion->type != Question::QT_VERTICAL_FILE_UPLOAD) {
                 $oQuestion->mandatory = $sMandatory;
@@ -2102,9 +2287,12 @@ class QuestionAdministrationController extends LSBaseController
     /**
      * Change the question group/order position of multiple questions
      *
+     * Note: Questions that do not belong to the survey of the target group are skipped.
+     *
      * @param array $aQids all question id's affected
      * @param int $iQuestionOrder the desired position
      * @param QuestionGroup $oQuestionGroup the desired QuestionGroup
+     * @return void
      * @throws CException
      */
     public static function changeMultipleQuestionPositionAndGroup($aQids, $iQuestionOrder, $oQuestionGroup)
@@ -2116,7 +2304,10 @@ class QuestionAdministrationController extends LSBaseController
             foreach ($aQids as $sQid) {
                 // Question basic infos
                 $iQid = (int)$sQid;
-                $oQuestion = Question::model()->findByAttributes(['qid' => $iQid]); // Question object
+                $oQuestion = Question::model()->findByAttributes(['qid' => $iQid, 'sid' => $oQuestionGroup->sid]); // Question object
+                if (empty($oQuestion)) {
+                    continue;
+                }
                 $oldGid = $oQuestion->gid; // The current GID of the question
                 $oldOrder = $oQuestion->question_order; // Its current order
 
@@ -2159,7 +2350,10 @@ class QuestionAdministrationController extends LSBaseController
             $oTransaction->commit();
         } catch (Exception $e) {
             $oTransaction->rollback();
+            return;
         }
+        // updateAll() bypasses Question::afterSave(), so update the survey's lastmodified timestamp here
+        (new SurveyDetailService())->touchSurveyLastModified((int) $oQuestionGroup->sid);
     }
 
     /**
@@ -2320,9 +2514,12 @@ class QuestionAdministrationController extends LSBaseController
      *
      * todo: this should be moved to model ...
      *
+     * Note: The group is only set if it belongs to the survey of the question.
+     *
      * @param int $iQuestionId
      * @param string $sQuestionType
      * @param int $gid
+     * @param string $questionThemeName
      * @return Question
      * @throws CException
      */
@@ -2336,7 +2533,7 @@ class QuestionAdministrationController extends LSBaseController
         $oQuestion = Question::model()->findByPk($iQuestionId);
 
         if (empty($oQuestion)) {
-            $oQuestion = QuestionCreate::getInstance($iSurveyId, $sQuestionType, $questionThemeName);
+            $oQuestion = QuestionCreate::create($iSurveyId, $sQuestionType, $questionThemeName);
         }
 
         if ($sQuestionType != null) {
@@ -2347,7 +2544,7 @@ class QuestionAdministrationController extends LSBaseController
             $oQuestion->question_theme_name = $questionThemeName;
         }
 
-        if ($gid != null) {
+        if ($gid != null && QuestionGroup::model()->exists('gid = :gid AND sid = :sid', [':gid' => (int) $gid, ':sid' => (int) $oQuestion->sid])) {
             $oQuestion->gid = $gid;
         }
 
@@ -2658,5 +2855,24 @@ class QuestionAdministrationController extends LSBaseController
         }
 
         return $selectorModeClass;
+    }
+
+    /**
+     * Returns the question text (base language) to show in a mass action result table.
+     *
+     * Note: Returns an empty string if the current user has no surveycontent read permission
+     * on the question's survey, so mass actions do not reveal question texts of foreign surveys.
+     *
+     * @param Question $question The question
+     *
+     * @return string
+     */
+    private function getMassActionQuestionText(Question $question): string
+    {
+        if (!Permission::model()->hasSurveyPermission($question->sid, 'surveycontent', 'read')) {
+            return '';
+        }
+        $baseLanguage = $question->survey->language;
+        return (string) ($question->questionl10ns[$baseLanguage]->question ?? '');
     }
 }

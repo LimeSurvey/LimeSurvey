@@ -245,8 +245,6 @@ class Zend_Filter_Input
                 require_once 'Zend/Filter/Exception.php';
                 throw new Zend_Filter_Exception(sprintf('Invalid type "%s" provided to setPluginLoader()', $type));
         }
-
-        return $this;
     }
 
     /**
@@ -354,7 +352,7 @@ class Zend_Filter_Input
     }
 
     /**
-     * @param mixed $value
+     * @param mixed $data
      * @return mixed
      */
     protected function _escapeRecursive($data)
@@ -563,7 +561,6 @@ class Zend_Filter_Input
                 default:
                     require_once 'Zend/Filter/Exception.php';
                     throw new Zend_Filter_Exception("Unknown option '$option'");
-                    break;
             }
         }
 
@@ -852,7 +849,7 @@ class Zend_Filter_Input
 
                     if (is_array($rule)) {
                         $keys      = array_keys($rule);
-                        $classKey  = array_shift($keys);
+                        $classKey  = array_shift($keys) ?? '';
                         if (isset($rule[$classKey])) {
                             $ruleClass = $rule[$classKey];
                             if ($ruleClass === 'NotEmpty') {

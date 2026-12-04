@@ -258,29 +258,6 @@ echo viewHelper::getViewTestTag('dataEntryView');
                     }
                     ?>
         </ul>
-        <div style="display:none" id="ranking-<?php echo $thisqid ?>-maxans"><?php echo $qcount ?></div>
-        <div style="display:none" id="ranking-<?php echo $thisqid ?>-minans">0</div>
-        <div style="display:none" id="ranking-<?php echo $thisqid ?>-name">javatbd<?php echo $fieldname ?></div>
-        <div style="display:none">
-                <?php foreach ($questions as $qrow) {
-                    echo "<div id=\"htmlblock-{$thisqid}-{$qrow['title']}\">{$qrow->questionl10ns[$sDataEntryLanguage]->question}</div>";
-                }
-                ?>
-        </div>
-        <script type='text/javascript'>
-            <!--
-            var aRankingTranslations = {
-                choicetitle: '<?php echo gT("Available items", 'js') ?>',
-                ranktitle: '<?php echo gT("Your ranking", 'js') ?>'
-            };
-            function checkconditions(){
-                // Some space so the EM won't kick in
-            };
-            $(function() {
-                doDragDropRank(<?php echo $thisqid ?>,0,true,true);
-            });
-            -->
-        </script>
         </div></div>
                 <?php
                 break;
@@ -312,7 +289,13 @@ echo viewHelper::getViewTestTag('dataEntryView');
                                 ;
                             }
                             if ($deqrow['other'] == "Y") { ?>
-                                <?php eT("Other", 'html', $sDataEntryLanguage); ?> <input type='text' name='<?php echo $fieldname; ?>_Cother' />
+                                <?php if (!empty($hasOtherChecked)) { ?>
+                                    <input type='checkbox' class='checkboxbtn' name='<?php echo $fieldname; ?>_Cotherchecked' id='answer<?php echo $fieldname; ?>_Cotherchecked' value='Y' />
+                                    <label for='answer<?php echo $fieldname; ?>_Cotherchecked'><?php echo gT("Other", 'html', $sDataEntryLanguage); ?></label>
+                                    <input type='text' name='<?php echo $fieldname; ?>_Cother' aria-label='<?php echo gT("Other", 'html', $sDataEntryLanguage); ?>' />
+                                <?php } else { ?>
+                                    <?php eT("Other", 'html', $sDataEntryLanguage); ?> <input type='text' name='<?php echo $fieldname; ?>_Cother' />
+                                <?php } ?>
                             <?php } ?>
                     </td></tr></table>
 
@@ -322,7 +305,13 @@ echo viewHelper::getViewTestTag('dataEntryView');
                     /><label for='answer<?php echo $fieldname . '_S' . $mearow['qid']; ?>'><?php echo $mearow->questionl10ns[$sDataEntryLanguage]->question; ?></label><br />
                     <?php }
                     if ($deqrow['other'] == "Y") { ?>
-                        <?php eT("Other", 'html', $sDataEntryLanguage); ?> <input type='text' name='<?php echo $fieldname; ?>_Cother' />
+                        <?php if (!empty($hasOtherChecked)) { ?>
+                            <input type='checkbox' class='checkboxbtn' name='<?php echo $fieldname; ?>_Cotherchecked' id='answer<?php echo $fieldname; ?>_Cotherchecked' value='Y' />
+                            <label for='answer<?php echo $fieldname; ?>_Cotherchecked'><?php echo gT("Other", 'html', $sDataEntryLanguage); ?></label>
+                            <input type='text' name='<?php echo $fieldname; ?>_Cother' aria-label='<?php echo gT("Other", 'html', $sDataEntryLanguage); ?>' />
+                        <?php } else { ?>
+                            <?php eT("Other", 'html', $sDataEntryLanguage); ?> <input type='text' name='<?php echo $fieldname; ?>_Cother' />
+                        <?php } ?>
                     <?php }
                 }?>
         </div><?php
@@ -470,7 +459,7 @@ echo viewHelper::getViewTestTag('dataEntryView');
                     $suffix = '';
                 }
 
-                if (intval(trim((string) $qidattributes['maximum_chars'])) > 0 && intval(trim((string) $qidattributes['maximum_chars'])) < 20) { // Limt to 20 chars for numeric
+                if (intval(trim((string) $qidattributes['maximum_chars'])) > 0 && intval(trim((string) $qidattributes['maximum_chars'])) < 20) { // Limit to 20 chars for numeric
                     $maximum_chars = intval(trim((string) $qidattributes['maximum_chars']));
                     $maxlength = "maxlength='{$maximum_chars}' ";
                 } else {
@@ -496,6 +485,7 @@ echo viewHelper::getViewTestTag('dataEntryView');
                 break;
 
             case Question::QT_S_SHORT_FREE_TEXT: //Short free text
+            case Question::QT_J_MAP:
                 ?>
             <div class="col-md-10">
                 <?php
@@ -511,20 +501,21 @@ echo viewHelper::getViewTestTag('dataEntryView');
                     $suffix = '';
                 }
 
-                if (intval(trim((string) $qidattributes['maximum_chars'])) > 0 && intval(trim((string) $qidattributes['maximum_chars'])) < 4000) { // Limit to 4000 to maintain compatibility
-                    $maximum_chars = intval(trim((string) $qidattributes['maximum_chars']));
-                    $maxlength = "maxlength='{$maximum_chars}' ";
+                // Question themes can remove attributes (e.g. the browser detection), the map question type has none of them
+                $maximumChars = intval(trim((string) ($qidattributes['maximum_chars'] ?? '')));
+                if ($maximumChars > 0 && $maximumChars < 4000) { // Limit to 4000 to maintain compatibility
+                    $maxlength = "maxlength='{$maximumChars}' ";
                 } else {
                     $maxlength = "maxlength='4000' "; // Default to 4000 chars if not set within limits
                 }
 
-                if (trim((string) $qidattributes['text_input_width']) != '') {
+                if (trim((string) ($qidattributes['text_input_width'] ?? '')) != '') {
                     $tiwidth = $qidattributes['text_input_width'];
                 } else {
                     $tiwidth = 50;
                 }
 
-                if ($qidattributes['numbers_only'] == 1) {
+                if (($qidattributes['numbers_only'] ?? 0) == 1) {
                     $sSeparator = getRadixPointData($thissurvey['surveyls_numberformat']);
                     $sSeparator = $sSeparator['separator'];
                     $numbersonly = 'onkeypress="return window.LS.goodchars(event,\'-0123456789' . $sSeparator . '\')"';
@@ -532,7 +523,7 @@ echo viewHelper::getViewTestTag('dataEntryView');
                     $numbersonly = '';
                 }
 
-                if (trim((string) $qidattributes['display_rows']) != '') {
+                if (trim((string) ($qidattributes['display_rows'] ?? '')) != '') {
                     //question attribute "display_rows" is set -> we need a textarea to be able to show several rows
                     $drows = $qidattributes['display_rows'];
 

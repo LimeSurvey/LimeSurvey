@@ -1,11 +1,11 @@
-<div id="deleteSurvey_modal" class="modal fade" role="dialog">
+<div id="deleteSurvey_modal" class="modal fade" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="deleteSurveyModalTitle deleteSurveyModalTitle-dialogsr">
     <div class="modal-dialog">
         <!-- Modal content-->
         <div class="modal-content">
             <?php
             App()->getController()->renderPartial(
                 '/layouts/partial_modals/modal_header',
-                ['modalTitle' => gT('Delete survey')]
+                ['modalTitle' => gT('Delete survey'), 'modalTitleId' => 'deleteSurveyModalTitle']
             );
             ?>
             <?php echo CHtml::beginForm(
@@ -15,7 +15,7 @@
             ) ?>
             <input type="hidden" id="deleteSurveyId" name="iSurveyID" value="" />
             <div class="modal-body">
-                <p class="fw-bold">
+                <p role="heading" aria-level="3" class="fw-bold">
                     <?php eT("You are about to delete this survey"); ?> (<?php eT("ID"); ?>: <span id="deleteSurveyIdDisplay"></span>)
                 </p>
                 <p>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { Form } from 'react-bootstrap'
 
 import { useAppState } from 'hooks'
@@ -6,10 +6,9 @@ import { STATES } from 'helpers'
 import { getTooltipMessages } from 'helpers/options'
 
 import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
-import { useQueryClient } from '@tanstack/react-query'
 
 export const Input = ({
-  value = '',
+  value = null,
   defaultValue = '',
   dataTestId,
   onChange = () => {},
@@ -34,6 +33,7 @@ export const Input = ({
   errorMessage,
   inputClass = '',
   labelClass = '',
+  labelTooltip = '',
   showClassWhenValue = false,
   update = () => {},
   activeDisabled = false,
@@ -43,44 +43,27 @@ export const Input = ({
   allowEmpty = true,
   focus,
 }) => {
-  const [canUseAppState, setCanUseAppState] = useState(false)
   const inputRef = inputRefProp ? inputRefProp : useRef(null)
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
 
-  useEffect(() => {
-    try {
-      useQueryClient()
-      setCanUseAppState(true)
-    } catch (error) {
-      setCanUseAppState(false)
-    }
-  }, [])
+  const permissionDisabled =
+    (!hasSurveyUpdatePermission && noPermissionDisabled) || noAccessDisabled
+  const inputDisabled = activeDisabled || disabled || permissionDisabled
 
-  const [isSurveyActive] = canUseAppState
-    ? useAppState(STATES.IS_SURVEY_ACTIVE)
-    : [false]
-  const [hasSurveyUpdatePermission] = canUseAppState
-    ? useAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION)
-    : [true]
-
-  const inputDisabled =
-    (isSurveyActive && activeDisabled) ||
-    disabled ||
-    (!hasSurveyUpdatePermission && noPermissionDisabled) ||
-    noAccessDisabled
-
-  const toolTip =
-    isSurveyActive && activeDisabled
-      ? getTooltipMessages().ACTIVE_DISABLED
-      : (!hasSurveyUpdatePermission && noPermissionDisabled) || noAccessDisabled
-        ? getTooltipMessages().NO_PERMISSION
-        : ''
+  const toolTip = activeDisabled
+    ? getTooltipMessages().ACTIVE_DISABLED
+    : permissionDisabled
+      ? getTooltipMessages().NO_PERMISSION
+      : ''
 
   useEffect(() => {
     if (!inputRef?.current) {
       return
     }
 
-    inputRef.current.value = value || defaultValue
+    inputRef.current.value = value ?? defaultValue
   }, [inputRef, value])
 
   const handleOnChange = (event) => {
@@ -126,9 +109,11 @@ export const Input = ({
           <span className="qe-input-icon-left">{leftIcons}</span>
         )}
         {labelText && (
-          <Form.Label className={`ui-label ${labelClass}`}>
-            {labelText}
-          </Form.Label>
+          <TooltipContainer tip={labelTooltip} showTip={!!labelTooltip}>
+            <Form.Label className={`ui-label ${labelClass}`}>
+              {labelText}
+            </Form.Label>
+          </TooltipContainer>
         )}
         <TooltipContainer tip={toolTip} showTip={inputDisabled}>
           <Form.Control
@@ -139,7 +124,7 @@ export const Input = ({
             data-testid={dataTestId}
             placeholder={placeholder}
             onChange={handleOnChange}
-            defaultValue={defaultValue || value}
+            defaultValue={defaultValue !== '' ? defaultValue : value}
             type={type}
             role={role}
             rows={rows}
