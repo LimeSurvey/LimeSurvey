@@ -93,7 +93,11 @@ class LabelSet extends LSActiveRecord implements PermissionInterface
             $arLabelSet->deleteLabelsForLabelSet();
 
             $bLabelSetDeleted = $arLabelSet->delete();
-            $oTransaction->commit();
+            if ($bLabelSetDeleted) {
+                $oTransaction->commit();
+            } else {
+                $oTransaction->rollback();
+            }
         } catch (Exception $e) {
             $oTransaction->rollback();
             return false;
