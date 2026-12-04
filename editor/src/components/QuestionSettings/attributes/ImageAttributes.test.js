@@ -13,9 +13,33 @@ describe('ImageAttributes', () => {
     await setSurveyUpdatePermission(true)
   })
 
-  test('Should lock the image upload without survey update permission', async () => {
+  test('Should hide the empty image upload without survey update permission', async () => {
     await renderWithProviders(<ImageAttributes noPermissionDisabled={true} />)
     await setSurveyUpdatePermission(false)
+
+    expect(screen.queryByTestId('add-image-or-video')).toBeNull()
+  })
+
+  test('Should leave no divider behind when the empty image upload is hidden', async () => {
+    await renderWithProviders(
+      <ImageAttributes noPermissionDisabled={true} isSimpleSettings={true} />
+    )
+    await setSurveyUpdatePermission(false)
+
+    expect(document.querySelector('hr')).toBeNull()
+  })
+
+  test('Should hide the empty image upload without permission also when it is disabled', async () => {
+    await renderWithProviders(
+      <ImageAttributes noPermissionDisabled={true} activeDisabled={true} />
+    )
+    await setSurveyUpdatePermission(false)
+
+    expect(screen.queryByTestId('add-image-or-video')).toBeNull()
+  })
+
+  test('Should keep the empty image upload visible but disabled for other reasons', async () => {
+    await renderWithProviders(<ImageAttributes disabled={true} />)
 
     expect(getDropZone()).toHaveClass('disabled')
   })

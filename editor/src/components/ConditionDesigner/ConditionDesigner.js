@@ -7,8 +7,6 @@ import { useAppState, useBuffer, useFocused, useConditionDesigner } from 'hooks'
 import { SideBarHeader } from 'components/SideBar'
 import { ArrowLeftIcon } from 'components/icons'
 import { QUESTION_RELEVANCE_DEFAULT_VALUE, STATES } from 'helpers'
-import { getTooltipMessages } from 'helpers/options'
-import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 
 import { previousQuestionsHandler } from './handlers/previousQuestions/previousQuestionsHandler'
 import { ConditionItem } from './ConditionItem'
@@ -43,8 +41,16 @@ export const ConditionDesigner = ({
 }) => {
   const { focused } = useFocused()
   const { addToBuffer } = useBuffer()
+  // The server checks each condition change on its own: Adding needs the
+  // content create permission, changing the update and removing the delete one
   const [hasSurveyUpdatePermission] = useAppState(
     STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
+  const [hasCreatePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
+  )
+  const [hasDeletePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
   )
 
   const [scid, setScid] = useState(scenarioToPatch ? scenarioToPatch.scid : 1)
@@ -64,9 +70,19 @@ export const ConditionDesigner = ({
   const [conditions, setConditions] = useState(initialConditions)
   const [isApplyButtonDisabled, setIsApplyButtonDisabled] = useState(true)
 
-  // Users without update permission only view the scenario
+  // A new scenario only adds conditions. In a saved one, the user can change,
+  // add or remove conditions, each with its own permission.
+  const isNewScenario = scenarioAction === scenarioActions.CREATE
+  const canChangeScenario = isNewScenario
+    ? hasCreatePermission
+    : hasSurveyUpdatePermission || hasCreatePermission || hasDeletePermission
+  const canRenameScenario = isNewScenario
+    ? hasCreatePermission
+    : hasSurveyUpdatePermission
+
+  // Users who may change nothing only view the scenario
   const shouldConfirmOverwrite =
-    hasSurveyUpdatePermission &&
+    canChangeScenario &&
     !!question?.relevance &&
     !question.scenarios?.length &&
     question.relevance !== QUESTION_RELEVANCE_DEFAULT_VALUE
@@ -177,7 +193,7 @@ export const ConditionDesigner = ({
       </div>
       <fieldset
         className="scenario-container"
-        disabled={!hasSurveyUpdatePermission}
+        disabled={!canChangeScenario}
         aria-label={t('Scenario')}
       >
         <div className="scenario-header">
@@ -191,6 +207,7 @@ export const ConditionDesigner = ({
               placeholder={t('Scenario')}
               value={scid}
               min="1"
+              disabled={!canRenameScenario}
             />
           </div>
         </div>
@@ -207,40 +224,41 @@ export const ConditionDesigner = ({
               isFirstQuestion={isFirstQuestion}
               survey={survey}
               isUpdateAction={isUpdateAction()}
+              isLocked={
+                condition.cid
+                  ? !hasSurveyUpdatePermission
+                  : !hasCreatePermission
+              }
+              canDelete={
+                condition.cid ? hasDeletePermission : hasCreatePermission
+              }
             />
           ))}
         </div>
-        <div className="d-flex justify-content-center">
-          <Button
-            className="mb-3"
-            onClick={addCondition}
-            variant="outline-primary"
-            style={{ border: 'none' }}
-            disabled={!isValidScenario}
-          >
-            <PlusLg /> {t('Add condition')}
-          </Button>
-        </div>
-      </fieldset>
-      {conditions.length > 0 && (
-        <div className="p-2 m-2 d-flex justify-content-center">
-          <TooltipContainer
-            tip={getTooltipMessages().NO_PERMISSION}
-            showTip={!hasSurveyUpdatePermission}
-          >
+        {hasCreatePermission && (
+          <div className="d-flex justify-content-center">
             <Button
-              onClick={handleApplyClick}
-              className={`mt-3 condition-apply-button`}
-              variant={
-                isApplyButtonDisabled || !hasSurveyUpdatePermission
-                  ? 'secondary'
-                  : 'primary'
-              }
-              disabled={isApplyButtonDisabled || !hasSurveyUpdatePermission}
+              className="mb-3"
+              onClick={addCondition}
+              variant="outline-primary"
+              style={{ border: 'none' }}
+              disabled={!isValidScenario}
             >
-              {t('Apply')}
+              <PlusLg /> {t('Add condition')}
             </Button>
-          </TooltipContainer>
+          </div>
+        )}
+      </fieldset>
+      {canChangeScenario && conditions.length > 0 && (
+        <div className="p-2 m-2 d-flex justify-content-center">
+          <Button
+            onClick={handleApplyClick}
+            className={`mt-3 condition-apply-button`}
+            variant={isApplyButtonDisabled ? 'secondary' : 'primary'}
+            disabled={isApplyButtonDisabled}
+          >
+            {t('Apply')}
+          </Button>
         </div>
       )}
     </>

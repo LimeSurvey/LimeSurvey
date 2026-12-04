@@ -28,11 +28,6 @@ export const SharingOverview = () => {
   const [link, setLink] = useState('')
   const [selectedLanguage, setSelectedLanguage] = useState(activeLanguage)
 
-  // The alias is survey text: It needs the texts permission
-  const [hasUpdatePermission = false] = useAppState(
-    STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION
-  )
-
   const languageSelectOptions = useMemo(() => {
     const surveyLanguages = survey.language
       .concat(` ${survey.additionalLanguages}`)
@@ -113,10 +108,7 @@ export const SharingOverview = () => {
         <PluginSlot slotName={PLUGIN_SLOTS.SHARING_OVERVIEW_BOTTOM_LEFT} />
         <PluginSlot slotName={PLUGIN_SLOTS.SHARING_OVERVIEW_BOTTOM_RIGHT} />
         <PluginSlot slotName={PLUGIN_SLOTS.SHARING_OVERVIEW_CARD_BOTTOM} />
-        <ParticipantsListCard
-          hasUpdatePermission={hasUpdatePermission}
-          surveyId={surveyId}
-        />
+        <ParticipantsListCard surveyId={surveyId} />
       </div>
     </div>
   )

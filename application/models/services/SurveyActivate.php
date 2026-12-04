@@ -158,6 +158,20 @@ class SurveyActivate
     }
 
     /**
+     * Returns whether restoring the survey's archives would also restore a
+     * participant table. Each archived table type is restored on its own, so
+     * any archived participant table of the survey counts.
+     *
+     * @param int $surveyId The survey to check.
+     * @return bool Whether the survey has an archived participant table.
+     */
+    public function hasArchivedParticipants(int $surveyId): bool
+    {
+        require_once "application/helpers/admin/import_helper.php";
+        return isset(getDeactivatedArchives($surveyId)['tokens']);
+    }
+
+    /**
      * Picks the archive table to restore for each archived table type (responses, questions, tokens, timings ...)
      *
      * @param int $surveyId

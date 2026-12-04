@@ -6,6 +6,7 @@ use LimeSurvey\Api\Command\Request\Request;
 use LimeSurvey\Api\Command\Response\Status\StatusErrorForbidden;
 use LimeSurvey\Api\Command\Response\Status\StatusSuccess;
 use LimeSurvey\Api\Command\V1\SurveyPatch;
+use LimeSurvey\Api\Command\V1\SurveyPatch\OpHandlerImport;
 use LimeSurvey\Api\Command\V1\SurveyPatch\OpHandlerPermissionInterface;
 use LimeSurvey\Api\Command\V1\SurveyPatch\OpHandlerQuestionCondition;
 use LimeSurvey\Api\Command\V1\SurveyPatch\OpHandlerQuestionGroup;
@@ -17,6 +18,7 @@ use LimeSurvey\Api\Command\V1\SurveyPatch\PatcherSurvey;
 use LimeSurvey\DI;
 use LimeSurvey\Models\Services\Exception\NotFoundException;
 use LimeSurvey\Models\Services\Exception\PermissionDeniedException;
+use LimeSurvey\Models\Services\SurveyActivate;
 use LimeSurvey\ObjectPatch\Op\OpStandard;
 use ls\tests\TestBaseClass;
 use ls\tests\unit\api\command\mixin\AssertResponse;
@@ -34,6 +36,15 @@ class SurveyPatchPermissionTest extends TestBaseClass
 
     /** @var int A user who may update the survey settings, but not the survey content or texts. */
     private static int $settingsUserId;
+
+    /** @var int A user who may create responses, but not update the survey content. */
+    private static int $responsesUserId;
+
+    /** @var int A user who may update the survey content, but not create responses. */
+    private static int $contentUserId;
+
+    /** @var int A user who may create responses and participants. */
+    private static int $responsesTokensUserId;
 
     /** @var int A question of the test survey. */
     private static int $questionId;
@@ -62,10 +73,31 @@ class SurveyPatchPermissionTest extends TestBaseClass
             $login
         )->uid;
 
+        self::$responsesUserId = (int) self::createUserWithPermissions(
+            ['users_name' => 'patchresponses', 'full_name' => 'Patch responses', 'email' => 'patchresponses@example.org'],
+            $login
+        )->uid;
+
+        self::$contentUserId = (int) self::createUserWithPermissions(
+            ['users_name' => 'patchcontent', 'full_name' => 'Patch content', 'email' => 'patchcontent@example.org'],
+            $login
+        )->uid;
+
+        self::$responsesTokensUserId = (int) self::createUserWithPermissions(
+            ['users_name' => 'patchrestore', 'full_name' => 'Patch restore', 'email' => 'patchrestore@example.org'],
+            $login
+        )->uid;
+
         foreach (['survey', 'surveycontent', 'surveysettings', 'surveylocale'] as $permission) {
             self::addSurveyPermission(self::$readOnlyUserId, $permission, false);
+            self::addSurveyPermission(self::$responsesTokensUserId, $permission, false);
             self::addSurveyPermission(self::$settingsUserId, $permission, $permission === 'surveysettings');
+            self::addSurveyPermission(self::$responsesUserId, $permission, false);
+            self::addSurveyPermission(self::$contentUserId, $permission, $permission === 'surveycontent');
         }
+        self::addSurveyCreatePermission(self::$responsesUserId, 'responses');
+        self::addSurveyCreatePermission(self::$responsesTokensUserId, 'responses');
+        self::addSurveyCreatePermission(self::$responsesTokensUserId, 'tokens');
     }
 
     /**
@@ -76,7 +108,14 @@ class SurveyPatchPermissionTest extends TestBaseClass
     public static function tearDownAfterClass(): void
     {
         \Yii::app()->session['loginID'] = 1;
-        foreach ([self::$readOnlyUserId, self::$settingsUserId] as $userId) {
+        $userIds = [
+            self::$readOnlyUserId,
+            self::$settingsUserId,
+            self::$responsesUserId,
+            self::$contentUserId,
+            self::$responsesTokensUserId,
+        ];
+        foreach ($userIds as $userId) {
             \Permission::model()->deleteAllByAttributes(['uid' => $userId]);
             \User::model()->deleteByPk($userId);
         }
@@ -185,6 +224,53 @@ class SurveyPatchPermissionTest extends TestBaseClass
             ['qid' => self::$questionId, 'action' => 'conditionScript', 'script' => '1'],
             ['id' => self::$surveyId]
         ));
+    }
+
+    /**
+     * Restoring archived responses writes responses, so it needs the response
+     * create permission, like importing responses in the classic editor. The
+     * survey content update permission isn't enough.
+     *
+     * @return void
+     */
+    public function testRestoringResponsesNeedsResponsesCreatePermission(): void
+    {
+        $handler = DI::getContainer()->get(OpHandlerImport::class);
+
+        // The response create permission is enough: The survey has no archived participants
+        \Yii::app()->session['loginID'] = self::$responsesUserId;
+        $handler->checkPermission($this->restoreResponsesOp());
+        $this->assertSame([], $handler->validateOperation($this->restoreResponsesOp()));
+
+        // The survey content update permission is not
+        \Yii::app()->session['loginID'] = self::$contentUserId;
+        $this->expectException(PermissionDeniedException::class);
+        $handler->checkPermission($this->restoreResponsesOp());
+    }
+
+    /**
+     * Restoring also restores the archived participant table, which needs the
+     * participant create or survey settings update permission, like restoring
+     * it in the classic participant list.
+     *
+     * @return void
+     */
+    public function testRestoringArchivedParticipantsNeedsParticipantCreatePermission(): void
+    {
+        $surveyActivate = \Mockery::mock(SurveyActivate::class);
+        $surveyActivate->shouldReceive('hasArchivedParticipants')
+            ->with(self::$surveyId)
+            ->andReturn(true);
+        $handler = new OpHandlerImport($surveyActivate);
+
+        // Responses and participants may be created
+        \Yii::app()->session['loginID'] = self::$responsesTokensUserId;
+        $handler->checkPermission($this->restoreResponsesOp());
+
+        // Only responses may be created
+        \Yii::app()->session['loginID'] = self::$responsesUserId;
+        $this->expectException(PermissionDeniedException::class);
+        $handler->checkPermission($this->restoreResponsesOp());
     }
 
     /**
@@ -461,6 +547,40 @@ class SurveyPatchPermissionTest extends TestBaseClass
             [':sid' => self::$surveyId]
         );
         \Survey::model()->resetCache();
+    }
+
+    /**
+     * An operation that restores the test survey's archived responses.
+     *
+     * @return OpStandard The operation.
+     */
+    private function restoreResponsesOp(): OpStandard
+    {
+        return OpStandard::factory(
+            'importResponses',
+            'update',
+            self::$surveyId,
+            ['timestamp' => 20250303173908, 'preserveIDs' => false],
+            ['id' => self::$surveyId]
+        );
+    }
+
+    /**
+     * Gives a user the create permission on the test survey.
+     *
+     * @param int $userId The user.
+     * @param string $permission The survey permission, e.g. responses.
+     * @return void
+     */
+    private static function addSurveyCreatePermission(int $userId, string $permission): void
+    {
+        $row = new \Permission();
+        $row->entity = 'survey';
+        $row->entity_id = self::$surveyId;
+        $row->uid = $userId;
+        $row->permission = $permission;
+        $row->create_p = 1;
+        $row->save();
     }
 
     /**

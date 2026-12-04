@@ -9,8 +9,6 @@ import {
 import { QUESTION_RELEVANCE_DEFAULT_VALUE, STATES } from 'helpers'
 import { Button } from 'components/UIComponents'
 import { CloseCircleIcon, ExpandIcon } from 'components/icons'
-import { getTooltipMessages } from 'helpers/options'
-import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 
 import { ExpressionScriptEditorOverlay } from '../Overlays'
 import { handleConditionScriptUpdate } from './handleConditionScriptUpdate'
@@ -23,7 +21,7 @@ import {
 /**
  * Shows the question's condition expression and opens it in the expression
  * editor. Without survey update permission, an existing expression opens
- * read-only, an empty one doesn't open, and the expression can't be reset.
+ * read-only, an empty one has nothing to open, and resetting is hidden.
  * @param {Object} props Component properties.
  * @param {Object} props.question The question with its condition expression.
  * @param {Function} props.onShowPanel Opens the expression panel.
@@ -77,7 +75,6 @@ export const ExpressionScriptInputBox = ({
     !!question.relevance &&
     question.relevance !== QUESTION_RELEVANCE_DEFAULT_VALUE
   const canOpen = hasSurveyUpdatePermission || hasExpression
-  const noPermissionTip = getTooltipMessages().NO_PERMISSION
 
   return (
     <div className="condition-script-trigger">
@@ -94,16 +91,19 @@ export const ExpressionScriptInputBox = ({
           }
         }}
       >
+        {/* Users who may not enter an expression aren't asked to */}
         {question?.relevance === QUESTION_RELEVANCE_DEFAULT_VALUE
-          ? t('Enter expression...')
+          ? hasSurveyUpdatePermission
+            ? t('Enter expression...')
+            : t('None')
           : question?.relevance || ''}
       </span>
       <div className="d-flex gap-2">
-        <TooltipContainer tip={noPermissionTip} showTip={!canOpen}>
+        {/* Viewing is allowed: Only an empty expression has nothing to show */}
+        {canOpen && (
           <Button
             className="d-flex align-items-center p-0 text-secondary"
             variant="link"
-            disabled={!canOpen}
             ariaLabel={t('Expand expression script')}
             onClick={() => {
               showConditionPopup({
@@ -125,26 +125,21 @@ export const ExpressionScriptInputBox = ({
           >
             <ExpandIcon />
           </Button>
-        </TooltipContainer>
-        {hasExpression && (
-          <TooltipContainer
-            tip={noPermissionTip}
-            showTip={!hasSurveyUpdatePermission}
+        )}
+        {/* Resetting is hidden, not disabled, without the permission */}
+        {hasExpression && hasSurveyUpdatePermission && (
+          <Button
+            className="d-flex align-items-center p-0"
+            variant="link"
+            ariaLabel={t('Delete all conditions')}
+            onClick={() => {
+              showResetAllConditionsOverlay({
+                onConfirmDelete: () => handleApply('1'),
+              })
+            }}
           >
-            <Button
-              className="d-flex align-items-center p-0"
-              variant="link"
-              disabled={!hasSurveyUpdatePermission}
-              ariaLabel={t('Delete all conditions')}
-              onClick={() => {
-                showResetAllConditionsOverlay({
-                  onConfirmDelete: () => handleApply('1'),
-                })
-              }}
-            >
-              <CloseCircleIcon />
-            </Button>
-          </TooltipContainer>
+            <CloseCircleIcon />
+          </Button>
         )}
       </div>
     </div>

@@ -11,8 +11,6 @@ import {
 } from 'helpers'
 import { Button } from 'components'
 import { CloseCircleIcon } from 'components/icons'
-import { getTooltipMessages } from 'helpers/options'
-import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 
 import {
   getApiOperationActions,
@@ -141,11 +139,9 @@ export const ScenarioList = ({
             >
               {format(t('Scenario %s'), scenario.scid)}
             </span>
-            <div className="d-flex gap-2">
-              <TooltipContainer
-                tip={getTooltipMessages().NO_PERMISSION}
-                showTip={!hasDeletePermission}
-              >
+            {/* Deleting is hidden, not disabled, without the permission */}
+            {hasDeletePermission && (
+              <div className="d-flex gap-2">
                 <Button
                   className="d-flex align-items-center p-0 text-secondary"
                   variant="link"
@@ -155,13 +151,12 @@ export const ScenarioList = ({
                       handleDeleteScenario
                     )
                   }
-                  disabled={!hasDeletePermission}
                   ariaLabel={format(t('Delete scenario %s'), scenario.scid)}
                 >
                   <CloseCircleIcon />
                 </Button>
-              </TooltipContainer>
-            </div>
+              </div>
+            )}
           </div>
         )
       })}

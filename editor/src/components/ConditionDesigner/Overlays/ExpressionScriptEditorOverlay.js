@@ -74,9 +74,11 @@ export const ExpressionScriptEditorOverlay = ({
       <div className="condition-designer-overlay-title">
         <p>{t('Condition code')}</p>
       </div>
-      <p className="condition-designer-overlay-message">
-        {t('Edit or copy large conditions')}
-      </p>
+      {!readOnly && (
+        <p className="condition-designer-overlay-message">
+          {t('Edit or copy large conditions')}
+        </p>
+      )}
       <div className="text-start condition-designer-overlay-textarea-container">
         <ExpressionScriptEditor
           id="expression-script-editor"
@@ -100,16 +102,18 @@ export const ExpressionScriptEditorOverlay = ({
           className="condition-designer-overlay-secondary-button"
           onClick={() => SwalAlert.close()}
         >
-          {t('Cancel')}
+          {readOnly ? t('Close') : t('Cancel')}
         </Button>
-        <Button
-          variant="primary"
-          className="condition-designer-overlay-primary-button"
-          disabled={readOnly || isValidRelevanceValue(cleanContent, question)}
-          onClick={() => handleApplyClick()}
-        >
-          {t('Apply')}
-        </Button>
+        {!readOnly && (
+          <Button
+            variant="primary"
+            className="condition-designer-overlay-primary-button"
+            disabled={isValidRelevanceValue(cleanContent, question)}
+            onClick={() => handleApplyClick()}
+          >
+            {t('Apply')}
+          </Button>
+        )}
       </div>
     </div>
   )

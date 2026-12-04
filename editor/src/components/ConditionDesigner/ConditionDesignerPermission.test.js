@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import 'tests/mocks'
@@ -12,6 +12,7 @@ import { STATES } from 'helpers'
 import { AddScenario } from './AddScenario'
 import { ConditionDesigner } from './ConditionDesigner'
 import { ScenarioList } from './ScenarioList'
+import { ConditionItem } from './ConditionItem'
 import { ExpressionScript } from './ExpressionScript/ExpressionScript'
 import { ExpressionScriptInputBox } from './ExpressionScript/ExpressionScriptInputBox'
 import { ExpressionScriptEditorOverlay } from './Overlays/ExpressionScriptEditorOverlay'
@@ -28,6 +29,40 @@ const question = {
 
 const questionWithoutCondition = { qid: 1, relevance: '1', scenarios: [] }
 
+const conditionItemProps = {
+  index: 0,
+  condition: { cid: 5, cfieldname: '', sourceType: 'question' },
+  previousQuestions: [],
+  updateCondition: jest.fn(),
+  removeCondition: jest.fn(),
+  survey: { sid: 1, questionGroups: [] },
+  isUpdateAction: true,
+}
+
+const designerProps = {
+  question: { qid: 1, relevance: '1', scenarios: [] },
+  survey: { sid: 1, questionGroups: [] },
+  update: jest.fn(),
+  language: 'en',
+  groupIndex: 0,
+  questionIndex: 0,
+}
+
+const savedScenario = {
+  qid: 1,
+  scid: 1,
+  conditions: [
+    {
+      cid: 5,
+      qid: 1,
+      scenario: 1,
+      cfieldname: '',
+      method: '==',
+      value: '',
+    },
+  ],
+}
+
 describe('Condition designer without survey update permission', () => {
   afterEach(async () => {
     await setSurveyUpdatePermission(true)
@@ -35,21 +70,18 @@ describe('Condition designer without survey update permission', () => {
     await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
   })
 
-  test('disables the button to add a scenario', async () => {
-    const onShowPanel = jest.fn()
-    await renderWithProviders(<AddScenario onShowPanel={onShowPanel} />)
+  test('hides the button to add a scenario', async () => {
+    await renderWithProviders(<AddScenario onShowPanel={jest.fn()} />)
     await setSurveyUpdatePermission(false)
     // A read-only user may not add content either
     await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
 
-    const add = screen.getByRole('button', { name: 'New logic' })
-    expect(add).toBeDisabled()
-    await userEvent.click(add)
-
-    expect(onShowPanel).not.toHaveBeenCalled()
+    expect(screen.getByText('Condition designer')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New logic' })).toBeNull()
+    expect(screen.queryByText('New logic')).toBeNull()
   })
 
-  test('opens a scenario to view it and disables deleting it', async () => {
+  test('opens a scenario to view it and hides deleting it', async () => {
     const setScenarioToPatch = jest.fn()
     await renderWithProviders(
       <ScenarioList
@@ -62,14 +94,14 @@ describe('Condition designer without survey update permission', () => {
     await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, false)
 
     expect(
-      screen.getByRole('button', { name: 'Delete scenario 1' })
-    ).toBeDisabled()
+      screen.queryByRole('button', { name: 'Delete scenario 1' })
+    ).toBeNull()
     await userEvent.click(screen.getByText('Scenario 1'))
 
     expect(setScenarioToPatch).toHaveBeenCalled()
   })
 
-  test('opens an existing expression to view it and disables resetting it', async () => {
+  test('opens an existing expression to view it and hides resetting it', async () => {
     const onShowPanel = jest.fn()
     await renderWithProviders(
       <ExpressionScriptInputBox question={question} onShowPanel={onShowPanel} />
@@ -80,14 +112,14 @@ describe('Condition designer without survey update permission', () => {
       screen.getByRole('button', { name: 'Expand expression script' })
     ).toBeEnabled()
     expect(
-      screen.getByRole('button', { name: 'Delete all conditions' })
-    ).toBeDisabled()
+      screen.queryByRole('button', { name: 'Delete all conditions' })
+    ).toBeNull()
     await userEvent.click(screen.getByText('Q0 == "Y"'))
 
     expect(onShowPanel).toHaveBeenCalled()
   })
 
-  test('does not open an empty expression', async () => {
+  test('offers nothing to open for an empty expression', async () => {
     const onShowPanel = jest.fn()
     await renderWithProviders(
       <ExpressionScriptInputBox
@@ -98,14 +130,15 @@ describe('Condition designer without survey update permission', () => {
     await setSurveyUpdatePermission(false)
 
     expect(
-      screen.getByRole('button', { name: 'Expand expression script' })
-    ).toBeDisabled()
-    await userEvent.click(screen.getByText('Enter expression...'))
+      screen.queryByRole('button', { name: 'Expand expression script' })
+    ).toBeNull()
+    expect(screen.queryByText('Enter expression...')).toBeNull()
+    await userEvent.click(screen.getByText('None'))
 
     expect(onShowPanel).not.toHaveBeenCalled()
   })
 
-  test('shows a scenario read-only in the condition designer', async () => {
+  test('shows a scenario read-only in the condition designer, without actions', async () => {
     await renderWithProviders(
       <ConditionDesigner
         question={question}
@@ -117,20 +150,23 @@ describe('Condition designer without survey update permission', () => {
       />
     )
     await setSurveyUpdatePermission(false)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, false)
 
     expect(screen.getByRole('group', { name: 'Scenario' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
+    expect(screen.queryByText('Add condition')).toBeNull()
   })
 
-  test('shows the expression read-only in the expression panel', async () => {
+  test('shows the expression read-only in the expression panel, without Apply', async () => {
     await renderWithProviders(<ExpressionScript question={question} />)
     await setSurveyUpdatePermission(false)
 
     expect(document.querySelector('[aria-readonly="true"]')).not.toBeNull()
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
   })
 
-  test('shows the expression read-only in the expression popup', async () => {
+  test('shows the expression read-only in the expression popup, without Apply', async () => {
     await renderWithProviders(
       <ExpressionScriptEditorOverlay
         question={question}
@@ -140,10 +176,13 @@ describe('Condition designer without survey update permission', () => {
     )
 
     expect(document.querySelector('[aria-readonly="true"]')).not.toBeNull()
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
+    expect(screen.queryByText('Edit or copy large conditions')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
   })
 
-  test('disables deleting a scenario without the content delete permission', async () => {
+  test('hides deleting a scenario without the content delete permission', async () => {
     await setSurveyUpdatePermission(true)
     await renderWithProviders(
       <ScenarioList question={question} setScenarioToPatch={jest.fn()} />
@@ -151,17 +190,82 @@ describe('Condition designer without survey update permission', () => {
     await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, false)
 
     expect(
-      screen.getByRole('button', { name: 'Delete scenario 1' })
-    ).toBeDisabled()
-    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, true)
+      screen.queryByRole('button', { name: 'Delete scenario 1' })
+    ).toBeNull()
   })
 
-  test('disables adding a scenario without the content create permission', async () => {
+  test('hides adding a scenario without the content create permission', async () => {
     await setSurveyUpdatePermission(true)
     await renderWithProviders(<AddScenario onShowPanel={jest.fn()} />)
     await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
 
-    expect(screen.getByRole('button', { name: 'New logic' })).toBeDisabled()
-    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
+    expect(screen.queryByRole('button', { name: 'New logic' })).toBeNull()
+  })
+
+  test('hides deleting a saved condition without the content delete permission', async () => {
+    await renderWithProviders(
+      <ConditionItem {...conditionItemProps} canDelete={false} />
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Delete condition' })
+    ).toBeNull()
+
+    cleanup()
+    await renderWithProviders(
+      <ConditionItem {...conditionItemProps} canDelete={true} />
+    )
+    expect(
+      screen.getByRole('button', { name: 'Delete condition' })
+    ).toBeInTheDocument()
+  })
+
+  test('locks a condition whose change the user may not save', async () => {
+    await renderWithProviders(
+      <ConditionItem {...conditionItemProps} isLocked={true} />
+    )
+
+    expect(screen.getByRole('group', { name: 'Condition 1' })).toBeDisabled()
+  })
+
+  test('lets a user with only the create permission build a new scenario', async () => {
+    await renderWithProviders(<ConditionDesigner {...designerProps} />)
+    await setSurveyUpdatePermission(false)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, false)
+
+    expect(screen.getByRole('group', { name: 'Scenario' })).toBeEnabled()
+    expect(screen.getByRole('group', { name: 'Condition 1' })).toBeEnabled()
+    expect(screen.getByText('Add condition')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument()
+  })
+
+  test('lets a user with only the delete permission remove saved conditions', async () => {
+    await renderWithProviders(
+      <ConditionDesigner {...designerProps} scenarioToPatch={savedScenario} />
+    )
+    await setSurveyUpdatePermission(false)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
+
+    expect(screen.getByRole('group', { name: 'Condition 1' })).toBeDisabled()
+    expect(screen.queryByText('Add condition')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Delete condition' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument()
+  })
+
+  test('hides adding conditions to a saved scenario without the create permission', async () => {
+    await renderWithProviders(
+      <ConditionDesigner {...designerProps} scenarioToPatch={savedScenario} />
+    )
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
+
+    expect(screen.getByRole('group', { name: 'Condition 1' })).toBeEnabled()
+    expect(screen.queryByText('Add condition')).toBeNull()
+  })
+
+  test('keeps the actions with all permissions', async () => {
+    await renderWithProviders(<AddScenario onShowPanel={jest.fn()} />)
+
+    expect(screen.getByRole('button', { name: 'New logic' })).toBeEnabled()
   })
 })

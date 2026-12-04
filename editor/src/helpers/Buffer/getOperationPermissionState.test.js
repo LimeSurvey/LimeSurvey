@@ -24,7 +24,7 @@ describe('getOperationPermissionState', () => {
     [Entities.questionGroupL10n, STATES.HAS_SURVEY_UPDATE_PERMISSION],
     [Entities.questionGroupReorder, STATES.HAS_SURVEY_UPDATE_PERMISSION],
     [Entities.questionCondition, STATES.HAS_SURVEY_UPDATE_PERMISSION],
-    [Entities.importResponses, STATES.HAS_SURVEY_UPDATE_PERMISSION],
+    [Entities.importResponses, STATES.HAS_RESPONSES_CREATE_PERMISSION],
     [Entities.survey, STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION],
     [Entities.accessMode, STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION],
     [Entities.languageSetting, STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION],

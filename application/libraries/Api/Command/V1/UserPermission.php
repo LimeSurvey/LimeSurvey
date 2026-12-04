@@ -68,7 +68,8 @@ class UserPermission implements CommandInterface
      * and themeOptionsUpdate (survey settings or global theme update).
      * surveyUpdate is true when the user has one of the survey-level update
      * rights; the global theme right alone doesn't count. tokensCreate and
-     * tokensDelete are needed to switch the access mode.
+     * tokensDelete are needed to switch the access mode. participantsAccess
+     * opens the participant list page, with the rights that page accepts.
      *
      * The export and import flags match the checks of the classic export and the
      * survey import: Exporting the structure needs survey content export, the
@@ -80,8 +81,8 @@ class UserPermission implements CommandInterface
      *
      * @param int $surveyId The survey to resolve the permissions for.
      * @return array<string, bool> The flags surveyRead, surveyUpdate, the area flags, tokensCreate,
-     *   tokensDelete, responsesRead, responsesUpdate, surveyActivation, surveyExport,
-     *   surveyArchiveExport and surveyCreate.
+     *   tokensDelete, participantsAccess, responsesRead, responsesUpdate, responsesCreate,
+     *   surveyActivation, surveyExport, surveyArchiveExport and surveyCreate.
      */
     private function getEffectiveSurveyPermissions(int $surveyId): array
     {
@@ -106,10 +107,19 @@ class UserPermission implements CommandInterface
             'themeOptionsUpdate' => $themeOptionsUpdate,
             'tokensCreate' => $can('tokens', 'create'),
             'tokensDelete' => $can('tokens', 'delete'),
+            // The same rights as the classic participant list page
+            'participantsAccess' => $settingsUpdate
+                || $can('tokens', 'read')
+                || $can('tokens', 'create')
+                || $can('tokens', 'update')
+                || $can('tokens', 'export')
+                || $can('tokens', 'import'),
             'responsesRead' => $can('responses', 'read')
                 || $can('responses', 'update')
                 || $can('statistics', 'read'),
             'responsesUpdate' => $can('responses', 'update'),
+            // Keeping the archived responses on activation restores them
+            'responsesCreate' => $can('responses', 'create'),
             'surveyActivation' => $can('surveyactivation', 'update'),
             'surveyExport' => $can('surveycontent', 'export'),
             'surveyArchiveExport' => $can('surveycontent', 'export')

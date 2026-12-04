@@ -184,6 +184,44 @@ class UserPermissionTest extends TestBaseClass
     }
 
     /**
+     * The participant list page opens with any participant right or the survey
+     * settings update right, like the classic participants page.
+     *
+     * @return void
+     */
+    public function testParticipantRightsOrSettingsUpdateGiveParticipantsAccess(): void
+    {
+        foreach (['read', 'create', 'update', 'export', 'import'] as $crud) {
+            $this->assertTrue(
+                $this->getEffectivePermissions(['tokens' => [$crud]])['participantsAccess'],
+                "tokens $crud"
+            );
+        }
+        $this->assertTrue(
+            $this->getEffectivePermissions(['surveysettings' => ['update']])['participantsAccess']
+        );
+        $this->assertFalse(
+            $this->getEffectivePermissions(['tokens' => ['delete'], 'surveycontent' => ['update']])['participantsAccess']
+        );
+    }
+
+    /**
+     * Keeping the archived responses on activation restores them, which needs
+     * the response create permission.
+     *
+     * @return void
+     */
+    public function testResponsesCreateGivesResponsesCreate(): void
+    {
+        $this->assertTrue(
+            $this->getEffectivePermissions(['responses' => ['create']])['responsesCreate']
+        );
+        $this->assertFalse(
+            $this->getEffectivePermissions(['surveycontent' => ['update']])['responsesCreate']
+        );
+    }
+
+    /**
      * Runs the command for survey 123 with the given permissions and returns its effective flags.
      *
      * @param array<string, string[]> $granted The granted survey rights per permission, e.g. ['surveycontent' => ['update']].

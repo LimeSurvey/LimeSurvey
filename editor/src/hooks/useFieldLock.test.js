@@ -145,4 +145,28 @@ describe('useFieldLock', () => {
 
     expect(result.current.isReadOnly).toBe(false)
   })
+
+  test('reports the permission lock also on an active survey', () => {
+    const { result } = renderFieldLock(
+      { activeDisabled: true, noPermissionDisabled: true },
+      false
+    )
+
+    expect(result.current.isPermissionLocked).toBe(true)
+  })
+
+  test('reports a missing access as a permission lock', () => {
+    const { result } = renderFieldLock({ noAccessDisabled: true }, true)
+
+    expect(result.current.isPermissionLocked).toBe(true)
+  })
+
+  test('reports no permission lock with survey update permission', () => {
+    const { result } = renderFieldLock(
+      { activeDisabled: true, noPermissionDisabled: true },
+      true
+    )
+
+    expect(result.current.isPermissionLocked).toBe(false)
+  })
 })

@@ -38,7 +38,7 @@ const EMPTY_IMAGE_VALUE = {}
  * @param {boolean} props.noPermissionDisabled Whether the image is locked without survey update permission.
  * @param {boolean} props.noAccessDisabled Whether the image is locked because the user has no access to it.
  * @param {string} props.wrapperClass Extra classes for the wrapper.
- * @returns {JSX.Element} The image attributes.
+ * @returns {?JSX.Element} The image attributes, or nothing when the user may not upload and no image is set.
  */
 export const ImageAttributes = ({
   update,
@@ -50,7 +50,7 @@ export const ImageAttributes = ({
   noAccessDisabled = false,
   wrapperClass = '',
 }) => {
-  const { isDisabled, isReadOnly, toolTip } = useFieldLock({
+  const { isDisabled, isReadOnly, isPermissionLocked, toolTip } = useFieldLock({
     activeDisabled,
     disabled,
     noPermissionDisabled,
@@ -181,6 +181,11 @@ export const ImageAttributes = ({
   }
 
   const handleClose = () => setShow(false)
+
+  // Users who may not upload see nothing of an empty image setting
+  if (isPermissionLocked && !previewUrl) {
+    return null
+  }
 
   return (
     <>

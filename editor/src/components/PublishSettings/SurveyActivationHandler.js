@@ -63,7 +63,12 @@ const SurveyActivationHandler = forwardRef(
     const [canUpdateSettings] = useAppState(
       STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION
     )
-    const [canUpdateContent] = useAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION)
+    const [canCreateResponses] = useAppState(
+      STATES.HAS_RESPONSES_CREATE_PERMISSION
+    )
+    const [canCreateParticipants] = useAppState(
+      STATES.HAS_TOKENS_CREATE_PERMISSION
+    )
     const [isSurveyActive, setIsSurveyActive] = useAppState(
       STATES.IS_SURVEY_ACTIVE,
       false
@@ -212,7 +217,12 @@ const SurveyActivationHandler = forwardRef(
         // Pausing and keeping the responses need more than the activation right
         hiddenChoices: getHiddenStatusSwitchChoices({
           canUpdateSettings,
-          canUpdateContent,
+          canCreateResponses,
+          canCreateParticipants,
+          // Any archived participant table is restored, whichever archive is chosen
+          hasArchivedParticipants: surveyArchives.some((archive) =>
+            archive.types?.includes('tokens')
+          ),
         }),
       }
 

@@ -11,8 +11,10 @@ import { useAreaUpdatePermission } from 'providers/PermissionArea'
  * @param {boolean} props.disabled Whether the field is disabled for another reason.
  * @param {boolean} props.noPermissionDisabled Whether the field is locked without survey update permission.
  * @param {boolean} props.noAccessDisabled Whether the field is locked because the user has no access to it.
- * @returns {{isDisabled: boolean, isReadOnly: boolean, toolTip: string}} Whether the field is locked,
- *   whether it is locked only for a missing permission, and the reason to show, or '' for none.
+ * @returns {{isDisabled: boolean, isReadOnly: boolean, isPermissionLocked: boolean, toolTip: string}}
+ *   Whether the field is locked, whether it is locked only for a missing permission, whether
+ *   it is locked for a missing permission (whatever else locks it), and the reason to show,
+ *   or '' for none.
  */
 export const useFieldLock = ({
   activeDisabled = false,
@@ -33,5 +35,8 @@ export const useFieldLock = ({
       ? getTooltipMessages().NO_PERMISSION
       : ''
 
-  return { isDisabled, isReadOnly, toolTip }
+  // Action buttons (upload, reset) are hidden for this, not just disabled
+  const isPermissionLocked = !!isPermissionDisabled
+
+  return { isDisabled, isReadOnly, isPermissionLocked, toolTip }
 }

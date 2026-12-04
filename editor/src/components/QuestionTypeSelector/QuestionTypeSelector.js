@@ -20,6 +20,7 @@ import { STATES } from 'helpers'
  * @param {boolean} props.disableAddingQuestions Whether the items can't be selected
  * @param {boolean} props.attributeTypeSelector Whether the selector is shown in the question settings
  * @param {string} [props.onlyType] Lists only the themes of this question type, e.g. in an active survey
+ * @returns {JSX.Element} The question type selector.
  */
 export const QuestionTypeSelector = ({
   callBack,
@@ -30,6 +31,12 @@ export const QuestionTypeSelector = ({
   const [hasCreatePermission] = useAppState(
     STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
   )
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
+  // In the inserter, adding a question needs the content update permission.
+  // The question type setting locks its field itself.
+  const canAddQuestions = attributeTypeSelector || hasSurveyUpdatePermission
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedItemIndex, setSelectedItemIndex] = useState(-1)
   const searchInputRef = useRef(null)
@@ -38,31 +45,30 @@ export const QuestionTypeSelector = ({
   const [searchedQuestionTypeOrGroup, setSearchedQuestionTypeOrGroup] =
     useState([])
 
-  const filteredItemsLists = getQuestionItemsList().reduce(
-    (result, currentItem) => {
-      // Hidden items are left out, so that the keyboard navigation can't reach them
-      const filteredItems = currentItem.items.filter(
-        (item) =>
-          item.label.toLowerCase().includes(searchTerm.toLowerCase()) &&
-          !item.hidden &&
-          (!onlyType || item.value === onlyType)
-      )
+  const filteredItemsLists = (
+    canAddQuestions ? getQuestionItemsList() : []
+  ).reduce((result, currentItem) => {
+    // Hidden items are left out, so that the keyboard navigation can't reach them
+    const filteredItems = currentItem.items.filter(
+      (item) =>
+        item.label.toLowerCase().includes(searchTerm.toLowerCase()) &&
+        !item.hidden &&
+        (!onlyType || item.value === onlyType)
+    )
 
-      if (filteredItems.length) {
-        result.push({
-          title: currentItem.title,
-          icon: currentItem.icon,
-          items: filteredItems,
-        })
-      }
+    if (filteredItems.length) {
+      result.push({
+        title: currentItem.title,
+        icon: currentItem.icon,
+        items: filteredItems,
+      })
+    }
 
-      return result
-    },
-    []
-  )
+    return result
+  }, [])
 
   useEffect(() => {
-    searchInputRef.current.focus({ preventScroll: true })
+    searchInputRef.current?.focus({ preventScroll: true })
 
     const itemsLength = filteredItemsLists.reduce(
       (acc, curr) => acc + curr.items.length,
@@ -206,23 +212,25 @@ export const QuestionTypeSelector = ({
   }
   return (
     <div className="question-type-selector border border-primary rounded border-2 shadow-sm position-relative">
-      <div className="search" style={{ marginBottom: 26, height: 52 }}>
-        <Input
-          value={searchTerm}
-          placeholder={t('Search for a question type')}
-          id="question-type-search"
-          inputRef={searchInputRef}
-          dataTestId={'question-type-search'}
-          Icon={searchIcon}
-          onChange={(e) => {
-            setSearchTerm(e.target.value)
-            setSelectedItemIndex(-1)
-          }}
-          inputClass="question-inserter-search"
-          className="h-100"
-          autoComplete={false}
-        />
-      </div>
+      {canAddQuestions && (
+        <div className="search" style={{ marginBottom: 26, height: 52 }}>
+          <Input
+            value={searchTerm}
+            placeholder={t('Search for a question type')}
+            id="question-type-search"
+            inputRef={searchInputRef}
+            dataTestId={'question-type-search'}
+            Icon={searchIcon}
+            onChange={(e) => {
+              setSearchTerm(e.target.value)
+              setSelectedItemIndex(-1)
+            }}
+            inputClass="question-inserter-search"
+            className="h-100"
+            autoComplete={false}
+          />
+        </div>
+      )}
       <div ref={listRef} className="list d-flex">
         <div
           style={{ width: '25%', minHeight: '300px' }}

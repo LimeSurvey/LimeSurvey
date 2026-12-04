@@ -214,3 +214,31 @@ describe('QuestionTypeSelector add question group', () => {
     expect(screen.getByText('Add question group')).toBeInTheDocument()
   })
 })
+
+describe('QuestionTypeSelector question types', () => {
+  afterEach(async () => {
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
+  })
+
+  test('are hidden in the inserter without the content update permission', async () => {
+    await renderWithProviders(<QuestionTypeSelector callBack={jest.fn()} />)
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
+
+    expect(
+      screen.queryAllByTestId('question-type-selector-label')
+    ).toHaveLength(0)
+    expect(screen.queryByTestId('question-type-search')).toBeNull()
+    expect(screen.getByText('Add question group')).toBeInTheDocument()
+  })
+
+  test('stay listed when the selector shows the question type setting', async () => {
+    await renderWithProviders(
+      <QuestionTypeSelector callBack={jest.fn()} attributeTypeSelector={true} />
+    )
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
+
+    expect(
+      screen.queryAllByTestId('question-type-selector-label').length
+    ).toBeGreaterThan(0)
+  })
+})

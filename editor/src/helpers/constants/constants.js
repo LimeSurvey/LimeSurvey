@@ -50,6 +50,7 @@ export const STATES = {
   HAS_THEME_OPTIONS_UPDATE_PERMISSION: 'has_theme_options_update_permission',
   HAS_TOKENS_CREATE_PERMISSION: 'has_tokens_create_permission',
   HAS_TOKENS_DELETE_PERMISSION: 'has_tokens_delete_permission',
+  HAS_PARTICIPANTS_ACCESS_PERMISSION: 'has_participants_access_permission',
   IS_SURVEY_SHARE_MENU_OPEN: 'is_survey_share_menu_open',
   SITE_SETTINGS: 'site_settings',
   SURVEY_GROUPS: 'survey_groups',
@@ -75,6 +76,7 @@ export const STATES = {
   USER_PERMISSIONS: 'user_permissions',
   HAS_RESPONSES_READ_PERMISSION: 'has_responses_read_permission',
   HAS_RESPONSES_UPDATE_PERMISSION: 'has_responses_update_permission',
+  HAS_RESPONSES_CREATE_PERMISSION: 'has_responses_create_permission',
   SURVEY_REQUEST_UTC_TIMESTAMP: 'survey_request_utc_timestamp',
   REQUESTED_SURVEY_ID: 'requested_survey_id',
   LOADED_SURVEY_ID: 'loaded_survey_id',
@@ -95,9 +97,11 @@ export const EFFECTIVE_PERMISSION_STATES = {
   themeOptionsUpdate: STATES.HAS_THEME_OPTIONS_UPDATE_PERMISSION,
   tokensCreate: STATES.HAS_TOKENS_CREATE_PERMISSION,
   tokensDelete: STATES.HAS_TOKENS_DELETE_PERMISSION,
+  participantsAccess: STATES.HAS_PARTICIPANTS_ACCESS_PERMISSION,
   surveyActivation: STATES.HAS_SURVEY_ACTIVATION_PERMISSION,
   responsesRead: STATES.HAS_RESPONSES_READ_PERMISSION,
   responsesUpdate: STATES.HAS_RESPONSES_UPDATE_PERMISSION,
+  responsesCreate: STATES.HAS_RESPONSES_CREATE_PERMISSION,
 }
 
 export const TUTORIALS = {

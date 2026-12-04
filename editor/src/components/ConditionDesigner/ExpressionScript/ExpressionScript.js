@@ -156,20 +156,19 @@ export const ExpressionScript = ({ question, onNavigateBack = () => {} }) => {
         </div>
       </div>
 
-      <div className="p-2 m-2 d-flex justify-content-center">
-        <Button
-          onClick={handleApplyClick}
-          variant={
-            isValidRelevanceValue(content, question) ? 'secondary' : 'primary'
-          }
-          disabled={
-            !hasSurveyUpdatePermission ||
-            isValidRelevanceValue(content, question)
-          }
-        >
-          {t('Apply')}
-        </Button>
-      </div>
+      {hasSurveyUpdatePermission && (
+        <div className="p-2 m-2 d-flex justify-content-center">
+          <Button
+            onClick={handleApplyClick}
+            variant={
+              isValidRelevanceValue(content, question) ? 'secondary' : 'primary'
+            }
+            disabled={isValidRelevanceValue(content, question)}
+          >
+            {t('Apply')}
+          </Button>
+        </div>
+      )}
     </>
   )
 }

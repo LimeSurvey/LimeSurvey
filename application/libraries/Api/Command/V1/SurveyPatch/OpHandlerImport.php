@@ -71,33 +71,45 @@ class OpHandlerImport implements OpHandlerInterface, OpHandlerPermissionInterfac
 
     /**
      * Checks if patch is valid for this operation.
-     * @param OpInterface $op
-     * @return array
-     * @throws NotFoundException
-     * @throws PermissionDeniedException
+     *
+     * @param OpInterface $op The operation to validate.
+     * @return array An empty list: The operation has no validation errors.
+     * @throws NotFoundException If the survey id is not a number.
+     * @throws PermissionDeniedException If the user may not restore responses.
      */
     public function validateOperation(OpInterface $op): array
     {
-        if (!($sid = intval($op->getEntityId()))) {
+        if (!intval($op->getEntityId())) {
             throw new NotFoundException('sid is not a number');
         }
-        if (!Permission::model()->hasSurveyPermission($sid, 'surveycontent', 'update')) {
-            throw new PermissionDeniedException('Permission denied for this survey');
-        }
+        $this->checkPermission($op);
         return [];
     }
 
     /**
      * Checks that the current user may apply the operation, without applying it.
+     * The same rights as in the classic editor apply: Restoring the archived
+     * responses needs the response create permission, and restoring an archived
+     * participant table needs the participant create or the survey settings
+     * update permission.
      *
      * @param OpInterface $op The operation to check.
      * @return void
-     * @throws \LimeSurvey\Models\Services\Exception\PermissionDeniedException If the user may not apply the operation.
+     * @throws PermissionDeniedException If the user may not restore the archives.
      */
     public function checkPermission(OpInterface $op): void
     {
-        if (!\Permission::model()->hasSurveyPermission((int)$op->getEntityId(), 'surveycontent', 'update')) {
-            throw new \LimeSurvey\Models\Services\Exception\PermissionDeniedException('Permission denied for this survey');
+        $surveyId = (int)$op->getEntityId();
+        $permission = Permission::model();
+        if (!$permission->hasSurveyPermission($surveyId, 'responses', 'create')) {
+            throw new PermissionDeniedException('Permission denied for this survey');
+        }
+        if (
+            $this->surveyActivate->hasArchivedParticipants($surveyId)
+            && !$permission->hasSurveyPermission($surveyId, 'tokens', 'create')
+            && !$permission->hasSurveyPermission($surveyId, 'surveysettings', 'update')
+        ) {
+            throw new PermissionDeniedException('Permission denied for the survey participants');
         }
     }
 }

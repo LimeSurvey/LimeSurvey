@@ -101,4 +101,11 @@ describe('PublicSurveyAlias - alias card actions slot', () => {
 
     expect(PluginAction.mock.calls[0][0].hasUpdatePermission).toBe(false)
   })
+
+  it('hides the customize button without the texts permission', () => {
+    pluginManager.hasPlugin.mockReturnValue(false)
+    renderComponent({ showPluginActions: true }, false)
+
+    expect(screen.queryByText('Customize link')).not.toBeInTheDocument()
+  })
 })

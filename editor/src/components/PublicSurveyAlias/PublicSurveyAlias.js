@@ -96,13 +96,10 @@ export const PublicSurveyAlias = ({
     }
   }
 
-  const customizeButton = (
-    <CustomizeButton
-      text={t('Customize link')}
-      isDisabled={!hasUpdatePermission}
-      onClick={handleLinkToggle}
-    />
-  )
+  // Users who may not change the alias don't see the button at all
+  const customizeButton = hasUpdatePermission ? (
+    <CustomizeButton text={t('Customize link')} onClick={handleLinkToggle} />
+  ) : null
 
   useEffect(() => {
     if (isEditingAlias) {

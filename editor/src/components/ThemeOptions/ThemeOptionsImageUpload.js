@@ -16,7 +16,7 @@ import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
  * @param {boolean} props.disabled Whether the upload is disabled for another reason.
  * @param {boolean} props.noPermissionDisabled Whether the upload is locked without survey update permission.
  * @param {boolean} props.noAccessDisabled Whether the upload is locked because the user has no access to it.
- * @returns {JSX.Element} The image upload.
+ * @returns {?JSX.Element} The image upload, or nothing when the user may not upload and no image is set.
  */
 const ThemeOptionsImageUpload = ({
   previewUrl,
@@ -27,7 +27,7 @@ const ThemeOptionsImageUpload = ({
   noPermissionDisabled = false,
   noAccessDisabled = false,
 }) => {
-  const { isDisabled, toolTip } = useFieldLock({
+  const { isDisabled, isPermissionLocked, toolTip } = useFieldLock({
     activeDisabled,
     disabled,
     noPermissionDisabled,
@@ -85,6 +85,11 @@ const ThemeOptionsImageUpload = ({
     }
 
     update(updateValue, settingOptions)
+  }
+
+  // Users who may not upload don't see an empty upload zone at all
+  if (isPermissionLocked && !previewUrl) {
+    return null
   }
 
   return (
