@@ -39,7 +39,7 @@ class QuotaExitColumnTest extends TestBaseClass
             $db->createCommand()->dropColumn($this->getResponseTableName(), 'quota_exit');
         }
         $db->schema->refresh();
-        \SurveyDynamic::model(self::$surveyId)->refreshMetaData();
+        \Response::resetMetaData(self::$surveyId);
     }
 
     /**
@@ -72,7 +72,7 @@ class QuotaExitColumnTest extends TestBaseClass
      */
     public function testFullResponseTableWithoutQuotaExitColumn()
     {
-        $responseId = (int) \SurveyDynamic::model(self::$surveyId)->insertRecords(['startlanguage' => 'en']);
+        $responseId = (int) \Response::model(self::$surveyId)->insertRecords(['startlanguage' => 'en']);
         $table = getFullResponseTable(self::$surveyId, $responseId, 'en', false);
         $this->assertArrayHasKey('startlanguage', $table);
         $this->assertArrayNotHasKey('quota_exit', $table);

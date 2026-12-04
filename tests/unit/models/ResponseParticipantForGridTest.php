@@ -20,8 +20,7 @@ class ResponseParticipantForGridTest extends TestBaseClass
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
-        // The participant columns are only available to users who may read the participants.
-        // Must be set before the response model checks it.
+        // The participant columns are only available to users who may read the participants
         \Yii::app()->session['loginID'] = 1;
 
         self::importSurvey(self::$surveysFolder . '/limesurvey_survey_get_participant_properties.lsa');
@@ -29,18 +28,20 @@ class ResponseParticipantForGridTest extends TestBaseClass
             $activator = new \SurveyActivator(self::$testSurvey);
             $activator->activate();
         }
-        foreach (\SurveyDynamic::model(self::$surveyId)->findAll() as $response) {
+        // The relation to the participants depends on the participant table and the permission of the user
+        \Response::resetMetaData(self::$surveyId);
+        foreach (\Response::model(self::$surveyId)->findAll() as $response) {
             $response->delete();
         }
 
         $participant = null;
-        foreach (\TokenDynamic::model(self::$surveyId)->findAll() as $token) {
+        foreach (\Token::model(self::$surveyId)->findAll() as $token) {
             if ($token->decrypt()->email === 'p1@mail.com') {
                 $participant = $token;
             }
         }
-        \TokenDynamic::model(self::$surveyId)->updateByPk($participant->tid, ['token' => 'gridtest1']);
-        self::$responseId = \SurveyDynamic::model(self::$surveyId)->insertRecords([
+        \Token::model(self::$surveyId)->updateByPk($participant->tid, ['token' => 'gridtest1']);
+        self::$responseId = \Response::model(self::$surveyId)->insertRecords([
             'startlanguage' => 'en',
             'token' => 'gridtest1',
         ]);
@@ -49,11 +50,11 @@ class ResponseParticipantForGridTest extends TestBaseClass
     /**
      * Returns the response of the participant, as the responses list loads it
      *
-     * @return \SurveyDynamic
+     * @return \Response
      */
     private function getResponse()
     {
-        return \SurveyDynamic::model(self::$surveyId)->findByPk(self::$responseId);
+        return \Response::model(self::$surveyId)->findByPk(self::$responseId);
     }
 
     /**
@@ -87,14 +88,14 @@ class ResponseParticipantForGridTest extends TestBaseClass
 
     /**
      * The responses list of a survey without participant table works after the list of a survey with one.
-     * The response model is shared by all surveys, so it must not keep the participant table state of the previous survey.
+     * The participant table state of one survey must not be used for another survey.
      *
      * @return void
      */
     public function testResponseListOfSurveyWithoutParticipantTableAfterSurveyWithOne()
     {
         $participantJoin = 'tokens_' . self::$surveyId;
-        $this->assertStringContainsString($participantJoin, \SurveyDynamic::model(self::$surveyId)->search()->getCriteria()->join);
+        $this->assertStringContainsString($participantJoin, \Response::model(self::$surveyId)->search()->getCriteria()->join);
 
         \Survey::model()->resetCache();
         $result = \importSurveyFile(self::$surveysFolder . '/limesurvey_survey_161359_quickTranslation.lss', false);
@@ -104,12 +105,12 @@ class ResponseParticipantForGridTest extends TestBaseClass
             (new \SurveyActivator($otherSurvey))->activate();
             $this->assertFalse(tableExists('tokens_' . $otherSurvey->sid));
 
-            $otherSearch = \SurveyDynamic::model($otherSurvey->sid)->search();
+            $otherSearch = \Response::model($otherSurvey->sid)->search();
             $this->assertSame(0, (int) $otherSearch->getTotalItemCount());
             $this->assertStringNotContainsString('tokens_', (string) $otherSearch->getCriteria()->join);
             $this->assertStringContainsString(
                 $participantJoin,
-                \SurveyDynamic::model(self::$surveyId)->search()->getCriteria()->join,
+                \Response::model(self::$surveyId)->search()->getCriteria()->join,
                 'The participant table of the first survey is joined again.'
             );
         } finally {
