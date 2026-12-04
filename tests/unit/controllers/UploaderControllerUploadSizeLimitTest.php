@@ -30,4 +30,19 @@ class UploaderControllerUploadSizeLimitTest extends TestBaseClass
             $this->assertLessThanOrEqual($uploadMaxFilesize, $limit * 1024);
         }
     }
+
+    /**
+     * Testing that a question limit below the PHP limits is used as is,
+     * and a question limit above them is capped.
+     * @return void
+     */
+    public function testQuestionLimitIsCappedByPhpLimits()
+    {
+        $phpLimit = \UploaderController::getBrowserUploadSizeLimit();
+        $this->assertGreaterThan(1, $phpLimit, 'The test needs PHP upload limits.');
+
+        $this->assertSame($phpLimit - 1, \UploaderController::getBrowserUploadSizeLimit($phpLimit - 1));
+        $this->assertSame($phpLimit, \UploaderController::getBrowserUploadSizeLimit($phpLimit + 1));
+        $this->assertSame($phpLimit, \UploaderController::getBrowserUploadSizeLimit(0));
+    }
 }

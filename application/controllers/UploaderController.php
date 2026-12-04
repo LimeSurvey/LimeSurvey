@@ -428,6 +428,7 @@ class UploaderController extends SurveyController
         $qid = (int) Yii::app()->request->getParam('qid');
         $oQuestion = self::getQuestion($surveyid, $qid);
         $qidattributes = QuestionAttribute::model()->getQuestionAttributes($oQuestion);
+        $browserUploadSizeLimit = self::getBrowserUploadSizeLimit(intval($qidattributes['max_filesize']));
         $qidattributes['max_filesize'] = floor(min(intval($qidattributes['max_filesize']), getMaximumFileUploadSize() / 1024));
         if ($qidattributes['max_filesize'] <= 0) {
             $qidattributes['max_filesize'] = getMaximumFileUploadSize() / 1024;
@@ -464,7 +465,7 @@ class UploaderController extends SurveyController
                     . "uploadurl : '" . $this->createUrl('/uploader/index/mode/upload/') . "', "
                     . "csrfToken: " . ls_json_encode(Yii::app()->request->csrfToken) . ", " // does not need quotes as json_encode already encodes
                     . "showpopups: '" . Yii::app()->getConfig("showpopups") . "', "
-                    . "maxUploadSize: " . self::getBrowserUploadSizeLimit() . ", " // in KB, 0 if PHP sets no limit
+                    . "maxUploadSize: " . $browserUploadSizeLimit . ", " // in KB, 0 if neither the question nor PHP sets a limit
                     . "uploadLang: " . $sLangScript
                     . "});
             });
@@ -508,26 +509,28 @@ class UploaderController extends SurveyController
     }
 
     /**
-     * Returns the largest file the browser may upload without the request exceeding the PHP limits.
+     * Returns the largest file the browser may upload: the question's limit, but never more than
+     * the request can carry within the PHP limits.
      * The upload request also carries the CSRF token, the other form fields and the multipart framing,
      * so a margin is kept below post_max_size: a request above it would lose all its data.
      *
-     * @return int the limit in KB, 0 if PHP sets no limit
+     * @param int $questionMaxFilesize the question's maximum file size in KB, 0 or less for no limit
+     * @return int the limit in KB, 0 if neither the question nor PHP sets a limit
      */
-    public static function getBrowserUploadSizeLimit()
+    public static function getBrowserUploadSizeLimit($questionMaxFilesize = 0)
     {
         $limits = [];
-        $postMaxSize = convertPHPSizeToBytes(ini_get('post_max_size'));
-        if ($postMaxSize > 0) {
-            $limits[] = $postMaxSize - self::UPLOAD_REQUEST_OVERHEAD;
+        if ($questionMaxFilesize > 0) {
+            $limits[] = (int) $questionMaxFilesize;
         }
-        $uploadMaxFilesize = convertPHPSizeToBytes(ini_get('upload_max_filesize'));
-        if ($uploadMaxFilesize > 0) {
-            $limits[] = $uploadMaxFilesize;
+        if (isFileUploadSizeLimited()) {
+            $limit = getMaximumFileUploadSize();
+            $postMaxSize = Yii::app()->request->getPostMaxSize();
+            if ($postMaxSize > 0) {
+                $limit = min($limit, $postMaxSize - self::UPLOAD_REQUEST_OVERHEAD);
+            }
+            $limits[] = max(1, (int) floor($limit / 1024));
         }
-        if (empty($limits)) {
-            return 0;
-        }
-        return max(1, (int) floor(min($limits) / 1024));
+        return empty($limits) ? 0 : min($limits);
     }
 }

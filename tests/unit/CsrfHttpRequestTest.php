@@ -116,7 +116,7 @@ class CsrfHttpRequestTest extends TestBaseClass
     }
 
     /**
-     * Testing that a POST request PHP dropped for exceeding post_max_size
+     * Testing that a file upload request PHP dropped for exceeding post_max_size
      * fails with a message about the size, not the generic CSRF error.
      * @return void
      */
@@ -129,6 +129,7 @@ class CsrfHttpRequestTest extends TestBaseClass
         try {
             $_SERVER['REQUEST_METHOD'] = 'POST';
             $_SERVER['CONTENT_LENGTH'] = $postMaxSize + 1;
+            $_SERVER['CONTENT_TYPE'] = 'multipart/form-data; boundary=----test';
             $_POST = [];
             \Yii::app()->request->validateCsrfToken(null);
             $this->fail('An oversized POST request should not pass CSRF validation.');
@@ -137,6 +138,32 @@ class CsrfHttpRequestTest extends TestBaseClass
             $this->assertSame(
                 sprintf(gT("No file was uploaded or the request exceeded %01.2f MB.", 'unescaped'), $postMaxSize / 1048576),
                 $exception->getMessage()
+            );
+        } finally {
+            $_SERVER = $server;
+            $_POST = $post;
+        }
+    }
+
+    /**
+     * Testing that a form without files PHP dropped for exceeding post_max_size
+     * gets a message that does not mention files.
+     * @return void
+     */
+    public function testOversizedFormWithoutFilesShowsNeutralSizeError()
+    {
+        $postMaxSize = \Yii::app()->request->getPostMaxSize();
+        $this->assertGreaterThan(0, $postMaxSize, 'The test needs a post_max_size limit.');
+        $server = $_SERVER;
+        $post = $_POST;
+        try {
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_SERVER['CONTENT_LENGTH'] = $postMaxSize + 1;
+            $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+            $_POST = [];
+            $this->assertSame(
+                sprintf(gT('The data sent is larger than the server accepts (%01.2f MB). Please contact your system administrator.', 'unescaped'), $postMaxSize / 1048576),
+                \Yii::app()->request->getIncompletePostDataMessage()
             );
         } finally {
             $_SERVER = $server;
