@@ -12,9 +12,12 @@ import { QuestionScriptModal } from './QuestionScriptModal'
 jest.mock(
   'components/UIComponents/ContentEditor/CodeEditor/CodeEditor',
   () => ({
-    CodeEditor: ({ value, onChange, readOnly }) => (
+    CodeEditor: ({ id, value, onChange, readOnly }) => (
       <textarea
-        data-testid="script-code"
+        // The modal's editor or the full-screen one
+        data-testid={
+          id.endsWith('full-screen-code') ? 'full-screen-code' : 'script-code'
+        }
         readOnly={readOnly}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -370,6 +373,92 @@ describe('QuestionScriptModal', () => {
 
       expect(preview).toHaveFocus()
       expect(await screen.findByRole('tooltip')).toHaveTextContent(unsavedHint)
+    })
+  })
+
+  describe('full-screen editor', () => {
+    const openFullScreen = () =>
+      userEvent.click(
+        screen.getByRole('button', { name: 'Open full-screen editor' })
+      )
+
+    test('shows the script of the active language, with the language in its title', async () => {
+      await renderModal()
+      await userEvent.click(screen.getByRole('tab', { name: 'German' }))
+
+      await openFullScreen()
+
+      expect(
+        await screen.findByRole('heading', {
+          name: 'Edit question using JavaScript – German',
+        })
+      ).toBeInTheDocument()
+      expect(await screen.findByTestId('full-screen-code')).toHaveValue(
+        scripts.de
+      )
+    })
+
+    test('Apply copies the code back to the tab, as an unsaved change', async () => {
+      const { onSave } = await renderModal()
+      await openFullScreen()
+
+      const fullScreenCode = await screen.findByTestId('full-screen-code')
+      await userEvent.clear(fullScreenCode)
+      await userEvent.type(fullScreenCode, 'alert(2)')
+      await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
+
+      expect(await screen.findByTestId('script-code')).toHaveValue('alert(2)')
+      expect(onSave).not.toHaveBeenCalled()
+      expect(
+        screen.getByRole('button', {
+          name: 'Preview question (opens in new tab)',
+        })
+      ).toHaveAttribute('aria-disabled', 'true')
+    })
+
+    test('Cancel returns without the changes and keeps the unsaved changes of the modal', async () => {
+      await renderModal()
+      await userEvent.click(screen.getByRole('tab', { name: 'German' }))
+      await userEvent.type(screen.getByTestId('script-code'), ';')
+
+      await openFullScreen()
+      await userEvent.type(await screen.findByTestId('full-screen-code'), '!')
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      // Still the German tab, with the change made before
+      expect(await screen.findByTestId('script-code')).toHaveValue(
+        `${scripts.de};`
+      )
+      expect(screen.getByRole('tab', { name: 'German' })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+    })
+
+    test('returns the focus to its button when it closes', async () => {
+      await renderModal()
+      await openFullScreen()
+      await screen.findByTestId('full-screen-code')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Open full-screen editor' })
+        ).toHaveFocus()
+      )
+    })
+
+    test('is read-only without permission to save scripts, without Apply', async () => {
+      await renderModal({ readOnly: true })
+      await openFullScreen()
+
+      expect(await screen.findByTestId('full-screen-code')).toHaveAttribute(
+        'readonly'
+      )
+      expect(
+        screen.queryByRole('button', { name: 'Apply' })
+      ).not.toBeInTheDocument()
     })
   })
 })

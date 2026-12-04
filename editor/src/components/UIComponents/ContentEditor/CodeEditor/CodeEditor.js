@@ -70,6 +70,7 @@ export const CodeEditor = ({
   extensions = htmlExtensions,
   title = '',
   readOnly = false,
+  autoFocus = false,
   onChange = (newValue) => {
     document.getElementById(id)?.setAttribute('data-value', newValue)
   },
@@ -90,6 +91,7 @@ export const CodeEditor = ({
         theme={codeEditorTheme}
         extensions={extensions}
         readOnly={readOnly}
+        autoFocus={autoFocus}
         onChange={onChange}
       />
     </>

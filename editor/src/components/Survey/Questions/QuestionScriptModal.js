@@ -11,7 +11,7 @@ import classNames from 'classnames'
 
 import { CodeEditor } from 'components/UIComponents/ContentEditor/CodeEditor/CodeEditor'
 import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
-import { EyeIcon } from 'components/icons'
+import { ExpandIcon, EyeIcon } from 'components/icons'
 import { FormCheck } from 'components/UIComponents/FormCheck/FormCheck'
 
 const javascriptExtensions = [javascript()]
@@ -62,7 +62,10 @@ export const QuestionScriptModal = ({
 }) => {
   const idPrefix = useId()
   const titleId = `${idPrefix}-title`
+  const fullScreenTitleId = `${idPrefix}-full-screen-title`
   const tabRefs = useRef({})
+  const fullScreenButtonRef = useRef(null)
+  const isReturningFromFullScreenRef = useRef(false)
 
   const [savedScripts, setSavedScripts] = useState(scripts)
   const [draftScripts, setDraftScripts] = useState(scripts)
@@ -70,9 +73,14 @@ export const QuestionScriptModal = ({
   const [draftSameScript, setDraftSameScript] = useState(sameScript)
   const [activeLanguage, setActiveLanguage] = useState(languages[0]?.code)
   const [saveStatus, setSaveStatus] = useState(SAVE_STATUS.idle)
+  const [isFullScreen, setIsFullScreen] = useState(false)
+  const [fullScreenScript, setFullScreenScript] = useState('')
 
   const baseLanguage = languages[0]?.code
   const isBaseLanguage = activeLanguage === baseLanguage
+  const activeLanguageLabel = languages.find(
+    ({ code }) => code === activeLanguage
+  )?.label
 
   const hasUnsavedChanges =
     draftSameScript !== savedSameScript ||
@@ -100,6 +108,9 @@ export const QuestionScriptModal = ({
 
   // Every opening starts from the saved scripts, on the base language
   const handleEnter = () => {
+    if (isReturningFromFullScreenRef.current) {
+      return
+    }
     setSavedScripts(scripts)
     setDraftScripts(scripts)
     setSavedSameScript(sameScript)
@@ -165,6 +176,28 @@ export const QuestionScriptModal = ({
     }
   }
 
+  const handleEntered = () => {
+    if (isReturningFromFullScreenRef.current) {
+      isReturningFromFullScreenRef.current = false
+      fullScreenButtonRef.current?.focus()
+      return
+    }
+    tabRefs.current[baseLanguage]?.focus()
+  }
+
+  const openFullScreen = () => {
+    setFullScreenScript(draftScripts[activeLanguage] ?? '')
+    setIsFullScreen(true)
+  }
+
+  const closeFullScreen = (apply = false) => {
+    if (apply && fullScreenScript !== (draftScripts[activeLanguage] ?? '')) {
+      handleChange(fullScreenScript)
+    }
+    isReturningFromFullScreenRef.current = true
+    setIsFullScreen(false)
+  }
+
   const handleTabKeyDown = (event, index) => {
     const offset = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
     if (!offset) {
@@ -179,153 +212,217 @@ export const QuestionScriptModal = ({
   }
 
   return (
-    <Modal
-      show={show}
-      onHide={onClose}
-      onEnter={handleEnter}
-      // Keyboard and screen reader users start at the base language's tab
-      onEntered={() => tabRefs.current[baseLanguage]?.focus()}
-      aria-labelledby={titleId}
-      className="question-script-modal"
-      dialogClassName="question-script-dialog"
-    >
-      <Modal.Header closeButton>
-        <Modal.Title as="h2" id={titleId}>
-          {t('Edit question using JavaScript')}
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body>
-        <p className="question-script-description">
-          {t(
-            'This optional script field will be wrapped, so that the script is correctly executed after the question is displayed.'
-          )}
-        </p>
-        <div className="d-flex justify-content-between align-items-start gap-3">
-          <div
-            className="question-script-tabs d-flex"
-            role="tablist"
-            aria-label={t('Languages')}
-          >
-            {languages.map(({ code, label }, index) => (
-              <button
-                key={code}
-                ref={(element) => (tabRefs.current[code] = element)}
-                type="button"
-                role="tab"
-                id={`${idPrefix}-tab-${code}`}
-                aria-controls={`${idPrefix}-panel`}
-                aria-selected={code === activeLanguage}
-                tabIndex={code === activeLanguage ? 0 : -1}
-                className={classNames('question-script-tab', {
-                  active: code === activeLanguage,
-                })}
-                onClick={() => setActiveLanguage(code)}
-                onKeyDown={(event) => handleTabKeyDown(event, index)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <TooltipContainer
-            tip={previewBlockedHint}
-            showTip={isPreviewBlocked}
-            placement="left"
-          >
-            {/* aria-disabled instead of disabled: The button stays focusable,
-                so keyboard users get the tooltip too */}
-            <Button
-              variant="light"
-              className={classNames('question-script-preview', {
-                'is-disabled': isPreviewBlocked,
-              })}
-              aria-label={t('Preview question (opens in new tab)')}
-              aria-disabled={isPreviewBlocked}
-              aria-describedby={
-                isPreviewBlocked ? `${idPrefix}-preview-hint` : undefined
-              }
-              onClick={handlePreview}
+    <>
+      <Modal
+        show={show && !isFullScreen}
+        onHide={onClose}
+        onEnter={handleEnter}
+        onEntered={handleEntered}
+        aria-labelledby={titleId}
+        className="question-script-modal"
+        dialogClassName="question-script-dialog"
+      >
+        <Modal.Header closeButton>
+          <Modal.Title as="h2" id={titleId}>
+            {t('Edit question using JavaScript')}
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p className="question-script-description">
+            {t(
+              'This optional script field will be wrapped, so that the script is correctly executed after the question is displayed.'
+            )}
+          </p>
+          <div className="d-flex justify-content-between align-items-start gap-3">
+            <div
+              className="question-script-tabs d-flex"
+              role="tablist"
+              aria-label={t('Languages')}
             >
-              <EyeIcon />
-            </Button>
-          </TooltipContainer>
-          {isPreviewBlocked && (
-            <span id={`${idPrefix}-preview-hint`} className="visually-hidden">
-              {previewBlockedHint}
-            </span>
-          )}
-        </div>
-        <div
-          role="tabpanel"
-          id={`${idPrefix}-panel`}
-          aria-labelledby={`${idPrefix}-tab-${activeLanguage}`}
-        >
-          {draftSameScript && !isBaseLanguage && (
-            <StatusAlert variant="warning" Icon={ExclamationTriangleFill}>
+              {languages.map(({ code, label }, index) => (
+                <button
+                  key={code}
+                  ref={(element) => (tabRefs.current[code] = element)}
+                  type="button"
+                  role="tab"
+                  id={`${idPrefix}-tab-${code}`}
+                  aria-controls={`${idPrefix}-panel`}
+                  aria-selected={code === activeLanguage}
+                  tabIndex={code === activeLanguage ? 0 : -1}
+                  className={classNames('question-script-tab', {
+                    active: code === activeLanguage,
+                  })}
+                  onClick={() => setActiveLanguage(code)}
+                  onKeyDown={(event) => handleTabKeyDown(event, index)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <TooltipContainer
+              tip={previewBlockedHint}
+              showTip={isPreviewBlocked}
+              placement="left"
+            >
+              {/* aria-disabled instead of disabled: The button stays focusable,
+                so keyboard users get the tooltip too */}
+              <Button
+                variant="light"
+                className={classNames('question-script-preview', {
+                  'is-disabled': isPreviewBlocked,
+                })}
+                aria-label={t('Preview question (opens in new tab)')}
+                aria-disabled={isPreviewBlocked}
+                aria-describedby={
+                  isPreviewBlocked ? `${idPrefix}-preview-hint` : undefined
+                }
+                onClick={handlePreview}
+              >
+                <EyeIcon />
+              </Button>
+            </TooltipContainer>
+            {isPreviewBlocked && (
+              <span id={`${idPrefix}-preview-hint`} className="visually-hidden">
+                {previewBlockedHint}
+              </span>
+            )}
+          </div>
+          <div
+            role="tabpanel"
+            id={`${idPrefix}-panel`}
+            aria-labelledby={`${idPrefix}-tab-${activeLanguage}`}
+          >
+            {draftSameScript && !isBaseLanguage && (
+              <StatusAlert variant="warning" Icon={ExclamationTriangleFill}>
+                {t(
+                  'The script for this language will not be used because "Use for all languages" is set on the base language\'s script.'
+                )}
+              </StatusAlert>
+            )}
+            <div className="question-script-code-box">
+              <div className="question-script-code-toolbar d-flex justify-content-end">
+                <Button
+                  ref={fullScreenButtonRef}
+                  variant="outline-secondary"
+                  size="sm"
+                  className="d-flex align-items-center gap-2"
+                  onClick={openFullScreen}
+                >
+                  <span className="d-flex" aria-hidden="true">
+                    <ExpandIcon />
+                  </span>
+                  {t('Open full-screen editor')}
+                </Button>
+              </div>
+              {/* Resizable by its corner, the editor fills it */}
+              <div className="question-script-code">
+                <CodeEditor
+                  // A new editor per language: Undo doesn't mix the languages
+                  key={activeLanguage}
+                  id={`${idPrefix}-code`}
+                  value={draftScripts[activeLanguage] ?? ''}
+                  height="100%"
+                  width="100%"
+                  extensions={javascriptExtensions}
+                  readOnly={readOnly}
+                  onChange={handleChange}
+                />
+              </div>
+            </div>
+            {isBaseLanguage && (
+              <FormCheck
+                id={`${idPrefix}-same-script`}
+                className="mt-3"
+                type="checkbox"
+                label={t('Use for all languages')}
+                checked={draftSameScript}
+                noAccessDisabled={readOnly}
+                update={handleSameScriptChange}
+              />
+            )}
+          </div>
+          {readOnly && (
+            <StatusAlert variant="info" Icon={InfoCircleFill}>
               {t(
-                'The script for this language will not be used because "Use for all languages" is set on the base language\'s script.'
+                'You do not have sufficient permissions to update the script.'
               )}
             </StatusAlert>
           )}
-          {/* Resizable by its corner, the editor fills it */}
-          <div className="question-script-code">
+          {saveStatus === SAVE_STATUS.saved && (
+            <StatusAlert variant="success" Icon={CheckCircleFill} role="status">
+              {t('Your changes have been saved')}
+            </StatusAlert>
+          )}
+          {saveStatus === SAVE_STATUS.error && (
+            <StatusAlert
+              variant="danger"
+              Icon={ExclamationTriangleFill}
+              role="alert"
+            >
+              {t('Your changes could not be saved.')}
+            </StatusAlert>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={onClose}>
+            {t('Cancel')}
+          </Button>
+          {!readOnly && (
+            <Button
+              variant="primary"
+              onClick={handleSave}
+              disabled={saveStatus === SAVE_STATUS.saving}
+            >
+              {t('Save')}
+            </Button>
+          )}
+        </Modal.Footer>
+      </Modal>
+      {/* The bigger editor, like the condition code of the condition designer */}
+      <Modal
+        show={show && isFullScreen}
+        onHide={() => closeFullScreen()}
+        // A click next to the dialog doesn't throw the edits away
+        backdrop="static"
+        aria-labelledby={fullScreenTitleId}
+        className="question-script-modal"
+        dialogClassName="question-script-full-screen-dialog"
+      >
+        <Modal.Header>
+          <Modal.Title as="h2" id={fullScreenTitleId}>
+            {`${t('Edit question using JavaScript')} – ${activeLanguageLabel}`}
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p className="question-script-description">
+            {t(
+              'This optional script field will be wrapped, so that the script is correctly executed after the question is displayed.'
+            )}
+          </p>
+          <div className="question-script-full-screen-code">
             <CodeEditor
-              // A new editor per language: Undo doesn't mix the languages
-              key={activeLanguage}
-              id={`${idPrefix}-code`}
-              value={draftScripts[activeLanguage] ?? ''}
+              id={`${idPrefix}-full-screen-code`}
+              value={fullScreenScript}
               height="100%"
               width="100%"
               extensions={javascriptExtensions}
               readOnly={readOnly}
-              onChange={handleChange}
+              autoFocus
+              onChange={setFullScreenScript}
             />
           </div>
-          {isBaseLanguage && (
-            <FormCheck
-              id={`${idPrefix}-same-script`}
-              className="mt-3"
-              type="checkbox"
-              label={t('Use for all languages')}
-              checked={draftSameScript}
-              noAccessDisabled={readOnly}
-              update={handleSameScriptChange}
-            />
-          )}
-        </div>
-        {readOnly && (
-          <StatusAlert variant="info" Icon={InfoCircleFill}>
-            {t('You do not have sufficient permissions to update the script.')}
-          </StatusAlert>
-        )}
-        {saveStatus === SAVE_STATUS.saved && (
-          <StatusAlert variant="success" Icon={CheckCircleFill} role="status">
-            {t('Your changes have been saved')}
-          </StatusAlert>
-        )}
-        {saveStatus === SAVE_STATUS.error && (
-          <StatusAlert
-            variant="danger"
-            Icon={ExclamationTriangleFill}
-            role="alert"
-          >
-            {t('Your changes could not be saved.')}
-          </StatusAlert>
-        )}
-      </Modal.Body>
-      <Modal.Footer>
-        <Button variant="secondary" onClick={onClose}>
-          {t('Cancel')}
-        </Button>
-        {!readOnly && (
-          <Button
-            variant="primary"
-            onClick={handleSave}
-            disabled={saveStatus === SAVE_STATUS.saving}
-          >
-            {t('Save')}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => closeFullScreen()}>
+            {t('Cancel')}
           </Button>
-        )}
-      </Modal.Footer>
-    </Modal>
+          {!readOnly && (
+            <Button variant="primary" onClick={() => closeFullScreen(true)}>
+              {t('Apply')}
+            </Button>
+          )}
+        </Modal.Footer>
+      </Modal>
+    </>
   )
 }
