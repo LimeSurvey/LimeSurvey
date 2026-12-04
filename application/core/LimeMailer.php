@@ -776,8 +776,9 @@ class LimeMailer extends PHPMailer
 
     /**
      * resend functionality for phpmailer, can resend saved MIME body
-     * @param $resendVars array variables needed for a resend [message_type,Subject,uniqueid,boundary[1],boundary[2],boundary[3],MIMEBody]
-     * @return bool
+     * @param array|null $resendVars variables needed for a resend, see getResendEmailVars().
+     *                               Anything else (e.g. stored data that could not be decoded) fails with a mailer error.
+     * @return bool true if the email was sent, false on error
      * @throws \PHPMailer\PHPMailer\Exception
      */
     public function resend($resendVars)
@@ -786,6 +787,16 @@ class LimeMailer extends PHPMailer
             $this->setError(gT('Email was not sent because demo-mode is activated.'));
             return false;
         }
+        $requiredKeys = ['message_type', 'Subject', 'uniqueid', 'MIMEBody'];
+        if (!is_array($resendVars) || array_diff($requiredKeys, array_keys($resendVars))) {
+            $this->setError(gT('Email was not sent. The saved email data could not be read.'));
+            return false;
+        }
+        // preResend() applies the settings of the saved email. Restore the own ones afterwards:
+        // this mailer instance can be reused for the next recipient.
+        $encoding = $this->Encoding;
+        $contentType = $this->ContentType;
+        $charSet = $this->CharSet;
         try {
             if (!$this->preResend($resendVars)) {
                 return false;
@@ -800,23 +811,24 @@ class LimeMailer extends PHPMailer
             }
 
             return false;
+        } finally {
+            $this->Encoding = $encoding;
+            $this->ContentType = $contentType;
+            $this->CharSet = $charSet;
         }
     }
 
     /**
      * preResend function that sets values for the resending process @see resend()
-     * @param array $resendVars variables needed for a resend [message_type,Subject,uniqueid,boundary[1],boundary[2],boundary[3],MIMEBody]
+     * @param array $resendVars variables needed for a resend, see getResendEmailVars()
      * @return bool true if the saved email is ready to be sent, false on error
      * @throws \PHPMailer\PHPMailer\Exception
      */
     public function preResend(array $resendVars): bool
     {
-        if (
-            'smtp' === $this->Mailer
-            || ('mail' === $this->Mailer && stripos(PHP_OS, 'WIN') === 0)
-        ) {
+        if ('smtp' === $this->Mailer || 'mail' === $this->Mailer) {
             //SMTP mandates RFC-compliant line endings
-            //and it's also used with mail() on Windows
+            //and mail() needs them too since PHP 8
             static::setLE(self::CRLF);
         } else {
             //Maintain backward compatibility with legacy Linux command line mailers
@@ -833,7 +845,7 @@ class LimeMailer extends PHPMailer
                 call_user_func_array([$this, 'addAnAddress'], $params);
             }
             if (count($this->to) + count($this->cc) + count($this->bcc) < 1) {
-                throw new Exception(self::lang('provide_address'), self::STOP_CRITICAL);
+                throw new \PHPMailer\PHPMailer\Exception(self::lang('provide_address'), self::STOP_CRITICAL);
             }
 
             //Validate From, Sender, and ConfirmReadingTo addresses
@@ -853,10 +865,17 @@ class LimeMailer extends PHPMailer
                     $this->setError($error_message);
                     $this->edebug($error_message);
                     if ($this->exceptions) {
-                        throw new Exception($error_message);
+                        throw new \PHPMailer\PHPMailer\Exception($error_message);
                     }
 
                     return false;
+                }
+            }
+
+            //The headers must describe the saved body: Use the settings it was created with (not saved by older versions)
+            foreach (['Encoding', 'ContentType', 'CharSet'] as $setting) {
+                if (!empty($resendVars[$setting])) {
+                    $this->{$setting} = $resendVars[$setting];
                 }
             }
 
@@ -871,9 +890,9 @@ class LimeMailer extends PHPMailer
             //Create body before headers in case body makes changes to headers (e.g. altering transfer encoding)
             $this->MIMEHeader = '';
             $this->uniqueid = $resendVars['uniqueid'];
-            $this->boundary[1] = $resendVars['boundary'][1];
-            $this->boundary[2] = $resendVars['boundary'][2];
-            $this->boundary[3] = $resendVars['boundary'][3];
+            $this->boundary[1] = $resendVars['boundary'][1] ?? '';
+            $this->boundary[2] = $resendVars['boundary'][2] ?? '';
+            $this->boundary[3] = $resendVars['boundary'][3] ?? '';
             $this->MIMEBody = $resendVars['MIMEBody'];
             //createBody may have added some headers, so retain them
             $tempheaders = $this->MIMEHeader;
@@ -933,7 +952,7 @@ class LimeMailer extends PHPMailer
 
     /**
      * Variables needed to resend saved emails
-     * @return array
+     * @return array [message_type,Subject,uniqueid,boundary[1],boundary[2],boundary[3],MIMEBody,Encoding,ContentType,CharSet]
      */
     public function getResendEmailVars()
     {
@@ -946,6 +965,11 @@ class LimeMailer extends PHPMailer
         $resendHeader['boundary'][2] = $this->boundary[2] ?? '';
         $resendHeader['boundary'][3] = $this->boundary[3] ?? '';
         $resendHeader['MIMEBody'] = $this->MIMEBody;
+        // Building the MIME body can change the transfer encoding (e.g. to quoted-printable for long lines):
+        // the headers of the resent email must use the same settings as the saved body.
+        $resendHeader['Encoding'] = $this->Encoding;
+        $resendHeader['ContentType'] = $this->ContentType;
+        $resendHeader['CharSet'] = $this->CharSet;
 
         return $resendHeader;
     }
