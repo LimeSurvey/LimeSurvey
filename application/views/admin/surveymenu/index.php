@@ -75,7 +75,8 @@ echo viewHelper::getViewTestTag('surveyMenus');
 <input type="hidden" id="surveymenu_open_url_selected_entry" value="0"/>
 <!-- modal! -->
 
-<div class="modal fade" id="editcreatemenu" tabindex="-1" role="dialog">
+<?php // The title is part of the form loaded by ajax (_form.php) ?>
+<div class="modal fade" id="editcreatemenu" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="editcreatemenu-title editcreatemenu-title-dialogsr">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
         </div>

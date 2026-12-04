@@ -19,8 +19,10 @@ function runActions(targetCreateModal, targetGrid, urls)
                     }
                 });
             });
+            // Show the dialog once its content (with the title that names it) is there;
+            // also when the request failed, so the user gets the dialog in any case
+            $(targetCreateModal).modal('show');
         });
-        $(targetCreateModal).modal('show');
     };
     return {
         runCreateModal: function () {
