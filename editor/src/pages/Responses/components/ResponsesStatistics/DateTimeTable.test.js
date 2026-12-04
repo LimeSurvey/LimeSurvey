@@ -13,6 +13,8 @@ jest.mock('hooks', () => ({
   ...jest.requireActual('hooks'),
   useAppState: jest.fn(),
   useQuestionResponses: jest.fn(),
+  useUserDateFormat: (fallback) => fallback,
+  useUserDateFnsFormat: () => 'PP',
 }))
 
 jest.mock('hooks/useInViewport', () => ({

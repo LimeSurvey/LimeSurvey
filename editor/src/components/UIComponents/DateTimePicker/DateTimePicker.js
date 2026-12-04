@@ -7,7 +7,7 @@ import { TimePicker } from '@mui/x-date-pickers/TimePicker'
 import { DateIcon, CloseIcon } from 'components/icons'
 
 import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
-import { useAppState } from 'hooks'
+import { useAppState, useUserDateFormat } from 'hooks'
 import {
   dayJsHelper,
   STATES,
@@ -19,6 +19,10 @@ import {
   isDateInLimits,
   normalizeDateToViews,
 } from 'helpers'
+
+// The UI language's short date format ("L"), which MUI shows when no format is given
+const getLocaleShortDateFormat = () =>
+  dayJsHelper.Ls[dayJsHelper.locale()]?.formats?.L ?? 'MM/DD/YYYY'
 
 /**
  * Parses a stored date value into a dayjs object.
@@ -45,7 +49,7 @@ const parseInitialValue = (rawValue) => {
  * @param {Function} [props.update] Called with the ISO string (or null) on every change
  * @param {*} [props.minDate] The earliest selectable date
  * @param {*} [props.maxDate] The latest selectable date
- * @param {string} [props.format] The dayjs display and input format; MUI's default when not set
+ * @param {string} [props.format] The dayjs display and input format; the user's date format and the time when not set
  * @param {string[]} [props.views] The picker views; the parts not in it are reset before saving
  * @param {number} [props.minuteStep] The step of the minutes the picker offers; MUI's default (5) when not set
  * @param {Function} [props.onError] Called with MUI's validation error (e.g. "minDate") or null
@@ -111,6 +115,11 @@ export const DateTimePickerComponent = ({
   const limitProps = isTimeOnly ? {} : { minDateTime, maxDateTime }
   const [siteSettings] = useAppState(STATES.SITE_SETTINGS)
   const [userDetails] = useAppState(STATES.USER_DETAIL)
+  const userDateFormat = useUserDateFormat()
+  // Without a question format the picker shows the user's date format preference with the time, or
+  // the UI language's short date (MUI's default) while the preference is unknown
+  const displayFormat =
+    format ?? `${userDateFormat ?? getLocaleShortDateFormat()} HH:mm`
   const appTimezone = siteSettings?.timezone ? siteSettings.timezone : null
   const timezone = userDetails?.timezone ? userDetails.timezone : appTimezone
 
@@ -227,17 +236,25 @@ export const DateTimePickerComponent = ({
     setOpen(false)
   }
 
+  // Parses typed text strictly in the shown format, in the picker's timezone when there is one
+  const parseTypedDate = (inputValue) => {
+    if (!timezone) {
+      return dayJsHelper(inputValue, displayFormat, true)
+    }
+
+    // dayjs.tz() has no strict mode: Only accept text that reads back the same
+    const parsed = dayJsHelper.tz(inputValue, displayFormat, timezone)
+    return parsed.isValid() && parsed.format(displayFormat) === inputValue
+      ? parsed
+      : dayJsHelper(null)
+  }
+
+  // Saves a typed date once it is valid in the shown format and within the limits
   const handleInputChange = (e) => {
     // Try to parse the input value as a date
     const inputValue = e?.target?.value
     try {
-      // Use dayjs to parse the input, strictly in the shown format when there is one
-      const parsedDate = normalizeDateToViews(
-        format
-          ? dayJsHelper(inputValue, format, true)
-          : dayJsHelper(inputValue),
-        views
-      )
+      const parsedDate = normalizeDateToViews(parseTypedDate(inputValue), views)
 
       // Check if it's a valid date within the limits
       if (isSavable(parsedDate)) {
@@ -258,7 +275,10 @@ export const DateTimePickerComponent = ({
           tip={getTooltipMessages().NO_PERMISSION}
           showTip={showNoPermissionTip}
         >
-          <LocalizationProvider dateAdapter={AdapterDayjs}>
+          <LocalizationProvider
+            dateAdapter={AdapterDayjs}
+            adapterLocale={dayJsHelper.locale()}
+          >
             <Picker
               slotProps={{
                 textField: {
@@ -297,7 +317,7 @@ export const DateTimePickerComponent = ({
                 },
               }}
               ampm={false}
-              format={format}
+              format={displayFormat}
               // A given format is a question's: Show its empty parts like the format hint does
               localeText={format ? DATE_QUESTION_FIELD_PLACEHOLDERS : undefined}
               views={views}
