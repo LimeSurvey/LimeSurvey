@@ -20,6 +20,9 @@ use LimeSurvey\Models\Services\SurveySessionState;
 
 class UploaderController extends SurveyController
 {
+    /** @var int bytes reserved in post_max_size for the upload request's other fields and multipart framing */
+    const UPLOAD_REQUEST_OVERHEAD = 16384;
+
     /**
      * Handles file upload question requests: file download, delete and upload (mode=upload),
      * otherwise renders the upload modal content (a fragment for AJAX requests, a full page otherwise).
@@ -400,6 +403,7 @@ class UploaderController extends SurveyController
                      filenameFld: '" . gT('File name', 'js') . "',
                      errorNoMoreFiles: '" . gT('Sorry, no more files can be uploaded!', 'js') . "',
                      errorOnlyAllowed: '" . gT('Sorry, only %s files can be uploaded for this question!', 'js') . "',
+                     errorFileTooBig: '" . gT('Sorry, this file is too large. Only files up to %s KB are allowed.', 'js') . "',
                      uploading: '" . gT('Uploading', 'js') . "',
                      selectfile: '" . gT('Select file', 'js') . "',
                      errorNeedMore: '" . gT('Please upload %s more file(s).', 'js') . "',
@@ -424,6 +428,11 @@ class UploaderController extends SurveyController
         $qid = (int) Yii::app()->request->getParam('qid');
         $oQuestion = self::getQuestion($surveyid, $qid);
         $qidattributes = QuestionAttribute::model()->getQuestionAttributes($oQuestion);
+        /* A beforeProcessFileUpload plugin may shrink the file or skip the size check on the server,
+         * so the browser then checks only the PHP limits and leaves the question's limit to the server. */
+        $browserUploadSizeLimit = self::getBrowserUploadSizeLimit(
+            App()->getPluginManager()->hasSubscribers('beforeProcessFileUpload') ? 0 : intval($qidattributes['max_filesize'])
+        );
         $qidattributes['max_filesize'] = floor(min(intval($qidattributes['max_filesize']), getMaximumFileUploadSize() / 1024));
         if ($qidattributes['max_filesize'] <= 0) {
             $qidattributes['max_filesize'] = getMaximumFileUploadSize() / 1024;
@@ -460,6 +469,7 @@ class UploaderController extends SurveyController
                     . "uploadurl : '" . $this->createUrl('/uploader/index/mode/upload/') . "', "
                     . "csrfToken: " . ls_json_encode(Yii::app()->request->csrfToken) . ", " // does not need quotes as json_encode already encodes
                     . "showpopups: '" . Yii::app()->getConfig("showpopups") . "', "
+                    . "maxUploadSize: " . $browserUploadSizeLimit . ", " // in KB, 0 if neither the question nor PHP sets a limit
                     . "uploadLang: " . $sLangScript
                     . "});
             });
@@ -500,5 +510,31 @@ class UploaderController extends SurveyController
             throw new CHttpException(400, sprintf(gT("Invalid upload question %s in survey %s"), $qid, $surveyid));
         }
         throw new CHttpException(400);
+    }
+
+    /**
+     * Returns the largest file the browser may upload: the question's limit, but never more than
+     * the request can carry within the PHP limits.
+     * The upload request also carries the CSRF token, the other form fields and the multipart framing,
+     * so a margin is kept below post_max_size: a request above it would lose all its data.
+     *
+     * @param int $questionMaxFilesize the question's maximum file size in KB, 0 or less for no limit
+     * @return int the limit in KB, 0 if neither the question nor PHP sets a limit
+     */
+    public static function getBrowserUploadSizeLimit($questionMaxFilesize = 0)
+    {
+        $limits = [];
+        if ($questionMaxFilesize > 0) {
+            $limits[] = (int) $questionMaxFilesize;
+        }
+        if (isFileUploadSizeLimited()) {
+            $limit = getMaximumFileUploadSize();
+            $postMaxSize = Yii::app()->request->getPostMaxSize();
+            if ($postMaxSize > 0) {
+                $limit = min($limit, $postMaxSize - self::UPLOAD_REQUEST_OVERHEAD);
+            }
+            $limits[] = max(1, (int) floor($limit / 1024));
+        }
+        return empty($limits) ? 0 : min($limits);
     }
 }
