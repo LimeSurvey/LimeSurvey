@@ -50,3 +50,16 @@
         }
     }
 }
+
+// Question explorer (Structure tab of the survey side menu): keyboard focus indicator
+// of the group and question links and of the icon buttons
+#questionexplorer {
+    .questiongroup-link:focus-visible,
+    .question-link:focus-visible,
+    .toggle-questiongroup:focus-visible,
+    .scoped-toolbuttons-right .btn:focus-visible {
+        outline: 2px solid $grape90;
+        outline-offset: 2px;
+        border-radius: 2px;
+    }
+}

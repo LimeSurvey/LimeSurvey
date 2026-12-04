@@ -13,12 +13,14 @@ $labelAttr .= CHtml::getIdByName($this->generalOption->name) . '"';
                 role="button"
                 data-bs-toggle="collapse"
                 href="#help-<?= CHtml::getIdByName($this->generalOption->name); ?>"
+                aria-expanded="false"
+                aria-controls="help-<?= CHtml::getIdByName($this->generalOption->name); ?>"
             ><i
                 class="ri-information-fill"
                 data-bs-toggle="tooltip"
                 title="<?= CHtml::encode(strip_tags((string) $this->generalOption->formElement->help)) ?>"
-            > </i><span class="visually-hidden"><?= gT("Show help"); ?></span> </a>
-            <div class="help-block collapse" id="help-<?= CHtml::getIdByName($this->generalOption->name); ?>" aria-expanded="false"><?= $this->generalOption->formElement->help; ?></div>
+            > </i><span class="visually-hidden"><?= gT("Show help") . ': ' . CHtml::encode(strip_tags((string) $this->generalOption->title)); ?></span> </a>
+            <div class="help-block collapse" id="help-<?= CHtml::getIdByName($this->generalOption->name); ?>"><?= $this->generalOption->formElement->help; ?></div>
         <?php endif; ?>
         </div>
         <?= $content; ?>

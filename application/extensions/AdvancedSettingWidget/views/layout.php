@@ -22,13 +22,15 @@ $labelAttr .= CHtml::getIdByName($inputBaseName) . '"';
                 role="button"
                 data-bs-toggle="collapse"
                 href="#help-<?= CHtml::getIdByName($inputBaseName); ?>"
+                aria-expanded="false"
+                aria-controls="help-<?= CHtml::getIdByName($inputBaseName); ?>"
             ><i
                 class="ri-information-fill"
                 data-bs-toggle="tooltip"
                 data-bs-html="true"
                 title="<?= CHtml::encode($this->setting['help']) ?>"
-            > </i><span class="visually-hidden"><?= gT("Show help"); ?></span> </a>
-            <div class="help-block collapse" id="help-<?= CHtml::getIdByName($inputBaseName); ?>" aria-expanded="false"><?= $this->setting['help']; ?></div>
+            > </i><span class="visually-hidden"><?= gT("Show help") . ': ' . CHtml::encode(strip_tags((string) gT($this->setting['caption']))); ?></span> </a>
+            <div class="help-block collapse" id="help-<?= CHtml::getIdByName($inputBaseName); ?>"><?= $this->setting['help']; ?></div>
         <?php endif; ?>
         </div>
         <?php if (!empty($disabled)) : ?>
