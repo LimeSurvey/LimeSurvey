@@ -12,5 +12,5 @@ if (!defined('BASEPATH')) {
  * This file has no functionality except for being searchable by the translation script.
  * When adding or changing such a text in config.xml, update the matching entry here.
  */
-gT('Minimum date, valid date in YYYY-MM-DD format or any English textual datetime description. Expression Managed can be used (only with YYYY-MM-DD format). For dropdown : only the year is restricted if date use variable not in same page.');
-gT('Maximum date, valid date in any English textual datetime description (YYYY-MM-DD for example). Expression Managed can be used (only with YYYY-MM-DD format) value. For dropdown : only the year is restricted if date use variable not in same page.');
+gT('Minimum allowed date: a year (YYYY), a date in YYYY-MM-DD format or an expression without curly braces, e.g. a question code. Write relative dates in quotes, e.g. "today" or "+1 month". For dropdown display: only the year is restricted when the date variable is on a different page.');
+gT('Maximum allowed date: a year (YYYY), a date in YYYY-MM-DD format or an expression without curly braces, e.g. a question code. Write relative dates in quotes, e.g. "today" or "+1 month". For dropdown display: only the year is restricted when the date variable is on a different page.');
