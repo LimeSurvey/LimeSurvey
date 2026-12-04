@@ -428,7 +428,11 @@ class UploaderController extends SurveyController
         $qid = (int) Yii::app()->request->getParam('qid');
         $oQuestion = self::getQuestion($surveyid, $qid);
         $qidattributes = QuestionAttribute::model()->getQuestionAttributes($oQuestion);
-        $browserUploadSizeLimit = self::getBrowserUploadSizeLimit(intval($qidattributes['max_filesize']));
+        /* A beforeProcessFileUpload plugin may shrink the file or skip the size check on the server,
+         * so the browser then checks only the PHP limits and leaves the question's limit to the server. */
+        $browserUploadSizeLimit = self::getBrowserUploadSizeLimit(
+            App()->getPluginManager()->hasSubscribers('beforeProcessFileUpload') ? 0 : intval($qidattributes['max_filesize'])
+        );
         $qidattributes['max_filesize'] = floor(min(intval($qidattributes['max_filesize']), getMaximumFileUploadSize() / 1024));
         if ($qidattributes['max_filesize'] <= 0) {
             $qidattributes['max_filesize'] = getMaximumFileUploadSize() / 1024;

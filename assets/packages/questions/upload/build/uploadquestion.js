@@ -766,6 +766,7 @@
 
             /* If the file is larger than the question or the server (PHP) accepts, do not upload it and display an error message:
              * a request above the PHP post_max_size would lose all its data, including the CSRF token.
+             * If a plugin processes uploads, maxUploadSize is only the server limit and the server checks the question's limit.
              */
             var maxUploadSize = parseFloat(options.maxUploadSize);
             var files = this._input && this._input.files ? this._input.files : [];
