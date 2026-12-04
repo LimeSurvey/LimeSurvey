@@ -4,6 +4,8 @@ import { createBufferOperation, Entities, hasTempId, Operations } from 'helpers'
 /**
  * Saves question scripts and "Use for all languages" through the operations
  * buffer, like the question text, and tells which of them the server saved.
+ * A refused change stays in the question and in the buffer, marked as error,
+ * like every failed update: The next save of the question sends it again.
  *
  * @param {Object} question the question, changed in place like for its texts
  * @param {function} handleUpdate updates the question in the survey
@@ -32,35 +34,21 @@ export const useSaveQuestionScripts = (question, handleUpdate) => {
 
   const saveScripts = (scripts) => {
     const l10nUpdate = {}
-    const previousScripts = {}
     Object.entries(scripts).forEach(([lang, script]) => {
       if (!question.l10ns[lang]) {
         question.l10ns[lang] = {}
       }
-      previousScripts[lang] = question.l10ns[lang].script ?? ''
       question.l10ns[lang].script = script
       l10nUpdate[lang] = { script }
     })
 
-    const saved = waitForOperation(Entities.questionL10n, (operation) =>
-      Object.entries(scripts).every(
-        ([lang, script]) => operation.props?.[lang]?.script === script
-      )
-    ).then((isSaved) => {
-      if (!isSaved) {
-        Object.entries(previousScripts).forEach(([lang, script]) => {
-          if (question.l10ns[lang]?.script === scripts[lang]) {
-            question.l10ns[lang].script = script
-          }
-        })
-        handleUpdate({ question })
-      }
-      return isSaved
-    })
-
     return {
       part: 'scripts',
-      saved,
+      saved: waitForOperation(Entities.questionL10n, (operation) =>
+        Object.entries(scripts).every(
+          ([lang, script]) => operation.props?.[lang]?.script === script
+        )
+      ),
       operation: createBufferOperation(question.qid)
         .questionL10n()
         .update(l10nUpdate),
@@ -68,25 +56,14 @@ export const useSaveQuestionScripts = (question, handleUpdate) => {
   }
 
   const saveSameScript = (sameScript) => {
-    const previousSameScript = question.sameScript
     question.sameScript = sameScript
-
-    const saved = waitForOperation(
-      Entities.question,
-      (operation) => operation.props?.sameScript === sameScript
-    ).then((isSaved) => {
-      if (!isSaved) {
-        if (question.sameScript === sameScript) {
-          question.sameScript = previousSameScript
-        }
-        handleUpdate({ question })
-      }
-      return isSaved
-    })
 
     return {
       part: 'sameScript',
-      saved,
+      saved: waitForOperation(
+        Entities.question,
+        (operation) => operation.props?.sameScript === sameScript
+      ),
       operation: createBufferOperation(question.qid)
         .question()
         .update({ sameScript }),

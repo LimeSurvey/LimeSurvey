@@ -27,6 +27,11 @@ class UserPermissionTest extends TestBaseClass
     /** @var array<string, mixed> The changed config values before the test */
     private array $originalConfig = [];
 
+    /**
+     * Remember the config values the tests change.
+     *
+     * @return void
+     */
     public function setUp(): void
     {
         parent::setUp();
@@ -35,6 +40,11 @@ class UserPermissionTest extends TestBaseClass
         }
     }
 
+    /**
+     * Put back the config values the tests changed.
+     *
+     * @return void
+     */
     public function tearDown(): void
     {
         foreach ($this->originalConfig as $name => $value) {
@@ -45,6 +55,8 @@ class UserPermissionTest extends TestBaseClass
 
     /**
      * Content update permission and a config that allows scripts give true.
+     *
+     * @return void
      */
     public function testScriptUpdateAllowed(): void
     {
@@ -56,6 +68,8 @@ class UserPermissionTest extends TestBaseClass
 
     /**
      * Without content update permission the script can't be saved.
+     *
+     * @return void
      */
     public function testScriptUpdateNeedsContentUpdatePermission(): void
     {
@@ -68,6 +82,8 @@ class UserPermissionTest extends TestBaseClass
     /**
      * A config that allows scripts only for forced superadmins gives false
      * for everybody else, even with content update permission.
+     *
+     * @return void
      */
     public function testScriptUpdateDeniedByXssConfig(): void
     {
@@ -79,10 +95,10 @@ class UserPermissionTest extends TestBaseClass
     }
 
     /**
-     * Run the command for survey 123 and return its scriptUpdate flag
+     * Run the command for survey 123 and return its scriptUpdate flag.
      *
      * @param bool $hasContentUpdate Whether the user may update the survey content
-     * @return bool
+     * @return bool Whether the command says the user may update the script
      */
     private function getScriptUpdateFlag(bool $hasContentUpdate): bool
     {

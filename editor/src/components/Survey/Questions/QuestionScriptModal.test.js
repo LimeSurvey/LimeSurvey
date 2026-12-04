@@ -167,6 +167,72 @@ describe('QuestionScriptModal', () => {
     consoleError.mockRestore()
   })
 
+  test('does not confirm a save while there are newer edits', async () => {
+    let finishSave
+    await renderModal({
+      onSave: jest.fn(() => new Promise((resolve) => (finishSave = resolve))),
+    })
+
+    await userEvent.type(screen.getByTestId('script-code'), ';')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await userEvent.type(screen.getByTestId('script-code'), '!')
+    finishSave({ scripts: true })
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', {
+          name: 'Preview question (opens in new tab)',
+        })
+      ).toHaveAttribute('aria-disabled', 'true')
+    )
+    expect(
+      screen.queryByText('Your changes have been saved')
+    ).not.toBeInTheDocument()
+  })
+
+  test('the result of a save from before closing does not show after opening again', async () => {
+    let finishSave
+    const onSave = jest.fn(
+      () => new Promise((resolve) => (finishSave = resolve))
+    )
+    const ReopenableModal = () => {
+      const [show, setShow] = React.useState(true)
+      return (
+        <>
+          <button type="button" onClick={() => setShow(true)}>
+            Open again
+          </button>
+          <QuestionScriptModal
+            show={show}
+            onClose={() => setShow(false)}
+            languages={languages}
+            scripts={scripts}
+            onSave={onSave}
+            getPreviewUrl={() => ''}
+          />
+        </>
+      )
+    }
+    await renderWithProviders(<ReopenableModal />)
+
+    await userEvent.type(await screen.findByTestId('script-code'), ';')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() =>
+      expect(screen.queryByTestId('script-code')).not.toBeInTheDocument()
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Open again' }))
+    await screen.findByTestId('script-code')
+
+    finishSave({ scripts: false })
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(
+      screen.queryByText('Your changes could not be saved.')
+    ).not.toBeInTheDocument()
+  })
+
   test('a part the server saved counts as saved, also when the other part was refused', async () => {
     const onSave = jest
       .fn()
@@ -310,7 +376,9 @@ describe('QuestionScriptModal', () => {
       const preview = screen.getByRole('button', { name: previewName })
 
       expect(preview).toHaveAttribute('aria-disabled', 'true')
-      expect(preview).toHaveAccessibleDescription(unsavedHint)
+      expect(preview).toHaveAccessibleDescription(
+        'The question is being saved. Try again in a moment.'
+      )
       await userEvent.click(preview)
       expect(window.open).not.toHaveBeenCalled()
     })

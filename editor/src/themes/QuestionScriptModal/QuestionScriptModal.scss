@@ -58,6 +58,15 @@
     }
   }
 
+  .question-script-alert,
+  .question-script-same-script {
+    margin-top: 16px;
+  }
+
+  .question-script-alert {
+    width: fit-content;
+  }
+
   // The border is on the box, not on the editor inside it
   .question-script-code-box,
   .question-script-full-screen-code {

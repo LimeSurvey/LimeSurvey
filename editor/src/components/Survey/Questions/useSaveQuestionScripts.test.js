@@ -72,7 +72,7 @@ describe('useSaveQuestionScripts', () => {
     expect(saved).toBe(true)
   })
 
-  test('reports and restores the old script when the server refuses the scripts', async () => {
+  test('reports a refused script and keeps it, like every failed update', async () => {
     const question = { qid: 12, l10ns: { en: { script: 'old' } } }
     const { result } = renderSaveScripts(question)
 
@@ -89,7 +89,7 @@ describe('useSaveQuestionScripts', () => {
       })
     })
     await expect(outcome).resolves.toEqual({ scripts: false })
-    expect(question.l10ns.en.script).toBe('old')
+    expect(question.l10ns.en.script).toBe('alert(1)')
   })
 
   test('a title update of the question that finishes first does not count', async () => {
@@ -206,7 +206,7 @@ describe('useSaveQuestionScripts', () => {
       expect(saved).toBe(true)
     })
 
-    test('is restored when the server refuses it', async () => {
+    test('reports when the server refuses it, and keeps the change', async () => {
       const question = { qid: 12, sameScript: false, l10ns: {} }
       const { result } = renderSaveScripts(question)
 
@@ -223,7 +223,7 @@ describe('useSaveQuestionScripts', () => {
         })
       })
       await expect(outcome).resolves.toEqual({ sameScript: false })
-      expect(question.sameScript).toBe(false)
+      expect(question.sameScript).toBe(true)
     })
   })
 })

@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react'
+import { format } from 'util'
 import Modal from 'react-bootstrap/Modal'
 import { Button } from 'react-bootstrap'
 import {
@@ -19,7 +20,7 @@ const javascriptExtensions = [javascript()]
 // The outlined messages of the modal: Saved, not saved, warnings and notes
 const StatusAlert = ({ variant, Icon, role, children }) => (
   <div
-    className={`alert alert-outline-${variant} d-flex align-items-center gap-2 mt-3 mb-0`}
+    className={`alert alert-outline-${variant} question-script-alert d-flex align-items-center gap-2 mb-0`}
     role={role}
   >
     <Icon className="flex-shrink-0" aria-hidden="true" />
@@ -66,6 +67,8 @@ export const QuestionScriptModal = ({
   const tabRefs = useRef({})
   const fullScreenButtonRef = useRef(null)
   const isReturningFromFullScreenRef = useRef(false)
+  const openingRef = useRef(0)
+  const editCountRef = useRef(0)
 
   const [savedScripts, setSavedScripts] = useState(scripts)
   const [draftScripts, setDraftScripts] = useState(scripts)
@@ -89,9 +92,9 @@ export const QuestionScriptModal = ({
     )
 
   const isPreviewBlocked = hasUnsavedChanges || !canPreview
-  const previewBlockedHint = t(
-    'You have unsaved changes. Save to preview them.'
-  )
+  const previewBlockedHint = hasUnsavedChanges
+    ? t('You have unsaved changes. Save to preview them.')
+    : t('The question is being saved. Try again in a moment.')
 
   const handlePreview = () => {
     if (isPreviewBlocked) {
@@ -111,6 +114,7 @@ export const QuestionScriptModal = ({
     if (isReturningFromFullScreenRef.current) {
       return
     }
+    openingRef.current += 1
     setSavedScripts(scripts)
     setDraftScripts(scripts)
     setSavedSameScript(sameScript)
@@ -121,10 +125,12 @@ export const QuestionScriptModal = ({
 
   const handleSameScriptChange = (checked) => {
     setDraftSameScript(checked)
+    editCountRef.current += 1
     setSaveStatus(SAVE_STATUS.idle)
   }
 
   const handleChange = (value) => {
+    editCountRef.current += 1
     setDraftScripts((current) => ({ ...current, [activeLanguage]: value }))
     // The message is about the last save, not the changes since then
     setSaveStatus(SAVE_STATUS.idle)
@@ -150,9 +156,15 @@ export const QuestionScriptModal = ({
       return
     }
 
+    const opening = openingRef.current
+    const editCount = editCountRef.current
     setSaveStatus(SAVE_STATUS.saving)
     try {
       const saved = await onSave(changes)
+      if (opening !== openingRef.current) {
+        return
+      }
+      const isSaved = Object.values(saved).every(Boolean)
       // Each part the server saved is the new saved state, also when the
       // other part was refused: Changing it back must be sent again
       if (saved.scripts) {
@@ -161,18 +173,20 @@ export const QuestionScriptModal = ({
       if (saved.sameScript) {
         setSavedSameScript(changes.sameScript)
       }
-      setSaveStatus(
-        Object.values(saved).every(Boolean)
-          ? SAVE_STATUS.saved
-          : SAVE_STATUS.error
-      )
+      if (!isSaved) {
+        setSaveStatus(SAVE_STATUS.error)
+      } else if (editCount === editCountRef.current) {
+        setSaveStatus(SAVE_STATUS.saved)
+      }
     } catch (error) {
       // A failed save has no reason, a crash while saving has one
       if (error) {
         // eslint-disable-next-line no-console
         console.error(error)
       }
-      setSaveStatus(SAVE_STATUS.error)
+      if (opening === openingRef.current) {
+        setSaveStatus(SAVE_STATUS.error)
+      }
     }
   }
 
@@ -303,13 +317,14 @@ export const QuestionScriptModal = ({
               <div className="question-script-code-toolbar d-flex justify-content-end">
                 <Button
                   ref={fullScreenButtonRef}
-                  variant="outline-secondary"
+                  variant="outline-dark"
                   size="sm"
                   className="d-flex align-items-center gap-2"
                   onClick={openFullScreen}
                 >
+                  {/* The icon takes the text color, white on hover */}
                   <span className="d-flex" aria-hidden="true">
-                    <ExpandIcon />
+                    <ExpandIcon stroke="currentColor" />
                   </span>
                   {t('Open full-screen editor')}
                 </Button>
@@ -332,7 +347,7 @@ export const QuestionScriptModal = ({
             {isBaseLanguage && (
               <FormCheck
                 id={`${idPrefix}-same-script`}
-                className="mt-3"
+                className="question-script-same-script"
                 type="checkbox"
                 label={t('Use for all languages')}
                 checked={draftSameScript}
@@ -390,7 +405,10 @@ export const QuestionScriptModal = ({
       >
         <Modal.Header>
           <Modal.Title as="h2" id={fullScreenTitleId}>
-            {`${t('Edit question using JavaScript')} – ${activeLanguageLabel}`}
+            {format(
+              t('Edit question using JavaScript – %s'),
+              activeLanguageLabel
+            )}
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
