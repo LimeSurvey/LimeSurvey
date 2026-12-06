@@ -152,9 +152,17 @@ class SurveyResponseTest extends TestBaseClass
         );
     }
 
+    /**
+     * Returns the response object of a survey response with a temp id mapping,
+     * a validation error and an exception error.
+     *
+     * @return array The response object
+     */
     private static function getResponse()
     {
-        $surveyResponse = DI::getContainer()->get(SurveyResponse::class);
+        // Not the container's response: Its error lists are shared, so it may
+        // already hold the errors of patches run by earlier tests
+        $surveyResponse = self::getEmptySurveyResponse();
         $surveyResponse->handleResponse(self::getTempIdMappingResponse());
         $surveyResponse->handleResponse(
             self::getValidationErrorResponse()

@@ -63,12 +63,21 @@ class PatcherSurveyTest extends TestBaseClass
         $handler->shouldReceive('validateOperation')->andReturn([]);
         $handler->shouldReceive('handle')->andThrow(new \Exception('Saving the second language failed'));
 
-        $survey = new \Survey();
+        // The REST route puts the survey id of the request into the _id query value
+        self::importSurvey(self::$surveysFolder . '/limesurvey_survey_376789_quotas.lss');
+        $surveyId = self::$surveyId;
         $surveyDetailService = Mockery::mock(SurveyDetailService::class);
-        $surveyDetailService->shouldReceive('getSurveyFromEntityMap')->andReturn($survey);
-        $surveyDetailService->shouldReceive('updateSurveyLastModified')->once()->with($survey);
+        $surveyDetailService->shouldNotReceive('getSurveyFromEntityMap');
+        $surveyDetailService->shouldReceive('updateSurveyLastModified')->once()->with(
+            Mockery::on(fn($survey) => $survey instanceof \Survey && (int) $survey->sid === (int) $surveyId)
+        );
 
-        $this->applyPatchWith($handler, $surveyDetailService);
+        $_GET['_id'] = $surveyId;
+        try {
+            $this->applyPatchWith($handler, $surveyDetailService);
+        } finally {
+            unset($_GET['_id']);
+        }
     }
 
     /**
