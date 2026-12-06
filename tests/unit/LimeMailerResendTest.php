@@ -7,6 +7,31 @@ namespace ls\tests;
  */
 class LimeMailerResendTest extends TestBaseClass
 {
+    /** @var string|null The site admin email before the tests */
+    private static $originalSiteAdminEmail;
+
+    /**
+     * Set a valid site admin email: the mailer uses it as sender, and with exceptions enabled an empty one
+     * (the default, e.g. after a console install) throws already when the mailer is created
+     * @return void
+     */
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        self::$originalSiteAdminEmail = \Yii::app()->getConfig('siteadminemail');
+        \Yii::app()->setConfig('siteadminemail', 'admin@example.org');
+    }
+
+    /**
+     * Restore the site admin email
+     * @return void
+     */
+    public static function tearDownAfterClass(): void
+    {
+        \Yii::app()->setConfig('siteadminemail', self::$originalSiteAdminEmail);
+        parent::tearDownAfterClass();
+    }
+
     /**
      * A plain text email with a very long line is saved quoted-printable encoded:
      * the resent email must announce that encoding, and the mailer keeps its own setting afterwards
@@ -84,6 +109,7 @@ class LimeMailerResendTest extends TestBaseClass
         $mailer->Mailer = 'smtp';
 
         $this->expectException(\PHPMailer\PHPMailer\Exception::class);
+        $this->expectExceptionMessage('recipient');
         $mailer->resend($resendVars);
     }
 
