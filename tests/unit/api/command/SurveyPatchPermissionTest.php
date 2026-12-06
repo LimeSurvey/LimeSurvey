@@ -328,6 +328,8 @@ class SurveyPatchPermissionTest extends TestBaseClass
         \Yii::app()->session['loginID'] = 1;
         $this->runPatch([$this->surveySettingsOp()]);
         $this->setLastModified('2020-01-01 00:00:00');
+        // Read back as stored: MSSQL adds milliseconds to the date
+        $lastModified = $this->getStoredState()['lastmodified'];
 
         // An empty question code is rejected by the validation
         $response = $this->runPatch([
@@ -337,7 +339,7 @@ class SurveyPatchPermissionTest extends TestBaseClass
         $this->assertResponseStatus($response, new StatusSuccess());
         $this->assertSame(0, $response->getData()['operationsApplied']);
         $this->assertNotEmpty($response->getData()['validationErrors'] ?? []);
-        $this->assertSame('2020-01-01 00:00:00', $this->getStoredState()['lastmodified']);
+        $this->assertSame($lastModified, $this->getStoredState()['lastmodified']);
     }
 
     /**

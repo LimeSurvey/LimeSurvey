@@ -39,6 +39,9 @@ export const useSurveyArchive = (sid) => {
     return new SurveyArchiveService(auth, sid, getApiUrl())
   }, [auth, sid])
 
+  // The demo has no server to look the archives up on
+  const isLookupEnabled = !!sid && !process.env.REACT_APP_DEMO_MODE
+
   // All archives of the survey, newest first. A failed lookup is an error,
   // not an empty list, so it is never taken for a survey without archives.
   const {
@@ -56,7 +59,7 @@ export const useSurveyArchive = (sid) => {
       const archivesArray = Array.isArray(archives) ? archives : []
       return archivesArray.sort((a, b) => b.timestamp - a.timestamp)
     },
-    enabled: !!sid && !process.env.REACT_APP_DEMO_MODE,
+    enabled: isLookupEnabled,
     retry: false,
     staleTime: Infinity,
     cacheTime: Infinity,
@@ -74,6 +77,9 @@ export const useSurveyArchive = (sid) => {
    *   The archives, or null when they could not be loaded.
    */
   const loadSurveyArchives = async () => {
+    if (!isLookupEnabled) {
+      return getArchiveInfo([])
+    }
     if (isSuccess) {
       return { surveyArchives, hasArchivedParticipants }
     }

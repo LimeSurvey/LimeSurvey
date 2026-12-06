@@ -78,54 +78,97 @@ describe('useSurveyArchive', () => {
     expect(result.current.hasArchivedParticipants).toBe(false)
   })
 
-  test('Should load the archives before returning them when no lookup succeeded yet', async () => {
-    mockGetSurveyArchives.mockRejectedValueOnce(new Error('Network error'))
-    mockGetSurveyArchives.mockResolvedValueOnce([responsesArchive])
-    const { result } = renderHook(() => useSurveyArchive(123), { wrapper })
-    await waitFor(() => expect(mockGetSurveyArchives).toHaveBeenCalledTimes(1))
+  // The tests run with REACT_APP_DEMO_MODE=true (yarn test), which turns the
+  // archive lookup off: These tests need it on
+  describe('with the archive lookup', () => {
+    const demoMode = process.env.REACT_APP_DEMO_MODE
 
-    let loaded
-    await act(async () => {
-      loaded = await result.current.loadSurveyArchives()
+    beforeEach(() => {
+      delete process.env.REACT_APP_DEMO_MODE
     })
 
-    expect(loaded).toEqual({
-      surveyArchives: [responsesArchive],
-      hasArchivedParticipants: false,
+    afterEach(() => {
+      process.env.REACT_APP_DEMO_MODE = demoMode
+    })
+
+    test('Should load the archives before returning them when no lookup succeeded yet', async () => {
+      mockGetSurveyArchives.mockRejectedValueOnce(new Error('Network error'))
+      mockGetSurveyArchives.mockResolvedValueOnce([responsesArchive])
+      const { result } = renderHook(() => useSurveyArchive(123), { wrapper })
+      await waitFor(() =>
+        expect(mockGetSurveyArchives).toHaveBeenCalledTimes(1)
+      )
+
+      let loaded
+      await act(async () => {
+        loaded = await result.current.loadSurveyArchives()
+      })
+
+      expect(loaded).toEqual({
+        surveyArchives: [responsesArchive],
+        hasArchivedParticipants: false,
+      })
+    })
+
+    test('Should not report an empty list when the archives could not be loaded', async () => {
+      mockGetSurveyArchives.mockRejectedValue(new Error('Network error'))
+      const { result } = renderHook(() => useSurveyArchive(123), { wrapper })
+
+      let loaded
+      await act(async () => {
+        loaded = await result.current.loadSurveyArchives()
+      })
+
+      expect(loaded).toBeNull()
+    })
+
+    test('Should return the loaded archives without a new request', async () => {
+      mockGetSurveyArchives.mockResolvedValue([
+        tokensOnlyArchive,
+        responsesArchive,
+      ])
+      const { result } = renderHook(() => useSurveyArchive(123), { wrapper })
+      await waitFor(() =>
+        expect(result.current.surveyArchives).toEqual([responsesArchive])
+      )
+
+      let loaded
+      await act(async () => {
+        loaded = await result.current.loadSurveyArchives()
+      })
+
+      expect(loaded).toEqual({
+        surveyArchives: [responsesArchive],
+        hasArchivedParticipants: true,
+      })
+      expect(mockGetSurveyArchives).toHaveBeenCalledTimes(1)
     })
   })
 
-  test('Should not report an empty list when the archives could not be loaded', async () => {
-    mockGetSurveyArchives.mockRejectedValue(new Error('Network error'))
-    const { result } = renderHook(() => useSurveyArchive(123), { wrapper })
+  describe('in the demo', () => {
+    const demoMode = process.env.REACT_APP_DEMO_MODE
 
-    let loaded
-    await act(async () => {
-      loaded = await result.current.loadSurveyArchives()
+    beforeEach(() => {
+      process.env.REACT_APP_DEMO_MODE = 'true'
     })
 
-    expect(loaded).toBeNull()
-  })
-
-  test('Should return the loaded archives without a new request', async () => {
-    mockGetSurveyArchives.mockResolvedValue([
-      tokensOnlyArchive,
-      responsesArchive,
-    ])
-    const { result } = renderHook(() => useSurveyArchive(123), { wrapper })
-    await waitFor(() =>
-      expect(result.current.surveyArchives).toEqual([responsesArchive])
-    )
-
-    let loaded
-    await act(async () => {
-      loaded = await result.current.loadSurveyArchives()
+    afterEach(() => {
+      process.env.REACT_APP_DEMO_MODE = demoMode
     })
 
-    expect(loaded).toEqual({
-      surveyArchives: [responsesArchive],
-      hasArchivedParticipants: true,
+    test('Should report no archives without a request, as there is no server', async () => {
+      const { result } = renderHook(() => useSurveyArchive(123), { wrapper })
+
+      let loaded
+      await act(async () => {
+        loaded = await result.current.loadSurveyArchives()
+      })
+
+      expect(loaded).toEqual({
+        surveyArchives: [],
+        hasArchivedParticipants: false,
+      })
+      expect(mockGetSurveyArchives).not.toHaveBeenCalled()
     })
-    expect(mockGetSurveyArchives).toHaveBeenCalledTimes(1)
   })
 })
