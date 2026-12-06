@@ -2,7 +2,6 @@ import {
   forwardRef,
   useEffect,
   useImperativeHandle,
-  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -45,8 +44,12 @@ const SurveyActivationHandler = forwardRef(
   ({ showOverViewModal, setShowOverViewModal }, ref) => {
     const { surveyId: surveyIdParam } = useParams()
     const { survey = {}, update } = useSurvey(surveyIdParam)
-    const { surveyArchives, hasArchivedParticipants, fetchSurveyArchives } =
-      useSurveyArchive(surveyIdParam)
+    const {
+      surveyArchives,
+      hasArchivedParticipants,
+      fetchSurveyArchives,
+      loadSurveyArchives,
+    } = useSurveyArchive(surveyIdParam)
     const { setFocused } = useFocused()
     const { operationsBuffer, addToBuffer } = useBuffer()
     const navigate = useNavigate()
@@ -79,20 +82,8 @@ const SurveyActivationHandler = forwardRef(
       false
     )
     const selectedArchiveTableRef = useRef(null)
-
-    const surveyHasArchivedResponses = useMemo(
-      () => surveyArchives.length > 0,
-      [surveyArchives]
-    )
-
-    const responseTableSelectionOptions = useMemo(() => {
-      return {
-        options: surveyArchives || [],
-        onChange: (table) => {
-          selectedArchiveTableRef.current = table
-        },
-      }
-    }, [surveyArchives])
+    // The response archives offered in the popup, newest first
+    const offeredArchivesRef = useRef([])
 
     const runStatusSwitchOperation = (switchType) => {
       const operationProps = { anonymized: false }
@@ -123,7 +114,7 @@ const SurveyActivationHandler = forwardRef(
       if (shouldCallImport) {
         const archiveTimestamp = selectedArchiveTableRef.current
           ? selectedArchiveTableRef.current.timestamp
-          : surveyArchives[0].timestamp
+          : offeredArchivesRef.current[0].timestamp
         const importResponsesOperation = createBufferOperation(survey.sid)
           .importResponses()
           .update({
@@ -186,7 +177,11 @@ const SurveyActivationHandler = forwardRef(
       runStatusSwitchOperation(switchType)
     }
 
-    const togglePublish = () => {
+    /**
+     * Activates or deactivates the survey, after asking how when there is a choice.
+     * @returns {Promise<void>}
+     */
+    const togglePublish = async () => {
       const shouldActivate = !isSurveyActive
       const surveyIsExpired = isSurveyExpired(survey.expires)
       setShowOverViewModal(false)
@@ -198,7 +193,20 @@ const SurveyActivationHandler = forwardRef(
         return
       }
 
-      if (shouldActivate && !surveyHasArchivedResponses) {
+      // Activating offers to restore archived responses: Only a successful
+      // lookup may tell that there are none
+      const archives = shouldActivate
+        ? await loadSurveyArchives()
+        : { surveyArchives, hasArchivedParticipants }
+      if (!archives) {
+        errorToast(
+          t('The archived responses could not be loaded. Please try again.')
+        )
+        return
+      }
+      offeredArchivesRef.current = archives.surveyArchives
+
+      if (shouldActivate && !archives.surveyArchives.length) {
         setIsSurveyActiveAfterPublish(true)
         handleStatusSwitchAction(
           SURVEY_STATUS_SWITCH_TYPES.START_FROM_SCRATCH,
@@ -209,7 +217,12 @@ const SurveyActivationHandler = forwardRef(
 
       const popupProps = {
         surveyId: survey.sid,
-        responseTableSelectionOptions,
+        responseTableSelectionOptions: {
+          options: archives.surveyArchives,
+          onChange: (table) => {
+            selectedArchiveTableRef.current = table
+          },
+        },
         surveyIsExpired,
         onConfirm: (switchType) =>
           handleStatusSwitchAction(switchType, shouldActivate),
@@ -220,7 +233,7 @@ const SurveyActivationHandler = forwardRef(
           canCreateResponses,
           canCreateParticipants,
           // Any archived participant table is restored, whichever archive is chosen
-          hasArchivedParticipants,
+          hasArchivedParticipants: archives.hasArchivedParticipants,
         }),
       }
 

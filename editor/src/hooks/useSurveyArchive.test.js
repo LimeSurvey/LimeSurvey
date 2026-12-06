@@ -49,6 +49,10 @@ const loadArchives = async (archives) => {
 }
 
 describe('useSurveyArchive', () => {
+  beforeEach(() => {
+    mockGetSurveyArchives.mockReset()
+  })
+
   test('Should only list the response archives that can be restored', async () => {
     const { result } = await loadArchives([tokensOnlyArchive, responsesArchive])
 
@@ -72,5 +76,56 @@ describe('useSurveyArchive', () => {
       expect(result.current.surveyArchives).toEqual([responsesArchive])
     )
     expect(result.current.hasArchivedParticipants).toBe(false)
+  })
+
+  test('Should load the archives before returning them when no lookup succeeded yet', async () => {
+    mockGetSurveyArchives.mockRejectedValueOnce(new Error('Network error'))
+    mockGetSurveyArchives.mockResolvedValueOnce([responsesArchive])
+    const { result } = renderHook(() => useSurveyArchive(123), { wrapper })
+    await waitFor(() => expect(mockGetSurveyArchives).toHaveBeenCalledTimes(1))
+
+    let loaded
+    await act(async () => {
+      loaded = await result.current.loadSurveyArchives()
+    })
+
+    expect(loaded).toEqual({
+      surveyArchives: [responsesArchive],
+      hasArchivedParticipants: false,
+    })
+  })
+
+  test('Should not report an empty list when the archives could not be loaded', async () => {
+    mockGetSurveyArchives.mockRejectedValue(new Error('Network error'))
+    const { result } = renderHook(() => useSurveyArchive(123), { wrapper })
+
+    let loaded
+    await act(async () => {
+      loaded = await result.current.loadSurveyArchives()
+    })
+
+    expect(loaded).toBeNull()
+  })
+
+  test('Should return the loaded archives without a new request', async () => {
+    mockGetSurveyArchives.mockResolvedValue([
+      tokensOnlyArchive,
+      responsesArchive,
+    ])
+    const { result } = renderHook(() => useSurveyArchive(123), { wrapper })
+    await waitFor(() =>
+      expect(result.current.surveyArchives).toEqual([responsesArchive])
+    )
+
+    let loaded
+    await act(async () => {
+      loaded = await result.current.loadSurveyArchives()
+    })
+
+    expect(loaded).toEqual({
+      surveyArchives: [responsesArchive],
+      hasArchivedParticipants: true,
+    })
+    expect(mockGetSurveyArchives).toHaveBeenCalledTimes(1)
   })
 })

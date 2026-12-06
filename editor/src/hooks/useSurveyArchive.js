@@ -7,6 +7,31 @@ import { SurveyArchiveService } from 'services'
 
 import useAuth from './useAuth'
 
+/**
+ * Splits a survey's archives into what the activation offers.
+ * @param {Object[]} allArchives All archives of the survey, newest first.
+ * @returns {{surveyArchives: Object[], hasArchivedParticipants: boolean}} The
+ *   response archives that can be restored, and whether a participant table
+ *   is archived.
+ */
+const getArchiveInfo = (allArchives = []) => ({
+  // The response archives that can be restored
+  surveyArchives: allArchives.filter(
+    (archive) => archive.newformat && archive.count > 0
+  ),
+  // Restoring responses also restores the latest archived participant table,
+  // which may be archived on its own, without responses
+  hasArchivedParticipants: allArchives.some((archive) =>
+    archive.types?.includes('tokens')
+  ),
+})
+
+/**
+ * Loads the survey's archives.
+ * @param {number|string} sid The survey's id.
+ * @returns {Object} The restorable response archives, whether a participant
+ *   table is archived, and functions to load the archives.
+ */
 export const useSurveyArchive = (sid) => {
   const auth = useAuth()
 
@@ -14,36 +39,48 @@ export const useSurveyArchive = (sid) => {
     return new SurveyArchiveService(auth, sid, getApiUrl())
   }, [auth, sid])
 
-  // All archives of the survey, newest first
-  const { data: allArchives, refetch } = useQuery({
+  // All archives of the survey, newest first. A failed lookup is an error,
+  // not an empty list, so it is never taken for a survey without archives.
+  const {
+    data: allArchives,
+    isSuccess,
+    refetch,
+  } = useQuery({
     queryKey: [STATES.SURVEY_ARCHIVES, sid],
     queryFn: async ({ signal }) => {
-      const archives = await surveyArchiveService.getSurveyArchives(sid, signal)
+      const archives = await surveyArchiveService.getSurveyArchives(
+        sid,
+        signal,
+        true
+      )
       const archivesArray = Array.isArray(archives) ? archives : []
       return archivesArray.sort((a, b) => b.timestamp - a.timestamp)
     },
     enabled: !!sid && !process.env.REACT_APP_DEMO_MODE,
-    initialData: [],
+    retry: false,
     staleTime: Infinity,
     cacheTime: Infinity,
   })
 
-  // The response archives that can be restored
-  const surveyArchives = useMemo(
-    () =>
-      (allArchives || []).filter(
-        (archive) => archive.newformat && archive.count > 0
-      ),
+  const { surveyArchives, hasArchivedParticipants } = useMemo(
+    () => getArchiveInfo(allArchives),
     [allArchives]
   )
 
-  // Restoring responses also restores the latest archived participant table,
-  // which may be archived on its own, without responses
-  const hasArchivedParticipants = useMemo(
-    () =>
-      (allArchives || []).some((archive) => archive.types?.includes('tokens')),
-    [allArchives]
-  )
+  /**
+   * Returns the archives of a successful lookup, and looks them up first if
+   * none succeeded yet.
+   * @returns {Promise<{surveyArchives: Object[], hasArchivedParticipants: boolean}|null>}
+   *   The archives, or null when they could not be loaded.
+   */
+  const loadSurveyArchives = async () => {
+    if (isSuccess) {
+      return { surveyArchives, hasArchivedParticipants }
+    }
+    const result = await refetch()
+
+    return result.isSuccess ? getArchiveInfo(result.data) : null
+  }
 
   const fetchFilteredSurveyArchivesByBase = async (
     sid,
@@ -82,6 +119,7 @@ export const useSurveyArchive = (sid) => {
     surveyArchives,
     hasArchivedParticipants,
     fetchSurveyArchives: refetch,
+    loadSurveyArchives,
     fetchFilteredSurveyArchivesByBase,
   }
 }

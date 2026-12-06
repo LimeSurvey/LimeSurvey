@@ -9,8 +9,20 @@ export class SurveyArchiveService {
     this.restClient = new RestClient(baseUrl, auth.restHeaders)
   }
 
-  getSurveyArchives = async (sid, signal) => {
-    return await this.restClient.get(`survey-archives/${sid}`, {}, signal)
+  /**
+   * Returns the archives of the survey.
+   * @param {number|string} sid The survey's id.
+   * @param {AbortSignal} [signal] Cancels the request.
+   * @param {boolean} [canThrowError] Whether a failed request throws, instead of returning the error.
+   * @returns {Promise<Object[]|Object>} The archives, or the error of a failed request.
+   */
+  getSurveyArchives = async (sid, signal, canThrowError = false) => {
+    return await this.restClient.get(
+      `survey-archives/${sid}`,
+      {},
+      signal,
+      canThrowError
+    )
   }
 
   getSurveyArchivesByBaseTable = async (sid, basetable, signal) => {

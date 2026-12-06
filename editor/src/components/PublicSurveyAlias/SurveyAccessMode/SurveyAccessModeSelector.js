@@ -2,9 +2,9 @@ import React, { useMemo, useEffect, useState } from 'react'
 import { Dropdown } from 'react-bootstrap'
 import classNames from 'classnames'
 
-import { ACCESS_MODES, Entities, STATES } from 'helpers'
+import { ACCESS_MODES, Entities, Operations, STATES } from 'helpers'
 import { getOperationPermissionStates } from 'helpers/Buffer/getOperationPermissionState'
-import { useAppState, useSurveyArchive } from 'hooks'
+import { useAppState, useOperationCallback, useSurveyArchive } from 'hooks'
 import { ArrowDownIcon, CheckIcon } from 'components/icons'
 
 import {
@@ -38,6 +38,12 @@ export const SurveyAccessModeSelector = ({
   )
   const [canCreateTokens] = useAppState(STATES.HAS_TOKENS_CREATE_PERMISSION)
   const [canDeleteTokens] = useAppState(STATES.HAS_TOKENS_DELETE_PERMISSION)
+  const [, setPermissionsReloadRequest] = useAppState(
+    STATES.PERMISSIONS_RELOAD_REQUEST,
+    null,
+    { meta: { persist: false } }
+  )
+  const { subscribeToOperationFinish } = useOperationCallback()
   const permissionValues = {
     [STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION]: hasUpdatePermission,
     [STATES.HAS_TOKENS_CREATE_PERMISSION]: canCreateTokens,
@@ -58,6 +64,15 @@ export const SurveyAccessModeSelector = ({
 
   const onAccessModeSelect = (accessModeKey) => {
     const newAccessMode = surveyAccessModeChangeOptions[accessModeKey]
+    if (newAccessMode && newAccessMode.value !== currentSurveyAccessMode) {
+      // Switching creates or deletes the participant table, which changes
+      // e.g. whether the user may export the survey archive
+      subscribeToOperationFinish({
+        entity: Entities.accessMode,
+        operation: Operations.update,
+        callback: () => setPermissionsReloadRequest(Date.now()),
+      })
+    }
     handleSurveyAccessModeChange({
       survey,
       currentSurveyAccessMode,

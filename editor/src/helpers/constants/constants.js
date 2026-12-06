@@ -74,6 +74,9 @@ export const STATES = {
   SURVEY_STATISTICS_DATE_VALUES: 'survey_statistics_date_values',
   EDITOR_HELP_APPEARED: 'editor_help_appeared',
   USER_PERMISSIONS: 'user_permissions',
+  // Set to a new value to load the permissions again, e.g. after a change
+  // that grants or removes one
+  PERMISSIONS_RELOAD_REQUEST: 'permissions_reload_request',
   HAS_RESPONSES_READ_PERMISSION: 'has_responses_read_permission',
   HAS_RESPONSES_UPDATE_PERMISSION: 'has_responses_update_permission',
   HAS_RESPONSES_CREATE_PERMISSION: 'has_responses_create_permission',

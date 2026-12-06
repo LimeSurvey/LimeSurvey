@@ -1,5 +1,6 @@
 import React from 'react'
 import {
+  act,
   render,
   screen,
   fireEvent,
@@ -20,6 +21,16 @@ import {
 } from './surveyAccessModeHandler'
 
 global.t = (key) => key
+
+// The component's subscriptions live in the app's query client, not in this
+// test's client: Collect them here instead
+const mockSubscribeToOperationFinish = jest.fn()
+jest.mock('hooks/useOperationCallback', () => ({
+  useOperationCallback: () => ({
+    subscribeToOperationFinish: mockSubscribeToOperationFinish,
+    triggerCallbacks: jest.fn(),
+  }),
+}))
 jest.mock('helpers', () => {
   const original = jest.requireActual('helpers')
   return {
@@ -153,6 +164,34 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
         expect(mockUpdate).toHaveBeenCalled()
         expect(mockAddToBuffer).toHaveBeenCalled()
       })
+    })
+
+    it('should load the permissions again once the new access mode is saved', async () => {
+      // Its own copy: Switching changes the access mode of the given survey
+      renderComponent({
+        survey: { ...mockSurvey, access_mode: ACCESS_MODES.OPEN_TO_ALL },
+        currentSurveyAccessMode: ACCESS_MODES.OPEN_TO_ALL,
+      })
+
+      fireEvent.click(screen.getByText(t('Anyone with link')))
+      fireEvent.click(await screen.findByText(t('Link with access code')))
+
+      // App state setters write to the app's query client
+      await waitFor(() =>
+        expect(mockSubscribeToOperationFinish).toHaveBeenCalledWith(
+          expect.objectContaining({ entity: 'accessMode', operation: 'update' })
+        )
+      )
+      expect(
+        queryClient.getQueryData(['appState', 'permissions_reload_request'])
+      ).toBeFalsy()
+
+      // The save succeeded
+      act(() => mockSubscribeToOperationFinish.mock.calls[0][0].callback())
+
+      expect(
+        queryClient.getQueryData(['appState', 'permissions_reload_request'])
+      ).toBeTruthy()
     })
 
     it('should change to open access mode when selected', async () => {

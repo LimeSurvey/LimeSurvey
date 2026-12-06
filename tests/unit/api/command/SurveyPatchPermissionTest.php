@@ -295,6 +295,52 @@ class SurveyPatchPermissionTest extends TestBaseClass
     }
 
     /**
+     * Each patch reports only its own results: The errors and the count of
+     * applied operations of an earlier patch are not repeated.
+     *
+     * @return void
+     */
+    public function testConsecutivePatchesDoNotShareResults(): void
+    {
+        $this->setIpAnonymize('N');
+        \Yii::app()->session['loginID'] = self::$settingsUserId;
+        $this->runPatch([
+            $this->surveySettingsOp(),
+            ['entity' => 'surveyStatus', 'op' => 'update', 'id' => self::$surveyId, 'props' => ['deactivate' => false]],
+        ]);
+
+        $response = $this->runPatch([$this->surveySettingsOp()]);
+
+        $this->assertResponseStatus($response, new StatusSuccess());
+        $this->assertSame(1, $response->getData()['operationsApplied']);
+        $this->assertEmpty($response->getData()['exceptionErrors'] ?? []);
+    }
+
+    /**
+     * A patch whose operations are all rejected by their validation changes
+     * nothing, even after a patch that was applied.
+     *
+     * @return void
+     */
+    public function testValidationOnlyPatchAfterAppliedPatchChangesNothing(): void
+    {
+        $this->setIpAnonymize('N');
+        \Yii::app()->session['loginID'] = 1;
+        $this->runPatch([$this->surveySettingsOp()]);
+        $this->setLastModified('2020-01-01 00:00:00');
+
+        // An empty question code is rejected by the validation
+        $response = $this->runPatch([
+            ['entity' => 'question', 'op' => 'update', 'id' => self::$questionId, 'props' => ['title' => '']],
+        ]);
+
+        $this->assertResponseStatus($response, new StatusSuccess());
+        $this->assertSame(0, $response->getData()['operationsApplied']);
+        $this->assertNotEmpty($response->getData()['validationErrors'] ?? []);
+        $this->assertSame('2020-01-01 00:00:00', $this->getStoredState()['lastmodified']);
+    }
+
+    /**
      * An operation for a survey that doesn't exist fails on its own instead of
      * breaking the whole patch.
      *
@@ -500,9 +546,7 @@ class SurveyPatchPermissionTest extends TestBaseClass
     }
 
     /**
-     * Returns the error of the patch's last failed operation. The response
-     * service is shared within the test process, so earlier tests' errors are
-     * listed before it.
+     * Returns the error of the patch's last failed operation.
      *
      * @param \LimeSurvey\Api\Command\Response\Response $response The command's response.
      * @return array The error with its message, entity and operation.
@@ -526,6 +570,23 @@ class SurveyPatchPermissionTest extends TestBaseClass
         \Yii::app()->db->createCommand()->update(
             '{{surveys}}',
             ['active' => $value],
+            'sid = :sid',
+            [':sid' => self::$surveyId]
+        );
+        \Survey::model()->resetCache();
+    }
+
+    /**
+     * Sets the survey's last modified date directly.
+     *
+     * @param string $value The date, as stored in the database.
+     * @return void
+     */
+    private function setLastModified(string $value): void
+    {
+        \Yii::app()->db->createCommand()->update(
+            '{{surveys}}',
+            ['lastmodified' => $value],
             'sid = :sid',
             [':sid' => self::$surveyId]
         );
