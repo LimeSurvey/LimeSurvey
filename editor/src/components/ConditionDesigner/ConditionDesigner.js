@@ -191,11 +191,9 @@ export const ConditionDesigner = ({
           </div>
         </SideBarHeader>
       </div>
-      <fieldset
-        className="scenario-container"
-        disabled={!canChangeScenario}
-        aria-label={t('Scenario')}
-      >
+      {/* Each field below locks itself by its permission: Not disabling the
+          whole group keeps the read-only texts copyable */}
+      <fieldset className="scenario-container" aria-label={t('Scenario')}>
         <div className="scenario-header">
           <span className="text-muted fw-bold">
             {scid === 1 ? t('Default scenario') : t('Scenario')}
@@ -207,7 +205,7 @@ export const ConditionDesigner = ({
               placeholder={t('Scenario')}
               value={scid}
               min="1"
-              disabled={!canRenameScenario}
+              noPermissionDisabled={!canRenameScenario}
             />
           </div>
         </div>

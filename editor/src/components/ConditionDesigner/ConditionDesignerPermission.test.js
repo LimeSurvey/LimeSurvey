@@ -11,6 +11,7 @@ import { STATES } from 'helpers'
 
 import { AddScenario } from './AddScenario'
 import { ConditionDesigner } from './ConditionDesigner'
+import { ConditionDesignerSection } from './ConditionDesignerSection'
 import { ScenarioList } from './ScenarioList'
 import { ConditionItem } from './ConditionItem'
 import { ExpressionScript } from './ExpressionScript/ExpressionScript'
@@ -153,7 +154,10 @@ describe('Condition designer without survey update permission', () => {
     await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
     await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, false)
 
-    expect(screen.getByRole('group', { name: 'Scenario' })).toBeDisabled()
+    // Read-only rather than disabled, so the scenario number stays copyable
+    const scenarioInput = screen.getByPlaceholderText('Scenario')
+    expect(scenarioInput).toHaveAttribute('readonly')
+    expect(scenarioInput).toBeEnabled()
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
     expect(screen.queryByText('Add condition')).toBeNull()
   })
@@ -305,4 +309,63 @@ describe('Condition designer without survey update permission', () => {
 
     expect(screen.getByRole('button', { name: 'New logic' })).toBeEnabled()
   })
+})
+
+describe('Condition designer section', () => {
+  const renderSection = (sectionQuestion) =>
+    renderWithProviders(
+      <ConditionDesignerSection
+        question={sectionQuestion}
+        onShowPanel={jest.fn()}
+        onNavigateBack={jest.fn()}
+        setScenarioToPatch={jest.fn()}
+      />
+    )
+  const setPermissions = async (update, create) => {
+    await setSurveyUpdatePermission(update)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, create)
+  }
+
+  afterEach(async () => {
+    await setPermissions(true, true)
+  })
+
+  test('is hidden without a condition when the user may not add one', async () => {
+    await renderSection(questionWithoutCondition)
+    await setPermissions(false, false)
+
+    expect(screen.queryByText('Condition designer')).toBeNull()
+  })
+
+  test('shows the scenarios to a user who may not add conditions', async () => {
+    await renderSection({
+      ...questionWithoutCondition,
+      scenarios: question.scenarios,
+    })
+    await setPermissions(false, false)
+
+    expect(screen.getByText('Condition designer')).toBeInTheDocument()
+    expect(screen.getByText('Scenario 1')).toBeInTheDocument()
+  })
+
+  test('shows the condition script to a user who may not add conditions', async () => {
+    await renderSection({ ...questionWithoutCondition, relevance: 'Q0 == "Y"' })
+    await setPermissions(false, false)
+
+    expect(screen.getByText('Condition designer')).toBeInTheDocument()
+    expect(screen.getByText('Q0 == "Y"')).toBeInTheDocument()
+  })
+
+  test.each([
+    ['the create permission', false, true],
+    ['the update permission', true, false],
+  ])(
+    'is shown without a condition to a user with %s',
+    async (_, update, create) => {
+      await renderSection(questionWithoutCondition)
+      await setPermissions(update, create)
+
+      expect(screen.getByText('Condition designer')).toBeInTheDocument()
+    }
+  )
 })
