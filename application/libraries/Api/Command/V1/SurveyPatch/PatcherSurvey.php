@@ -101,18 +101,26 @@ class PatcherSurvey extends Patcher
             $this->checkPermissions($ops);
 
             $entityMap = [];
+            // Whether an operation may have saved something: Only operations
+            // rejected by their validation are known to have changed nothing
+            $mayHaveChanged = false;
             foreach ($patch as $key => $patchOpData) {
                 $op = $ops[$key];
                 try {
                     $response = $this->handleOp($op);
                     $this->surveyResponse->handleResponse($response);
                     $entityMap[$patchOpData['entity']] = $patchOpData['id'] ?? null;
+                    if (!array_key_exists('validationErrors', $response)) {
+                        $mayHaveChanged = true;
+                    }
                 } catch (\Exception $e) {
+                    // A failed operation may have saved part of its changes
+                    $mayHaveChanged = true;
                     $this->surveyResponse->handleException($e, $op);
                 }
             }
-            // Nothing applied: Leave the survey unchanged
-            if ($this->surveyResponse->getOperationsApplied() > 0) {
+            // Only validation errors: Leave the survey unchanged
+            if ($mayHaveChanged) {
                 $sid = \Yii::app()->getRequest()->getQuery('_id') ?? 0;
                 $survey = ($sid ? Survey::model()->findByPk($sid) : $this->surveyDetailService->getSurveyFromEntityMap($entityMap));
                 if ($survey) {

@@ -118,22 +118,21 @@ class SurveyArchive implements CommandInterface
     }
 
     /**
-     * Ensure Permissions
+     * Checks that the user may see the survey's archives: With read permission on
+     * the survey content, or with the activation permission, which needs the
+     * archives to offer restoring the archived responses.
      *
      * This runs before the survey lookup on purpose: An unknown survey id
      * gives a 403 as well, so users cannot probe which survey ids exist.
      *
-     * @param int $surveyId
+     * @param int $surveyId The id of the survey.
      * @return Response|false Forbidden response, or false if access is allowed
      */
     private function ensurePermissions($surveyId)
     {
         if (
-            !$this->hasSurveyPermission(
-                $surveyId,
-                'surveycontent',
-                'read'
-            )
+            !$this->hasSurveyPermission($surveyId, 'surveycontent', 'read')
+            && !$this->hasSurveyPermission($surveyId, 'surveyactivation', 'update')
         ) {
             return $this->responseFactory
                 ->makeErrorForbidden();

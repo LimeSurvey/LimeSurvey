@@ -91,16 +91,6 @@ class SurveyResponse
         return $message . ': ' . implode(' ', $modelErrors);
     }
 
-    /**
-     * Returns how many operations were applied without validation errors so far.
-     *
-     * @return int The number of applied operations.
-     */
-    public function getOperationsApplied(): int
-    {
-        return $this->operationsApplied;
-    }
-
     public function incrementOperationsApplied(): void
     {
         $this->operationsApplied++;

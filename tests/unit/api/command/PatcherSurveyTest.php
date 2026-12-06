@@ -12,6 +12,7 @@ use LimeSurvey\ObjectPatch\Op\OpInterface;
 use LimeSurvey\ObjectPatch\OpHandler\OpHandlerInterface;
 use ls\tests\TestBaseClass;
 use Mockery;
+use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use Psr\Container\ContainerInterface;
 
 /**
@@ -19,6 +20,9 @@ use Psr\Container\ContainerInterface;
  */
 class PatcherSurveyTest extends TestBaseClass
 {
+    // Verifies the Mockery expectations, such as shouldNotReceive(), as assertions of each test
+    use MockeryPHPUnitIntegration;
+
     /**
      * An operation that only returns validation errors doesn't count as applied,
      * so the survey's last modified date stays unchanged.
@@ -37,11 +41,45 @@ class PatcherSurveyTest extends TestBaseClass
         );
         $handler->shouldNotReceive('handle');
 
-        $container = Mockery::mock(ContainerInterface::class);
-        $container->shouldReceive('get')->andReturn($handler);
-
         $surveyDetailService = Mockery::mock(SurveyDetailService::class);
         $surveyDetailService->shouldNotReceive('updateSurveyLastModified');
+
+        $this->applyPatchWith($handler, $surveyDetailService);
+    }
+
+    /**
+     * An operation that fails with an exception may have saved part of its changes
+     * (e.g. some of its languages), so the survey's last modified date is updated.
+     *
+     * @return void
+     */
+    public function testFailedOperationUpdatesLastModified(): void
+    {
+        $handler = Mockery::mock(OpHandlerInterface::class, OpHandlerPermissionInterface::class);
+        $handler->shouldReceive('canHandle')->andReturn(true);
+        $handler->shouldReceive('checkPermission');
+        $handler->shouldReceive('validateOperation')->andReturn([]);
+        $handler->shouldReceive('handle')->andThrow(new \Exception('Saving the second language failed'));
+
+        $survey = new \Survey();
+        $surveyDetailService = Mockery::mock(SurveyDetailService::class);
+        $surveyDetailService->shouldReceive('getSurveyFromEntityMap')->andReturn($survey);
+        $surveyDetailService->shouldReceive('updateSurveyLastModified')->once()->with($survey);
+
+        $this->applyPatchWith($handler, $surveyDetailService);
+    }
+
+    /**
+     * Applies a patch with one question update, handled by the given stub handler.
+     *
+     * @param OpHandlerInterface $handler The stub handler of every operation.
+     * @param SurveyDetailService $surveyDetailService The stub service updating the last modified date.
+     * @return void
+     */
+    private function applyPatchWith(OpHandlerInterface $handler, SurveyDetailService $surveyDetailService): void
+    {
+        $container = Mockery::mock(ContainerInterface::class);
+        $container->shouldReceive('get')->andReturn($handler);
 
         $patcher = new PatcherSurvey(
             $container,
@@ -52,8 +90,5 @@ class PatcherSurveyTest extends TestBaseClass
             [['entity' => 'question', 'op' => 'update', 'id' => 1, 'props' => ['title' => '']]],
             ['id' => 1]
         );
-
-        // Mockery's shouldNotReceive() expectations are the assertions
-        $this->addToAssertionCount(1);
     }
 }
