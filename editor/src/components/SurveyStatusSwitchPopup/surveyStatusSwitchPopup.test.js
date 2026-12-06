@@ -1,11 +1,12 @@
 import { render } from '@testing-library/react'
 
 import SurveyStatusSwitchPopup from './surveyStatusSwitchPopup'
+import SurveyStatusSwitchPopupFooter from './SurveyStatusSwitchPopupFooter'
 import { SURVEY_STATUS_SWITCH_TYPES } from './SurveyStatusSwitchConfig'
 
 global.t = (message) => message
 
-jest.mock('./SurveyStatusSwitchPopupFooter', () => () => null)
+jest.mock('./SurveyStatusSwitchPopupFooter', () => jest.fn(() => null))
 
 const getCards = () => [
   {
@@ -46,5 +47,41 @@ describe('SurveyStatusSwitchPopup', () => {
     expect(
       document.querySelectorAll('.survey-status-switch-popup-card')
     ).toHaveLength(2)
+  })
+
+  describe('archived response table selector', () => {
+    const responseTableSelectionOptions = { options: [], onChange: jest.fn() }
+
+    const getFooterProps = () =>
+      SurveyStatusSwitchPopupFooter.mock.calls.at(-1)[0]
+
+    test('is left out when keeping the responses is hidden', () => {
+      render(
+        <SurveyStatusSwitchPopup
+          title="Title"
+          getCards={getCards}
+          onConfirm={jest.fn()}
+          responseTableSelectionOptions={responseTableSelectionOptions}
+          hiddenChoices={[SURVEY_STATUS_SWITCH_TYPES.KEEP_RESPONSES]}
+        />
+      )
+
+      expect(getFooterProps().responseTableSelectionOptions).toBeUndefined()
+    })
+
+    test('is shown when keeping the responses is allowed', () => {
+      render(
+        <SurveyStatusSwitchPopup
+          title="Title"
+          getCards={getCards}
+          onConfirm={jest.fn()}
+          responseTableSelectionOptions={responseTableSelectionOptions}
+        />
+      )
+
+      expect(getFooterProps().responseTableSelectionOptions).toBe(
+        responseTableSelectionOptions
+      )
+    })
   })
 })
