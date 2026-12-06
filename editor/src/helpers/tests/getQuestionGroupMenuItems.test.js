@@ -11,27 +11,29 @@ const getLabels = (permissions) =>
   }).map((item) => item.label)
 
 describe('getQuestionGroupMenuItems', () => {
-  test('offers duplicating and deleting with all content permissions', () => {
-    expect(
-      getLabels({ hasCreatePermission: true, hasDeletePermission: true })
-    ).toEqual(['Group actions', 'Duplicate group', 'Delete group'])
+  test('offers duplicating and deleting when both are allowed', () => {
+    expect(getLabels({ mayDuplicate: true, mayDelete: true })).toEqual([
+      'Group actions',
+      'Duplicate group',
+      'Delete group',
+    ])
   })
 
-  test('hides duplicating without the content create permission', () => {
-    expect(
-      getLabels({ hasCreatePermission: false, hasDeletePermission: true })
-    ).toEqual(['Group actions', 'Delete group'])
+  test('hides duplicating when it is not allowed', () => {
+    expect(getLabels({ mayDuplicate: false, mayDelete: true })).toEqual([
+      'Group actions',
+      'Delete group',
+    ])
   })
 
-  test('hides deleting without the content delete permission', () => {
-    expect(
-      getLabels({ hasCreatePermission: true, hasDeletePermission: false })
-    ).toEqual(['Group actions', 'Duplicate group'])
+  test('hides deleting when it is not allowed', () => {
+    expect(getLabels({ mayDuplicate: true, mayDelete: false })).toEqual([
+      'Group actions',
+      'Duplicate group',
+    ])
   })
 
-  test('offers no group actions without create or delete permission', () => {
-    expect(
-      getLabels({ hasCreatePermission: false, hasDeletePermission: false })
-    ).toEqual([])
+  test('offers no group actions when neither is allowed', () => {
+    expect(getLabels({ mayDuplicate: false, mayDelete: false })).toEqual([])
   })
 })

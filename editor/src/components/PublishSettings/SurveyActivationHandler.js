@@ -45,7 +45,7 @@ const SurveyActivationHandler = forwardRef(
   ({ showOverViewModal, setShowOverViewModal }, ref) => {
     const { surveyId: surveyIdParam } = useParams()
     const { survey = {}, update } = useSurvey(surveyIdParam)
-    const { surveyArchives, fetchSurveyArchives } =
+    const { surveyArchives, hasArchivedParticipants, fetchSurveyArchives } =
       useSurveyArchive(surveyIdParam)
     const { setFocused } = useFocused()
     const { operationsBuffer, addToBuffer } = useBuffer()
@@ -220,9 +220,7 @@ const SurveyActivationHandler = forwardRef(
           canCreateResponses,
           canCreateParticipants,
           // Any archived participant table is restored, whichever archive is chosen
-          hasArchivedParticipants: surveyArchives.some((archive) =>
-            archive.types?.includes('tokens')
-          ),
+          hasArchivedParticipants,
         }),
       }
 

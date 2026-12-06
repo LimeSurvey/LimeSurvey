@@ -50,33 +50,35 @@ export const RowQuestion = ({
     STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
   )
 
-  // Hidden, not disabled, for users without update permission
-  const questionActions = hasSurveyUpdatePermission
-    ? [
-        {
-          type: 'header',
-          label: t('Question actions'),
-        },
-        {
-          type: 'item',
-          label: t('Duplicate question'),
-          icon: 'ri-file-copy-2-line',
-          onClick: duplicateQuestion,
-          testId: 'duplicate-button',
-          disabled: { state: isSurveyActive },
-        },
-        hasDeletePermission && {
-          type: 'item',
-          label: t('Delete question'),
-          icon: 'ri-delete-bin-fill',
-          onClick: deleteQuestion,
-          className: 'text-danger',
-          testId: 'delete-button',
-          disabled: { state: isSurveyActive },
-        },
-        { type: 'divider' },
-      ].filter(Boolean)
-    : []
+  // Each action is hidden, not disabled, without its own permission: Duplicating
+  // needs the update permission, deleting the content delete permission
+  const questionActions =
+    hasSurveyUpdatePermission || hasDeletePermission
+      ? [
+          {
+            type: 'header',
+            label: t('Question actions'),
+          },
+          hasSurveyUpdatePermission && {
+            type: 'item',
+            label: t('Duplicate question'),
+            icon: 'ri-file-copy-2-line',
+            onClick: duplicateQuestion,
+            testId: 'duplicate-button',
+            disabled: { state: isSurveyActive },
+          },
+          hasDeletePermission && {
+            type: 'item',
+            label: t('Delete question'),
+            icon: 'ri-delete-bin-fill',
+            onClick: deleteQuestion,
+            className: 'text-danger',
+            testId: 'delete-button',
+            disabled: { state: isSurveyActive },
+          },
+          { type: 'divider' },
+        ].filter(Boolean)
+      : []
 
   return (
     <div

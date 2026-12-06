@@ -46,7 +46,16 @@ export const InputRange = ({
   )
   const inputRef = React.useRef(null)
 
+  /**
+   * Takes the new values of the slider or the number input.
+   * @param {number[]} values The new values.
+   * @returns {void}
+   */
   const handleOnChange = (values) => {
+    // The slider still reports moves when it was disabled during a drag
+    if (disabled) {
+      return
+    }
     setValues([...values])
   }
 

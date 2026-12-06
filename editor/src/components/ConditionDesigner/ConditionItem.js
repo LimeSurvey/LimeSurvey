@@ -107,6 +107,7 @@ export const ConditionItem = ({
         <div className="mb-4">
           {condition.sourceType === conditionTypeInfo.SOURCE.QUESTION ? (
             <QuestionsSelect
+              disabled={isLocked}
               index={index}
               condition={condition}
               updateCondition={updateCondition}
@@ -114,6 +115,7 @@ export const ConditionItem = ({
             />
           ) : (
             <ParticipantDataSelect
+              disabled={isLocked}
               index={index}
               condition={condition}
               updateCondition={updateCondition}
@@ -125,6 +127,7 @@ export const ConditionItem = ({
         {condition.cfieldname !== '' && (
           <div className="mb-4">
             <OperatorSelect
+              disabled={isLocked}
               index={index}
               condition={condition}
               updateCondition={updateCondition}
@@ -141,6 +144,7 @@ export const ConditionItem = ({
                 {t('Reference value')}
               </span>
               <AnswerTypeSelect
+                disabled={isLocked}
                 index={index}
                 condition={condition}
                 updateCondition={updateCondition}
@@ -158,6 +162,7 @@ export const ConditionItem = ({
             {condition.targetType ===
               conditionTypeInfo.TARGET.ANSWER_OPTIONS && (
               <AnswerOptionsSelect
+                disabled={isLocked}
                 index={index}
                 condition={condition}
                 updateCondition={updateCondition}
@@ -166,6 +171,7 @@ export const ConditionItem = ({
             {condition.targetType ===
               conditionTypeInfo.TARGET.ANSWER_OF_OTHER_QUESTION && (
               <QuestionsAsAnswerSelect
+                disabled={isLocked}
                 index={index}
                 condition={condition}
                 updateCondition={updateCondition}
@@ -175,6 +181,7 @@ export const ConditionItem = ({
             {condition.targetType ===
               conditionTypeInfo.TARGET.PARTICIPANT_DATA && (
               <ParticipantDataSelect
+                disabled={isLocked}
                 index={index}
                 condition={condition}
                 updateCondition={updateCondition}

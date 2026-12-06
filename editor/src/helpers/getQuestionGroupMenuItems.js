@@ -2,24 +2,24 @@ import { getTooltipMessages } from './options'
 
 /**
  * Returns the actions of a question group's menu that the user may use.
- * Duplicating adds a group (content create), deleting needs content delete:
- * Actions without the permission are hidden, on an active survey they're disabled.
+ * Actions the permissions don't allow are hidden (see useQuestionGroupPermissions),
+ * on an active survey they're disabled.
  * @param {Object} options The menu options.
  * @param {Function} options.onDuplicate Duplicates the group.
  * @param {Function} options.onDelete Deletes the group.
  * @param {boolean} options.isSurveyActive Whether the survey is active.
- * @param {boolean} options.hasCreatePermission Whether the user may add survey content.
- * @param {boolean} options.hasDeletePermission Whether the user may delete survey content.
+ * @param {boolean} options.mayDuplicate Whether the permissions allow duplicating the group.
+ * @param {boolean} options.mayDelete Whether the permissions allow deleting the group.
  * @returns {Object[]} The menu entries, empty without any action.
  */
 export const getQuestionGroupMenuItems = ({
   onDuplicate,
   onDelete,
   isSurveyActive,
-  hasCreatePermission,
-  hasDeletePermission,
+  mayDuplicate,
+  mayDelete,
 }) => {
-  if (!hasCreatePermission && !hasDeletePermission) {
+  if (!mayDuplicate && !mayDelete) {
     return []
   }
 
@@ -33,7 +33,7 @@ export const getQuestionGroupMenuItems = ({
       type: 'header',
       label: t('Group actions'),
     },
-    hasCreatePermission && {
+    mayDuplicate && {
       type: 'item',
       label: t('Duplicate group'),
       icon: 'ri-file-copy-line',
@@ -41,7 +41,7 @@ export const getQuestionGroupMenuItems = ({
       testId: 'duplicate-button',
       disabled,
     },
-    hasDeletePermission && {
+    mayDelete && {
       type: 'item',
       label: t('Delete group'),
       icon: 'ri-delete-bin-line',

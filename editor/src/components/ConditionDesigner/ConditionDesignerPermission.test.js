@@ -227,6 +227,43 @@ describe('Condition designer without survey update permission', () => {
     expect(screen.getByRole('group', { name: 'Condition 1' })).toBeDisabled()
   })
 
+  // A disabled fieldset doesn't stop the dropdowns: Their menus open in a portal.
+  // A disabled dropdown ignores the pointer (pointer-events: none).
+  const getDropdownControls = async (isLocked) => {
+    await renderWithProviders(
+      <ConditionItem
+        {...conditionItemProps}
+        condition={{
+          ...conditionItemProps.condition,
+          cfieldname: '1X1X1',
+          method: '==',
+          targetType: 'Answer',
+          answers: [],
+        }}
+        isLocked={isLocked}
+      />
+    )
+    const controls = document.querySelectorAll('.select__control')
+    expect(controls.length).toBeGreaterThanOrEqual(3)
+    return [...controls]
+  }
+
+  test('disables the dropdowns of a locked condition', async () => {
+    const controls = await getDropdownControls(true)
+
+    controls.forEach((control) =>
+      expect(control).toHaveClass('select__control--is-disabled')
+    )
+  })
+
+  test('keeps the dropdowns of a condition the user may change enabled', async () => {
+    const controls = await getDropdownControls(false)
+
+    controls.forEach((control) =>
+      expect(control).not.toHaveClass('select__control--is-disabled')
+    )
+  })
+
   test('lets a user with only the create permission build a new scenario', async () => {
     await renderWithProviders(<ConditionDesigner {...designerProps} />)
     await setSurveyUpdatePermission(false)

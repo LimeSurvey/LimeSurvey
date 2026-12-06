@@ -1,0 +1,76 @@
+import React from 'react'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+
+import { useSurveyArchive } from './useSurveyArchive'
+
+const mockGetSurveyArchives = jest.fn()
+
+jest.mock('./useAuth', () => ({
+  __esModule: true,
+  default: () => ({ restHeaders: {} }),
+}))
+
+jest.mock('services', () => ({
+  SurveyArchiveService: class {
+    getSurveyArchives = (...args) => mockGetSurveyArchives(...args)
+  },
+}))
+
+const wrapper = ({ children }) => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+}
+
+// A participant table archived alone (e.g. when switching to open access) and
+// a response table archived with its participants at deactivation
+const tokensOnlyArchive = {
+  types: ['tokens'],
+  newformat: false,
+  count: 0,
+  timestamp: 20260101120000,
+}
+const responsesArchive = {
+  types: ['survey', 'questions'],
+  newformat: true,
+  count: 5,
+  timestamp: 20260201120000,
+}
+
+const loadArchives = async (archives) => {
+  mockGetSurveyArchives.mockResolvedValue(archives)
+  const hook = renderHook(() => useSurveyArchive(123), { wrapper })
+  await act(async () => {
+    await hook.result.current.fetchSurveyArchives()
+  })
+  return hook
+}
+
+describe('useSurveyArchive', () => {
+  test('Should only list the response archives that can be restored', async () => {
+    const { result } = await loadArchives([tokensOnlyArchive, responsesArchive])
+
+    await waitFor(() =>
+      expect(result.current.surveyArchives).toEqual([responsesArchive])
+    )
+  })
+
+  test('Should report a participant archive that is not a response archive', async () => {
+    const { result } = await loadArchives([tokensOnlyArchive, responsesArchive])
+
+    await waitFor(() =>
+      expect(result.current.hasArchivedParticipants).toBe(true)
+    )
+  })
+
+  test('Should report no participant archive when there is none', async () => {
+    const { result } = await loadArchives([responsesArchive])
+
+    await waitFor(() =>
+      expect(result.current.surveyArchives).toEqual([responsesArchive])
+    )
+    expect(result.current.hasArchivedParticipants).toBe(false)
+  })
+})

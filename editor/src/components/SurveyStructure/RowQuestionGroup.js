@@ -4,8 +4,8 @@ import { useParams } from 'react-router-dom'
 import { SideBarRow } from 'components/SideBar/SideBarRow'
 import { RowQuestionsList } from './RowQuestionsList'
 import { ClipBoardIcon } from 'components/icons'
-import { getQuestionGroupMenuItems, LANGUAGE_CODES, STATES } from 'helpers'
-import { useAppState, useFocused } from 'hooks'
+import { getQuestionGroupMenuItems, LANGUAGE_CODES } from 'helpers'
+import { useFocused, useQuestionGroupPermissions } from 'hooks'
 
 import { SurveyLogicModal } from './SurveyLogicModal'
 
@@ -24,12 +24,7 @@ export const RowQuestionGroup = ({
   const { setFocused, focused } = useFocused()
   const { surveyId } = useParams()
   const [showLogicModal, setShowLogicModal] = useState(false)
-  const [hasCreatePermission] = useAppState(
-    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
-  )
-  const [hasDeletePermission] = useAppState(
-    STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
-  )
+  const { mayDuplicate, mayDelete } = useQuestionGroupPermissions()
 
   const handleQuestionsUpdate = (questions) => {
     update({ ...questionGroup, questions })
@@ -68,8 +63,8 @@ export const RowQuestionGroup = ({
             onDuplicate: () => duplicateGroup(),
             onDelete: () => deleteGroup(),
             isSurveyActive,
-            hasCreatePermission,
-            hasDeletePermission,
+            mayDuplicate,
+            mayDelete,
           }),
           {
             type: 'item',

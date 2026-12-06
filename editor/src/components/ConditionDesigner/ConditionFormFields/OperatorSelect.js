@@ -23,6 +23,7 @@ export const OperatorSelect = ({
   updateCondition,
   survey,
   previousQuestions = [],
+  disabled = false,
 }) => {
   const OPERATOR_OPTIONS = [
     { value: '<', label: t('Less than') },
@@ -120,6 +121,7 @@ export const OperatorSelect = ({
       onChange={handleChange}
       placeholder={t('Comparison operator')}
       className="mb-3"
+      disabled={disabled}
     />
   )
 }

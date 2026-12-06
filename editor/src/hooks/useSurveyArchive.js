@@ -14,21 +14,36 @@ export const useSurveyArchive = (sid) => {
     return new SurveyArchiveService(auth, sid, getApiUrl())
   }, [auth, sid])
 
-  const { data: surveyArchives, refetch } = useQuery({
+  // All archives of the survey, newest first
+  const { data: allArchives, refetch } = useQuery({
     queryKey: [STATES.SURVEY_ARCHIVES, sid],
     queryFn: async ({ signal }) => {
       const archives = await surveyArchiveService.getSurveyArchives(sid, signal)
-      if (!archives) return []
       const archivesArray = Array.isArray(archives) ? archives : []
-      return archivesArray
-        .filter((archive) => archive.newformat && archive.count > 0)
-        .sort((a, b) => b.timestamp - a.timestamp)
+      return archivesArray.sort((a, b) => b.timestamp - a.timestamp)
     },
     enabled: !!sid && !process.env.REACT_APP_DEMO_MODE,
     initialData: [],
     staleTime: Infinity,
     cacheTime: Infinity,
   })
+
+  // The response archives that can be restored
+  const surveyArchives = useMemo(
+    () =>
+      (allArchives || []).filter(
+        (archive) => archive.newformat && archive.count > 0
+      ),
+    [allArchives]
+  )
+
+  // Restoring responses also restores the latest archived participant table,
+  // which may be archived on its own, without responses
+  const hasArchivedParticipants = useMemo(
+    () =>
+      (allArchives || []).some((archive) => archive.types?.includes('tokens')),
+    [allArchives]
+  )
 
   const fetchFilteredSurveyArchivesByBase = async (
     sid,
@@ -65,6 +80,7 @@ export const useSurveyArchive = (sid) => {
 
   return {
     surveyArchives,
+    hasArchivedParticipants,
     fetchSurveyArchives: refetch,
     fetchFilteredSurveyArchivesByBase,
   }

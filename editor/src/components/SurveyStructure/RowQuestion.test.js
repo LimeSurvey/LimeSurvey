@@ -140,9 +140,10 @@ describe('RowQuestion menu', () => {
 describe('RowQuestion menu without survey update permission', () => {
   afterEach(async () => {
     await setSurveyUpdatePermission(true)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, true)
   })
 
-  test('hides the question actions and keeps the read-only items', async () => {
+  const renderMenu = async ({ canDelete }) => {
     await renderWithProviders(
       <RowQuestion
         question={question}
@@ -156,14 +157,28 @@ describe('RowQuestion menu without survey update permission', () => {
       />
     )
     await setSurveyUpdatePermission(false)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, canDelete)
     await userEvent.click(
       await screen.findByRole('button', { name: 'Question menu' })
     )
+  }
+
+  test('hides the question actions and keeps the read-only items', async () => {
+    await renderMenu({ canDelete: false })
 
     expect(screen.queryByText('Question actions')).toBeNull()
     expect(screen.queryByText('Duplicate question')).toBeNull()
     expect(screen.queryByText('Delete question')).toBeNull()
     expect(screen.getByText('Check logic')).toBeInTheDocument()
+  })
+
+  // Deleting a question only needs the content delete permission
+  test('keeps deleting with content delete permission', async () => {
+    await renderMenu({ canDelete: true })
+
+    expect(screen.getByText('Question actions')).toBeInTheDocument()
+    expect(screen.getByText('Delete question')).toBeInTheDocument()
+    expect(screen.queryByText('Duplicate question')).toBeNull()
   })
 })
 
