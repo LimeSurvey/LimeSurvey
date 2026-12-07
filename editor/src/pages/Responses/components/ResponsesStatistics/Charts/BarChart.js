@@ -10,6 +10,7 @@ import {
   Cell,
   LabelList,
   ReferenceLine,
+  Rectangle,
   ResponsiveContainer,
 } from 'recharts'
 
@@ -17,7 +18,10 @@ import {
   BAR_MAX_SIZE,
   COLORS,
   CustomTooltip,
+  FocusableChartItem,
   TruncatedTick,
+  hasOtherAnswers,
+  isOtherItem,
   formatMetricValue,
   getBarChartMinWidth,
   getLabelInterval,
@@ -67,6 +71,9 @@ export const BarChart = ({
   isImage = false,
   hasComments = false,
   onViewComments,
+  onViewOther,
+  isOtherOpen = false,
+  otherListId,
   scrollable = true,
   orientation = ORIENTATION.VERTICAL,
 }) => {
@@ -112,6 +119,16 @@ export const BarChart = ({
     imageItemsByTitle?.get(props.payload?.value) ?? null
 
   const metricUnit = isPercentage ? '%' : undefined
+
+  const openItem = (item) => {
+    if (onViewOther && isOtherItem(item)) {
+      if (hasOtherAnswers(item)) {
+        onViewOther()
+      }
+    } else if (hasComments) {
+      onViewComments?.(item?.key)
+    }
+  }
 
   return (
     <div
@@ -200,24 +217,46 @@ export const BarChart = ({
             )}
             <Tooltip
               cursor={{ fill: '#eeeff7' }}
-              content={<CustomTooltip showCommentsHint={hasComments} />}
+              content={
+                <CustomTooltip
+                  showCommentsHint={hasComments}
+                  showOtherHint={!!onViewOther}
+                />
+              }
             />
             <Bar
               maxBarSize={isHorizontal ? HORIZONTAL_BAR_MAX_SIZE : BAR_MAX_SIZE}
               dataKey={dataKey}
               nameKey="title"
               data={data}
-              onClick={
-                hasComments
-                  ? (entry) => onViewComments?.(entry?.key)
-                  : undefined
-              }
+              onClick={openItem}
+              // eslint-disable-next-line no-unused-vars
+              shape={({ key, ...props }) => (
+                <FocusableChartItem
+                  item={props.payload}
+                  onViewOther={onViewOther}
+                  isOtherOpen={isOtherOpen}
+                  otherListId={otherListId}
+                  onActivate={
+                    hasComments
+                      ? () => onViewComments?.(props.payload?.key)
+                      : undefined
+                  }
+                >
+                  <Rectangle {...props} />
+                </FocusableChartItem>
+              )}
             >
-              {data.map((_, index) => {
+              {data.map((item, index) => {
                 return (
                   <Cell
                     key={`bar-chart-${index}`}
                     fill={COLORS[index % COLORS.length]}
+                    cursor={
+                      onViewOther && hasOtherAnswers(item)
+                        ? 'pointer'
+                        : undefined
+                    }
                   />
                 )
               })}
