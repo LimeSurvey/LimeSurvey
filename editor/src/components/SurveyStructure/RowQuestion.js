@@ -3,6 +3,7 @@ import classNames from 'classnames'
 
 import { SideBarRow } from 'components/SideBar/SideBarRow'
 import { QuestionListIcon } from 'components/icons'
+import { hasSubquestions } from 'helpers'
 
 import { SurveyLogicModal } from './SurveyLogicModal'
 
@@ -30,6 +31,8 @@ export const RowQuestion = memo(function RowQuestion({
   /* (questionIndex) */
   deleteQuestion,
   toggleQuestionCodes,
+  isRelevanceVisible = false,
+  toggleSubquestionRelevance,
 }) {
   const [showLogicModal, setShowLogicModal] = useState(false)
 
@@ -86,6 +89,21 @@ export const RowQuestion = memo(function RowQuestion({
             testId: 'toggle-question-codes-button',
             trailingIcon: areCodesVisible ? 'ri-eye-off-line' : 'ri-eye-line',
           },
+          ...(hasSubquestions(question.type)
+            ? [
+                {
+                  type: 'item',
+                  label: isRelevanceVisible
+                    ? t('Hide subquestion relevance')
+                    : t('Show subquestion relevance'),
+                  onClick: toggleSubquestionRelevance,
+                  testId: 'toggle-subquestion-relevance-button',
+                  trailingIcon: isRelevanceVisible
+                    ? 'ri-eye-off-line'
+                    : 'ri-eye-line',
+                },
+              ]
+            : []),
         ]}
         icon={<QuestionListIcon />}
         code={question.title}

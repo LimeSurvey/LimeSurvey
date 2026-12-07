@@ -9,6 +9,7 @@ import {
   useEventCallback,
   useFocused,
   useToggleQuestionCodes,
+  useToggleSubquestionRelevance,
 } from 'hooks'
 import {
   arrayDeleteItem,
@@ -33,6 +34,8 @@ export const RowQuestionsList = ({
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
   const { surveyId } = useParams()
   const { areCodesVisible, toggleQuestionCodes } = useToggleQuestionCodes()
+  const { isRelevanceVisible, toggleSubquestionRelevance } =
+    useToggleSubquestionRelevance()
 
   const getQuestionDragStyle = (draggableStyle) => ({
     userSelect: 'none',
@@ -108,6 +111,9 @@ export const RowQuestionsList = ({
   const handleDuplicate = useEventCallback(duplicateQuestion)
   const handleDelete = useEventCallback(deleteQuestion)
   const handleToggleQuestionCodes = useEventCallback(toggleQuestionCodes)
+  const handleToggleSubquestionRelevance = useEventCallback(
+    toggleSubquestionRelevance
+  )
 
   return (
     <>
@@ -164,6 +170,10 @@ export const RowQuestionsList = ({
                       duplicateQuestion={handleDuplicate}
                       deleteQuestion={handleDelete}
                       toggleQuestionCodes={handleToggleQuestionCodes}
+                      isRelevanceVisible={isRelevanceVisible}
+                      toggleSubquestionRelevance={
+                        handleToggleSubquestionRelevance
+                      }
                     />
                   </div>
                 )}

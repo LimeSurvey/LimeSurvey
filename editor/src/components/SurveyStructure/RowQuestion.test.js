@@ -110,6 +110,52 @@ describe('RowQuestion menu', () => {
   })
 })
 
+describe('RowQuestion subquestion relevance item', () => {
+  const multipleChoice = { ...question, type: 'M', answers: [] }
+
+  test('is not shown for questions without subquestions', async () => {
+    await setup({ question: { ...question, type: 'L' } })
+    expect(
+      screen.queryByTestId('toggle-subquestion-relevance-button')
+    ).not.toBeInTheDocument()
+  })
+
+  test('follows the question codes item for questions with subquestions', async () => {
+    await setup({ question: multipleChoice })
+    const labels = Array.from(document.querySelectorAll('.dropdown-item'))
+      .map((i) => i.textContent)
+      .filter((t) => t.includes('question codes') || t.includes('relevance'))
+    expect(labels).toEqual([
+      'Hide question codes',
+      'Show subquestion relevance',
+    ])
+    expect(
+      screen.getByTestId('toggle-subquestion-relevance-button-trailing-icon')
+    ).toHaveClass('ri-eye-line')
+  })
+
+  test('offers to hide the relevance when it is shown', async () => {
+    await setup({ question: multipleChoice, isRelevanceVisible: true })
+    expect(screen.getByText('Hide subquestion relevance')).toBeInTheDocument()
+    expect(
+      screen.getByTestId('toggle-subquestion-relevance-button-trailing-icon')
+    ).toHaveClass('ri-eye-off-line')
+  })
+
+  test('calls the handler without activating the row', async () => {
+    const toggleSubquestionRelevance = jest.fn()
+    const { onSelect } = await setup({
+      question: multipleChoice,
+      toggleSubquestionRelevance,
+    })
+    await userEvent.click(
+      screen.getByTestId('toggle-subquestion-relevance-button')
+    )
+    expect(toggleSubquestionRelevance).toHaveBeenCalledTimes(1)
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+})
+
 describe('RowQuestion handlers', () => {
   test('pass the question and its index, so the list can share them between rows', async () => {
     const { toggle, onSelect, duplicateQuestion, deleteQuestion } = await setup(
