@@ -2494,13 +2494,18 @@ class Survey extends LSActiveRecord implements PermissionInterface
     /**
      * Set Basic encryption on this survey inheriting the encryption method while a quota uses an encrypted question :
      * a later change of the group or global settings to hardened can not make the quota invalid.
-     * With an inherited hardened method, an encrypted question in a quota is refused before (validation).
+     * Only with an inherited Basic method : with an inherited hardened method, an encrypted question in a quota is refused
+     * (validation), and an import or a copy is set to Basic with an import warning by forceBasicIfHardenedQuota().
      * An active survey never inherits : the method is saved in the survey at activation.
      * @return boolean true if the encryption method was updated
      */
     public function setBasicIfInheritedEncryptedQuota()
     {
-        if ($this->encryption_method !== 'I' || !Quota::hasEncryptedQuestion($this->sid)) {
+        if (
+            $this->encryption_method !== 'I'
+            || $this->getResolvedEncryptionMethod() !== 'B'
+            || !Quota::hasEncryptedQuestion($this->sid)
+        ) {
             return false;
         }
         self::model()->updateByPk($this->sid, ['encryption_method' => 'B']);

@@ -183,6 +183,26 @@ class SurveyEncryptionMethodTest extends TestBaseClass
         $this->assertTrue($survey->validate(['encryption_method']), json_encode($survey->getErrors()));
     }
 
+    /**
+     * Inherit a Hardened group with an encrypted question in a quota (import, copy) : not set by setBasicIfInheritedEncryptedQuota(),
+     * forceBasicIfHardenedQuota() sets Basic, the import adds its warning.
+     */
+    public function testInheritedHardenedIsLeftToForceBasicIfHardenedQuota(): void
+    {
+        self::setQuotaQuestionEncrypted(true);
+        try {
+            $survey = self::resetSurvey('I');
+            $this->assertFalse($survey->setBasicIfInheritedEncryptedQuota());
+            $this->assertSame('I', Survey::model()->findByPkNoCache(self::$surveyId)->encryption_method);
+
+            $this->assertTrue($survey->forceBasicIfHardenedQuota());
+            $this->assertSame('B', Survey::model()->findByPkNoCache(self::$surveyId)->encryption_method);
+        } finally {
+            self::setQuotaQuestionEncrypted(false);
+            self::resetSurvey('I');
+        }
+    }
+
     /** With Hardened, a question used in a quota can not be encrypted. */
     public function testQuotaQuestionCanNotBeEncryptedWithHardened(): void
     {
