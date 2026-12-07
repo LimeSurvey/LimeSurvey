@@ -516,25 +516,44 @@ class UploaderController extends SurveyController
     /**
      * Returns the largest file the browser may upload: the question's limit, but never more than
      * the request can carry within the PHP limits.
-     * The upload request also carries the CSRF token, the other form fields and the multipart framing,
-     * so a margin is kept below post_max_size: a request above it would lose all its data.
      *
      * @param int $questionMaxFilesize the question's maximum file size in KB, 0 or less for no limit
      * @return int the limit in KB, 0 if neither the question nor PHP sets a limit
      */
     public static function getBrowserUploadSizeLimit($questionMaxFilesize = 0)
     {
+        return self::calculateBrowserUploadSizeLimit(
+            $questionMaxFilesize,
+            Yii::app()->request->getPostMaxSize(),
+            convertPHPSizeToBytes(ini_get('upload_max_filesize'))
+        );
+    }
+
+    /**
+     * Calculates the largest file the browser may upload from the question's limit and the PHP limits.
+     * The upload request also carries the CSRF token, the other form fields and the multipart framing,
+     * so a margin is kept below post_max_size: a request above it would lose all its data.
+     *
+     * @param int $questionMaxFilesize the question's maximum file size in KB, 0 or less for no limit
+     * @param int $postMaxSize the PHP post_max_size in bytes, 0 or less for no limit
+     * @param int $uploadMaxFilesize the PHP upload_max_filesize in bytes, 0 or less for no limit
+     * @return int the limit in KB, 0 if neither the question nor PHP sets a limit
+     */
+    public static function calculateBrowserUploadSizeLimit($questionMaxFilesize, $postMaxSize, $uploadMaxFilesize)
+    {
         $limits = [];
         if ($questionMaxFilesize > 0) {
             $limits[] = (int) $questionMaxFilesize;
         }
-        if (isFileUploadSizeLimited()) {
-            $limit = getMaximumFileUploadSize();
-            $postMaxSize = Yii::app()->request->getPostMaxSize();
-            if ($postMaxSize > 0) {
-                $limit = min($limit, $postMaxSize - self::UPLOAD_REQUEST_OVERHEAD);
-            }
-            $limits[] = max(1, (int) floor($limit / 1024));
+        $phpLimits = [];
+        if ($postMaxSize > 0) {
+            $phpLimits[] = $postMaxSize - self::UPLOAD_REQUEST_OVERHEAD;
+        }
+        if ($uploadMaxFilesize > 0) {
+            $phpLimits[] = $uploadMaxFilesize;
+        }
+        if (!empty($phpLimits)) {
+            $limits[] = max(1, (int) floor(min($phpLimits) / 1024));
         }
         return empty($limits) ? 0 : min($limits);
     }

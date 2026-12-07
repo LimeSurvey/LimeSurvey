@@ -7,7 +7,8 @@ use ls\tests\TestBaseClass;
 require_once __DIR__ . '/../../../application/controllers/UploaderController.php';
 
 /**
- * Largest file the file upload question lets the browser send
+ * Largest file the file upload question lets the browser send.
+ * The PHP limits are passed in, so the tests do not depend on the PHP configuration.
  */
 class UploaderControllerUploadSizeLimitTest extends TestBaseClass
 {
@@ -18,17 +19,26 @@ class UploaderControllerUploadSizeLimitTest extends TestBaseClass
      */
     public function testLimitStaysBelowPhpLimits()
     {
-        $postMaxSize = convertPHPSizeToBytes(ini_get('post_max_size'));
-        $uploadMaxFilesize = convertPHPSizeToBytes(ini_get('upload_max_filesize'));
-        $this->assertGreaterThan(0, $postMaxSize, 'The test needs a post_max_size limit.');
+        $overheadKb = \UploaderController::UPLOAD_REQUEST_OVERHEAD / 1024;
+        // post_max_size and upload_max_filesize equal: the margin applies
+        $this->assertSame(65536 - $overheadKb, \UploaderController::calculateBrowserUploadSizeLimit(0, 64 * 1048576, 64 * 1048576));
+        // upload_max_filesize smaller: it is used as is
+        $this->assertSame(2048, \UploaderController::calculateBrowserUploadSizeLimit(0, 8 * 1048576, 2 * 1048576));
+        // post_max_size smaller
+        $this->assertSame(8192 - $overheadKb, \UploaderController::calculateBrowserUploadSizeLimit(0, 8 * 1048576, 100 * 1048576));
+    }
 
-        $limit = \UploaderController::getBrowserUploadSizeLimit();
-
-        $this->assertGreaterThan(0, $limit);
-        $this->assertLessThanOrEqual($postMaxSize - \UploaderController::UPLOAD_REQUEST_OVERHEAD, $limit * 1024);
-        if ($uploadMaxFilesize > 0) {
-            $this->assertLessThanOrEqual($uploadMaxFilesize, $limit * 1024);
-        }
+    /**
+     * Testing that a PHP limit of 0 means no limit, and that no limit at all gives 0.
+     * @return void
+     */
+    public function testUnlimitedPhpLimits()
+    {
+        $this->assertSame(2048, \UploaderController::calculateBrowserUploadSizeLimit(0, 0, 2 * 1048576));
+        $overheadKb = \UploaderController::UPLOAD_REQUEST_OVERHEAD / 1024;
+        $this->assertSame(8192 - $overheadKb, \UploaderController::calculateBrowserUploadSizeLimit(0, 8 * 1048576, 0));
+        $this->assertSame(0, \UploaderController::calculateBrowserUploadSizeLimit(0, 0, 0));
+        $this->assertSame(500, \UploaderController::calculateBrowserUploadSizeLimit(500, 0, 0));
     }
 
     /**
@@ -38,11 +48,7 @@ class UploaderControllerUploadSizeLimitTest extends TestBaseClass
      */
     public function testQuestionLimitIsCappedByPhpLimits()
     {
-        $phpLimit = \UploaderController::getBrowserUploadSizeLimit();
-        $this->assertGreaterThan(1, $phpLimit, 'The test needs PHP upload limits.');
-
-        $this->assertSame($phpLimit - 1, \UploaderController::getBrowserUploadSizeLimit($phpLimit - 1));
-        $this->assertSame($phpLimit, \UploaderController::getBrowserUploadSizeLimit($phpLimit + 1));
-        $this->assertSame($phpLimit, \UploaderController::getBrowserUploadSizeLimit(0));
+        $this->assertSame(1024, \UploaderController::calculateBrowserUploadSizeLimit(1024, 8 * 1048576, 2 * 1048576));
+        $this->assertSame(2048, \UploaderController::calculateBrowserUploadSizeLimit(4096, 8 * 1048576, 2 * 1048576));
     }
 }
