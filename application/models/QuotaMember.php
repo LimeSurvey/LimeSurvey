@@ -85,6 +85,20 @@ class QuotaMember extends LSActiveRecord
             'quota' => array(self::BELONGS_TO, 'Quota', 'quota_id'),
         );
     }
+
+    /**
+     * An encrypted question added to a quota : a survey inheriting the encryption method is set to Basic
+     * @return void
+     */
+    protected function afterSave()
+    {
+        parent::afterSave();
+        $survey = Survey::model()->findByPk($this->sid);
+        if ($survey) {
+            $survey->setBasicIfInheritedEncryptedQuota();
+        }
+    }
+
     /**
      * Returns the setting's table name to be used by the model
      *

@@ -194,6 +194,60 @@ class SurveyEncryptionMethodTest extends TestBaseClass
         $this->assertArrayHasKey('encrypted', $question->getErrors());
     }
 
+    /**
+     * Inherit a Basic group, a question used in a quota is encrypted : the survey is set to Basic,
+     * a later change of the group to Hardened can not make the quota invalid.
+     */
+    public function testEncryptingAQuotaQuestionSetsBasicOnInheritingSurvey(): void
+    {
+        $groupSettings = SurveysGroupsettings::model()->findByPk(self::$surveysGroup->gsid);
+        $groupSettings->encryption_method = 'B';
+        $groupSettings->save();
+        try {
+            self::resetSurvey('I');
+            $question = Question::model()->findByPk(self::$quotaQuestion->qid);
+            $question->encrypted = 'Y';
+            $this->assertTrue($question->save(), json_encode($question->getErrors()));
+
+            $this->assertSame('B', Survey::model()->findByPkNoCache(self::$surveyId)->encryption_method);
+        } finally {
+            self::setQuotaQuestionEncrypted(false);
+            $groupSettings->encryption_method = 'H';
+            $groupSettings->save();
+            self::resetSurvey('I');
+        }
+    }
+
+    /** Inherit a Basic group, an encrypted question is added to a quota : the survey is set to Basic. */
+    public function testAddingAnEncryptedQuotaMemberSetsBasicOnInheritingSurvey(): void
+    {
+        $groupSettings = SurveysGroupsettings::model()->findByPk(self::$surveysGroup->gsid);
+        $groupSettings->encryption_method = 'B';
+        $groupSettings->save();
+        $quotaMember = null;
+        try {
+            self::resetSurvey('I');
+            self::setQuotaQuestionEncrypted(true);
+            $quota = \Quota::model()->findByAttributes(['sid' => self::$surveyId]);
+            $quotaMember = new \QuotaMember('create');
+            $quotaMember->sid = self::$surveyId;
+            $quotaMember->qid = self::$quotaQuestion->qid;
+            $quotaMember->quota_id = $quota->id;
+            $quotaMember->code = 'testcode';
+            $this->assertTrue($quotaMember->save(), json_encode($quotaMember->getErrors()));
+
+            $this->assertSame('B', Survey::model()->findByPkNoCache(self::$surveyId)->encryption_method);
+        } finally {
+            if ($quotaMember && !$quotaMember->getIsNewRecord()) {
+                $quotaMember->delete();
+            }
+            self::setQuotaQuestionEncrypted(false);
+            $groupSettings->encryption_method = 'H';
+            $groupSettings->save();
+            self::resetSurvey('I');
+        }
+    }
+
     /** With Basic, a question used in a quota can be encrypted. */
     public function testQuotaQuestionCanBeEncryptedWithBasic(): void
     {

@@ -2458,6 +2458,31 @@ class Survey extends LSActiveRecord implements PermissionInterface
     }
 
     /**
+     * Set Basic encryption on this survey inheriting the encryption method while a quota uses an encrypted question :
+     * a later change of the group or global settings to hardened can not make the quota invalid.
+     * With an inherited hardened method, an encrypted question in a quota is refused before (validation).
+     * An active survey never inherits : the method is saved in the survey at activation.
+     * @return boolean true if the encryption method was updated
+     */
+    public function setBasicIfInheritedEncryptedQuota()
+    {
+        if ($this->encryption_method !== 'I' || !Quota::hasEncryptedQuestion($this->sid)) {
+            return false;
+        }
+        self::model()->updateByPk($this->sid, ['encryption_method' => 'B']);
+        $this->encryption_method = 'B';
+        /* updateByPk : the cached survey is outdated */
+        unset(self::$findByPkCache[$this->sid]);
+        if (Yii::app() instanceof LSYii_Application) {
+            Yii::app()->setFlashMessage(
+                gT("Basic encryption was set on this survey because a quota uses an encrypted question. The survey no longer inherits the encryption method."),
+                'warning'
+            );
+        }
+        return true;
+    }
+
+    /**
      * Force Basic encryption on this not active survey if it uses hardened encryption (set or inherited)
      * while a quota uses an encrypted question. Used after import or copy of quotas.
      * @return boolean true if the encryption method was updated

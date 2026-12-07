@@ -1194,6 +1194,13 @@ class Question extends LSActiveRecord
         if (!empty($this->sid)) {
             (new SurveyDetailService())->touchSurveyLastModified((int) $this->sid);
         }
+        /* Encrypted while used in a quota : a survey inheriting the encryption method is set to Basic */
+        if (!$this->getIsNewRecord() && $this->encrypted === 'Y' && $this->isAttributeModifiedFromStored('encrypted')) {
+            $survey = Survey::model()->findByPk($this->sid);
+            if ($survey) {
+                $survey->setBasicIfInheritedEncryptedQuota();
+            }
+        }
     }
 
     /**
