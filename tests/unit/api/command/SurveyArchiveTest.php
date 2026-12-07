@@ -125,7 +125,6 @@ class SurveyArchiveTest extends TestBaseClass
         $survey->active = 'N';
         $command = $this->makeCommand($survey, Mockery::mock(Permission::class)->makePartial());
         $processData = new \ReflectionMethod($command, 'processData');
-        $processData->setAccessible(true);
 
         $db = \Yii::app()->db;
         $prefix = $db->tablePrefix;
