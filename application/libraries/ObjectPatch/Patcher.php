@@ -48,72 +48,41 @@ class Patcher
     }
 
     /**
-     * Validates the operation with its handler and applies it when it is valid.
+     * Apply operation
      *
-     * @param OpInterface $op The operation to apply.
-     * @return array The handler's result, or the validation errors when the operation is invalid.
-     * @throws ObjectPatchException If no handler can handle the operation.
+     * @param OpInterface $op
+     * @return array
+     * @throws ObjectPatchException
      */
     public function handleOp(OpInterface $op): array
     {
-        [$opHandler, $validationErrors] = $this->validateOp($op);
-        if (!empty($validationErrors)) {
-            return $validationErrors;
-        }
-        return $this->applyOp($opHandler, $op);
-    }
-
-    /**
-     * Finds the operation's handler and validates the operation with it,
-     * without applying it. Subclasses that must tell an operation rejected
-     * before it was applied from one that failed while being applied call this
-     * and applyOp() on their own.
-     *
-     * @param OpInterface $op The operation to validate.
-     * @return array{0: OpHandlerInterface, 1: array} The handler of the operation,
-     *   and its validation errors: Empty when the operation is valid.
-     * @throws ObjectPatchException If no handler can handle the operation.
-     */
-    protected function validateOp(OpInterface $op): array
-    {
-        $opHandler = $this->findOpHandler($op);
-        return [$opHandler, $opHandler->validateOperation($op)];
-    }
-
-    /**
-     * Applies a validated operation with its handler.
-     *
-     * @param OpHandlerInterface $opHandler The handler of the operation, as returned by validateOp().
-     * @param OpInterface $op The operation to apply.
-     * @return array The handler's result: Empty when the handler returns no array.
-     */
-    protected function applyOp(OpHandlerInterface $opHandler, OpInterface $op): array
-    {
-        $result = $opHandler->handle($op);
-        return is_array($result) ? $result : [];
-    }
-
-    /**
-     * Returns the first operation handler that can handle the operation.
-     *
-     * @param OpInterface $op The operation to find a handler for.
-     * @return OpHandlerInterface The handler of the operation.
-     * @throws ObjectPatchException If no handler can handle the operation.
-     */
-    protected function findOpHandler(OpInterface $op): OpHandlerInterface
-    {
+        $handled = false;
+        $returnedData = [];
         foreach ($this->opHandlers as $opHandler) {
-            if ($opHandler->canHandle($op)) {
-                return $opHandler;
+            if (!$opHandler->canHandle($op)) {
+                continue;
             }
+            $validateOperation = $opHandler->validateOperation($op);
+            if (empty($validateOperation)) {
+                $return = $opHandler->handle($op);
+                $returnedData = is_array($return) ? $return : [];
+            } else {
+                $returnedData = $validateOperation;
+            }
+            $handled = true;
+            break;
         }
-        throw new ObjectPatchException(
-            sprintf(
-                'No operation handler found for "%s":"%s":"%s"',
-                $op->getEntityType(),
-                $op->getType()->getId(),
-                print_r($op->getEntityId(), true)
-            )
-        );
+
+        if (!$handled) {
+            throw new ObjectPatchException(
+                sprintf(
+                    'No operation handler found for "%s":"%s":"%s"',
+                    $op->getEntityType(),
+                    $op->getType()->getId(),
+                    print_r($op->getEntityId(), true)
+                )
+            );
+        }
+        return $returnedData;
     }
 }

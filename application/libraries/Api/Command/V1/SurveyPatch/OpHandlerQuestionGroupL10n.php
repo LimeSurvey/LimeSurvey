@@ -21,15 +21,11 @@ use LimeSurvey\ObjectPatch\{
     OpHandler\OpHandlerInterface
 };
 
-class OpHandlerQuestionGroupL10n implements OpHandlerInterface, OpHandlerPermissionInterface
+class OpHandlerQuestionGroupL10n implements OpHandlerInterface
 {
     use OpHandlerSurveyTrait;
     use OpHandlerValidationTrait;
     use OpHandlerExceptionTrait;
-    use Traits\OpHandlerPermissionTrait;
-
-    /** The survey permission this operation needs, checked before any operation is applied. */
-    protected const REQUIRED_PERMISSION = ['surveycontent', 'update'];
 
     protected string $entity;
     protected QuestionGroupL10n $model;

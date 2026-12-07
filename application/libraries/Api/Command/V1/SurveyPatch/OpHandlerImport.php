@@ -17,12 +17,8 @@ use LimeSurvey\Models\Services\Exception\{
     PermissionDeniedException
 };
 use LimeSurvey\Models\Services\SurveyActivate;
-use Permission;
 
-class OpHandlerImport implements
-    OpHandlerInterface,
-    OpHandlerPermissionInterface,
-    OpHandlerPatchPermissionInterface
+class OpHandlerImport implements OpHandlerInterface
 {
     use OpHandlerExceptionTrait;
     use OpHandlerSurveyTrait;
@@ -73,128 +69,20 @@ class OpHandlerImport implements
     }
 
     /**
-     * Checks if patch is valid for this operation, right before it is applied.
-     * Earlier operations of the patch are applied by now, so only the archives
-     * that exist at this point count: An activation earlier in the same patch
-     * may have created a participant table that the restore doesn't touch.
+     * Checks if patch is valid for this operation, right before it is applied:
+     * A deactivation earlier in the patch has archived the participants by then.
      *
      * @param OpInterface $op The operation to validate.
      * @return array An empty list: The operation has no validation errors.
      * @throws NotFoundException If the survey id is not a number.
-     * @throws PermissionDeniedException If the user may not restore responses.
+     * @throws PermissionDeniedException If the user may not restore the archives.
      */
     public function validateOperation(OpInterface $op): array
     {
-        if (!intval($op->getEntityId())) {
+        if (!($sid = intval($op->getEntityId()))) {
             throw new NotFoundException('sid is not a number');
         }
-        $surveyId = (int)$op->getEntityId();
-        $this->checkRestorePermission(
-            $surveyId,
-            $this->surveyActivate->hasArchivedParticipants($surveyId)
-        );
+        $this->surveyActivate->checkRestorePermission($sid);
         return [];
-    }
-
-    /**
-     * Checks that the current user may apply the operation on its own, before
-     * it is applied.
-     *
-     * @param OpInterface $op The operation to check.
-     * @return void
-     * @throws PermissionDeniedException If the user may not restore the archives.
-     * @throws NotFoundException If the survey id is not a number.
-     */
-    public function checkPermission(OpInterface $op): void
-    {
-        $this->checkPatchPermission($op, [$op]);
-    }
-
-    /**
-     * Checks that the current user may apply the operation, before any operation
-     * of the patch is applied. Besides an archived participant table, this also
-     * covers a deactivation in the patch, which archives the participant table:
-     * So the patch applies nothing if the permission is missing.
-     *
-     * @param OpInterface $op The operation to check.
-     * @param OpInterface[] $ops All operations of the patch.
-     * @return void
-     * @throws PermissionDeniedException If the user may not restore the archives.
-     * @throws NotFoundException If the survey id is not a number: The operation
-     *   then fails on its own when it is applied, not the whole patch.
-     */
-    public function checkPatchPermission(OpInterface $op, array $ops): void
-    {
-        $surveyId = (int)$op->getEntityId();
-        if (!$surveyId) {
-            throw new NotFoundException('sid is not a number');
-        }
-        $this->checkRestorePermission(
-            $surveyId,
-            $this->mayRestoreParticipants($surveyId, $this->deactivatesSurvey($surveyId, $ops))
-        );
-    }
-
-    /**
-     * Checks the rights of the classic editor: Restoring the archived responses
-     * needs the response create permission, and restoring a participant table
-     * needs the participant create or the survey settings update permission.
-     *
-     * @param int $surveyId The survey to restore.
-     * @param bool $restoresParticipants Whether a participant table may be restored.
-     * @return void
-     * @throws PermissionDeniedException If the user may not restore the archives.
-     */
-    private function checkRestorePermission(int $surveyId, bool $restoresParticipants): void
-    {
-        $permission = Permission::model();
-        if (!$permission->hasSurveyPermission($surveyId, 'responses', 'create')) {
-            throw new PermissionDeniedException('Permission denied for this survey');
-        }
-        if (
-            $restoresParticipants
-            && !$permission->hasSurveyPermission($surveyId, 'tokens', 'create')
-            && !$permission->hasSurveyPermission($surveyId, 'surveysettings', 'update')
-        ) {
-            throw new PermissionDeniedException('Permission denied for the survey participants');
-        }
-    }
-
-    /**
-     * Returns whether restoring the survey's archives may restore a participant
-     * table, as seen before any operation of the patch is applied: Either one
-     * is archived already, or the patch deactivates the survey. A deactivation
-     * archives the participant table, which may only exist by then, e.g. after
-     * an activation earlier in the patch: So it always counts.
-     *
-     * @param int $surveyId The survey to check.
-     * @param bool $deactivatesSurvey Whether the patch deactivates the survey.
-     * @return bool Whether a participant table may be restored.
-     */
-    private function mayRestoreParticipants(int $surveyId, bool $deactivatesSurvey): bool
-    {
-        return $deactivatesSurvey || $this->surveyActivate->hasArchivedParticipants($surveyId);
-    }
-
-    /**
-     * Returns whether the patch deactivates the survey.
-     *
-     * @param int $surveyId The survey.
-     * @param OpInterface[] $ops All operations of the patch.
-     * @return bool Whether one of the operations deactivates the survey.
-     */
-    private function deactivatesSurvey(int $surveyId, array $ops): bool
-    {
-        foreach ($ops as $op) {
-            if (
-                $op->getEntityType() === 'surveyStatus'
-                && $op->getType()->getId() === OpTypeUpdate::ID
-                && (int)$op->getEntityId() === $surveyId
-                && !empty($op->getProps()['deactivate'])
-            ) {
-                return true;
-            }
-        }
-        return false;
     }
 }

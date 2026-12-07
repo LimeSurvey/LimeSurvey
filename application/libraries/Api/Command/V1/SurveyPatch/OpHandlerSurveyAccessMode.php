@@ -18,7 +18,7 @@ use LimeSurvey\Models\Services\Exception\{
 };
 use LimeSurvey\Models\Services\SurveyAccessModeService;
 
-class OpHandlerSurveyAccessMode implements OpHandlerInterface, OpHandlerPermissionInterface
+class OpHandlerSurveyAccessMode implements OpHandlerInterface
 {
     use OpHandlerExceptionTrait;
     use OpHandlerSurveyTrait;
@@ -72,40 +72,16 @@ class OpHandlerSurveyAccessMode implements OpHandlerInterface, OpHandlerPermissi
         $this->surveyAccessModeService->changeAccessMode((int)$op->getEntityId(), $op->getProps()['accessMode'], $op->getProps()['action'] ?? 'K');
     }
 
-    /**
-     * Checks that the survey exists and the user may change its access mode.
-     *
-     * @param OpInterface $op The operation to validate.
-     * @return array No validation errors: Problems are thrown.
-     * @throws NotFoundException If the survey id is missing or the survey doesn't exist.
-     * @throws PermissionDeniedException If the user may not change the access mode.
-     */
     public function validateOperation(OpInterface $op): array
     {
-        $this->checkPermission($op);
-        return [];
-    }
-
-    /**
-     * Checks that the current user may apply the operation, without applying it.
-     *
-     * @param OpInterface $op The operation to check.
-     * @return void
-     * @throws PermissionDeniedException If the user may not apply the operation.
-     * @throws NotFoundException If the survey id is missing or the survey doesn't exist.
-     */
-    public function checkPermission(OpInterface $op): void
-    {
-        $surveyId = (int)$op->getEntityId();
-        if (!$surveyId) {
+        if (!($sid = intval($op->getEntityId()))) {
             throw new NotFoundException('sid is not a number');
         }
-        if (!\Survey::model()->findByPk($surveyId)) {
-            throw new NotFoundException('Survey not found');
+        if (!$this->surveyAccessModeService->hasPermission($sid, $op->getProps()['accessMode'])) {
+            throw new PermissionDeniedException(
+                'Access denied'
+            );
         }
-        $accessMode = $op->getProps()['accessMode'] ?? '';
-        if (!$this->surveyAccessModeService->hasPermission($surveyId, $accessMode)) {
-            throw new PermissionDeniedException('Access denied');
-        }
+        return [];
     }
 }

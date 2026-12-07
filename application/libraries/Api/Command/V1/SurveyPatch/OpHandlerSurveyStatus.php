@@ -15,13 +15,9 @@ use LimeSurvey\Api\Command\V1\SurveyPatch\Traits\{
     OpHandlerSurveyTrait,
     OpHandlerValidationTrait
 };
-use LimeSurvey\DI;
 use Survey;
 
-class OpHandlerSurveyStatus implements
-    OpHandlerInterface,
-    OpHandlerPermissionInterface,
-    OpHandlerPatchPermissionInterface
+class OpHandlerSurveyStatus implements OpHandlerInterface
 {
     use OpHandlerExceptionTrait;
     use OpHandlerSurveyTrait;
@@ -37,16 +33,11 @@ class OpHandlerSurveyStatus implements
     }
 
     /**
-     * Checks whether the operation is a survey status change, and remembers its
-     * action: activate, deactivate or expire.
-     *
-     * @param OpInterface $op The operation to check.
-     * @return bool Whether the operation is a survey status update with an action.
+     * @param OpInterface $op
+     * @return bool
      */
     public function canHandle(OpInterface $op): bool
     {
-        // The handler is reused for every operation of a patch: Start over
-        $this->action = '';
         $isUpdateOperation = $op->getType()->getId() === OpTypeUpdate::ID;
         $isSurveyStatus = $op->getEntityType() === 'surveyStatus';
         $props = $op->getProps();
@@ -153,47 +144,5 @@ class OpHandlerSurveyStatus implements
             !is_array($validationData) ? [] : $validationData,
             $op
         );
-    }
-
-    /**
-     * Checks that the current user may apply the operation, without applying it.
-     *
-     * @param OpInterface $op The operation to check.
-     * @return void
-     * @throws \LimeSurvey\Models\Services\Exception\PermissionDeniedException If the user may not apply the operation.
-     */
-    public function checkPermission(OpInterface $op): void
-    {
-        $this->checkPatchPermission($op, [$op]);
-    }
-
-    /**
-     * Checks that the current user may apply the operation, before any operation
-     * of the patch is applied. An activation that restores the archives also
-     * needs the permissions of the restore operation (importResponses).
-     *
-     * @param OpInterface $op The operation to check.
-     * @param OpInterface[] $ops All operations of the patch.
-     * @return void
-     * @throws \LimeSurvey\Models\Services\Exception\PermissionDeniedException If the user may not apply the operation.
-     */
-    public function checkPatchPermission(OpInterface $op, array $ops): void
-    {
-        // The same action canHandle() picks: The last one set in the props
-        $action = '';
-        foreach (['activate', 'deactivate', 'expire'] as $actionCandidate) {
-            if ($op->getProps()[$actionCandidate] ?? false) {
-                $action = $actionCandidate;
-            }
-        }
-        // Expiring is a survey setting, activating and deactivating need the activation permission
-        $permission = $action === 'expire' ? 'surveysettings' : 'surveyactivation';
-        if (!\Permission::model()->hasSurveyPermission((int)$op->getEntityId(), $permission, 'update')) {
-            throw new \LimeSurvey\Models\Services\Exception\PermissionDeniedException('Access denied');
-        }
-        // Activating restores the archives when asked to: The same rules as the restore operation
-        if ($action === 'activate' && !empty($op->getProps()['restore'])) {
-            DI::getContainer()->get(OpHandlerImport::class)->checkPatchPermission($op, $ops);
-        }
     }
 }

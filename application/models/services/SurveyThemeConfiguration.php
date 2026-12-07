@@ -115,14 +115,13 @@ class SurveyThemeConfiguration
     }
 
     /**
-     * Checks that the current user may change the survey's theme options:
-     * With the global theme update permission or the survey settings update permission.
+     * @param int $surveyId
+     * @param array $props properties (in options json string)
      *
-     * @param int $surveyId The survey whose theme options are changed.
      * @return void
-     * @throws PermissionDeniedException If the user may not change them.
+     * @throws PermissionDeniedException
      */
-    public function checkThemeOptionUpdatePermission($surveyId): void
+    public function updateThemeOption($surveyId, $props): void
     {
         if (
             !Permission::model()->hasGlobalPermission('templates', 'update')
@@ -130,19 +129,6 @@ class SurveyThemeConfiguration
         ) {
             throw new PermissionDeniedException(gT("You do not have permission to access this page."), 403);
         }
-    }
-
-    /**
-     * Saves the survey's theme options.
-     *
-     * @param int $surveyId The survey whose theme options are saved.
-     * @param array $props The theme options to save (in options json string).
-     * @return void
-     * @throws PermissionDeniedException If the user may not change them.
-     */
-    public function updateThemeOption($surveyId, $props): void
-    {
-        $this->checkThemeOptionUpdatePermission($surveyId);
 
         $model = TemplateConfiguration::getInstance($props['templateName'] ?? null, null, $surveyId);
         $model->save();

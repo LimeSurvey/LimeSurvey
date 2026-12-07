@@ -22,7 +22,7 @@ class UserPermission implements CommandInterface
      * Creates the user permission command.
      *
      * @param Permission $permission The permission model used for the lookups.
-     * @param TransformerOutputUserPermissions $transformOutputUserPermissions Transforms the user's permission rows for the response.
+     * @param TransformerOutputUserPermissions $transformOutputUserPermissions Transforms the permission rows.
      * @param ResponseFactory $responseFactory Builds the command response.
      */
     public function __construct(
@@ -59,33 +59,12 @@ class UserPermission implements CommandInterface
 
     /**
      * Resolves the current user's effective permissions on a survey, including
-     * owner, global and survey group inheritance.
-     *
-     * The survey-level "Survey" permission has no update right. The editor
-     * locks each area by the permission the server checks for it:
-     * surveyContentUpdate/Create/Delete (questions, groups, conditions),
-     * surveySettingsUpdate (survey settings), surveyLocaleUpdate (survey texts)
-     * and themeOptionsUpdate (survey settings or global theme update).
-     * surveyUpdate is true when the user has one of the survey-level update
-     * rights; the global theme right alone doesn't count. tokensCreate and
-     * tokensDelete are needed to switch the access mode. participantsAccess
-     * opens the participant list page, with the rights that page accepts.
-     *
-     * The export and import flags match the checks of the classic export and the
-     * survey import: Exporting the structure needs survey content export, the
-     * archive also needs response export (and participant export with a
-     * participant table), importing creates a survey (global survey create).
-     *
-     * surveyActivation is the right to activate and deactivate the survey, which
-     * the server checks on its own, independent of surveyUpdate. responsesList
-     * lists the responses, responsesExport exports them, responsesDelete
-     * deletes them, statisticsRead opens the results overview and the statistics.
+     * owner, global and survey group inheritance. The editor locks each area
+     * (content, settings, texts, theme options, activation, participants,
+     * responses, export) by the permission the server checks for it.
      *
      * @param int $surveyId The survey to resolve the permissions for.
-     * @return array<string, bool> The flags surveyRead, surveyUpdate, the area flags, tokensCreate,
-     *   tokensDelete, participantsAccess, responsesRead, responsesUpdate, responsesList, responsesExport,
-     *   responsesDelete, statisticsRead, responsesCreate, surveyActivation, surveyExport, surveyArchiveExport
-     *   and surveyCreate.
+     * @return array<string, bool> The permission flags, by name.
      */
     private function getEffectiveSurveyPermissions(int $surveyId): array
     {

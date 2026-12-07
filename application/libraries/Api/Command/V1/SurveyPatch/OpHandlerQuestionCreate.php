@@ -29,17 +29,12 @@ use LimeSurvey\Models\Services\QuestionAggregateService;
 use Question;
 use Condition;
 
-class OpHandlerQuestionCreate implements OpHandlerInterface, OpHandlerPermissionInterface
+class OpHandlerQuestionCreate implements OpHandlerInterface
 {
     use OpHandlerSurveyTrait;
     use OpHandlerExceptionTrait;
     use OpHandlerQuestionTrait;
     use OpHandlerValidationTrait;
-    use Traits\OpHandlerPermissionTrait;
-
-    /** The survey permission this operation needs, checked before any operation is applied. */
-    // Adding a question needs the create permission, as in the classic editor
-    protected const REQUIRED_PERMISSION = ['surveycontent', 'create'];
 
     protected string $entity;
     protected Question $model;
@@ -201,6 +196,7 @@ class OpHandlerQuestionCreate implements OpHandlerInterface, OpHandlerPermission
             QuestionAggregateService::class
         );
         $surveyId = $this->getSurveyIdFromContext($op);
+        // Adding a question needs the create permission, as in the classic editor
         $questionService->checkCreatePermission($surveyId);
         $transformOptions = ['operation' => $op->getType()->getId()];
         $data = $this->transformer->transform(

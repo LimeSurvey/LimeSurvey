@@ -27,15 +27,11 @@ use LimeSurvey\ObjectPatch\{
  * OpHandlerQuestionGroupReorder is responsible for reordering question groups
  * and also questions
  */
-class OpHandlerQuestionGroupReorder implements OpHandlerInterface, OpHandlerPermissionInterface
+class OpHandlerQuestionGroupReorder implements OpHandlerInterface
 {
     use OpHandlerSurveyTrait;
     use OpHandlerExceptionTrait;
     use OpHandlerValidationTrait;
-    use Traits\OpHandlerPermissionTrait;
-
-    /** The survey permission this operation needs, checked before any operation is applied. */
-    protected const REQUIRED_PERMISSION = ['surveycontent', 'update'];
 
     protected string $entity;
     protected QuestionGroup $model;

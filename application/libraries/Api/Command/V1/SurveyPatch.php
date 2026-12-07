@@ -3,12 +3,6 @@
 namespace LimeSurvey\Api\Command\V1;
 
 use LimeSurvey\Api\Command\V1\SurveyPatch\PatcherSurvey;
-use LimeSurvey\Api\Command\V1\SurveyPatch\Response\{
-    ExceptionErrors,
-    SurveyResponse,
-    TempIdMapping,
-    ValidationErrors
-};
 use LimeSurvey\Api\Command\{
     CommandInterface,
     Request\Request,
@@ -17,7 +11,6 @@ use LimeSurvey\Api\Command\{
 };
 use LimeSurvey\Api\Command\Mixin\Auth\AuthPermissionTrait;
 use LimeSurvey\ObjectPatch\ObjectPatchException;
-use LimeSurvey\Models\Services\Exception\PermissionDeniedException;
 use DI\FactoryInterface;
 
 class SurveyPatch implements CommandInterface
@@ -42,24 +35,20 @@ class SurveyPatch implements CommandInterface
     }
 
     /**
-     * Applies the patch and responds with the results of its operations.
+     * Run survey patch command
      *
-     * If the user may not apply one of the operations, nothing is applied and
-     * the response is 403 Forbidden.
+     * Apply patch and respond with update patch to be applied to the source (if any).
      *
-     * @param Request $request The request with the survey id and the patch.
-     * @return Response The results of the operations, or the error.
+     * @param Request $request
+     * @return Response
      */
     public function run(Request $request)
     {
         $id = (string) $request->getData('_id');
         $patch = $request->getData('patch');
 
-        // A response of its own: The container shares its error lists and
-        // counts, so they would also hold the results of earlier patches
         $patcher = $this->diFactory->make(
-            PatcherSurvey::class,
-            ['surveyResponse' => $this->makeSurveyResponse()]
+            PatcherSurvey::class
         );
         try {
             $returnedData = $patcher->applyPatch($patch, ['id' => $id]);
@@ -67,27 +56,9 @@ class SurveyPatch implements CommandInterface
             return $this->responseFactory->makeErrorBadRequest(
                 $e->getMessage()
             );
-        } catch (PermissionDeniedException $e) {
-            return $this->responseFactory->makeErrorForbidden(
-                $e->getMessage()
-            );
         }
 
         return $this->responseFactory
             ->makeSuccess($returnedData);
-    }
-
-    /**
-     * Creates an empty survey response, with its own mapping and error lists.
-     *
-     * @return SurveyResponse The new survey response.
-     */
-    private function makeSurveyResponse(): SurveyResponse
-    {
-        return new SurveyResponse(
-            new TempIdMapping(),
-            new ValidationErrors(),
-            new ExceptionErrors()
-        );
     }
 }

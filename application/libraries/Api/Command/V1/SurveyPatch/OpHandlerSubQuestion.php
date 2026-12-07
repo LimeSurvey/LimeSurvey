@@ -30,15 +30,11 @@ use LimeSurvey\ObjectPatch\{
  * Class OpHandlerSubQuestion can handle create and update
  * of subquestions which belong to a single question.
  */
-class OpHandlerSubQuestion implements OpHandlerInterface, OpHandlerPermissionInterface
+class OpHandlerSubQuestion implements OpHandlerInterface
 {
     use OpHandlerSurveyTrait;
     use OpHandlerQuestionTrait;
     use OpHandlerValidationTrait;
-    use Traits\OpHandlerPermissionTrait;
-
-    /** The survey permission this operation needs, checked before any operation is applied. */
-    protected const REQUIRED_PERMISSION = ['surveycontent', 'update'];
 
     protected QuestionAggregateService $questionAggregateService;
     protected SubQuestionsService $subQuestionsService;
