@@ -512,6 +512,8 @@ function LEMconvert_value( fValueToReplace, iStrict, sTranslateFromList, sTransl
     {
         return null;
     }
+    // Same characters as PHP trim() in exprmgr_convert_value: JS trim() also removes Unicode spaces like U+00A0
+    var phpTrimPattern = /^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g;
     aFromValues = sTranslateFromList.split(",");
     aToValues = sTranslateToList.split(",");
     if ( (aFromValues.length > 0)  && (aFromValues.length == aToValues.length) )
@@ -525,7 +527,7 @@ function LEMconvert_value( fValueToReplace, iStrict, sTranslateFromList, sTransl
             }
             fCurrentDiff = Math.abs(aFromValues[i] - fValueToReplace);
             if (fCurrentDiff === 0) {
-                return aToValues[i].trim();
+                return aToValues[i].replace(phpTrimPattern, '');
             } else if (i === 0) {
                 fMinimumDiff = fCurrentDiff;
             } else if ( fMinimumDiff > fCurrentDiff ) {
@@ -534,7 +536,7 @@ function LEMconvert_value( fValueToReplace, iStrict, sTranslateFromList, sTransl
             }
         }
         if ( iStrict != 1 ) {
-            return aToValues[iNearestIndex].trim();
+            return aToValues[iNearestIndex].replace(phpTrimPattern, '');
         }
     }
     return null;

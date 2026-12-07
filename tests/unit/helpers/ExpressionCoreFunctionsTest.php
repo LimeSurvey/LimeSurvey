@@ -122,6 +122,8 @@ class ExpressionCoreFunctionsTest extends TestBaseClass
     /**
      * exprmgr_convert_value returns the mapped value without the spaces around it,
      * so the lists can be written with a space after each comma.
+     * Only the default characters of PHP trim() are removed, a no-break space (U+00A0) is kept:
+     * LEMconvert_value removes the same characters.
      *
      * @group em
      * @return void
@@ -137,6 +139,27 @@ class ExpressionCoreFunctionsTest extends TestBaseClass
             "20",
             exprmgr_convert_value(2.4, 0, "1.5, 2.5, 3.5", "10, 20, 30"),
             "convert_value should trim the mapped value of the closest value"
+        );
+        $this->assertSame(
+            "B",
+            exprmgr_convert_value(2, 1, "1,2,3", "A,\t B \n,C"),
+            "convert_value should trim tabs and line breaks of an exact match"
+        );
+        $this->assertSame(
+            "B",
+            exprmgr_convert_value(2.2, 0, "1,2,3", "A,\t B \n,C"),
+            "convert_value should trim tabs and line breaks of the closest value"
+        );
+        $noBreakSpace = "\u{00A0}";
+        $this->assertSame(
+            $noBreakSpace . "B" . $noBreakSpace,
+            exprmgr_convert_value(2, 1, "1,2,3", "A," . $noBreakSpace . "B" . $noBreakSpace . ",C"),
+            "convert_value should keep a no-break space around an exact match"
+        );
+        $this->assertSame(
+            $noBreakSpace . "B" . $noBreakSpace,
+            exprmgr_convert_value(2.2, 0, "1,2,3", "A," . $noBreakSpace . "B" . $noBreakSpace . ",C"),
+            "convert_value should keep a no-break space around the closest value"
         );
     }
 
