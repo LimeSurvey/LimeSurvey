@@ -186,6 +186,14 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
         queryClient.getQueryData(['appState', 'permissions_reload_request'])
       ).toBeFalsy()
 
+      // Only for this switch, not e.g. for a switch back sent before it
+      const { id, match } = mockSubscribeToOperationFinish.mock.calls[0][0]
+      expect(id).toBe(mockSurvey.sid)
+      expect(match({ props: { accessMode: ACCESS_MODES.CLOSED } })).toBe(true)
+      expect(match({ props: { accessMode: ACCESS_MODES.OPEN_TO_ALL } })).toBe(
+        false
+      )
+
       // The save succeeded
       act(() => mockSubscribeToOperationFinish.mock.calls[0][0].callback())
 
@@ -527,8 +535,13 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
           false
         )
         mockAddToBuffer.mockImplementation(() => setQueue([queuedClose]))
-        // The pages pass the access mode of the survey, which a switch changes
-        const survey = { ...mockSurvey, access_mode: ACCESS_MODES.OPEN_TO_ALL }
+        // The pages pass the access mode of the survey, which a switch changes.
+        // Without a participant table: Earlier tests change the shared survey
+        const survey = {
+          ...mockSurvey,
+          access_mode: ACCESS_MODES.OPEN_TO_ALL,
+          hasTokens: false,
+        }
         const selector = () => (
           <QueryClientProvider client={testQueryClient}>
             <PublicSurveyAlias
@@ -564,9 +577,18 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
           tokens: { types: [], timestamp: 0, hastokens: true },
         })
         Toast.mockClear()
+        mockUpdate.mockClear()
         openMenu(t('Link with access code'))
         fireEvent.click(getOpenOption())
 
+        // The survey had no participant table before the switch, whatever
+        // the participant lookup says now
+        expect(mockUpdate).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            access_mode: ACCESS_MODES.OPEN_TO_ALL,
+            hasTokens: false,
+          })
+        )
         // The queued switch is discarded, and no switch back is queued
         expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([])
         expect(mockAddToBuffer).toHaveBeenCalledTimes(1)

@@ -172,3 +172,43 @@ describe('useBuffer addToBuffer survey status', () => {
     expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([])
   })
 })
+
+describe('useBuffer removeOperationFromBuffer', () => {
+  const statusChange = { id: 1, entity: 'surveyStatus', op: 'update' }
+  const questionText = { id: 20, entity: Entities.questionL10n, op: 'update' }
+
+  test('discards the change and gives the queue a new hash', () => {
+    queryClient.setQueryData([STATES.BUFFER], [statusChange, questionText])
+    queryClient.setQueryData([STATES.BUFFER_HASH], 'before')
+    const { result } = renderHook(() => useBuffer(), { wrapper })
+
+    expect(
+      result.current.removeOperationFromBuffer(
+        statusChange.id,
+        statusChange.op,
+        statusChange.entity
+      )
+    ).toBe(true)
+
+    expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([questionText])
+    // The save and the components that follow the queue see the removal
+    expect(queryClient.getQueryData([STATES.BUFFER_HASH])).not.toBe('before')
+  })
+
+  test('keeps the queue and its hash when the change is not queued', () => {
+    queryClient.setQueryData([STATES.BUFFER], [questionText])
+    queryClient.setQueryData([STATES.BUFFER_HASH], 'before')
+    const { result } = renderHook(() => useBuffer(), { wrapper })
+
+    expect(
+      result.current.removeOperationFromBuffer(
+        statusChange.id,
+        statusChange.op,
+        statusChange.entity
+      )
+    ).toBe(false)
+
+    expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([questionText])
+    expect(queryClient.getQueryData([STATES.BUFFER_HASH])).toBe('before')
+  })
+})

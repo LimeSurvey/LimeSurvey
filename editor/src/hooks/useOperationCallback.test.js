@@ -141,4 +141,29 @@ describe('useOperationCallback', () => {
     expect(callback).not.toHaveBeenCalled()
     expect(otherCallback).toHaveBeenCalledTimes(1)
   })
+
+  test('a subscription removed by a callback of the same change does not come back', () => {
+    const otherCallback = jest.fn()
+    const { result } = renderHook(() => useOperationCallback(), { wrapper })
+
+    let unsubscribeOther
+    result.current.subscribeToOperationFinish({
+      entity: operation.entity,
+      operation: operation.op,
+      callback: () => unsubscribeOther(),
+    })
+    unsubscribeOther = result.current.subscribeToOperationFinish({
+      entity: operation.entity,
+      operation: operation.op,
+      id: 'other',
+      callback: otherCallback,
+      once: false,
+    })
+    result.current.triggerCallbacks([operation], { operationsApplied: 1 })
+    result.current.triggerCallbacks([{ ...operation, id: 'other' }], {
+      operationsApplied: 1,
+    })
+
+    expect(otherCallback).not.toHaveBeenCalled()
+  })
 })

@@ -18,7 +18,6 @@ use LimeSurvey\Models\Services\Exception\{
 };
 use LimeSurvey\Models\Services\SurveyActivate;
 use Permission;
-use Survey;
 
 class OpHandlerImport implements
     OpHandlerInterface,
@@ -114,9 +113,8 @@ class OpHandlerImport implements
     /**
      * Checks that the current user may apply the operation, before any operation
      * of the patch is applied. Besides an archived participant table, this also
-     * covers the participant table of an active survey if the patch deactivates
-     * it, which archives the table: So the patch applies nothing if the
-     * permission is missing.
+     * covers a deactivation in the patch, which archives the participant table:
+     * So the patch applies nothing if the permission is missing.
      *
      * @param OpInterface $op The operation to check.
      * @param OpInterface[] $ops All operations of the patch.
@@ -165,8 +163,9 @@ class OpHandlerImport implements
     /**
      * Returns whether restoring the survey's archives may restore a participant
      * table, as seen before any operation of the patch is applied: Either one
-     * is archived already, or the patch deactivates the survey, which archives
-     * the participant table of the active survey.
+     * is archived already, or the patch deactivates the survey. A deactivation
+     * archives the participant table, which may only exist by then, e.g. after
+     * an activation earlier in the patch: So it always counts.
      *
      * @param int $surveyId The survey to check.
      * @param bool $deactivatesSurvey Whether the patch deactivates the survey.
@@ -174,16 +173,7 @@ class OpHandlerImport implements
      */
     private function mayRestoreParticipants(int $surveyId, bool $deactivatesSurvey): bool
     {
-        if ($this->surveyActivate->hasArchivedParticipants($surveyId)) {
-            return true;
-        }
-        if (!$deactivatesSurvey) {
-            return false;
-        }
-        $survey = Survey::model()->findByPk($surveyId);
-        return $survey !== null
-            && $survey->getIsActive()
-            && tableExists("{{tokens_{$surveyId}}}");
+        return $deactivatesSurvey || $this->surveyActivate->hasArchivedParticipants($surveyId);
     }
 
     /**

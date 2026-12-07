@@ -31,8 +31,11 @@ export const QuestionFooter = ({
 
   const handleConfirmRemove = () => {
     const operation = createBufferOperation(question.qid).question().delete()
-    addToBuffer(operation)
-    handleRemove()
+    // Refused by the save queue, e.g. without the permission: The question
+    // stays on the server, so it stays on the screen as well
+    if (addToBuffer(operation) !== false) {
+      handleRemove()
+    }
     setShowDeleteModal(false)
   }
 

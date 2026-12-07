@@ -30,10 +30,16 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
   )
 
   useEffect(() => {
+    // The overview of a survey the user already left must not replace the
+    // one of the open survey
+    let isStale = false
     setHasLoadingFailed(false)
     new ResponseService(auth, surveyId, getApiUrl())
       .getResponsesOverview(surveyId)
       .then((result) => {
+        if (isStale) {
+          return
+        }
         // A refused or failed request returns an error instead of the overview
         if (!result?.overview) {
           setHasLoadingFailed(true)
@@ -73,7 +79,15 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
         setLurkerData(getDataWithPercentages(lurkerData))
         setDailyActivityData(getDataWithPercentages(dailyActivity))
       })
-      .catch(() => setHasLoadingFailed(true))
+      .catch(() => {
+        if (!isStale) {
+          setHasLoadingFailed(true)
+        }
+      })
+
+    return () => {
+      isStale = true
+    }
   }, [surveyId])
 
   if (hasLoadingFailed) {
@@ -193,7 +207,7 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
           responsesData={{ responses: data.responses.slice(0, 3) }}
           pagination={{}}
           survey={survey}
-          surveyQuestions={surveyQuestions}
+          surveyQuestions={data.surveyQuestions ?? surveyQuestions}
           hidePaginationButtons={true}
           hideActions={true}
           hideSelect={true}

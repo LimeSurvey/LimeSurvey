@@ -80,5 +80,23 @@ describe('SurveyFooter', () => {
         'cursor-not-allowed'
       )
     })
+
+    test('Should hide the finish button without the texts permission', async () => {
+      await renderFooter()
+      await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
+      await setAppState(STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION, false)
+
+      expect(screen.queryByTestId('survey-footer-finish-button')).toBeNull()
+    })
+
+    test('Should show the finish button with the texts permission only', async () => {
+      await renderFooter()
+      await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
+      await setAppState(STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION, true)
+
+      expect(
+        screen.getByTestId('survey-footer-finish-button')
+      ).toBeInTheDocument()
+    })
   })
 })

@@ -74,7 +74,13 @@ export const PrivacyPolicyButtons = ({
                   variant="outline-lime-svg"
                   checked={value === optionValue}
                   disabled={isDisabled}
-                  onClick={() => update(optionValue)}
+                  // Only the hidden input gets disabled: The button itself
+                  // still takes clicks
+                  onClick={() => {
+                    if (!isDisabled) {
+                      update(optionValue)
+                    }
+                  }}
                   className="d-flex flex-column align-items-center"
                   data-testid={testId}
                 >

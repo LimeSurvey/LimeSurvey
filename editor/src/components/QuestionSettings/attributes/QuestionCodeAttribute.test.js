@@ -28,5 +28,6 @@ describe('QuestionCodeAttribute', () => {
     await setSurveyUpdatePermission(true)
 
     expect(screen.getByTestId('question-code')).toBeEnabled()
+    expect(screen.getByTestId('question-code')).not.toHaveAttribute('readonly')
   })
 })

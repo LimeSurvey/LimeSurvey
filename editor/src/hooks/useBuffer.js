@@ -111,7 +111,10 @@ export const useBuffer = () => {
     if (!operationBuffer.removeOperation(id, op, entity)) {
       return false
     }
-    setBuffer(operationBuffer.getOperations())
+    // A new hash, so the save and the components that follow the queue see
+    // that the change left it
+    operationBuffer.setBufferHash(Math.random())
+    setBuffer(operationBuffer.getOperations(), operationBuffer.bufferHash)
     removeError(id, entity)
 
     return true

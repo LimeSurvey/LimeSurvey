@@ -108,7 +108,11 @@ export const useOperationCallback = () => {
           }
         })
 
-        const remainingSubscriptions = matchingSubscriptions.filter(
+        // From the current list: A callback may have removed subscriptions,
+        // which must not come back, or added new ones
+        const remainingSubscriptions = (
+          currentSubscriptions.get(key) || []
+        ).filter(
           (subscription) =>
             !subscription.once ||
             !applicableSubscriptions.includes(subscription)

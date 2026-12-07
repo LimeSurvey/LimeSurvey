@@ -245,6 +245,24 @@ describe('ResponsesTable - delete actions and permissions', () => {
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
   })
 
+  test('Should hide deleting once the permissions are taken away', async () => {
+    const user = userEvent.setup()
+    await setResponsePermissions({ update: true, delete: true })
+    renderResponsesTable(buildResponsesData(), { hideActions: false })
+    // E.g. after an access mode switch reloaded the permissions
+    await setResponsePermissions({ update: false, delete: false })
+
+    const menu = within(await openRowMenu(user))
+    expect(menu.queryByText('Delete all response files')).toBeNull()
+    expect(menu.queryByText('Delete this response')).toBeNull()
+
+    await selectAll(user)
+    expect(
+      screen.queryByRole('button', { name: 'Delete attachments' })
+    ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+  })
+
   test('Should offer deleting the responses with the delete permission', async () => {
     const user = userEvent.setup()
     await setResponsePermissions({ update: false, delete: true })

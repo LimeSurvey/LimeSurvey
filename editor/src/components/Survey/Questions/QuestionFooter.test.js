@@ -9,6 +9,8 @@ import surveyData from 'helpers/data/survey-detail.json'
 
 import { QuestionFooter } from './QuestionFooter'
 
+const mockHandleRemove = jest.fn()
+
 describe('QuestionFooter', () => {
   const question = { qid: 42, gid: 7 }
   let openSpy
@@ -18,7 +20,7 @@ describe('QuestionFooter', () => {
     await renderWithProviders(
       <QuestionFooter
         question={question}
-        handleRemove={() => {}}
+        handleRemove={mockHandleRemove}
         handleDuplicate={() => {}}
         isFocused
       />
@@ -58,6 +60,25 @@ describe('QuestionFooter', () => {
       expect(
         screen.getByTestId('question-footer-copy-icon')
       ).toBeInTheDocument()
+    })
+
+    test('Keeps the question when the deletion is refused', async () => {
+      fireEvent.click(screen.getByTestId('question-footer-delete-icon'))
+      // E.g. taken away while the confirmation was open: The save queue
+      // refuses the deletion
+      await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, false)
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+
+      expect(mockHandleRemove).not.toHaveBeenCalled()
+    })
+
+    test('Removes the question once the deletion is queued', async () => {
+      fireEvent.click(screen.getByTestId('question-footer-delete-icon'))
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+
+      expect(mockHandleRemove).toHaveBeenCalledTimes(1)
     })
   })
 })

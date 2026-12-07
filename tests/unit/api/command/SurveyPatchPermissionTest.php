@@ -349,6 +349,44 @@ class SurveyPatchPermissionTest extends TestBaseClass
     }
 
     /**
+     * A deactivation archives the participant table whether the survey is
+     * active when the patch starts or only after an activation earlier in the
+     * patch: E.g. activate, deactivate, activate and restore on an inactive
+     * survey with prepared participants. So with a deactivation in the patch,
+     * the restore needs the participant permission up front.
+     *
+     * @return void
+     */
+    public function testRestoreAfterAnyDeactivationInThePatchNeedsParticipantCreatePermission(): void
+    {
+        $handler = $this->importHandlerWithoutArchivedParticipants();
+        $activateOp = OpStandard::factory(
+            'surveyStatus',
+            'update',
+            self::$surveyId,
+            ['activate' => true],
+            ['id' => self::$surveyId]
+        );
+        $patch = [
+            $activateOp,
+            $this->deactivateOp(),
+            $activateOp,
+            $this->restoreResponsesOp(),
+        ];
+
+        // Inactive, with prepared participants
+        \Token::createTable(self::$surveyId);
+        \Yii::app()->db->schema->refresh();
+        try {
+            \Yii::app()->session['loginID'] = self::$responsesUserId;
+            $this->expectException(PermissionDeniedException::class);
+            $handler->checkPatchPermission($this->restoreResponsesOp(), $patch);
+        } finally {
+            $this->setActiveWithParticipants(false);
+        }
+    }
+
+    /**
      * Without a deactivation in the same patch, the participant table of an
      * active survey stays where it is: The restore doesn't touch it, so the
      * response create permission is enough.

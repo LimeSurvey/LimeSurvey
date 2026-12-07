@@ -53,6 +53,13 @@ export const SurveyHeader = ({
   const [hasSurveyUpdatePermission] = useAppState(
     STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION
   )
+  // Its settings (e.g. whether it is shown) need the settings permission:
+  // Users with either permission may open them
+  const [hasSurveySettingsUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION
+  )
+  const canOpenWelcomeSettings =
+    !!hasSurveyUpdatePermission || !!hasSurveySettingsUpdatePermission
   const welcomeImageObject = useMemo(
     () => getImageObjectFromJsonData(welcomeImage),
     [welcomeImage]
@@ -115,7 +122,7 @@ export const SurveyHeader = ({
   }
 
   const handleOnClick = () => {
-    if (hasSurveyUpdatePermission) {
+    if (canOpenWelcomeSettings) {
       setFocused({ info: getQuestionTypeInfo().WELCOME_SCREEN })
     }
   }
@@ -172,7 +179,7 @@ export const SurveyHeader = ({
           testId="survey-header-section"
           className={classNames('survey-header', {
             'inactive-section-header': !showWelcome,
-            'cursor-not-allowed': !hasSurveyUpdatePermission,
+            'cursor-not-allowed': !canOpenWelcomeSettings,
           })}
         >
           <div

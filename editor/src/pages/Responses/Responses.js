@@ -100,7 +100,10 @@ export const Responses = () => {
     exportResponses,
     isExporting,
     findResponsePageIndex,
-  } = useResponses(surveyId, pagination, sorting, filterSet)
+  } = useResponses(surveyId, pagination, sorting, filterSet, {
+    // Users who may only see the statistics get a refused request
+    enabled: canViewResponses,
+  })
   const locatedDeepLinkRef = useRef(null)
 
   // Responses page isn't wrapped by EditorContextController, so fetch languages here
@@ -263,12 +266,17 @@ export const Responses = () => {
   }
 
   // Keep page/size in the URL at all times so links are always shareable.
+  // Not while a refused menu redirects: Setting the search params would
+  // navigate back to it.
   useEffect(() => {
+    if (panel && !isMenuAllowed) {
+      return
+    }
     const next = new URLSearchParams(searchParams)
     next.set('page', String(pagination.pageIndex + 1))
     next.set('size', String(pagination.pageSize))
     setSearchParams(next, { replace: true })
-  }, [pagination.pageIndex, pagination.pageSize])
+  }, [pagination.pageIndex, pagination.pageSize, panel, isMenuAllowed])
 
   const handleResponseModalOpen = (responseId) => {
     const next = new URLSearchParams(searchParams)
@@ -381,7 +389,7 @@ export const Responses = () => {
           <ResponsesOverview
             surveyId={surveyId}
             survey={survey}
-            surveyQuestions={responses.surveyQuestions}
+            surveyQuestions={responses?.surveyQuestions}
           />
         )
       case panelItemsKeys.statistics:
@@ -431,7 +439,7 @@ export const Responses = () => {
           <ResponsesOverview
             surveyId={surveyId}
             survey={survey}
-            surveyQuestions={responses.surveyQuestions}
+            surveyQuestions={responses?.surveyQuestions}
           />
         )
     }
@@ -441,7 +449,7 @@ export const Responses = () => {
   // there are no earlier rows to fall back on, and a loader that never resolves
   // would read as "still working" — so the reason takes its place. The Toaster
   // lives here too, or the message the effect above raises has nowhere to go.
-  if (!survey?.sid || !responses) {
+  if (!survey?.sid || (canViewResponses && !responses)) {
     return (
       <div
         style={{ height: '100vh' }}

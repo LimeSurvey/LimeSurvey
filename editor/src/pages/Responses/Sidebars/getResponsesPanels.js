@@ -18,9 +18,6 @@ export const panelItemsKeys = {
   statistics: TAB_KEYS.STATISTICS,
 }
 
-// The menu entries that show statistics, which need the statistics permission
-const STATISTICS_MENUS = [panelItemsKeys.overview, panelItemsKeys.statistics]
-
 /**
  * Returns the menu entry of the results panel that opens first.
  * @param {boolean} canViewStatistics Whether the user may see the statistics.
@@ -31,7 +28,9 @@ export const getDefaultResultsMenu = (canViewStatistics) =>
 
 /**
  * Returns whether the user may open a menu entry of the results panel.
- * @param {string} menu The menu key.
+ * Every entry except the responses list shows statistics, and so does an
+ * unknown or missing menu, which opens the overview.
+ * @param {string} [menu] The menu key.
  * @param {boolean} canViewStatistics Whether the user may see the statistics.
  * @param {boolean} canViewResponses Whether the user may list the responses.
  * @returns {boolean} Whether the menu entry may be opened.
@@ -40,10 +39,7 @@ export const isResultsMenuAllowed = (
   menu,
   canViewStatistics,
   canViewResponses
-) =>
-  STATISTICS_MENUS.includes(menu)
-    ? canViewStatistics
-    : menu !== panelItemsKeys.list || canViewResponses
+) => (menu === panelItemsKeys.list ? canViewResponses : canViewStatistics)
 
 /**
  * Returns the menu entries of the results panels.

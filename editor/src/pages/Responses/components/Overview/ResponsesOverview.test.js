@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { act, screen } from '@testing-library/react'
 
 import { renderWithProviders, setAppState } from 'tests/testUtils'
@@ -13,7 +14,14 @@ jest.mock('../ResponsesStatistics', () => ({
   getDataWithPercentages: (data) => data,
   statisticsGraphs: {},
 }))
-jest.mock('../ResponsesTable', () => ({ ResponsesTable: () => null }))
+// Records the questions the overview table gets
+const mockTableQuestions = []
+jest.mock('../ResponsesTable', () => ({
+  ResponsesTable: ({ surveyQuestions }) => {
+    mockTableQuestions.push(surveyQuestions)
+    return null
+  },
+}))
 
 const mockGetResponsesOverview = jest.fn()
 jest.mock('services', () => {
@@ -24,7 +32,80 @@ jest.mock('services', () => {
   }
 })
 
+/**
+ * An overview of the given survey.
+ * @param {number} totalResponses Its total number of responses.
+ * @param {Object} [surveyQuestions] The questions of its latest responses.
+ * @returns {Object} The overview, as the API returns it.
+ */
+const overviewOf = (totalResponses, surveyQuestions) => ({
+  overview: {
+    responses: [],
+    surveyQuestions,
+    dailyActivity: { data: [], legend: [] },
+    statistics: { totalResponses, incompleteResponses: 0 },
+  },
+})
+
+// Opens another survey in the overview
+let mockSwitchSurvey
+const SurveySwitcher = () => {
+  const [surveyId, setSurveyId] = useState('1')
+  mockSwitchSurvey = setSurveyId
+  return (
+    <ResponsesOverview
+      surveyId={surveyId}
+      survey={{ sid: surveyId }}
+      surveyQuestions={[]}
+    />
+  )
+}
+
 describe('ResponsesOverview', () => {
+  beforeEach(() => {
+    mockTableQuestions.length = 0
+    ResponseService.mockImplementation(() => ({
+      getResponsesOverview: mockGetResponsesOverview,
+    }))
+  })
+
+  test('Should show its responses with the questions the overview returned', async () => {
+    const questions = { Q1: { title: 'Q1' } }
+    mockGetResponsesOverview.mockResolvedValue(overviewOf(1, questions))
+    // The page has no questions: Users who may only see the statistics
+    // can't load the responses list
+    await renderWithProviders(
+      <ResponsesOverview
+        surveyId="1"
+        survey={{ sid: 1 }}
+        surveyQuestions={undefined}
+      />
+    )
+
+    await screen.findByText('Total responses')
+    expect(mockTableQuestions.at(-1)).toBe(questions)
+  })
+
+  test('Should not show the overview of a survey the user already left', async () => {
+    // The first survey's overview arrives only after the switch
+    let finishFirstOverview
+    const firstOverview = new Promise((resolve) => {
+      finishFirstOverview = resolve
+    })
+    mockGetResponsesOverview.mockImplementation((surveyId) =>
+      surveyId === '1' ? firstOverview : Promise.resolve(overviewOf(22))
+    )
+    await renderWithProviders(<SurveySwitcher />)
+
+    await act(async () => mockSwitchSurvey('2'))
+    // The total and the complete responses of the second survey
+    expect(await screen.findAllByText('22')).not.toHaveLength(0)
+    await act(async () => finishFirstOverview(overviewOf(11)))
+
+    expect(screen.getAllByText('22')).not.toHaveLength(0)
+    expect(screen.queryAllByText('11')).toHaveLength(0)
+  })
+
   test('Should show an error instead of crashing when the overview is refused', async () => {
     // Set here: The mocks are reset before each test
     ResponseService.mockImplementation(() => ({

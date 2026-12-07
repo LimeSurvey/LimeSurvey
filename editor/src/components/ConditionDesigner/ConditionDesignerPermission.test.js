@@ -17,6 +17,7 @@ import { ConditionItem } from './ConditionItem'
 import { ExpressionScript } from './ExpressionScript/ExpressionScript'
 import { ExpressionScriptInputBox } from './ExpressionScript/ExpressionScriptInputBox'
 import { ExpressionScriptEditorOverlay } from './Overlays/ExpressionScriptEditorOverlay'
+import { getConditionTypeInfo } from './utils'
 
 jest.mock('hooks/useFocused', () => ({
   useFocused: () => ({ focused: { qid: 1 }, setFocused: jest.fn() }),
@@ -32,7 +33,11 @@ const questionWithoutCondition = { qid: 1, relevance: '1', scenarios: [] }
 
 const conditionItemProps = {
   index: 0,
-  condition: { cid: 5, cfieldname: '', sourceType: 'question' },
+  condition: {
+    cid: 5,
+    cfieldname: '',
+    sourceType: getConditionTypeInfo().SOURCE.QUESTION,
+  },
   previousQuestions: [],
   updateCondition: jest.fn(),
   removeCondition: jest.fn(),
@@ -231,17 +236,24 @@ describe('Condition designer without survey update permission', () => {
     expect(screen.getByRole('group', { name: 'Condition 1' })).toBeDisabled()
   })
 
+  // The field the condition checks: A question, or a participant attribute
+  const sourceFieldNames = {
+    [getConditionTypeInfo().SOURCE.QUESTION]: 'Q1',
+    [getConditionTypeInfo().SOURCE.PARTICIPANT_DATA]: '{TOKEN:FIRSTNAME}',
+  }
+
   // A disabled fieldset doesn't stop the dropdowns: Their menus open in a portal.
   // A disabled dropdown ignores the pointer (pointer-events: none).
-  const getDropdownControls = async (isLocked) => {
+  const getDropdownControls = async (isLocked, sourceType) => {
     await renderWithProviders(
       <ConditionItem
         {...conditionItemProps}
         condition={{
           ...conditionItemProps.condition,
-          cfieldname: '1X1X1',
+          sourceType,
+          cfieldname: sourceFieldNames[sourceType],
           method: '==',
-          targetType: 'Answer',
+          targetType: getConditionTypeInfo().TARGET.ANSWER_OPTIONS,
           answers: [],
         }}
         isLocked={isLocked}
@@ -252,21 +264,30 @@ describe('Condition designer without survey update permission', () => {
     return [...controls]
   }
 
-  test('disables the dropdowns of a locked condition', async () => {
-    const controls = await getDropdownControls(true)
+  // A question or a participant attribute as the source of the condition
+  const sourceTypes = Object.entries(getConditionTypeInfo().SOURCE)
 
-    controls.forEach((control) =>
-      expect(control).toHaveClass('select__control--is-disabled')
-    )
-  })
+  test.each(sourceTypes)(
+    'disables the dropdowns of a locked condition on a %s source',
+    async (_name, sourceType) => {
+      const controls = await getDropdownControls(true, sourceType)
 
-  test('keeps the dropdowns of a condition the user may change enabled', async () => {
-    const controls = await getDropdownControls(false)
+      controls.forEach((control) =>
+        expect(control).toHaveClass('select__control--is-disabled')
+      )
+    }
+  )
 
-    controls.forEach((control) =>
-      expect(control).not.toHaveClass('select__control--is-disabled')
-    )
-  })
+  test.each(sourceTypes)(
+    'keeps the dropdowns of a condition the user may change enabled on a %s source',
+    async (_name, sourceType) => {
+      const controls = await getDropdownControls(false, sourceType)
+
+      controls.forEach((control) =>
+        expect(control).not.toHaveClass('select__control--is-disabled')
+      )
+    }
+  )
 
   test('lets a user with only the create permission build a new scenario', async () => {
     await renderWithProviders(<ConditionDesigner {...designerProps} />)

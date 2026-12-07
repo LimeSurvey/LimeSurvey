@@ -58,6 +58,9 @@ export const SurveyAccessModeSelector = ({
   const { subscribeToOperationFinish } = useOperationCallback()
   // The permission reload of the queued switch: Removed with the switch
   const unsubscribeQueuedReloadRef = useRef(null)
+  // Whether the survey had a participant table before the queued switch: The
+  // switch changes it on the screen, and taking it back restores it
+  const hasTokensBeforeQueuedSwitchRef = useRef(undefined)
   const { operationsBuffer, removeOperationFromBuffer } = useBuffer()
   // A switch that wasn't sent yet: The saved mode is still the other one,
   // and the user may go back to it, which discards the queued switch
@@ -111,6 +114,7 @@ export const SurveyAccessModeSelector = ({
       unsubscribeQueuedReloadRef.current?.()
       unsubscribeQueuedReloadRef.current = null
     }
+    const hasTokensBefore = survey.hasTokens
     const isSwitchShown = handleSurveyAccessModeChange({
       survey,
       currentSurveyAccessMode,
@@ -122,17 +126,27 @@ export const SurveyAccessModeSelector = ({
       update,
       // Nothing changed on the server: No hint about the switch
       showMessage: !isCancellingQueuedChange,
+      restoredHasTokens: isCancellingQueuedChange
+        ? hasTokensBeforeQueuedSwitchRef.current
+        : undefined,
     })
     // Refused by the save queue: Nothing will be saved
     if (!isSwitchShown) {
       return
     }
-    if (!isCancellingQueuedChange) {
+    if (isCancellingQueuedChange) {
+      hasTokensBeforeQueuedSwitchRef.current = undefined
+    } else {
+      hasTokensBeforeQueuedSwitchRef.current = hasTokensBefore
       // Switching creates or deletes the participant table, which changes
       // e.g. whether the user may export the survey archive
       unsubscribeQueuedReloadRef.current = subscribeToOperationFinish({
         entity: Entities.accessMode,
         operation: Operations.update,
+        id: survey.sid,
+        // Only this switch: Not e.g. a switch back that was sent already
+        match: (operation) =>
+          operation.props?.accessMode === newAccessMode.value,
         callback: () => {
           unsubscribeQueuedReloadRef.current = null
           setPermissionsReloadRequest(Date.now())

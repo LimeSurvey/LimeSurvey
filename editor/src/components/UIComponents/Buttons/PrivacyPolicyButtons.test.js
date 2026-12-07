@@ -3,7 +3,7 @@ import 'tests/mocks'
 
 import { renderWithProviders, setSurveyUpdatePermission } from 'tests/testUtils'
 import { PrivacyPolicyButtons } from './PrivacyPolicyButtons'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 
@@ -73,6 +73,22 @@ describe('PrivacyPolicyButtons permission lock', () => {
 
     expect(getOptions()).toHaveLength(3)
     getOptions().forEach((option) => expect(option).toBeDisabled())
+  })
+
+  test('Should not change the option on a click without survey update permission', async () => {
+    const update = jest.fn()
+    await renderWithProviders(
+      <PrivacyPolicyButtons
+        value={0}
+        update={update}
+        noPermissionDisabled={true}
+      />
+    )
+    await setSurveyUpdatePermission(false)
+
+    fireEvent.click(screen.getByTestId('popup-privacy-btn'))
+
+    expect(update).not.toHaveBeenCalled()
   })
 
   test('Should keep the options editable with survey update permission', async () => {

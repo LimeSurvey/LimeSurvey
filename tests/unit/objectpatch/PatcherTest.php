@@ -8,12 +8,16 @@ use LimeSurvey\ObjectPatch\ObjectPatchException;
 use LimeSurvey\ObjectPatch\Op\OpStandard;
 use LimeSurvey\ObjectPatch\Patcher;
 use LimeSurvey\ObjectPatch\OpHandler\OpHandlerInterface;
+use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 
 /**
  * @testdox Patcher
  */
 class PatcherTest extends TestBaseClass
 {
+    // Verifies the Mockery expectations, such as shouldNotReceive(), as assertions of each test
+    use MockeryPHPUnitIntegration;
+
     /**
      * @testdox applyPatch() should execute matched operation
      */

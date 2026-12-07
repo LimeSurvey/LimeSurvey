@@ -18,12 +18,21 @@ const isApiError = (payload) =>
  * @param {Object} pagination Page selection with a zero-based pageIndex and pageSize.
  * @param {Array} sorting Sort descriptors sent to the API.
  * @param {Array} filterSet Condition designer filter, in the shape the API accepts.
+ * @param {Object} [options] Query options.
+ * @param {boolean} [options.enabled=true] Whether to load the responses: Users who
+ *   may not list them only get a refused request.
  * @returns {Object} Responses, the error a rejected filter came back with, fetch
  *   status, refetch, and mutateOperations. A rejected filter keeps the rows this
  *   survey already had rather than emptying the table.
  *   Mutations invalidate response queries on success and refetch after success or failure.
  */
-export function useResponses(surveyId, pagination, sorting, filterSet) {
+export function useResponses(
+  surveyId,
+  pagination,
+  sorting,
+  filterSet,
+  { enabled = true } = {}
+) {
   const auth = useAuth()
   const responseService = useMemo(
     () => new ResponseService(auth, surveyId, getApiUrl()),
@@ -53,6 +62,7 @@ export function useResponses(surveyId, pagination, sorting, filterSet) {
         filterSet,
       }),
     refetchOnMount: 'always',
+    enabled,
     select: (data) => data,
     placeholderData: keepPreviousData,
   })
