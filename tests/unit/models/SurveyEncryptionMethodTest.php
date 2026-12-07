@@ -366,6 +366,11 @@ class SurveyEncryptionMethodTest extends TestBaseClass
         $this->assertSame('Y', $survey->active);
         $this->assertSame('H', $survey->encryption_method, 'The inherited method must be saved in the survey.');
 
+        /* Responses are encrypted with this method : a change is refused (forged request, API) */
+        $survey->encryption_method = 'B';
+        $this->assertFalse($survey->validate(['encryption_method']));
+        $survey->encryption_method = 'H';
+
         SurveysGroupsettings::model()->updateByPk(self::$surveysGroup->gsid, ['encryption_method' => 'B']);
         try {
             $this->assertSame('H', Survey::model()->findByPkNoCache(self::$surveyId)->getResolvedEncryptionMethod());

@@ -2366,7 +2366,8 @@ class Survey extends LSActiveRecord implements PermissionInterface
 
 
     /**
-     * Validate encryption_method : can not use hardened if a quota use an encrypted question
+     * Validate encryption_method : can not be changed when the survey is active,
+     * can not use hardened if a quota use an encrypted question
      * (hardened encrypted answers can not be compared in SQL, the quota would never be reached)
      * Validated only when changed : allow to save other settings of an existing survey
      * @param string $attribute
@@ -2375,6 +2376,11 @@ class Survey extends LSActiveRecord implements PermissionInterface
     public function validateEncryptionMethod($attribute)
     {
         if (!$this->isAttributeModifiedFromStored($attribute)) {
+            return;
+        }
+        /* Responses are encrypted with this method : can not be changed when survey is active */
+        if ($this->active === 'Y') {
+            $this->addError($attribute, gT("The encryption method cannot be changed while the survey is active."));
             return;
         }
         if ($this->getResolvedEncryptionMethod($this->$attribute) !== 'H') {
