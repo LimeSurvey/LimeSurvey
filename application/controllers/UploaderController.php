@@ -20,16 +20,13 @@ use LimeSurvey\Models\Services\SurveySessionState;
 
 class UploaderController extends SurveyController
 {
-    /** @var int bytes reserved in post_max_size for the upload request's other fields and multipart framing */
-    const UPLOAD_REQUEST_OVERHEAD = 16384;
-
     /**
      * Handles file upload question requests: file download, delete and upload (mode=upload),
      * otherwise renders the upload modal content (a fragment for AJAX requests, a full page otherwise).
      *
-     * @param string $actionID
-     * @return void
-     * @throws CHttpException
+     * @param string $actionID the action ID, not used: the request parameters select what to do
+     * @return void the response (file content, JSON or HTML) is sent directly
+     * @throws CHttpException if the session expired, the survey or question is invalid or a parameter is malformed
      */
     public function run($actionID)
     {
@@ -171,7 +168,8 @@ class UploaderController extends SurveyController
             }
             $oQuestion = self::getQuestion($surveyid, $qid);
             $aAttributes = QuestionAttribute::model()->getQuestionAttributes($oQuestion);
-            $maxfilesize = min(intval($aAttributes['max_filesize']), getMaximumFileUploadSize() / 1024);
+            /* Same limit as the upload dialog and the browser check */
+            $maxfilesize = getFileUploadQuestionSizeLimit(intval($aAttributes['max_filesize']));
             if ($maxfilesize <= 0) {
                 $maxfilesize = getMaximumFileUploadSize() / 1024;
             }
@@ -429,12 +427,14 @@ class UploaderController extends SurveyController
         $oQuestion = self::getQuestion($surveyid, $qid);
         $qidattributes = QuestionAttribute::model()->getQuestionAttributes($oQuestion);
         /* A beforeProcessFileUpload plugin may shrink the file or skip the size check on the server,
-         * so the browser then checks only the PHP limits and leaves the question's limit to the server. */
-        $browserUploadSizeLimit = self::getBrowserUploadSizeLimit(
+         * so the browser then checks only the PHP limits and leaves the question's limit to the server.
+         * This applies as soon as any plugin listens to the event, even one that only logs uploads:
+         * a file above the question's limit is then sent in full and rejected by the server. */
+        $browserUploadSizeLimit = getFileUploadQuestionSizeLimit(
             App()->getPluginManager()->hasSubscribers('beforeProcessFileUpload') ? 0 : intval($qidattributes['max_filesize'])
         );
         /* Shown to the participant: the question's limit, capped like the browser check so both show the same size */
-        $qidattributes['max_filesize'] = self::getBrowserUploadSizeLimit(intval($qidattributes['max_filesize']));
+        $qidattributes['max_filesize'] = getFileUploadQuestionSizeLimit(intval($qidattributes['max_filesize']));
         if ($qidattributes['max_filesize'] <= 0) {
             $qidattributes['max_filesize'] = getMaximumFileUploadSize() / 1024;
         }
@@ -511,48 +511,5 @@ class UploaderController extends SurveyController
             throw new CHttpException(400, sprintf(gT("Invalid upload question %s in survey %s"), $qid, $surveyid));
         }
         throw new CHttpException(400);
-    }
-
-    /**
-     * Returns the largest file the browser may upload: the question's limit, but never more than
-     * the request can carry within the PHP limits.
-     *
-     * @param int $questionMaxFilesize the question's maximum file size in KB, 0 or less for no limit
-     * @return int the limit in KB, 0 if neither the question nor PHP sets a limit
-     */
-    public static function getBrowserUploadSizeLimit($questionMaxFilesize = 0)
-    {
-        return self::calculateBrowserUploadSizeLimit(
-            $questionMaxFilesize,
-            Yii::app()->request->getPostMaxSize(),
-            convertPHPSizeToBytes(ini_get('upload_max_filesize'))
-        );
-    }
-
-    /**
-     * Calculates the largest file the browser may upload from the question's limit and the PHP limits.
-     * The upload request also carries the CSRF token, the other form fields and the multipart framing,
-     * so a margin is kept below post_max_size: a request above it would lose all its data.
-     *
-     * @param int $questionMaxFilesize the question's maximum file size in KB, 0 or less for no limit
-     * @param int $postMaxSize the PHP post_max_size in bytes, 0 or less for no limit
-     * @param int $uploadMaxFilesize the PHP upload_max_filesize in bytes, 0 or less for no limit
-     * @return int the limit in KB, 0 if neither the question nor PHP sets a limit
-     */
-    public static function calculateBrowserUploadSizeLimit($questionMaxFilesize, $postMaxSize, $uploadMaxFilesize)
-    {
-        $limits = [];
-        if ($questionMaxFilesize > 0) {
-            $limits[] = (int) $questionMaxFilesize;
-        }
-        /* Same PHP limit as the server uses, see getMaximumFileUploadSize() */
-        $phpLimit = getMaximumFileUploadSize($postMaxSize, $uploadMaxFilesize);
-        if ($phpLimit < PHP_INT_MAX) {
-            if ($postMaxSize > 0) {
-                $phpLimit = min($phpLimit, $postMaxSize - self::UPLOAD_REQUEST_OVERHEAD);
-            }
-            $limits[] = max(1, (int) floor($phpLimit / 1024));
-        }
-        return empty($limits) ? 0 : min($limits);
     }
 }
