@@ -27,11 +27,26 @@
       min-width: 0;
     }
 
+    .ranking-advanced-subquestion-editor {
+      flex-grow: 1;
+      min-width: min(200px, 100%);
+    }
+
     .ranking-advanced-subquestion-content-editor {
       flex-grow: 1;
       outline: 1px $g-700 solid;
       padding-left: 12px;
       padding-right: 20px;
+    }
+  }
+
+  &.is-editing {
+    .ranking-advanced-placeholder-column {
+      flex: 0 0 0;
+    }
+
+    .ranking-advanced-subquestion-editor {
+      flex: 0 1 50%;
     }
   }
 

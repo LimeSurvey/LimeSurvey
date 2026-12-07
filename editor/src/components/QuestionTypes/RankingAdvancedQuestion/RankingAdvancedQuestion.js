@@ -133,7 +133,10 @@ export const RankingAdvancedQuestion = ({
     <DragDropContext onDragEnd={handleOnDragEnd}>
       <div
         data-testid="ranking-advanced-question"
-        className={'ranking-advanced-question gap-3 d-flex flex-wrap w-100'}
+        className={classNames(
+          'ranking-advanced-question gap-3 d-flex flex-wrap w-100',
+          { 'is-editing': isFocused }
+        )}
       >
         <Droppable
           key={SUBQUESTIONS_DROPPALE_ID}

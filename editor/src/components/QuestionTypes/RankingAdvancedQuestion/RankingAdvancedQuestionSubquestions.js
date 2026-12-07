@@ -117,32 +117,47 @@ export const RankingAdvancedQuestionSubquestions = ({
                           }
                         />
                       )}
-                      <ContentEditor
-                        key={`Ranking-Advanced-Subquestion-${qid}`}
-                        value={L10ns({
-                          l10ns: subquestion.l10ns,
-                          language,
-                          prop: 'question',
-                        })}
-                        update={(value) =>
-                          handleSubquestionUpdate(value, index)
-                        }
-                        placeholder={t('Subquestion option')}
-                        className={classNames(
-                          'choice ranking-advanced-subquestion-content-editor',
-                          {
-                            'focus-element': snapshot.isDragging,
+                      <div className="ranking-advanced-subquestion-editor position-relative d-flex align-items-center">
+                        <ContentEditor
+                          key={`Ranking-Advanced-Subquestion-${qid}`}
+                          value={L10ns({
+                            l10ns: subquestion.l10ns,
+                            language,
+                            prop: 'question',
+                          })}
+                          update={(value) =>
+                            handleSubquestionUpdate(value, index)
                           }
-                        )}
-                        // Focus the child if it's a new child and also if the question is not a new question.
-                        focus={
-                          hasTempId(subquestion.qid) &&
-                          !hasTempId(qid) &&
-                          !isTitleFocused
-                        }
-                        testId="ranking-advanced-subquestion-content-editor"
-                        showToolbar={true}
-                      />
+                          placeholder={t('Subquestion option')}
+                          className={classNames(
+                            'choice ranking-advanced-subquestion-content-editor',
+                            {
+                              'focus-element': snapshot.isDragging,
+                            }
+                          )}
+                          // Focus the child if it's a new child and also if the question is not a new question.
+                          focus={
+                            hasTempId(subquestion.qid) &&
+                            !hasTempId(qid) &&
+                            !isTitleFocused
+                          }
+                          testId="ranking-advanced-subquestion-content-editor"
+                          showToolbar={true}
+                        />
+                        <div
+                          {...provided.dragHandleProps}
+                          style={{
+                            position: 'absolute',
+                            right: '0',
+                            transform: 'translate(-50%, -50%)',
+                            height: '14px',
+                            width: '14px',
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <DragIcon />
+                        </div>
+                      </div>
                       {isFocused && isRelevanceVisible && (
                         <SubquestionRelevanceInput
                           code={subquestion.title}
@@ -156,19 +171,6 @@ export const RankingAdvancedQuestionSubquestions = ({
                           }
                         />
                       )}
-                    </div>
-                    <div
-                      {...provided.dragHandleProps}
-                      style={{
-                        position: 'absolute',
-                        right: '0',
-                        transform: 'translate(-50%, -50%)',
-                        height: '14px',
-                        width: '14px',
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <DragIcon />
                     </div>
                   </div>
                 </div>
