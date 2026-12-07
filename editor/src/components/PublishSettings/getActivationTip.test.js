@@ -35,6 +35,12 @@ describe('getActivationTip', () => {
     )
   })
 
+  test('Should tell why an active survey cannot be deactivated yet', () => {
+    expect(tipFor({ isSurveyActive: true, hasOperations: true })).toBe(
+      'Waiting for changes to be saved...'
+    )
+  })
+
   test('Should explain activating and reactivating', () => {
     expect(tipFor({})).toMatch(/^When activated/)
     expect(tipFor({ surveyHasArchivedResponses: true })).toMatch(

@@ -69,7 +69,16 @@ export const ToggleButtons = ({
     }
   }, [onOffToggle, toggleOptions])
 
+  /**
+   * Applies the clicked option, unless it is locked: The option's label
+   * still gets clicks when its input is disabled.
+   * @param {Object} option The clicked option.
+   * @returns {void}
+   */
   const handleChange = (option) => {
+    if (isDisabled || option.disabled) {
+      return
+    }
     onChange(option.value)
     // if option.value is string like "yes", we have to pass same value to API
     update(option.value)

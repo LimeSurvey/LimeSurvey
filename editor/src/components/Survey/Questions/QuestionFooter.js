@@ -21,6 +21,13 @@ export const QuestionFooter = ({
   const [hasDeletePermission] = useAppState(
     STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
   )
+  // A copy is a new question, and the questions after it move down: It needs
+  // the create and the update permission
+  const [hasCreatePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
+  )
+  const [hasUpdatePermission] = useAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION)
+  const canCopy = !!hasCreatePermission && !!hasUpdatePermission
   const { surveyId } = useParams()
   const { addToBuffer } = useBuffer()
   const [showDeleteModal, setShowDeleteModal] = useState(false)
@@ -81,28 +88,30 @@ export const QuestionFooter = ({
         </div>
         {isFocused && (
           <>
-            <TooltipContainer
-              tip={getTooltipMessages().ACTIVE_DISABLED}
-              showTip={isSurveyActive}
-            >
-              <div
-                style={{
-                  opacity: isSurveyActive && 0.3,
-                  cursor: !isSurveyActive && 'pointer',
-                  pointerEvents: (isSurveyActive || !isFocused) && 'none',
-                }}
-                className={classNames({ disabled: !isFocused })}
-                data-testid="question-footer-copy-icon"
-                onClick={handleDuplicate}
+            {canCopy && (
+              <TooltipContainer
+                tip={getTooltipMessages().ACTIVE_DISABLED}
+                showTip={isSurveyActive}
               >
-                <CopyIcon
-                  className={classNames('footer-icon ', {
-                    'active-icon fill-current': isFocused,
-                    'd-none disabled': !isFocused,
-                  })}
-                />
-              </div>
-            </TooltipContainer>
+                <div
+                  style={{
+                    opacity: isSurveyActive && 0.3,
+                    cursor: !isSurveyActive && 'pointer',
+                    pointerEvents: (isSurveyActive || !isFocused) && 'none',
+                  }}
+                  className={classNames({ disabled: !isFocused })}
+                  data-testid="question-footer-copy-icon"
+                  onClick={handleDuplicate}
+                >
+                  <CopyIcon
+                    className={classNames('footer-icon ', {
+                      'active-icon fill-current': isFocused,
+                      'd-none disabled': !isFocused,
+                    })}
+                  />
+                </div>
+              </TooltipContainer>
+            )}
             {hasDeletePermission && (
               <TooltipContainer
                 tip={getTooltipMessages().ACTIVE_DISABLED}

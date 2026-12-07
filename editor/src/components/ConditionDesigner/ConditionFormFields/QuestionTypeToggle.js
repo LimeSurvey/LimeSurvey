@@ -5,15 +5,23 @@ import { ToggleButtons } from 'components'
 import { getConditionTypeInfo } from '../utils'
 
 /**
- * @param {boolean} isFirstQuestion Whether the question is the first one in the
+ * Switches the source of a condition between a question and participant data.
+ * @param {Object} props The component props.
+ * @param {number} props.index The row of the condition.
+ * @param {Object} props.condition The condition.
+ * @param {Function} props.updateCondition Changes a field of the condition's row.
+ * @param {boolean} [props.isFirstQuestion=false] Whether the question is the first one in the
  *   survey. Comes from the question's position resolved from the survey, not from
  *   the focus cache, which can still hold old indices right after a reorder.
+ * @param {boolean} [props.isLocked=false] Whether the user may not change the condition.
+ * @returns {JSX.Element} The toggle.
  */
 export const QuestionTypeToggle = ({
   index,
   condition,
   updateCondition,
   isFirstQuestion = false,
+  isLocked = false,
 }) => {
   const conditionTypeInfo = getConditionTypeInfo()
 
@@ -50,14 +58,16 @@ export const QuestionTypeToggle = ({
   // Done in a layout effect: updateCondition sets the parent's state, which
   // must not happen while rendering, and a layout effect applies it before
   // paint, so the question select never flashes.
+  // A locked condition isn't changed: The user may not save the reset.
   useLayoutEffect(() => {
     if (
+      !isLocked &&
       isFirstQuestion &&
       condition.sourceType !== conditionTypeInfo.SOURCE.PARTICIPANT_DATA
     ) {
       handleChange(conditionTypeInfo.SOURCE.PARTICIPANT_DATA)
     }
-  }, [isFirstQuestion, condition.sourceType])
+  }, [isFirstQuestion, condition.sourceType, isLocked])
 
   return (
     <div className="text-sm mb-3 p-0 advanced-toggle">
@@ -77,6 +87,7 @@ export const QuestionTypeToggle = ({
         className="condition-toggle"
         value={defaultSourceType}
         onChange={handleChange}
+        disabled={isLocked}
       />
     </div>
   )

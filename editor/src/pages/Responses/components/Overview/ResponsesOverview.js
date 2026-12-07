@@ -202,18 +202,20 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
           />
         </div>
       </div>
-      <div className="position-relative mt-4">
-        <ResponsesTable
-          responsesData={{ responses: data.responses.slice(0, 3) }}
-          pagination={{}}
-          survey={survey}
-          surveyQuestions={data.surveyQuestions ?? surveyQuestions}
-          hidePaginationButtons={true}
-          hideActions={true}
-          hideSelect={true}
-          disableUpdatingResponses={true}
-        />
-        {canViewResponses && (
+      {/* The latest responses need the permission to list them: The
+          statistics alone don't show them */}
+      {canViewResponses && (
+        <div className="position-relative mt-4">
+          <ResponsesTable
+            responsesData={{ responses: data.responses.slice(0, 3) }}
+            pagination={{}}
+            survey={survey}
+            surveyQuestions={data.surveyQuestions ?? surveyQuestions}
+            hidePaginationButtons={true}
+            hideActions={true}
+            hideSelect={true}
+            disableUpdatingResponses={true}
+          />
           <div
             onClick={() =>
               navigate(
@@ -224,8 +226,8 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
           >
             {t('View all responses')} <i className="ri-arrow-right-line"></i>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }

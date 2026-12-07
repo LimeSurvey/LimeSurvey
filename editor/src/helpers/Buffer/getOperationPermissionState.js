@@ -31,10 +31,10 @@ export const getOperationPermissionState = (operation) => {
   if (operation.op === Operations.delete) {
     return STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
   }
-  // Adding a question only needs the update right on the server
+  // Adding a question or a group needs the create right, as the server checks
   if (
     operation.op === Operations.create &&
-    operation.entity === Entities.questionGroup
+    [Entities.question, Entities.questionGroup].includes(operation.entity)
   ) {
     return STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
   }

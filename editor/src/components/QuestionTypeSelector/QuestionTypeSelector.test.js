@@ -218,16 +218,26 @@ describe('QuestionTypeSelector add question group', () => {
 describe('QuestionTypeSelector question types', () => {
   afterEach(async () => {
     await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
   })
 
-  test('are hidden in the inserter without the content update permission', async () => {
+  const getQuestionTypes = () =>
+    screen.queryAllByTestId('question-type-selector-label')
+
+  test('are hidden in the inserter without the content create permission', async () => {
+    await renderWithProviders(<QuestionTypeSelector callBack={jest.fn()} />)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
+
+    expect(getQuestionTypes()).toHaveLength(0)
+    expect(screen.queryByTestId('question-type-search')).toBeNull()
+  })
+
+  test('are listed in the inserter with the content create permission only', async () => {
     await renderWithProviders(<QuestionTypeSelector callBack={jest.fn()} />)
     await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
 
-    expect(
-      screen.queryAllByTestId('question-type-selector-label')
-    ).toHaveLength(0)
-    expect(screen.queryByTestId('question-type-search')).toBeNull()
+    expect(getQuestionTypes().length).toBeGreaterThan(0)
     expect(screen.getByText('Add question group')).toBeInTheDocument()
   })
 
@@ -235,10 +245,8 @@ describe('QuestionTypeSelector question types', () => {
     await renderWithProviders(
       <QuestionTypeSelector callBack={jest.fn()} attributeTypeSelector={true} />
     )
-    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
 
-    expect(
-      screen.queryAllByTestId('question-type-selector-label').length
-    ).toBeGreaterThan(0)
+    expect(getQuestionTypes().length).toBeGreaterThan(0)
   })
 })

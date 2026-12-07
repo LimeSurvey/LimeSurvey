@@ -14,6 +14,7 @@ import { CustomizeButton, Input } from 'components/UIComponents'
 import { PluginSlot } from 'plugins/PluginSlot'
 import pluginManager from 'plugins/PluginManager'
 import { PLUGIN_SLOTS } from 'plugins/slots'
+import { PermissionArea } from 'providers/PermissionArea'
 
 import CopyButton from './CopyButton'
 import { SurveyAccessModeSelector } from './SurveyAccessMode/SurveyAccessModeSelector'
@@ -140,24 +141,30 @@ export const PublicSurveyAlias = ({
             inputClass={`border-none p-0`}
           />
         )}
-        <Input
-          type="text"
-          className={`survey-alias-input me-2 p-relative ${isEditingAlias ? 'px-0' : 'w-100'}`}
-          style={
-            isEditingAlias ? { width: `calc(100% - ${aliasWidth}px)` } : {}
-          }
-          value={isEditingAlias ? surveyAlias : cleanLinkForPreview}
-          onChange={({ target: { value } }) => {
-            setSurveyAlias(value)
-          }}
-          placeholder={t('Enter survey alias')}
-          // Without the permission: Read-only, with a tooltip telling why
-          disabled={!isEditingAlias && hasUpdatePermission}
-          noPermissionDisabled={!hasUpdatePermission}
-          Icon={isEditingAlias ? null : <CopyButton onClick={copySurveyLink} />}
-          inputClass={`border-none p-0 text-cursor ${isEditingAlias ? '' : ''}`}
-          inputRef={inputRef}
-        />
+        {/* The alias is survey text: It locks by the texts permission, not
+            by the survey content permission */}
+        <PermissionArea permission={STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION}>
+          <Input
+            type="text"
+            className={`survey-alias-input me-2 p-relative ${isEditingAlias ? 'px-0' : 'w-100'}`}
+            style={
+              isEditingAlias ? { width: `calc(100% - ${aliasWidth}px)` } : {}
+            }
+            value={isEditingAlias ? surveyAlias : cleanLinkForPreview}
+            onChange={({ target: { value } }) => {
+              setSurveyAlias(value)
+            }}
+            placeholder={t('Enter survey alias')}
+            // Without the permission: Read-only, with a tooltip telling why
+            disabled={!isEditingAlias && hasUpdatePermission}
+            noPermissionDisabled={true}
+            Icon={
+              isEditingAlias ? null : <CopyButton onClick={copySurveyLink} />
+            }
+            inputClass={`border-none p-0 text-cursor ${isEditingAlias ? '' : ''}`}
+            inputRef={inputRef}
+          />
+        </PermissionArea>
       </div>
       {editable && !isEditingAlias && (
         <>

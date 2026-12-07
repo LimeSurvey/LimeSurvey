@@ -184,17 +184,17 @@ export const Question = ({
                 />
               </div>
               <div>
-                {hasSurveyUpdatePermission && (
-                  <div>
-                    <QuestionFooter
-                      question={question}
-                      isFocused={focused.qid === question.qid}
-                      handleUpdate={handleUpdate}
-                      handleRemove={handleRemove}
-                      handleDuplicate={handleDuplicate}
-                    />
-                  </div>
-                )}
+                {/* Each action checks its own permission: E.g. deleting
+                    needs the delete permission, not the update one */}
+                <div>
+                  <QuestionFooter
+                    question={question}
+                    isFocused={focused.qid === question.qid}
+                    handleUpdate={handleUpdate}
+                    handleRemove={handleRemove}
+                    handleDuplicate={handleDuplicate}
+                  />
+                </div>
               </div>
             </div>
           </QuestionContainer>

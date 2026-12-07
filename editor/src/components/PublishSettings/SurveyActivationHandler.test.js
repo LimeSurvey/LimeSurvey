@@ -3,7 +3,8 @@ import { act } from '@testing-library/react'
 
 import 'tests/mocks'
 import { renderWithProviders, setAppState } from 'tests/testUtils'
-import { htmlPopup, STATES } from 'helpers'
+import { errorToast, htmlPopup, STATES } from 'helpers'
+import { SURVEY_STATUS_SWITCH_TYPES } from 'components/SurveyStatusSwitchPopup/SurveyStatusSwitchConfig'
 import surveyData from 'helpers/data/survey-detail.json'
 import { queryClient } from 'queryClient'
 
@@ -27,6 +28,7 @@ jest.mock('react-router-dom', () => {
 jest.mock('helpers/Alert', () => ({
   ...jest.requireActual('helpers/Alert'),
   htmlPopup: jest.fn(),
+  errorToast: jest.fn(),
 }))
 
 const mockLoadSurveyArchives = jest.fn()
@@ -40,10 +42,13 @@ jest.mock('hooks/useSurveyArchive', () => ({
 }))
 
 const mockAddToBuffer = jest.fn()
+// Whether the save queue takes a change: All changes unless a test says otherwise
+let mockCanAddToBuffer = () => true
 jest.mock('hooks/useBuffer', () => ({
   useBuffer: () => ({
     operationsBuffer: { isEmpty: () => true },
     addToBuffer: (...args) => mockAddToBuffer(...args),
+    canAddToBuffer: (...args) => mockCanAddToBuffer(...args),
   }),
 }))
 
@@ -92,7 +97,9 @@ describe('SurveyActivationHandler after a survey switch', () => {
     mockRouteSurveyId = null
     mockSubscriptions.length = 0
     mockAddToBuffer.mockClear()
+    mockCanAddToBuffer = () => true
     htmlPopup.mockClear()
+    errorToast.mockClear()
   })
 
   test('Should activate the open survey once its archives are loaded', async () => {
@@ -145,5 +152,92 @@ describe('SurveyActivationHandler after a survey switch', () => {
     expect(
       queryClient.getQueryData(['appState', STATES.SURVEY_PUBLISH_RUNNING])
     ).toBe(false)
+  })
+})
+
+/**
+ * Finds the callback of the status choice in the options of the popup.
+ * @param {*} node The popup options, or a part of them.
+ * @returns {Function|undefined} The callback, called with the chosen switch.
+ */
+const findOnConfirm = (node) => {
+  if (!node || typeof node !== 'object') {
+    return undefined
+  }
+  if (typeof node.props?.onConfirm === 'function') {
+    return node.props.onConfirm
+  }
+  for (const value of Object.values(node.props ?? node)) {
+    const found = findOnConfirm(value)
+    if (found) {
+      return found
+    }
+  }
+  return undefined
+}
+
+describe('SurveyActivationHandler with a refused change', () => {
+  const archive = { timestamp: 1700000000, types: ['response'] }
+
+  beforeEach(() => {
+    mockRouteSurveyId = null
+    mockSubscriptions.length = 0
+    mockAddToBuffer.mockClear()
+    mockCanAddToBuffer = () => true
+    htmlPopup.mockClear()
+    errorToast.mockClear()
+  })
+
+  const getPublishRunning = () =>
+    queryClient.getQueryData(['appState', STATES.SURVEY_PUBLISH_RUNNING])
+
+  test('Should not keep the activation running when the activation is refused', async () => {
+    mockLoadSurveyArchives.mockResolvedValue(noArchives)
+    mockCanAddToBuffer = () => false
+    const ref = await renderHandler()
+
+    await act(() => ref.current.togglePublish())
+
+    expect(mockAddToBuffer).not.toHaveBeenCalled()
+    expect(mockSubscriptions).toHaveLength(0)
+    expect(getPublishRunning()).toBeFalsy()
+    expect(errorToast).toHaveBeenCalledTimes(1)
+  })
+
+  /**
+   * Activates with the choice to keep the archived responses.
+   * @returns {Promise<void>} Resolves after the choice.
+   */
+  const activateKeepingResponses = async () => {
+    mockLoadSurveyArchives.mockResolvedValue({
+      surveyArchives: [archive],
+      hasArchivedParticipants: false,
+    })
+    const ref = await renderHandler()
+    await act(() => ref.current.togglePublish())
+    const onConfirm = findOnConfirm(htmlPopup.mock.calls[0][0])
+    expect(onConfirm).toBeInstanceOf(Function)
+    await act(async () => onConfirm(SURVEY_STATUS_SWITCH_TYPES.KEEP_RESPONSES))
+  }
+
+  test('Should not activate when restoring the responses is refused', async () => {
+    mockCanAddToBuffer = (operation) => operation.entity !== 'importResponses'
+
+    await activateKeepingResponses()
+
+    expect(mockAddToBuffer).not.toHaveBeenCalled()
+    expect(mockSubscriptions).toHaveLength(0)
+    expect(getPublishRunning()).toBeFalsy()
+  })
+
+  test('Should activate and restore the responses when both are allowed', async () => {
+    await activateKeepingResponses()
+
+    expect(mockAddToBuffer.mock.calls.map(([op]) => op.entity)).toEqual([
+      'surveyStatus',
+      'importResponses',
+    ])
+    expect(mockSubscriptions).toHaveLength(1)
+    expect(getPublishRunning()).toBe(true)
   })
 })

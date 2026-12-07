@@ -72,7 +72,7 @@ class StatisticsOverview implements CommandInterface
      * Retrieves and combines:
      * - Survey statistics
      * - Daily activity data
-     * - Latest responses
+     * - Latest responses, only for users who may read the responses
      *
      * @param Request $request API request containing survey ID and language
      * @return Response Success response with overview data or error response
@@ -92,7 +92,10 @@ class StatisticsOverview implements CommandInterface
             return $this->responseFactory->makeErrorNotFound('Survey not found');
         }
         try {
-            $latestResponses = $this->getLatestResponses($request);
+            // The statistics permission alone doesn't show the responses
+            $latestResponses = $this->permission->hasSurveyPermission($this->surveyId, 'responses', 'read')
+                ? $this->getLatestResponses($request)
+                : ['responses' => [], 'surveyQuestions' => []];
             [$dailyActivity, $overview] = $this->getStatisticsOverviewData();
 
             $data = [

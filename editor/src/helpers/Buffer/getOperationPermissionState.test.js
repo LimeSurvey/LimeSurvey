@@ -49,9 +49,9 @@ describe('getOperationPermissionState', () => {
     ).toBe(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION)
   })
 
-  test('adding a question needs the content update permission, as the server checks', () => {
+  test('adding a question needs the content create permission, as the server checks', () => {
     expect(getOperationPermissionState(op(Entities.question, 'create'))).toBe(
-      STATES.HAS_SURVEY_UPDATE_PERMISSION
+      STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
     )
   })
 

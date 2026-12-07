@@ -23,6 +23,11 @@ export const getActivationTip = ({
     return getTooltipMessages().NO_PERMISSION
   }
 
+  // The button waits for the save, also on an active survey
+  if (hasOperations) {
+    return t('Waiting for changes to be saved...')
+  }
+
   if (isSurveyActive) {
     return t(
       'When deactivated, responses will be archived. You will then be able to add or delete questions, question groups, and settings again.'
@@ -31,10 +36,6 @@ export const getActivationTip = ({
 
   if (numberOfQuestions === 0) {
     return t('You must have at least one question.')
-  }
-
-  if (hasOperations) {
-    return t('Waiting for changes to be saved...')
   }
 
   return surveyHasArchivedResponses

@@ -15,12 +15,21 @@ describe('PublicSurveyAlias - alias card actions slot', () => {
   const survey = surveyData.survey
   const PluginAction = jest.fn(() => <button>Plugin action</button>)
 
-  // The alias is survey text: It follows the texts permission
-  const renderComponent = (props = {}, hasTextsPermission = true) => {
+  // The alias is survey text: It follows the texts permission, not the
+  // survey content permission
+  const renderComponent = (
+    props = {},
+    hasTextsPermission = true,
+    hasContentPermission = true
+  ) => {
     const client = new QueryClient()
     client.setQueryData(
       ['appState', 'has_survey_locale_update_permission'],
       hasTextsPermission
+    )
+    client.setQueryData(
+      ['appState', 'has_survey_update_permission'],
+      hasContentPermission
     )
     return render(
       <QueryClientProvider client={client}>
@@ -117,6 +126,17 @@ describe('PublicSurveyAlias - alias card actions slot', () => {
     const link = screen.getByPlaceholderText('Enter survey alias')
     expect(link).toHaveAttribute('readonly')
     expect(link).toBeEnabled()
+
+    await userEvent.hover(link)
+    expect(await screen.findByText('No permission.')).toBeInTheDocument()
+  })
+
+  it('shows the link read-only with a tooltip to a user who may only change the survey content', async () => {
+    pluginManager.hasPlugin.mockReturnValue(false)
+    renderComponent({}, false, true)
+
+    const link = screen.getByPlaceholderText('Enter survey alias')
+    expect(link).toHaveAttribute('readonly')
 
     await userEvent.hover(link)
     expect(await screen.findByText('No permission.')).toBeInTheDocument()

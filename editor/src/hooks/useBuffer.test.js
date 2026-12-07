@@ -130,6 +130,19 @@ describe('useBuffer addToBuffer', () => {
     expect(result.current.addToBuffer(operation)).toBe(false)
     expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([])
   })
+
+  test('checks a change without queueing it or telling the user', () => {
+    errorToast.mockClear()
+    const { result } = renderHook(() => useBuffer(), { wrapper })
+
+    queryClient.setQueryData(permissionKey, true)
+    expect(result.current.canAddToBuffer(operation)).toBe(true)
+    queryClient.setQueryData(permissionKey, false)
+    expect(result.current.canAddToBuffer(operation)).toBe(false)
+
+    expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([])
+    expect(errorToast).not.toHaveBeenCalled()
+  })
 })
 
 describe('useBuffer addToBuffer survey status', () => {

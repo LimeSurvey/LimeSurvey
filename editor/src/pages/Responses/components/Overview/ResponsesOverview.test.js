@@ -19,7 +19,7 @@ const mockTableQuestions = []
 jest.mock('../ResponsesTable', () => ({
   ResponsesTable: ({ surveyQuestions }) => {
     mockTableQuestions.push(surveyQuestions)
-    return null
+    return <div data-testid="overview-responses-table" />
   },
 }))
 
@@ -154,5 +154,26 @@ describe('ResponsesOverview', () => {
     await setAppState(STATES.HAS_RESPONSES_LIST_PERMISSION, false)
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(screen.queryByText('View all responses')).toBeNull()
+  })
+
+  test('Should only show the latest responses with the permission to list them', async () => {
+    mockGetResponsesOverview.mockResolvedValue(overviewOf(1))
+    await renderWithProviders(
+      <ResponsesOverview
+        surveyId="1"
+        survey={{ sid: 1 }}
+        surveyQuestions={[]}
+      />
+    )
+    // Set after rendering: The test wrapper grants every permission when it mounts
+    await setAppState(STATES.HAS_RESPONSES_LIST_PERMISSION, true)
+    expect(
+      await screen.findByTestId('overview-responses-table')
+    ).toBeInTheDocument()
+
+    // The statistics stay
+    await setAppState(STATES.HAS_RESPONSES_LIST_PERMISSION, false)
+    expect(screen.queryByTestId('overview-responses-table')).toBeNull()
+    expect(screen.getByText('Total responses')).toBeInTheDocument()
   })
 })

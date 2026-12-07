@@ -51,7 +51,7 @@ const SurveyActivationHandler = forwardRef(
       loadSurveyArchives,
     } = useSurveyArchive(surveyIdParam)
     const { setFocused } = useFocused()
-    const { operationsBuffer, addToBuffer } = useBuffer()
+    const { operationsBuffer, addToBuffer, canAddToBuffer } = useBuffer()
     const navigate = useNavigate()
     const { subscribeToOperationFinish } = useOperationCallback()
     const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
@@ -98,7 +98,13 @@ const SurveyActivationHandler = forwardRef(
     // The response archives offered in the popup, newest first
     const offeredArchivesRef = useRef([])
 
-    const runStatusSwitchOperation = (switchType) => {
+    /**
+     * Creates the changes of a status switch: The status change, and the
+     * response restore when the responses are kept.
+     * @param {string} switchType The status change, one of SURVEY_STATUS_SWITCH_TYPES.
+     * @returns {Object[]} The changes, saved together.
+     */
+    const createStatusSwitchOperations = (switchType) => {
       const operationProps = { anonymized: false }
       let shouldCallImport = false
 
@@ -118,11 +124,9 @@ const SurveyActivationHandler = forwardRef(
           break
       }
 
-      const surveyStatusOperation = createBufferOperation(survey.sid)
-        .surveyStatus()
-        .update(operationProps)
-
-      addToBuffer(surveyStatusOperation)
+      const operations = [
+        createBufferOperation(survey.sid).surveyStatus().update(operationProps),
+      ]
 
       if (shouldCallImport) {
         const archiveTimestamp = selectedArchiveTableRef.current
@@ -135,8 +139,10 @@ const SurveyActivationHandler = forwardRef(
             timestamp: +archiveTimestamp,
           })
 
-        addToBuffer(importResponsesOperation)
+        operations.push(importResponsesOperation)
       }
+
+      return operations
     }
 
     const isSurveyInvalid = () => {
@@ -189,6 +195,13 @@ const SurveyActivationHandler = forwardRef(
       const isPauseSwitch = switchType === SURVEY_STATUS_SWITCH_TYPES.PAUSE
       const isSurveyActiveAfterOperation = shouldActivate || isPauseSwitch
       const switchedSurveyId = survey.sid
+      // All or nothing: Activating without the chosen restore would start
+      // with an empty response table
+      const operations = createStatusSwitchOperations(switchType)
+      if (!operations.every((operation) => canAddToBuffer(operation))) {
+        errorToast(t("Not saved: You don't have permission for this change."))
+        return
+      }
 
       setSurveyPublishRunning(true)
       subscribeToOperationFinish({
@@ -204,7 +217,7 @@ const SurveyActivationHandler = forwardRef(
         },
         onError: () => setSurveyPublishRunning(false),
       })
-      runStatusSwitchOperation(switchType)
+      operations.forEach((operation) => addToBuffer(operation))
     }
 
     /**

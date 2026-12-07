@@ -47,6 +47,7 @@ export const useSurveyArchive = (sid) => {
   const {
     data: allArchives,
     isSuccess,
+    isFetching,
     refetch,
   } = useQuery({
     queryKey: [STATES.SURVEY_ARCHIVES, sid],
@@ -72,7 +73,8 @@ export const useSurveyArchive = (sid) => {
 
   /**
    * Returns the archives of a successful lookup, and looks them up first if
-   * none succeeded yet.
+   * none succeeded yet. Waits for a lookup that is still running, e.g. the
+   * refresh after a deactivation, so its archives are not missed.
    * @returns {Promise<{surveyArchives: Object[], hasArchivedParticipants: boolean}|null>}
    *   The archives, or null when they could not be loaded.
    */
@@ -80,10 +82,11 @@ export const useSurveyArchive = (sid) => {
     if (!isLookupEnabled) {
       return getArchiveInfo([])
     }
-    if (isSuccess) {
+    if (isSuccess && !isFetching) {
       return { surveyArchives, hasArchivedParticipants }
     }
-    const result = await refetch()
+    // Joins a running lookup instead of starting another one
+    const result = await refetch({ cancelRefetch: false })
 
     return result.isSuccess ? getArchiveInfo(result.data) : null
   }

@@ -171,7 +171,9 @@ export const SurveyHeader = ({
     <PermissionArea permission={STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION}>
       <TooltipContainer
         tip={getTooltipMessages().NO_PERMISSION}
-        showTip={!hasSurveyUpdatePermission}
+        // The texts stay locked on their own: Users who may open the settings
+        // get no hint on the whole section
+        showTip={!canOpenWelcomeSettings}
         placement="left"
       >
         <Section

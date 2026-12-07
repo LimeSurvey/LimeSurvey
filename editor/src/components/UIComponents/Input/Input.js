@@ -5,6 +5,9 @@ import { useFieldLock } from 'hooks/useFieldLock'
 
 import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
 
+// Input types whose value readOnly doesn't lock
+const TYPES_WITHOUT_READ_ONLY = ['checkbox', 'radio', 'range', 'color', 'file']
+
 export const Input = ({
   value = null,
   defaultValue = '',
@@ -52,8 +55,11 @@ export const Input = ({
     noPermissionDisabled,
     noAccessDisabled,
   })
-  // Locked only for a missing permission: Read-only keeps the text copyable
-  const inputDisabled = inputLocked && !isReadOnly
+  // Locked only for a missing permission: Read-only keeps the text copyable.
+  // Browsers ignore readOnly on these types, so they stay disabled
+  const canBeReadOnly = !TYPES_WITHOUT_READ_ONLY.includes(type)
+  const inputReadOnly = isReadOnly && canBeReadOnly
+  const inputDisabled = inputLocked && !inputReadOnly
 
   useEffect(() => {
     if (!inputRef?.current) {
@@ -116,7 +122,7 @@ export const Input = ({
           <Form.Control
             pattern="[A-Z0-9]+"
             disabled={inputDisabled}
-            readOnly={isReadOnly}
+            readOnly={inputReadOnly}
             id={id}
             ref={inputRef}
             data-testid={dataTestId}

@@ -15,9 +15,13 @@ use LimeSurvey\Api\Command\V1\SurveyPatch\Traits\{
     OpHandlerSurveyTrait,
     OpHandlerValidationTrait
 };
+use LimeSurvey\DI;
 use Survey;
 
-class OpHandlerSurveyStatus implements OpHandlerInterface, OpHandlerPermissionInterface
+class OpHandlerSurveyStatus implements
+    OpHandlerInterface,
+    OpHandlerPermissionInterface,
+    OpHandlerPatchPermissionInterface
 {
     use OpHandlerExceptionTrait;
     use OpHandlerSurveyTrait;
@@ -160,6 +164,21 @@ class OpHandlerSurveyStatus implements OpHandlerInterface, OpHandlerPermissionIn
      */
     public function checkPermission(OpInterface $op): void
     {
+        $this->checkPatchPermission($op, [$op]);
+    }
+
+    /**
+     * Checks that the current user may apply the operation, before any operation
+     * of the patch is applied. An activation that restores the archives also
+     * needs the permissions of the restore operation (importResponses).
+     *
+     * @param OpInterface $op The operation to check.
+     * @param OpInterface[] $ops All operations of the patch.
+     * @return void
+     * @throws \LimeSurvey\Models\Services\Exception\PermissionDeniedException If the user may not apply the operation.
+     */
+    public function checkPatchPermission(OpInterface $op, array $ops): void
+    {
         // The same action canHandle() picks: The last one set in the props
         $action = '';
         foreach (['activate', 'deactivate', 'expire'] as $actionCandidate) {
@@ -171,6 +190,10 @@ class OpHandlerSurveyStatus implements OpHandlerInterface, OpHandlerPermissionIn
         $permission = $action === 'expire' ? 'surveysettings' : 'surveyactivation';
         if (!\Permission::model()->hasSurveyPermission((int)$op->getEntityId(), $permission, 'update')) {
             throw new \LimeSurvey\Models\Services\Exception\PermissionDeniedException('Access denied');
+        }
+        // Activating restores the archives when asked to: The same rules as the restore operation
+        if ($action === 'activate' && !empty($op->getProps()['restore'])) {
+            DI::getContainer()->get(OpHandlerImport::class)->checkPatchPermission($op, $ops);
         }
     }
 }

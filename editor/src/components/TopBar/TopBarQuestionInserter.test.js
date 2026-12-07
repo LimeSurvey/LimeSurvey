@@ -100,4 +100,20 @@ describe('TopBarQuestionInserter', () => {
       expect(screen.queryByText('Add question group')).toBeNull()
     })
   })
+
+  describe('With the permission to add survey content only', () => {
+    beforeEach(() => {
+      // Adding a group needs the create permission, not the update one
+      mockRevokedPermissions = [STATES.HAS_SURVEY_UPDATE_PERMISSION]
+      mockSurvey = cloneDeep(surveyData.survey)
+      render(<TopBarQuestionInserter surveyID={surveyData.survey.sid} />)
+    })
+
+    test('Should add a question group', async () => {
+      await userEvent.click(screen.getByText('Add question group'))
+
+      expect(mockUpdate).toHaveBeenCalled()
+      expect(mockAddToBuffer).toHaveBeenCalled()
+    })
+  })
 })

@@ -143,6 +143,41 @@ describe('useSurveyArchive', () => {
       })
       expect(mockGetSurveyArchives).toHaveBeenCalledTimes(1)
     })
+
+    test('Should wait for a running refresh instead of returning the old archives', async () => {
+      mockGetSurveyArchives.mockResolvedValueOnce([tokensOnlyArchive])
+      const { result } = renderHook(() => useSurveyArchive(123), { wrapper })
+      await waitFor(() =>
+        expect(result.current.hasArchivedParticipants).toBe(true)
+      )
+      // A deactivation archived the responses: The refresh is still running
+      let finishRefresh
+      mockGetSurveyArchives.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishRefresh = resolve
+        })
+      )
+      act(() => {
+        result.current.fetchSurveyArchives()
+      })
+      await waitFor(() =>
+        expect(mockGetSurveyArchives).toHaveBeenCalledTimes(2)
+      )
+
+      let loaded
+      await act(async () => {
+        const loading = result.current.loadSurveyArchives()
+        finishRefresh([responsesArchive, tokensOnlyArchive])
+        loaded = await loading
+      })
+
+      expect(loaded).toEqual({
+        surveyArchives: [responsesArchive],
+        hasArchivedParticipants: true,
+      })
+      // Joined the running refresh
+      expect(mockGetSurveyArchives).toHaveBeenCalledTimes(2)
+    })
   })
 
   describe('in the demo', () => {

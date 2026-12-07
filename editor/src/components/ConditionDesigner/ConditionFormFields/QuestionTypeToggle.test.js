@@ -20,7 +20,7 @@ const questionSourcedCondition = {
 // Not the first row, to check that the reset targets the toggle's row
 const ROW_INDEX = 2
 
-const renderToggle = (isFirstQuestion) => {
+const renderToggle = (isFirstQuestion, isLocked = false) => {
   const updateCondition = jest.fn()
   renderWithQueryClient(
     <QuestionTypeToggle
@@ -28,6 +28,7 @@ const renderToggle = (isFirstQuestion) => {
       condition={questionSourcedCondition}
       updateCondition={updateCondition}
       isFirstQuestion={isFirstQuestion}
+      isLocked={isLocked}
     />
   )
   return updateCondition
@@ -58,6 +59,12 @@ describe('QuestionTypeToggle', () => {
 
   it('keeps the condition of a question that is not the first one', () => {
     const updateCondition = renderToggle(false)
+
+    expect(updateCondition).not.toHaveBeenCalled()
+  })
+
+  it('keeps the locked condition of the first question: The user may not save the reset', () => {
+    const updateCondition = renderToggle(true, true)
 
     expect(updateCondition).not.toHaveBeenCalled()
   })

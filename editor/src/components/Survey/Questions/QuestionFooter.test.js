@@ -51,6 +51,8 @@ describe('QuestionFooter', () => {
   describe('delete permission', () => {
     afterEach(async () => {
       await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, true)
+      await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
+      await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
     })
 
     test('Hides the delete icon without the content delete permission', async () => {
@@ -59,6 +61,15 @@ describe('QuestionFooter', () => {
       expect(screen.queryByTestId('question-footer-delete-icon')).toBeNull()
       expect(
         screen.getByTestId('question-footer-copy-icon')
+      ).toBeInTheDocument()
+    })
+
+    test('Shows the delete icon with the content delete permission only', async () => {
+      await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
+      await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
+
+      expect(
+        screen.getByTestId('question-footer-delete-icon')
       ).toBeInTheDocument()
     })
 
@@ -79,6 +90,35 @@ describe('QuestionFooter', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
 
       expect(mockHandleRemove).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('copy permission', () => {
+    afterEach(async () => {
+      await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
+      await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
+    })
+
+    // A copy is a new question, and the questions after it move down
+    test.each([
+      ['create', STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION],
+      ['update', STATES.HAS_SURVEY_UPDATE_PERMISSION],
+    ])(
+      'Hides the copy icon without the content %s permission',
+      async (_name, state) => {
+        await setAppState(state, false)
+
+        expect(screen.queryByTestId('question-footer-copy-icon')).toBeNull()
+        expect(
+          screen.getByTestId('question-footer-preview-icon')
+        ).toBeInTheDocument()
+      }
+    )
+
+    test('Shows the copy icon with the create and update permissions', () => {
+      expect(
+        screen.getByTestId('question-footer-copy-icon')
+      ).toBeInTheDocument()
     })
   })
 })

@@ -2,6 +2,7 @@
 import 'tests/mocks'
 
 import { fireEvent, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 import { renderWithProviders, setAppState } from 'tests/testUtils'
 import { STATES } from 'helpers'
@@ -116,4 +117,23 @@ describe('SurveyHeader welcome screen settings', () => {
 
     expect(getFocusedType()).toBeUndefined()
   })
+
+  test.each([
+    [true, false],
+    [false, true],
+  ])(
+    'Should only show the no permission hint on the section without the texts and the settings permission (settings %s)',
+    async (settings, showsHint) => {
+      await clickHeaderWith({ texts: false, settings })
+
+      await userEvent.hover(screen.getByTestId('survey-header-section'))
+
+      if (showsHint) {
+        expect(await screen.findByText('No permission.')).toBeInTheDocument()
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        expect(screen.queryByText('No permission.')).toBeNull()
+      }
+    }
+  )
 })

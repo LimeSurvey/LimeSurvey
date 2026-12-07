@@ -48,6 +48,8 @@ export const DropZone = forwardRef(
     const handleOnMouseHover = () =>
       setShowTrashIcon(trashIconEnabled && !disabled)
     const handleOnMouseLeave = () => setShowTrashIcon(false)
+    // Follows the current lock: It may change while the pointer is on the zone
+    const isTrashIconShown = showTrashIcon && trashIconEnabled && !disabled
 
     const setLoading = (value) => {
       onLoading(value)
@@ -122,6 +124,9 @@ export const DropZone = forwardRef(
     }, [])
 
     const handleDelete = () => {
+      if (disabled) {
+        return
+      }
       // Deleting - does not delete the file from the server
       // - we just remove the reference in the related data
       setShowTrashIcon(false)
@@ -196,7 +201,7 @@ export const DropZone = forwardRef(
         />
         <div
           className={`position-absolute image-handle-btn-wrapper ${
-            !isLoading && showTrashIcon ? '' : 'd-none'
+            !isLoading && isTrashIconShown ? '' : 'd-none'
           }`}
         >
           <Button

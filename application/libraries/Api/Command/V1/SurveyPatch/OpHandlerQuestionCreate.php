@@ -38,7 +38,8 @@ class OpHandlerQuestionCreate implements OpHandlerInterface, OpHandlerPermission
     use Traits\OpHandlerPermissionTrait;
 
     /** The survey permission this operation needs, checked before any operation is applied. */
-    protected const REQUIRED_PERMISSION = ['surveycontent', 'update'];
+    // Adding a question needs the create permission, as in the classic editor
+    protected const REQUIRED_PERMISSION = ['surveycontent', 'create'];
 
     protected string $entity;
     protected Question $model;
@@ -200,7 +201,7 @@ class OpHandlerQuestionCreate implements OpHandlerInterface, OpHandlerPermission
             QuestionAggregateService::class
         );
         $surveyId = $this->getSurveyIdFromContext($op);
-        $questionService->checkUpdatePermission($surveyId);
+        $questionService->checkCreatePermission($surveyId);
         $transformOptions = ['operation' => $op->getType()->getId()];
         $data = $this->transformer->transform(
             $op->getProps(),
@@ -215,7 +216,7 @@ class OpHandlerQuestionCreate implements OpHandlerInterface, OpHandlerPermission
 
         $tempId = $this->extractTempId($questionData);
 
-        $question = $questionService->save(
+        $question = $questionService->create(
             $surveyId,
             $data
         );

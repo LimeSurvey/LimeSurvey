@@ -102,6 +102,7 @@ export const ConditionItem = ({
           condition={condition}
           updateCondition={updateCondition}
           isFirstQuestion={isFirstQuestion}
+          isLocked={isLocked}
         />
 
         <div className="mb-4">

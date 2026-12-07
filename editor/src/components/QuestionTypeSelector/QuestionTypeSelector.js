@@ -31,12 +31,9 @@ export const QuestionTypeSelector = ({
   const [hasCreatePermission] = useAppState(
     STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
   )
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
-  // In the inserter, adding a question needs the content update permission.
+  // In the inserter, adding a question needs the content create permission.
   // The question type setting locks its field itself.
-  const canAddQuestions = attributeTypeSelector || hasSurveyUpdatePermission
+  const canAddQuestions = attributeTypeSelector || hasCreatePermission
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedItemIndex, setSelectedItemIndex] = useState(-1)
   const searchInputRef = useRef(null)

@@ -3,7 +3,8 @@ import 'tests/mocks'
 
 import { renderWithProviders } from 'tests/testUtils'
 import { DropZone } from './DropZone'
-import { screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
+import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { getNoAnswerLabel } from 'helpers'
 
@@ -12,6 +13,20 @@ beforeAll(() => {
   global.URL.createObjectURL = jest.fn(() => 'blob:mock-url')
   global.URL.revokeObjectURL = jest.fn()
 })
+
+// Locks the drop zone while it is shown, e.g. when the permissions reload
+let mockDisable
+const LockableDropZone = ({ onDelete }) => {
+  const [disabled, setDisabled] = useState(false)
+  mockDisable = () => setDisabled(true)
+  return (
+    <DropZone
+      previewUrlInit="/upload/image.png"
+      disabled={disabled}
+      onDelete={onDelete}
+    />
+  )
+}
 
 describe('DropZone', () => {
   test('Should render DropZone with a label', async () => {
@@ -71,5 +86,21 @@ describe('DropZone', () => {
     expect(document.querySelector('.image-handle-btn-wrapper')).not.toHaveClass(
       'd-none'
     )
+  })
+
+  test('Should stop offering to delete the image once it is disabled on hover', async () => {
+    const onDelete = jest.fn()
+    await renderWithProviders(<LockableDropZone onDelete={onDelete} />)
+    await userEvent.hover(screen.getByRole('img'))
+
+    await act(async () => mockDisable())
+
+    expect(document.querySelector('.image-handle-btn-wrapper')).toHaveClass(
+      'd-none'
+    )
+    // Hidden, but still in the page: A click must not delete either
+    fireEvent.click(screen.getByRole('button', { name: 'Delete image' }))
+    expect(onDelete).not.toHaveBeenCalled()
+    expect(screen.getByRole('img')).toBeInTheDocument()
   })
 })

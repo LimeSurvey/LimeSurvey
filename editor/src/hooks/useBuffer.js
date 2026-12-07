@@ -45,6 +45,29 @@ export const useBuffer = () => {
   }, [])
 
   /**
+   * Checks whether the save queue would take a change, without queueing it:
+   * Changes saved together, e.g. an activation and its response restore, are
+   * checked before either is queued.
+   * @param {Object} operation The change to check.
+   * @returns {boolean} Whether there is a survey and the user has the
+   *   permissions the change needs. Always true in Storybook.
+   */
+  const canAddToBuffer = (operation) => {
+    const survey = queryClient.getQueryData([STATES.SURVEY])?.survey
+
+    if (!survey) {
+      return false
+    }
+    if (process.env.STORYBOOK_DEV === 'true') {
+      return true
+    }
+
+    return getOperationPermissionStates(operation, survey).every(
+      (state) => queryClient.getQueryData(['appState', state]) === true
+    )
+  }
+
+  /**
    * Queues a change to be saved, if the user has the permissions it needs.
    * @param {Object} operation The change to queue.
    * @param {boolean} [updateCurrentOperation=true] Whether to merge it into a
@@ -53,9 +76,6 @@ export const useBuffer = () => {
    *   change only once it is queued must not show a refused one.
    */
   const addToBuffer = (operation, updateCurrentOperation = true) => {
-    const operationBuffer = new OperationsBuffer(
-      queryClient.getQueryData([STATES.BUFFER])
-    )
     const survey = queryClient.getQueryData([STATES.SURVEY])?.survey
 
     if (!survey) {
@@ -69,15 +89,15 @@ export const useBuffer = () => {
 
     // Safety net behind the locked fields: Without the permission the server
     // rejects the change, so it isn't queued or sent
-    const isAllowed = getOperationPermissionStates(operation, survey).every(
-      (state) => queryClient.getQueryData(['appState', state]) === true
-    )
-    if (!isAllowed) {
+    if (!canAddToBuffer(operation)) {
       // Shown on screen already: Tell the user that it isn't saved
       errorToast(t("Not saved: You don't have permission for this change."))
       return false
     }
 
+    const operationBuffer = new OperationsBuffer(
+      queryClient.getQueryData([STATES.BUFFER])
+    )
     operationBuffer.addOperation(operation, updateCurrentOperation)
     operationBuffer.setBufferHash(Math.random())
 
@@ -123,6 +143,7 @@ export const useBuffer = () => {
   return {
     operationsBuffer: new OperationsBuffer(data, hash),
     addToBuffer,
+    canAddToBuffer,
     removeAnswersFromBuffer,
     removeOperationFromBuffer,
     clearBuffer,

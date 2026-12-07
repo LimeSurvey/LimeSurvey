@@ -25,7 +25,9 @@ jest.mock('hooks/useInViewport', () => ({
 }))
 jest.mock('./QuestionHeader', () => ({ QuestionHeader: () => null }))
 jest.mock('./QuestionBody', () => ({ QuestionBody: () => null }))
-jest.mock('./QuestionFooter', () => ({ QuestionFooter: () => null }))
+jest.mock('./QuestionFooter', () => ({
+  QuestionFooter: () => <div data-testid="question-footer" />,
+}))
 
 const renderQuestion = () =>
   renderWithProviders(
@@ -63,5 +65,18 @@ describe('Question move buttons', () => {
 
     expect(screen.getByRole('button', { name: 'Move up' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Move down' })).toBeEnabled()
+  })
+})
+
+describe('Question footer', () => {
+  afterEach(async () => {
+    await setSurveyUpdatePermission(true)
+  })
+
+  test('Should be shown without survey update permission: Its actions check their own', async () => {
+    await renderQuestion()
+    await setSurveyUpdatePermission(false)
+
+    expect(screen.getByTestId('question-footer')).toBeInTheDocument()
   })
 })

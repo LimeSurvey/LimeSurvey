@@ -169,6 +169,24 @@ describe('Input with noPermissionDisabled', () => {
     expect(screen.getByTestId('no-permission-input')).toBeEnabled()
   })
 
+  test.each(['checkbox', 'range'])(
+    'Should disable a %s input without survey update permission: Browsers ignore read-only on it',
+    async (type) => {
+      await renderWithProviders(
+        <Input
+          dataTestId={`no-permission-${type}`}
+          type={type}
+          noPermissionDisabled={true}
+        />
+      )
+      setHasSurveyUpdatePermission(false)
+
+      await waitFor(() =>
+        expect(screen.getByTestId(`no-permission-${type}`)).toBeDisabled()
+      )
+    }
+  )
+
   test('Should stay disabled on an active survey without survey update permission', async () => {
     await renderWithProviders(
       <Input

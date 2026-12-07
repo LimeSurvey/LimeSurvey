@@ -74,7 +74,11 @@ class SurveyPatchPermissionTest extends TestBaseClass
         )->uid;
 
         self::$responsesUserId = (int) self::createUserWithPermissions(
-            ['users_name' => 'patchresponses', 'full_name' => 'Patch responses', 'email' => 'patchresponses@example.org'],
+            [
+                'users_name' => 'patchresponses',
+                'full_name' => 'Patch responses',
+                'email' => 'patchresponses@example.org',
+            ],
             $login
         )->uid;
 
@@ -345,6 +349,127 @@ class SurveyPatchPermissionTest extends TestBaseClass
             \Yii::app()->session['loginID'] = 1;
             $activation->delete();
             $this->setActiveWithParticipants(false);
+        }
+    }
+
+    /**
+     * Adding a question needs the content create permission, as in the classic
+     * editor: The update permission alone is refused, and nothing is added.
+     *
+     * @return void
+     */
+    public function testAddingAQuestionWithoutCreatePermissionIsRefused(): void
+    {
+        $questionsBefore = $this->countQuestions();
+        \Yii::app()->session['loginID'] = self::$contentUserId;
+
+        $response = $this->runPatch([$this->questionCreateOp('NEWQ1')]);
+
+        $this->assertResponseStatus($response, new StatusErrorForbidden());
+        $this->assertSame($questionsBefore, $this->countQuestions());
+    }
+
+    /**
+     * The content create permission is enough to add a question: The update
+     * permission isn't needed for it.
+     *
+     * @return void
+     */
+    public function testAddingAQuestionNeedsOnlyTheCreatePermission(): void
+    {
+        $questionsBefore = $this->countQuestions();
+        $content = \Permission::model()->findByAttributes([
+            'entity' => 'survey',
+            'entity_id' => self::$surveyId,
+            'uid' => self::$readOnlyUserId,
+            'permission' => 'surveycontent',
+        ]);
+        $content->create_p = 1;
+        $content->save();
+        try {
+            \Yii::app()->session['loginID'] = self::$readOnlyUserId;
+
+            $response = $this->runPatch([$this->questionCreateOp('NEWQ2')]);
+
+            $this->assertResponseStatus($response, new StatusSuccess());
+            $this->assertSame($questionsBefore + 1, $this->countQuestions());
+        } finally {
+            \Yii::app()->session['loginID'] = 1;
+            $content->create_p = 0;
+            $content->save();
+            \Question::model()->deleteAllByAttributes(['sid' => self::$surveyId, 'title' => 'NEWQ2']);
+        }
+    }
+
+    /**
+     * An activation can restore the archives itself: It then needs the same
+     * permissions as a restore, checked before anything is applied. So a user
+     * who may only activate gets the patch refused, and the survey stays
+     * inactive.
+     *
+     * @return void
+     */
+    public function testActivationWithRestoreNeedsTheRestorePermission(): void
+    {
+        $activation = new \Permission();
+        $activation->entity = 'survey';
+        $activation->entity_id = self::$surveyId;
+        $activation->uid = self::$readOnlyUserId;
+        $activation->permission = 'surveyactivation';
+        $activation->update_p = 1;
+        $activation->save();
+        try {
+            \Yii::app()->session['loginID'] = self::$readOnlyUserId;
+
+            $response = $this->runPatch([
+                [
+                    'entity' => 'surveyStatus',
+                    'op' => 'update',
+                    'id' => self::$surveyId,
+                    'props' => ['activate' => true, 'restore' => true],
+                ],
+            ]);
+
+            $this->assertResponseStatus($response, new StatusErrorForbidden());
+            \Survey::model()->resetCache();
+            $this->assertSame('N', \Survey::model()->findByPk(self::$surveyId)->active);
+        } finally {
+            \Yii::app()->session['loginID'] = 1;
+            $activation->delete();
+            $this->setSurveyActive('N');
+        }
+    }
+
+    /**
+     * Without restoring, activating needs the activation permission only.
+     *
+     * @return void
+     */
+    public function testActivationWithoutRestoreNeedsOnlyTheActivationPermission(): void
+    {
+        $activation = new \Permission();
+        $activation->entity = 'survey';
+        $activation->entity_id = self::$surveyId;
+        $activation->uid = self::$readOnlyUserId;
+        $activation->permission = 'surveyactivation';
+        $activation->update_p = 1;
+        $activation->save();
+        try {
+            \Yii::app()->session['loginID'] = self::$readOnlyUserId;
+            $handler = \LimeSurvey\DI::getContainer()->get(OpHandlerSurveyStatus::class);
+            $activateOp = OpStandard::factory(
+                'surveyStatus',
+                'update',
+                self::$surveyId,
+                ['activate' => true, 'restore' => false],
+                ['id' => self::$surveyId]
+            );
+
+            $handler->checkPermission($activateOp);
+            $this->addToAssertionCount(1);
+        } finally {
+            \Yii::app()->session['loginID'] = 1;
+            $activation->delete();
         }
     }
 
@@ -690,6 +815,47 @@ class SurveyPatchPermissionTest extends TestBaseClass
             'id' => self::$surveyId,
             'props' => ['ipAnonymize' => true],
         ];
+    }
+
+    /**
+     * An operation that adds a long free text question to the first group.
+     *
+     * @param string $title The code of the new question.
+     * @return array The operation.
+     */
+    private function questionCreateOp(string $title): array
+    {
+        $groupId = (int) \QuestionGroup::model()->find(
+            'sid = :sid',
+            [':sid' => self::$surveyId]
+        )->gid;
+
+        return [
+            'entity' => 'question',
+            'op' => 'create',
+            'id' => 0,
+            'props' => [
+                'question' => [
+                    'tempId' => 'XXX' . $title,
+                    'title' => $title,
+                    'type' => 'T',
+                    'question_theme_name' => 'longfreetext',
+                    'gid' => $groupId,
+                    'mandatory' => false,
+                ],
+                'questionL10n' => ['en' => ['question' => 'New question', 'help' => '']],
+            ],
+        ];
+    }
+
+    /**
+     * Counts the questions of the test survey.
+     *
+     * @return int The number of questions, subquestions included.
+     */
+    private function countQuestions(): int
+    {
+        return (int) \Question::model()->countByAttributes(['sid' => self::$surveyId]);
     }
 
     /**

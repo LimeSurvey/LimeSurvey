@@ -105,6 +105,10 @@ describe('PermissionsProvider reload', () => {
     await setAppState(STATES.PERMISSIONS_RELOAD_REQUEST, 2)
 
     await waitFor(() => expect(mockGetUserPermissions).toHaveBeenCalledTimes(2))
+    // Checked once the failure was handled: It answers after a moment
+    await act(() =>
+      mockGetUserPermissions.mock.results[1].value.catch(() => {})
+    )
     expect(screen.getByText('Editor content')).toBeInTheDocument()
     expect(getEffectivePermissions().surveyArchiveExport).toBe(false)
   })
@@ -126,6 +130,76 @@ describe('PermissionsProvider reload', () => {
 
     expect(mockGetUserPermissions).toHaveBeenCalledTimes(3)
     expect(mockGetUserPermissions.mock.calls[2][0]).toBe('999999')
+    expect(getEffectivePermissions().surveyArchiveExport).toBe(false)
+  })
+})
+
+describe('PermissionsProvider reload while the permissions load', () => {
+  beforeEach(() => {
+    mockGetUserPermissions.mockReset()
+  })
+
+  /**
+   * Renders the provider, and requests a reload before its own load answered.
+   * @param {number} reloadRequest The reload request, new for each test.
+   * @returns {Promise<void>} Resolves once both requests answered.
+   */
+  const renderAndReloadDuringLoad = async (reloadRequest) => {
+    await renderWithProviders(
+      <PermissionsProvider>
+        <p>Editor content</p>
+      </PermissionsProvider>
+    )
+    await setAppState(STATES.PERMISSIONS_RELOAD_REQUEST, reloadRequest)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 150)))
+  }
+
+  test('Should keep the reloaded permissions when the earlier load answers later', async () => {
+    mockGetUserPermissions
+      // Loaded before e.g. an access mode switch was saved
+      .mockImplementationOnce(
+        respondWith(permissionsWithArchiveExport(false), 100)
+      )
+      .mockImplementationOnce(respondWith(permissionsWithArchiveExport(true)))
+
+    await renderAndReloadDuringLoad(4)
+
+    expect(mockGetUserPermissions).toHaveBeenCalledTimes(2)
+    expect(getEffectivePermissions().surveyArchiveExport).toBe(true)
+    expect(screen.getByText('Editor content')).toBeInTheDocument()
+  })
+
+  test('Should keep the reloaded permissions when the earlier load fails later', async () => {
+    mockGetUserPermissions
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) =>
+            setTimeout(() => reject(new Error('Network error')), 100)
+          )
+      )
+      .mockImplementationOnce(respondWith(permissionsWithArchiveExport(true)))
+
+    await renderAndReloadDuringLoad(5)
+
+    expect(screen.getByText('Editor content')).toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'Failed to load permissions. Please try again or contact support.'
+      )
+    ).toBeNull()
+  })
+
+  test('Should still apply the earlier load when the reload fails', async () => {
+    mockGetUserPermissions
+      .mockImplementationOnce(
+        respondWith(permissionsWithArchiveExport(false), 100)
+      )
+      .mockImplementationOnce(failWith(new Error('Network error')))
+
+    await renderAndReloadDuringLoad(6)
+
+    // Not left checking the permissions forever
+    expect(screen.getByText('Editor content')).toBeInTheDocument()
     expect(getEffectivePermissions().surveyArchiveExport).toBe(false)
   })
 })

@@ -39,10 +39,30 @@ export const PermissionsProvider = ({ children }) => {
   // A request made before this provider mounted is already covered by the
   // permissions it loads on mount
   const handledReloadRequestRef = useRef(permissionsReloadRequest)
+  // The load and the reload may overlap, e.g. when a sign-in refresh loads
+  // again while an access mode switch is saved: Each request is numbered, and
+  // an answer is only applied if no newer one was applied already
+  const requestCountRef = useRef(0)
+  const appliedRequestRef = useRef(0)
+
+  /**
+   * Applies the permissions of a request, unless a newer request's were applied.
+   * @param {number} request The number of the request.
+   * @param {Object} permissions The global, survey and effective permissions.
+   * @returns {void}
+   */
+  const applyPermissions = (request, permissions) => {
+    if (request < appliedRequestRef.current) {
+      return
+    }
+    appliedRequestRef.current = request
+    setPermissions(permissions)
+  }
 
   // Fetch permissions if we have auth token but no permissions yet
   useEffect(() => {
     const controller = new AbortController()
+    const request = ++requestCountRef.current
     setPermissions(null)
     setError(null)
     userService
@@ -51,10 +71,11 @@ export const PermissionsProvider = ({ children }) => {
         if (controller.signal.aborted) {
           return
         }
-        setPermissions({ global, survey, effective })
+        applyPermissions(request, { global, survey, effective })
       })
       .catch(() => {
-        if (controller.signal.aborted) {
+        // A newer request loaded the permissions already
+        if (controller.signal.aborted || request < appliedRequestRef.current) {
           return
         }
         setError(
@@ -78,11 +99,12 @@ export const PermissionsProvider = ({ children }) => {
     }
     handledReloadRequestRef.current = permissionsReloadRequest
     const controller = new AbortController()
+    const request = ++requestCountRef.current
     userService
       .getUserPermissions(surveyId, controller.signal)
       .then(({ permissions: { global, survey, effective } }) => {
         if (!controller.signal.aborted) {
-          setPermissions({ global, survey, effective })
+          applyPermissions(request, { global, survey, effective })
         }
       })
       .catch(() => {})

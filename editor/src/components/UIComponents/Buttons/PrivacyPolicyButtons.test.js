@@ -75,20 +75,42 @@ describe('PrivacyPolicyButtons permission lock', () => {
     getOptions().forEach((option) => expect(option).toBeDisabled())
   })
 
+  /**
+   * Renders the buttons with an update spy and the given permission.
+   * @param {Function} update The update spy.
+   * @param {boolean} hasPermission Whether the user may update the survey.
+   * @returns {Promise<void>} Resolves after the permission is set.
+   */
+  const renderWithUpdate = async (update, hasPermission) => {
+    // In a wrapper: The test wrapper would replace the update prop of its child
+    await renderWithProviders(
+      <div>
+        <PrivacyPolicyButtons
+          value={0}
+          update={update}
+          noPermissionDisabled={true}
+        />
+      </div>
+    )
+    await setSurveyUpdatePermission(hasPermission)
+  }
+
   test('Should not change the option on a click without survey update permission', async () => {
     const update = jest.fn()
-    await renderWithProviders(
-      <PrivacyPolicyButtons
-        value={0}
-        update={update}
-        noPermissionDisabled={true}
-      />
-    )
-    await setSurveyUpdatePermission(false)
+    await renderWithUpdate(update, false)
 
     fireEvent.click(screen.getByTestId('popup-privacy-btn'))
 
     expect(update).not.toHaveBeenCalled()
+  })
+
+  test('Should change the option on a click with survey update permission', async () => {
+    const update = jest.fn()
+    await renderWithUpdate(update, true)
+
+    fireEvent.click(screen.getByTestId('popup-privacy-btn'))
+
+    expect(update).toHaveBeenCalledWith(2)
   })
 
   test('Should keep the options editable with survey update permission', async () => {
