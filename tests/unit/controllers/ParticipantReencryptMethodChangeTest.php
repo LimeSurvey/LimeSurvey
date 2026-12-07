@@ -177,6 +177,8 @@ class ParticipantReencryptMethodChangeTest extends TestBaseClass
     /** A complete duplicate index update with the same size ends normally and clears its state. */
     public function testCompleteDuplicateFinderRunClearsTheState(): void
     {
+        /* Duplicate index enabled, whatever the configuration of the test environment */
+        Yii::app()->setConfig('CPDB_duplicatefinder_bits', 128);
         Participant::model()->updateByPk($this->createdParticipantIds, ['duplicatefinder' => '']);
 
         (new \ParticipantsAction('dummy'))->recalculateDuplicateFinder();
