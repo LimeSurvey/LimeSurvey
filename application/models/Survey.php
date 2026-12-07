@@ -2458,6 +2458,29 @@ class Survey extends LSActiveRecord implements PermissionInterface
     }
 
     /**
+     * Turn off public registration (set or inherited) if the participant email is encrypted with the hardened method :
+     * registration can not check whether an email address is already registered.
+     * @return boolean true if public registration was turned off
+     */
+    public function disableRegisterIfHardenedEncryptedEmail()
+    {
+        if ($this->allowregister === 'N' || !$this->getHasHardenedEncryptedEmail()) {
+            return false;
+        }
+        self::model()->updateByPk($this->sid, ['allowregister' => 'N']);
+        $this->allowregister = 'N';
+        /* updateByPk : the cached survey is outdated */
+        unset(self::$findByPkCache[$this->sid]);
+        if (Yii::app() instanceof LSYii_Application) {
+            Yii::app()->setFlashMessage(
+                gT("Public registration was turned off: the participant email is encrypted with the hardened method, so registration cannot check whether an email address is already registered."),
+                'warning'
+            );
+        }
+        return true;
+    }
+
+    /**
      * Set Basic encryption on this survey inheriting the encryption method while a quota uses an encrypted question :
      * a later change of the group or global settings to hardened can not make the quota invalid.
      * With an inherited hardened method, an encrypted question in a quota is refused before (validation).

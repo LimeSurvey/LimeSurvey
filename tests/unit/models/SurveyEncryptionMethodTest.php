@@ -248,6 +248,27 @@ class SurveyEncryptionMethodTest extends TestBaseClass
         }
     }
 
+    /** Email encrypted with Hardened : public registration (set or inherited) is turned off, kept with Basic. */
+    public function testRegisterIsTurnedOffWithHardenedEncryptedEmail(): void
+    {
+        $backup = Survey::model()->findByPkNoCache(self::$surveyId)->getAttributes(['tokenencryptionoptions', 'allowregister']);
+        $encryptedEmail = json_encode(['enabled' => 'Y', 'columns' => ['firstname' => 'N', 'lastname' => 'N', 'email' => 'Y']]);
+        try {
+            Survey::model()->updateByPk(self::$surveyId, ['tokenencryptionoptions' => $encryptedEmail, 'allowregister' => 'Y']);
+            $this->assertFalse(self::resetSurvey('B')->disableRegisterIfHardenedEncryptedEmail(), 'Basic : kept.');
+
+            $this->assertTrue(self::resetSurvey('H')->disableRegisterIfHardenedEncryptedEmail());
+            $this->assertSame('N', Survey::model()->findByPkNoCache(self::$surveyId)->allowregister);
+
+            Survey::model()->updateByPk(self::$surveyId, ['allowregister' => 'I']);
+            $this->assertTrue(self::resetSurvey('H')->disableRegisterIfHardenedEncryptedEmail(), 'Inherited : turned off too.');
+            $this->assertSame('N', Survey::model()->findByPkNoCache(self::$surveyId)->allowregister);
+        } finally {
+            Survey::model()->updateByPk(self::$surveyId, $backup);
+            self::resetSurvey('I');
+        }
+    }
+
     /** With Basic, a question used in a quota can be encrypted. */
     public function testQuotaQuestionCanBeEncryptedWithBasic(): void
     {

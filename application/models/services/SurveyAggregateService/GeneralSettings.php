@@ -199,6 +199,8 @@ class GeneralSettings
                 $e->setErrorModel($survey);
                 throw $e;
             }
+            /* Hardened encrypted email (method changed, or registration turned on) : no public registration */
+            $survey->disableRegisterIfHardenedEncryptedEmail();
         }
 
         return $meta;

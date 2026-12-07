@@ -224,8 +224,8 @@ App()->getClientScript()->registerScript("edit-after-completion-message", "
             <?php
             /* Hardened encrypted email : registration can not check if email already exists, it is not allowed */
             $registerDisabledByEncryption = $oSurvey instanceof Survey && $oSurvey->getHasHardenedEncryptedEmail();
-            /* Enable registration is not available (except if current value), inherited registration is blocked when registering */
-            $disabledRegisterOptions = ($registerDisabledByEncryption && $oSurvey->allowregister !== 'Y') ? ['Y'] : [];
+            /* Enable registration is not available (turned off when saved), inherited registration is blocked when registering */
+            $disabledRegisterOptions = $registerDisabledByEncryption ? ['Y'] : [];
             ?>
             <div class="mb-3">
                 <label id="allowregister-label" class="form-label"><?php eT("Allow public registration:"); ?></label>
