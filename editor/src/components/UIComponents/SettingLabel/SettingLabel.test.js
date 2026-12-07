@@ -53,19 +53,57 @@ describe('SettingLabel', () => {
     )
   })
 
-  test('shows the help as written, with entities of translations decoded', () => {
-    render(
-      <SettingLabel
-        labelText="Other"
-        helpText={`Uses <i>dd/mm</i> if a < b > c, 'Other' &#39;Other&#39; &quot;Other&quot; "Other" &lt;b&gt;`}
-      />
+  /**
+   * Renders a label with the given help text and returns the help element.
+   * @param {string} helpText Help text of the setting.
+   * @returns {HTMLElement} The element the help icon is described by.
+   */
+  const renderHelp = (helpText) => {
+    render(<SettingLabel labelText="Other" helpText={helpText} />)
+    const icon = screen.getByRole('button', { name: 'Help for Other' })
+    return document.getElementById(icon.getAttribute('aria-describedby'))
+  }
+
+  test('keeps the basic formatting of the help text', () => {
+    const help = renderHelp(
+      'Uses <i>dd/mm</i>, <b>bold</b>, <em>em</em> and <strong>strong</strong><br>text'
     )
 
-    expect(
-      screen.getByText(
-        `Uses <i>dd/mm</i> if a < b > c, 'Other' 'Other' "Other" "Other" <b>`
-      )
-    ).toBeInTheDocument()
+    expect(help.querySelector('i')).toHaveTextContent('dd/mm')
+    expect(help.querySelector('b')).toHaveTextContent('bold')
+    expect(help.querySelector('em')).toHaveTextContent('em')
+    expect(help.querySelector('strong')).toHaveTextContent('strong')
+    expect(help.querySelector('br')).toBeInTheDocument()
+    expect(help).toHaveTextContent('Uses dd/mm, bold, em and strongtext')
+  })
+
+  test('decodes the entities of translations', () => {
+    const help = renderHelp(
+      `If a < b > c, &#39;Other&#39; &quot;Other&quot; "Other" &lt;b&gt;`
+    )
+
+    expect(help).toHaveTextContent(`If a < b > c, 'Other' "Other" "Other" <b>`)
+    expect(help.querySelector('b')).not.toBeInTheDocument()
+  })
+
+  test('removes other tags and all attributes from the help text', () => {
+    const help = renderHelp(
+      'See <a href="https://example.org">the manual</a><img src="pic.png" alt="pic">, <b class="note" title="Note" style="color: red">bold</b><style>.note { color: red; }</style> <div>block</div>'
+    )
+
+    expect(help).toHaveTextContent('See the manual, bold block')
+    expect(help.querySelector('a, img, style, div')).not.toBeInTheDocument()
+    expect(help.querySelector('b').attributes).toHaveLength(0)
+  })
+
+  test('shows the formatted help in the tooltip', async () => {
+    renderHelp('Uses <i>dd/mm</i>')
+
+    await userEvent.hover(
+      screen.getByRole('button', { name: 'Help for Other' })
+    )
+    const tooltip = await screen.findByRole('tooltip')
+    expect(tooltip.querySelector('i')).toHaveTextContent('dd/mm')
   })
 })
 
