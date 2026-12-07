@@ -2106,6 +2106,7 @@ class Tokens extends SurveyCommonAction
                     $xy = 0; // check for duplicates
                     $duplicatecount = 0; // duplicate tokens skipped count
                     $invalidemailcount = 0;
+                    $aModelErrorList = array(); // participants refused by the validation
 
                     if ($resultnum >= 1) {
                         foreach ($ResArray as $responseGroupId => $responseGroup) {
@@ -2230,8 +2231,10 @@ class Tokens extends SurveyCommonAction
                                         }
                                     }
                                     if (!$oToken->encryptSave(true)) {
-                                        /* Keep previous system , but unsure on point here */
-                                        $duplicatecount++;
+                                        $aModelErrorList[] = array(
+                                            'participant' => $myfirstname . " " . $mylastname . " (" . $myemail . ")",
+                                            'errors' => CHtml::errorSummary($oToken, '', '', ['class' => 'text-start']),
+                                        );
                                     } else {
                                         $xz++;
                                     }
@@ -2243,6 +2246,7 @@ class Tokens extends SurveyCommonAction
                     $aData['duplicatelist'] = $duplicatelist;
                     $aData['invalidemaillist'] = $invalidemaillist;
                     $aData['invalidemailcount'] = $invalidemailcount;
+                    $aData['aModelErrorList'] = $aModelErrorList;
                     $aData['resultnum'] = $resultnum;
                     $aData['xv'] = $xv;
                     $aData['xy'] = $xy;
