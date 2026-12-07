@@ -11,7 +11,7 @@ import Button from 'react-bootstrap/Button'
 import { useToggleQuestionCodes } from 'hooks'
 import { ArrowDownIcon } from 'components/icons'
 import { ContentEditor, Dropdown, TooltipContainer } from 'components'
-import { RemoveHTMLTagsInString } from 'helpers'
+import { encodeExpressionsForEditor, RemoveHTMLTagsInString } from 'helpers'
 
 import { QuestionContextMenu } from './QuestionContextMenu'
 
@@ -207,7 +207,7 @@ export const SideBarRow = ({
                 'question-code': areCodesVisible,
               })}
               data-placeholder={titlePlaceholder}
-              value={RemoveHTMLTagsInString(title)}
+              value={RemoveHTMLTagsInString(encodeExpressionsForEditor(title))}
               disabled={true}
             />
           </div>

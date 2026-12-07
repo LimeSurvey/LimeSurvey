@@ -38,9 +38,20 @@ const EXPRESSION_REGEX = /\{(?!\s)[^{}]*(?<!\s)\}/g
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;' }
 const CHARS = { '&amp;': '&', '&lt;': '<', '&gt;': '>' }
 
+const HTML_TAG_REGEX =
+  /(<\/?(?:a|b|br|div|em|font|i|img|p|s|small|span|strong|sub|sup|u)(?=[\s/>])[^<>]*>)/i
+const OPERATOR_REGEX = /&(?![a-z][a-z\d]*;|#\d+;|#x[\da-f]+;)|<|>/gi
+
 export const encodeExpressionsForEditor = (text = '') =>
   text.replace(EXPRESSION_REGEX, (expression) =>
-    expression.replace(/&(?!(?:lt|gt|amp);)|<|>/g, (char) => ENTITIES[char])
+    expression
+      .split(HTML_TAG_REGEX)
+      .map((part, index) =>
+        index % 2
+          ? part
+          : part.replace(OPERATOR_REGEX, (char) => ENTITIES[char])
+      )
+      .join('')
   )
 
 export const decodeExpressionsFromEditor = (text = '') =>

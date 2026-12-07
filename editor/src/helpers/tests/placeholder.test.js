@@ -62,6 +62,18 @@ describe('encodeExpressionsForEditor', () => {
       )
     ).toBe('<p>A &amp; B {if(Q1 &gt; 5 &amp;&amp; Q1&lt;Q2, "a", "b")}</p>')
   })
+
+  it('should keep HTML tags inside an expression', () => {
+    expect(
+      encodeExpressionsForEditor('<p>{Q1 <strong>+</strong> Q2}</p>')
+    ).toBe('<p>{Q1 <strong>+</strong> Q2}</p>')
+  })
+
+  it('should keep entities inside an expression', () => {
+    expect(
+      encodeExpressionsForEditor('{if(Q1==1,"Caf&eacute;","&#233;&#xE9;")}')
+    ).toBe('{if(Q1==1,"Caf&eacute;","&#233;&#xE9;")}')
+  })
 })
 
 describe('decodeExpressionsFromEditor', () => {
