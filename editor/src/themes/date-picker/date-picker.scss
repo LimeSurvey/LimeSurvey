@@ -33,3 +33,29 @@ input[type='date'].selected::-webkit-calendar-picker-indicator {
   height: 20px;
   border-width: thin;
 }
+
+.date-limit-input .qe-input-group .date-limit-input-icon {
+  // The group also holds the label: Align with the input, not the group's middle
+  top: auto;
+  bottom: 0;
+  transform: none;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  background-color: $g-700;
+  border-radius: 0 4px 4px 0;
+
+  .settings-button {
+    height: 100%;
+    padding: 0 12px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: $white;
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+  }
+}

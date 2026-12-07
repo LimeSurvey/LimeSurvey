@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import 'tests/mocks'
@@ -17,12 +17,16 @@ const renderDateLimitInput = (props = {}) =>
   )
 
 describe('DateLimitInput', () => {
-  beforeEach(() => {
-    HTMLInputElement.prototype.showPicker = jest.fn()
-  })
-
-  afterEach(() => {
-    delete HTMLInputElement.prototype.showPicker
+  // jsdom has no matchMedia, which MUI's calendar uses
+  beforeAll(() => {
+    window.matchMedia = (query) => ({
+      matches: false,
+      media: query,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })
   })
 
   test('shows the stored value exactly as saved in a text input', async () => {
@@ -108,33 +112,43 @@ describe('DateLimitInput', () => {
     expect(document.querySelector('.text-warning')).not.toBeInTheDocument()
   })
 
-  test('opens the date picker prefilled with a stored date', async () => {
+  test('opens the calendar on the month of a stored date', async () => {
     await renderDateLimitInput({ value: '2024-01-05' })
 
     await userEvent.click(screen.getByTestId('date-min-calendar'))
 
-    const picker = document.querySelector('input[type="date"]')
-    expect(picker.showPicker).toHaveBeenCalled()
-    expect(picker.value).toBe('2024-01-05')
+    const calendar = await screen.findByTestId('date-min-calendar-popover')
+    expect(within(calendar).getByText('January 2024')).toBeInTheDocument()
+    expect(
+      within(calendar).getByRole('gridcell', { name: '5', selected: true })
+    ).toBeInTheDocument()
   })
 
-  test('opens the date picker empty for an expression', async () => {
+  test('opens the calendar without a selection for an expression', async () => {
     await renderDateLimitInput({ value: '"today"' })
 
     await userEvent.click(screen.getByTestId('date-min-calendar'))
 
-    expect(document.querySelector('input[type="date"]').value).toBe('')
+    const calendar = await screen.findByTestId('date-min-calendar-popover')
+    expect(
+      within(calendar).queryByRole('gridcell', { selected: true })
+    ).not.toBeInTheDocument()
   })
 
-  test('writes the picked date to the setting', async () => {
+  test('writes the picked date to the setting and closes the calendar', async () => {
     const update = jest.fn()
-    await renderDateLimitInput({ value: 'P1', update })
+    await renderDateLimitInput({ value: '2025-03-01', update })
 
-    fireEvent.change(document.querySelector('input[type="date"]'), {
-      target: { value: '2025-03-15' },
-    })
+    await userEvent.click(screen.getByTestId('date-min-calendar'))
+    const calendar = await screen.findByTestId('date-min-calendar-popover')
+    await userEvent.click(within(calendar).getByRole('gridcell', { name: '15' }))
 
     expect(update).toHaveBeenCalledWith('2025-03-15')
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('date-min-calendar-popover')
+      ).not.toBeInTheDocument()
+    )
   })
 
   test('disables the calendar button for an active survey', async () => {

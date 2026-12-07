@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Form } from 'react-bootstrap'
-import { Calendar3 } from 'react-bootstrap-icons'
+import Popover from '@mui/material/Popover'
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
+import { DateCalendar } from '@mui/x-date-pickers/DateCalendar'
+
+import { DateIcon } from 'components/icons'
+import { dayJsHelper } from 'helpers'
 
 import { Input } from '../Input/Input'
 
@@ -19,7 +25,8 @@ export const DateLimitInput = ({
   hasSurveyUpdatePermission = true,
   ...props
 }) => {
-  const pickerRef = useRef(null)
+  const anchorRef = useRef(null)
+  const [isPickerOpen, setIsPickerOpen] = useState(false)
   const [diagnostics, setDiagnostics] = useState([])
   const isDisabled =
     activeDisabled || (noPermissionDisabled && !hasSurveyUpdatePermission)
@@ -59,49 +66,71 @@ export const DateLimitInput = ({
     }
   }, [validateExpression, validationDelay, value])
 
-  const openPicker = () => {
-    const picker = pickerRef.current
-    if (!picker) return
-    picker.value = DATE_PATTERN.test(value?.trim() ?? '') ? value.trim() : ''
-    try {
-      picker.showPicker()
-    } catch {
-      picker.click()
-    }
+  const trimmedValue = value?.trim() ?? ''
+  const pickedDate = DATE_PATTERN.test(trimmedValue)
+    ? dayJsHelper(trimmedValue)
+    : null
+
+  /**
+   * Writes the date picked in the calendar to the setting and closes the calendar.
+   *
+   * @param {import('dayjs').Dayjs|null} date The date picked in the calendar
+   * @param {string} selectionState MUI's selection state of the change
+   * @param {string} selectedView The calendar view the change was made in
+   * @returns {void}
+   */
+  const handlePick = (date, selectionState, selectedView) => {
+    // Picking a year only switches to the day view
+    if (!date?.isValid() || selectedView !== 'day') return
+    update(date.format('YYYY-MM-DD'))
+    setIsPickerOpen(false)
   }
 
   return (
-    <div className="date-limit-input position-relative">
+    <div className="date-limit-input" ref={anchorRef}>
       <Input
         {...props}
         id={id}
         value={value}
         update={update}
-        placeholder={t('YYYY-MM-DD, year or expression')}
+        placeholder="YYYY-MM-DD"
         activeDisabled={activeDisabled}
         noPermissionDisabled={noPermissionDisabled}
+        paddinRight="56px"
+        iconClassName="date-limit-input-icon settings-buttons"
         Icon={
           <button
             type="button"
-            className="btn btn-link p-0 border-0"
-            onClick={openPicker}
+            className="settings-button"
+            onClick={() => setIsPickerOpen(true)}
             disabled={isDisabled}
             aria-label={t('Pick a date')}
+            aria-haspopup="dialog"
+            aria-expanded={isPickerOpen}
             data-testid={id ? `${id}-calendar` : undefined}
           >
-            <Calendar3 size={14} />
+            <DateIcon className="fill-current" />
           </button>
         }
       />
-      <input
-        ref={pickerRef}
-        type="date"
-        tabIndex={-1}
-        aria-hidden="true"
-        className="position-absolute opacity-0 pe-none"
-        style={{ width: 0, height: 0 }}
-        onChange={(event) => event.target.value && update(event.target.value)}
-      />
+      <Popover
+        open={isPickerOpen}
+        anchorEl={anchorRef.current?.querySelector('input')}
+        onClose={() => setIsPickerOpen(false)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+        slotProps={{
+          paper: {
+            'role': 'dialog',
+            'aria-label': t('Pick a date'),
+            'data-testid': id ? `${id}-calendar-popover` : undefined,
+          },
+        }}
+      >
+        <LocalizationProvider dateAdapter={AdapterDayjs}>
+          <DateCalendar value={pickedDate} onChange={handlePick} />
+        </LocalizationProvider>
+      </Popover>
       <div aria-live="polite">
         {diagnostics.map((diagnostic, index) => (
           <Form.Text
