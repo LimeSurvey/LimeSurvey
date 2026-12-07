@@ -77,7 +77,7 @@ class HardenedEncryptionFilterTest extends TestCase
     public function testHardenedEncryptedTextQuestionThrows(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Question Q85name is encrypted with the hardened method, so it can only be filtered as empty or not empty.');
+        $this->expectExceptionMessage('Question Q85name is encrypted with the hardened method, so it cannot be filtered by its value.');
         $this->resolveQuestion('H', ['qid' => 85, 'text' => 'Sara']);
     }
 
