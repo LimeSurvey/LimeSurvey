@@ -67,3 +67,8 @@ $sidebar-row-padding: 0 0.5rem 0 1.5rem;
     fill: currentColor;
   }
 }
+
+// Encryption method: the Basic and Hardened buttons have the same width, whatever the length of the labels
+#encryptionMethod .btn {
+  flex: 1 1 0;
+}
