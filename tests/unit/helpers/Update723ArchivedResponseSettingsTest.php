@@ -45,6 +45,9 @@ class Update723ArchivedResponseSettingsTest extends TestBaseClass
     /** @var array[] Archive settings that existed before the test, indexed by ID */
     private $existingSettings = [];
 
+    /** @var bool Whether the test dropped the archived question table itself */
+    private $questionArchiveDropped = false;
+
     /**
      * Remembers the existing archive settings and creates the archived response and question tables of the test.
      * The archived questions have the groups of the deactivation; the current questions table isn't used. The deleted
@@ -111,7 +114,8 @@ class Update723ArchivedResponseSettingsTest extends TestBaseClass
         }
         $db->createCommand()->delete('{{archived_table_settings}}', 'survey_id = :sid', [':sid' => self::SID]);
         $db->createCommand()->dropTable('{{' . self::ARCHIVE . '}}');
-        if ($db->schema->getTable('{{' . self::QUESTION_ARCHIVE . '}}', true) !== null) {
+        // Not via getTable(): reading this table without primary key fails on MSSQL
+        if (!$this->questionArchiveDropped) {
             $db->createCommand()->dropTable('{{' . self::QUESTION_ARCHIVE . '}}');
         }
         $db->schema->refresh();
@@ -210,6 +214,7 @@ class Update723ArchivedResponseSettingsTest extends TestBaseClass
     public function testAmbiguousNameIsKeptWithoutArchivedQuestions(): void
     {
         Yii::app()->db->createCommand()->dropTable('{{' . self::QUESTION_ARCHIVE . '}}');
+        $this->questionArchiveDropped = true;
         Yii::app()->db->schema->refresh();
         $sid = self::SID;
         $ambiguousName = "{$sid}X" . self::GID_1 . "X" . self::QID_MULTI . "2A";
