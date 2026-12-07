@@ -71,8 +71,10 @@ describe('encodeExpressionsForEditor', () => {
 
   it('should keep entities inside an expression', () => {
     expect(
-      encodeExpressionsForEditor('{if(Q1==1,"Caf&eacute;","&#233;&#xE9;")}')
-    ).toBe('{if(Q1==1,"Caf&eacute;","&#233;&#xE9;")}')
+      encodeExpressionsForEditor(
+        '{if(Q1==1,"&Eacute;t&eacute;","&#233;&#xE9;")}'
+      )
+    ).toBe('{if(Q1==1,"&Eacute;t&eacute;","&#233;&#xE9;")}')
   })
 })
 
