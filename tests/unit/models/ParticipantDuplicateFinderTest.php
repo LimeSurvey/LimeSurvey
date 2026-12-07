@@ -230,6 +230,57 @@ class ParticipantDuplicateFinderTest extends TestBaseClass
         $this->assertSame([], Participant::getDuplicates($values, false, false));
     }
 
+    /** Basic, duplicate finder disabled : the duplicate is found with the exact encrypted values (case sensitive). */
+    public function testBasicFindsDuplicateWithDisabledDuplicateFinder(): void
+    {
+        $method = Yii::app()->getConfig('CPDB_encryption_method');
+        try {
+            Yii::app()->setConfig('CPDB_encryption_method', 'B');
+            $participant = $this->createParticipant(['firstname' => 'Peter', 'lastname' => 'Silberman', 'email' => 'peter@example.org']);
+            Yii::app()->setConfig('CPDB_duplicatefinder_bits', 0);
+
+            $duplicates = Participant::getDuplicates(['firstname' => 'Peter', 'lastname' => 'Silberman', 'email' => 'peter@example.org']);
+            $this->assertCount(1, $duplicates);
+            $this->assertSame($participant->participant_id, $duplicates[0]->participant_id);
+            $this->assertSame('Peter', $duplicates[0]->firstname, 'Duplicates are returned decrypted.');
+            $this->assertSame([], Participant::getDuplicates(['firstname' => 'peter', 'lastname' => 'Silberman', 'email' => 'peter@example.org']), 'Case sensitive.');
+        } finally {
+            Yii::app()->setConfig('CPDB_encryption_method', $method);
+        }
+    }
+
+    /** Basic, outdated duplicate finder : the duplicate is found with the exact encrypted values. */
+    public function testBasicFindsDuplicateWithOutdatedDuplicateFinder(): void
+    {
+        $method = Yii::app()->getConfig('CPDB_encryption_method');
+        try {
+            Yii::app()->setConfig('CPDB_encryption_method', 'B');
+            $participant = $this->createParticipant(['firstname' => 'Silas', 'lastname' => 'Dyson', 'email' => 'silas@example.org']);
+            Participant::model()->updateByPk($participant->participant_id, ['duplicatefinder' => '']);
+
+            $duplicates = Participant::getDuplicates(['firstname' => 'Silas', 'lastname' => 'Dyson', 'email' => 'silas@example.org']);
+            $this->assertCount(1, $duplicates);
+            $this->assertSame($participant->participant_id, $duplicates[0]->participant_id);
+        } finally {
+            Yii::app()->setConfig('CPDB_encryption_method', $method);
+        }
+    }
+
+    /** Hardened, duplicate finder disabled : duplicates can not be checked. */
+    public function testHardenedCanNotCheckWithDisabledDuplicateFinder(): void
+    {
+        $method = Yii::app()->getConfig('CPDB_encryption_method');
+        try {
+            Yii::app()->setConfig('CPDB_encryption_method', 'H');
+            $this->createParticipant(['firstname' => 'Catherine', 'lastname' => 'Weaver', 'email' => 'catherine@example.org']);
+            Yii::app()->setConfig('CPDB_duplicatefinder_bits', 0);
+
+            $this->assertFalse(Participant::getDuplicates(['firstname' => 'Catherine', 'lastname' => 'Weaver', 'email' => 'catherine@example.org']));
+        } finally {
+            Yii::app()->setConfig('CPDB_encryption_method', $method);
+        }
+    }
+
     /** Without firstname, lastname and email, a participant is never a duplicate. */
     public function testEmptyParticipantIsNeverADuplicate(): void
     {

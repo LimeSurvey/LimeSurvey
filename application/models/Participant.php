@@ -2812,7 +2812,8 @@ class Participant extends LSActiveRecord
      * @param false|integer owner_id to use, if false : get in all CPDB, never used if  participant_id is set
      * @param boolean $nameEmailFallback participant_id set but not found : check firstname, lastname and email (survey participant with a stale link),
      *     false when the participant_id is the identity of the participant (CSV import, API)
-     * @return false|self[] false if duplicates can not be checked (duplicate finder disabled with encrypted core attributes)
+     * Encrypted core attributes : the duplicate finder, and with Basic encryption the exact encrypted values too (outdated or disabled duplicate finder)
+     * @return false|self[] false if duplicates can not be checked (duplicate finder disabled with hardened encrypted core attributes)
      */
     public static function getDuplicates(array $participant, $ownerid = false, $nameEmailFallback = true)
     {
@@ -2844,11 +2845,13 @@ class Participant extends LSActiveRecord
         if (self::countCoreAttributeCrypted() == 0) {
             return self::findDuplicateNotEncrypted($duplicateCriteriaAttributes, $ownerid);
         }
+        /* Basic encryption is deterministic : the encrypted values can be searched (case sensitive) */
+        $basicEncryption = App()->getConfig('CPDB_encryption_method', 'B') !== 'H';
         /* One or more core attributes are encrypted: use the duplicate finder */
         $duplicatefindervalue = self::getDuplicateFinderValue($participant);
         if ($duplicatefindervalue === false || $duplicatefindervalue === '') {
-            /* Not with the encrypted values, even with Basic : the comparison would be case sensitive, unlike the duplicate finder */
-            return false;
+            /* Duplicate finder disabled : Basic searches the encrypted values, Hardened can not check */
+            return $basicEncryption ? self::findDuplicateBasicEncrypted($duplicateCriteriaAttributes, $ownerid) : false;
         }
         if ($ownerid) {
             $possibleDuplicates = Participant::model()->findAllByAttributes([
@@ -2868,8 +2871,34 @@ class Participant extends LSActiveRecord
                 && mb_strtolower($duplicateCriteriaAttributes['lastname']) == mb_strtolower($possibleDuplicate->lastname)
                 && mb_strtolower($duplicateCriteriaAttributes['email']) == mb_strtolower($possibleDuplicate->email)
             ) {
-                $duplicates[] = $possibleDuplicate;
+                $duplicates[$possibleDuplicate->participant_id] = $possibleDuplicate;
             }
+        }
+        /* Basic : participants with an outdated duplicate finder are found with the encrypted values */
+        if ($basicEncryption) {
+            foreach (self::findDuplicateBasicEncrypted($duplicateCriteriaAttributes, $ownerid) as $duplicate) {
+                $duplicates[$duplicate->participant_id] = $duplicates[$duplicate->participant_id] ?? $duplicate;
+            }
+        }
+        return array_values($duplicates);
+    }
+
+    /**
+     * Find duplicates by the exact values, encrypted with the Basic method (deterministic) : case sensitive
+     * @param string[] $participant must contain firstname, lastname, email
+     * @param integer|false $ownerid
+     * @return self[] decrypted participants
+     */
+    protected static function findDuplicateBasicEncrypted(array $participant, $ownerid)
+    {
+        $attributes = $participant;
+        if ($ownerid) {
+            $attributes['owner_uid'] = $ownerid;
+        }
+        /* findAllByAttributes encrypts the values of the encrypted attributes */
+        $duplicates = Participant::model()->findAllByAttributes($attributes);
+        foreach ($duplicates as $duplicate) {
+            $duplicate->decrypt();
         }
         return $duplicates;
     }
