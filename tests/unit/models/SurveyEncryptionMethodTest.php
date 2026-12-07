@@ -183,6 +183,27 @@ class SurveyEncryptionMethodTest extends TestBaseClass
         $this->assertTrue($survey->validate(['encryption_method']), json_encode($survey->getErrors()));
     }
 
+    /** With Hardened, a question used in a quota can not be encrypted. */
+    public function testQuotaQuestionCanNotBeEncryptedWithHardened(): void
+    {
+        self::resetSurvey('H');
+        $question = Question::model()->findByPk(self::$quotaQuestion->qid);
+
+        $question->encrypted = 'Y';
+        $this->assertFalse($question->validate(['encrypted']));
+        $this->assertArrayHasKey('encrypted', $question->getErrors());
+    }
+
+    /** With Basic, a question used in a quota can be encrypted. */
+    public function testQuotaQuestionCanBeEncryptedWithBasic(): void
+    {
+        self::resetSurvey('B');
+        $question = Question::model()->findByPk(self::$quotaQuestion->qid);
+
+        $question->encrypted = 'Y';
+        $this->assertTrue($question->validate(['encrypted']), json_encode($question->getErrors()));
+    }
+
     /** An unchanged method is not validated : the other settings of an existing survey can still be saved. */
     public function testUnchangedMethodIsNotValidated(): void
     {

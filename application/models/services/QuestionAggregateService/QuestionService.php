@@ -348,6 +348,10 @@ class QuestionService
                     PersistErrorException::CODE_CHANGE_REFUSED
                 );
             }
+            // The validation refuses to encrypt a question used in a quota with hardened encryption
+            if ($question->hasErrors('encrypted')) {
+                throw new PersistErrorException($question->getError('encrypted'));
+            }
             throw new PersistErrorException(
                 gT('Update failed, could not save.')
             );

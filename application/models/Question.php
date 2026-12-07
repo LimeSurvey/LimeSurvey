@@ -209,6 +209,8 @@ class Question extends LSActiveRecord
         });
         /* After the filter: "Other" can't be switched off while conditions use it */
         $aRules[] = array('other', 'validateOtherNotUsedInConditions');
+        /* A question used in a quota can not be encrypted with hardened encryption */
+        $aRules[] = array('encrypted', 'validateNotHardenedQuotaMember');
         /* Don't save empty or 'core' question theme name */
         $aRules[] = ['question_theme_name', 'filter', 'filter' =>  [$this, 'questionThemeNameValidator']];
         /* Specific rules to avoid collapse with column name in database */
@@ -1205,6 +1207,31 @@ class Question extends LSActiveRecord
         parent::afterFind();
         $this->savedOther = $this->other;
         $this->savedType = $this->type;
+    }
+
+    /**
+     * Validates that a question used in a quota is not encrypted when the survey uses hardened encryption
+     * (hardened encrypted answers can not be compared in SQL, the quota would never be reached).
+     * Validated only when switched on : an existing question can still be saved.
+     *
+     * @param string $attribute The validated attribute, "encrypted"
+     * @return void
+     */
+    public function validateNotHardenedQuotaMember($attribute)
+    {
+        if ($this->getIsNewRecord() || $this->$attribute !== 'Y' || !$this->isAttributeModifiedFromStored($attribute)) {
+            return;
+        }
+        $survey = Survey::model()->findByPk($this->sid);
+        if (!$survey || !$survey->getIsHardenedEncryption()) {
+            return;
+        }
+        if (QuotaMember::model()->exists('qid = :qid', [':qid' => $this->qid])) {
+            $this->addError(
+                $attribute,
+                gT('This question cannot be encrypted: it is used in a quota and the survey uses hardened encryption. Hardened encrypted answers cannot be counted, so the quota would never be reached.', 'unescaped')
+            );
+        }
     }
 
     /**
