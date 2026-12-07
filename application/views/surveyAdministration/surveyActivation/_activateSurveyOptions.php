@@ -178,6 +178,10 @@ $optionsOnOff = ['Y' => gT('On'), 'N' => gT('Off')];
     <div class='col-md-6'>
         <div class="ex-form-group mb-3">
             <label class="form-label" id='activate_encryption_method-label'><?php eT("Encryption method"); ?></label>
+            <i class="ri-information-line"
+               data-bs-toggle="tooltip"
+               title="<?= gT("Basic encryption allows filtering and searching in browse responses, as well as statistics generation. Hardened encryption uses stronger cryptographic methods, but encrypted questions and attributes cannot be filtered or searched, and statistics are limited to unencrypted questions."); ?>"
+            ></i>
             <div class="">
                 <?php
                 $this->widget('ext.ButtonGroupWidget.ButtonGroupWidget', [
