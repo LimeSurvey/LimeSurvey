@@ -352,7 +352,7 @@ class DataEntry extends SurveyCommonAction
             $sourceTable = PluginDynamic::model($sourceTableName);
             $sourceSchema = $sourceTable->getTableSchema();
             $encryptedAttributes = Response::getEncryptedAttributes($iSurveyId);
-            $encryptionMethod = $survey->oOptions->encryption_method;
+            $encryptionMethod = $survey->getEncryptionMethod();
             $tbl_name = $sourceSchema->name;
 
             if (!empty(App()->db->tablePrefix) && strpos((string) $sourceSchema->name, (string) App()->db->tablePrefix) === 0) {

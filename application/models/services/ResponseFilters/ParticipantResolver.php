@@ -90,7 +90,7 @@ class ParticipantResolver
             $kinds[$name] = self::KIND_ENCRYPTED;
         }
 
-        return new self(array_keys($table->columns), false, $kinds, (string) $survey->oOptions->encryption_method);
+        return new self(array_keys($table->columns), false, $kinds, (string) $survey->getEncryptionMethod());
     }
 
     /**

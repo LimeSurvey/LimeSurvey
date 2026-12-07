@@ -67,7 +67,7 @@ class countFunctions
         }
         $encrypted = isset($fieldmap[$column]['encrypted']) && $fieldmap[$column]['encrypted'] == 'Y';
         if ($encrypted) {
-            $surveyEncryptionmethod = Survey::model()->findByPk($surveyId)->oOptions->encryption_method;
+            $surveyEncryptionmethod = Survey::model()->findByPk($surveyId)->getEncryptionMethod();
             if ($surveyEncryptionmethod == 'H') {
                 /* Hardened encrypted answers can not be compared : show the error to user who can update the survey, else return 0 */
                 if (Permission::model()->hasSurveyPermission($surveyId, 'surveycontent')) {

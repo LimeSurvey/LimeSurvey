@@ -154,7 +154,7 @@ class StatisticsUserController extends SurveyController
             'order'     => 'g.group_order, t.question_order'
         ]);
         /* Hardened encrypted answers can not be counted : remove encrypted questions (like admin statistics) */
-        if ($survey->oOptions->encryption_method == 'H') {
+        if ($survey->getIsHardenedEncryption()) {
             $questions = array_values(array_filter($questions, function ($question) {
                 return $question->encrypted !== 'Y';
             }));

@@ -119,7 +119,7 @@ class Statistics extends SurveyCommonAction
             $this->getController()->redirect($this->getController()->createUrl("/surveyAdministration/view/surveyid/{$surveyid}"));
         }
         /* @var boolean true if the crypt method disallows statistics */
-        $hardenedCryptMethod = $oSurvey->oOptions->encryption_method == 'H';
+        $hardenedCryptMethod = $oSurvey->getIsHardenedEncryption();
         $aData['warningCryptedQuestionHidden'] = false;
         // Set language for questions and answers to base language of this survey
         $aData['language'] = $oSurvey->language;
@@ -719,7 +719,7 @@ class Statistics extends SurveyCommonAction
             $this->getController()->redirect($this->getController()->createUrl("/surveyAdministration/view/surveyid/{$iSurveyId}"));
         }
         /* @var boolean true if the crypt method disallows statistics */
-        $hardenedCryptMethod = $oSurvey->oOptions->encryption_method == 'H';
+        $hardenedCryptMethod = $oSurvey->getIsHardenedEncryption();
 
         // Set language for questions and answers to base language of this survey
         $language = $oSurvey->language;

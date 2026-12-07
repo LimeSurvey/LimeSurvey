@@ -737,7 +737,7 @@ class TokenDynamic extends LSActiveRecord
     {
         /* Encrypted columns can not be sorted, and can not be filtered with hardened encryption */
         $oSurvey = Survey::model()->findByPk($iSurveyId);
-        $hardenedCrypt = $oSurvey && $oSurvey->oOptions && $oSurvey->oOptions->encryption_method == 'H';
+        $hardenedCrypt = $oSurvey && $oSurvey->getIsHardenedEncryption();
         $encryptedAttributes = $labeler->getAllEncryptedAttributes($iSurveyId, 'Token');
         return [
             [
@@ -888,7 +888,7 @@ class TokenDynamic extends LSActiveRecord
         $oSurvey = Survey::model()->findByPk($iSurveyId);
         $aCustomAttributes = $oSurvey->tokenAttributes;
         /* Encrypted columns can not be sorted, and can not be filtered with hardened encryption */
-        $hardenedCrypt = $oSurvey->oOptions && $oSurvey->oOptions->encryption_method == 'H';
+        $hardenedCrypt = $oSurvey->getIsHardenedEncryption();
         $encryptedAttributes = $labeler->getAllEncryptedAttributes($iSurveyId, 'Token');
 
         // Custom attributes

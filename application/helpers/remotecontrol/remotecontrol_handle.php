@@ -684,7 +684,7 @@ class remotecontrol_handle
 
         $oValidQuestions = $oAllQuestions = Question::model()->getQuestionList($iSurveyID);
         /* Remove hardened encrypted question */
-        if ($oSurvey->oOptions->encryption_method == 'H') {
+        if ($oSurvey->getIsHardenedEncryption()) {
             $oValidQuestions = array_filter($oAllQuestions, function ($oQuestion) {
                 return $oQuestion->encrypted != 'Y' && $oQuestion->parent_qid == 0;
             });

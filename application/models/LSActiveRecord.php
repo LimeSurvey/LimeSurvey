@@ -528,7 +528,7 @@ class LSActiveRecord extends CActiveRecord
         $oSurvey = Survey::model()->findByPk($iSurveyId);
         if ($oSurvey && $oSurvey->oOptions) {
             /* Set encryption method according to survey (inheritance already resolved in oOptions) */
-            $sodium->setEncryptionMethod($oSurvey->oOptions->encryption_method);
+            $sodium->setEncryptionMethod($oSurvey->getEncryptionMethod());
         }
     }
 
@@ -551,7 +551,7 @@ class LSActiveRecord extends CActiveRecord
         } elseif ($surveyId) {
             /* Set notice according to survey */
             if ($oSurvey = Survey::model()->findByPk($surveyId)) {
-                if ($oSurvey->oOptions->encryption_method == "H") {
+                if ($oSurvey->getIsHardenedEncryption()) {
                     $encryptionNotice = gT("This field is encrypted and can not be searched or ordered.");
                 }
             }

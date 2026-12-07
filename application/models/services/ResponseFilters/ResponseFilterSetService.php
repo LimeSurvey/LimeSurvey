@@ -53,7 +53,7 @@ class ResponseFilterSetService
         $resolver = new ResponseFilterResolver(
             QuestionColumnMap::fromQuestionFieldMap($questionFieldMap()),
             ParticipantResolver::fromSurvey($survey),
-            (string) ($survey->oOptions->encryption_method ?? 'B')
+            (string) $survey->getEncryptionMethod()
         );
 
         return $resolver->resolve($filterSet);

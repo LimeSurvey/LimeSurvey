@@ -61,7 +61,7 @@ function buildSelects($allfields, $surveyid, $language)
     $fieldmap = createFieldMap($survey, "full", false, false, $language);
     /* Hardened : encrypted questions can not be filtered (random nonce), their posted fields are ignored */
     $hardenedEncryptedQids = [];
-    $hardened = $survey->oOptions->encryption_method == 'H';
+    $hardened = $survey->getIsHardenedEncryption();
     foreach ($fieldmap as $field) {
         if (isset($field['qid']) && $field['qid'] != '') {
             $aQuestionMap[] = 'Q' . $field['qid'];

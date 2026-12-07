@@ -1529,7 +1529,7 @@ class Tokens extends SurveyCommonAction
         $oSurvey = Survey::model()->findByPk($iSurveyId);
         $oTokens = Token::model($iSurveyId)->findAll();
         $aTokenencryptionoptions['enabled'] = 'Y';
-        $cryptMethod = $oSurvey->oOptions->encryption_method;
+        $cryptMethod = $oSurvey->getEncryptionMethod();
         // find default attributes
         $aDefaultAttributes = $oSurvey->getTokenEncryptionOptions();
         // default attributes
@@ -2018,7 +2018,7 @@ class Tokens extends SurveyCommonAction
         $aData['thissurvey'] = getSurveyInfo($iSurveyId);
         $aData['iSurveyId'] = $aData['surveyid'] = $iSurveyId;
         $aData['ldap_queries'] = Yii::app()->getConfig('ldap_queries');
-        $surveyEncryptionmethod = $aData['surveyEncryptionmethod'] = $survey->oOptions->encryption_method;
+        $surveyEncryptionmethod = $aData['surveyEncryptionmethod'] = $survey->getEncryptionMethod();
         $aData['aEncryptedAttributes'] = TokenDynamic::model($iSurveyId)->getAllEncryptedAttributes($iSurveyId, 'Token');
         /* Filter by core attributes */
         $aCoreAttributes = ['firstname','lastname','email'];
@@ -2364,7 +2364,7 @@ class Tokens extends SurveyCommonAction
                     $aFilterDuplicateFields = Yii::app()->request->getPost('filterduplicatefields');
                 }
                 /* Encryption */
-                $surveyEncryptionmethod = $survey->oOptions->encryption_method;
+                $surveyEncryptionmethod = $survey->getEncryptionMethod();
                 $aEncryptedAttributes = TokenDynamic::model($iSurveyId)->getAllEncryptedAttributes($iSurveyId, 'Token');
                 if ($surveyEncryptionmethod != 'B') { // Remove hardened encrypted attributes
                     $aFilterDuplicateFields = array_diff($aFilterDuplicateFields, $aEncryptedAttributes);
@@ -2613,7 +2613,7 @@ class Tokens extends SurveyCommonAction
         $aData['iSurveyId'] = $iSurveyId;
         $aData['thissurvey'] = getSurveyInfo($iSurveyId);
         $aData['surveyid'] = $iSurveyId;
-        $aData['surveyEncryptionmethod'] = $survey->oOptions->encryption_method;
+        $aData['surveyEncryptionmethod'] = $survey->getEncryptionMethod();
         $aTokenTableFields = getTokenFieldsAndNames($iSurveyId);
         unset($aTokenTableFields['sent']);
         unset($aTokenTableFields['remindersent']);

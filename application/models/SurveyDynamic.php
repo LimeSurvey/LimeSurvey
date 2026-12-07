@@ -1143,7 +1143,7 @@ class SurveyDynamic extends LSActiveRecord
         $sodium = Yii::app()->sodium;
         $survey = $this->survey;
         if ($survey) {
-            $sodium->setEncryptionMethod($survey->oOptions->encryption_method);
+            $sodium->setEncryptionMethod($survey->getEncryptionMethod());
         }
         foreach ($encryptedAttr as $key) {
             $this->setAttribute($key, $sodium->decrypt($attributes[$key]));

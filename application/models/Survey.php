@@ -1467,11 +1467,12 @@ class Survey extends LSActiveRecord implements PermissionInterface
      * Encryption method (inheritance resolved when the survey was loaded)
      * Not usable on survey settings page (bShowRealOptionValues false) or with an updated encryption_method / gsid
      * not saved : use getResolvedEncryptionMethod
+     * Basic if the survey options are not loaded
      * @return string 'B' or 'H'
      */
     public function getEncryptionMethod()
     {
-        return $this->oOptions->encryption_method;
+        return $this->oOptions->encryption_method ?? 'B';
     }
     /**
      * @return bool

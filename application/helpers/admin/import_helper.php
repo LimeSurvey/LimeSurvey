@@ -2124,7 +2124,7 @@ function recoverSurveyResponses(int $surveyId, string $archivedResponseTableName
     $batchData = [];
     $batchModels = [];
     $survey = Survey::model()->findByPk($surveyId);
-    $encryptionMethod = $survey->oOptions->encryption_method;
+    $encryptionMethod = $survey->getEncryptionMethod();
     $rankingMap = [];
     foreach ($survey->questions as $q) {
         if ((!$q->parent_qid) && ($q->type === Question::QT_R_RANKING)) {

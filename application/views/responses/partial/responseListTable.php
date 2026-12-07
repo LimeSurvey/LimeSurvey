@@ -15,7 +15,7 @@
 echo viewHelper::getViewTestTag('surveyResponsesBrowse');
 
 /* @var boolean hide encrypted filter columns */
-$hideCryptedFilter = $survey && $survey->oOptions && $survey->oOptions->encryption_method == 'H';
+$hideCryptedFilter = $survey && $survey->getIsHardenedEncryption();
 ?>
 <!-- for filter columns with datepicker-->
 <div style="display: none;">
