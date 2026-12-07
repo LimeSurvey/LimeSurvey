@@ -17269,6 +17269,7 @@ body {
 }
 .btn-group:has(> .btn-check):not(.lime-toggle-btn-group .btn-group) > .btn-check:disabled + .btn-outline-secondary {
   color: #D3D5DA;
+  background-color: #F9F9FB;
   border-right-color: transparent;
   opacity: 1;
 }
