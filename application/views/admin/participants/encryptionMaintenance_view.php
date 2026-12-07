@@ -5,7 +5,8 @@
 
 ?>
 <div class="pjax-content">
-    <?php if (!$currentDuplicateFinderInvalidParticipantId) : ?>
+    <?php /* Both checkpoints (extremely rare : index disabled then enabled again during the runs) : the re-encryption takes precedence, it recalculates the duplicate indexes too */ ?>
+    <?php if (!$currentDuplicateFinderInvalidParticipantId || $currentReencryptLastParticipantId) : ?>
         <div class="card mb-1">
             <div class="card-header"><h2 class="h4"><?= gT("Re-encrypt participant data") ?></h2></div>
             <div class="card-body">
