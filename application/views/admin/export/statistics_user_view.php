@@ -53,6 +53,14 @@
     <div class="row">
         <div class="col-12 content-right">
             <input type="hidden" id="showGraphOnPageLoad" />
+            <?php
+            if ($warningCryptedQuestionHidden) {
+                $this->widget('ext.AlertWidget.AlertWidget', [
+                    'text' => gT('Encrypted questions are not shown in statistics when hardened encryption is enabled.'),
+                    'type' => 'warning',
+                ]);
+            }
+            ?>
             <div id='statisticsoutput' class='statisticsfilters'>
                 <?php echo $output; ?>
             </div>

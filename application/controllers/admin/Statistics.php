@@ -720,6 +720,7 @@ class Statistics extends SurveyCommonAction
         }
         /* @var boolean true if the crypt method disallows statistics */
         $hardenedCryptMethod = $oSurvey->getIsHardenedEncryption();
+        $aData['warningCryptedQuestionHidden'] = false;
 
         // Set language for questions and answers to base language of this survey
         $language = $oSurvey->language;
@@ -748,6 +749,7 @@ class Statistics extends SurveyCommonAction
         // The questions to display (all questions, except for hardened encryption_method) */
         foreach ($rows as $row) {
             if ($hardenedCryptMethod && $row['encrypted'] == 'Y') {
+                $aData['warningCryptedQuestionHidden'] = true;
                 continue;
             }
             $type = $row['type'];
