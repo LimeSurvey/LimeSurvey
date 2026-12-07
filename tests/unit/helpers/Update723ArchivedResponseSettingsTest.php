@@ -39,12 +39,16 @@ class Update723ArchivedResponseSettingsTest extends TestBaseClass
     /** @var string Archived response table, without the table prefix */
     private const ARCHIVE = 'old_responses_987654_20260101000000';
 
+    /** @var string Archived question table of the same deactivation, without the table prefix */
+    private const QUESTION_ARCHIVE = 'old_questions_987654_20260101000000';
+
     /** @var array[] Archive settings that existed before the test, indexed by ID */
     private $existingSettings = [];
 
     /**
-     * Remembers the existing archive settings, creates the archived response table and adds the questions of the test.
-     * The deleted subquestion has a column in the archived table, but no question row.
+     * Remembers the existing archive settings and creates the archived response and question tables of the test.
+     * The archived questions have the groups of the deactivation; the current questions table isn't used. The deleted
+     * subquestion has a column in the archived response table, but no archived question row.
      *
      * @return void
      */
@@ -63,31 +67,34 @@ class Update723ArchivedResponseSettingsTest extends TestBaseClass
             'Q' . self::QID_MULTI . '_S' . self::QID_SUB_DELETED => 'text',
             'Q' . self::QID_SHORT => 'text',
         ]);
-        $db->schema->refresh();
-
+        // Same columns as SurveyDeactivate archives
+        $db->createCommand()->createTable('{{' . self::QUESTION_ARCHIVE . '}}', [
+            'qid' => 'integer NOT NULL',
+            'parent_qid' => 'integer NOT NULL',
+            'sid' => 'integer NOT NULL',
+            'gid' => 'integer NOT NULL',
+            'type' => 'string(30) NOT NULL',
+        ]);
         $questions = [
-            [self::QID_MULTI, 0, self::GID_1, 'Q', 'Multi'],
-            [self::QID_SUB_2A, self::QID_MULTI, self::GID_1, 'T', '2A'],
-            [self::QID_SHORT, 0, self::GID_2, 'S', 'Short'],
+            [self::QID_MULTI, 0, self::GID_1, 'Q'],
+            [self::QID_SUB_2A, self::QID_MULTI, self::GID_1, 'T'],
+            [self::QID_SHORT, 0, self::GID_2, 'S'],
         ];
-        switchMSSQLIdentityInsert('questions', true);
-        foreach ($questions as $order => [$qid, $parentQid, $gid, $type, $title]) {
-            $db->createCommand()->insert('{{questions}}', [
+        foreach ($questions as [$qid, $parentQid, $gid, $type]) {
+            $db->createCommand()->insert('{{' . self::QUESTION_ARCHIVE . '}}', [
                 'qid' => $qid,
                 'parent_qid' => $parentQid,
                 'sid' => self::SID,
                 'gid' => $gid,
                 'type' => $type,
-                'title' => $title,
-                'question_order' => $order,
             ]);
         }
-        switchMSSQLIdentityInsert('questions', false);
+        $db->schema->refresh();
     }
 
     /**
-     * Restores the archive settings that existed before the test, removes the test data and drops the archived
-     * response table.
+     * Restores the archive settings that existed before the test, removes the test settings and drops the archived
+     * tables.
      *
      * @return void
      */
@@ -103,8 +110,10 @@ class Update723ArchivedResponseSettingsTest extends TestBaseClass
             );
         }
         $db->createCommand()->delete('{{archived_table_settings}}', 'survey_id = :sid', [':sid' => self::SID]);
-        $db->createCommand()->delete('{{questions}}', 'sid = :sid', [':sid' => self::SID]);
         $db->createCommand()->dropTable('{{' . self::ARCHIVE . '}}');
+        if ($db->schema->getTable('{{' . self::QUESTION_ARCHIVE . '}}', true) !== null) {
+            $db->createCommand()->dropTable('{{' . self::QUESTION_ARCHIVE . '}}');
+        }
         $db->schema->refresh();
         parent::tearDown();
     }
@@ -193,8 +202,35 @@ class Update723ArchivedResponseSettingsTest extends TestBaseClass
     }
 
     /**
-     * A legacy name that fits several questions of the archived table is kept when the group in the name doesn't
-     * decide (e.g. the question was moved to another group since): guessing wrong would mark plain columns encrypted.
+     * Without archived questions (archives made before LimeSurvey 6.15.0), a legacy name that fits several questions
+     * of the archived table is kept: the current groups may have changed since the deactivation.
+     *
+     * @return void
+     */
+    public function testAmbiguousNameIsKeptWithoutArchivedQuestions(): void
+    {
+        Yii::app()->db->createCommand()->dropTable('{{' . self::QUESTION_ARCHIVE . '}}');
+        Yii::app()->db->schema->refresh();
+        $sid = self::SID;
+        $ambiguousName = "{$sid}X" . self::GID_1 . "X" . self::QID_MULTI . "2A";
+        $unambiguousName = "{$sid}X" . self::GID_1 . "X" . self::QID_MULTI . "SQ9";
+        $id = $this->saveSettings(self::ARCHIVE, 'response', [$ambiguousName, $unambiguousName]);
+
+        $this->runUpdate();
+
+        $this->assertEqualsCanonicalizing(
+            [
+                $ambiguousName,
+                'Q' . self::QID_MULTI . '_S' . self::QID_SUB_2A,
+                'Q' . self::QID_MULTI . '_S' . self::QID_SUB_DELETED,
+            ],
+            json_decode($this->getSettings($id)['properties'], true)
+        );
+    }
+
+    /**
+     * A legacy name that fits several questions of the archived table is kept when the archived group in the name
+     * doesn't decide: guessing wrong would mark plain columns encrypted.
      *
      * @return void
      */

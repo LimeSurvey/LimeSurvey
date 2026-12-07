@@ -12,11 +12,13 @@ namespace LimeSurvey\Helpers\Update;
  * - Update_700 renamed the columns of archived response tables (123X4X56SQ001 to Q56_S78) but not the encrypted
  *   columns listed in their settings. Encryption is a question setting and LimeSurvey 6 listed every column of an
  *   encrypted question, so a legacy name is replaced by all columns of its question in the archived table. This
- *   doesn't depend on the current subquestions, which may have been changed since Update_700 ran.
+ *   doesn't depend on the current subquestions, which may have been changed since Update_700 ran. A name that fits
+ *   several questions of the archive is resolved with the groups of the archived question table (since LimeSurvey
+ *   6.15.0), never with the current groups; without archived questions, the name is kept.
  */
 class Update_723 extends DatabaseUpdateBase
 {
-    /** @var int Number of archive settings whose tables' columns are read with one query */
+    /** @var int Number of archive settings whose archived tables' columns are read with one query */
     private const TABLE_CHUNK_SIZE = 50;
 
     /**
@@ -70,7 +72,8 @@ class Update_723 extends DatabaseUpdateBase
      * Replaces the legacy (SGQA) column names in the encrypted columns of response archive settings by the columns
      * of their question in the archived table. Names that are still columns of the table, or whose question can't be
      * determined, are kept. The settings are processed in chunks: one query reads the columns of the chunk's archived
-     * tables, and at most one more query per 500 questions reads the groups of the questions that need them.
+     * response and question tables. Only an archive with a legacy name that fits several of its questions needs one
+     * more query, on its archived question table.
      *
      * @return void
      * @throws \CException If a database query fails
@@ -78,13 +81,13 @@ class Update_723 extends DatabaseUpdateBase
     private function translateLegacyEncryptedColumns(): void
     {
         $rows = $this->db->createCommand()
-            ->select('id, survey_id, tbl_name, properties')
+            ->select('id, tbl_name, properties')
             ->from('{{archived_table_settings}}')
             ->where("tbl_type = 'response'")
             ->queryAll();
         $pending = [];
         foreach ($rows as $row) {
-            if (!preg_match('/^old_responses_\d+_\d+$/', (string) $row['tbl_name'])) {
+            if (!preg_match('/^old_responses_(\d+_\d+)$/', (string) $row['tbl_name'], $matches)) {
                 continue;
             }
             $encryptedColumns = json_decode((string) $row['properties'], true);
@@ -92,6 +95,8 @@ class Update_723 extends DatabaseUpdateBase
                 continue;
             }
             $row['tableName'] = $this->db->tablePrefix . $row['tbl_name'];
+            // Archived with the response table since LimeSurvey 6.15.0, with the groups the questions had then
+            $row['questionTableName'] = $this->db->tablePrefix . "old_questions_{$matches[1]}";
             $row['encryptedColumns'] = $encryptedColumns;
             // Indexed by ID: several settings rows may name the same table
             $pending[$row['id']] = $row;
@@ -99,33 +104,24 @@ class Update_723 extends DatabaseUpdateBase
         unset($rows);
 
         foreach (array_chunk($pending, self::TABLE_CHUNK_SIZE, true) as $chunk) {
-            $columnsByTable = $this->getColumnsOfTables(array_unique(array_column($chunk, 'tableName')));
-            $columnsByQidByTable = [];
-            foreach ($columnsByTable as $tableName => $columns) {
-                $columnsByQidByTable[$tableName] = $this->groupColumnsByQid($columns);
-            }
-
-            // Questions whose group decides between several candidates
-            $ambiguousQids = [];
-            foreach ($chunk as $row) {
-                foreach ($this->getLegacyCandidates($row['encryptedColumns'], $columnsByTable[$row['tableName']] ?? [], $columnsByQidByTable[$row['tableName']] ?? []) as $candidates) {
-                    if (count($candidates['qids']) > 1) {
-                        $ambiguousQids = array_merge($ambiguousQids, $candidates['qids']);
-                    }
-                }
-            }
-            $questionGroups = $this->getQuestionGroups(array_unique($ambiguousQids));
-
+            $columnsByTable = $this->getColumnsOfTables(array_unique(array_merge(
+                array_column($chunk, 'tableName'),
+                array_column($chunk, 'questionTableName')
+            )));
             foreach ($chunk as $row) {
                 if (empty($columnsByTable[$row['tableName']])) {
                     continue;
                 }
-                $columnsByQid = $columnsByQidByTable[$row['tableName']];
+                $columnsByQid = $this->groupColumnsByQid($columnsByTable[$row['tableName']]);
                 $legacyCandidates = $this->getLegacyCandidates($row['encryptedColumns'], $columnsByTable[$row['tableName']], $columnsByQid);
+                $archivedGroups = $this->getArchivedQuestionGroups(
+                    $legacyCandidates,
+                    isset($columnsByTable[$row['questionTableName']]) ? $row['questionTableName'] : null
+                );
                 $translated = [];
                 foreach ($row['encryptedColumns'] as $index => $encryptedColumn) {
                     $qid = isset($legacyCandidates[$index])
-                        ? $this->resolveQuestionId($legacyCandidates[$index], (int) $row['survey_id'], $questionGroups)
+                        ? $this->resolveQuestionId($legacyCandidates[$index], $archivedGroups)
                         : null;
                     if ($qid === null) {
                         $translated[] = $encryptedColumn;
@@ -201,50 +197,56 @@ class Update_723 extends DatabaseUpdateBase
     }
 
     /**
-     * Returns the question a legacy name belongs to: the only candidate, or among several the only one that is a
-     * question of the survey in the group of the legacy name. Doesn't guess otherwise (e.g. if the question was
-     * deleted or moved to another group since), because marking unencrypted columns as encrypted would make
-     * restoring the archive fail.
+     * Returns the question a legacy name belongs to: the only candidate, or among several the only one that was in the
+     * group of the legacy name when the survey was deactivated. Doesn't guess otherwise, e.g. for archives without
+     * archived questions (before LimeSurvey 6.15.0): the current groups may have changed since, and marking unencrypted
+     * columns as encrypted would make restoring the archive fail.
      *
      * @param array{gid:int,qids:string[]} $candidates Group ID and candidate question IDs of the legacy name
-     * @param int $surveyId Survey ID of the archive
-     * @param array<int,array{sid:int,gid:int}> $questionGroups Survey and group IDs indexed by question ID
+     * @param array<int,int> $archivedGroups Group IDs at deactivation, indexed by question ID
      * @return string|null Question ID, or null if it can't be determined
      */
-    private function resolveQuestionId(array $candidates, int $surveyId, array $questionGroups): ?string
+    private function resolveQuestionId(array $candidates, array $archivedGroups): ?string
     {
         if (count($candidates['qids']) <= 1) {
             return $candidates['qids'][0] ?? null;
         }
-        $inGroup = array_filter($candidates['qids'], function ($qid) use ($candidates, $surveyId, $questionGroups) {
-            return isset($questionGroups[(int) $qid])
-                && $questionGroups[(int) $qid]['sid'] === $surveyId
-                && $questionGroups[(int) $qid]['gid'] === $candidates['gid'];
+        $inGroup = array_filter($candidates['qids'], function ($qid) use ($candidates, $archivedGroups) {
+            return ($archivedGroups[(int) $qid] ?? null) === $candidates['gid'];
         });
         return count($inGroup) === 1 ? (string) reset($inGroup) : null;
     }
 
     /**
-     * Returns the survey and group IDs of the given main questions, with one query per 500 questions.
+     * Returns the groups the ambiguous candidates had when the survey was deactivated, read from the archived
+     * question table with one query. Archives without ambiguous legacy names or without archived questions need none.
      *
-     * @param array $qids Question IDs
-     * @return array<int,array{sid:int,gid:int}> Survey and group IDs indexed by question ID
+     * @param array<int|string,array{gid:int,qids:string[]}> $legacyCandidates Candidates of the legacy names
+     * @param string|null $questionTableName Archived question table, including the table prefix, null if there is none
+     * @return array<int,int> Group IDs indexed by question ID
      * @throws \CException If a database query fails
      */
-    private function getQuestionGroups(array $qids): array
+    private function getArchivedQuestionGroups(array $legacyCandidates, ?string $questionTableName): array
     {
-        $questionGroups = [];
-        foreach (array_chunk(array_map('intval', $qids), 500) as $qidChunk) {
-            $rows = $this->db->createCommand()
-                ->select('qid, sid, gid')
-                ->from('{{questions}}')
-                ->where(['and', 'parent_qid = 0', ['in', 'qid', $qidChunk]])
-                ->queryAll();
-            foreach ($rows as $row) {
-                $questionGroups[(int) $row['qid']] = ['sid' => (int) $row['sid'], 'gid' => (int) $row['gid']];
+        $ambiguousQids = [];
+        foreach ($legacyCandidates as $candidates) {
+            if (count($candidates['qids']) > 1) {
+                $ambiguousQids = array_merge($ambiguousQids, array_map('intval', $candidates['qids']));
             }
         }
-        return $questionGroups;
+        if ($questionTableName === null || empty($ambiguousQids)) {
+            return [];
+        }
+        $rows = $this->db->createCommand()
+            ->select('qid, gid')
+            ->from($questionTableName)
+            ->where(['and', 'parent_qid = 0', ['in', 'qid', array_values(array_unique($ambiguousQids))]])
+            ->queryAll();
+        $archivedGroups = [];
+        foreach ($rows as $row) {
+            $archivedGroups[(int) $row['qid']] = (int) $row['gid'];
+        }
+        return $archivedGroups;
     }
 
     /**
