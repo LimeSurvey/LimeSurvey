@@ -1,10 +1,19 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import 'dayjs/locale/de'
 
 import 'tests/mocks'
 import { renderWithQueryClient } from 'tests/testUtils'
 
+import { dayJsHelper } from 'helpers'
+
 import { DateLimitInput } from './DateLimitInput'
+
+let mockLanguage = 'en'
+jest.mock('react-i18next', () => ({
+  ...jest.requireActual('react-i18next'),
+  useTranslation: () => ({ i18n: { language: mockLanguage } }),
+}))
 
 const renderDateLimitInput = (props = {}) =>
   renderWithQueryClient(
@@ -152,6 +161,63 @@ describe('DateLimitInput', () => {
       ).not.toBeInTheDocument()
     )
   })
+
+  test('keeps the shown month when rerendered with the same value', async () => {
+    const { rerender } = await renderDateLimitInput({ value: '2024-01-05' })
+
+    await userEvent.click(screen.getByTestId('date-min-calendar'))
+    const calendar = await screen.findByTestId('date-min-calendar-popover')
+    await userEvent.click(within(calendar).getByTitle('Next month'))
+    await within(calendar).findByText('February 2024')
+
+    rerender(
+      <DateLimitInput
+        id="date-min"
+        dataTestId="date-min-input"
+        validationDelay={0}
+        value="2024-01-05"
+      />
+    )
+
+    // A jump back to the selected month would show January once the transition ends
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(
+      calendar.querySelector('.MuiPickersCalendarHeader-label')
+    ).toHaveTextContent('February 2024')
+  })
+
+  test.each([
+    ['en', 'Sunday'],
+    ['de', 'Montag'],
+  ])(
+    'aligns the weekday labels with the days in %s',
+    async (language, firstWeekday) => {
+      mockLanguage = language
+      // The editor sets the global dayjs locale to the UI language
+      dayJsHelper.locale(language)
+      try {
+        // 2024-01-01 is a Monday
+        await renderDateLimitInput({ value: '2024-01-01' })
+
+        await userEvent.click(screen.getByTestId('date-min-calendar'))
+        const calendar = await screen.findByTestId('date-min-calendar-popover')
+        const headers = within(calendar).getAllByRole('columnheader')
+        const firstWeek = within(calendar).getAllByRole('row')[1]
+        const mondayColumn = [...firstWeek.children].findIndex(
+          (cell) => cell.textContent === '1'
+        )
+
+        expect(headers[0]).toHaveAttribute('aria-label', firstWeekday)
+        expect(headers[mondayColumn]).toHaveAttribute(
+          'aria-label',
+          dayJsHelper('2024-01-01').locale(language).format('dddd')
+        )
+      } finally {
+        mockLanguage = 'en'
+        dayJsHelper.locale('en')
+      }
+    }
+  )
 
   test('disables the calendar button for an active survey', async () => {
     await renderDateLimitInput({ activeDisabled: true })

@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Form } from 'react-bootstrap'
+import { useTranslation } from 'react-i18next'
 import Popover from '@mui/material/Popover'
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
 import { DateCalendar } from '@mui/x-date-pickers/DateCalendar'
 
 import { DateIcon } from 'components/icons'
-import { dayJsHelper } from 'helpers'
+import { dayJsHelper, getDayjsLocale } from 'helpers'
 
 import { Input } from '../Input/Input'
 
@@ -25,6 +26,8 @@ export const DateLimitInput = ({
   hasSurveyUpdatePermission = true,
   ...props
 }) => {
+  const { i18n } = useTranslation()
+  const adapterLocale = getDayjsLocale(i18n?.language)
   const anchorRef = useRef(null)
   const [isPickerOpen, setIsPickerOpen] = useState(false)
   const [diagnostics, setDiagnostics] = useState([])
@@ -67,9 +70,11 @@ export const DateLimitInput = ({
   }, [validateExpression, validationDelay, value])
 
   const trimmedValue = value?.trim() ?? ''
-  const pickedDate = DATE_PATTERN.test(trimmedValue)
-    ? dayJsHelper(trimmedValue)
-    : null
+  // A new object on every render would make the calendar jump back to the selected month
+  const pickedDate = useMemo(
+    () => (DATE_PATTERN.test(trimmedValue) ? dayJsHelper(trimmedValue) : null),
+    [trimmedValue]
+  )
 
   /**
    * Writes the date picked in the calendar to the setting and closes the calendar.
@@ -127,7 +132,11 @@ export const DateLimitInput = ({
           },
         }}
       >
-        <LocalizationProvider dateAdapter={AdapterDayjs}>
+        {/* Without adapterLocale MUI builds the weeks in English but takes the weekday labels from the global dayjs locale */}
+        <LocalizationProvider
+          dateAdapter={AdapterDayjs}
+          adapterLocale={adapterLocale}
+        >
           <DateCalendar value={pickedDate} onChange={handlePick} />
         </LocalizationProvider>
       </Popover>
