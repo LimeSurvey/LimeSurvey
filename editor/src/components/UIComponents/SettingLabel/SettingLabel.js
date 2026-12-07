@@ -1,8 +1,10 @@
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import { Form } from 'react-bootstrap'
 import { format } from 'util'
 
 import { decodeHtml } from 'helpers/decodeHtml'
+
+import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
 
 /**
  * Text of a setting's help as it is shown: entities are decoded, because some
@@ -32,7 +34,8 @@ export const useSettingLabelIds = (helpText) => {
 }
 
 /**
- * Label of a setting, with a button that shows or hides the setting's help text below it.
+ * Label of a setting, with an info icon that shows the setting's help text in a
+ * tooltip on hover and on keyboard focus.
  * @param {Object} props
  * @param {string|React.ReactNode} props.labelText The label.
  * @param {string} [props.helpText] Explains what the setting does, shown as written.
@@ -52,7 +55,6 @@ export const SettingLabel = ({
   htmlFor,
   helpId: helpIdProp,
 }) => {
-  const [isHelpShown, setIsHelpShown] = useState(false)
   const fallbackHelpId = `setting-help-${useId()}`
   const helpId = helpIdProp || fallbackHelpId
   const help = getSettingHelpText(helpText)
@@ -71,24 +73,25 @@ export const SettingLabel = ({
     <>
       <div className="setting-label">
         {label}
-        <button
-          type="button"
-          className="setting-label-help-toggle"
-          aria-expanded={isHelpShown}
-          aria-controls={helpId}
-          aria-label={
-            typeof labelText === 'string'
-              ? format(t('Help for %s'), labelText)
-              : t('Help')
-          }
-          onClick={() => setIsHelpShown((isShown) => !isShown)}
-        >
-          <i className="ri-information-line" aria-hidden="true" />
-        </button>
+        <TooltipContainer tip={help}>
+          <button
+            type="button"
+            className="setting-label-help-icon"
+            aria-label={
+              typeof labelText === 'string'
+                ? format(t('Help for %s'), labelText)
+                : t('Help')
+            }
+            aria-describedby={helpId}
+          >
+            <i className="ri-information-line" aria-hidden="true" />
+          </button>
+        </TooltipContainer>
       </div>
-      <div id={helpId} className="setting-label-help" hidden={!isHelpShown}>
+      {/* Read by screen readers as the description of the field and the icon */}
+      <span id={helpId} hidden>
         {help}
-      </div>
+      </span>
     </>
   )
 }

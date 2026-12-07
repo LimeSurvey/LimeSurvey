@@ -1,7 +1,7 @@
 // Import shared mocks
 import 'tests/mocks'
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { renderWithProviders } from 'tests/testUtils'
@@ -23,22 +23,34 @@ describe('SettingLabel', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  test('shows and hides the help text with the help button', async () => {
+  test('shows the help text in a tooltip on hover', async () => {
     render(<SettingLabel labelText="Hide tip" helpText="Hides the tip" />)
 
-    const button = screen.getByRole('button', { name: 'Help for Hide tip' })
-    const help = screen.getByText('Hides the tip')
+    const icon = screen.getByRole('button', { name: 'Help for Hide tip' })
+    expect(icon).toHaveAccessibleDescription('Hides the tip')
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
-    expect(button).toHaveAttribute('aria-expanded', 'false')
-    expect(button).toHaveAttribute('aria-controls', help.id)
-    expect(help).not.toBeVisible()
+    await userEvent.hover(icon)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Hides the tip'
+    )
 
-    await userEvent.click(button)
-    expect(button).toHaveAttribute('aria-expanded', 'true')
-    expect(help).toBeVisible()
+    await userEvent.unhover(icon)
+    await waitFor(() =>
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    )
+  })
 
-    await userEvent.click(button)
-    expect(help).not.toBeVisible()
+  test('shows the help text in a tooltip on keyboard focus', async () => {
+    render(<SettingLabel labelText="Hide tip" helpText="Hides the tip" />)
+
+    await userEvent.tab()
+    expect(
+      screen.getByRole('button', { name: 'Help for Hide tip' })
+    ).toHaveFocus()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Hides the tip'
+    )
   })
 
   test('shows the help as written, with entities of translations decoded', () => {
