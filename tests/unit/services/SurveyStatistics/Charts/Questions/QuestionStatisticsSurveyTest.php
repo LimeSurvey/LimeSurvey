@@ -33,7 +33,7 @@ class QuestionStatisticsSurveyTest extends TestBaseClass
         $activator->activate();
         Yii::app()->db->schema->refresh();
 
-        \SurveyDynamic::model(self::$surveyId)->insertRecords([
+        \Response::model(self::$surveyId)->insertRecords([
             'startlanguage' => 'en',
             'submitdate' => date('Y-m-d H:i:s'),
             'Q' . self::$listQuestion->qid => 'AO01',
