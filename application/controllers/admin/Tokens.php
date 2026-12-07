@@ -2626,7 +2626,8 @@ class Tokens extends SurveyCommonAction
         }
         /* Remove encrypted fields if the survey encryption method is hardened */
         if ($aData['surveyEncryptionmethod'] == "H") {
-            $aEncryptedAttributes = TokenDynamic::model($iSurveyId)->getAllEncryptedAttributes($iSurveyId, 'Token');
+            /* Survey settings only : the participant table may not exist yet */
+            $aEncryptedAttributes = $survey->getAllEncryptedAttributes($iSurveyId, 'Token');
             $aNewTokenTableFields = array_diff_key($aNewTokenTableFields, array_flip($aEncryptedAttributes));
         }
         $aData['aTokenTableFields'] = $aNewTokenTableFields;
