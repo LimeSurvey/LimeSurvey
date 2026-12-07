@@ -102,8 +102,8 @@ describe('useBuffer addToBuffer', () => {
     queryClient.setQueryData(permissionKey, true)
     const { result } = renderHook(() => useBuffer(), { wrapper })
 
-    result.current.addToBuffer(operation)
-
+    // Callers only show the change once it is queued
+    expect(result.current.addToBuffer(operation)).toBe(true)
     expect(queryClient.getQueryData([STATES.BUFFER])).toHaveLength(1)
   })
 
@@ -127,8 +127,7 @@ describe('useBuffer addToBuffer', () => {
     queryClient.setQueryData(permissionKey, false)
     const { result } = renderHook(() => useBuffer(), { wrapper })
 
-    result.current.addToBuffer(operation)
-
+    expect(result.current.addToBuffer(operation)).toBe(false)
     expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([])
   })
 })

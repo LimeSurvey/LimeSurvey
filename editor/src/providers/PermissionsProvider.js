@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useLocation } from 'react-router-dom'
 
-import { useAppState, useAuth, useUserService } from 'hooks'
+import { useAppState, useAuth, useCanViewResults, useUserService } from 'hooks'
 import { STATES } from 'helpers'
 import { EFFECTIVE_PERMISSION_STATES } from 'helpers/constants/constants'
 import { queryClient } from 'queryClient'
@@ -25,14 +25,7 @@ export const PermissionsProvider = ({ children }) => {
   const [hasSurveyReadPermission, setHasSurveyReadPermission] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [hasResponsesReadPermission] = useAppState(
-    STATES.HAS_RESPONSES_READ_PERMISSION,
-    false
-  )
-  const [hasResponsesUpdatePermission] = useAppState(
-    STATES.HAS_RESPONSES_UPDATE_PERMISSION,
-    false
-  )
+  const canViewResults = useCanViewResults()
   const [permissions, setPermissions] = useAppState(
     STATES.USER_PERMISSIONS,
     null
@@ -94,8 +87,10 @@ export const PermissionsProvider = ({ children }) => {
       })
       .catch(() => {})
 
+    // Aborted as well when the load above starts again, e.g. on a survey
+    // switch: A late reload would replace the new survey's permissions
     return () => controller.abort()
-  }, [permissionsReloadRequest])
+  }, [permissionsReloadRequest, auth?.token, surveyId])
 
   useEffect(() => {
     // Resolved by the backend, incl. survey group inheritance. Cleared while
@@ -132,14 +127,15 @@ export const PermissionsProvider = ({ children }) => {
     )
   }
 
-  // Check if we're on the responses route th
-  const isResponsesRoute = pathname.startsWith('/responses/')
+  const noPermission = (
+    <h1 className="d-flex vh-100 justify-content-center align-items-center">
+      {t(`You don't have permission to access this page.`)}
+    </h1>
+  )
 
-  if (
-    isResponsesRoute &&
-    (hasResponsesReadPermission || hasResponsesUpdatePermission)
-  ) {
-    return children
+  // The results pages show responses: Reading the survey isn't enough
+  if (pathname.startsWith('/responses/')) {
+    return canViewResults ? children : noPermission
   }
 
   // surveyUpdate: The user may change at least one area of the survey
@@ -151,9 +147,5 @@ export const PermissionsProvider = ({ children }) => {
     return children
   }
 
-  return (
-    <h1 className="d-flex vh-100 justify-content-center align-items-center">
-      {t(`You don't have permission to access this page.`)}
-    </h1>
-  )
+  return noPermission
 }

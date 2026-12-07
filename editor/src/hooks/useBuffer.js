@@ -44,6 +44,14 @@ export const useBuffer = () => {
     queryClient.setQueryData([STATES.BUFFER], newOperations)
   }, [])
 
+  /**
+   * Queues a change to be saved, if the user has the permissions it needs.
+   * @param {Object} operation The change to queue.
+   * @param {boolean} [updateCurrentOperation=true] Whether to merge it into a
+   *   queued change of the same entity.
+   * @returns {boolean} Whether the change is queued: Callers that show a
+   *   change only once it is queued must not show a refused one.
+   */
   const addToBuffer = (operation, updateCurrentOperation = true) => {
     const operationBuffer = new OperationsBuffer(
       queryClient.getQueryData([STATES.BUFFER])
@@ -51,11 +59,12 @@ export const useBuffer = () => {
     const survey = queryClient.getQueryData([STATES.SURVEY])?.survey
 
     if (!survey) {
-      return
+      return false
     }
 
+    // Nothing is saved in Storybook, but the change is shown as usual
     if (process.env.STORYBOOK_DEV === 'true') {
-      return
+      return true
     }
 
     // Safety net behind the locked fields: Without the permission the server
@@ -66,7 +75,7 @@ export const useBuffer = () => {
     if (!isAllowed) {
       // Shown on screen already: Tell the user that it isn't saved
       errorToast(t("Not saved: You don't have permission for this change."))
-      return
+      return false
     }
 
     operationBuffer.addOperation(operation, updateCurrentOperation)
@@ -74,6 +83,7 @@ export const useBuffer = () => {
 
     setBuffer(operationBuffer.getOperations(), operationBuffer.bufferHash)
     removeError(operation.id, operation.entity)
+    return true
   }
 
   // Discards all queued answer changes of a question
@@ -86,10 +96,32 @@ export const useBuffer = () => {
     removeError(qid, Entities.answer)
   }
 
+  /**
+   * Discards a queued change that wasn't sent yet. Changes being saved already
+   * left the queue, so they can't be discarded.
+   * @param {string|number} id The id of the changed entity.
+   * @param {string} op The operation of the change, e.g. update.
+   * @param {string} entity The entity of the change.
+   * @returns {boolean} Whether the change was still queued and is discarded.
+   */
+  const removeOperationFromBuffer = (id, op, entity) => {
+    const operationBuffer = new OperationsBuffer(
+      queryClient.getQueryData([STATES.BUFFER])
+    )
+    if (!operationBuffer.removeOperation(id, op, entity)) {
+      return false
+    }
+    setBuffer(operationBuffer.getOperations())
+    removeError(id, entity)
+
+    return true
+  }
+
   return {
     operationsBuffer: new OperationsBuffer(data, hash),
     addToBuffer,
     removeAnswersFromBuffer,
+    removeOperationFromBuffer,
     clearBuffer,
     setBuffer,
   }

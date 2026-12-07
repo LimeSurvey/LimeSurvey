@@ -4,6 +4,7 @@ import classNames from 'classnames'
 
 import {
   useAppState,
+  useCanViewResults,
   useSurveyImportService,
   useToggleQuestionCodes,
 } from 'hooks'
@@ -42,6 +43,7 @@ export const TopBarActions = ({
   const { areCodesVisible, toggleQuestionCodes } = useToggleQuestionCodes()
   const [siteSettings = {}] = useAppState(STATES.SITE_SETTINGS, {})
   const [permissions] = useAppState(STATES.USER_PERMISSIONS)
+  const canViewResults = useCanViewResults()
   const [, startEditorTutorial] = useAppState(
     STATES.START_EDITOR_TUTORIAL,
     false
@@ -97,18 +99,24 @@ export const TopBarActions = ({
         tooltip: t('Current page'),
       },
     },
-    {
-      type: 'item',
-      label: t('Results'),
-      icon: 'ri-bar-chart-2-line',
-      url: `#/responses/${survey.sid}`,
-      disabled: {
-        state: !isSurveyActive || isActiveMenuItem(`/responses/${survey.sid}`),
-        tooltip: !isSurveyActive
-          ? getTooltipMessages().SURVEY_NOT_ACTIVE_NO_RESULTS
-          : t('Current page'),
-      },
-    },
+    // Hidden without the permission to see the responses
+    ...(canViewResults
+      ? [
+          {
+            type: 'item',
+            label: t('Results'),
+            icon: 'ri-bar-chart-2-line',
+            url: `#/responses/${survey.sid}`,
+            disabled: {
+              state:
+                !isSurveyActive || isActiveMenuItem(`/responses/${survey.sid}`),
+              tooltip: !isSurveyActive
+                ? getTooltipMessages().SURVEY_NOT_ACTIVE_NO_RESULTS
+                : t('Current page'),
+            },
+          },
+        ]
+      : []),
     {
       type: 'divider',
     },

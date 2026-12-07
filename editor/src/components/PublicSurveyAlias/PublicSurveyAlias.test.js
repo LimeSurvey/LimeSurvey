@@ -1,5 +1,6 @@
 import React from 'react'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import surveyData from 'helpers/data/survey-detail.json'
@@ -107,5 +108,24 @@ describe('PublicSurveyAlias - alias card actions slot', () => {
     renderComponent({ showPluginActions: true }, false)
 
     expect(screen.queryByText('Customize link')).not.toBeInTheDocument()
+  })
+
+  it('shows the link read-only with a tooltip without the texts permission', async () => {
+    pluginManager.hasPlugin.mockReturnValue(false)
+    renderComponent({}, false)
+
+    const link = screen.getByPlaceholderText('Enter survey alias')
+    expect(link).toHaveAttribute('readonly')
+    expect(link).toBeEnabled()
+
+    await userEvent.hover(link)
+    expect(await screen.findByText('No permission.')).toBeInTheDocument()
+  })
+
+  it('keeps the link locked without a tooltip with the texts permission', () => {
+    pluginManager.hasPlugin.mockReturnValue(false)
+    renderComponent({}, true)
+
+    expect(screen.getByPlaceholderText('Enter survey alias')).toBeDisabled()
   })
 })

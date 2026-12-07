@@ -151,7 +151,9 @@ export const PublicSurveyAlias = ({
             setSurveyAlias(value)
           }}
           placeholder={t('Enter survey alias')}
-          disabled={!isEditingAlias}
+          // Without the permission: Read-only, with a tooltip telling why
+          disabled={!isEditingAlias && hasUpdatePermission}
+          noPermissionDisabled={!hasUpdatePermission}
           Icon={isEditingAlias ? null : <CopyButton onClick={copySurveyLink} />}
           inputClass={`border-none p-0 text-cursor ${isEditingAlias ? '' : ''}`}
           inputRef={inputRef}

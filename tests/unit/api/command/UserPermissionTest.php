@@ -222,6 +222,63 @@ class UserPermissionTest extends TestBaseClass
     }
 
     /**
+     * The results overview and the statistics need the statistics permission,
+     * exporting the responses the response export permission: Reading the
+     * responses gives neither.
+     *
+     * @return void
+     */
+    public function testStatisticsAndResponsesExportHaveTheirOwnFlags(): void
+    {
+        $responsesRead = $this->getEffectivePermissions(['responses' => ['read']]);
+        $this->assertTrue($responsesRead['responsesRead']);
+        $this->assertFalse($responsesRead['statisticsRead']);
+        $this->assertFalse($responsesRead['responsesExport']);
+
+        $this->assertTrue(
+            $this->getEffectivePermissions(['statistics' => ['read']])['statisticsRead']
+        );
+        $this->assertTrue(
+            $this->getEffectivePermissions(['responses' => ['export']])['responsesExport']
+        );
+    }
+
+    /**
+     * Deleting responses is a right of its own: Reading or changing the
+     * responses doesn't allow deleting them.
+     *
+     * @return void
+     */
+    public function testResponsesDeleteHasItsOwnFlag(): void
+    {
+        $readAndUpdate = $this->getEffectivePermissions(['responses' => ['read', 'update']]);
+        $this->assertFalse($readAndUpdate['responsesDelete']);
+
+        $this->assertTrue(
+            $this->getEffectivePermissions(['responses' => ['delete']])['responsesDelete']
+        );
+    }
+
+    /**
+     * The responses list needs the response read permission itself: The
+     * update or statistics permission alone doesn't list the responses.
+     *
+     * @return void
+     */
+    public function testResponsesListNeedsResponsesReadPermission(): void
+    {
+        $this->assertTrue(
+            $this->getEffectivePermissions(['responses' => ['read']])['responsesList']
+        );
+        $this->assertFalse(
+            $this->getEffectivePermissions(['responses' => ['update']])['responsesList']
+        );
+        $this->assertFalse(
+            $this->getEffectivePermissions(['statistics' => ['read']])['responsesList']
+        );
+    }
+
+    /**
      * Runs the command for survey 123 with the given permissions and returns its effective flags.
      *
      * @param array<string, string[]> $granted The granted survey rights per permission, e.g. ['surveycontent' => ['update']].

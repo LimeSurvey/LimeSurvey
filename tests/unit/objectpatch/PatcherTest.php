@@ -5,6 +5,7 @@ namespace ls\tests\unit\objectpatch;
 use ls\tests\TestBaseClass;
 
 use LimeSurvey\ObjectPatch\ObjectPatchException;
+use LimeSurvey\ObjectPatch\Op\OpStandard;
 use LimeSurvey\ObjectPatch\Patcher;
 use LimeSurvey\ObjectPatch\OpHandler\OpHandlerInterface;
 
@@ -84,5 +85,69 @@ class PatcherTest extends TestBaseClass
 
         $patcher = new Patcher();
         $patcher->applyPatch($patch);
+    }
+
+    /**
+     * @testdox handleOp() returns the validation errors and doesn't apply an invalid operation
+     *
+     * @return void
+     */
+    public function testHandleOpReturnsValidationErrorsWithoutApplying(): void
+    {
+        $opHandler = \Mockery::mock(OpHandlerInterface::class);
+        $opHandler->shouldReceive('canHandle')->andReturn(true);
+        $opHandler->shouldReceive('validateOperation')->andReturn(['validationErrors' => ['Invalid']]);
+        $opHandler->shouldNotReceive('handle');
+
+        $patcher = new Patcher();
+        $patcher->addOpHandler($opHandler);
+
+        $this->assertSame(['validationErrors' => ['Invalid']], $patcher->handleOp($this->personOp()));
+    }
+
+    /**
+     * @testdox handleOp() returns the handler's result of a valid operation
+     *
+     * @return void
+     */
+    public function testHandleOpReturnsTheResultOfAValidOperation(): void
+    {
+        $opHandler = \Mockery::mock(OpHandlerInterface::class);
+        $opHandler->shouldReceive('canHandle')->andReturn(true);
+        $opHandler->shouldReceive('validateOperation')->andReturn([]);
+        $opHandler->shouldReceive('handle')->once()->andReturn(['id' => 5]);
+
+        $patcher = new Patcher();
+        $patcher->addOpHandler($opHandler);
+
+        $this->assertSame(['id' => 5], $patcher->handleOp($this->personOp()));
+    }
+
+    /**
+     * @testdox handleOp() returns an empty result when the handler returns no array
+     *
+     * @return void
+     */
+    public function testHandleOpReturnsAnEmptyResultForANonArrayResult(): void
+    {
+        $opHandler = \Mockery::mock(OpHandlerInterface::class);
+        $opHandler->shouldReceive('canHandle')->andReturn(true);
+        $opHandler->shouldReceive('validateOperation')->andReturn([]);
+        $opHandler->shouldReceive('handle')->once()->andReturn(true);
+
+        $patcher = new Patcher();
+        $patcher->addOpHandler($opHandler);
+
+        $this->assertSame([], $patcher->handleOp($this->personOp()));
+    }
+
+    /**
+     * An operation that creates a person.
+     *
+     * @return OpStandard The operation.
+     */
+    private function personOp(): OpStandard
+    {
+        return OpStandard::factory('person', 'create', 1, ['name' => 'John'], []);
     }
 }

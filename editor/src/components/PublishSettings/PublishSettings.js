@@ -4,9 +4,10 @@ import classNames from 'classnames'
 
 import { useAppState, useSurveyArchive } from 'hooks'
 import { STATES } from 'helpers'
-import { getTooltipMessages } from 'helpers/options'
 import { Button, TooltipContainer } from 'components'
 import { CheckIcon, StopIcon } from 'components/icons'
+
+import { getActivationTip } from './getActivationTip'
 
 export const PublishSettings = ({
   operationsLength = 0,
@@ -30,34 +31,6 @@ export const PublishSettings = ({
     [surveyArchives]
   )
 
-  const getActivateTip = () => {
-    if (isSurveyActive) {
-      return t(
-        'When deactivated, responses will be archived. You will then be able to add or delete questions, question groups, and settings again.'
-      )
-    }
-
-    if (numberOfQuestions === 0) {
-      return t('You must have at least one question.')
-    }
-
-    if (operationsLength) {
-      return t('Waiting for changes to be saved...')
-    }
-
-    if (!hasSurveyActivationPermission) {
-      return getTooltipMessages().NO_PERMISSION
-    }
-
-    return surveyHasArchivedResponses
-      ? t(
-          'When reactivated, you will not be able to add or delete questions, question groups, or sub-questions. However, you can still edit text.'
-        )
-      : t(
-          'When activated, you will not be able to add or delete questions, question groups, or sub-questions. However, you can still edit text.'
-        )
-  }
-
   const isButtonDisabled =
     surveyPublishRunning ||
     operationsLength ||
@@ -75,7 +48,13 @@ export const PublishSettings = ({
       <TooltipContainer
         placement="bottom"
         showTip={true}
-        tip={getActivateTip()}
+        tip={getActivationTip({
+          isSurveyActive,
+          numberOfQuestions,
+          hasOperations: !!operationsLength,
+          hasSurveyActivationPermission,
+          surveyHasArchivedResponses,
+        })}
       >
         <Button
           variant={isSurveyActive ? 'danger' : 'success'}

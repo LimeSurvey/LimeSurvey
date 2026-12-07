@@ -56,13 +56,41 @@ class Patcher
      */
     public function handleOp(OpInterface $op): array
     {
-        $opHandler = $this->findOpHandler($op);
-        $validateOperation = $opHandler->validateOperation($op);
-        if (!empty($validateOperation)) {
-            return $validateOperation;
+        [$opHandler, $validationErrors] = $this->validateOp($op);
+        if (!empty($validationErrors)) {
+            return $validationErrors;
         }
-        $return = $opHandler->handle($op);
-        return is_array($return) ? $return : [];
+        return $this->applyOp($opHandler, $op);
+    }
+
+    /**
+     * Finds the operation's handler and validates the operation with it,
+     * without applying it. Subclasses that must tell an operation rejected
+     * before it was applied from one that failed while being applied call this
+     * and applyOp() on their own.
+     *
+     * @param OpInterface $op The operation to validate.
+     * @return array{0: OpHandlerInterface, 1: array} The handler of the operation,
+     *   and its validation errors: Empty when the operation is valid.
+     * @throws ObjectPatchException If no handler can handle the operation.
+     */
+    protected function validateOp(OpInterface $op): array
+    {
+        $opHandler = $this->findOpHandler($op);
+        return [$opHandler, $opHandler->validateOperation($op)];
+    }
+
+    /**
+     * Applies a validated operation with its handler.
+     *
+     * @param OpHandlerInterface $opHandler The handler of the operation, as returned by validateOp().
+     * @param OpInterface $op The operation to apply.
+     * @return array The handler's result: Empty when the handler returns no array.
+     */
+    protected function applyOp(OpHandlerInterface $opHandler, OpInterface $op): array
+    {
+        $result = $opHandler->handle($op);
+        return is_array($result) ? $result : [];
     }
 
     /**

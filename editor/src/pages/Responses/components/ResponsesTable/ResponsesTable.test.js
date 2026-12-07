@@ -1,9 +1,11 @@
 import 'tests/mocks'
 
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClientProvider } from '@tanstack/react-query'
 
-import { Toast } from 'helpers'
+import { STATES, Toast } from 'helpers'
+import { queryClient } from 'queryClient'
 import { ResponsesTable } from './ResponsesTable'
 
 jest.mock('helpers', () => ({
@@ -76,24 +78,46 @@ const noop = () => {}
 const stableSorting = []
 const stableColumnsFilters = []
 
-const renderResponsesTableElement = (responsesData) => (
-  <ResponsesTable
-    survey={survey}
-    showFilters={false}
-    sortedColumnId={null}
-    sorting={stableSorting}
-    setSorting={noop}
-    responsesData={responsesData}
-    pagination={{ pageIndex: 0, pageSize: 10 }}
-    setPagination={noop}
-    columnsFilters={stableColumnsFilters}
-    setColumnsFilters={noop}
-    hideActions={true}
-  />
+const renderResponsesTableElement = (
+  responsesData,
+  { hideActions = true } = {}
+) => (
+  <QueryClientProvider client={queryClient}>
+    <ResponsesTable
+      survey={survey}
+      showFilters={false}
+      sortedColumnId={null}
+      sorting={stableSorting}
+      setSorting={noop}
+      responsesData={responsesData}
+      pagination={{ pageIndex: 0, pageSize: 10 }}
+      setPagination={noop}
+      columnsFilters={stableColumnsFilters}
+      setColumnsFilters={noop}
+      hideActions={hideActions}
+    />
+  </QueryClientProvider>
 )
 
-const renderResponsesTable = (responsesData = buildResponsesData()) =>
-  render(renderResponsesTableElement(responsesData))
+const renderResponsesTable = (responsesData = buildResponsesData(), options) =>
+  render(renderResponsesTableElement(responsesData, options))
+
+/**
+ * Sets the response permissions of the current user.
+ * @param {{update: boolean, delete: boolean}} permissions Whether the user may update and delete responses.
+ * @returns {Promise<void>} Resolves after the re-render.
+ */
+const setResponsePermissions = (permissions) =>
+  act(async () => {
+    queryClient.setQueryData(
+      ['appState', STATES.HAS_RESPONSES_UPDATE_PERMISSION],
+      permissions.update
+    )
+    queryClient.setQueryData(
+      ['appState', STATES.HAS_RESPONSES_DELETE_PERMISSION],
+      permissions.delete
+    )
+  })
 
 describe('ResponsesTable - bulk "Download files" action', () => {
   beforeAll(() => {
@@ -159,5 +183,81 @@ describe('ResponsesTable - bulk "Download files" action', () => {
     expect(Toast).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'No files to download!' })
     )
+  })
+})
+
+describe('ResponsesTable - delete actions and permissions', () => {
+  beforeAll(() => {
+    globalThis.t = (text) => text
+  })
+
+  /**
+   * Opens the action menu of the first response row.
+   * @param {Object} user The user-event instance.
+   * @returns {Promise<HTMLElement>} The opened menu.
+   */
+  const openRowMenu = async (user) => {
+    await user.click(screen.getAllByTestId('meatball-menu-button')[0])
+    return screen.findByTestId('meatball-menu-overlay')
+  }
+
+  /**
+   * Selects every response, which shows the bulk actions.
+   * @param {Object} user The user-event instance.
+   * @returns {Promise<void>} Resolves after the selection.
+   */
+  const selectAll = (user) => user.click(screen.getAllByRole('checkbox')[0])
+
+  test('Should hide deleting responses and their files without the permissions', async () => {
+    const user = userEvent.setup()
+    await setResponsePermissions({ update: false, delete: false })
+    renderResponsesTable(buildResponsesData(), { hideActions: false })
+
+    const menu = within(await openRowMenu(user))
+    expect(menu.getByText('View/edit response details')).toBeInTheDocument()
+    expect(menu.getByText('Download all response files')).toBeInTheDocument()
+    expect(menu.queryByText('Delete all response files')).toBeNull()
+    expect(menu.queryByText('Delete this response')).toBeNull()
+
+    await selectAll(user)
+    expect(
+      screen.getByRole('button', { name: 'Download files' })
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Delete attachments' })
+    ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+  })
+
+  test('Should offer deleting the files with the update permission only', async () => {
+    const user = userEvent.setup()
+    await setResponsePermissions({ update: true, delete: false })
+    renderResponsesTable(buildResponsesData(), { hideActions: false })
+
+    const menu = within(await openRowMenu(user))
+    expect(menu.getByText('Delete all response files')).toBeInTheDocument()
+    expect(menu.queryByText('Delete this response')).toBeNull()
+
+    await selectAll(user)
+    expect(
+      screen.getByRole('button', { name: 'Delete attachments' })
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+  })
+
+  test('Should offer deleting the responses with the delete permission', async () => {
+    const user = userEvent.setup()
+    await setResponsePermissions({ update: false, delete: true })
+    renderResponsesTable(buildResponsesData(), { hideActions: false })
+
+    const menu = within(await openRowMenu(user))
+    expect(menu.getByText('Delete this response')).toBeInTheDocument()
+    expect(menu.queryByText('Delete all response files')).toBeNull()
+
+    await selectAll(user)
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Delete attachments' })
+    ).toBeNull()
   })
 })

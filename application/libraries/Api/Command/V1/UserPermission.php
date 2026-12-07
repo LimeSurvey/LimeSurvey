@@ -77,12 +77,15 @@ class UserPermission implements CommandInterface
      * participant table), importing creates a survey (global survey create).
      *
      * surveyActivation is the right to activate and deactivate the survey, which
-     * the server checks on its own, independent of surveyUpdate.
+     * the server checks on its own, independent of surveyUpdate. responsesList
+     * lists the responses, responsesExport exports them, responsesDelete
+     * deletes them, statisticsRead opens the results overview and the statistics.
      *
      * @param int $surveyId The survey to resolve the permissions for.
      * @return array<string, bool> The flags surveyRead, surveyUpdate, the area flags, tokensCreate,
-     *   tokensDelete, participantsAccess, responsesRead, responsesUpdate, responsesCreate,
-     *   surveyActivation, surveyExport, surveyArchiveExport and surveyCreate.
+     *   tokensDelete, participantsAccess, responsesRead, responsesUpdate, responsesList, responsesExport,
+     *   responsesDelete, statisticsRead, responsesCreate, surveyActivation, surveyExport, surveyArchiveExport
+     *   and surveyCreate.
      */
     private function getEffectiveSurveyPermissions(int $surveyId): array
     {
@@ -118,6 +121,12 @@ class UserPermission implements CommandInterface
                 || $can('responses', 'update')
                 || $can('statistics', 'read'),
             'responsesUpdate' => $can('responses', 'update'),
+            // The responses list itself, unlike responsesRead
+            'responsesList' => $can('responses', 'read'),
+            'responsesExport' => $can('responses', 'export'),
+            'responsesDelete' => $can('responses', 'delete'),
+            // The results overview and the statistics
+            'statisticsRead' => $can('statistics', 'read'),
             // Keeping the archived responses on activation restores them
             'responsesCreate' => $can('responses', 'create'),
             'surveyActivation' => $can('surveyactivation', 'update'),

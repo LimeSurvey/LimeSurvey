@@ -274,6 +274,105 @@ class SurveyPatchPermissionTest extends TestBaseClass
     }
 
     /**
+     * In an active survey with participants, a deactivation earlier in the same
+     * patch archives the participant table, and the restore would bring it back.
+     * So the restore needs the participant permission before anything is applied.
+     *
+     * @return void
+     */
+    public function testRestoringParticipantsArchivedInTheSamePatchNeedsParticipantCreatePermission(): void
+    {
+        $handler = $this->importHandlerWithoutArchivedParticipants();
+        $patch = [$this->deactivateOp(), $this->restoreResponsesOp()];
+
+        $this->setActiveWithParticipants(true);
+        try {
+            // Responses and participants may be created
+            \Yii::app()->session['loginID'] = self::$responsesTokensUserId;
+            $handler->checkPatchPermission($this->restoreResponsesOp(), $patch);
+
+            // Only responses may be created
+            \Yii::app()->session['loginID'] = self::$responsesUserId;
+            $this->expectException(PermissionDeniedException::class);
+            $handler->checkPatchPermission($this->restoreResponsesOp(), $patch);
+        } finally {
+            $this->setActiveWithParticipants(false);
+        }
+    }
+
+    /**
+     * Without a deactivation in the same patch, the participant table of an
+     * active survey stays where it is: The restore doesn't touch it, so the
+     * response create permission is enough.
+     *
+     * @return void
+     */
+    public function testRestoreWithoutDeactivationNeedsOnlyResponsesCreatePermission(): void
+    {
+        $handler = $this->importHandlerWithoutArchivedParticipants();
+
+        $this->setActiveWithParticipants(true);
+        try {
+            \Yii::app()->session['loginID'] = self::$responsesUserId;
+            $handler->checkPermission($this->restoreResponsesOp());
+            $handler->checkPatchPermission(
+                $this->restoreResponsesOp(),
+                [$this->questionCodeOpStandard(), $this->restoreResponsesOp()]
+            );
+            $this->addToAssertionCount(1);
+        } finally {
+            $this->setActiveWithParticipants(false);
+        }
+    }
+
+    /**
+     * A restore with an invalid survey id fails on its own when it is applied:
+     * The permission check up front doesn't reject the whole patch for it.
+     *
+     * @return void
+     */
+    public function testRestoreWithInvalidSurveyIdIsNotAPermissionError(): void
+    {
+        $handler = $this->importHandlerWithoutArchivedParticipants();
+        $op = OpStandard::factory(
+            'importResponses',
+            'update',
+            'abc',
+            ['timestamp' => 20250303173908],
+            ['id' => self::$surveyId]
+        );
+
+        \Yii::app()->session['loginID'] = self::$responsesUserId;
+        $this->expectException(NotFoundException::class);
+        $handler->checkPermission($op);
+    }
+
+    /**
+     * Right before the restore, an active survey's participant table doesn't count:
+     * An activation earlier in the same patch creates it for closed access, and
+     * the restore doesn't touch it. Only an archived participant table does.
+     *
+     * @return void
+     */
+    public function testRestoreAfterActivationInTheSamePatchNeedsOnlyResponsesCreatePermission(): void
+    {
+        $surveyActivate = \Mockery::mock(SurveyActivate::class);
+        $surveyActivate->shouldReceive('hasArchivedParticipants')
+            ->with(self::$surveyId)
+            ->andReturn(false);
+        $handler = new OpHandlerImport($surveyActivate);
+
+        // As after the activation of a survey with closed access
+        $this->setActiveWithParticipants(true);
+        try {
+            \Yii::app()->session['loginID'] = self::$responsesUserId;
+            $this->assertSame([], $handler->validateOperation($this->restoreResponsesOp()));
+        } finally {
+            $this->setActiveWithParticipants(false);
+        }
+    }
+
+    /**
      * An operation no handler accepts fails on its own: The other operations are still applied.
      *
      * @return void
@@ -610,6 +709,78 @@ class SurveyPatchPermissionTest extends TestBaseClass
             [':sid' => self::$surveyId]
         );
         \Survey::model()->resetCache();
+    }
+
+    /**
+     * Activates the test survey with a participant table, or deactivates it and
+     * drops the table again. Only the state is changed: Nothing is archived.
+     *
+     * @param bool $active Whether the survey is active with a participant table.
+     * @return void
+     */
+    private function setActiveWithParticipants(bool $active): void
+    {
+        $db = \Yii::app()->db;
+        if ($active) {
+            \Token::createTable(self::$surveyId);
+        } elseif (tableExists('{{tokens_' . self::$surveyId . '}}')) {
+            $db->createCommand()->dropTable('{{tokens_' . self::$surveyId . '}}');
+        }
+        $db->schema->refresh();
+        $db->createCommand()->update(
+            '{{surveys}}',
+            ['active' => $active ? 'Y' : 'N'],
+            'sid = :sid',
+            [':sid' => self::$surveyId]
+        );
+        \Survey::model()->resetCache();
+    }
+
+    /**
+     * The restore handler, for a survey without archived participants.
+     *
+     * @return OpHandlerImport The handler.
+     */
+    private function importHandlerWithoutArchivedParticipants(): OpHandlerImport
+    {
+        $surveyActivate = \Mockery::mock(SurveyActivate::class);
+        $surveyActivate->shouldReceive('hasArchivedParticipants')
+            ->with(self::$surveyId)
+            ->andReturn(false);
+        return new OpHandlerImport($surveyActivate);
+    }
+
+    /**
+     * An operation that deactivates the test survey.
+     *
+     * @return OpStandard The operation.
+     */
+    private function deactivateOp(): OpStandard
+    {
+        return OpStandard::factory(
+            'surveyStatus',
+            'update',
+            self::$surveyId,
+            ['deactivate' => true],
+            ['id' => self::$surveyId]
+        );
+    }
+
+    /**
+     * An operation that changes a question code of the test survey, as an object.
+     *
+     * @return OpStandard The operation.
+     */
+    private function questionCodeOpStandard(): OpStandard
+    {
+        $op = $this->questionCodeOp();
+        return OpStandard::factory(
+            $op['entity'],
+            $op['op'],
+            $op['id'],
+            $op['props'],
+            ['id' => self::$surveyId]
+        );
     }
 
     /**

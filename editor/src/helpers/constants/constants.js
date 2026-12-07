@@ -79,7 +79,11 @@ export const STATES = {
   PERMISSIONS_RELOAD_REQUEST: 'permissions_reload_request',
   HAS_RESPONSES_READ_PERMISSION: 'has_responses_read_permission',
   HAS_RESPONSES_UPDATE_PERMISSION: 'has_responses_update_permission',
+  HAS_RESPONSES_LIST_PERMISSION: 'has_responses_list_permission',
   HAS_RESPONSES_CREATE_PERMISSION: 'has_responses_create_permission',
+  HAS_RESPONSES_EXPORT_PERMISSION: 'has_responses_export_permission',
+  HAS_RESPONSES_DELETE_PERMISSION: 'has_responses_delete_permission',
+  HAS_STATISTICS_READ_PERMISSION: 'has_statistics_read_permission',
   SURVEY_REQUEST_UTC_TIMESTAMP: 'survey_request_utc_timestamp',
   REQUESTED_SURVEY_ID: 'requested_survey_id',
   LOADED_SURVEY_ID: 'loaded_survey_id',
@@ -104,7 +108,11 @@ export const EFFECTIVE_PERMISSION_STATES = {
   surveyActivation: STATES.HAS_SURVEY_ACTIVATION_PERMISSION,
   responsesRead: STATES.HAS_RESPONSES_READ_PERMISSION,
   responsesUpdate: STATES.HAS_RESPONSES_UPDATE_PERMISSION,
+  responsesList: STATES.HAS_RESPONSES_LIST_PERMISSION,
   responsesCreate: STATES.HAS_RESPONSES_CREATE_PERMISSION,
+  responsesExport: STATES.HAS_RESPONSES_EXPORT_PERMISSION,
+  responsesDelete: STATES.HAS_RESPONSES_DELETE_PERMISSION,
+  statisticsRead: STATES.HAS_STATISTICS_READ_PERMISSION,
 }
 
 export const TUTORIALS = {

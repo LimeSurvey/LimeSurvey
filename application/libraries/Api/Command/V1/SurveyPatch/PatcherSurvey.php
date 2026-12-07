@@ -78,6 +78,8 @@ class PatcherSurvey extends Patcher
     /**
      * Applies the operations of the patch. The permission for every operation is
      * checked first: If the user may not apply one of them, none is applied.
+     * The survey's last modified date is only updated if an operation may have
+     * saved something: Not if every operation was rejected by its validation.
      *
      * @param ?mixed $patch The operations to apply.
      * @param ?array $context The context of the operations, such as the survey id.
@@ -107,15 +109,22 @@ class PatcherSurvey extends Patcher
             foreach ($patch as $key => $patchOpData) {
                 $op = $ops[$key];
                 try {
-                    $response = $this->handleOp($op);
+                    [$opHandler, $validationErrors] = $this->validateOp($op);
+                } catch (\Exception $e) {
+                    // Rejected before it was applied, e.g. a missing entity: Nothing was saved
+                    $this->surveyResponse->handleException($e, $op);
+                    continue;
+                }
+                try {
+                    $response = $validationErrors;
+                    if (empty($validationErrors)) {
+                        $mayHaveChanged = true;
+                        $response = $this->applyOp($opHandler, $op);
+                    }
                     $this->surveyResponse->handleResponse($response);
                     $entityMap[$patchOpData['entity']] = $patchOpData['id'] ?? null;
-                    if (!array_key_exists('validationErrors', $response)) {
-                        $mayHaveChanged = true;
-                    }
                 } catch (\Exception $e) {
                     // A failed operation may have saved part of its changes
-                    $mayHaveChanged = true;
                     $this->surveyResponse->handleException($e, $op);
                 }
             }
@@ -156,7 +165,11 @@ class PatcherSurvey extends Patcher
                 throw new PermissionDeniedException('Permission denied');
             }
             try {
-                $opHandler->checkPermission($op);
+                if ($opHandler instanceof OpHandlerPatchPermissionInterface) {
+                    $opHandler->checkPatchPermission($op, $ops);
+                } else {
+                    $opHandler->checkPermission($op);
+                }
             } catch (PermissionDeniedException $e) {
                 throw $e;
             } catch (\Throwable $e) {

@@ -1,4 +1,5 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { useNavigate } from 'react-router-dom'
 
 import 'tests/mocks'
 import { renderWithProviders, setAppState } from 'tests/testUtils'
@@ -9,9 +10,30 @@ import { PermissionsProvider } from './PermissionsProvider'
 
 const mockGetUserPermissions = jest.fn()
 
+// The results pages: Set to open them instead of the survey editor
+let mockPathname = null
+jest.mock('react-router-dom', () => {
+  const actual = jest.requireActual('react-router-dom')
+  return {
+    ...actual,
+    useLocation: () => {
+      const location = actual.useLocation()
+      return mockPathname ? { ...location, pathname: mockPathname } : location
+    },
+  }
+})
+
 jest.mock('hooks/useUserService', () => ({
   useUserService: () => ({ getUserPermissions: mockGetUserPermissions }),
 }))
+
+const permissionsWithResults = (effective) => ({
+  permissions: {
+    global: {},
+    survey: {},
+    effective: { surveyRead: true, ...effective },
+  },
+})
 
 const permissionsWithArchiveExport = (surveyArchiveExport) => ({
   permissions: {
@@ -23,18 +45,32 @@ const permissionsWithArchiveExport = (surveyArchiveExport) => ({
 
 // Resolves after a moment, like a real request: The app state is only
 // initialized once the provider rendered
-const respondWith = (value) => () =>
-  new Promise((resolve) => setTimeout(() => resolve(value), 10))
+const respondWith =
+  (value, delay = 10) =>
+  () =>
+    new Promise((resolve) => setTimeout(() => resolve(value), delay))
 const failWith = (error) => () =>
   new Promise((resolve, reject) => setTimeout(() => reject(error), 10))
 
 const getEffectivePermissions = () =>
   queryClient.getQueryData(['appState', STATES.USER_PERMISSIONS])?.effective
 
+// Opens another survey, as the survey switcher does
+const SwitchSurveyButton = () => {
+  const navigate = useNavigate()
+
+  return (
+    <button onClick={() => navigate('/survey/999999/structure/')}>
+      Switch survey
+    </button>
+  )
+}
+
 const renderProvider = async () => {
   await renderWithProviders(
     <PermissionsProvider>
       <p>Editor content</p>
+      <SwitchSurveyButton />
     </PermissionsProvider>
   )
   await screen.findByText('Editor content')
@@ -71,5 +107,90 @@ describe('PermissionsProvider reload', () => {
     await waitFor(() => expect(mockGetUserPermissions).toHaveBeenCalledTimes(2))
     expect(screen.getByText('Editor content')).toBeInTheDocument()
     expect(getEffectivePermissions().surveyArchiveExport).toBe(false)
+  })
+
+  test('Should not apply a reload of the previous survey after switching surveys', async () => {
+    mockGetUserPermissions
+      .mockImplementationOnce(respondWith(permissionsWithArchiveExport(false)))
+      // The reload of the first survey only answers after the switch
+      .mockImplementationOnce(
+        respondWith(permissionsWithArchiveExport(true), 100)
+      )
+      .mockImplementationOnce(respondWith(permissionsWithArchiveExport(false)))
+    await renderProvider()
+
+    await setAppState(STATES.PERMISSIONS_RELOAD_REQUEST, 3)
+    fireEvent.click(screen.getByText('Switch survey'))
+    await screen.findByText('Editor content')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 150)))
+
+    expect(mockGetUserPermissions).toHaveBeenCalledTimes(3)
+    expect(mockGetUserPermissions.mock.calls[2][0]).toBe('999999')
+    expect(getEffectivePermissions().surveyArchiveExport).toBe(false)
+  })
+})
+
+describe('PermissionsProvider on the results pages', () => {
+  beforeEach(() => {
+    mockGetUserPermissions.mockReset()
+    mockPathname = '/responses/123/results/responses'
+  })
+
+  afterEach(() => {
+    mockPathname = null
+  })
+
+  test('Should show the results to users who may read the responses', async () => {
+    mockGetUserPermissions.mockImplementationOnce(
+      respondWith(permissionsWithResults({ responsesList: true }))
+    )
+    await renderProvider()
+
+    expect(screen.getByText('Editor content')).toBeInTheDocument()
+  })
+
+  test('Should show the results to users who may only see the statistics', async () => {
+    mockGetUserPermissions.mockImplementationOnce(
+      respondWith(
+        permissionsWithResults({ responsesRead: true, statisticsRead: true })
+      )
+    )
+    await renderProvider()
+
+    expect(screen.getByText('Editor content')).toBeInTheDocument()
+  })
+
+  test('Should not show the results to users who may only change the responses', async () => {
+    // Neither the list nor the statistics would load for them
+    mockGetUserPermissions.mockImplementationOnce(
+      respondWith(
+        permissionsWithResults({ responsesRead: true, responsesUpdate: true })
+      )
+    )
+    await renderWithProviders(
+      <PermissionsProvider>
+        <p>Editor content</p>
+      </PermissionsProvider>
+    )
+
+    expect(
+      await screen.findByText("You don't have permission to access this page.")
+    ).toBeInTheDocument()
+  })
+
+  test('Should not show the results to users who may only read the survey', async () => {
+    mockGetUserPermissions.mockImplementationOnce(
+      respondWith(permissionsWithResults({ responsesRead: false }))
+    )
+    await renderWithProviders(
+      <PermissionsProvider>
+        <p>Editor content</p>
+      </PermissionsProvider>
+    )
+
+    expect(
+      await screen.findByText("You don't have permission to access this page.")
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Editor content')).toBeNull()
   })
 })

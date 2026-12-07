@@ -5,8 +5,8 @@ import { cloneDeep } from 'lodash'
 import { format } from 'date-fns'
 
 import { ResponseService } from 'services'
-import { useAuth } from 'hooks'
-import { getApiUrl } from 'helpers'
+import { useAppState, useAuth } from 'hooks'
+import { getApiUrl, STATES } from 'helpers'
 
 import { ChartRenderer } from '../ChartRenderer'
 import {
@@ -22,13 +22,24 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
   const [dailyActivityData, setDailyActivityData] = useState(null)
   const [lurkerData, setLurkerData] = useState(null)
   const [overview = {}, setOverview] = useState(null)
+  const [hasLoadingFailed, setHasLoadingFailed] = useState(false)
   const auth = useAuth()
+  // The link opens the responses list, which needs the response read permission
+  const [canViewResponses = false] = useAppState(
+    STATES.HAS_RESPONSES_LIST_PERMISSION
+  )
 
   useEffect(() => {
+    setHasLoadingFailed(false)
     new ResponseService(auth, surveyId, getApiUrl())
       .getResponsesOverview(surveyId)
       .then((result) => {
-        setData(result?.overview)
+        // A refused or failed request returns an error instead of the overview
+        if (!result?.overview) {
+          setHasLoadingFailed(true)
+          return
+        }
+        setData(result.overview)
         const dailyActivity = cloneDeep(result.overview.dailyActivity)
         dailyActivity.data = dailyActivity.data.map((item) => ({
           ...item,
@@ -62,7 +73,19 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
         setLurkerData(getDataWithPercentages(lurkerData))
         setDailyActivityData(getDataWithPercentages(dailyActivity))
       })
+      .catch(() => setHasLoadingFailed(true))
   }, [surveyId])
+
+  if (hasLoadingFailed) {
+    return (
+      <div
+        role="alert"
+        className="d-flex flex-column justify-content-center align-items-center mt-5"
+      >
+        <h1>{t('The results overview could not be loaded.')}</h1>
+      </div>
+    )
+  }
 
   if (!data || !dailyActivityData || !lurkerData || !survey.sid) {
     return (
@@ -176,16 +199,18 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
           hideSelect={true}
           disableUpdatingResponses={true}
         />
-        <div
-          onClick={() =>
-            navigate(
-              `/responses/${surveyId}/${getResponsesPanels().results.panel}/${panelItemsKeys.list}`
-            )
-          }
-          className="text-end mt-2 med14-c cursor-pointer text-primary"
-        >
-          {t('View all responses')} <i className="ri-arrow-right-line"></i>
-        </div>
+        {canViewResponses && (
+          <div
+            onClick={() =>
+              navigate(
+                `/responses/${surveyId}/${getResponsesPanels().results.panel}/${panelItemsKeys.list}`
+              )
+            }
+            className="text-end mt-2 med14-c cursor-pointer text-primary"
+          >
+            {t('View all responses')} <i className="ri-arrow-right-line"></i>
+          </div>
+        )}
       </div>
     </div>
   )

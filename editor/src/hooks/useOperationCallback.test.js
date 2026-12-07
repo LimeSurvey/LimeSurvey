@@ -119,4 +119,26 @@ describe('useOperationCallback', () => {
     )
     expect(callback).toHaveBeenCalledTimes(1)
   })
+
+  test('an unsubscribed callback no longer fires', () => {
+    const callback = jest.fn()
+    const otherCallback = jest.fn()
+    const { result } = renderHook(() => useOperationCallback(), { wrapper })
+
+    const unsubscribe = result.current.subscribeToOperationFinish({
+      entity: operation.entity,
+      operation: operation.op,
+      callback,
+    })
+    result.current.subscribeToOperationFinish({
+      entity: operation.entity,
+      operation: operation.op,
+      callback: otherCallback,
+    })
+    unsubscribe()
+    result.current.triggerCallbacks([operation], { operationsApplied: 1 })
+
+    expect(callback).not.toHaveBeenCalled()
+    expect(otherCallback).toHaveBeenCalledTimes(1)
+  })
 })
