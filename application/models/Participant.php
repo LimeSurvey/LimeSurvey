@@ -2867,9 +2867,9 @@ class Participant extends LSActiveRecord
         foreach ($possibleDuplicates as $possibleDuplicate) {
             $possibleDuplicate->decrypt();
             if (
-                mb_strtolower($duplicateCriteriaAttributes['firstname']) == mb_strtolower($possibleDuplicate->firstname)
-                && mb_strtolower($duplicateCriteriaAttributes['lastname']) == mb_strtolower($possibleDuplicate->lastname)
-                && mb_strtolower($duplicateCriteriaAttributes['email']) == mb_strtolower($possibleDuplicate->email)
+                mb_strtolower(strval($duplicateCriteriaAttributes['firstname'])) === mb_strtolower(strval($possibleDuplicate->firstname))
+                && mb_strtolower(strval($duplicateCriteriaAttributes['lastname'])) === mb_strtolower(strval($possibleDuplicate->lastname))
+                && mb_strtolower(strval($duplicateCriteriaAttributes['email'])) === mb_strtolower(strval($possibleDuplicate->email))
             ) {
                 $duplicates[$possibleDuplicate->participant_id] = $possibleDuplicate;
             }
