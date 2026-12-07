@@ -150,8 +150,10 @@ class QuestionResolver
                     ResolvedCondition::OPERATOR_NULL,
                 ], true)
             ) {
+                /* The question code : the users of the editor do not see the question id */
+                $question = $this->map->getTitle($qid) ?? $qid;
                 throw new InvalidArgumentException(
-                    "Question $qid is encrypted with the hardened method, so it can only be filtered as empty or not empty."
+                    "Question $question is encrypted with the hardened method, so it can only be filtered as empty or not empty."
                 );
             }
 

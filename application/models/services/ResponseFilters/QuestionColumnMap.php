@@ -85,6 +85,20 @@ class QuestionColumnMap
     }
 
     /**
+     * The question code, as shown to the users (null if the field map does not give it)
+     */
+    public function getTitle(int $qid): ?string
+    {
+        foreach ($this->getColumns($qid) as $column) {
+            if (!empty($column['title'])) {
+                return (string) $column['title'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Whether the question stores its answers encrypted. The setting is per
      * question, so every column of it carries the same flag.
      */

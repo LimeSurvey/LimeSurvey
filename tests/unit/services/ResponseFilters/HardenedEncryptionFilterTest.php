@@ -24,7 +24,7 @@ class HardenedEncryptionFilterTest extends TestCase
         };
         return QuestionColumnMap::fromQuestionFieldMap([
             '111X1X30' => $column(['qid' => 30, 'type' => 'S']),
-            '111X1X85' => $column(['qid' => 85, 'type' => 'S', 'encrypted' => 'Y']),
+            '111X1X85' => $column(['qid' => 85, 'type' => 'S', 'encrypted' => 'Y', 'title' => 'Q85name']),
             '111X1X86' => $column(['qid' => 86, 'type' => 'L', 'encrypted' => 'Y']),
             'Q56_S561' => $column(['qid' => 56, 'type' => 'M', 'aid' => 'SQ001', 'sqid' => 561, 'encrypted' => 'Y']),
             'Q56_Cother' => $column(['qid' => 56, 'type' => 'M', 'aid' => 'other', 'encrypted' => 'Y']),
@@ -73,15 +73,15 @@ class HardenedEncryptionFilterTest extends TestCase
         $this->assertSame('enc(Sara)', $conditions[0]->getValue());
     }
 
-    /** Hardened : a value of an encrypted question can not be matched. */
+    /** Hardened : a value of an encrypted question can not be matched, the message names the question code. */
     public function testHardenedEncryptedTextQuestionThrows(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Question 85 is encrypted with the hardened method, so it can only be filtered as empty or not empty.');
+        $this->expectExceptionMessage('Question Q85name is encrypted with the hardened method, so it can only be filtered as empty or not empty.');
         $this->resolveQuestion('H', ['qid' => 85, 'text' => 'Sara']);
     }
 
-    /** Hardened : the codes of an encrypted choice question can not be matched either. */
+    /** Hardened : the codes of an encrypted choice question can not be matched either (no question code in the field map : question id). */
     public function testHardenedEncryptedChoiceQuestionThrows(): void
     {
         $this->expectException(InvalidArgumentException::class);
