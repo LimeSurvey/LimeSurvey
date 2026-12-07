@@ -302,6 +302,36 @@ describe('useSaveQuestionScripts', () => {
       expect(result.current.getServerScript('en')).toBe('new')
     })
 
+    test('an older retry of one language is not the answer to a save of more', async () => {
+      const question = { qid: 12, l10ns: { en: { script: 'old' } } }
+      const { result } = renderSaveScripts(question)
+
+      act(() => {
+        result.current.saveScripts({ scripts: { en: 'new' } })
+      })
+      const [olderOperation] = getBuffer()
+      await refuse(result, [olderOperation])
+
+      let outcome
+      act(() => {
+        outcome = result.current.saveScripts({
+          scripts: { en: 'new', de: 'neu' },
+        })
+      })
+      // The older retry, with English only, is refused again
+      await refuse(result, [olderOperation])
+
+      await apply(result, [
+        {
+          ...olderOperation,
+          props: { en: { script: 'new' }, de: { script: 'neu' } },
+        },
+      ])
+      await expect(outcome).resolves.toEqual({ scripts: true })
+      expect(result.current.getServerScript('en')).toBe('new')
+      expect(result.current.getServerScript('de')).toBe('neu')
+    })
+
     test('a retry saved after a newer change keeps that change unsaved', async () => {
       const question = { qid: 12, sameScript: false, l10ns: {} }
       const { result } = renderSaveScripts(question)

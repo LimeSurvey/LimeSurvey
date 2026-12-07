@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { format } from 'util'
 import Modal from 'react-bootstrap/Modal'
 import { Button } from 'react-bootstrap'
@@ -90,11 +90,17 @@ export const QuestionScriptModal = ({
     ({ code }) => code === activeLanguage
   )?.label
 
-  const hasUnsavedChanges =
-    draftSameScript !== savedSameScript ||
-    languages.some(
-      ({ code }) => (draftScripts[code] ?? '') !== (savedScripts[code] ?? '')
+  const isScriptChanged = (code) => {
+    const draft = draftScripts[code] ?? ''
+    return (
+      draft !== (savedScripts[code] ?? '') || draft !== (scripts[code] ?? '')
     )
+  }
+  const isSameScriptChanged =
+    draftSameScript !== savedSameScript || draftSameScript !== sameScript
+
+  const hasUnsavedChanges =
+    isSameScriptChanged || languages.some(({ code }) => isScriptChanged(code))
 
   const isPreviewBlocked = hasUnsavedChanges || !canPreview
   const previewBlockedHint = hasUnsavedChanges
@@ -113,6 +119,30 @@ export const QuestionScriptModal = ({
       previewWindow.opener = null
     }
   }
+
+  const serverValuesRef = useRef({
+    scripts: serverScripts,
+    sameScript: serverSameScript,
+  })
+  useEffect(() => {
+    const previous = serverValuesRef.current
+    serverValuesRef.current = {
+      scripts: serverScripts,
+      sameScript: serverSameScript,
+    }
+    const changedScripts = Object.entries(serverScripts).filter(
+      ([code, script]) => script !== previous.scripts[code]
+    )
+    if (changedScripts.length) {
+      setSavedScripts((current) => ({
+        ...current,
+        ...Object.fromEntries(changedScripts),
+      }))
+    }
+    if (serverSameScript !== previous.sameScript) {
+      setSavedSameScript(serverSameScript)
+    }
+  })
 
   // Every opening starts from the question's scripts, on the base language
   const handleEnter = () => {
@@ -144,15 +174,15 @@ export const QuestionScriptModal = ({
   const handleSave = async () => {
     const changedScripts = Object.fromEntries(
       languages
+        .filter(({ code }) => isScriptChanged(code))
         .map(({ code }) => [code, draftScripts[code] ?? ''])
-        .filter(([code, script]) => script !== (savedScripts[code] ?? ''))
     )
 
     const changes = {}
     if (Object.keys(changedScripts).length) {
       changes.scripts = changedScripts
     }
-    if (draftSameScript !== savedSameScript) {
+    if (isSameScriptChanged) {
       changes.sameScript = draftSameScript
     }
 

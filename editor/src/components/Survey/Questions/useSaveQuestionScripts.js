@@ -42,15 +42,31 @@ export const useSaveQuestionScripts = (question, handleUpdate) => {
       onError,
     })
 
-  // Resolves with true once the server saved the part, false if it refused
-  // it. Every sent operation reports back, so there is no timeout.
-  const waitForPart = (part) =>
+  // Resolves with true once the server saved the parts, false if it refused
+  // them. They are sent in one operation, which must have all of them: An
+  // older retry of one part isn't this save. Every sent operation reports
+  // back, so there is no timeout.
+  const waitForParts = (parts) =>
     new Promise((resolve) => {
       subscribe(
-        part,
+        {
+          entity: parts[0].entity,
+          match: (operation) => parts.every((part) => part.match(operation)),
+        },
         () => resolve(true),
         () => resolve(false)
       )
+    })
+
+  const keepServerValues = (parts) =>
+    setServerValues((current) => {
+      const next = { ...current }
+      parts.forEach((part) => {
+        if (!(part.key in next)) {
+          next[part.key] = part.previous
+        }
+      })
+      return next
     })
 
   // The server has the part's value now: It only differs while the question
@@ -78,13 +94,6 @@ export const useSaveQuestionScripts = (question, handleUpdate) => {
         }
       }
     )
-
-  const handleRefused = (part) => {
-    setServerValues((current) =>
-      part.key in current ? current : { ...current, [part.key]: part.previous }
-    )
-    watchRetry(part)
-  }
 
   const scriptParts = (scripts) =>
     Object.entries(scripts).map(([code, script]) => ({
@@ -144,9 +153,9 @@ export const useSaveQuestionScripts = (question, handleUpdate) => {
       })
     }
 
-    const results = saves.map(({ parts }) =>
-      Promise.all(parts.map(waitForPart)).then((saved) => saved.every(Boolean))
-    )
+    // Subscribed before the operations go to the buffer
+    const results = saves.map(({ parts }) => waitForParts(parts))
+    keepServerValues(saves.flatMap(({ parts }) => parts))
 
     handleUpdate({ question })
     saves.forEach(({ operation }) => addToBuffer(operation))
@@ -154,7 +163,7 @@ export const useSaveQuestionScripts = (question, handleUpdate) => {
     const saved = await Promise.all(results)
     saves.forEach(({ parts }, i) =>
       parts.forEach((part) =>
-        saved[i] ? setServerValue(part) : handleRefused(part)
+        saved[i] ? setServerValue(part) : watchRetry(part)
       )
     )
     return Object.fromEntries(saves.map(({ name }, i) => [name, saved[i]]))

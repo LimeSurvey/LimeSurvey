@@ -2,7 +2,7 @@
 import 'tests/mocks'
 
 import React from 'react'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from 'tests/testUtils'
 
@@ -33,6 +33,50 @@ const languages = [
 
 const scripts = { en: 'console.log("en")', de: 'console.log("de")' }
 
+const ScriptModalWithQuestion = ({
+  scripts: initialScripts = scripts,
+  sameScript: initialSameScript = false,
+  serverScripts: initialServerScripts = initialScripts,
+  serverSameScript: initialServerSameScript = initialSameScript,
+  onSave,
+  ...props
+}) => {
+  const [question, setQuestion] = React.useState({
+    scripts: initialScripts,
+    sameScript: initialSameScript,
+  })
+  const [server, setServer] = React.useState({
+    scripts: initialServerScripts,
+    sameScript: initialServerSameScript,
+  })
+
+  const handleSave = async (changes) => {
+    setQuestion((current) => ({
+      scripts: { ...current.scripts, ...changes.scripts },
+      sameScript: changes.sameScript ?? current.sameScript,
+    }))
+    const saved = await onSave(changes)
+    setServer((current) => ({
+      scripts: saved.scripts
+        ? { ...current.scripts, ...changes.scripts }
+        : current.scripts,
+      sameScript: saved.sameScript ? changes.sameScript : current.sameScript,
+    }))
+    return saved
+  }
+
+  return (
+    <QuestionScriptModal
+      {...props}
+      scripts={question.scripts}
+      sameScript={question.sameScript}
+      serverScripts={server.scripts}
+      serverSameScript={server.sameScript}
+      onSave={handleSave}
+    />
+  )
+}
+
 const renderModal = async (props = {}) => {
   // The server saves every changed part
   const onSave =
@@ -44,15 +88,14 @@ const renderModal = async (props = {}) => {
     )
   const onClose = jest.fn()
   await renderWithProviders(
-    <QuestionScriptModal
+    <ScriptModalWithQuestion
       show
       onClose={onClose}
       languages={languages}
-      scripts={scripts}
-      onSave={onSave}
       getPreviewUrl={(language) => `/preview/${language}`}
       previewWindowName="question-preview-12"
       {...props}
+      onSave={onSave}
     />
   )
   // The providers show the modal once the translations are loaded
@@ -291,6 +334,62 @@ describe('QuestionScriptModal', () => {
       scripts: { en: scripts.en },
       sameScript: false,
     })
+  })
+
+  test('sends a refused change undone, the buffer would send it again', async () => {
+    const onSave = jest
+      .fn()
+      .mockResolvedValueOnce({ scripts: false })
+      .mockResolvedValueOnce({ scripts: true })
+    await renderModal({ onSave })
+
+    const code = screen.getByTestId('script-code')
+    await userEvent.type(code, ';')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Your changes could not be saved.')
+
+    // Back to the script the server has
+    await userEvent.type(code, '{Backspace}')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenLastCalledWith({ scripts: { en: scripts.en } })
+    )
+  })
+
+  test("follows the server's values while it is open", async () => {
+    let setServerScripts
+    const ModalWithRetry = () => {
+      const [serverScripts, setScripts] = React.useState({
+        ...scripts,
+        en: 'old',
+      })
+      setServerScripts = setScripts
+      return (
+        <QuestionScriptModal
+          show
+          onClose={jest.fn()}
+          languages={languages}
+          scripts={scripts}
+          serverScripts={serverScripts}
+          onSave={jest.fn()}
+          getPreviewUrl={() => ''}
+        />
+      )
+    }
+    await renderWithProviders(<ModalWithRetry />)
+    await screen.findByTestId('script-code')
+    const preview = screen.getByRole('button', {
+      name: 'Preview question (opens in new tab)',
+    })
+    expect(preview).toHaveAttribute('aria-disabled', 'true')
+
+    // The buffer sent the refused script again, the server saved it
+    act(() => setServerScripts(scripts))
+
+    await waitFor(() =>
+      expect(preview).toHaveAttribute('aria-disabled', 'false')
+    )
   })
 
   test('Cancel closes without saving', async () => {
