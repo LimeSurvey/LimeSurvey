@@ -545,15 +545,13 @@ class UploaderController extends SurveyController
         if ($questionMaxFilesize > 0) {
             $limits[] = (int) $questionMaxFilesize;
         }
-        $phpLimits = [];
-        if ($postMaxSize > 0) {
-            $phpLimits[] = $postMaxSize - self::UPLOAD_REQUEST_OVERHEAD;
-        }
-        if ($uploadMaxFilesize > 0) {
-            $phpLimits[] = $uploadMaxFilesize;
-        }
-        if (!empty($phpLimits)) {
-            $limits[] = max(1, (int) floor(min($phpLimits) / 1024));
+        /* Same PHP limit as the server uses, see getMaximumFileUploadSize() */
+        $phpLimit = getMaximumFileUploadSize($postMaxSize, $uploadMaxFilesize);
+        if ($phpLimit < PHP_INT_MAX) {
+            if ($postMaxSize > 0) {
+                $phpLimit = min($phpLimit, $postMaxSize - self::UPLOAD_REQUEST_OVERHEAD);
+            }
+            $limits[] = max(1, (int) floor($phpLimit / 1024));
         }
         return empty($limits) ? 0 : min($limits);
     }

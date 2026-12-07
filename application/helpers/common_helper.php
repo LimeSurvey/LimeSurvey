@@ -5614,12 +5614,17 @@ function convertPHPSizeToBytes($sSize)
  *
  * PHP does not enforce a post_max_size or upload_max_filesize of 0 (or less), so such a setting is ignored.
  *
+ * @param int|null $postMaxSize post_max_size in bytes, null to read the PHP setting
+ * @param int|null $uploadMaxFilesize upload_max_filesize in bytes, null to read the PHP setting
  * @return int The maximum allowed file upload size in bytes, PHP_INT_MAX if PHP does not limit it
  **/
-function getMaximumFileUploadSize()
+function getMaximumFileUploadSize($postMaxSize = null, $uploadMaxFilesize = null)
 {
     $limits = array_filter(
-        [convertPHPSizeToBytes(ini_get('post_max_size')), convertPHPSizeToBytes(ini_get('upload_max_filesize'))],
+        [
+            $postMaxSize ?? convertPHPSizeToBytes(ini_get('post_max_size')),
+            $uploadMaxFilesize ?? convertPHPSizeToBytes(ini_get('upload_max_filesize'))
+        ],
         function ($limit) {
             return $limit > 0;
         }
