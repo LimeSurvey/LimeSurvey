@@ -3216,6 +3216,11 @@ class ParticipantsAction extends SurveyCommonAction
             App()->user->setState($stateId, null);
             App()->user->setState($methodStateId, null);
             App()->user->setState($failedStateId, null);
+            /* The duplicate index of every participant was saved again (emptied if the index was disabled) :
+               a duplicate index update in progress (extremely rare) must restart from the first participant */
+            App()->user->setState('currentDuplicateFinderInvalidParticipantId', null);
+            App()->user->setState('currentDuplicateFinderBits', null);
+            App()->user->setState('currentDuplicateFinderFailed', null);
             if ($runFailed == 0) {
                 App()->setFlashMessage(gT("All participant data have been re-encrypted."));
             }
