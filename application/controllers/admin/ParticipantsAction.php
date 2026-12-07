@@ -3190,7 +3190,15 @@ class ParticipantsAction extends SurveyCommonAction
                     App()->user->setState($stateId, $lastParticipantId);
                     continue;
                 }
-                $this->reencryptParticipantAttributes($oParticipant->participant_id, $encryptedAttributeIds, $cryptMethod);
+                if (!$this->reencryptParticipantAttributes($oParticipant->participant_id, $encryptedAttributeIds, $cryptMethod)) {
+                    /* A value not decryptable was kept as it is : reported with the failures */
+                    $failed++;
+                    Yii::log(
+                        sprintf('reencryptParticipantData: participant %s has an attribute value that can not be decrypted, kept as it is', $oParticipant->participant_id),
+                        CLogger::LEVEL_ERROR,
+                        'application.controllers.admin.ParticipantsAction'
+                    );
+                }
                 if ($transaction) {
                     $transaction->commit();
                 }
@@ -3245,13 +3253,16 @@ class ParticipantsAction extends SurveyCommonAction
      * @param string $participantId
      * @param integer[] $attributeIds encrypted extra attributes
      * @param string $cryptMethod 'B' or 'H'
-     * @return void
+     * @return boolean false if a value can not be decrypted (saved without encryption, key changed) : it is kept as it is
      */
     private function reencryptParticipantAttributes($participantId, array $attributeIds, $cryptMethod)
     {
         if (empty($attributeIds)) {
-            return;
+            return true;
         }
+        $allDecrypted = true;
+        $sodium = Yii::app()->sodium;
+        $sodium->setEncryptionMethod($cryptMethod);
         $attributes = App()->db->createCommand()
             ->select('attribute_id, value')
             ->from('{{participant_attribute}}')
@@ -3264,10 +3275,13 @@ class ParticipantsAction extends SurveyCommonAction
             if ($attribute['value'] === null || $attribute['value'] === '') {
                 continue;
             }
-            $value = LSActiveRecord::encryptSingle(
-                LSActiveRecord::decryptSingle($attribute['value'], $cryptMethod),
-                $cryptMethod
-            );
+            /* The current method, then the other one */
+            $plainValue = $sodium->decrypt($attribute['value'], true);
+            if ($plainValue === false) {
+                $allDecrypted = false;
+                continue;
+            }
+            $value = LSActiveRecord::encryptSingle($plainValue, $cryptMethod);
             App()->db->createCommand()->update(
                 '{{participant_attribute}}',
                 ['value' => $value],
@@ -3275,6 +3289,7 @@ class ParticipantsAction extends SurveyCommonAction
                 [':participant_id' => $participantId, ':attribute_id' => $attribute['attribute_id']]
             );
         }
+        return $allDecrypted;
     }
 
     /**
