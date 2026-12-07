@@ -193,6 +193,7 @@ abstract class Response extends Dynamic
         $success = 0;
         $uploaddir = Yii::app()->getConfig('uploaddir') . "/surveys/{$this->dynamicId}/files/";
         $filesData = $this->getFilesAndSqga();
+        $encryptionMethod = Survey::model()->findByPk($this->dynamicId)->getEncryptionMethod();
 
         foreach ($filesData as $sgqa => $aQuestion) {
             [
@@ -214,7 +215,7 @@ abstract class Response extends Dynamic
                         $sEncoded = json_encode($files);
 
                         if ($encrypted) {
-                            $sEncoded = self::encryptSingle($sEncoded);
+                            $sEncoded = self::encryptSingle($sEncoded, $encryptionMethod);
                         }
 
                         $this->$sgqa = $sEncoded;
