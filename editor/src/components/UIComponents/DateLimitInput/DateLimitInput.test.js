@@ -141,7 +141,9 @@ describe('DateLimitInput', () => {
 
     await userEvent.click(screen.getByTestId('date-min-calendar'))
     const calendar = await screen.findByTestId('date-min-calendar-popover')
-    await userEvent.click(within(calendar).getByRole('gridcell', { name: '15' }))
+    await userEvent.click(
+      within(calendar).getByRole('gridcell', { name: '15' })
+    )
 
     expect(update).toHaveBeenCalledWith('2025-03-15')
     await waitFor(() =>
