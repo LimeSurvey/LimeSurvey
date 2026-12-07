@@ -119,15 +119,16 @@ class Update723ArchivedResponseSettingsTest extends TestBaseClass
      */
     private function saveSettings(string $tblName, string $tblType, array $properties): int
     {
-        Yii::app()->db->createCommand()->insert('{{archived_table_settings}}', [
-            'survey_id' => self::SID,
-            'user_id' => 1,
-            'tbl_name' => $tblName,
-            'tbl_type' => $tblType,
-            'created' => date('Y-m-d H:i:s'),
-            'properties' => json_encode($properties),
-        ]);
-        return (int) Yii::app()->db->getLastInsertID();
+        // The model gets the new ID on every database; getLastInsertID() needs a sequence name on PostgreSQL
+        $settings = new \ArchivedTableSettings();
+        $settings->survey_id = self::SID;
+        $settings->user_id = 1;
+        $settings->tbl_name = $tblName;
+        $settings->tbl_type = $tblType;
+        $settings->created = date('Y-m-d H:i:s');
+        $settings->properties = json_encode($properties);
+        $this->assertTrue($settings->save(), 'Archive settings could not be saved');
+        return (int) $settings->id;
     }
 
     /**
