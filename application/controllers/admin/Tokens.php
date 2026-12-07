@@ -1499,10 +1499,11 @@ class Tokens extends SurveyCommonAction
                 $ls->save();
             }
 
-            $oTransaction->commit();
-            Yii::app()->session['flashmessage'] = gT('Participant attribute descriptions were successfully updated.');
             /* Email encrypted with the hardened method : no public registration */
             Survey::model()->findByPkNoCache($iSurveyId)->disableRegisterIfHardenedEncryptedEmail();
+
+            $oTransaction->commit();
+            Yii::app()->session['flashmessage'] = gT('Participant attribute descriptions were successfully updated.');
         } catch (\Exception $e) {
             $oTransaction->rollback();
             return false;
