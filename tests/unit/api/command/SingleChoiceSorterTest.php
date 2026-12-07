@@ -130,6 +130,8 @@ class SingleChoiceSorterTest extends TestBaseClass
     }
 
     /**
+     * Sorting by a question returns the responses in the expected order.
+     *
      * @testdox Single choice questions sort by answer text, then unknown codes, Other, No answer and not shown
      * @dataProvider sortProvider
      * @param string $title Question code
@@ -144,7 +146,10 @@ class SingleChoiceSorterTest extends TestBaseClass
     }
 
     /**
-     * @return array<string, array{0: string, 1: string, 2: string, 3: string[]}>
+     * Sort cases for each question type of the test survey.
+     *
+     * @return array<string, array{0: string, 1: string, 2: string, 3: string[]}> Case name => question
+     *     code, direction, table language and the response names in the expected order
      */
     public function sortProvider(): array
     {
@@ -169,6 +174,8 @@ class SingleChoiceSorterTest extends TestBaseClass
     }
 
     /**
+     * The sort builder offers every single choice question of the survey, but not the text question.
+     *
      * @testdox All single choice questions are sortable, other question types aren't
      * @return void
      */
@@ -185,6 +192,8 @@ class SingleChoiceSorterTest extends TestBaseClass
     }
 
     /**
+     * The answers of qList get ranks in alphabetical order, with a shared rank for the same text in other case.
+     *
      * @testdox Answers are ranked by text, and answers with the same text share a rank
      * @return void
      */
@@ -199,6 +208,25 @@ class SingleChoiceSorterTest extends TestBaseClass
     }
 
     /**
+     * Answers whose texts look identical but are encoded differently get the same rank.
+     *
+     * @testdox Answers with a precomposed and a decomposed accent share a rank
+     * @requires extension intl
+     * @return void
+     */
+    public function testRanksOfDifferentlyEncodedTexts(): void
+    {
+        $qid = (int) $this->getAllSurveyQuestions()['qList']->qid;
+        // "é" as one character and as "e" followed by a combining acute accent
+        $texts = ['A1' => "Caf\u{00E9}", 'A3' => "cafe\u{0301}"];
+        $this->withEnglishAnswerTexts($texts, function () use ($qid) {
+            $this->assertSame(['A2' => 1, 'A1' => 2, 'A3' => 2], (new AnswerLabelOrder('en'))->getRanks($qid));
+        });
+    }
+
+    /**
+     * With the PHP fallback sort, case variants of non-ASCII letters are still recognized as the same text.
+     *
      * @testdox Without php-intl, answers differing in the case of non-ASCII letters share a rank
      * @return void
      */
@@ -223,6 +251,8 @@ class SingleChoiceSorterTest extends TestBaseClass
     }
 
     /**
+     * Responses of answers sharing a rank are not grouped by answer code.
+     *
      * @testdox Responses of answers with the same text are ordered newest first, not by answer code
      * @return void
      */

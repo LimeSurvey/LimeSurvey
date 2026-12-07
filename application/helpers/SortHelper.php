@@ -124,6 +124,51 @@ class SortHelper
     }
 
     /**
+     * Compare two strings in alphabetical order of the language.
+     *
+     * Strings differing only in case are adjacent in this order, so a sorted list keeps them
+     * together. Without php-intl, the strings are compared lowercased, which also keeps case
+     * variants of non-ASCII letters together.
+     *
+     * @param string $a First string
+     * @param string $b Second string
+     * @return int Negative if $a comes first, positive if $b comes first, 0 if they are equal
+     */
+    public function compare(string $a, string $b): int
+    {
+        if (is_null(self::$collator)) {
+            return strcmp(mb_strtolower($a), mb_strtolower($b));
+        }
+        return (int) self::$collator->compare($a, $b);
+    }
+
+    /**
+     * Whether two strings are the same text, ignoring case.
+     *
+     * With php-intl, the collator compares the strings without case (secondary strength), using
+     * the case rules of the language (e.g. Turkish "I" and "ı"), and treats differently encoded
+     * but identical characters (e.g. a precomposed and a decomposed "é") as equal. Without
+     * php-intl, the strings are compared lowercased.
+     *
+     * @param string $a First string
+     * @param string $b Second string
+     * @return bool True if the strings are equal apart from case
+     */
+    public function isEqualIgnoringCase(string $a, string $b): bool
+    {
+        if (is_null(self::$collator)) {
+            return mb_strtolower($a) === mb_strtolower($b);
+        }
+        $strength = self::$collator->getStrength();
+        self::$collator->setStrength(\Collator::SECONDARY);
+        try {
+            return self::$collator->compare($a, $b) === 0;
+        } finally {
+            self::$collator->setStrength($strength);
+        }
+    }
+
+    /**
      * Returns the sort flag for the sort function in use (Collator or PHP fallback)
      *
      * String sorting in the PHP fallback is case-insensitive.
