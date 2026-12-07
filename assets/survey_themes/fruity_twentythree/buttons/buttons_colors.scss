@@ -177,14 +177,19 @@ $btn-variants        : (
 }
 
 .btn-check {
-    + .btn-primary {
-        &:hover {
-            color            : $base-color-contrast;
-            background-color : $btn-primary-color;
-            border-color     : $btn-primary-color;
+    // Hover only where a real pointer exists: touch browsers keep :hover stuck on
+    // the last touched button. The hover look must differ from the checked one,
+    // and stays neutral because not every theme color has 3:1 contrast on white.
+    @media (hover: hover) and (pointer: fine) {
+        &:not(:checked) + .btn-primary:hover {
+            color            : $g-900;
+            background-color : $g-200;
+            border-color     : $g-900;
             box-shadow       : none;
         }
+    }
 
+    + .btn-primary {
         &:active,
         &.active,
         &:active:focus {
