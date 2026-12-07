@@ -80,7 +80,8 @@ class SingleOptionProcessor extends AbstractQuestionProcessor
         $dataItems[] = [
             'key' => 'other',
             'value' => $this->countFieldResponses($mfield),
-            'title' => gT('Other', 'unescaped')
+            'title' => gT('Other', 'unescaped'),
+            'otherAnswers' => $this->groupOtherAnswers($mfield),
         ];
     }
 

@@ -9,7 +9,12 @@ import {
   YESNO_LONGSTRING,
   getOnOffOptions,
 } from 'helpers/options'
-import { Input, Select, ToggleButtons } from 'components/UIComponents'
+import {
+  DateLimitInput,
+  Input,
+  Select,
+  ToggleButtons,
+} from 'components/UIComponents'
 
 import { ImageAttributes } from '../attributes'
 import { getAnswerOrSubquestionOptions } from '../dynamic/optionsSources'
@@ -51,10 +56,9 @@ export const getDisplayAttributes = () => ({
     },
   },
   MAXIMUM_DATE: {
-    component: Input,
+    component: DateLimitInput,
     attributePath: 'attributes.date_max',
     props: {
-      type: 'date',
       labelText: t('Maximum date'),
       id: 'maximum-date',
       inputClass: 'selected',
@@ -62,10 +66,9 @@ export const getDisplayAttributes = () => ({
     },
   },
   MINIMUM_DATE: {
-    component: Input,
+    component: DateLimitInput,
     attributePath: 'attributes.date_min',
     props: {
-      type: 'date',
       labelText: t('Minimum date'),
       id: 'minimum-date',
       inputClass: 'selected',

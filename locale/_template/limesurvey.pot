@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: LimeSurvey language file\n"
 "Report-Msgid-Bugs-To: https://translate.limesurvey.org/\n"
-"POT-Creation-Date: 2026-12-01 09:40:24+00:00\n"
+"POT-Creation-Date: 2026-12-03 12:04:04+00:00\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -55,8 +55,8 @@ msgstr ""
 #: application/controllers/ThemeOptionsController.php:386
 #: application/controllers/ThemeOptionsController.php:417
 #: application/controllers/ThemeOptionsController.php:433
-#: application/controllers/ThemeOptionsController.php:643
-#: application/controllers/ThemeOptionsController.php:647
+#: application/controllers/ThemeOptionsController.php:646
+#: application/controllers/ThemeOptionsController.php:650
 #: application/controllers/UserManagementController.php:60
 #: application/controllers/UserManagementController.php:108
 #: application/controllers/UserManagementController.php:150
@@ -161,11 +161,11 @@ msgstr ""
 #: application/controllers/DashboardController.php:77
 #: application/controllers/PrintanswersController.php:161
 #: application/controllers/QuestionAdministrationController.php:231
-#: application/controllers/QuestionAdministrationController.php:380
-#: application/controllers/QuestionAdministrationController.php:1232
-#: application/controllers/QuestionAdministrationController.php:1367
-#: application/controllers/QuestionAdministrationController.php:1425
-#: application/controllers/QuestionAdministrationController.php:1879
+#: application/controllers/QuestionAdministrationController.php:391
+#: application/controllers/QuestionAdministrationController.php:1243
+#: application/controllers/QuestionAdministrationController.php:1378
+#: application/controllers/QuestionAdministrationController.php:1436
+#: application/controllers/QuestionAdministrationController.php:1890
 #: application/controllers/QuestionGroupsAdministrationController.php:139
 #: application/controllers/QuestionGroupsAdministrationController.php:201
 #: application/controllers/QuestionGroupsAdministrationController.php:263
@@ -187,7 +187,7 @@ msgstr ""
 #: application/controllers/SurveyAdministrationController.php:3657
 #: application/controllers/SurveyPermissionsController.php:73
 #: application/controllers/SurveyPermissionsController.php:241
-#: application/controllers/ThemeOptionsController.php:750
+#: application/controllers/ThemeOptionsController.php:753
 #: application/controllers/admin/EmailTemplates.php:93
 #: application/controllers/admin/Export.php:1299
 #: application/controllers/admin/Expressions.php:181
@@ -373,12 +373,12 @@ msgstr ""
 #: application/controllers/FailedEmailController.php:38
 #: application/controllers/FailedEmailController.php:84
 #: application/controllers/FailedEmailController.php:164
-#: application/controllers/QuestionAdministrationController.php:494
-#: application/controllers/QuestionAdministrationController.php:789
-#: application/controllers/QuestionAdministrationController.php:830
-#: application/controllers/QuestionAdministrationController.php:862
-#: application/controllers/QuestionAdministrationController.php:898
-#: application/controllers/QuestionAdministrationController.php:2769
+#: application/controllers/QuestionAdministrationController.php:505
+#: application/controllers/QuestionAdministrationController.php:800
+#: application/controllers/QuestionAdministrationController.php:841
+#: application/controllers/QuestionAdministrationController.php:873
+#: application/controllers/QuestionAdministrationController.php:909
+#: application/controllers/QuestionAdministrationController.php:2780
 #: application/controllers/ResponsesController.php:137
 #: application/controllers/ResponsesController.php:456
 #: application/controllers/ResponsesController.php:613
@@ -421,10 +421,10 @@ msgstr ""
 #: application/controllers/HomepageSettingsController.php:210
 #: application/controllers/QuestionAdministrationController.php:123
 #: application/controllers/QuestionAdministrationController.php:172
-#: application/controllers/QuestionAdministrationController.php:319
-#: application/controllers/QuestionAdministrationController.php:633
-#: application/controllers/QuestionAdministrationController.php:1396
-#: application/controllers/QuestionAdministrationController.php:1858
+#: application/controllers/QuestionAdministrationController.php:330
+#: application/controllers/QuestionAdministrationController.php:644
+#: application/controllers/QuestionAdministrationController.php:1407
+#: application/controllers/QuestionAdministrationController.php:1869
 #: application/controllers/QuestionGroupsAdministrationController.php:117
 #: application/controllers/QuestionGroupsAdministrationController.php:176
 #: application/controllers/QuestionGroupsAdministrationController.php:242
@@ -931,7 +931,7 @@ msgstr ""
 
 #: application/controllers/LimereplacementfieldsController.php:510
 #: application/controllers/LimereplacementfieldsController.php:525
-#: application/controllers/QuestionAdministrationController.php:1762
+#: application/controllers/QuestionAdministrationController.php:1773
 #: application/controllers/SurveyAdministrationController.php:3662
 #: application/models/Question.php:991
 #: application/views/admin/survey/Question/massive_actions/_delete_results.php:10
@@ -1142,14 +1142,14 @@ msgstr ""
 
 #. Shown to survey participants
 #: application/controllers/QuestionAdministrationController.php:168
-#: application/controllers/QuestionAdministrationController.php:315
-#: application/controllers/QuestionAdministrationController.php:711
-#: application/controllers/QuestionAdministrationController.php:1404
-#: application/controllers/QuestionAdministrationController.php:1568
-#: application/controllers/QuestionAdministrationController.php:2774
-#: application/controllers/QuestionAdministrationController.php:2777
-#: application/controllers/QuestionAdministrationController.php:2780
-#: application/controllers/QuestionAdministrationController.php:2807
+#: application/controllers/QuestionAdministrationController.php:326
+#: application/controllers/QuestionAdministrationController.php:722
+#: application/controllers/QuestionAdministrationController.php:1415
+#: application/controllers/QuestionAdministrationController.php:1579
+#: application/controllers/QuestionAdministrationController.php:2785
+#: application/controllers/QuestionAdministrationController.php:2788
+#: application/controllers/QuestionAdministrationController.php:2791
+#: application/controllers/QuestionAdministrationController.php:2818
 #: application/controllers/ResponsesController.php:761
 #: application/controllers/SurveyAdministrationController.php:1891
 #: application/controllers/SurveyAdministrationController.php:3748
@@ -1162,23 +1162,23 @@ msgstr ""
 msgid "Invalid question ID"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:349
-#: application/controllers/QuestionAdministrationController.php:497
-#: application/controllers/QuestionAdministrationController.php:716
-#: application/controllers/QuestionAdministrationController.php:741
-#: application/controllers/QuestionAdministrationController.php:792
-#: application/controllers/QuestionAdministrationController.php:833
-#: application/controllers/QuestionAdministrationController.php:865
-#: application/controllers/QuestionAdministrationController.php:901
-#: application/controllers/QuestionAdministrationController.php:1172
-#: application/controllers/QuestionAdministrationController.php:1810
-#: application/controllers/QuestionAdministrationController.php:1818
-#: application/controllers/QuestionAdministrationController.php:2026
-#: application/controllers/QuestionAdministrationController.php:2034
-#: application/controllers/QuestionAdministrationController.php:2068
-#: application/controllers/QuestionAdministrationController.php:2076
-#: application/controllers/QuestionAdministrationController.php:2764
-#: application/controllers/QuestionAdministrationController.php:2810
+#: application/controllers/QuestionAdministrationController.php:360
+#: application/controllers/QuestionAdministrationController.php:508
+#: application/controllers/QuestionAdministrationController.php:727
+#: application/controllers/QuestionAdministrationController.php:752
+#: application/controllers/QuestionAdministrationController.php:803
+#: application/controllers/QuestionAdministrationController.php:844
+#: application/controllers/QuestionAdministrationController.php:876
+#: application/controllers/QuestionAdministrationController.php:912
+#: application/controllers/QuestionAdministrationController.php:1183
+#: application/controllers/QuestionAdministrationController.php:1821
+#: application/controllers/QuestionAdministrationController.php:1829
+#: application/controllers/QuestionAdministrationController.php:2037
+#: application/controllers/QuestionAdministrationController.php:2045
+#: application/controllers/QuestionAdministrationController.php:2079
+#: application/controllers/QuestionAdministrationController.php:2087
+#: application/controllers/QuestionAdministrationController.php:2775
+#: application/controllers/QuestionAdministrationController.php:2821
 #: application/controllers/SurveyAdministrationController.php:857
 #: application/controllers/SurveyAdministrationController.php:1431
 #: application/controllers/SurveyAdministrationController.php:1508
@@ -1206,29 +1206,29 @@ msgstr ""
 msgid "No permission"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:378
+#: application/controllers/QuestionAdministrationController.php:389
 msgid "Questions in this survey"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:519
+#: application/controllers/QuestionAdministrationController.php:530
 #: application/controllers/QuickTranslationController.php:124
 #: application/core/LSHttpRequest.php:286
 msgid "The data received seems incomplete. This usually happens due to server limitations (PHP setting max_input_vars). Please contact your system administrator."
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:562
-#: application/controllers/QuestionAdministrationController.php:567
+#: application/controllers/QuestionAdministrationController.php:573
+#: application/controllers/QuestionAdministrationController.php:578
 msgid "Question saved"
 msgstr ""
 
 #. Shown to survey participants
-#: application/controllers/QuestionAdministrationController.php:1221
-#: application/controllers/QuestionAdministrationController.php:1262
+#: application/controllers/QuestionAdministrationController.php:1232
+#: application/controllers/QuestionAdministrationController.php:1273
 #: application/controllers/ThemeOptionsController.php:163
 #: application/controllers/ThemeOptionsController.php:223
 #: application/controllers/ThemeOptionsController.php:293
-#: application/controllers/ThemeOptionsController.php:598
-#: application/controllers/ThemeOptionsController.php:624
+#: application/controllers/ThemeOptionsController.php:601
+#: application/controllers/ThemeOptionsController.php:627
 #: application/controllers/UserManagementController.php:274
 #: application/controllers/UserManagementController.php:295
 #: application/controllers/UserManagementController.php:324
@@ -1240,16 +1240,16 @@ msgstr ""
 #: application/controllers/admin/SurveymenuController.php:183
 #: application/controllers/admin/SurveymenuEntryController.php:227
 #: application/controllers/admin/Themes.php:33
-#: application/controllers/admin/Themes.php:76
-#: application/controllers/admin/Themes.php:125
-#: application/controllers/admin/Themes.php:207
-#: application/controllers/admin/Themes.php:529
-#: application/controllers/admin/Themes.php:658
-#: application/controllers/admin/Themes.php:676
-#: application/controllers/admin/Themes.php:720
-#: application/controllers/admin/Themes.php:774
-#: application/controllers/admin/Themes.php:822
-#: application/controllers/admin/Themes.php:980
+#: application/controllers/admin/Themes.php:79
+#: application/controllers/admin/Themes.php:128
+#: application/controllers/admin/Themes.php:210
+#: application/controllers/admin/Themes.php:532
+#: application/controllers/admin/Themes.php:661
+#: application/controllers/admin/Themes.php:679
+#: application/controllers/admin/Themes.php:723
+#: application/controllers/admin/Themes.php:777
+#: application/controllers/admin/Themes.php:825
+#: application/controllers/admin/Themes.php:983
 #: application/controllers/admin/Tokens.php:209
 #: application/controllers/admin/Tokens.php:719
 #: application/controllers/survey/SurveyIndex.php:122
@@ -1262,31 +1262,31 @@ msgstr ""
 msgid "We are sorry but you don't have permissions to do this."
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1292
+#: application/controllers/QuestionAdministrationController.php:1303
 msgid "No (valid) survey ID has been provided. Cannot import question."
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1297
+#: application/controllers/QuestionAdministrationController.php:1308
 msgid "No (valid) group ID has been provided. Cannot import question."
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1321
+#: application/controllers/QuestionAdministrationController.php:1332
 #: application/models/services/QuestionGroupService.php:270
 msgid "Unknown file extension"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1351
+#: application/controllers/QuestionAdministrationController.php:1362
 msgid "Question imported successfully"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1510
+#: application/controllers/QuestionAdministrationController.php:1521
 #: application/controllers/SurveyAdministrationController.php:299
 #: application/controllers/UserManagementController.php:1196
 #: application/controllers/UserRoleController.php:378
 msgid "Deleted"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1527
+#: application/controllers/QuestionAdministrationController.php:1538
 #: application/controllers/QuestionGroupsAdministrationController.php:405
 #: application/controllers/ResponsesController.php:653
 #: application/controllers/ResponsesController.php:888
@@ -1304,17 +1304,17 @@ msgstr ""
 msgid "Invalid action"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1582
+#: application/controllers/QuestionAdministrationController.php:1593
 msgid "You are not authorized to delete questions."
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1586
+#: application/controllers/QuestionAdministrationController.php:1597
 msgid "Question was successfully deleted."
 msgstr ""
 
 #. Shown to survey participants
-#: application/controllers/QuestionAdministrationController.php:1626
-#: application/controllers/QuestionAdministrationController.php:1906
+#: application/controllers/QuestionAdministrationController.php:1637
+#: application/controllers/QuestionAdministrationController.php:1917
 #: application/controllers/QuestionGroupsAdministrationController.php:190
 #: application/controllers/QuestionGroupsAdministrationController.php:639
 #: application/controllers/admin/Export.php:64
@@ -1326,16 +1326,16 @@ msgstr ""
 msgid "Invalid group ID"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1677
+#: application/controllers/QuestionAdministrationController.php:1688
 msgid "\"Other\" could not be switched off for these questions, because conditions use it: %s."
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1762
+#: application/controllers/QuestionAdministrationController.php:1773
 #: application/views/admin/survey/Question/massive_actions/_delete_results.php:11
 msgid "Question title"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1762
+#: application/controllers/QuestionAdministrationController.php:1773
 #: application/controllers/SurveyAdministrationController.php:315
 #: application/controllers/ThemeOptionsController.php:152
 #: application/controllers/ThemeOptionsController.php:211
@@ -1366,7 +1366,7 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1786
+#: application/controllers/QuestionAdministrationController.php:1797
 #: application/controllers/SurveyAdministrationController.php:332
 #: application/controllers/ThemeOptionsController.php:250
 #: application/controllers/ThemeOptionsController.php:259
@@ -1377,52 +1377,52 @@ msgstr ""
 msgid "Selected"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1788
+#: application/controllers/QuestionAdministrationController.php:1799
 msgid "Selected questions"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1868
+#: application/controllers/QuestionAdministrationController.php:1879
 #: application/libraries/PluginManager/LimesurveyApi.php:680
 msgid "Question does not exist."
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1957
+#: application/controllers/QuestionAdministrationController.php:1968
 msgid "Saved copied question"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1961
+#: application/controllers/QuestionAdministrationController.php:1972
 msgid "The question was copied, but some parts of it could not be copied:"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:1977
+#: application/controllers/QuestionAdministrationController.php:1988
 msgid "Could not save copied question"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:2187
+#: application/controllers/QuestionAdministrationController.php:2198
 msgid "The existing label set has assessment values assigned."
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:2187
+#: application/controllers/QuestionAdministrationController.php:2198
 msgid "If you replace the label set the existing assessment values will be lost."
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:2190
+#: application/controllers/QuestionAdministrationController.php:2201
 msgid "The existing label set has different/more languages."
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:2190
+#: application/controllers/QuestionAdministrationController.php:2201
 msgid "If you replace the label set these translations will be lost."
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:2196
+#: application/controllers/QuestionAdministrationController.php:2207
 msgid "Do you really want to continue?"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:2198
+#: application/controllers/QuestionAdministrationController.php:2209
 msgid "You are about to replace an existing label set with the current answer options."
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:2200
+#: application/controllers/QuestionAdministrationController.php:2211
 #: application/extensions/admin/grid/FloatingActionsWidget/actions/SurveyListMassiveActions.php:94
 #: application/extensions/admin/grid/FloatingActionsWidget/actions/SurveyListMassiveActions.php:109
 #: application/extensions/admin/grid/FloatingActionsWidget/actions/SurveyListMassiveActions.php:124
@@ -1435,18 +1435,18 @@ msgstr ""
 msgid "Continue?"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:2443
+#: application/controllers/QuestionAdministrationController.php:2454
 #: application/views/admin/survey/Question/yesNo_defaultvalue_widget.php:64
 #: application/views/questionAdministration/editdefaultvalues.php:42
 msgid "(No default value)"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:2443
+#: application/controllers/QuestionAdministrationController.php:2454
 #: application/models/services/SurveyCondition.php:935
 msgid "Checked"
 msgstr ""
 
-#: application/controllers/QuestionAdministrationController.php:2660
+#: application/controllers/QuestionAdministrationController.php:2671
 #: application/models/ParticipantAttributeName.php:89
 #: application/models/QuestionAttribute.php:492
 #: application/models/services/QuestionAttributeProvider.php:31
@@ -1751,7 +1751,7 @@ msgstr ""
 #. Shown to survey participants
 #: application/controllers/ResponsesController.php:210
 #: application/helpers/common_helper.php:3488
-#: application/models/Participant.php:216
+#: application/models/Participant.php:217
 #: application/models/ParticipantShare.php:242
 #: application/models/ParticipantShare.php:243 application/models/Token.php:95
 #: application/models/TokenDynamic.php:754
@@ -1772,7 +1772,7 @@ msgstr ""
 #. Shown to survey participants
 #: application/controllers/ResponsesController.php:211
 #: application/helpers/common_helper.php:3493
-#: application/models/Participant.php:217
+#: application/models/Participant.php:218
 #: application/models/ParticipantShare.php:237
 #: application/models/ParticipantShare.php:238 application/models/Token.php:96
 #: application/models/TokenDynamic.php:761
@@ -1957,7 +1957,7 @@ msgstr ""
 #: application/core/plugins/TwoFactorAdminLogin/models/TFAUser.php:140
 #: application/core/plugins/TwoFactorAdminLogin/models/TFAUserKey.php:96
 #: application/models/Assessment.php:173 application/models/FailedEmail.php:191
-#: application/models/Participant.php:450
+#: application/models/Participant.php:451
 #: application/models/ParticipantAttributeName.php:344
 #: application/models/ParticipantShare.php:277
 #: application/models/Permissiontemplates.php:291
@@ -2251,7 +2251,7 @@ msgstr ""
 #: application/helpers/questionHelper.php:1190
 #: application/helpers/questionHelper.php:1216
 #: application/helpers/questionHelper.php:1275
-#: application/models/QuestionTemplate.php:448
+#: application/models/QuestionTemplate.php:453
 #: application/views/admin/authentication/login.php:75
 #: application/views/admin/authentication/login.php:82
 #: application/views/admin/survey/subview/accordion/_notification_panel.php:30
@@ -2324,7 +2324,7 @@ msgstr ""
 #: application/controllers/SurveyAdministrationController.php:1743
 #: application/controllers/admin/Labels.php:61
 #: application/controllers/admin/PluginManagerController.php:754
-#: application/controllers/admin/Themes.php:1414
+#: application/controllers/admin/Themes.php:1417
 msgid "Incorrect permissions in your %s folder."
 msgstr ""
 
@@ -2349,9 +2349,9 @@ msgstr ""
 #: application/controllers/admin/Labels.php:110
 #: application/controllers/admin/Labels.php:149
 #: application/controllers/admin/ParticipantsAction.php:900
-#: application/controllers/admin/Themes.php:267
-#: application/controllers/admin/Themes.php:440
-#: application/controllers/admin/Themes.php:519
+#: application/controllers/admin/Themes.php:270
+#: application/controllers/admin/Themes.php:443
+#: application/controllers/admin/Themes.php:522
 #: application/libraries/ExtensionInstaller/FileFetcherUploadZip.php:238
 #: application/models/UserParser.php:39
 #: application/models/services/FileUploadService.php:194
@@ -2632,7 +2632,7 @@ msgstr ""
 
 #. Shown to survey participants
 #: application/controllers/SurveyAdministrationController.php:1941
-#: application/helpers/frontend_helper.php:1551
+#: application/helpers/frontend_helper.php:1577
 #: application/helpers/replacements_helper.php:186
 #: themes/survey/fruity_twentythree/views/subviews/messages/welcome_subviews/welcome_questioncount.twig:25
 #: themes/survey/vanilla/views/subviews/messages/welcome.twig:49
@@ -2713,13 +2713,13 @@ msgstr ""
 #. Shown to survey participants
 #: application/controllers/SurveyAdministrationController.php:2755
 #: application/controllers/admin/ParticipantsAction.php:945
-#: application/controllers/admin/Themes.php:411
+#: application/controllers/admin/Themes.php:414
 #: application/controllers/admin/Tokens.php:1821
 #: application/controllers/admin/Tokens.php:2709
 #: application/controllers/admin/Tokens.php:2713
 #: application/extensions/admin/grid/MassiveActionsWidget/views/modals/first-select.php:34
 #: application/helpers/SurveyRuntimeHelper.php:1584
-#: application/helpers/frontend_helper.php:2145
+#: application/helpers/frontend_helper.php:2171
 #: application/models/services/CopySurveyResources.php:68
 #: application/models/services/FilterImportedResources.php:69
 #: application/views/admin/authentication/error.php:6
@@ -2931,9 +2931,9 @@ msgstr ""
 #: application/helpers/questionHelper.php:1600
 #: application/helpers/userstatistics_helper.php:984
 #: application/helpers/userstatistics_helper.php:1100
-#: application/models/Participant.php:343
-#: application/models/Participant.php:356
-#: application/models/Participant.php:404
+#: application/models/Participant.php:344
+#: application/models/Participant.php:357
+#: application/models/Participant.php:405
 #: application/models/ParticipantAttributeName.php:243
 #: application/models/ParticipantAttributeName.php:265
 #: application/models/ParticipantAttributeName.php:280
@@ -2951,8 +2951,8 @@ msgstr ""
 #: application/models/services/SurveyCondition.php:953
 #: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionMultipleChartsProcessor.php:37
 #: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionProcessor.php:142
-#: application/views/admin/dataentry/content_view.php:611
-#: application/views/admin/dataentry/content_view.php:680
+#: application/views/admin/dataentry/content_view.php:612
+#: application/views/admin/dataentry/content_view.php:681
 #: application/views/admin/dataentry/vvimport.php:56
 #: application/views/admin/dataentry/vvimport.php:87
 #: application/views/admin/dataentry/vvimport.php:112
@@ -3114,9 +3114,9 @@ msgstr ""
 #: application/helpers/questionHelper.php:1600
 #: application/helpers/userstatistics_helper.php:983
 #: application/helpers/userstatistics_helper.php:1099
-#: application/models/Participant.php:342
-#: application/models/Participant.php:353
-#: application/models/Participant.php:404
+#: application/models/Participant.php:343
+#: application/models/Participant.php:354
+#: application/models/Participant.php:405
 #: application/models/ParticipantAttributeName.php:242
 #: application/models/ParticipantAttributeName.php:264
 #: application/models/ParticipantAttributeName.php:280
@@ -3135,8 +3135,8 @@ msgstr ""
 #: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionMultipleChartsProcessor.php:37
 #: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionProcessor.php:142
 #: application/views/admin/conditions/deleteAllConditions.php:17
-#: application/views/admin/dataentry/content_view.php:610
-#: application/views/admin/dataentry/content_view.php:678
+#: application/views/admin/dataentry/content_view.php:611
+#: application/views/admin/dataentry/content_view.php:679
 #: application/views/admin/dataentry/vvimport.php:55
 #: application/views/admin/dataentry/vvimport.php:86
 #: application/views/admin/dataentry/vvimport.php:111
@@ -3850,21 +3850,27 @@ msgstr ""
 msgid "The question theme \"%s\" could not be installed"
 msgstr ""
 
-#: application/controllers/ThemeOptionsController.php:617
+#: application/controllers/ThemeOptionsController.php:595
+#: application/controllers/admin/Themes.php:50
+#: application/models/TemplateConfig.php:980
+msgid "Theme '%s' was not found."
+msgstr ""
+
+#: application/controllers/ThemeOptionsController.php:620
 msgid "You can't uninstall template '%s' because some templates inherit from it."
 msgstr ""
 
-#: application/controllers/ThemeOptionsController.php:658
+#: application/controllers/ThemeOptionsController.php:661
 msgid "Invalid theme configuration for this group."
 msgstr ""
 
-#: application/controllers/ThemeOptionsController.php:662
-#: application/controllers/ThemeOptionsController.php:673
+#: application/controllers/ThemeOptionsController.php:665
+#: application/controllers/ThemeOptionsController.php:676
 msgid "The theme '%s' has been reset."
 msgstr ""
 
 #. Shown to survey participants
-#: application/controllers/ThemeOptionsController.php:740
+#: application/controllers/ThemeOptionsController.php:743
 #: application/controllers/UserManagementController.php:532
 #: application/controllers/UserManagementController.php:1431
 #: application/controllers/admin/DataEntry.php:207
@@ -3933,21 +3939,21 @@ msgstr ""
 msgid "Error"
 msgstr ""
 
-#: application/controllers/ThemeOptionsController.php:751
-#: application/controllers/ThemeOptionsController.php:752
+#: application/controllers/ThemeOptionsController.php:754
+#: application/controllers/ThemeOptionsController.php:755
 #: application/views/themeOptions/update.php:15
 msgid "Survey theme options"
 msgstr ""
 
-#: application/controllers/ThemeOptionsController.php:767
+#: application/controllers/ThemeOptionsController.php:770
 msgid "Survey options for theme %s (global level)"
 msgstr ""
 
-#: application/controllers/ThemeOptionsController.php:770
+#: application/controllers/ThemeOptionsController.php:773
 msgid "Survey options for theme %s and survey ID %s"
 msgstr ""
 
-#: application/controllers/ThemeOptionsController.php:772
+#: application/controllers/ThemeOptionsController.php:775
 msgid "Survey options for theme %s and survey group ID %s"
 msgstr ""
 
@@ -5052,12 +5058,12 @@ msgstr ""
 #: application/views/admin/dataentry/content_view.php:187
 #: application/views/admin/dataentry/content_view.php:212
 #: application/views/admin/dataentry/content_view.php:326
-#: application/views/admin/dataentry/content_view.php:609
-#: application/views/admin/dataentry/content_view.php:629
-#: application/views/admin/dataentry/content_view.php:653
-#: application/views/admin/dataentry/content_view.php:677
-#: application/views/admin/dataentry/content_view.php:701
-#: application/views/admin/dataentry/content_view.php:825
+#: application/views/admin/dataentry/content_view.php:610
+#: application/views/admin/dataentry/content_view.php:630
+#: application/views/admin/dataentry/content_view.php:654
+#: application/views/admin/dataentry/content_view.php:678
+#: application/views/admin/dataentry/content_view.php:702
+#: application/views/admin/dataentry/content_view.php:826
 #: application/views/admin/surveymenu_entries/_form.php:51
 msgid "Please choose"
 msgstr ""
@@ -5228,7 +5234,7 @@ msgstr ""
 #: application/helpers/userstatistics_helper.php:985
 #: application/models/services/SurveyCondition.php:734
 #: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionMultipleChartsProcessor.php:37
-#: application/views/admin/dataentry/content_view.php:679
+#: application/views/admin/dataentry/content_view.php:680
 #: application/views/admin/export/statistics_subviews/_question.php:599
 #: application/views/survey/questions/answer/arrays/yesnouncertain/rows/answer_row.twig:59
 #: application/views/survey/questions/answer/arrays/yesnouncertain/rows/cells/thead.twig:10
@@ -5256,7 +5262,7 @@ msgstr ""
 #: application/helpers/userstatistics_helper.php:997
 #: application/models/services/SurveyCondition.php:739
 #: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionMultipleChartsProcessor.php:40
-#: application/views/admin/dataentry/content_view.php:702
+#: application/views/admin/dataentry/content_view.php:703
 #: application/views/admin/export/statistics_subviews/_question.php:646
 #: application/views/survey/questions/answer/arrays/increasesamedecrease/rows/answer_row.twig:46
 #: application/views/survey/questions/answer/arrays/increasesamedecrease/rows/cells/thead.twig:9
@@ -5284,7 +5290,7 @@ msgstr ""
 #: application/helpers/userstatistics_helper.php:998
 #: application/models/services/SurveyCondition.php:740
 #: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionMultipleChartsProcessor.php:40
-#: application/views/admin/dataentry/content_view.php:703
+#: application/views/admin/dataentry/content_view.php:704
 #: application/views/admin/export/statistics_subviews/_question.php:653
 #: application/views/survey/questions/answer/arrays/increasesamedecrease/rows/answer_row.twig:61
 #: application/views/survey/questions/answer/arrays/increasesamedecrease/rows/cells/thead.twig:10
@@ -5312,7 +5318,7 @@ msgstr ""
 #: application/helpers/userstatistics_helper.php:999
 #: application/models/services/SurveyCondition.php:741
 #: application/models/services/SurveyStatistics/Charts/Questions/Processors/SingleOptionMultipleChartsProcessor.php:40
-#: application/views/admin/dataentry/content_view.php:704
+#: application/views/admin/dataentry/content_view.php:705
 #: application/views/admin/export/statistics_subviews/_question.php:660
 #: application/views/survey/questions/answer/arrays/increasesamedecrease/rows/answer_row.twig:76
 #: application/views/survey/questions/answer/arrays/increasesamedecrease/rows/cells/thead.twig:11
@@ -5838,7 +5844,7 @@ msgid "Survey logic overview"
 msgstr ""
 
 #: application/controllers/admin/Labels.php:75
-#: application/controllers/admin/Themes.php:397
+#: application/controllers/admin/Themes.php:400
 #: application/libraries/ExtensionInstaller/FileFetcherUploadZip.php:251
 msgid "This file is not a valid ZIP file archive. Import failed."
 msgstr ""
@@ -6142,7 +6148,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: application/controllers/admin/ParticipantsAction.php:2733
-#: application/controllers/admin/Themes.php:961
+#: application/controllers/admin/Themes.php:964
 msgid "Changes saved successfully."
 msgstr ""
 
@@ -6454,7 +6460,7 @@ msgid "Plugin upload is disabled"
 msgstr ""
 
 #: application/controllers/admin/PrintableSurvey.php:77
-#: application/controllers/admin/Themes.php:1235
+#: application/controllers/admin/Themes.php:1238
 msgid "Please submit by %s"
 msgstr ""
 
@@ -6463,12 +6469,12 @@ msgid "Table name: %s"
 msgstr ""
 
 #: application/controllers/admin/PrintableSurvey.php:130
-#: application/controllers/admin/Themes.php:1233
+#: application/controllers/admin/Themes.php:1236
 msgid "Submit your survey."
 msgstr ""
 
 #: application/controllers/admin/PrintableSurvey.php:133
-#: application/controllers/admin/Themes.php:1236
+#: application/controllers/admin/Themes.php:1239
 msgid "Thank you for completing this survey."
 msgstr ""
 
@@ -6587,7 +6593,7 @@ msgid "Question code:"
 msgstr ""
 
 #: application/controllers/admin/PrintableSurvey.php:557
-#: application/controllers/admin/Themes.php:1210
+#: application/controllers/admin/Themes.php:1213
 msgid "*"
 msgstr ""
 
@@ -6596,7 +6602,7 @@ msgstr ""
 #: application/controllers/admin/PrintableSurvey.php:618
 #: application/controllers/admin/PrintableSurvey.php:673
 #: application/controllers/admin/PrintableSurvey.php:850
-#: application/controllers/admin/Themes.php:1214
+#: application/controllers/admin/Themes.php:1217
 msgid "Please choose only one of the following options:"
 msgstr ""
 
@@ -6840,219 +6846,219 @@ msgstr ""
 msgid "The survey group '%s' was deleted."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:269
-#: application/controllers/admin/Themes.php:521
+#: application/controllers/admin/Themes.php:272
+#: application/controllers/admin/Themes.php:524
 #: application/models/services/FileUploadService.php:191
 msgid "File %s uploaded"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:321
+#: application/controllers/admin/Themes.php:324
 msgid "The question theme is not compatible with your version of LimeSurvey."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:326
+#: application/controllers/admin/Themes.php:329
 #: application/libraries/ExtensionInstaller/QuestionThemeInstaller.php:38
 #: application/libraries/ExtensionInstaller/QuestionThemeInstaller.php:102
 msgid "Invalid question theme name in config.xml"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:372
+#: application/controllers/admin/Themes.php:375
 msgid "This theme type (%s) is not allowed."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:420
+#: application/controllers/admin/Themes.php:423
 msgid "Can not import a theme that already exists!"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:427
+#: application/controllers/admin/Themes.php:430
 msgid "This ZIP archive contains no valid template files. Import failed."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:500
+#: application/controllers/admin/Themes.php:503
 msgid "The folder %s doesn't exist and can't be created."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:511
+#: application/controllers/admin/Themes.php:514
 msgid "Demo mode: Uploading template files is disabled."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:513
+#: application/controllers/admin/Themes.php:516
 msgid "This filename is not allowed to be uploaded."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:515
+#: application/controllers/admin/Themes.php:518
 #: application/views/admin/themes/templateeditorbar_view.php:34
 #: application/views/admin/themes/templateeditorbar_view.php:40
 msgid "This file type is not allowed to be uploaded."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:571
+#: application/controllers/admin/Themes.php:574
 msgid "Theme %s does not exist."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:581
+#: application/controllers/admin/Themes.php:584
 msgid "Undo (Ctrl-Z)"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:582
+#: application/controllers/admin/Themes.php:585
 msgid "Redo (Ctrl-Y)"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:583
+#: application/controllers/admin/Themes.php:586
 msgid "Find (Ctrl-F)"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:584
+#: application/controllers/admin/Themes.php:587
 msgid "Replace (Ctrl-H)"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:604
+#: application/controllers/admin/Themes.php:607
 msgid "Theme editor:"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:665
+#: application/controllers/admin/Themes.php:668
 msgid "File %s cannot be deleted for security reasons."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:670
+#: application/controllers/admin/Themes.php:673
 msgid "The file %s was deleted."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:673
+#: application/controllers/admin/Themes.php:676
 msgid "File %s couldn't be deleted. Please check the permissions on the /upload/themes folder"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:699
-#: application/controllers/admin/Themes.php:701
-#: application/controllers/admin/Themes.php:703
+#: application/controllers/admin/Themes.php:702
+#: application/controllers/admin/Themes.php:704
+#: application/controllers/admin/Themes.php:706
 msgid "Template could not be renamed to '%s'."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:699
+#: application/controllers/admin/Themes.php:702
 msgid "This name is reserved for standard template."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:701
+#: application/controllers/admin/Themes.php:704
 msgid "A template with that name already exists."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:703
+#: application/controllers/admin/Themes.php:706
 msgid "Maybe you don't have permission."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:714
+#: application/controllers/admin/Themes.php:717
 msgid "Template '%s' could not be found."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:743
-#: application/controllers/admin/Themes.php:763
+#: application/controllers/admin/Themes.php:746
+#: application/controllers/admin/Themes.php:766
 msgid "Directory with the name `%s` already exists - choose another name"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:766
+#: application/controllers/admin/Themes.php:769
 msgid "Unable to create directory `%s`."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:767
+#: application/controllers/admin/Themes.php:770
 msgid "Please check the directory permissions."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:797
+#: application/controllers/admin/Themes.php:800
 msgid "You can't delete theme '%s' because it is the default survey theme."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:811
+#: application/controllers/admin/Themes.php:814
 msgid "Template '%s' was successfully deleted."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:813
-#: application/controllers/admin/Themes.php:885
+#: application/controllers/admin/Themes.php:816
+#: application/controllers/admin/Themes.php:888
 msgid "There was a problem deleting the template '%s'. Please check your directory/file permissions."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:816
+#: application/controllers/admin/Themes.php:819
 msgid "You can't delete template '%s' because one or more templates inherit from it."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:819
+#: application/controllers/admin/Themes.php:822
 msgid "Theme '%s' does not exist."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:850
-#: application/controllers/admin/Themes.php:883
+#: application/controllers/admin/Themes.php:853
+#: application/controllers/admin/Themes.php:886
 msgid "Theme '%s' was successfully deleted."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:853
+#: application/controllers/admin/Themes.php:856
 msgid "Not a broken theme!"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:940
+#: application/controllers/admin/Themes.php:943
 msgid "Invalid theme name"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:953
+#: application/controllers/admin/Themes.php:956
 msgid "Could not open file "
 msgstr ""
 
-#: application/controllers/admin/Themes.php:958
+#: application/controllers/admin/Themes.php:961
 msgid "Could not write file "
 msgstr ""
 
-#: application/controllers/admin/Themes.php:1125
+#: application/controllers/admin/Themes.php:1128
 msgid "Invalid screen name"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:1174
+#: application/controllers/admin/Themes.php:1177
 #: themes/survey/bootswatch/config.xml:353
 #: themes/survey/fruity_twentythree/config.xml:537
 #: themes/survey/vanilla/config.xml:356
 msgid "How many roads must a man walk down?"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:1176
+#: application/controllers/admin/Themes.php:1179
 #: application/models/TemplateManifest.php:390
 #: application/models/TemplateManifest.php:402
 msgid "This is some helpful text."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:1185
+#: application/controllers/admin/Themes.php:1188
 msgid "Hint when response is valid"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:1221
+#: application/controllers/admin/Themes.php:1224
 msgid "This is a sample question text. The user was asked to pick an entry."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:1222
+#: application/controllers/admin/Themes.php:1225
 msgid "This is some help text for this question."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:1237
+#: application/controllers/admin/Themes.php:1240
 msgid "This is the survey end message."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:1259
+#: application/controllers/admin/Themes.php:1262
 msgid "Question group name"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:1260
+#: application/controllers/admin/Themes.php:1263
 msgid "Question group description"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:1348
+#: application/controllers/admin/Themes.php:1351
 msgid "LimeSurvey theme editor"
 msgstr ""
 
-#: application/controllers/admin/Themes.php:1352
+#: application/controllers/admin/Themes.php:1355
 msgid "Welcome to the theme editor of LimeSurvey. To get an overview of new functionality and possibilities, please visit the %s LimeSurvey manual %s. For further questions and information, feel free to post your questions on the %s LimeSurvey forums %s."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:1381
+#: application/controllers/admin/Themes.php:1384
 msgid "Demo mode: Uploading templates is disabled."
 msgstr ""
 
-#: application/controllers/admin/Themes.php:1419
+#: application/controllers/admin/Themes.php:1422
 msgid "Template '%s' does already exist."
 msgstr ""
 
@@ -7887,7 +7893,7 @@ msgstr ""
 
 #. Shown to survey participants
 #: application/controllers/survey/SurveyIndex.php:499
-#: application/helpers/frontend_helper.php:1360
+#: application/helpers/frontend_helper.php:1386
 #, gp-priority: high
 msgid "You have exceeded the number of maximum access code validation attempts. Please wait %d minutes before trying again."
 msgstr ""
@@ -11539,7 +11545,7 @@ msgstr ""
 #: application/extensions/admin/grid/FloatingActionsWidget/views/floating_bar.php:36
 #: application/extensions/admin/grid/LSCheckBoxColumn.php:51
 #: application/extensions/admin/grid/views/template.php:32
-#: application/models/Participant.php:368
+#: application/models/Participant.php:369
 #: application/models/ParticipantAttributeName.php:300
 #: application/models/ParticipantShare.php:228
 #: application/models/Permissiontemplates.php:263
@@ -12289,12 +12295,12 @@ msgstr ""
 msgid "We are sorry but your survey structure has expired/changed - please restart."
 msgstr ""
 
-#: application/helpers/SurveyThemeHelper.php:293
+#: application/helpers/SurveyThemeHelper.php:336
 #: application/views/admin/super/_configuration_menu.php:253
 msgid "Global"
 msgstr ""
 
-#: application/helpers/SurveyThemeHelper.php:294
+#: application/helpers/SurveyThemeHelper.php:337
 #: application/libraries/ExtensionInstaller/ExtensionUpdater.php:254
 #: editor/src/components/SurveySettings/Settings/getGeneralSettingsBlocks.js:265
 #: editor/src/components/SurveySettings/Settings/getGeneralSettingsBlocks.js:272
@@ -12302,7 +12308,7 @@ msgid "Theme"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/SurveyThemeHelper.php:296
+#: application/helpers/SurveyThemeHelper.php:339
 #: application/helpers/admin/statistics_helper.php:3914
 #: application/helpers/admin/statistics_helper.php:4019
 #: application/helpers/userstatistics_helper.php:2461
@@ -12365,17 +12371,17 @@ msgstr ""
 msgid "Survey response %d"
 msgstr ""
 
-#: application/helpers/admin/htmleditor_helper.php:237
-#: application/helpers/admin/htmleditor_helper.php:250
+#: application/helpers/admin/htmleditor_helper.php:245
+#: application/helpers/admin/htmleditor_helper.php:258
 msgid "Start HTML editor in a popup window"
 msgstr ""
 
-#: application/helpers/admin/htmleditor_helper.php:269
+#: application/helpers/admin/htmleditor_helper.php:277
 #: application/views/admin/labels/labelRow.twig:45
 msgid "Open editor"
 msgstr ""
 
-#: application/helpers/admin/htmleditor_helper.php:270
+#: application/helpers/admin/htmleditor_helper.php:278
 #: application/views/admin/labels/labelRow.twig:46
 msgid "Open editor for %s"
 msgstr ""
@@ -13287,7 +13293,7 @@ msgstr ""
 
 #. Shown to survey participants
 #: application/helpers/common_helper.php:3498
-#: application/models/Participant.php:218
+#: application/models/Participant.php:219
 #: application/models/ParticipantShare.php:247
 #: application/models/ParticipantShare.php:248
 #: application/models/SavedControl.php:160 application/models/Token.php:97
@@ -14512,50 +14518,50 @@ msgid "Usage of + with numeric value, see manual about usage of sum."
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:339
+#: application/helpers/frontend_helper.php:365
 #, gp-priority: high
 msgid "Sorry, the uploaded file (%s) is larger than the allowed filesize of %s KB."
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:350
-#: application/helpers/frontend_helper.php:354
+#: application/helpers/frontend_helper.php:376
+#: application/helpers/frontend_helper.php:380
 #, gp-priority: high
 msgid "Sorry, only %s extensions are allowed!"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:365
+#: application/helpers/frontend_helper.php:391
 #, gp-priority: high
 msgid "The minimum number of files has not been uploaded."
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:437
+#: application/helpers/frontend_helper.php:463
 #, gp-priority: high
 msgid "Invalid access code"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:599
+#: application/helpers/frontend_helper.php:625
 #, gp-priority: high
 msgid "Basic admin notification could not be sent because of error: %s"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:648
+#: application/helpers/frontend_helper.php:674
 #, gp-priority: high
 msgid "Detailed admin notification could not be sent because of error: %s"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:755
+#: application/helpers/frontend_helper.php:781
 #, gp-priority: high
 msgid "Original error message could not be saved."
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:792
+#: application/helpers/frontend_helper.php:818
 #: themes/survey/fruity_twentythree/views/subviews/content/submit_preview.twig:22
 #: themes/survey/fruity_twentythree/views/subviews/header/head.twig:40
 #: themes/survey/vanilla/views/subviews/content/submit_preview.twig:22
@@ -14565,43 +14571,43 @@ msgid "Responses were not saved"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:794
+#: application/helpers/frontend_helper.php:820
 #, gp-priority: high
 msgid "An unexpected error has occurred and your responses cannot be saved."
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:798
+#: application/helpers/frontend_helper.php:824
 #, gp-priority: high
 msgid "Please don't continue and contact the survey administrator."
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:803
+#: application/helpers/frontend_helper.php:829
 #, gp-priority: high
 msgid "An error occurred saving a response to survey %s"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:806
+#: application/helpers/frontend_helper.php:832
 #, gp-priority: high
 msgid "Response ID: %s"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:808
+#: application/helpers/frontend_helper.php:834
 #, gp-priority: high
 msgid "DATA TO BE ENTERED"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:818
+#: application/helpers/frontend_helper.php:844
 #, gp-priority: high
 msgid "SQL CODE THAT FAILED"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:822
+#: application/helpers/frontend_helper.php:848
 #: application/models/FailedEmail.php:82 application/models/FailedEmail.php:233
 #: application/views/failedEmail/partials/modal/email_error.php:7
 #: application/views/themeOptions/availablethemelist.php:50
@@ -14611,50 +14617,50 @@ msgid "Error message"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:829
+#: application/helpers/frontend_helper.php:855
 #, gp-priority: high
 msgid "Error saving results"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:836
+#: application/helpers/frontend_helper.php:862
 #, gp-priority: high
 msgid "Try to submit again"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:1373
+#: application/helpers/frontend_helper.php:1399
 #, gp-priority: high
 msgid "The access code you have provided is either not valid, or has already been used."
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:1547
-#: application/helpers/frontend_helper.php:1572
+#: application/helpers/frontend_helper.php:1573
+#: application/helpers/frontend_helper.php:1598
 #, gp-priority: high
 msgid "This survey cannot be tested or completed for the following reason(s):"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:1555
+#: application/helpers/frontend_helper.php:1581
 #, gp-priority: high
 msgid "There are empty question groups in this survey - please create at least one question within a question group."
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:2144
+#: application/helpers/frontend_helper.php:2170
 #, gp-priority: high
 msgid "By continuing this survey you approve the data protection policy of the service provider."
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:2146
+#: application/helpers/frontend_helper.php:2172
 #, gp-priority: high
 msgid "View policy"
 msgstr ""
 
 #. Shown to survey participants
-#: application/helpers/frontend_helper.php:2147
+#: application/helpers/frontend_helper.php:2173
 #, gp-priority: high
 msgid "Please be patient until you are forwarded to the final URL."
 msgstr ""
@@ -17357,7 +17363,7 @@ msgid "Message"
 msgstr ""
 
 #: application/models/Assessment.php:87 application/models/FailedEmail.php:183
-#: application/models/Participant.php:219
+#: application/models/Participant.php:220
 #: application/models/QuestionGroupL10n.php:81
 #: application/models/SurveymenuEntries.php:221
 #: application/models/TokenDynamic.php:791 application/models/User.php:194
@@ -17934,33 +17940,33 @@ msgstr ""
 msgid "Edit this participant"
 msgstr ""
 
-#: application/models/Participant.php:141
+#: application/models/Participant.php:142
 #: application/views/admin/participants/modal_subviews/_addToSurvey.php:5
 msgid "Add participant to survey"
 msgid_plural "Add participants to survey"
 msgstr[0] ""
 msgstr[1] ""
 
-#: application/models/Participant.php:150
+#: application/models/Participant.php:151
 #: application/views/admin/participants/modal_subviews/_showParticipantSurveys.php:2
 #: application/views/admin/participants/modal_subviews/_showParticipantSurveys.php:22
 #: application/views/layouts/adminmenu.php:57
 msgid "List active surveys"
 msgstr ""
 
-#: application/models/Participant.php:159
+#: application/models/Participant.php:160
 msgid "Share this participant"
 msgstr ""
 
-#: application/models/Participant.php:168
+#: application/models/Participant.php:169
 msgid "Delete this participant"
 msgstr ""
 
-#: application/models/Participant.php:192
+#: application/models/Participant.php:193
 msgid "Select participant %s"
 msgstr ""
 
-#: application/models/Participant.php:215 application/models/SurveyLink.php:235
+#: application/models/Participant.php:216 application/models/SurveyLink.php:235
 #: application/views/admin/participants/attributeMap_view.php:157
 #: themes/survey/bootswatch/config.xml:328
 #: themes/survey/fruity_twentythree/config.xml:501
@@ -17968,33 +17974,33 @@ msgstr ""
 msgid "Participant"
 msgstr ""
 
-#: application/models/Participant.php:220
-#: application/models/Participant.php:339 application/models/Token.php:101
+#: application/models/Participant.php:221
+#: application/models/Participant.php:340 application/models/Token.php:101
 msgid "Blocklisted"
 msgstr ""
 
-#: application/models/Participant.php:221
+#: application/models/Participant.php:222
 msgid "Owner ID"
 msgstr ""
 
-#: application/models/Participant.php:222
+#: application/models/Participant.php:223
 msgid "Active survey ID"
 msgstr ""
 
-#: application/models/Participant.php:223 application/models/Surveymenu.php:340
+#: application/models/Participant.php:224 application/models/Surveymenu.php:340
 #: application/models/SurveymenuEntries.php:229
 #: application/models/SurveysGroups.php:104 application/models/User.php:840
 #: application/models/User.php:1003
 msgid "Created on"
 msgstr ""
 
-#: application/models/Participant.php:391
+#: application/models/Participant.php:392
 #: application/views/admin/globalsettings/_overview.php:28
 #: application/views/admin/super/_configuration_menu.php:55
 msgid "Active surveys"
 msgstr ""
 
-#: application/models/Participant.php:396 application/models/Survey.php:1881
+#: application/models/Participant.php:397 application/models/Survey.php:1881
 #: application/models/SurveysGroups.php:101
 #: application/models/SurveysGroups.php:168
 #: application/models/UserGroup.php:250 application/models/UserGroup.php:358
@@ -18002,7 +18008,7 @@ msgstr ""
 msgid "Owner"
 msgstr ""
 
-#: application/models/Participant.php:617
+#: application/models/Participant.php:618
 msgid "(Deleted user)"
 msgstr ""
 
@@ -18392,11 +18398,11 @@ msgstr ""
 
 #: application/models/Question.php:1013
 #: application/models/QuestionTheme.php:214
-#: application/views/questionAdministration/typeSelector.php:70
+#: application/views/questionAdministration/typeSelector.php:77
 msgid "Question type"
 msgstr ""
 
-#: application/models/Question.php:1233
+#: application/models/Question.php:1238
 msgid "\"Other\" is used in conditions of: %s. Remove them first."
 msgstr ""
 
@@ -19054,7 +19060,7 @@ msgstr ""
 
 #: application/models/Surveymenu.php:330
 #: application/models/SurveymenuEntries.php:208
-#: application/models/TemplateManifest.php:1590
+#: application/models/TemplateManifest.php:1598
 #: application/views/admin/super/permissions/addUserForm.php:4
 #: application/views/surveyPermissions/index.php:41
 msgid "User"
@@ -19331,16 +19337,12 @@ msgid "Default survey theme %s is not installed. Now %s is the new default surve
 msgstr ""
 
 #: application/models/TemplateConfig.php:954
-#: application/models/TemplateConfiguration.php:1305
+#: application/models/TemplateConfiguration.php:1307
 msgid "Theme '%s' has been uninstalled because it's not compatible with this LimeSurvey version."
 msgstr ""
 
 #: application/models/TemplateConfig.php:966
 msgid "The '%s' theme is not compatible with this LimeSurvey version. It could not be uninstalled. Please contact %s regarding this issue."
-msgstr ""
-
-#: application/models/TemplateConfig.php:980
-msgid "Theme '%s' was not found."
 msgstr ""
 
 #: application/models/TemplateConfig.php:1221
@@ -19417,19 +19419,19 @@ msgstr ""
 msgid "This will reload the configuration file of this theme."
 msgstr ""
 
-#: application/models/TemplateConfiguration.php:1233
+#: application/models/TemplateConfiguration.php:1235
 msgid "Error: Malformed JSON in template \"%s\" - field %s must be either a JSON array or the string \"inherit\". Found \"null\"."
 msgstr ""
 
-#: application/models/TemplateConfiguration.php:1313
+#: application/models/TemplateConfiguration.php:1315
 msgid "The “%s” theme is not compatible with this LimeSurvey version. It could not be uninstalled. Please contact %s regarding this issue."
 msgstr ""
 
-#: application/models/TemplateConfiguration.php:1791
+#: application/models/TemplateConfiguration.php:1793
 msgid "%s template preview"
 msgstr ""
 
-#: application/models/TemplateConfiguration.php:1794
+#: application/models/TemplateConfiguration.php:1796
 msgid "No preview available"
 msgstr ""
 
@@ -19551,21 +19553,21 @@ msgstr ""
 msgid "You can't import the theme '%s' because '%s'  is not installed."
 msgstr ""
 
-#: application/models/TemplateManifest.php:1440
+#: application/models/TemplateManifest.php:1448
 #: application/views/themeOptions/update.php:36
 msgid "Simple options"
 msgstr ""
 
-#: application/models/TemplateManifest.php:1521
+#: application/models/TemplateManifest.php:1529
 msgid "Display options"
 msgstr ""
 
-#: application/models/TemplateManifest.php:1577
-#: application/models/TemplateManifest.php:1590
+#: application/models/TemplateManifest.php:1585
+#: application/models/TemplateManifest.php:1598
 msgid "Local server"
 msgstr ""
 
-#: application/models/TemplateManifest.php:1577
+#: application/models/TemplateManifest.php:1585
 msgid "Core"
 msgstr ""
 
@@ -20852,7 +20854,7 @@ msgstr ""
 msgid "Datestamp"
 msgstr ""
 
-#: application/views/admin/dataentry/content_view.php:843
+#: application/views/admin/dataentry/content_view.php:844
 msgid "Help about this question"
 msgstr ""
 
@@ -21335,8 +21337,8 @@ msgstr ""
 #: application/views/admin/token/massive_actions/_update.php:144
 #: application/views/admin/token/tokenform.php:228
 #: application/views/survey/system/LanguageChanger/LanguageChanger.php:16
-#: themes/survey/vanilla/views/subviews/navigation/language_changer.twig:30
-#: themes/survey/vanilla/views/subviews/navigation/language_changer_top_menu.twig:36
+#: themes/survey/vanilla/views/subviews/navigation/language_changer.twig:36
+#: themes/survey/vanilla/views/subviews/navigation/language_changer_top_menu.twig:37
 #, gp-priority: high
 msgid "Language:"
 msgstr ""
@@ -27961,7 +27963,7 @@ msgstr ""
 
 #. Shown to survey participants
 #: application/views/questionAdministration/summary.php:102
-#: application/views/questionAdministration/typeSelector.php:29
+#: application/views/questionAdministration/typeSelector.php:36
 #: themes/survey/fruity_twentythree/views/subviews/printanswers/printanswers_question.twig:5
 #: themes/survey/vanilla/views/subviews/printanswers/printanswers_question.twig:5
 #, gp-priority: high
@@ -28032,7 +28034,7 @@ msgstr ""
 msgid "You do not have sufficient permissions to update the script."
 msgstr ""
 
-#: application/views/questionAdministration/typeSelector.php:26
+#: application/views/questionAdministration/typeSelector.php:33
 msgid "Select question type"
 msgstr ""
 
@@ -28041,7 +28043,7 @@ msgid "Error: You have to enter a group title for each language."
 msgstr ""
 
 #: application/views/questionGroupsAdministration/addGroup_view.php:20
-#: editor/src/components/QuestionTypeSelector/QuestionTypeSelector.js:231
+#: editor/src/components/QuestionTypeSelector/QuestionTypeSelector.js:241
 msgid "Add question group"
 msgstr ""
 
@@ -29089,7 +29091,7 @@ msgstr ""
 
 #. Shown to survey participants
 #: application/views/surveyAdministration/partial/topbar/languagesDropdownItems.php:47
-#: themes/survey/fruity_twentythree/views/subviews/navigation/language_changer_top_menu.twig:32
+#: themes/survey/fruity_twentythree/views/subviews/navigation/language_changer_top_menu.twig:33
 #, gp-priority: high
 msgid "Select language"
 msgstr ""
@@ -29526,7 +29528,7 @@ msgstr ""
 #: application/views/themeOptions/index.php:236
 #: application/views/themeOptions/installedthemelist.php:43
 #: application/views/themeOptions/surveythemelist.php:56
-#: editor/src/components/QuestionSettings/attributes/QuestionTypeAttribute.js:60
+#: editor/src/components/QuestionSettings/attributes/QuestionTypeAttribute.js:66
 msgid "Type"
 msgstr ""
 
@@ -30637,11 +30639,11 @@ msgstr ""
 msgid "2nd time limit message CSS style"
 msgstr ""
 
-#: editor/src/components/QuestionTypeSelector/QuestionTypeSelector.js:197
+#: editor/src/components/QuestionTypeSelector/QuestionTypeSelector.js:207
 msgid "Search for a question type"
 msgstr ""
 
-#: editor/src/components/QuestionTypeSelector/QuestionTypeSelector.js:239
+#: editor/src/components/QuestionTypeSelector/QuestionTypeSelector.js:249
 msgid "Recently used"
 msgstr ""
 
@@ -30701,7 +30703,7 @@ msgstr ""
 #: editor/src/components/QuestionTypes/QuestionModes/OptionQuestionViewMode.js:582
 #: editor/src/components/QuestionTypes/QuestionModes/OptionQuestionViewMode.js:615
 #: editor/src/components/QuestionTypes/QuestionModes/OptionQuestionViewMode.js:633
-#: editor/src/components/QuestionTypes/TextQuestion/BrowserDetectionTextAnswer.js:38
+#: editor/src/components/QuestionTypes/TextQuestion/BrowserDetectionTextAnswer.js:33
 #: editor/src/components/QuestionTypes/TextQuestion/LongTextAnswer.js:15
 #: editor/src/components/QuestionTypes/TextQuestion/NumericAnswer.js:12
 #: editor/src/components/QuestionTypes/TextQuestion/ShortTextAnswer.js:44
@@ -33121,7 +33123,7 @@ msgstr ""
 
 #. Shown to survey participants
 #: themes/survey/fruity_twentythree/views/subviews/navigation/language_changer.twig:60
-#: themes/survey/vanilla/views/subviews/navigation/language_changer.twig:53
+#: themes/survey/vanilla/views/subviews/navigation/language_changer.twig:59
 #, gp-priority: high
 msgid "Change the language"
 msgstr ""

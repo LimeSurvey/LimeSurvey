@@ -98,11 +98,7 @@ function db_upgrade_all($iOldDBVersion, $bSilent = false, &$sAbortReason = null)
     // through (e.g. adding a JSON column on an unsupported MariaDB version) and
     // leave the database in an inconsistent state.
     try {
-        $oDbConnection = Yii::app()->getDb();
-        $requirement = \LimeSurvey\Helpers\DbVersionHelper::getRequirement(
-            $oDbConnection->getDriverName(),
-            $oDbConnection->getServerVersion()
-        );
+        $requirement = \LimeSurvey\Helpers\DbVersionHelper::getConnectionRequirement(Yii::app()->getDb());
     } catch (CDbException $e) {
         Yii::log('Could not verify database version before update: ' . $e->getMessage(), 'error', 'application.db.update');
         $sAbortReason = 'Could not verify database version before update: ' . $e->getMessage();
