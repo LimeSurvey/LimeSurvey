@@ -1,4 +1,9 @@
-import { removePlaceholderBadges, wrapPlaceholdersInBadges } from 'helpers'
+import {
+  decodeExpressionsFromEditor,
+  encodeExpressionsForEditor,
+  removePlaceholderBadges,
+  wrapPlaceholdersInBadges,
+} from 'helpers'
 
 describe('wrapPlaceholdersInBadges', () => {
   it('should wrap a participant placeholder in a badge', () => {
@@ -46,5 +51,25 @@ describe('removePlaceholderBadges', () => {
   it('should handle empty and missing input gracefully', () => {
     expect(removePlaceholderBadges('')).toBe('')
     expect(removePlaceholderBadges()).toBe('')
+  })
+})
+
+describe('encodeExpressionsForEditor', () => {
+  it('should encode the operators of an expression only', () => {
+    expect(
+      encodeExpressionsForEditor(
+        '<p>A &amp; B {if(Q1 > 5 && Q1<Q2, "a", "b")}</p>'
+      )
+    ).toBe('<p>A &amp; B {if(Q1 &gt; 5 &amp;&amp; Q1&lt;Q2, "a", "b")}</p>')
+  })
+})
+
+describe('decodeExpressionsFromEditor', () => {
+  it('should decode the operators of an expression only', () => {
+    expect(
+      decodeExpressionsFromEditor(
+        '<p>A &amp; B {if(Q1 &gt; 5 &amp;&amp; Q1&lt;Q2, "a", "b")}</p>'
+      )
+    ).toBe('<p>A &amp; B {if(Q1 > 5 && Q1<Q2, "a", "b")}</p>')
   })
 })

@@ -33,3 +33,17 @@ export const wrapPlaceholdersInBadges = (text = '') => {
 export const removePlaceholderBadges = (text = '') => {
   return text.replace(PLACEHOLDER_BADGE_REGEX, '$1')
 }
+
+const EXPRESSION_REGEX = /\{(?!\s)[^{}]*(?<!\s)\}/g
+const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;' }
+const CHARS = { '&amp;': '&', '&lt;': '<', '&gt;': '>' }
+
+export const encodeExpressionsForEditor = (text = '') =>
+  text.replace(EXPRESSION_REGEX, (expression) =>
+    expression.replace(/&(?!(?:lt|gt|amp);)|<|>/g, (char) => ENTITIES[char])
+  )
+
+export const decodeExpressionsFromEditor = (text = '') =>
+  text.replace(EXPRESSION_REGEX, (expression) =>
+    expression.replace(/&(?:lt|gt|amp);/g, (entity) => CHARS[entity])
+  )
