@@ -177,7 +177,7 @@ $optionsOnOff = ['Y' => gT('On'), 'N' => gT('Off')];
     <!-- Encryption method : responses are encrypted with it, it can not be changed once activated -->
     <div class='col-md-6'>
         <div class="ex-form-group mb-3">
-            <div class="form-label" id='activate_encryption_method-label'><?php eT("Encryption method:"); ?></div>
+            <label class="form-label" id='activate_encryption_method-label'><?php eT("Encryption method"); ?></label>
             <div class="">
                 <?php
                 $this->widget('ext.ButtonGroupWidget.ButtonGroupWidget', [
