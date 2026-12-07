@@ -21,7 +21,10 @@ import { getPlaceholdersConfig } from 'shared/getPlaceholdersConfig'
 
 import { TestValidation } from './QuestionSchema'
 import { QuestionScriptModal } from './QuestionScriptModal'
-import { useSaveQuestionScripts } from './useSaveQuestionScripts'
+import {
+  updateRefusedScripts,
+  useSaveQuestionScripts,
+} from './useSaveQuestionScripts'
 
 export const QuestionHeader = ({
   handleUpdate,
@@ -48,6 +51,7 @@ export const QuestionHeader = ({
   const showScriptEdit = useShowScriptEdit()
   const saveScripts = useSaveQuestionScripts(question, handleUpdate)
   const [showScriptModal, setShowScriptModal] = useState(false)
+  const [refusedScripts, setRefusedScripts] = useState({ scripts: {} })
 
   const focusTitle = useMemo(
     () => isFocused && hasTempId(question.qid),
@@ -101,9 +105,21 @@ export const QuestionHeader = ({
   const savedScripts = Object.fromEntries(
     scriptLanguages.map(({ code }) => [
       code,
-      question.l10ns?.[code]?.script || '',
+      refusedScripts.scripts[code] ?? (question.l10ns?.[code]?.script || ''),
     ])
   )
+  const savedSameScript =
+    refusedScripts.sameScript ?? Boolean(question.sameScript)
+
+  const handleSaveScripts = async (changes) => {
+    const previous = { scripts: savedScripts, sameScript: savedSameScript }
+    const saved = await saveScripts(changes)
+
+    setRefusedScripts((current) =>
+      updateRefusedScripts(current, { changes, saved, previous })
+    )
+    return saved
+  }
 
   useEffect(() => {
     onError(errors)
@@ -179,7 +195,7 @@ export const QuestionHeader = ({
               onClose={() => setShowScriptModal(false)}
               languages={scriptLanguages}
               scripts={savedScripts}
-              sameScript={!!question.sameScript}
+              sameScript={savedSameScript}
               readOnly={!hasScriptUpdatePermission}
               getPreviewUrl={(previewLanguage) =>
                 getQuestionPreviewUrl({
@@ -193,7 +209,7 @@ export const QuestionHeader = ({
                 !hasTempId(question.qid?.toString()) &&
                 !hasTempId(question.gid?.toString())
               }
-              onSave={saveScripts}
+              onSave={handleSaveScripts}
             />
           </div>
           {hasQuestionCondition(question) && (

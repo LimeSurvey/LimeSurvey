@@ -2,6 +2,35 @@ import { useBuffer, useOperationCallback } from 'hooks'
 import { createBufferOperation, Entities, hasTempId, Operations } from 'helpers'
 
 /**
+ * Keeps the server's values of the script parts it refused. The question
+ * shows the refused values, which stay in the buffer to be sent again, but
+ * the script modal must count them as unsaved.
+ *
+ * @param {{scripts: Object<string, string>, sameScript?: boolean}} refused the server's values of the parts refused so far
+ * @param {Object} save the finished save
+ * @param {{scripts?: Object<string, string>, sameScript?: boolean}} save.changes the parts that were sent
+ * @param {{scripts?: boolean, sameScript?: boolean}} save.saved true for each part the server saved
+ * @param {{scripts: Object<string, string>, sameScript: boolean}} save.previous the server's values before the save
+ * @returns {{scripts: Object<string, string>, sameScript?: boolean}} the server's values of the parts that are still refused
+ */
+export const updateRefusedScripts = (refused, { changes, saved, previous }) => {
+  const scripts = { ...refused.scripts }
+  Object.keys(changes.scripts ?? {}).forEach((code) => {
+    if (saved.scripts) {
+      delete scripts[code]
+    } else {
+      scripts[code] = previous.scripts[code]
+    }
+  })
+
+  let sameScript = refused.sameScript
+  if (changes.sameScript !== undefined) {
+    sameScript = saved.sameScript ? undefined : previous.sameScript
+  }
+  return { scripts, sameScript }
+}
+
+/**
  * Saves question scripts and "Use for all languages" through the operations
  * buffer, like the question text, and tells which of them the server saved.
  * A refused change stays in the question and in the buffer, marked as error,

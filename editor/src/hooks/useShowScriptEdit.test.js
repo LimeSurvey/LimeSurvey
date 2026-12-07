@@ -1,6 +1,8 @@
 import React from 'react'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+
+import { STATES } from 'helpers'
 
 import { useShowScriptEdit } from './useShowScriptEdit'
 
@@ -18,12 +20,18 @@ jest.mock('./useAuth', () => ({
 }))
 
 const renderShowScriptEdit = () => {
-  const client = new QueryClient()
-  return renderHook(() => useShowScriptEdit(), {
-    wrapper: ({ children }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    ),
+  // No automatic retries with their delays: The tests load again themselves
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
   })
+  return {
+    client,
+    ...renderHook(() => useShowScriptEdit(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    }),
+  }
 }
 
 describe('useShowScriptEdit', () => {
@@ -75,11 +83,23 @@ describe('useShowScriptEdit', () => {
     await waitFor(() => expect(result.current).toBe(true))
   })
 
-  test('is off when the setting could not be loaded', async () => {
-    mockGetUserSettingByName.mockResolvedValue({ httpStatus: 500 })
-    const { result } = renderShowScriptEdit()
+  test('is off while the setting could not be loaded, and on once it loads again', async () => {
+    mockGetUserSettingByName
+      .mockResolvedValueOnce({ httpStatus: 500 })
+      .mockResolvedValueOnce('1')
+    const { result, client } = renderShowScriptEdit()
 
-    await waitFor(() => expect(mockGetUserSettingByName).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(client.getQueryState([STATES.SHOW_SCRIPT_EDIT])?.status).toBe(
+        'error'
+      )
+    )
     expect(result.current).toBe(false)
+
+    // The error isn't kept as the setting: Loading again can still turn it on
+    await act(() =>
+      client.refetchQueries({ queryKey: [STATES.SHOW_SCRIPT_EDIT] })
+    )
+    await waitFor(() => expect(result.current).toBe(true))
   })
 })

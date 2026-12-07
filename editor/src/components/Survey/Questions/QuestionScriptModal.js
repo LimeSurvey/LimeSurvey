@@ -76,6 +76,7 @@ export const QuestionScriptModal = ({
   const [draftSameScript, setDraftSameScript] = useState(sameScript)
   const [activeLanguage, setActiveLanguage] = useState(languages[0]?.code)
   const [saveStatus, setSaveStatus] = useState(SAVE_STATUS.idle)
+  const [isSaving, setIsSaving] = useState(false)
   const [isFullScreen, setIsFullScreen] = useState(false)
   const [fullScreenScript, setFullScreenScript] = useState('')
 
@@ -159,6 +160,7 @@ export const QuestionScriptModal = ({
     const opening = openingRef.current
     const editCount = editCountRef.current
     setSaveStatus(SAVE_STATUS.saving)
+    setIsSaving(true)
     try {
       const saved = await onSave(changes)
       if (opening !== openingRef.current) {
@@ -187,6 +189,8 @@ export const QuestionScriptModal = ({
       if (opening === openingRef.current) {
         setSaveStatus(SAVE_STATUS.error)
       }
+    } finally {
+      setIsSaving(false)
     }
   }
 
@@ -383,11 +387,7 @@ export const QuestionScriptModal = ({
             {t('Cancel')}
           </Button>
           {!readOnly && (
-            <Button
-              variant="primary"
-              onClick={handleSave}
-              disabled={saveStatus === SAVE_STATUS.saving}
-            >
+            <Button variant="primary" onClick={handleSave} disabled={isSaving}>
               {t('Save')}
             </Button>
           )}

@@ -6,7 +6,10 @@ import { queryClient } from 'queryClient'
 import { NEW_OBJECT_ID_PREFIX, STATES } from 'helpers'
 import { useOperationCallback } from 'hooks'
 
-import { useSaveQuestionScripts } from './useSaveQuestionScripts'
+import {
+  updateRefusedScripts,
+  useSaveQuestionScripts,
+} from './useSaveQuestionScripts'
 
 // The real buffer and operation callbacks, only the server is left out:
 // The test reports the patch result like useSurvey does after a save.
@@ -225,5 +228,51 @@ describe('useSaveQuestionScripts', () => {
       await expect(outcome).resolves.toEqual({ sameScript: false })
       expect(question.sameScript).toBe(true)
     })
+  })
+})
+
+describe('updateRefusedScripts', () => {
+  const previous = {
+    scripts: { en: 'old en', de: 'old de' },
+    sameScript: false,
+  }
+
+  test("keeps the server's values of the refused parts", () => {
+    expect(
+      updateRefusedScripts(
+        { scripts: {} },
+        {
+          changes: { scripts: { de: 'new de' }, sameScript: true },
+          saved: { scripts: false, sameScript: false },
+          previous,
+        }
+      )
+    ).toEqual({ scripts: { de: 'old de' }, sameScript: false })
+  })
+
+  test('forgets a refused part once the server saves it', () => {
+    expect(
+      updateRefusedScripts(
+        { scripts: { de: 'old de', en: 'old en' }, sameScript: false },
+        {
+          changes: { scripts: { de: 'new de' }, sameScript: true },
+          saved: { scripts: true, sameScript: true },
+          previous,
+        }
+      )
+    ).toEqual({ scripts: { en: 'old en' }, sameScript: undefined })
+  })
+
+  test('keeps the parts that were not sent', () => {
+    expect(
+      updateRefusedScripts(
+        { scripts: { en: 'old en' }, sameScript: false },
+        {
+          changes: { scripts: { de: 'new de' } },
+          saved: { scripts: true },
+          previous,
+        }
+      )
+    ).toEqual({ scripts: { en: 'old en' }, sameScript: false })
   })
 })

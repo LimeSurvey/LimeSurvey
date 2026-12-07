@@ -190,6 +190,23 @@ describe('QuestionScriptModal', () => {
     ).not.toBeInTheDocument()
   })
 
+  test('keeps Save disabled until the running save is done, also while typing', async () => {
+    let finishSave
+    const { onSave } = await renderModal({
+      onSave: jest.fn(() => new Promise((resolve) => (finishSave = resolve))),
+    })
+    const save = screen.getByRole('button', { name: 'Save' })
+
+    await userEvent.type(screen.getByTestId('script-code'), ';')
+    await userEvent.click(save)
+    await userEvent.type(screen.getByTestId('script-code'), '!')
+
+    expect(save).toBeDisabled()
+    finishSave({ scripts: true })
+    await waitFor(() => expect(save).toBeEnabled())
+    expect(onSave).toHaveBeenCalledTimes(1)
+  })
+
   test('the result of a save from before closing does not show after opening again', async () => {
     let finishSave
     const onSave = jest.fn(

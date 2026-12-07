@@ -32,9 +32,15 @@ export const useShowScriptEdit = () => {
       )
 
       // A failed request comes back as an object with httpStatus: 404 is a
-      // setting that was never saved, other errors hide the script editor
+      // setting that was never saved. Other errors throw, so the query tries
+      // again later; until then the script editor stays hidden.
       if (response?.httpStatus !== undefined) {
-        return response.httpStatus === 404
+        if (response.httpStatus === 404) {
+          return true
+        }
+        throw new Error(
+          `Loading the ${SHOW_SCRIPT_EDIT_SETTING} setting failed: ${response.httpStatus}`
+        )
       }
 
       return String(response) !== '0'
