@@ -365,13 +365,16 @@ class DataEntry extends SurveyCommonAction
             ]);
             $archivedEncryptedAttributes = [];
             if ($archivedTableSettings) {
-                $archivedEncryptedAttributes = json_decode((string) $archivedTableSettings->properties);
+                $archivedEncryptedAttributes = (array) json_decode((string) $archivedTableSettings->properties, true);
             }
+
+            // Functions for archived responses. Functions aren't autoloaded, and require_once (unlike loadHelper())
+            // doesn't include the file a second time if other code already loaded it with require_once
+            require_once "application/helpers/admin/import_helper.php";
 
             // Subquestions deleted and re-created with the same code since the archive was made
             $recreatedSubquestionColumns = [];
             if (preg_match('/^old_responses_(\d+_\d+)$/', (string) $tbl_name, $tableMatches) && tableExists("{{old_questions_{$tableMatches[1]}}}")) {
-                require_once "application/helpers/admin/import_helper.php";
                 $recreatedSubquestionColumns = getRecreatedSubquestionColumns(
                     $iSurveyId,
                     $sourceSchema->name,
@@ -415,14 +418,7 @@ class DataEntry extends SurveyCommonAction
             }
             $skipped = 0;
             $isPgsql = App()->db->getDriverName() === 'pgsql';
-            $rankingMap = [];
-            foreach ($survey->questions as $q) {
-                if ((!$q->parent_qid) && ($q->type === Question::QT_R_RANKING)) {
-                    foreach ($q->subquestions as $s) {
-                        $rankingMap["Q{$s->parent_qid}_S{$s->qid}"] = "Q{$s->parent_qid}";
-                    }
-                }
-            }
+            $rankingMap = getRankingColumnMap($survey);
             $otherCheckedFromText = [];
             foreach ($targetSchema->getColumnNames() as $checkedColumn) {
                 $otherColumn = substr((string) $checkedColumn, 0, -7);
@@ -463,28 +459,9 @@ class DataEntry extends SurveyCommonAction
                 foreach ($otherCheckedFromText as $checkedColumn => $otherColumn) {
                     $targetResponse[$checkedColumn] = $targetResponse[$otherColumn] === null ? null : '';
                 }
-                $rankingJSONs = [];
-
-                foreach ($rankingMap as $oldFieldName => $newFieldName) {
-                    if (!empty($sourceResponse[$oldFieldName])) {
-                        if (!isset($rankingJSONs[$newFieldName])) {
-                            $rankingJSONs[$newFieldName] = [];
-                        }
-
-                        $value = $sourceResponse[$oldFieldName];
-                        if (in_array($oldFieldName, $archivedEncryptedAttributes, false) && !in_array($oldFieldName, $encryptedAttributes, false)) {
-                            $value = $sourceResponse->decryptSingle($sourceResponse[$oldFieldName]);
-                        }
-                        if (!in_array($oldFieldName, $archivedEncryptedAttributes, false) && in_array($oldFieldName, $encryptedAttributes, false)) {
-                            $value = $sourceResponse->encryptSingle($sourceResponse[$oldFieldName]);
-                        }
-                        
-                        $rankingJSONs[$newFieldName][] = $value;
-                    }
-                }
-
-                foreach ($rankingJSONs as $newFieldName => $value) {
-                    $targetResponse[$newFieldName] = json_encode($value);
+                $rankingAnswers = getArchivedRankingAnswers($sourceResponse, $rankingMap, $archivedEncryptedAttributes, $encryptedAttributes);
+                foreach ($rankingAnswers as $newFieldName => $value) {
+                    $targetResponse[$newFieldName] = $value;
                 }
 
                 if (isset($targetSchema->columns['startdate']) && empty($targetResponse['startdate'])) {
