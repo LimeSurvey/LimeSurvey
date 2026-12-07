@@ -81,6 +81,19 @@ const SurveyActivationHandler = forwardRef(
       STATES.SURVEY_PUBLISH_RUNNING,
       false
     )
+    // The survey open now: Callbacks that finish later, after awaiting the
+    // archives or the save, compare their survey with it
+    // The demo's /survey route has no survey id: Its survey is the loaded one
+    const openSurveyId = surveyIdParam ?? survey.sid
+    const openSurveyIdRef = useRef(openSurveyId)
+    openSurveyIdRef.current = openSurveyId
+    /**
+     * Returns whether the survey is still the one open in the editor.
+     * @param {number|string} surveyId The survey to check.
+     * @returns {boolean} Whether it is open.
+     */
+    const isSurveyOpen = (surveyId) =>
+      String(surveyId) === String(openSurveyIdRef.current)
     const selectedArchiveTableRef = useRef(null)
     // The response archives offered in the popup, newest first
     const offeredArchivesRef = useRef([])
@@ -162,16 +175,33 @@ const SurveyActivationHandler = forwardRef(
       return questionKeys.length || groupKeys.length
     }
 
+    /**
+     * Queues the status change of the survey and waits for it to be saved.
+     * @param {string} switchType The status change, one of SURVEY_STATUS_SWITCH_TYPES.
+     * @param {boolean} shouldActivate Whether the survey is activated.
+     * @returns {void}
+     */
     const handleStatusSwitchAction = (switchType, shouldActivate) => {
+      // Asked for another survey, e.g. in a popup opened before a survey switch
+      if (!isSurveyOpen(survey.sid)) {
+        return
+      }
       const isPauseSwitch = switchType === SURVEY_STATUS_SWITCH_TYPES.PAUSE
       const isSurveyActiveAfterOperation = shouldActivate || isPauseSwitch
+      const switchedSurveyId = survey.sid
 
       setSurveyPublishRunning(true)
       subscribeToOperationFinish({
         entity: Entities.surveyStatus,
         operation: Operations.update,
-        callback: (extraData) =>
-          onSwitchComplete(isSurveyActiveAfterOperation, switchType, extraData),
+        callback: (extraData) => {
+          // Saved after the user opened another survey: Its state stays as is
+          if (!isSurveyOpen(switchedSurveyId)) {
+            setSurveyPublishRunning(false)
+            return
+          }
+          onSwitchComplete(isSurveyActiveAfterOperation, switchType, extraData)
+        },
         onError: () => setSurveyPublishRunning(false),
       })
       runStatusSwitchOperation(switchType)
@@ -195,9 +225,14 @@ const SurveyActivationHandler = forwardRef(
 
       // Activating offers to restore archived responses: Only a successful
       // lookup may tell that there are none
+      const lookedUpSurveyId = openSurveyId
       const archives = shouldActivate
         ? await loadSurveyArchives()
         : { surveyArchives, hasArchivedParticipants }
+      // Another survey was opened during the lookup: Ask again there
+      if (!isSurveyOpen(lookedUpSurveyId)) {
+        return
+      }
       if (!archives) {
         errorToast(
           t('The archived responses could not be loaded. Please try again.')

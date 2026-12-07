@@ -301,6 +301,54 @@ class SurveyPatchPermissionTest extends TestBaseClass
     }
 
     /**
+     * A save that deactivates the survey and restores its archives is refused
+     * as a whole for a user who may deactivate and restore responses, but not
+     * participants: The deactivation would archive the participant table, and
+     * the restore would bring it back. Nothing is applied, so the survey stays
+     * active with its participant table.
+     *
+     * @return void
+     */
+    public function testDeactivationAndRestoreWithoutParticipantPermissionAppliesNothing(): void
+    {
+        $activation = new \Permission();
+        $activation->entity = 'survey';
+        $activation->entity_id = self::$surveyId;
+        $activation->uid = self::$responsesUserId;
+        $activation->permission = 'surveyactivation';
+        $activation->update_p = 1;
+        $activation->save();
+        $this->setActiveWithParticipants(true);
+        try {
+            \Yii::app()->session['loginID'] = self::$responsesUserId;
+
+            $response = $this->runPatch([
+                [
+                    'entity' => 'surveyStatus',
+                    'op' => 'update',
+                    'id' => self::$surveyId,
+                    'props' => ['deactivate' => true],
+                ],
+                [
+                    'entity' => 'importResponses',
+                    'op' => 'update',
+                    'id' => self::$surveyId,
+                    'props' => ['timestamp' => 20250303173908, 'preserveIDs' => false],
+                ],
+            ]);
+
+            $this->assertResponseStatus($response, new StatusErrorForbidden());
+            \Survey::model()->resetCache();
+            $this->assertSame('Y', \Survey::model()->findByPk(self::$surveyId)->active);
+            $this->assertTrue(tableExists('{{tokens_' . self::$surveyId . '}}'));
+        } finally {
+            \Yii::app()->session['loginID'] = 1;
+            $activation->delete();
+            $this->setActiveWithParticipants(false);
+        }
+    }
+
+    /**
      * Without a deactivation in the same patch, the participant table of an
      * active survey stays where it is: The restore doesn't touch it, so the
      * response create permission is enough.
