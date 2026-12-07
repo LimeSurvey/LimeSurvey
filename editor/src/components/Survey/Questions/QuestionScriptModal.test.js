@@ -275,6 +275,24 @@ describe('QuestionScriptModal', () => {
     })
   })
 
+  test('opens a refused change as unsaved, with its text in the editor', async () => {
+    const { onSave } = await renderModal({
+      serverScripts: { ...scripts, en: 'old' },
+      serverSameScript: true,
+    })
+
+    expect(screen.getByTestId('script-code')).toHaveValue(scripts.en)
+    expect(
+      screen.getByRole('checkbox', { name: 'Use for all languages' })
+    ).not.toBeChecked()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave).toHaveBeenCalledWith({
+      scripts: { en: scripts.en },
+      sameScript: false,
+    })
+  })
+
   test('Cancel closes without saving', async () => {
     const { onSave, onClose } = await renderModal()
 

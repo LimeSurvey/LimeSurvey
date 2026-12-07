@@ -1,34 +1,10 @@
+import { useState } from 'react'
+
 import { useBuffer, useOperationCallback } from 'hooks'
 import { createBufferOperation, Entities, hasTempId, Operations } from 'helpers'
 
-/**
- * Keeps the server's values of the script parts it refused. The question
- * shows the refused values, which stay in the buffer to be sent again, but
- * the script modal must count them as unsaved.
- *
- * @param {{scripts: Object<string, string>, sameScript?: boolean}} refused the server's values of the parts refused so far
- * @param {Object} save the finished save
- * @param {{scripts?: Object<string, string>, sameScript?: boolean}} save.changes the parts that were sent
- * @param {{scripts?: boolean, sameScript?: boolean}} save.saved true for each part the server saved
- * @param {{scripts: Object<string, string>, sameScript: boolean}} save.previous the server's values before the save
- * @returns {{scripts: Object<string, string>, sameScript?: boolean}} the server's values of the parts that are still refused
- */
-export const updateRefusedScripts = (refused, { changes, saved, previous }) => {
-  const scripts = { ...refused.scripts }
-  Object.keys(changes.scripts ?? {}).forEach((code) => {
-    if (saved.scripts) {
-      delete scripts[code]
-    } else {
-      scripts[code] = previous.scripts[code]
-    }
-  })
-
-  let sameScript = refused.sameScript
-  if (changes.sameScript !== undefined) {
-    sameScript = saved.sameScript ? undefined : previous.sameScript
-  }
-  return { scripts, sameScript }
-}
+const scriptKey = (code) => `script.${code}`
+const SAME_SCRIPT_KEY = 'sameScript'
 
 /**
  * Saves question scripts and "Use for all languages" through the operations
@@ -38,80 +14,155 @@ export const updateRefusedScripts = (refused, { changes, saved, previous }) => {
  *
  * @param {Object} question the question, changed in place like for its texts
  * @param {function} handleUpdate updates the question in the survey
- * @returns {function({scripts?: Object<string, string>, sameScript?: boolean}): Promise<{scripts?: boolean, sameScript?: boolean}>}
- *   gets the changed scripts per language code and the changed "Use for all
- *   languages", resolves once the server answered: true for each part it
- *   saved, false for each part it refused
+ * @returns {{
+ *   saveScripts: function({scripts?: Object<string, string>, sameScript?: boolean}): Promise<{scripts?: boolean, sameScript?: boolean}>,
+ *   getServerScript: function(string): string,
+ *   serverSameScript: boolean,
+ * }} saveScripts gets the changed scripts per language code and the changed
+ *   "Use for all languages", and resolves once the server answered: true for
+ *   each part it saved, false for each part it refused. getServerScript gives
+ *   the script the server has for a language code, serverSameScript the
+ *   server's "Use for all languages".
  */
 export const useSaveQuestionScripts = (question, handleUpdate) => {
   const { addToBuffer } = useBuffer()
   const { subscribeToOperationFinish } = useOperationCallback()
+  const [serverValues, setServerValues] = useState({})
 
-  // Resolves with true once the server saved the operation, false if it
-  // refused it. Every sent operation reports back, so there is no timeout.
-  const waitForOperation = (entity, match) =>
+  const getScript = (code) => question.l10ns?.[code]?.script || ''
+  const getSameScript = () => Boolean(question.sameScript)
+
+  const subscribe = ({ entity, match }, callback, onError) =>
+    subscribeToOperationFinish({
+      entity,
+      operation: Operations.update,
+      id: hasTempId(question.qid?.toString()) ? undefined : question.qid,
+      match,
+      callback,
+      onError,
+    })
+
+  // Resolves with true once the server saved the part, false if it refused
+  // it. Every sent operation reports back, so there is no timeout.
+  const waitForPart = (part) =>
     new Promise((resolve) => {
-      subscribeToOperationFinish({
-        entity,
-        operation: Operations.update,
-        id: hasTempId(question.qid?.toString()) ? undefined : question.qid,
-        match,
-        callback: () => resolve(true),
-        onError: () => resolve(false),
-      })
+      subscribe(
+        part,
+        () => resolve(true),
+        () => resolve(false)
+      )
     })
 
-  const saveScripts = (scripts) => {
-    const l10nUpdate = {}
-    Object.entries(scripts).forEach(([lang, script]) => {
-      if (!question.l10ns[lang]) {
-        question.l10ns[lang] = {}
+  // The server has the part's value now: It only differs while the question
+  // was changed again since
+  const setServerValue = (part) =>
+    setServerValues((current) => {
+      const next = { ...current }
+      if (part.getValue() === part.value) {
+        delete next[part.key]
+      } else {
+        next[part.key] = part.value
       }
-      question.l10ns[lang].script = script
-      l10nUpdate[lang] = { script }
+      return next
     })
 
-    return {
-      part: 'scripts',
-      saved: waitForOperation(Entities.questionL10n, (operation) =>
-        Object.entries(scripts).every(
-          ([lang, script]) => operation.props?.[lang]?.script === script
-        )
-      ),
-      operation: createBufferOperation(question.qid)
-        .questionL10n()
-        .update(l10nUpdate),
-    }
+  // The buffer sends a refused value again with the next save of the
+  // question. Watched as long as the question has that value.
+  const watchRetry = (part) =>
+    subscribe(
+      part,
+      () => setServerValue(part),
+      () => {
+        if (part.getValue() === part.value) {
+          watchRetry(part)
+        }
+      }
+    )
+
+  const handleRefused = (part) => {
+    setServerValues((current) =>
+      part.key in current ? current : { ...current, [part.key]: part.previous }
+    )
+    watchRetry(part)
   }
 
-  const saveSameScript = (sameScript) => {
-    question.sameScript = sameScript
+  const scriptParts = (scripts) =>
+    Object.entries(scripts).map(([code, script]) => ({
+      key: scriptKey(code),
+      value: script,
+      previous: getScript(code),
+      getValue: () => getScript(code),
+      entity: Entities.questionL10n,
+      match: (operation) => operation.props?.[code]?.script === script,
+    }))
 
-    return {
-      part: 'sameScript',
-      saved: waitForOperation(
-        Entities.question,
-        (operation) => operation.props?.sameScript === sameScript
-      ),
-      operation: createBufferOperation(question.qid)
-        .question()
-        .update({ sameScript }),
-    }
-  }
+  const sameScriptPart = (sameScript) => ({
+    key: SAME_SCRIPT_KEY,
+    value: sameScript,
+    previous: getSameScript(),
+    getValue: getSameScript,
+    entity: Entities.question,
+    match: (operation) => operation.props?.sameScript === sameScript,
+  })
 
-  return async ({ scripts = {}, sameScript } = {}) => {
+  const saveScripts = async ({ scripts = {}, sameScript } = {}) => {
+    // Each changed part of the save: All scripts are sent in one operation,
+    // so they are saved or refused together
     const saves = []
     if (Object.keys(scripts).length) {
-      saves.push(saveScripts(scripts))
+      const parts = scriptParts(scripts)
+      Object.entries(scripts).forEach(([lang, script]) => {
+        if (!question.l10ns[lang]) {
+          question.l10ns[lang] = {}
+        }
+        question.l10ns[lang].script = script
+      })
+      saves.push({
+        name: 'scripts',
+        parts,
+        operation: createBufferOperation(question.qid)
+          .questionL10n()
+          .update(
+            Object.fromEntries(
+              Object.entries(scripts).map(([lang, script]) => [
+                lang,
+                { script },
+              ])
+            )
+          ),
+      })
     }
     if (sameScript !== undefined) {
-      saves.push(saveSameScript(sameScript))
+      const parts = [sameScriptPart(sameScript)]
+      question.sameScript = sameScript
+      saves.push({
+        name: 'sameScript',
+        parts,
+        operation: createBufferOperation(question.qid)
+          .question()
+          .update({ sameScript }),
+      })
     }
+
+    const results = saves.map(({ parts }) =>
+      Promise.all(parts.map(waitForPart)).then((saved) => saved.every(Boolean))
+    )
 
     handleUpdate({ question })
     saves.forEach(({ operation }) => addToBuffer(operation))
 
-    const results = await Promise.all(saves.map(({ saved }) => saved))
-    return Object.fromEntries(saves.map(({ part }, i) => [part, results[i]]))
+    const saved = await Promise.all(results)
+    saves.forEach(({ parts }, i) =>
+      parts.forEach((part) =>
+        saved[i] ? setServerValue(part) : handleRefused(part)
+      )
+    )
+    return Object.fromEntries(saves.map(({ name }, i) => [name, saved[i]]))
+  }
+
+  return {
+    saveScripts,
+    getServerScript: (code) => serverValues[scriptKey(code)] ?? getScript(code),
+    serverSameScript: serverValues[SAME_SCRIPT_KEY] ?? getSameScript(),
   }
 }

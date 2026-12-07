@@ -6,17 +6,14 @@ import { queryClient } from 'queryClient'
 import { NEW_OBJECT_ID_PREFIX, STATES } from 'helpers'
 import { useOperationCallback } from 'hooks'
 
-import {
-  updateRefusedScripts,
-  useSaveQuestionScripts,
-} from './useSaveQuestionScripts'
+import { useSaveQuestionScripts } from './useSaveQuestionScripts'
 
 // The real buffer and operation callbacks, only the server is left out:
 // The test reports the patch result like useSurvey does after a save.
 const renderSaveScripts = (question, handleUpdate = jest.fn()) =>
   renderHook(
     () => ({
-      saveScripts: useSaveQuestionScripts(question, handleUpdate),
+      ...useSaveQuestionScripts(question, handleUpdate),
       ...useOperationCallback(),
     }),
     {
@@ -229,50 +226,95 @@ describe('useSaveQuestionScripts', () => {
       expect(question.sameScript).toBe(true)
     })
   })
-})
 
-describe('updateRefusedScripts', () => {
-  const previous = {
-    scripts: { en: 'old en', de: 'old de' },
-    sameScript: false,
-  }
+  describe("the server's values", () => {
+    const refuse = (result, operations) =>
+      act(async () => {
+        result.current.triggerCallbacks(operations, {
+          operationsApplied: 0,
+          validationErrors: operations.map((operation) => ({ ...operation })),
+        })
+      })
 
-  test("keeps the server's values of the refused parts", () => {
-    expect(
-      updateRefusedScripts(
-        { scripts: {} },
-        {
-          changes: { scripts: { de: 'new de' }, sameScript: true },
-          saved: { scripts: false, sameScript: false },
-          previous,
-        }
-      )
-    ).toEqual({ scripts: { de: 'old de' }, sameScript: false })
-  })
+    const apply = (result, operations) =>
+      act(async () => {
+        result.current.triggerCallbacks(operations, { operationsApplied: 1 })
+      })
 
-  test('forgets a refused part once the server saves it', () => {
-    expect(
-      updateRefusedScripts(
-        { scripts: { de: 'old de', en: 'old en' }, sameScript: false },
-        {
-          changes: { scripts: { de: 'new de' }, sameScript: true },
-          saved: { scripts: true, sameScript: true },
-          previous,
-        }
-      )
-    ).toEqual({ scripts: { en: 'old en' }, sameScript: undefined })
-  })
+    test("are the question's values when nothing was refused", async () => {
+      const question = {
+        qid: 12,
+        sameScript: true,
+        l10ns: { en: { script: 'en' } },
+      }
+      const { result } = renderSaveScripts(question)
 
-  test('keeps the parts that were not sent', () => {
-    expect(
-      updateRefusedScripts(
-        { scripts: { en: 'old en' }, sameScript: false },
-        {
-          changes: { scripts: { de: 'new de' } },
-          saved: { scripts: true },
-          previous,
-        }
-      )
-    ).toEqual({ scripts: { en: 'old en' }, sameScript: false })
+      expect(result.current.getServerScript('en')).toBe('en')
+      expect(result.current.getServerScript('de')).toBe('')
+      expect(result.current.serverSameScript).toBe(true)
+    })
+
+    test('keep the previous values of refused parts', async () => {
+      const question = { qid: 12, sameScript: false, l10ns: {} }
+      question.l10ns.en = { script: 'old' }
+      const { result } = renderSaveScripts(question)
+
+      act(() => {
+        result.current.saveScripts({
+          scripts: { en: 'new' },
+          sameScript: true,
+        })
+      })
+      await refuse(result, getBuffer())
+
+      expect(question.l10ns.en.script).toBe('new')
+      expect(result.current.getServerScript('en')).toBe('old')
+      expect(result.current.serverSameScript).toBe(false)
+
+      // Refused again: The server still has the first value
+      act(() => {
+        result.current.saveScripts({ scripts: { en: 'newer' } })
+      })
+      await refuse(result, [getBuffer().at(-1)])
+      expect(result.current.getServerScript('en')).toBe('old')
+    })
+
+    test('follow a refused value that the buffer sends again', async () => {
+      const question = { qid: 12, l10ns: { en: { script: 'old' } } }
+      const { result } = renderSaveScripts(question)
+
+      act(() => {
+        result.current.saveScripts({ scripts: { en: 'new' } })
+      })
+      const [operation] = getBuffer()
+      await refuse(result, [operation])
+
+      // Sent again with a title change, refused again
+      const retry = {
+        ...operation,
+        props: { en: { script: 'new', question: 'Title' } },
+      }
+      await refuse(result, [retry])
+      expect(result.current.getServerScript('en')).toBe('old')
+
+      // Sent once more, saved
+      await apply(result, [retry])
+      expect(result.current.getServerScript('en')).toBe('new')
+    })
+
+    test('a retry saved after a newer change keeps that change unsaved', async () => {
+      const question = { qid: 12, sameScript: false, l10ns: {} }
+      const { result } = renderSaveScripts(question)
+
+      act(() => {
+        result.current.saveScripts({ sameScript: true })
+      })
+      const [operation] = getBuffer()
+      await refuse(result, [operation])
+
+      question.sameScript = false
+      await apply(result, [operation])
+      expect(result.current.serverSameScript).toBe(true)
+    })
   })
 })

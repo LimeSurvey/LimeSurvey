@@ -41,8 +41,10 @@ const SAVE_STATUS = {
  * @param {boolean} show whether the modal is shown
  * @param {function} onClose called by Cancel and the close button: Unsaved changes are discarded
  * @param {{code: string, label: string}[]} languages the survey languages, base language first
- * @param {Object<string, string>} scripts the saved script per language code
+ * @param {Object<string, string>} scripts the question's script per language code
  * @param {boolean} sameScript whether the base language's script is used for all languages
+ * @param {Object<string, string>} serverScripts the script per language code the server has: A refused script differs and opens as unsaved
+ * @param {boolean} serverSameScript the server's "Use for all languages"
  * @param {boolean} readOnly whether the user may only look at the scripts, without saving
  * @param {function(string): string} getPreviewUrl gives the question preview's URL for a language code
  * @param {string} previewWindowName the browser tab of the preview: Previewing again reloads it
@@ -55,6 +57,8 @@ export const QuestionScriptModal = ({
   languages = [],
   scripts = {},
   sameScript = false,
+  serverScripts = scripts,
+  serverSameScript = sameScript,
   readOnly = false,
   getPreviewUrl,
   previewWindowName,
@@ -70,9 +74,9 @@ export const QuestionScriptModal = ({
   const openingRef = useRef(0)
   const editCountRef = useRef(0)
 
-  const [savedScripts, setSavedScripts] = useState(scripts)
+  const [savedScripts, setSavedScripts] = useState(serverScripts)
   const [draftScripts, setDraftScripts] = useState(scripts)
-  const [savedSameScript, setSavedSameScript] = useState(sameScript)
+  const [savedSameScript, setSavedSameScript] = useState(serverSameScript)
   const [draftSameScript, setDraftSameScript] = useState(sameScript)
   const [activeLanguage, setActiveLanguage] = useState(languages[0]?.code)
   const [saveStatus, setSaveStatus] = useState(SAVE_STATUS.idle)
@@ -110,15 +114,15 @@ export const QuestionScriptModal = ({
     }
   }
 
-  // Every opening starts from the saved scripts, on the base language
+  // Every opening starts from the question's scripts, on the base language
   const handleEnter = () => {
     if (isReturningFromFullScreenRef.current) {
       return
     }
     openingRef.current += 1
-    setSavedScripts(scripts)
+    setSavedScripts(serverScripts)
     setDraftScripts(scripts)
-    setSavedSameScript(sameScript)
+    setSavedSameScript(serverSameScript)
     setDraftSameScript(sameScript)
     setActiveLanguage(baseLanguage)
     setSaveStatus(SAVE_STATUS.idle)

@@ -21,10 +21,7 @@ import { getPlaceholdersConfig } from 'shared/getPlaceholdersConfig'
 
 import { TestValidation } from './QuestionSchema'
 import { QuestionScriptModal } from './QuestionScriptModal'
-import {
-  updateRefusedScripts,
-  useSaveQuestionScripts,
-} from './useSaveQuestionScripts'
+import { useSaveQuestionScripts } from './useSaveQuestionScripts'
 
 export const QuestionHeader = ({
   handleUpdate,
@@ -49,9 +46,9 @@ export const QuestionHeader = ({
     STATES.HAS_SCRIPT_UPDATE_PERMISSION
   )
   const showScriptEdit = useShowScriptEdit()
-  const saveScripts = useSaveQuestionScripts(question, handleUpdate)
+  const { saveScripts, getServerScript, serverSameScript } =
+    useSaveQuestionScripts(question, handleUpdate)
   const [showScriptModal, setShowScriptModal] = useState(false)
-  const [refusedScripts, setRefusedScripts] = useState({ scripts: {} })
 
   const focusTitle = useMemo(
     () => isFocused && hasTempId(question.qid),
@@ -102,24 +99,15 @@ export const QuestionHeader = ({
   }
 
   const scriptLanguages = showScriptModal ? getSurveyLanguages() : []
-  const savedScripts = Object.fromEntries(
+  const scripts = Object.fromEntries(
     scriptLanguages.map(({ code }) => [
       code,
-      refusedScripts.scripts[code] ?? (question.l10ns?.[code]?.script || ''),
+      question.l10ns?.[code]?.script || '',
     ])
   )
-  const savedSameScript =
-    refusedScripts.sameScript ?? Boolean(question.sameScript)
-
-  const handleSaveScripts = async (changes) => {
-    const previous = { scripts: savedScripts, sameScript: savedSameScript }
-    const saved = await saveScripts(changes)
-
-    setRefusedScripts((current) =>
-      updateRefusedScripts(current, { changes, saved, previous })
-    )
-    return saved
-  }
+  const serverScripts = Object.fromEntries(
+    scriptLanguages.map(({ code }) => [code, getServerScript(code)])
+  )
 
   useEffect(() => {
     onError(errors)
@@ -194,8 +182,10 @@ export const QuestionHeader = ({
               show={showScriptModal}
               onClose={() => setShowScriptModal(false)}
               languages={scriptLanguages}
-              scripts={savedScripts}
-              sameScript={savedSameScript}
+              scripts={scripts}
+              sameScript={Boolean(question.sameScript)}
+              serverScripts={serverScripts}
+              serverSameScript={serverSameScript}
               readOnly={!hasScriptUpdatePermission}
               getPreviewUrl={(previewLanguage) =>
                 getQuestionPreviewUrl({
@@ -209,7 +199,7 @@ export const QuestionHeader = ({
                 !hasTempId(question.qid?.toString()) &&
                 !hasTempId(question.gid?.toString())
               }
-              onSave={handleSaveScripts}
+              onSave={saveScripts}
             />
           </div>
           {hasQuestionCondition(question) && (
