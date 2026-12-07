@@ -433,7 +433,8 @@ class UploaderController extends SurveyController
         $browserUploadSizeLimit = self::getBrowserUploadSizeLimit(
             App()->getPluginManager()->hasSubscribers('beforeProcessFileUpload') ? 0 : intval($qidattributes['max_filesize'])
         );
-        $qidattributes['max_filesize'] = floor(min(intval($qidattributes['max_filesize']), getMaximumFileUploadSize() / 1024));
+        /* Shown to the participant: the question's limit, capped like the browser check so both show the same size */
+        $qidattributes['max_filesize'] = self::getBrowserUploadSizeLimit(intval($qidattributes['max_filesize']));
         if ($qidattributes['max_filesize'] <= 0) {
             $qidattributes['max_filesize'] = getMaximumFileUploadSize() / 1024;
         }

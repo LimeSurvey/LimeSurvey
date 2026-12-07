@@ -296,24 +296,16 @@ class LSHttpRequest extends CHttpRequest
     public function getIncompletePostDataMessage()
     {
         if ($this->isPostSizeExceeded()) {
-            $message = $this->isMultipartRequest()
-                ? gT('No file was uploaded or the request exceeded %01.2f MB.', 'unescaped')
-                : gT('The data sent is larger than the server accepts (%01.2f MB). Please contact your system administrator.', 'unescaped');
-            return sprintf($message, $this->getPostMaxSize() / 1048576);
+            /* Neutral wording: survey pages are sent as multipart/form-data too, so the encoding does not tell whether a file was sent */
+            return sprintf(
+                gT('The data sent is larger than the server accepts (%01.2f MB). Please contact your system administrator.', 'unescaped'),
+                $this->getPostMaxSize() / 1048576
+            );
         }
         if ($this->isPostDataTruncated()) {
             return gT('The data received seems incomplete. This usually happens due to server limitations (PHP setting max_input_vars). Please contact your system administrator.', 'unescaped');
         }
         return null;
-    }
-
-    /**
-     * Returns true if the request body is multipart/form-data, the encoding of forms that upload files.
-     * @return bool true for a multipart/form-data request
-     */
-    public function isMultipartRequest()
-    {
-        return stripos((string) ($_SERVER['CONTENT_TYPE'] ?? ''), 'multipart/form-data') === 0;
     }
 
     /**
