@@ -931,9 +931,10 @@ class ParticipantsAction extends SurveyCommonAction
 
             $attributes = ParticipantAttributeName::model()->model()->getCPDBAttributes();
             /* Warning for duplicate control */
-            /* duplicatefinder is used as soon as a core attribute is encrypted (Basic or Hardened) */
+            /* duplicatefinder is used as soon as a core attribute is encrypted, without it only Basic can search the encrypted values */
             $duplicateControlDisable = Participant::countCoreAttributeCrypted() > 0
-                && !Participant::canUseDuplicateFinder();
+                && !Participant::canUseDuplicateFinder()
+                && App()->getConfig('CPDB_encryption_method', 'B') === 'H';
             $aData = array(
                 'attributes' => $attributes,
                 'firstline' => $selectedcsvfields,
@@ -3042,9 +3043,10 @@ class ParticipantsAction extends SurveyCommonAction
             Yii::app()->setFlashMessage(gT("There are no unmapped attributes"), 'warning');
         }
         /* Warning for duplicate control */
-        /* duplicatefinder is used as soon as a core attribute is encrypted (Basic or Hardened) */
+        /* duplicatefinder is used as soon as a core attribute is encrypted, without it only Basic can search the encrypted values */
         $duplicateControlDisable = Participant::countCoreAttributeCrypted() > 0
-            && !Participant::canUseDuplicateFinder();
+            && !Participant::canUseDuplicateFinder()
+            && App()->getConfig('CPDB_encryption_method', 'B') === 'H';
 
         $aData = array(
             'attribute' => $selectedcentralattribute,
