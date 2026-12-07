@@ -3,10 +3,6 @@ import { hasSubquestions } from './hasSubquestions'
 describe('hasSubquestions', () => {
   test.each([
     ['F', 'Array'],
-    ['A', 'Array (5 point choice)'],
-    ['B', 'Array (10 point choice)'],
-    ['C', 'Array (Yes/No/Uncertain)'],
-    ['E', 'Array (Increase/Same/Decrease)'],
     ['H', 'Array by column'],
     ['1', 'Array dual scale'],
     [':', 'Array (Numbers)'],
@@ -28,6 +24,10 @@ describe('hasSubquestions', () => {
     ['Y', 'Yes/No'],
     ['S', 'Short text'],
     ['X', 'Text display'],
+    ['A', 'Array (5 point choice), not supported in the editor'],
+    ['B', 'Array (10 point choice), not supported in the editor'],
+    ['C', 'Array (Yes/No/Uncertain), not supported in the editor'],
+    ['E', 'Array (Increase/Same/Decrease), not supported in the editor'],
     [undefined, 'no type'],
   ])('is false for type %s (%s)', (type) => {
     expect(hasSubquestions(type)).toBe(false)

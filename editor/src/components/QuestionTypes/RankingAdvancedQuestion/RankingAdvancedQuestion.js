@@ -36,6 +36,7 @@ export const RankingAdvancedQuestion = ({
   onValueChange = () => {},
   isTitleFocused,
   handleChildCodeUpdate,
+  handleChildRelevanceUpdate,
 }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
 
@@ -153,6 +154,7 @@ export const RankingAdvancedQuestion = ({
                 setSubQuestionsHeight={setSubquestionsHeight}
                 language={language}
                 handleCodeUpdate={handleChildCodeUpdate}
+                handleRelevanceUpdate={handleChildRelevanceUpdate}
                 isTitleFocused={isTitleFocused}
               />
               {provided.placeholder}

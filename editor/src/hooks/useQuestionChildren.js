@@ -564,6 +564,42 @@ export const useQuestionChildren = ({
     handleUpdate({ answers: updatedChildren })
   }
 
+  const handleChildRelevanceUpdate = ({
+    newRelevance = '',
+    childIndex,
+    childArray = [],
+  }) => {
+    const updatedChildren = [...childArray]
+
+    if (updatedChildren[childIndex] === undefined) {
+      reportExtras({
+        extraData: {
+          questionThemeName: question.questionThemeName,
+          updatedEntities: updatedChildren,
+          updateKey: 'subquestions',
+          index: childIndex,
+          question,
+        },
+        message: `Error while updating relevance in ${question.questionThemeName} - unable to find item`,
+      })
+      return
+    }
+
+    updatedChildren[childIndex] = {
+      ...updatedChildren[childIndex],
+      relevance: newRelevance,
+    }
+
+    addToBuffer(
+      createChildrenUpdateOperation(
+        question.qid,
+        Entities.subquestion,
+        updatedChildren
+      )
+    )
+    handleUpdate({ subquestions: updatedChildren })
+  }
+
   const validateCode = ({
     newCode,
     childIndex,
@@ -627,6 +663,7 @@ export const useQuestionChildren = ({
     handleChildLUpdate,
     handleChildCodeUpdate,
     handleChildAssessmentValueUpdate,
+    handleChildRelevanceUpdate,
     activeLanguage,
   }
 }

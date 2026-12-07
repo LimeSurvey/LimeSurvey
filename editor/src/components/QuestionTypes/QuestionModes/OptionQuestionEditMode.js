@@ -8,6 +8,7 @@ import {
   useBuffer,
   useChildKeyboardShortcuts,
   useToggleQuestionCodes,
+  useToggleSubquestionRelevance,
 } from 'hooks'
 import {
   createBufferOperation,
@@ -22,7 +23,10 @@ import { ContentEditor, DragAndDrop, TooltipContainer } from 'components'
 import { CloseCircleFillIcon, DragIcon } from 'components/icons'
 import { ImageChoice } from 'components/QuestionTypes/ImageChoice'
 import { singleChoiceThemes } from '../singleChoiceThemes'
-import { SubquestionCodeInput } from '../subquestionCodeComponents'
+import {
+  SubquestionCodeInput,
+  SubquestionRelevanceInput,
+} from '../subquestionCodeComponents'
 import { AssessmentValueInput } from '../AssessmentValueInput'
 import {
   applyImageSettings,
@@ -56,6 +60,8 @@ import {
  * @param {Function} handleChildCodeUpdate called when an option code changes
  * @param {Function} handleChildAssessmentValueUpdate called when an assessment
  *   value changes
+ * @param {Function} handleChildRelevanceUpdate called when a subquestion
+ *   relevance changes
  * @param {Object[]} _children the answers or subquestions
  * @param {boolean} isTitleFocused whether the question title has the focus
  * @returns {JSX.Element} the options in edit mode
@@ -71,6 +77,7 @@ export const OptionQuestionEditMode = ({
   language,
   handleChildCodeUpdate,
   handleChildAssessmentValueUpdate,
+  handleChildRelevanceUpdate,
   _children = [],
   isTitleFocused,
 }) => {
@@ -115,6 +122,7 @@ export const OptionQuestionEditMode = ({
     return false
   }
   const { areCodesVisible } = useToggleQuestionCodes()
+  const { isRelevanceVisible } = useToggleSubquestionRelevance()
   const isSingleChoiceTheme = singleChoiceThemes.includes(questionThemeName)
   const isImageTheme = getImageSelectThemes().includes(questionThemeName)
 
@@ -635,6 +643,19 @@ export const OptionQuestionEditMode = ({
                     {...getImageOptionProps(child)}
                   />
                 </div>
+                {isRelevanceVisible && !isSingleChoiceTheme && (
+                  <SubquestionRelevanceInput
+                    code={child.title}
+                    relevance={child.relevance}
+                    onChange={(e) =>
+                      handleChildRelevanceUpdate({
+                        newRelevance: e.target.value,
+                        childIndex: index,
+                        childArray: _children,
+                      })
+                    }
+                  />
+                )}
                 {showAssessmentValue && (
                   <AssessmentValueInput
                     assessmentValue={child.assessmentValue}

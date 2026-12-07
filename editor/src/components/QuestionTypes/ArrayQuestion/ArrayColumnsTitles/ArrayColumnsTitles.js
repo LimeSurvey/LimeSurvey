@@ -12,7 +12,11 @@ import {
   SCALE_2,
   STATES,
 } from 'helpers'
-import { useAppState, useToggleQuestionCodes } from 'hooks'
+import {
+  useAppState,
+  useToggleQuestionCodes,
+  useToggleSubquestionRelevance,
+} from 'hooks'
 import { ContentEditor, DragAndDrop } from 'components'
 import { getDisplayAttributes } from 'components/QuestionSettings/attributes'
 import { getQuestionTypeInfo } from 'components/QuestionTypes/getQuestionTypeInfo'
@@ -49,9 +53,11 @@ export const ArrayColumnsTitles = ({
   showNoAnswer = false,
   handleChildCodeUpdate = () => {},
   handleChildAssessmentValueUpdate = () => {},
+  handleChildRelevanceUpdate = () => {},
   showAssessmentValue = false,
   isTitleFocused,
 }) => {
+  const { isRelevanceVisible } = useToggleSubquestionRelevance()
   const [isReorderingAnswers, setIsReorderingAnswers] = useState(false)
   const [headerValue, setHeaderValue] = useState('')
   const answersContainerRef = useRef(null)
@@ -285,6 +291,19 @@ export const ArrayColumnsTitles = ({
                         showAssessmentValue={
                           showAssessmentValue &&
                           entitiesInfo.entity === Entities.answer
+                        }
+                        showRelevance={
+                          isRelevanceVisible && isFocused && isArrayByColumn
+                        }
+                        relevance={entity.relevance}
+                        handleRelevanceUpdate={(value) =>
+                          handleChildRelevanceUpdate({
+                            newRelevance: value,
+                            childIndex: subquestions.findIndex(
+                              (subquestion) => subquestion.qid === entity.qid
+                            ),
+                            childArray: subquestions,
+                          })
                         }
                         assessmentValue={entity.assessmentValue}
                         assessmentScaleNumber={

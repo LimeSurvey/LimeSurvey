@@ -3,7 +3,10 @@ import { ContentEditor } from 'components'
 import { CloseCircleFillIcon, DragIcon } from 'components/icons'
 import { hasTempId, STATES } from 'helpers'
 import { useAppState, useToggleQuestionCodes } from 'hooks'
-import { SubquestionCodeInput } from '../../subquestionCodeComponents'
+import {
+  SubquestionCodeInput,
+  SubquestionRelevanceInput,
+} from '../../subquestionCodeComponents'
 import { AssessmentValueInput } from '../../AssessmentValueInput'
 
 export const ArrayColumnTitle = ({
@@ -24,6 +27,9 @@ export const ArrayColumnTitle = ({
   assessmentValue,
   assessmentScaleNumber,
   handleAssessmentValueUpdate = () => {},
+  showRelevance = false,
+  relevance,
+  handleRelevanceUpdate = () => {},
   qid = '',
   isTitleFocused,
   id,
@@ -78,6 +84,13 @@ export const ArrayColumnTitle = ({
                   isSurveyActive={isSurveyActive}
                   onChange={(e) => handleChildCodeUpdate(e.target.value, index)}
                   code={code}
+                />
+              )}
+              {showRelevance && (
+                <SubquestionRelevanceInput
+                  code={code}
+                  relevance={relevance}
+                  onChange={(e) => handleRelevanceUpdate(e.target.value)}
                 />
               )}
               {showAssessmentValue && (

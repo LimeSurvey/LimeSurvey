@@ -1,8 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { Draggable } from '@hello-pangea/dnd'
 import classNames from 'classnames'
-import { SubquestionCodeInput } from '../subquestionCodeComponents'
-import { useToggleQuestionCodes, useAppState } from 'hooks'
+import {
+  SubquestionCodeInput,
+  SubquestionRelevanceInput,
+} from '../subquestionCodeComponents'
+import {
+  useToggleQuestionCodes,
+  useToggleSubquestionRelevance,
+  useAppState,
+} from 'hooks'
 import { Entities, hasTempId, STATES } from 'helpers'
 import { ContentEditor } from 'components/UIComponents'
 import { CloseCircleFillIcon, DragIcon } from 'components/icons'
@@ -17,10 +24,12 @@ export const RankingAdvancedQuestionSubquestions = ({
   qid,
   language,
   handleCodeUpdate,
+  handleRelevanceUpdate = () => {},
   isTitleFocused,
 }) => {
   const subquestionsRef = useRef(null)
   const { areCodesVisible } = useToggleQuestionCodes()
+  const { isRelevanceVisible } = useToggleSubquestionRelevance()
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
 
   useEffect(() => {
@@ -134,6 +143,19 @@ export const RankingAdvancedQuestionSubquestions = ({
                         testId="ranking-advanced-subquestion-content-editor"
                         showToolbar={true}
                       />
+                      {isFocused && isRelevanceVisible && (
+                        <SubquestionRelevanceInput
+                          code={subquestion.title}
+                          relevance={subquestion.relevance}
+                          onChange={(e) =>
+                            handleRelevanceUpdate({
+                              newRelevance: e.target.value,
+                              childIndex: index,
+                              childArray: subquestions,
+                            })
+                          }
+                        />
+                      )}
                     </div>
                     <div
                       {...provided.dragHandleProps}

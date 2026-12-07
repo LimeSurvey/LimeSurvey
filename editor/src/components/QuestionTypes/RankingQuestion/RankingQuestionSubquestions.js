@@ -15,6 +15,7 @@ export const RankingQuestionSubquestions = ({
   handleOnDragEnd,
   handleRemovingSubquestions,
   handleChildCodeUpdate,
+  handleChildRelevanceUpdate = () => {},
 }) => {
   const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
 
@@ -72,6 +73,14 @@ export const RankingQuestionSubquestions = ({
                     })
                   }
                   title={subquestion.title}
+                  relevance={subquestion.relevance}
+                  handleRelevanceUpdate={(value) =>
+                    handleChildRelevanceUpdate({
+                      newRelevance: value,
+                      childIndex: index,
+                      childArray: subquestions,
+                    })
+                  }
                 />
               </div>
             )}

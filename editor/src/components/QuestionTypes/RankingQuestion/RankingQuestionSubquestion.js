@@ -4,9 +4,16 @@ import { isString } from 'lodash'
 import { EditableImage } from 'components/EditableImage/EditableImage'
 import { ContentEditor, DropZone } from 'components/UIComponents'
 import { CloseCircleFillIcon, DragIcon } from 'components/icons'
-import { useToggleQuestionCodes, useAppState } from 'hooks'
+import {
+  useToggleQuestionCodes,
+  useToggleSubquestionRelevance,
+  useAppState,
+} from 'hooks'
 import { STATES } from 'helpers'
-import { SubquestionCodeInput } from '../subquestionCodeComponents'
+import {
+  SubquestionCodeInput,
+  SubquestionRelevanceInput,
+} from '../subquestionCodeComponents'
 // Todo: handle switching between image and text using attributes.
 export const RankingQuestionSubquestion = ({
   subquestion,
@@ -18,8 +25,11 @@ export const RankingQuestionSubquestion = ({
   handleCodeUpdate,
   index,
   title,
+  relevance,
+  handleRelevanceUpdate = () => {},
 }) => {
   const { areCodesVisible } = useToggleQuestionCodes()
+  const { isRelevanceVisible } = useToggleSubquestionRelevance()
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
 
   const handleSubquestionUpdate = (value) => {
@@ -60,6 +70,13 @@ export const RankingQuestionSubquestion = ({
               placeholder={t('Add text here...')}
               showToolbar={true}
             />
+            {isFocused && isRelevanceVisible && (
+              <SubquestionRelevanceInput
+                code={title}
+                relevance={relevance}
+                onChange={(e) => handleRelevanceUpdate(e.target.value)}
+              />
+            )}
           </div>
         )}
         {isFocused && !subquestion && process.env.REACT_APP_DEV_MODE && (
