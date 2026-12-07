@@ -190,9 +190,12 @@ abstract class Token extends Dynamic
     }
 
     /**
-     * @param integer $surveyId
-     * @param array $extraFields
-     * @return CDbTableSchema
+     * Creates the participant table of a survey, with the core columns and a column per participant attribute.
+     * Nothing is created if the table already exists.
+     *
+     * @param integer $surveyId Survey ID
+     * @param array $extraFields Names of additional text columns
+     * @return CDbTableSchema|null The schema of the participant table, null if it could not be created
      */
     public static function createTable($surveyId, array $extraFields = array())
     {
@@ -274,10 +277,13 @@ abstract class Token extends Dynamic
             //table already exists, skipping
         }
 
+        // Refresh the schema cache, including the list of table names that tableExists() reads:
+        // Just in case the table existed in the past, or the list was read earlier in this request
+        $db->schema->refresh();
         // The responses get their relation to the participants only if the participant table exists
         Response::resetMetaData($surveyId);
-        // Refresh schema cache just in case the table existed in the past, and return if table exist
-        return $db->schema->getTable($sTableName, true);
+        // Return the table schema if the table exists
+        return $db->schema->getTable($sTableName);
     }
 
     /**
