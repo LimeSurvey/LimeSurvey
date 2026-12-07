@@ -46,8 +46,8 @@ class SortHelperTest extends TestBaseClass
         return [
             'case differs' => ['en', 'Banana', 'BANANA', true],
             'other text' => ['en', 'Banana', 'Bananas', false],
-            'accent differs' => ['en', 'cafe', 'café', false],
-            'precomposed and decomposed accent' => ['en', "caf\u{00E9}", "cafe\u{0301}", true],
+            'accent differs' => ['en', 'resume', 'résumé', false],
+            'precomposed and decomposed accent' => ['en', "\u{00E9}t\u{00E9}", "e\u{0301}te\u{0301}", true],
             'Turkish capital I and dotless i' => ['tr', 'Irmak', 'ırmak', true],
             'Turkish capital I and dotted i' => ['tr', 'Irmak', 'irmak', false],
         ];

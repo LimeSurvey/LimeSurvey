@@ -218,9 +218,12 @@ class SingleChoiceSorterTest extends TestBaseClass
     {
         $qid = (int) $this->getAllSurveyQuestions()['qList']->qid;
         // "é" as one character and as "e" followed by a combining acute accent
-        $texts = ['A1' => "Caf\u{00E9}", 'A3' => "cafe\u{0301}"];
+        $texts = ['A1' => "\u{00C9}t\u{00E9}", 'A3' => "e\u{0301}te\u{0301}"];
         $this->withEnglishAnswerTexts($texts, function () use ($qid) {
-            $this->assertSame(['A2' => 1, 'A1' => 2, 'A3' => 2], (new AnswerLabelOrder('en'))->getRanks($qid));
+            $ranks = (new AnswerLabelOrder('en'))->getRanks($qid);
+            // Only the ranks matter: The order of answers sharing a rank depends on case
+            ksort($ranks);
+            $this->assertSame(['A1' => 2, 'A2' => 1, 'A3' => 2], $ranks);
         });
     }
 
