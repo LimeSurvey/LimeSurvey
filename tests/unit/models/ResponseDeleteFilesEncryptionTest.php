@@ -30,6 +30,8 @@ class ResponseDeleteFilesEncryptionTest extends TestBaseClass
         $activator = new \SurveyActivator(\Survey::model()->findByPk(self::$surveyId));
         $activator->activate();
         Yii::app()->db->schema->refresh();
+        /* Response_<sid> keeps the columns of a deleted survey activated before with the same id */
+        \Response::model(self::$surveyId)->refreshMetaData();
     }
 
     /** The file information saved after the deletion is encrypted with the hardened method (hexadecimal, not base64). */
