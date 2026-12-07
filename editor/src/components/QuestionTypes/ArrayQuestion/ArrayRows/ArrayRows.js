@@ -4,7 +4,7 @@ import classNames from 'classnames'
 
 import { DragAndDrop } from 'components/UIComponents/DragAndDrop/DragAndDrop'
 import { getQuestionTypeInfo } from 'components/QuestionTypes/getQuestionTypeInfo'
-import { Entities, L10ns, getNoAnswerLabel, SCALE_1 } from 'helpers'
+import { Entities, L10ns, getNoAnswerLabel } from 'helpers'
 import { useToggleSubquestionRelevance } from 'hooks'
 
 import { ArrayRow } from './ArrayRow'
@@ -241,8 +241,7 @@ export const ArrayRows = ({
                     isRelevanceVisible &&
                     isFocused &&
                     showQuestionCode &&
-                    entitiesInfo.entity === Entities.subquestion &&
-                    scaleId === SCALE_1
+                    entitiesInfo.entity === Entities.subquestion
                   }
                   relevance={entity.relevance}
                   handleRelevanceUpdate={(value) =>
