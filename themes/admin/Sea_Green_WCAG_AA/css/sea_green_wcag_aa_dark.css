@@ -21676,6 +21676,21 @@ input[type=checkbox]:focus-visible:after {
   box-shadow: 0 0 0 2px #111217 !important;
 }
 
+input[type=checkbox]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.checkbox input[type=checkbox]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.checkbox-inline input[type=checkbox]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
 .select2-container .select2-selection:has(.select2-search--inline .select2-search__field:focus-visible) {
   outline: 2px solid #C9B8FF !important;
   outline-offset: 2px !important;

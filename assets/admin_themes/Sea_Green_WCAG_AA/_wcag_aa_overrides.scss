@@ -20,6 +20,15 @@
     box-shadow     : 0 0 0 2px $wcag-focus-ring-inner !important;
 }
 
+// Checkboxes: The visible box is drawn by :after and has its own focus ring (checkboxes.scss),
+// the outline above would add a second, smaller ring around the input itself
+@each $selector in $checkbox-selectors {
+    #{$selector}:focus-visible {
+        outline    : none !important;
+        box-shadow : none !important;
+    }
+}
+
 // Select2 with several values: The keyboard focus is on the small search field after the selected values,
 // so the focus indicator goes around the whole field instead
 .select2-container .select2-selection:has(.select2-search--inline .select2-search__field:focus-visible) {
