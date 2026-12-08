@@ -21387,7 +21387,7 @@ input[type=checkbox]:checked:after {
   border-color: #E9EAF0;
 }
 input[type=checkbox]:focus-visible:after {
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8250F6;
+  box-shadow: 0 0 0 2px #1B1C22, 0 0 0 4px #8250F6;
   outline: 2px solid transparent;
   outline-offset: 2px;
 }
@@ -21464,7 +21464,7 @@ input[type=checkbox]:focus-visible:after {
   border-color: #E9EAF0;
 }
 .checkbox input[type=checkbox]:focus-visible:after {
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8250F6;
+  box-shadow: 0 0 0 2px #1B1C22, 0 0 0 4px #8250F6;
   outline: 2px solid transparent;
   outline-offset: 2px;
 }
@@ -21541,7 +21541,7 @@ input[type=checkbox]:focus-visible:after {
   border-color: #E9EAF0;
 }
 .checkbox-inline input[type=checkbox]:focus-visible:after {
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8250F6;
+  box-shadow: 0 0 0 2px #1B1C22, 0 0 0 4px #8250F6;
   outline: 2px solid transparent;
   outline-offset: 2px;
 }
