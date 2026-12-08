@@ -57,6 +57,8 @@ if ($activated || !$createPermission) {
                     "createQuestion" => gT("Add question"),
                     "lockOrganizerTitle" => gT("Lock question organizer"),
                     "unlockOrganizerTitle" => gT("Unlock question organizer"),
+                    "resizeSidebar" => gT("Resize side menu (left and right arrow keys)"),
+                "expandSidebar" => gT("Expand side menu"),
                     "collapseAll" => gT("Collapse all question groups"),
                     "expandAll" => gT("Expand all question groups"),
                     "collapseGroup" => gT("Collapse group"),
