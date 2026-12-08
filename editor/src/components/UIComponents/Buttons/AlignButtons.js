@@ -33,6 +33,8 @@ export const AlignButtons = ({
             type="radio"
             variant="outline-lime-svg"
             disabled={disabled}
+            aria-disabled={disabled}
+            tabIndex={disabled ? -1 : 0}
             checked={value === 'right'}
             onChange={() => update('right')}
             className="d-flex me-2"
@@ -50,6 +52,8 @@ export const AlignButtons = ({
             type="radio"
             variant="outline-lime-svg"
             disabled={disabled}
+            aria-disabled={disabled}
+            tabIndex={disabled ? -1 : 0}
             checked={value === 'left'}
             onChange={() => update('left')}
             className="d-flex me-2"
@@ -67,6 +71,8 @@ export const AlignButtons = ({
             type="radio"
             variant="outline-lime-svg center-side"
             disabled={disabled}
+            aria-disabled={disabled}
+            tabIndex={disabled ? -1 : 0}
             checked={value === 'center'}
             onChange={() => update('center')}
             className="d-flex"

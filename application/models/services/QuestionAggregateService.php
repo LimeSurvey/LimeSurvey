@@ -120,7 +120,8 @@ class QuestionAggregateService
 
     /**
      * Adds a new question: Unlike save(), which also changes existing
-     * questions, this needs the survey content create permission.
+     * questions, this needs the survey content create permission. A question
+     * id in the input is ignored.
      *
      * @param int $surveyId The survey to add the question to.
      * @param array $input The question data, in the format of save().
@@ -133,6 +134,11 @@ class QuestionAggregateService
     public function create($surveyId, $input)
     {
         $this->checkCreatePermission($surveyId);
+        // Always a new question: An id would update the existing question,
+        // which needs the update permission
+        if (isset($input['question']) && is_array($input['question'])) {
+            unset($input['question']['qid']);
+        }
 
         return $this->saveInTransaction($surveyId, $input);
     }

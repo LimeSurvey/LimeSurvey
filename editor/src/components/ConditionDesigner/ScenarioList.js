@@ -94,7 +94,8 @@ export const ScenarioList = ({
       .delete()
     operation.qid = currentQuestion.qid
     operation.props = properties
-    addToBuffer(operation)
+    // Refused: The scenario stays, as on the server
+    if (!addToBuffer(operation)) return
 
     const remainingScenarios = currentQuestion.scenarios.filter(
       (scenario) => scenario.scid !== scenarioId

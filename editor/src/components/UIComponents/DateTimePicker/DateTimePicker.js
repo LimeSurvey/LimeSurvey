@@ -301,6 +301,7 @@ export const DateTimePickerComponent = ({
                         <button
                           type="button"
                           onClick={openPicker}
+                          disabled={disabled}
                           className={'settings-button ps-3 pe-3'}
                           aria-label={t('Open calendar')}
                         >

@@ -9,8 +9,8 @@ import { AddIcon, CloseIcon } from 'components/icons'
 
 /**
  * Renders the button that opens the question and group inserter. It is hidden
- * when the user may add neither questions (content update) nor groups (content
- * create), and disabled on an active survey.
+ * without the content create permission, which adding a question or a group
+ * needs, and disabled on an active survey.
  * @param {Object} props Component properties.
  * @param {boolean} props.toggleDarkOnOpen Whether the button turns dark while the inserter is open.
  * @param {?number} props.groupIndex The index of the group to add the question to.
@@ -27,11 +27,7 @@ export const AddQuestion = ({
   className = '',
 }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
-  // Adding a question needs the content update permission, adding a group the
-  // content create permission
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
+  // Adding a question or a group needs the content create permission
   const [hasCreatePermission] = useAppState(
     STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
   )
@@ -43,8 +39,8 @@ export const AddQuestion = ({
     STATES.CLICKED_QUESTION_GROUP_INDEX,
     0
   )
-  // Users who may add neither questions nor groups don't see the button at all
-  if (!hasSurveyUpdatePermission && !hasCreatePermission) {
+  // Users who may add nothing don't see the button at all
+  if (!hasCreatePermission) {
     return null
   }
 

@@ -207,6 +207,7 @@ export const SurveyAccessModeSelector = ({
                     { disable: !hasUpdatePermission }
                   )}
                   data-testid="access-mode-toggle"
+                  aria-disabled={!hasUpdatePermission}
                 >
                   <div className="d-flex align-items-start justify-content-start">
                     <div className="med14-c text-black">

@@ -49,17 +49,22 @@ export const RowQuestion = ({
   const [hasDeletePermission] = useAppState(
     STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
   )
+  const [hasCreatePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
+  )
 
-  // Each action is hidden, not disabled, without its own permission: Duplicating
-  // needs the update permission, deleting the content delete permission
+  // Each action is hidden, not disabled, without its own permission: A copy is
+  // a new question, and the questions after it move down, so duplicating needs
+  // the create and the update permission. Deleting needs the delete permission.
+  const canDuplicate = !!hasCreatePermission && !!hasSurveyUpdatePermission
   const questionActions =
-    hasSurveyUpdatePermission || hasDeletePermission
+    canDuplicate || hasDeletePermission
       ? [
           {
             type: 'header',
             label: t('Question actions'),
           },
-          hasSurveyUpdatePermission && {
+          canDuplicate && {
             type: 'item',
             label: t('Duplicate question'),
             icon: 'ri-file-copy-2-line',

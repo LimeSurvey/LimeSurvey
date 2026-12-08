@@ -17,6 +17,26 @@ const setEffectivePermissionStates = (effective) => {
   })
 }
 
+/**
+ * Gives the demo every permission: It has no server to load them from, and
+ * saves nothing.
+ * @param {Object} props Component properties.
+ * @param {JSX.Element} props.children The demo editor.
+ * @returns {JSX.Element} The children.
+ */
+export const DemoPermissionsProvider = ({ children }) => {
+  // Set before the first render of the children, so no field shows as locked
+  useState(() =>
+    setEffectivePermissionStates(
+      Object.fromEntries(
+        Object.keys(EFFECTIVE_PERMISSION_STATES).map((flag) => [flag, true])
+      )
+    )
+  )
+
+  return children
+}
+
 export const PermissionsProvider = ({ children }) => {
   const auth = useAuth()
   const { surveyId } = useParams()
@@ -56,6 +76,8 @@ export const PermissionsProvider = ({ children }) => {
       return
     }
     appliedRequestRef.current = request
+    // A newer load succeeded: An earlier failure no longer applies
+    setError(null)
     setPermissions(permissions)
   }
 

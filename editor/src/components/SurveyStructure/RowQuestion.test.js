@@ -209,3 +209,32 @@ describe('RowQuestion menu without content delete permission', () => {
     expect(screen.getByText('Duplicate question')).toBeInTheDocument()
   })
 })
+
+describe('RowQuestion menu without content create permission', () => {
+  afterEach(async () => {
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
+  })
+
+  // A copy is a new question
+  test('hides duplicating and keeps deleting', async () => {
+    await renderWithProviders(
+      <RowQuestion
+        question={question}
+        language="en"
+        provided={{}}
+        snapshot={{}}
+        focused={{}}
+        duplicateQuestion={jest.fn()}
+        deleteQuestion={jest.fn()}
+        toggleQuestionCodes={jest.fn()}
+      />
+    )
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Question menu' })
+    )
+
+    expect(screen.queryByText('Duplicate question')).toBeNull()
+    expect(screen.getByText('Delete question')).toBeInTheDocument()
+  })
+})

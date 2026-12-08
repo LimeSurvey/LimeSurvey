@@ -67,5 +67,11 @@ describe('QuestionTypeToggle', () => {
     const updateCondition = renderToggle(true, true)
 
     expect(updateCondition).not.toHaveBeenCalled()
+    // It shows the saved source, not the reset one
+    expect(
+      document.getElementById(
+        `toggleButton-question-type-toggle-${ROW_INDEX}-option-0`
+      )
+    ).toBeChecked()
   })
 })

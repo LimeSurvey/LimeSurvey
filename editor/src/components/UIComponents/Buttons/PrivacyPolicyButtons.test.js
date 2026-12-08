@@ -73,6 +73,16 @@ describe('PrivacyPolicyButtons permission lock', () => {
 
     expect(getOptions()).toHaveLength(3)
     getOptions().forEach((option) => expect(option).toBeDisabled())
+    // The visible buttons are announced as unavailable and skipped by Tab
+    ;['inline-privacy-btn', 'popup-privacy-btn', 'no-privacy-btn'].forEach(
+      (testId) => {
+        expect(screen.getByTestId(testId)).toHaveAttribute(
+          'aria-disabled',
+          'true'
+        )
+        expect(screen.getByTestId(testId)).toHaveAttribute('tabindex', '-1')
+      }
+    )
   })
 
   /**

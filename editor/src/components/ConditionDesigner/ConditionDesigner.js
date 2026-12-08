@@ -40,7 +40,7 @@ export const ConditionDesigner = ({
   onNavigateBack = () => {},
 }) => {
   const { focused } = useFocused()
-  const { addToBuffer } = useBuffer()
+  const { addToBuffer, canAddToBuffer } = useBuffer()
   // The server checks each condition change on its own: Adding needs the
   // content create permission, changing the update and removing the delete one
   const [hasSurveyUpdatePermission] = useAppState(
@@ -118,6 +118,7 @@ export const ConditionDesigner = ({
     setConditions,
     conditions,
     addToBuffer,
+    canAddToBuffer,
   })
 
   useEffect(() => {

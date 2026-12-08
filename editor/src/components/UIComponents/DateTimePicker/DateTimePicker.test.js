@@ -76,7 +76,10 @@ describe('DateTimePicker clear button', () => {
     await renderPicker({ update: jest.fn() })
     await setSurveyUpdatePermission(false)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open calendar' }))
+    const openButton = screen.getByRole('button', { name: 'Open calendar' })
+    // Announced as unavailable
+    expect(openButton).toBeDisabled()
+    fireEvent.click(openButton)
 
     expect(screen.queryByRole('dialog')).toBeNull()
   })

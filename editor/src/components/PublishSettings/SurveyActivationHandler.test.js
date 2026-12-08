@@ -111,6 +111,30 @@ describe('SurveyActivationHandler after a survey switch', () => {
     expect(mockAddToBuffer).toHaveBeenCalledTimes(1)
   })
 
+  test('Should not activate a survey that was activated during the archive lookup', async () => {
+    let finishLookup
+    mockLoadSurveyArchives.mockReturnValue(
+      new Promise((resolve) => {
+        finishLookup = resolve
+      })
+    )
+    const ref = await renderHandler()
+
+    let toggle
+    act(() => {
+      toggle = ref.current.togglePublish()
+    })
+    // An earlier click's activation was saved meanwhile
+    await setAppState(STATES.IS_SURVEY_ACTIVE, true)
+    await act(async () => {
+      finishLookup(noArchives)
+      await toggle
+    })
+
+    expect(mockAddToBuffer).not.toHaveBeenCalled()
+    expect(htmlPopup).not.toHaveBeenCalled()
+  })
+
   test('Should not activate the previous survey when the user switched during the archive lookup', async () => {
     let finishLookup
     mockLoadSurveyArchives.mockReturnValue(

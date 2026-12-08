@@ -496,6 +496,11 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
         currentSurveyAccessMode: ACCESS_MODES.OPEN_TO_ALL,
       })
 
+      // Announced as unavailable
+      expect(screen.getByTestId('access-mode-toggle')).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      )
       await userEvent.hover(screen.getByTestId('access-mode-toggle'))
 
       expect(await screen.findByText('No permission.')).toBeInTheDocument()

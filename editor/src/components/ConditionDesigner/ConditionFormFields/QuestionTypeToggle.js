@@ -43,12 +43,13 @@ export const QuestionTypeToggle = ({
     )
   }
 
-  // Ensure default selection for the first question
+  // Ensure default selection for the first question. A locked condition
+  // isn't reset, so it shows its saved source.
   const defaultSourceType = useMemo(() => {
-    return isFirstQuestion
+    return isFirstQuestion && !isLocked
       ? conditionTypeInfo.SOURCE.PARTICIPANT_DATA
       : condition.sourceType || conditionTypeInfo.SOURCE.QUESTION
-  }, [isFirstQuestion, condition.sourceType])
+  }, [isFirstQuestion, condition.sourceType, isLocked])
 
   // The first question has no previous questions, so only participant data
   // can be used as the source. Use the same reset as switching the toggle by

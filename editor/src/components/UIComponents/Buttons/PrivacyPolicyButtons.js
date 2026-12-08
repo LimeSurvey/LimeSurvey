@@ -74,6 +74,8 @@ export const PrivacyPolicyButtons = ({
                   variant="outline-lime-svg"
                   checked={value === optionValue}
                   disabled={isDisabled}
+                  aria-disabled={isDisabled}
+                  tabIndex={isDisabled ? -1 : 0}
                   // Only the hidden input gets disabled: The button itself
                   // still takes clicks
                   onClick={() => {

@@ -31,7 +31,8 @@ import {
 jest.unmock('sweetalert2')
 jest.unmock('sweetalert2-react-content')
 
-const mockAddToBuffer = jest.fn()
+// Queued, as with every permission
+const mockAddToBuffer = jest.fn(() => true)
 const mockUpdate = jest.fn()
 
 jest.mock('react-router-dom', () => ({
@@ -258,6 +259,20 @@ describe('condition popups', () => {
     expect(questionGroups[1].questions[0].relevance).toBe(question.relevance)
   })
 
+  it('keeps the scenario on the screen when the save queue refuses its deletion', async () => {
+    const question = createQuestion()
+    setCachedQuestionGroups([{ gid: 1, questions: [question] }])
+    const { container } = render(
+      <ScenarioList question={question} setScenarioToPatch={jest.fn()} />
+    )
+    await openDeleteScenarioPopup(container)
+    mockAddToBuffer.mockReturnValueOnce(false)
+    await confirmDeleteScenario()
+
+    expect(mockAddToBuffer).toHaveBeenCalledTimes(1)
+    expect(mockUpdate).not.toHaveBeenCalled()
+  })
+
   it('does not delete a scenario that a refresh removed while the popup was open', async () => {
     const question = createQuestion()
     setCachedQuestionGroups([{ gid: 1, questions: [question] }])
@@ -475,6 +490,33 @@ describe('saving a scenario', () => {
     // No delete is queued, and the new condition is not reset
     expect(mockAddToBuffer).not.toHaveBeenCalled()
     expect(mockUpdate).not.toHaveBeenCalled()
+  })
+
+  it('queues nothing and keeps the draft open when a change would be refused', () => {
+    const question = { qid: 11, relevance: '1', scenarios: [] }
+    setCachedQuestionGroups([{ gid: 1, questions: [question] }])
+    const onNavigateBack = jest.fn()
+    const { result } = renderHook(() =>
+      useConditionDesigner({
+        question,
+        scid: 1,
+        scenarioToPatch: null,
+        conditions: [createCondition()],
+        addToBuffer: mockAddToBuffer,
+        canAddToBuffer: () => false,
+        setScid: jest.fn(),
+        setConditions: jest.fn(),
+        update: mockUpdate,
+        setPendingScenarioName: jest.fn(),
+        onNavigateBack,
+      })
+    )
+
+    act(() => result.current.handleSavingScenario())
+
+    expect(mockAddToBuffer).not.toHaveBeenCalled()
+    expect(mockUpdate).not.toHaveBeenCalled()
+    expect(onNavigateBack).not.toHaveBeenCalled()
   })
 
   it('keeps a cleared scenario number empty instead of scenario 0', () => {

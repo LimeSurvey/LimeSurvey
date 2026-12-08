@@ -140,6 +140,34 @@ class SurveyPatchPermissionTest extends TestBaseClass
     }
 
     /**
+     * A create with the id of an existing question adds a new question: It
+     * doesn't change the existing one, which needs the update permission.
+     *
+     * @return void
+     */
+    public function testCreatingWithAnExistingQuestionIdDoesNotChangeIt(): void
+    {
+        $existing = \Question::model()->find(
+            'sid = :sid AND parent_qid = 0',
+            [':sid' => self::$surveyId]
+        );
+        $questionsBefore = $this->countQuestions();
+        $op = $this->questionCreateOp('NEWQ3');
+        $op['props']['question']['qid'] = $existing->qid;
+        \Yii::app()->session['loginID'] = self::$createUserId;
+        try {
+            $this->runPatch([$op]);
+
+            \Question::model()->resetCache();
+            $this->assertSame($existing->title, \Question::model()->findByPk($existing->qid)->title);
+            $this->assertSame($questionsBefore + 1, $this->countQuestions());
+        } finally {
+            \Yii::app()->session['loginID'] = 1;
+            \Question::model()->deleteAllByAttributes(['sid' => self::$surveyId, 'title' => 'NEWQ3']);
+        }
+    }
+
+    /**
      * Runs the survey patch command for the test survey.
      *
      * @param array $patch The operations.

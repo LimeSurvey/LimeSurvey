@@ -6,7 +6,10 @@ import { renderWithProviders, setAppState } from 'tests/testUtils'
 import { STATES } from 'helpers'
 import { queryClient } from 'queryClient'
 
-import { PermissionsProvider } from './PermissionsProvider'
+import {
+  DemoPermissionsProvider,
+  PermissionsProvider,
+} from './PermissionsProvider'
 
 const mockGetUserPermissions = jest.fn()
 
@@ -131,6 +134,56 @@ describe('PermissionsProvider reload', () => {
     expect(mockGetUserPermissions).toHaveBeenCalledTimes(3)
     expect(mockGetUserPermissions.mock.calls[2][0]).toBe('999999')
     expect(getEffectivePermissions().surveyArchiveExport).toBe(false)
+  })
+})
+
+describe('PermissionsProvider after a failed load', () => {
+  beforeEach(() => {
+    mockGetUserPermissions.mockReset()
+  })
+
+  test('Should show the editor again when a later reload succeeds', async () => {
+    mockGetUserPermissions
+      .mockImplementationOnce(failWith(new Error('Network error')))
+      .mockImplementationOnce(respondWith(permissionsWithArchiveExport(true)))
+    await renderWithProviders(
+      <PermissionsProvider>
+        <p>Editor content</p>
+      </PermissionsProvider>
+    )
+    await screen.findByText(
+      'Failed to load permissions. Please try again or contact support.'
+    )
+
+    await setAppState(STATES.PERMISSIONS_RELOAD_REQUEST, 40)
+
+    expect(await screen.findByText('Editor content')).toBeInTheDocument()
+  })
+})
+
+describe('DemoPermissionsProvider', () => {
+  test('Should give the demo every permission before it renders', async () => {
+    let createPermissionOnRender
+    const Child = () => {
+      createPermissionOnRender = queryClient.getQueryData([
+        'appState',
+        STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION,
+      ])
+      return null
+    }
+    await renderWithProviders(
+      <DemoPermissionsProvider>
+        <Child />
+      </DemoPermissionsProvider>
+    )
+
+    expect(createPermissionOnRender).toBe(true)
+    expect(
+      queryClient.getQueryData([
+        'appState',
+        STATES.HAS_SURVEY_ACTIVATION_PERMISSION,
+      ])
+    ).toBe(true)
   })
 })
 

@@ -27,6 +27,7 @@ import {
   useOperationCallback,
   useSurveyArchive,
 } from 'hooks'
+import { queryClient } from 'queryClient'
 import { ComponentModal } from 'components/Modals'
 import { getSharingPanels } from 'shared/getSharingPanels'
 import {
@@ -244,6 +245,13 @@ const SurveyActivationHandler = forwardRef(
         : { surveyArchives, hasArchivedParticipants }
       // Another survey was opened during the lookup: Ask again there
       if (!isSurveyOpen(lookedUpSurveyId)) {
+        return
+      }
+      // Activated during the lookup, e.g. by a second click: Nothing to do
+      if (
+        shouldActivate &&
+        queryClient.getQueryData(['appState', STATES.IS_SURVEY_ACTIVE])
+      ) {
         return
       }
       if (!archives) {

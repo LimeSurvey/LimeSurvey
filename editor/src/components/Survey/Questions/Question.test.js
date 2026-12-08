@@ -78,5 +78,12 @@ describe('Question footer', () => {
     await setSurveyUpdatePermission(false)
 
     expect(screen.getByTestId('question-footer')).toBeInTheDocument()
+    // Only the texts show the locked cursor, not the footer's actions
+    expect(screen.getByTestId('question-locked-content')).toHaveClass(
+      'cursor-not-allowed'
+    )
+    expect(
+      screen.getByTestId('question-footer').closest('.cursor-not-allowed')
+    ).toBeNull()
   })
 })
