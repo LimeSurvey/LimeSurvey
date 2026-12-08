@@ -1,7 +1,10 @@
 import { QueryClient, defaultShouldDehydrateQuery } from '@tanstack/react-query'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 
-import { EFFECTIVE_PERMISSION_STATES } from 'helpers/constants/constants'
+import {
+  EFFECTIVE_PERMISSION_STATES,
+  QUEUED_ACCESS_MODE_SWITCH_HAS_TOKENS_KEY,
+} from 'helpers/constants/constants'
 
 const millisecondsPerDay = 1000 * 60 * 60 * 24
 const persistenceMaxAgeMilliseconds = millisecondsPerDay * 30
@@ -31,6 +34,11 @@ export const queryClient = new QueryClient({
 Object.values(EFFECTIVE_PERMISSION_STATES).forEach((state) =>
   queryClient.setQueryDefaults(['appState', state], { gcTime: Infinity })
 )
+// Likewise the participant table state before a queued access mode switch:
+// Nothing reads it until the switch is taken back, maybe long after
+queryClient.setQueryDefaults([QUEUED_ACCESS_MODE_SWITCH_HAS_TOKENS_KEY], {
+  gcTime: Infinity,
+})
 
 const persister = createSyncStoragePersister({
   storage: process.env.NODE_ENV === 'test' ? null : window.localStorage,
