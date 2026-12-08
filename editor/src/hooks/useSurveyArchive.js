@@ -6,6 +6,7 @@ import { getApiUrl, STATES, SURVEY_ARCHIVES_QUERY_KEY_PREFIX } from 'helpers'
 import { SurveyArchiveService } from 'services'
 
 import useAuth from './useAuth'
+import { useAppState } from './useAppState'
 
 /**
  * Splits a survey's archives into what the activation offers.
@@ -27,7 +28,24 @@ const getArchiveInfo = (allArchives = []) => ({
 })
 
 /**
- * Loads the survey's archives.
+ * Returns whether the cached archive lookup of a survey found an archived
+ * participant table. Without a lookup, none is known.
+ * @param {number|string} sid The survey's id.
+ * @returns {boolean} Whether a participant table is archived.
+ */
+export const getCachedHasArchivedParticipants = (sid) =>
+  queryClient
+    .getQueriesData({ queryKey: [STATES.SURVEY_ARCHIVES] })
+    .some(
+      ([queryKey, archives]) =>
+        String(queryKey[1]) === String(sid) &&
+        getArchiveInfo(archives).hasArchivedParticipants
+    )
+
+/**
+ * Loads the survey's archives. Only users who may activate the survey look
+ * them up: Only the activation offers them, and the server refuses the lookup
+ * to most other users.
  * @param {number|string} sid The survey's id.
  * @returns {Object} The restorable response archives, whether a participant
  *   table is archived, and functions to load the archives.
@@ -39,8 +57,12 @@ export const useSurveyArchive = (sid) => {
     return new SurveyArchiveService(auth, sid, getApiUrl())
   }, [auth, sid])
 
+  const [hasActivationPermission] = useAppState(
+    STATES.HAS_SURVEY_ACTIVATION_PERMISSION
+  )
   // The demo has no server to look the archives up on
-  const isLookupEnabled = !!sid && !process.env.REACT_APP_DEMO_MODE
+  const isLookupEnabled =
+    !!sid && !process.env.REACT_APP_DEMO_MODE && !!hasActivationPermission
 
   // All archives of the survey, newest first. A failed lookup is an error,
   // not an empty list, so it is never taken for a survey without archives.

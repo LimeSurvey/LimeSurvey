@@ -58,6 +58,8 @@ const CONDITION_ACTION_STATES = {
 /**
  * Returns the app states of the survey content rights a condition change
  * needs: One per action of the change, of its scenarios and their conditions.
+ * An action without a known right, or a change without any action, needs the
+ * update right, so the check never lets it through without a permission.
  * @param {Object} props The condition change's props.
  * @returns {string[]} The app state keys, without duplicates.
  */
@@ -70,9 +72,16 @@ const getConditionPermissionStates = (props = {}) => {
           : (scenario.conditions ?? []).map((condition) => condition.action)
       )
 
+  if (!actions.length) {
+    return [STATES.HAS_SURVEY_UPDATE_PERMISSION]
+  }
+
   return [
     ...new Set(
-      actions.map((action) => CONDITION_ACTION_STATES[action]).filter(Boolean)
+      actions.map(
+        (action) =>
+          CONDITION_ACTION_STATES[action] ?? STATES.HAS_SURVEY_UPDATE_PERMISSION
+      )
     ),
   ]
 }
@@ -82,17 +91,32 @@ const getConditionPermissionStates = (props = {}) => {
  * the server's checks: Condition changes need the rights of their actions,
  * switching the access mode also creates or deletes the participant table,
  * and restoring the archived responses is part of reactivating the survey.
+ * Restoring them also restores an archived participant table, which needs the
+ * participant create or the survey settings update permission.
  * @param {Object} operation The change, with its entity, op and props.
  * @param {Object} survey The survey, for its current access mode.
- * @returns {string[]} The app state keys of the needed permissions.
+ * @param {Object} [archives] What is known about the survey's archives.
+ * @param {boolean} [archives.hasArchivedParticipants] Whether a participant table is archived.
+ * @returns {Array<string|string[]>} The needed permissions: Each entry is an
+ *   app state key, or a list of keys of which the user needs any one.
  */
-export const getOperationPermissionStates = (operation, survey) => {
+export const getOperationPermissionStates = (
+  operation,
+  survey,
+  { hasArchivedParticipants = false } = {}
+) => {
   if (operation.entity === Entities.questionCondition) {
     return getConditionPermissionStates(operation.props)
   }
   const states = [getOperationPermissionState(operation)]
   if (operation.entity === Entities.importResponses) {
     states.push(STATES.HAS_SURVEY_ACTIVATION_PERMISSION)
+    if (hasArchivedParticipants) {
+      states.push([
+        STATES.HAS_TOKENS_CREATE_PERMISSION,
+        STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION,
+      ])
+    }
   }
   if (operation.entity === Entities.accessMode) {
     const isOpen = survey?.access_mode === ACCESS_MODES.OPEN_TO_ALL

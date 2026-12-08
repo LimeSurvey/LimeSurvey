@@ -1,10 +1,11 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 
 import 'tests/mocks'
 import { renderWithProviders, setAppState } from 'tests/testUtils'
 import { STATES } from 'helpers'
 import { queryClient } from 'queryClient'
+import { useAppState } from 'hooks/useAppState'
 
 import {
   DemoPermissionsProvider,
@@ -134,6 +135,87 @@ describe('PermissionsProvider reload', () => {
     expect(mockGetUserPermissions).toHaveBeenCalledTimes(3)
     expect(mockGetUserPermissions.mock.calls[2][0]).toBe('999999')
     expect(getEffectivePermissions().surveyArchiveExport).toBe(false)
+  })
+})
+
+describe('PermissionsProvider on a survey switch', () => {
+  beforeEach(() => {
+    mockGetUserPermissions.mockReset()
+  })
+
+  // What the editor saw on each render: The survey and its settings permission
+  const renders = []
+  const RenderProbe = () => {
+    const { surveyId } = useParams()
+    const [canUpdateSettings] = useAppState(
+      STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION
+    )
+    renders.push({ surveyId, canUpdateSettings })
+    return null
+  }
+  const withSettings = (surveySettingsUpdate) => ({
+    permissions: {
+      global: {},
+      survey: {},
+      effective: { surveyRead: true, surveySettingsUpdate },
+    },
+  })
+
+  test('Should never show a survey with the permissions of the previous one', async () => {
+    mockGetUserPermissions
+      .mockImplementationOnce(respondWith(withSettings(true)))
+      .mockImplementationOnce(respondWith(withSettings(false)))
+    await renderWithProviders(
+      <PermissionsProvider>
+        <p>Editor content</p>
+        <RenderProbe />
+        <SwitchSurveyButton />
+      </PermissionsProvider>
+    )
+    await screen.findByText('Editor content')
+    renders.length = 0
+
+    fireEvent.click(screen.getByText('Switch survey'))
+    await waitFor(() => expect(mockGetUserPermissions).toHaveBeenCalledTimes(2))
+    await screen.findByText('Editor content')
+
+    const switchedRenders = renders.filter(
+      ({ surveyId }) => surveyId === '999999'
+    )
+    expect(switchedRenders.length).toBeGreaterThan(0)
+    switchedRenders.forEach(({ canUpdateSettings }) =>
+      expect(canUpdateSettings).toBe(false)
+    )
+  })
+
+  test('Should not show "no permission" to a read-only user for a moment after the switch', async () => {
+    mockGetUserPermissions
+      .mockImplementationOnce(respondWith(withSettings(true)))
+      .mockImplementationOnce(respondWith(withSettings(false)))
+    await renderProvider()
+    // Watches every change of the page, as the message may only show briefly
+    let sawNoPermission = false
+    const observer = new MutationObserver((records) => {
+      sawNoPermission ||= records.some((record) =>
+        [...record.addedNodes].some((node) =>
+          node.textContent?.includes(
+            "You don't have permission to access this page."
+          )
+        )
+      )
+    })
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    })
+
+    fireEvent.click(screen.getByText('Switch survey'))
+    await waitFor(() => expect(mockGetUserPermissions).toHaveBeenCalledTimes(2))
+    await screen.findByText('Editor content')
+    observer.disconnect()
+
+    expect(sawNoPermission).toBe(false)
   })
 })
 

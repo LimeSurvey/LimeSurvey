@@ -137,6 +137,34 @@ describe('getOperationPermissionStates', () => {
     ])
   })
 
+  test('restoring an archived participant table also needs the participant create or the settings permission', () => {
+    expect(
+      getOperationPermissionStates(op(Entities.importResponses), undefined, {
+        hasArchivedParticipants: true,
+      })
+    ).toEqual([
+      STATES.HAS_RESPONSES_CREATE_PERMISSION,
+      STATES.HAS_SURVEY_ACTIVATION_PERMISSION,
+      [
+        STATES.HAS_TOKENS_CREATE_PERMISSION,
+        STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION,
+      ],
+    ])
+  })
+
+  // An empty list would count as allowed
+  test.each([
+    ['an unknown action', { action: 'somethingNew' }],
+    ['no action', {}],
+    ['an unknown scenario action', { scenarios: [{ action: 'somethingNew' }] }],
+  ])('a condition change with %s needs the update permission', (_, props) => {
+    expect(
+      getOperationPermissionStates(
+        op(Entities.questionCondition, 'update', props)
+      )
+    ).toEqual([STATES.HAS_SURVEY_UPDATE_PERMISSION])
+  })
+
   test('other changes need the permission of their entity', () => {
     expect(getOperationPermissionStates(op(Entities.survey))).toEqual([
       SETTINGS,

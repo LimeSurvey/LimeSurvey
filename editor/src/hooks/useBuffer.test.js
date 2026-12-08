@@ -225,3 +225,70 @@ describe('useBuffer removeOperationFromBuffer', () => {
     expect(queryClient.getQueryData([STATES.BUFFER_HASH])).toBe('before')
   })
 })
+
+describe('useBuffer canAddToBuffer restore', () => {
+  const restoreOperation = {
+    id: 1,
+    entity: Entities.importResponses,
+    op: 'update',
+    props: { preserveIDs: false, timestamp: 20260201120000 },
+  }
+  const stateKey = (state) => ['appState', state]
+  const archivesKey = [STATES.SURVEY_ARCHIVES, 1]
+  const states = [
+    STATES.HAS_RESPONSES_CREATE_PERMISSION,
+    STATES.HAS_SURVEY_ACTIVATION_PERMISSION,
+    STATES.HAS_TOKENS_CREATE_PERMISSION,
+    STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION,
+  ]
+
+  beforeEach(() => {
+    queryClient.setQueryData([STATES.SURVEY], { survey: { sid: 1 } })
+    queryClient.setQueryData(
+      stateKey(STATES.HAS_RESPONSES_CREATE_PERMISSION),
+      true
+    )
+    queryClient.setQueryData(
+      stateKey(STATES.HAS_SURVEY_ACTIVATION_PERMISSION),
+      true
+    )
+    queryClient.setQueryData(
+      stateKey(STATES.HAS_TOKENS_CREATE_PERMISSION),
+      false
+    )
+    queryClient.setQueryData(
+      stateKey(STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION),
+      false
+    )
+  })
+
+  afterEach(() => {
+    queryClient.removeQueries({ queryKey: [STATES.SURVEY_ARCHIVES] })
+    states.forEach((state) => queryClient.setQueryData(stateKey(state), true))
+  })
+
+  test('allows a restore without an archived participant table', () => {
+    queryClient.setQueryData(archivesKey, [{ types: ['survey'] }])
+    const { result } = renderHook(() => useBuffer(), { wrapper })
+
+    expect(result.current.canAddToBuffer(restoreOperation)).toBe(true)
+  })
+
+  test('refuses restoring an archived participant table without the participant or settings permission', () => {
+    queryClient.setQueryData(archivesKey, [{ types: ['tokens'] }])
+    const { result } = renderHook(() => useBuffer(), { wrapper })
+
+    expect(result.current.canAddToBuffer(restoreOperation)).toBe(false)
+  })
+
+  test.each([
+    STATES.HAS_TOKENS_CREATE_PERMISSION,
+    STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION,
+  ])('allows restoring an archived participant table with %s', (state) => {
+    queryClient.setQueryData(archivesKey, [{ types: ['tokens'] }])
+    queryClient.setQueryData(stateKey(state), true)
+    const { result } = renderHook(() => useBuffer(), { wrapper })
+
+    expect(result.current.canAddToBuffer(restoreOperation)).toBe(true)
+  })
+})

@@ -42,7 +42,6 @@ export const PermissionsProvider = ({ children }) => {
   const { surveyId } = useParams()
   const { pathname } = useLocation()
   const userService = useUserService()
-  const [hasSurveyReadPermission, setHasSurveyReadPermission] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const canViewResults = useCanViewResults()
@@ -67,18 +66,22 @@ export const PermissionsProvider = ({ children }) => {
 
   /**
    * Applies the permissions of a request, unless a newer request's were applied.
+   * The permission states are set right away, so no render uses those of
+   * another survey.
    * @param {number} request The number of the request.
    * @param {Object} permissions The global, survey and effective permissions.
+   * @param {string} forSurveyId The survey the permissions were loaded for.
    * @returns {void}
    */
-  const applyPermissions = (request, permissions) => {
+  const applyPermissions = (request, permissions, forSurveyId) => {
     if (request < appliedRequestRef.current) {
       return
     }
     appliedRequestRef.current = request
     // A newer load succeeded: An earlier failure no longer applies
     setError(null)
-    setPermissions(permissions)
+    setEffectivePermissionStates(permissions.effective)
+    setPermissions({ ...permissions, surveyId: forSurveyId })
   }
 
   // Fetch permissions if we have auth token but no permissions yet
@@ -93,7 +96,7 @@ export const PermissionsProvider = ({ children }) => {
         if (controller.signal.aborted) {
           return
         }
-        applyPermissions(request, { global, survey, effective })
+        applyPermissions(request, { global, survey, effective }, surveyId)
       })
       .catch(() => {
         // A newer request loaded the permissions already
@@ -126,7 +129,7 @@ export const PermissionsProvider = ({ children }) => {
       .getUserPermissions(surveyId, controller.signal)
       .then(({ permissions: { global, survey, effective } }) => {
         if (!controller.signal.aborted) {
-          applyPermissions(request, { global, survey, effective })
+          applyPermissions(request, { global, survey, effective }, surveyId)
         }
       })
       .catch(() => {})
@@ -139,14 +142,12 @@ export const PermissionsProvider = ({ children }) => {
   useEffect(() => {
     // Resolved by the backend, incl. survey group inheritance. Cleared while
     // the permissions are reset.
-    const effective = permissions?.effective
-    setHasSurveyReadPermission(!!effective?.surveyRead)
-    setEffectivePermissionStates(effective)
+    setEffectivePermissionStates(permissions?.effective)
 
     if (permissions) {
       setLoading(false)
     }
-  }, [permissions, setHasSurveyReadPermission])
+  }, [permissions])
 
   // Checked first: After a failed request, permissions stay null
   if (error) {
@@ -157,7 +158,11 @@ export const PermissionsProvider = ({ children }) => {
     )
   }
 
-  if (loading || !permissions) {
+  // Also while the loaded permissions are those of another survey, until the
+  // open survey's load answers
+  const isOtherSurvey =
+    !!permissions && String(permissions.surveyId) !== String(surveyId)
+  if (loading || !permissions || isOtherSurvey) {
     return (
       <>
         <div className="d-flex vh-100 flex-column justify-content-center align-items-center">
@@ -182,9 +187,11 @@ export const PermissionsProvider = ({ children }) => {
     return canViewResults ? children : noPermission
   }
 
-  // surveyUpdate: The user may change at least one area of the survey
+  // Read from the loaded permissions, not from an effect, so the first render
+  // after a load already uses them. surveyUpdate: The user may change at least
+  // one area of the survey
   if (
-    hasSurveyReadPermission ||
+    permissions.effective?.surveyRead ||
     permissions?.effective?.surveyUpdate ||
     surveyId === '-1'
   ) {

@@ -2,9 +2,21 @@ import React from 'react'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-import { useSurveyArchive } from './useSurveyArchive'
+import { queryClient } from 'queryClient'
+import { STATES } from 'helpers'
+
+import {
+  getCachedHasArchivedParticipants,
+  useSurveyArchive,
+} from './useSurveyArchive'
 
 const mockGetSurveyArchives = jest.fn()
+// Whether the user may activate the survey
+let mockHasActivationPermission = true
+
+jest.mock('./useAppState', () => ({
+  useAppState: () => [mockHasActivationPermission],
+}))
 
 jest.mock('./useAuth', () => ({
   __esModule: true,
@@ -51,6 +63,7 @@ const loadArchives = async (archives) => {
 describe('useSurveyArchive', () => {
   beforeEach(() => {
     mockGetSurveyArchives.mockReset()
+    mockHasActivationPermission = true
   })
 
   test('Should only list the response archives that can be restored', async () => {
@@ -177,6 +190,56 @@ describe('useSurveyArchive', () => {
       })
       // Joined the running refresh
       expect(mockGetSurveyArchives).toHaveBeenCalledTimes(2)
+    })
+
+    // The server refuses the lookup to most users who may not activate the
+    // survey, and only the activation offers the archives
+    test('Should not look the archives up without the activation permission', async () => {
+      mockHasActivationPermission = false
+      mockGetSurveyArchives.mockResolvedValue([responsesArchive])
+      const { result } = renderHook(() => useSurveyArchive(123), { wrapper })
+
+      let loaded
+      await act(async () => {
+        loaded = await result.current.loadSurveyArchives()
+      })
+
+      expect(loaded).toEqual({
+        surveyArchives: [],
+        hasArchivedParticipants: false,
+      })
+      expect(result.current.surveyArchives).toEqual([])
+      expect(mockGetSurveyArchives).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('getCachedHasArchivedParticipants', () => {
+    afterEach(() => {
+      queryClient.removeQueries({ queryKey: [STATES.SURVEY_ARCHIVES] })
+    })
+
+    test('Should report the archived participant table of the looked up survey', () => {
+      queryClient.setQueryData(
+        [STATES.SURVEY_ARCHIVES, 123],
+        [tokensOnlyArchive, responsesArchive]
+      )
+
+      expect(getCachedHasArchivedParticipants(123)).toBe(true)
+      expect(getCachedHasArchivedParticipants('123')).toBe(true)
+    })
+
+    test('Should report none for a survey without one or without a lookup', () => {
+      queryClient.setQueryData(
+        [STATES.SURVEY_ARCHIVES, 123],
+        [responsesArchive]
+      )
+      queryClient.setQueryData(
+        [STATES.SURVEY_ARCHIVES, 456],
+        [tokensOnlyArchive]
+      )
+
+      expect(getCachedHasArchivedParticipants(123)).toBe(false)
+      expect(getCachedHasArchivedParticipants(789)).toBe(false)
     })
   })
 

@@ -6,6 +6,7 @@ import { Entities, errorToast, OperationsBuffer, STATES } from 'helpers'
 import { getOperationPermissionStates } from 'helpers/Buffer/getOperationPermissionState'
 
 import { useErrors } from './useErrors'
+import { getCachedHasArchivedParticipants } from './useSurveyArchive'
 
 export const useBuffer = () => {
   let { data } = useQuery({
@@ -62,9 +63,15 @@ export const useBuffer = () => {
       return true
     }
 
-    return getOperationPermissionStates(operation, survey).every(
-      (state) => queryClient.getQueryData(['appState', state]) === true
-    )
+    // An entry with several states needs any one of them
+    const hasPermission = (state) =>
+      Array.isArray(state)
+        ? state.some(hasPermission)
+        : queryClient.getQueryData(['appState', state]) === true
+
+    return getOperationPermissionStates(operation, survey, {
+      hasArchivedParticipants: getCachedHasArchivedParticipants(survey.sid),
+    }).every(hasPermission)
   }
 
   /**
