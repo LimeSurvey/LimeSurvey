@@ -89,6 +89,7 @@ export const QuestionScriptModal = ({
   const activeLanguageLabel = languages.find(
     ({ code }) => code === activeLanguage
   )?.label
+  const codeLabel = format(t('Question script – %s'), activeLanguageLabel)
 
   const isScriptChanged = (code) => {
     const draft = draftScripts[code] ?? ''
@@ -378,6 +379,7 @@ export const QuestionScriptModal = ({
                   width="100%"
                   extensions={javascriptExtensions}
                   readOnly={readOnly}
+                  ariaLabel={codeLabel}
                   onChange={handleChange}
                 />
               </div>
@@ -401,11 +403,13 @@ export const QuestionScriptModal = ({
               )}
             </StatusAlert>
           )}
-          {saveStatus === SAVE_STATUS.saved && (
-            <StatusAlert variant="success" Icon={CheckCircleFill} role="status">
-              {t('Your changes have been saved')}
-            </StatusAlert>
-          )}
+          <div role="status">
+            {saveStatus === SAVE_STATUS.saved && (
+              <StatusAlert variant="success" Icon={CheckCircleFill}>
+                {t('Your changes have been saved')}
+              </StatusAlert>
+            )}
+          </div>
           {saveStatus === SAVE_STATUS.error && (
             <StatusAlert
               variant="danger"
@@ -459,6 +463,7 @@ export const QuestionScriptModal = ({
               width="100%"
               extensions={javascriptExtensions}
               readOnly={readOnly}
+              ariaLabel={codeLabel}
               autoFocus
               onChange={setFullScreenScript}
             />

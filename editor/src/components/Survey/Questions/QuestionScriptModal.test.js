@@ -12,13 +12,14 @@ import { QuestionScriptModal } from './QuestionScriptModal'
 jest.mock(
   'components/UIComponents/ContentEditor/CodeEditor/CodeEditor',
   () => ({
-    CodeEditor: ({ id, value, onChange, readOnly }) => (
+    CodeEditor: ({ id, value, onChange, readOnly, ariaLabel }) => (
       <textarea
         // The modal's editor or the full-screen one
         data-testid={
           id.endsWith('full-screen-code') ? 'full-screen-code' : 'script-code'
         }
         readOnly={readOnly}
+        aria-label={ariaLabel}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
@@ -136,6 +137,38 @@ describe('QuestionScriptModal', () => {
 
     expect(screen.getByRole('tab', { name: 'German' })).toHaveFocus()
     expect(screen.getByTestId('script-code')).toHaveValue(scripts.de)
+  })
+
+  test('names the code field with the language, for screen readers', async () => {
+    await renderModal()
+    expect(
+      screen.getByRole('textbox', { name: 'Question script – English' })
+    ).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('tab', { name: 'German' }))
+    expect(
+      screen.getByRole('textbox', { name: 'Question script – German' })
+    ).toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Open full-screen editor' })
+    )
+    expect(
+      await screen.findByRole('textbox', { name: 'Question script – German' })
+    ).toHaveAttribute('data-testid', 'full-screen-code')
+  })
+
+  test('announces the saved message in a live region that is already there', async () => {
+    await renderModal()
+    const status = screen.getByRole('status')
+    expect(status).toBeEmptyDOMElement()
+
+    await userEvent.type(screen.getByTestId('script-code'), ';')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(status).toHaveTextContent('Your changes have been saved')
+    )
   })
 
   test('saves only the changed languages, stays open and confirms', async () => {
