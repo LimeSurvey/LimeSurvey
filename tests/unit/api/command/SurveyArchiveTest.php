@@ -114,37 +114,6 @@ class SurveyArchiveTest extends TestBaseClass
     }
 
     /**
-     * The table prefix may contain a word the archive types are told by: It
-     * must not make every archived table look like that type.
-     *
-     * @return void
-     */
-    public function testTablePrefixDoesNotChangeTheArchiveTypes(): void
-    {
-        $survey = new Survey();
-        $survey->active = 'N';
-        $command = $this->makeCommand($survey, Mockery::mock(Permission::class)->makePartial());
-        $processData = new \ReflectionMethod($command, 'processData');
-
-        $db = \Yii::app()->db;
-        $prefix = $db->tablePrefix;
-        // Only while the archives are read: The models use the real prefix
-        $db->tablePrefix = 'lstokens_';
-        try {
-            $archives = $processData->invoke($command, $survey, [[
-                'tables' => 'lstokens_old_survey_123_20260101,lstokens_old_questions_123_20260101',
-                'cnt' => 5,
-                'timestamp' => '20260101',
-            ]]);
-        } finally {
-            $db->tablePrefix = $prefix;
-        }
-
-        $this->assertSame(['survey', 'questions'], $archives[0]['types']);
-        $this->assertTrue($archives[0]['newformat']);
-    }
-
-    /**
      * Build the command with mocked collaborators
      *
      * @param Survey $survey

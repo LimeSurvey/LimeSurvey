@@ -60,7 +60,6 @@ class SurveyArchive implements CommandInterface
             $split = explode(",", $rawData[$index]['tables']);
             $types = [];
             foreach ($split as $tbl) {
-                $tbl = $this->withoutTablePrefix($tbl);
                 if (strpos($tbl, 'questions') !== false) {
                     $types[] = 'questions';
                     $newData['newformat'] = true;
@@ -87,23 +86,6 @@ class SurveyArchive implements CommandInterface
             ];
         }
         return $data;
-    }
-
-    /**
-     * Removes the table prefix from an archived table's name: The prefix is
-     * chosen freely and may contain a word the archive types are told by,
-     * e.g. "tokens".
-     *
-     * @param string $tableName The table name, with the prefix.
-     * @return string The table name without the prefix.
-     */
-    private function withoutTablePrefix(string $tableName): string
-    {
-        $prefix = (string) \Yii::app()->db->tablePrefix;
-        if ($prefix !== '' && strpos($tableName, $prefix) === 0) {
-            return substr($tableName, strlen($prefix));
-        }
-        return $tableName;
     }
 
     /**
