@@ -3,7 +3,7 @@
         'name' => 'limesurvey/limesurvey',
         'pretty_version' => 'dev-master',
         'version' => 'dev-master',
-        'reference' => '8fd7d0cc62815064851258add464bd22c88d25bd',
+        'reference' => '36cc6af8412a91c20fc973253aef317bc32e094d',
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -121,7 +121,7 @@
         'limesurvey/limesurvey' => array(
             'pretty_version' => 'dev-master',
             'version' => 'dev-master',
-            'reference' => '8fd7d0cc62815064851258add464bd22c88d25bd',
+            'reference' => '36cc6af8412a91c20fc973253aef317bc32e094d',
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
