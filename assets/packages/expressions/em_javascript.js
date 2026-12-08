@@ -90,6 +90,19 @@ function isNumbersOnlyText(name)
 }
 
 /**
+ * Check if value is a number for the survey radix.
+ * Same as the server: comma is accepted only when the radix is comma (#16878)
+ * The opposite is not done: period is still accepted when the radix is comma (#20870)
+ * @see https://bugs.limesurvey.org/view.php?id=20870
+ * @param {string} value
+ * @return {boolean}
+ */
+function isLEMnumeric(value)
+{
+    return (LEMradix === ',' ? /^-?[0-9]*[,.]?[0-9]*$/ : /^-?[0-9]*\.?[0-9]*$/).test(value);
+}
+
+/**
  * fixnum_checkconditions : javascript function attach to some element
  * Update the answer of the user to be numeric and launch checkconditions
  *
@@ -109,19 +122,18 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
 
     var decimalValue;
     var newval = new String(value);
-    var checkNumericRegex = new RegExp(/^(-)?[0-9]*(,|\.|)[0-9]*$/);
     var cleansedValue = newval.replace(numRegex,'');
     /**
     * If have to use parsed value.
     */
     if(!LSvar.bNumRealValue)
     {
-        if(checkNumericRegex.test(value)) {
+        if(isLEMnumeric(value)) {
             try{
                 decimalValue = new Decimal(cleansedValue);
             } catch(e){
                 try{
-                    decimalValue = new Decimal(cleansedValue.replace(',','.'));
+                    decimalValue = new Decimal((LEMradix === ',') ? cleansedValue.replace(',','.') : cleansedValue);
                 } catch(e){
                     decimalValue = new Decimal(NaN);
                 }
@@ -150,7 +162,7 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
         }
 
         if (window.correctNumberField[name] != null) {
-            clearTimeout(window.correctNumberField[name]);
+            clearTimeout(window.correctNumberField[name].timer);
             window.correctNumberField[name] = null;
         }
 
@@ -158,7 +170,7 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
             /* A text answer is kept as typed (e.g. with leading zeros): only remove the characters that are not allowed */
             newval = cleansedValue;
             if (value != newval) {
-                window.correctNumberField[name] = setTimeout(function(){$('#answer'+name).val(newval).trigger("keyup");}, 1500);
+                setNumberFieldFix(name, function(){$('#answer'+name).val(newval).trigger("keyup");}, 1500);
             }
         } else {
             var addition = "";
@@ -180,6 +192,7 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
                     decimalValue = new Decimal(cleansedValue);
                 } catch(e){
                     try{
+                        // Automatic fix: a comma is corrected to the survey radix, even when the radix is period (#16878)
                         decimalValue = new Decimal(cleansedValue.replace(',','.'));
                     } catch(e){
                         decimalValue = new Decimal(NaN);
@@ -206,7 +219,7 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
             {
                 newval=displayVal;
                 if(cleansedValue == '' && value != cleansedValue) {
-                    window.correctNumberField[name] = setTimeout(function(){$('#answer'+name).val(cleansedValue).trigger("keyup");}, 500);
+                    setNumberFieldFix(name, function(){$('#answer'+name).val(cleansedValue).trigger("keyup");}, 500);
                 }
             }
             else{
@@ -222,7 +235,7 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
                 }
 
                 if(value != newval){
-                    window.correctNumberField[name] = setTimeout(function(){$('#answer'+name).val(newval).trigger("keyup");}, 1500);
+                    setNumberFieldFix(name, function(){$('#answer'+name).val(newval).trigger("keyup");}, 1500);
                 }
             }
         }
@@ -237,6 +250,32 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
     }
     checkconditions(newval, name, type, evt_type);
 }
+/**
+ * Delay the automatic fix of a number field, kept in window.correctNumberField to be applied at once on submit
+ * @param {string} name
+ * @param {function} fix
+ * @param {number} delay
+ */
+function setNumberFieldFix(name, fix, delay)
+{
+    window.correctNumberField[name] = {
+        fix: fix,
+        timer: setTimeout(function(){
+            window.correctNumberField[name] = null;
+            fix();
+        }, delay)
+    };
+}
+/* Submit before the delay of the automatic number fix: apply it at once, else the server refuses the value */
+$(document).on("click", "#limesurvey :submit", function(){
+    $.each(window.correctNumberField || {}, function(name, pending){
+        if (pending) {
+            clearTimeout(pending.timer);
+            window.correctNumberField[name] = null;
+            pending.fix();
+        }
+    });
+});
 /**
  * Default event to trigger on answer part
  * Launch function according to anser-item type
@@ -1325,13 +1364,14 @@ function LEMval(alias, keepText)
                     return "";
                 }
 
-                var checkNumericRegex = new RegExp(/^(-)?[0-9]*(,|\.)[0-9]*$/);
                 /* Set as number if regexp is OK AND lenght is > 1 (then not fix [-.,] #14533 and no need to fix single number) */
-                if( checkNumericRegex.test(value) && value.length > 1 )
+                /* Need a digit: Decimal throws an error on -. and -, */
+                if( /[,.]/.test(value) && /[0-9]/.test(value) && isLEMnumeric(value) && value.length > 1 )
                 {
                     var length = value.length;
                     var firstLetterIsNull = value.split("").shift() === '0';
-                    // @todo : use . or , according to LEMradix !
+                    // LEMradix is already checked by isLEMnumeric: a comma reaches this point only when the radix is comma (#16878)
+                    // Decimal refuses the comma, so the replace in catch is needed for these surveys: keep it
                     try{
                         var numtest = new Decimal(value);
                     } catch(e){
