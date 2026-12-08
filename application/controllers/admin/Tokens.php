@@ -2451,12 +2451,21 @@ class Tokens extends SurveyCommonAction
                             $oCriteria = new CDbCriteria();
                             $oCriteria->condition = "";
 
-                            // @todo If a field is encrypted, then the condition value also needs to be encrypted before comparison
+                            // Compare the values as they are saved: validation applies the filters of the model
+                            $aCompareFields = array();
                             foreach ($aFilterDuplicateFields as $field) {
-                                if (isset($aWriteArray[$field])) {
-                                    $oCriteria->addCondition("{$field} = :{$field}");
-                                    $aParams[":{$field}"] = $oFilterToken->getFilteredValue($field, $aWriteArray[$field]);
+                                if (isset($aWriteArray[$field]) && $oFilterToken->hasAttribute($field)) {
+                                    $oFilterToken->setAttribute($field, $aWriteArray[$field]);
+                                    $aCompareFields[] = $field;
                                 }
+                            }
+                            if (!empty($aCompareFields)) {
+                                $oFilterToken->validate($aCompareFields);
+                            }
+                            // @todo If a field is encrypted, then the condition value also needs to be encrypted before comparison
+                            foreach ($aCompareFields as $field) {
+                                $oCriteria->addCondition("{$field} = :{$field}");
+                                $aParams[":{$field}"] = $oFilterToken->getAttribute($field);
                             }
                             if (!empty($aParams)) {
                                 $oCriteria->params = $aParams;

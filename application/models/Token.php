@@ -374,28 +374,6 @@ abstract class Token extends Dynamic
     {
         return strip_tags((string) $attribute);
     }
-
-    /**
-     * Get a value as it would be saved: applies the filter rules of this model for the attribute.
-     * Use it to compare a value that is not yet saved with the saved participants, e.g. for duplicate checks.
-     * @param string $attribute the attribute name
-     * @param mixed $value the value as given
-     * @return mixed the value once the filters of the attribute are applied
-     */
-    public function getFilteredValue($attribute, $value)
-    {
-        foreach ($this->getValidators($attribute) as $validator) {
-            if (!$validator instanceof CFilterValidator) {
-                continue;
-            }
-            if ($validator instanceof LSYii_FilterValidator && $validator->skipOnEmpty && empty($value)) {
-                continue;
-            }
-            $value = call_user_func($validator->filter, $value);
-        }
-        return $value;
-    }
-
     /**
      * Generates a token for all token objects in this survey.
      * Syntax: Token::model(12345)->generateTokens();

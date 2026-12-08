@@ -50,18 +50,22 @@ class TokenTest extends TestBaseClass
     }
 
     /**
-     * The filtered value is the value as it is saved, so duplicate checks can compare it with the saved participants.
+     * Validating only some attributes gives their values as they are saved, the participant import compares these with the saved participants.
      *
      * @return void
      */
-    public function testGetFilteredValueReturnsSavedValue()
+    public function testValidateGivesValuesAsSaved()
     {
         $token = Token::create(self::$surveyId);
-        $this->assertSame('Ann', $token->getFilteredValue('firstname', '<b>Ann</b>'));
-        $this->assertSame('Smith', $token->getFilteredValue('lastname', 'Smith<br>'));
-        $this->assertSame('abc', $token->getFilteredValue('token', 'a$bc'));
-        $this->assertSame('ann@example.org', $token->getFilteredValue('email', ' ann@example.org '));
-        $this->assertSame('', $token->getFilteredValue('email', ''));
+        $token->setAttribute('firstname', '<b>Ann</b>');
+        $token->setAttribute('lastname', 'Smith<br>');
+        $token->setAttribute('email', ' ann@example.org ');
+        $token->setAttribute('token', 'a$bc');
+        $token->validate(['firstname', 'lastname', 'email', 'token']);
+        $this->assertSame('Ann', $token->firstname);
+        $this->assertSame('Smith', $token->lastname);
+        $this->assertSame('ann@example.org', $token->email);
+        $this->assertSame('abc', $token->token);
     }
 
     /**
