@@ -1,7 +1,13 @@
 import { screen } from '@testing-library/react'
 
 import 'tests/mocks'
-import { renderWithProviders, setSurveyUpdatePermission } from 'tests/testUtils'
+import {
+  renderWithProviders,
+  setAppState,
+  setSurveyUpdatePermission,
+} from 'tests/testUtils'
+import { STATES } from 'helpers'
+import { PermissionArea } from 'providers/PermissionArea'
 
 import ThemeOptionsImageUpload from './ThemeOptionsImageUpload'
 
@@ -53,4 +59,57 @@ describe('ThemeOptionsImageUpload', () => {
 
     expect(getDropZone()).not.toHaveClass('disabled')
   })
+})
+
+// Theme options lock by their own permission, but uploading adds a file to the
+// survey, which needs the survey content permission, as the server and the
+// classic editor check
+describe('ThemeOptionsImageUpload in the theme options', () => {
+  afterEach(async () => {
+    await setSurveyUpdatePermission(true)
+    await setAppState(STATES.HAS_THEME_OPTIONS_UPDATE_PERMISSION, true)
+  })
+
+  const renderInThemeOptions = (previewUrl) =>
+    renderWithProviders(
+      <div>
+        <PermissionArea permission={STATES.HAS_THEME_OPTIONS_UPDATE_PERMISSION}>
+          <ThemeOptionsImageUpload
+            noPermissionDisabled={true}
+            previewUrl={previewUrl}
+          />
+        </PermissionArea>
+      </div>
+    )
+
+  test('Should allow the upload with both permissions', async () => {
+    await renderInThemeOptions()
+
+    expect(getDropZone()).not.toHaveClass('disabled')
+  })
+
+  test('Should hide the empty upload without the survey content permission', async () => {
+    await renderInThemeOptions()
+    await setSurveyUpdatePermission(false)
+
+    expect(
+      screen.queryByText('Drop image here or click here to select a file')
+    ).toBeNull()
+  })
+
+  // A locked dropzone can't be reached or opened: It has no tab stop
+  test.each([
+    [true, '0'],
+    [false, null],
+  ])(
+    'With a set image and survey content permission %s, the upload tab stop is %s',
+    async (hasPermission, tabIndex) => {
+      await renderInThemeOptions('/upload/surveys/1/images/logo.png')
+      await setSurveyUpdatePermission(hasPermission)
+
+      expect(screen.getByTestId('dropzone').getAttribute('tabindex')).toBe(
+        tabIndex
+      )
+    }
+  )
 })

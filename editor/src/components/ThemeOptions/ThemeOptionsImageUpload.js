@@ -1,8 +1,8 @@
 import React from 'react'
 
 import { DropZone } from 'components/UIComponents'
-import { Entities } from 'helpers'
-import { useFileService } from 'hooks'
+import { Entities, STATES } from 'helpers'
+import { useAppState, useFileService } from 'hooks'
 import { useFieldLock } from 'hooks/useFieldLock'
 import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 
@@ -14,7 +14,8 @@ import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
  * @param {Object} props.setting The theme option setting.
  * @param {boolean} props.activeDisabled Whether the upload is locked because the survey is active.
  * @param {boolean} props.disabled Whether the upload is disabled for another reason.
- * @param {boolean} props.noPermissionDisabled Whether the upload is locked without survey update permission.
+ * @param {boolean} props.noPermissionDisabled Whether the upload is locked without the permission of its
+ *   area, the theme options. Uploading also needs the survey content permission.
  * @param {boolean} props.noAccessDisabled Whether the upload is locked because the user has no access to it.
  * @returns {?JSX.Element} The image upload, or nothing when the user may not upload and no image is set.
  */
@@ -27,11 +28,17 @@ const ThemeOptionsImageUpload = ({
   noPermissionDisabled = false,
   noAccessDisabled = false,
 }) => {
+  // Uploading adds a file to the survey, which needs the survey content
+  // permission, as the server and the classic editor check
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
   const { isDisabled, isPermissionLocked, toolTip } = useFieldLock({
     activeDisabled,
     disabled,
     noPermissionDisabled,
-    noAccessDisabled,
+    noAccessDisabled:
+      noAccessDisabled || (noPermissionDisabled && !hasSurveyUpdatePermission),
   })
   const EMPTY_ZONE_TEXT = t('Drop image here or click here to select a file')
   const { fileService } = useFileService()
