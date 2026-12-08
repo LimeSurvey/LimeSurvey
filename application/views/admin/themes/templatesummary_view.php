@@ -78,7 +78,7 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
                         <div class="row">
                             <div class="col text-break">
                                 <a href="<?php echo $this->createUrl('admin/themes', ['sa' => 'view', 'screenname' => $screenname, 'templatename' => $templatename, 'editfile' => $file]); ?>"
-                                   class="<?= $file == $relativePathEditfile ? 'text-danger' : 'text-success' ?>">
+                                   class="ls-link <?= $file == $relativePathEditfile ? 'text-danger' : 'text-success' ?>"<?= $file == $relativePathEditfile ? ' aria-current="true"' : '' ?>>
                                     <?= (empty(substr(strrchr((string) $file, DIRECTORY_SEPARATOR), 1)))
                                         ? $file
                                         : substr(strrchr((string) $file, DIRECTORY_SEPARATOR), 1) ?>
@@ -114,7 +114,7 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
                         <div class="row">
                             <div class="col text-break">
                                 <a href="<?php echo $this->createUrl('admin/themes', ['sa' => 'view', 'screenname' => $screenname, 'templatename' => $templatename, 'editfile' => $file]); ?>"
-                                   class="<?= $file == $relativePathEditfile ? 'text-danger' : 'text-success' ?>">
+                                   class="ls-link <?= $file == $relativePathEditfile ? 'text-danger' : 'text-success' ?>"<?= $file == $relativePathEditfile ? ' aria-current="true"' : '' ?>>
                                     <?= (empty(substr(strrchr((string) $file, DIRECTORY_SEPARATOR), 1)))
                                         ? $file
                                         : substr(strrchr((string) $file, DIRECTORY_SEPARATOR), 1); ?>
@@ -150,7 +150,7 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
                         <div class="row">
                             <div class="col text-break">
                                 <a href="<?php echo $this->createUrl('admin/themes', ['sa' => 'view', 'screenname' => $screenname, 'templatename' => $templatename, 'editfile' => $file]); ?>"
-                                   class="<?= $file === $relativePathEditfile ? 'text-danger' : 'text-success' ?>">
+                                   class="ls-link <?= $file === $relativePathEditfile ? 'text-danger' : 'text-success' ?>"<?= $file === $relativePathEditfile ? ' aria-current="true"' : '' ?>>
                                     <?= (empty(substr(strrchr((string) $file, DIRECTORY_SEPARATOR), 1)))
                                         ? $file
                                         : substr(strrchr((string) $file, DIRECTORY_SEPARATOR), 1); ?>

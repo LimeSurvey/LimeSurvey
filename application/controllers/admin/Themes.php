@@ -585,6 +585,11 @@ class Themes extends SurveyCommonAction
         $redo    = gT("Redo (Ctrl-Y)", "js");
         $find    = gT("Find (Ctrl-F)", "js");
         $replace = gT("Replace (Ctrl-H)", "js");
+        $editorLabel = gT("Code editor", "js");
+        $editorHelp = gT("Press Enter to start editing and Escape to leave the editor.", "js");
+        $close = gT("Close", "js");
+        $previous = gT("Previous", "js");
+        $next = gT("Next", "js");
         App()->getClientScript()->registerScript(
             "SurveyThemeEditorLanguageData",
             <<<JAVASCRIPT
@@ -592,7 +597,12 @@ surveyThemeEditorLanguageData = {
     undo: "$undo",
     redo: "$redo",
     find: "$find",
-    replace: "$replace"
+    replace: "$replace",
+    editorLabel: "$editorLabel",
+    editorHelp: "$editorHelp",
+    close: "$close",
+    previous: "$previous",
+    next: "$next"
 };
 JAVASCRIPT
             ,
