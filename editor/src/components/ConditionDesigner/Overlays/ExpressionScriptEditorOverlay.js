@@ -20,7 +20,7 @@ import {
  * Renders the popup to edit a question's condition expression.
  * @param {Object} props Component properties.
  * @param {Object} props.question The question with its condition expression.
- * @param {Function} props.onApply Saves the changed expression.
+ * @param {Function} props.onApply Saves the changed expression, returns whether it was applied.
  * @param {Function} props.validateExpression Validates the expression while it is typed.
  * @param {boolean} props.readOnly Whether the expression can only be viewed. The popup
  *   is rendered outside the app's providers, so the caller passes the permission.
@@ -63,9 +63,9 @@ export const ExpressionScriptEditorOverlay = ({
           )
         },
       })
-    } else {
+    } else if (onApply(cleanContent)) {
+      // Refused, e.g. without the permission: The draft stays open
       SwalAlert.close()
-      onApply(cleanContent)
     }
   }
 

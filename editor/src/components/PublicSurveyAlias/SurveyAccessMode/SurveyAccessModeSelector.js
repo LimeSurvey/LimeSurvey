@@ -25,6 +25,15 @@ import {
   getSurveyAccessModeOptions,
 } from './surveyAccessModeHandler'
 
+// Whether the survey had a participant table before a queued access mode
+// switch: Nothing reads it until the switch is taken back, maybe long after,
+// so it must not be garbage collected. Set before any entry exists, as
+// defaults only apply to entries created afterwards.
+const QUEUED_SWITCH_HAS_TOKENS_KEY = 'accessModeQueuedSwitchHasTokens'
+queryClient.setQueryDefaults([QUEUED_SWITCH_HAS_TOKENS_KEY], {
+  gcTime: Infinity,
+})
+
 export const SurveyAccessModeSelector = ({
   parentName = null,
   survey,
@@ -64,7 +73,7 @@ export const SurveyAccessModeSelector = ({
   // the query cache, not in the component: A language change renders the
   // sharing overview again. Not saved in the browser, as the queue isn't.
   const hasTokensBeforeQueuedSwitchKey = [
-    'accessModeQueuedSwitchHasTokens',
+    QUEUED_SWITCH_HAS_TOKENS_KEY,
     survey.sid,
   ]
   const { operationsBuffer, removeOperationFromBuffer } = useBuffer()
@@ -158,6 +167,11 @@ export const SurveyAccessModeSelector = ({
           operation.props?.accessMode === newAccessMode.value,
         callback: () => {
           unsubscribeQueuedReloadRef.current = null
+          // Saved: It can't be taken back anymore
+          queryClient.removeQueries({
+            queryKey: hasTokensBeforeQueuedSwitchKey,
+            exact: true,
+          })
           setPermissionsReloadRequest(Date.now())
         },
       })

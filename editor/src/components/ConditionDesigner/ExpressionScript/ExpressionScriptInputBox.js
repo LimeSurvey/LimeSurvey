@@ -57,8 +57,13 @@ export const ExpressionScriptInputBox = ({
     }
   }
 
+  /**
+   * Applies the script, e.g. from the expression popup.
+   * @param {string} newExpressionScript The new condition script.
+   * @returns {boolean} Whether the script was applied.
+   */
   const handleApply = (newExpressionScript) => {
-    handleConditionScriptUpdate(
+    return handleConditionScriptUpdate(
       newExpressionScript,
       question.qid,
       addToBuffer,

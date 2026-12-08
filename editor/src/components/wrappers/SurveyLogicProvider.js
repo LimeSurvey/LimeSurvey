@@ -239,15 +239,22 @@ export const SurveyLogicProvider = ({ children }) => {
 
       // A refused survey status change (e.g. activation blocked by a plugin) is
       // not retried automatically: Drop it, so the user can trigger it again.
-      exceptionErrors
-        .filter((error) => error.entity === Entities.surveyStatus)
-        .forEach((error) => {
-          mapResult.operationsBuffer.removeOperation(
-            error.id,
-            error.op,
-            error.entity
-          )
-        })
+      const failedStatusChanges = exceptionErrors.filter(
+        (error) => error.entity === Entities.surveyStatus
+      )
+      failedStatusChanges.forEach((error) => {
+        mapResult.operationsBuffer.removeOperation(
+          error.id,
+          error.op,
+          error.entity
+        )
+      })
+      // It may have failed halfway, e.g. activated but not restored: Reload
+      // the survey, so its status on the screen is the saved one
+      if (failedStatusChanges.length) {
+        changeRefused = true
+        setSurveyRefreshRequired(true)
+      }
 
       update({ ...mapResult.survey })
       refetchQuestionsFieldNamesMap()

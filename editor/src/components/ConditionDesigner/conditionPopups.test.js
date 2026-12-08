@@ -381,6 +381,50 @@ describe('condition popups', () => {
   })
 })
 
+describe('applying in the expression popup', () => {
+  afterEach(async () => {
+    await act(async () => SwalAlert.close())
+    queryClient.removeQueries({ queryKey: [STATES.SURVEY] })
+    jest.clearAllMocks()
+  })
+
+  /**
+   * Opens the popup of a question without scenarios and applies a new script.
+   * @returns {Promise<void>} Resolves after applying.
+   */
+  const applyNewScript = async () => {
+    const question = { ...createQuestion(), scenarios: [] }
+    setCachedQuestionGroups([{ gid: 1, questions: [question] }])
+    const { container } = render(<QuestionPanel question={question} />)
+    const editor = await openEditorPopup(container)
+    fireEvent.change(editor, { target: { value: 'Q1 == "B"' } })
+    await act(async () => {
+      fireEvent.click(
+        document.querySelector('.condition-designer-overlay-primary-button')
+      )
+    })
+  }
+
+  it('closes the popup once the script is queued', async () => {
+    await applyNewScript()
+
+    expect(mockAddToBuffer).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(getVisiblePopup()).toBeNull())
+  })
+
+  // E.g. without the permission: The user keeps the draft
+  it('keeps the popup open with the draft when the script is refused', async () => {
+    mockAddToBuffer.mockReturnValueOnce(false)
+
+    await applyNewScript()
+
+    expect(mockUpdate).not.toHaveBeenCalled()
+    expect(
+      document.querySelector('[data-testid="expression-script-editor"]')
+    ).toHaveValue('Q1 == "B"')
+  })
+})
+
 describe('saving a scenario', () => {
   const conditionTypeInfo = getConditionTypeInfo()
 

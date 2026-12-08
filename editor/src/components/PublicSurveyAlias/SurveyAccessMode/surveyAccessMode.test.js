@@ -631,6 +631,28 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
         )
       })
 
+      // Taken back maybe long after queuing: Nothing reads it until then
+      it('should keep the participant table state until the switch is taken back', () => {
+        const snapshot = queryClient.getQueryCache().find({
+          queryKey: ['accessModeQueuedSwitchHasTokens', mockSurvey.sid],
+          exact: true,
+        })
+
+        expect(snapshot.state.data).toBe(false)
+        expect(snapshot.gcTime).toBe(Infinity)
+      })
+
+      it('should drop the participant table state once the switch is saved', () => {
+        act(() => mockSubscribeToOperationFinish.mock.calls[0][0].callback())
+
+        expect(
+          queryClient.getQueryData([
+            'accessModeQueuedSwitchHasTokens',
+            mockSurvey.sid,
+          ])
+        ).toBeUndefined()
+      })
+
       it('should queue a switch back if closing was sent while the user chose open', () => {
         // Sent by the save in the meantime: Only the app's queue knows yet
         queryClient.setQueryData([STATES.BUFFER], [])
