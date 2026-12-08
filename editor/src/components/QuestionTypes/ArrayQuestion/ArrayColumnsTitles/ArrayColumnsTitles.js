@@ -21,6 +21,7 @@ import { ContentEditor, DragAndDrop } from 'components'
 import { getDisplayAttributes } from 'components/QuestionSettings/attributes'
 import { getQuestionTypeInfo } from 'components/QuestionTypes/getQuestionTypeInfo'
 import { ARRAY_ROW_LABEL_INSET } from '../arrayLayout'
+import { SubquestionRelevanceHeader } from '../../SubquestionRelevance'
 
 import { ArrayColumnTitle } from './ArrayColumnTitle'
 
@@ -73,6 +74,8 @@ export const ArrayColumnsTitles = ({
     questionThemeName === getQuestionTypeInfo().ARRAY_NUMBERS.theme
   const isArrayPointChoice =
     questionThemeName === getQuestionTypeInfo().ARRAY.theme
+  const showRelevanceHeader =
+    isRelevanceVisible && isFocused && scaleId === SCALE_1
 
   const handleHeaderChange = (value) => {
     setHeaderValue(value)
@@ -154,7 +157,11 @@ export const ArrayColumnsTitles = ({
       .querySelectorAll('.array-answer-content-editor')
       .forEach((item, index) => {
         const height = item.offsetHeight
-        arrayAnswersWidth[index] = item.clientWidth
+        arrayAnswersWidth[index] = Math.max(
+          item.clientWidth,
+          item.parentElement?.querySelector('.array-answer-metadata')
+            ?.clientWidth ?? 0
+        )
         if (height > highestHeight) {
           highestHeight = height
         }
@@ -231,6 +238,9 @@ export const ArrayColumnsTitles = ({
           }}
         ></div>
         <div style={{ marginTop: '20px' }}>
+          {showRelevanceHeader && isArrayByColumn && (
+            <SubquestionRelevanceHeader className="justify-content-start array-column-relevance-header" />
+          )}
           {isArrayDualScale && (
             <div
               style={{ minHeight: max(headersHeight) }}
@@ -369,6 +379,9 @@ export const ArrayColumnsTitles = ({
                   }
                 />
               </div>
+            )}
+            {showRelevanceHeader && !isArrayByColumn && (
+              <SubquestionRelevanceHeader className="array-relevance-header align-self-end" />
             )}
           </div>
         </div>

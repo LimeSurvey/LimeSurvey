@@ -629,13 +629,14 @@ describe('OptionQuestionEditMode subquestion relevance', () => {
     questionThemeName = getQuestionTypeInfo().MULTIPLE_CHOICE.theme,
     children = subquestions,
     isRelevanceVisible = true,
+    isFocused = true,
     handleChildRelevanceUpdate = jest.fn(),
   } = {}) => {
     queryClient.setQueryData(relevanceKey, isRelevanceVisible)
     await renderWithProviders(
       <OptionQuestionEditMode
         question={{ qid: 1, questionThemeName, attributes: {} }}
-        isFocused
+        isFocused={isFocused}
         handleChildAdd={jest.fn()}
         handleOnChildDragEnd={jest.fn()}
         handleChildDelete={jest.fn()}
@@ -654,12 +655,12 @@ describe('OptionQuestionEditMode subquestion relevance', () => {
 
     expect(
       screen.getByRole('textbox', {
-        name: 'Relevance equation of subquestion SQ001',
+        name: /^Relevance equation for SQ001\b/,
       })
     ).toHaveValue('Q1 == "Y"')
     expect(
       screen.getByRole('textbox', {
-        name: 'Relevance equation of subquestion SQ002',
+        name: /^Relevance equation for SQ002\b/,
       })
     ).toHaveValue('')
   })
@@ -670,6 +671,15 @@ describe('OptionQuestionEditMode subquestion relevance', () => {
     expect(
       screen.queryByRole('textbox', { name: /Relevance equation/ })
     ).not.toBeInTheDocument()
+  })
+
+  test('hides the relevance from users who may not edit the question', async () => {
+    await renderOptions({ isFocused: false })
+
+    expect(
+      screen.queryByRole('textbox', { name: /Relevance equation/ })
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Relevance equation')).not.toBeInTheDocument()
   })
 
   test('never shows a relevance for answer options', async () => {
@@ -689,7 +699,7 @@ describe('OptionQuestionEditMode subquestion relevance', () => {
 
     fireEvent.change(
       screen.getByRole('textbox', {
-        name: 'Relevance equation of subquestion SQ002',
+        name: /^Relevance equation for SQ002\b/,
       }),
       { target: { value: '0' } }
     )

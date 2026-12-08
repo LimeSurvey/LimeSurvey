@@ -28,6 +28,9 @@
           &.column {
             top: 50%;
             left: 10px;
+            &.with-metadata {
+              top: 16px;
+            }
           }
           &.row {
             // Sits in the label's left padding (dragIconSize = icon + gap).

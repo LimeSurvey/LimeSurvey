@@ -36,37 +36,171 @@
 }
 
 .subquestion-relevance-container {
+  position: relative;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  flex-shrink: 0;
+  width: 200px;
 }
 
 .subquestion-relevance {
-  padding: 4px 8px;
-  border-radius: $border-radius-xs;
+  width: 100%;
+  height: 32px;
+  padding: 4px 32px 4px 8px;
   border: 1px solid $g-700;
-  color: $g-900;
-  font-size: $font-size-xxs;
-  font-weight: $font-weight-normal;
-  line-height: $line-height-16;
-  min-height: 28px;
-  height: 28px;
-  width: 140px;
-  resize: none;
-  overflow: hidden;
-  white-space: nowrap;
+  border-radius: $border-radius;
+  color: $text-black;
+  font-size: $font-size-sm;
   text-overflow: ellipsis;
-  &:focus {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
   &:focus-visible {
     outline: 2px solid $g-700;
     outline-offset: -2px;
   }
 }
 
+.subquestion-relevance-expand {
+  position: absolute;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border: none;
+  background: none;
+}
+
+.subquestion-relevance-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-bottom: 8px;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-600;
+  color: $text-black;
+  white-space: nowrap;
+}
+
+.array-column-relevance-header {
+  margin-bottom: 24px;
+}
+
+.array-relevance-header {
+  width: 200px;
+  flex-shrink: 0;
+}
+
+.subquestion-relevance-help-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: $border-radius;
+  background: none;
+  color: $grape;
+  font-size: $font-size-md;
+  &.active {
+    border-color: $grape;
+  }
+}
+
+.subquestion-relevance-help {
+  max-width: 500px;
+  border: 1px solid $text-black;
+  border-left: 8px solid $grape;
+  border-radius: $border-radius;
+  background: $white;
+  box-shadow: none;
+  .popover-arrow {
+    display: none;
+  }
+  .popover-body {
+    gap: 12px;
+    padding: 12px 12px 12px 8px;
+    font-size: $font-size-sm;
+    line-height: $line-height-20;
+    color: $text-black;
+  }
+  p {
+    margin-bottom: 8px;
+    font-size: $font-size-sm;
+    line-height: $line-height-20;
+  }
+}
+
+.subquestion-relevance-help-icon {
+  align-self: center;
+  font-size: $font-size-md;
+}
+
+.subquestion-relevance-help-content {
+  flex: 1;
+}
+
+.subquestion-relevance-help-title {
+  font-weight: $font-weight-600;
+}
+
+.subquestion-relevance-help-example {
+  display: inline-block;
+  padding: 4px 12px;
+  line-height: $line-height-20;
+  border-radius: 999px;
+  background: $grape;
+  color: $white;
+  font-size: $font-size-xs;
+}
+
+.subquestion-relevance-help-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: $font-size-xs;
+  color: $grape;
+  text-decoration: none;
+}
+
+.subquestion-relevance-help-close {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: $text-black;
+}
+
+.subquestion-relevance-overlay {
+  .condition-designer-overlay-title {
+    margin-bottom: 8px;
+  }
+  .condition-designer-overlay-title h2 {
+    margin: 0;
+    font-size: $font-size-xl;
+    font-weight: $font-weight-normal;
+    color: $g-900;
+  }
+  .condition-designer-overlay-message {
+    font-size: $font-size-sm;
+    color: $g-900;
+  }
+  .cm-editor {
+    min-height: 120px;
+    resize: vertical;
+    overflow: hidden;
+  }
+}
+
+.subquestion-relevance-overlay-code {
+  color: $g-700;
+}
+
 .question-code-tag-error {
   font-size: $font-size-xxs;
   font-weight: $font-weight-500;
   margin-left: 20px;
+}
+
+.subquestion-relevance-help-content:focus {
+  outline: none;
 }

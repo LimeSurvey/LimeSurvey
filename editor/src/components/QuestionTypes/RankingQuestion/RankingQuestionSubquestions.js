@@ -5,10 +5,11 @@ import { RankingQuestionSubquestion } from './RankingQuestionSubquestion'
 import { DragAndDrop } from 'components/UIComponents'
 import { Draggable } from '@hello-pangea/dnd'
 import { Entities, L10ns, STATES } from 'helpers'
-import { useAppState } from 'hooks'
+import { useAppState, useToggleSubquestionRelevance } from 'hooks'
+import { SubquestionRelevanceHeader } from '../SubquestionRelevance'
 
 export const RankingQuestionSubquestions = ({
-  question: { subquestions = [] } = {},
+  question: { subquestions = [], qid: questionId } = {},
   isFocused,
   handleChildAdd,
   handleSubquestionUpdate,
@@ -18,6 +19,7 @@ export const RankingQuestionSubquestions = ({
   handleChildRelevanceUpdate = () => {},
 }) => {
   const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
+  const { isRelevanceVisible } = useToggleSubquestionRelevance()
 
   const getSubquestionStyle = (draggableStyle) => ({
     userSelect: 'none',
@@ -31,6 +33,9 @@ export const RankingQuestionSubquestions = ({
         <div className="mb-4">
           <h5>{t('You can add texts or upload images')}</h5>
         </div>
+      )}
+      {isFocused && isRelevanceVisible && subquestions.length > 0 && (
+        <SubquestionRelevanceHeader />
       )}
       <DragAndDrop onDragEnd={handleOnDragEnd} droppableId={'droppable'}>
         {subquestions.map((subquestion, index) => (
@@ -58,6 +63,7 @@ export const RankingQuestionSubquestions = ({
                     prop: 'question',
                   })}
                   qid={subquestion.qid}
+                  questionId={questionId}
                   isFocused={isFocused}
                   index={index}
                   onChange={(value) => handleSubquestionUpdate(value, index)}

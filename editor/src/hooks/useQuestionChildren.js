@@ -569,35 +569,44 @@ export const useQuestionChildren = ({
     childIndex,
     childArray = [],
   }) => {
-    const updatedChildren = [...childArray]
+    const currentQuestion = latestQuestion.current
+    const updatedChildren = [...(currentQuestion.subquestions ?? [])]
+    const child = childArray[childIndex]
+    const latestIndex = child
+      ? updatedChildren.findIndex((currentChild) =>
+          child.appKey
+            ? currentChild.appKey === child.appKey
+            : currentChild.qid === child.qid
+        )
+      : -1
 
-    if (updatedChildren[childIndex] === undefined) {
+    if (latestIndex === -1) {
       reportExtras({
         extraData: {
-          questionThemeName: question.questionThemeName,
-          updatedEntities: updatedChildren,
+          questionThemeName: currentQuestion.questionThemeName,
+          updatedEntities: childArray,
           updateKey: 'subquestions',
           index: childIndex,
-          question,
+          question: currentQuestion,
         },
-        message: `Error while updating relevance in ${question.questionThemeName} - unable to find item`,
+        message: `Error while updating relevance in ${currentQuestion.questionThemeName} - unable to find item`,
       })
       return
     }
 
-    updatedChildren[childIndex] = {
-      ...updatedChildren[childIndex],
+    updatedChildren[latestIndex] = {
+      ...updatedChildren[latestIndex],
       relevance: newRelevance,
     }
 
     addToBuffer(
       createChildrenUpdateOperation(
-        question.qid,
+        currentQuestion.qid,
         Entities.subquestion,
         updatedChildren
       )
     )
-    handleUpdate({ subquestions: updatedChildren })
+    latestHandleUpdate.current({ subquestions: updatedChildren })
   }
 
   const validateCode = ({

@@ -746,6 +746,65 @@ describe('subquestion relevance', () => {
     ).toBeUndefined()
   })
 
+  test('applies a late change to the latest subquestions', () => {
+    queryClient.setQueryData([STATES.SURVEY], { survey: { sid: 1 } })
+    queryClient.setQueryData([STATES.BUFFER], [])
+    const handleUpdate = jest.fn()
+    const newSubquestion = {
+      ...serverSubquestion,
+      qid: 'temp1',
+      appKey: 'subquestion-new-1',
+      title: 'SQ002',
+      sortOrder: 1,
+    }
+    const openedWith = [serverSubquestion, newSubquestion]
+    const { result, rerender } = renderHook(
+      ({ question }) =>
+        useQuestionChildren({
+          question,
+          handleUpdate,
+          surveySettings: { languages: ['en'] },
+          language: 'en',
+        }),
+      {
+        wrapper,
+        initialProps: {
+          question: {
+            qid: QID,
+            questionThemeName: 'multiplechoice',
+            subquestions: openedWith,
+          },
+        },
+      }
+    )
+    const handleRelevanceFromModal = result.current.handleChildRelevanceUpdate
+
+    rerender({
+      question: {
+        qid: QID,
+        questionThemeName: 'multiplechoice',
+        subquestions: [
+          { ...serverSubquestion, title: 'SQ100' },
+          { ...newSubquestion, qid: 8 },
+        ],
+      },
+    })
+    handleRelevanceFromModal({
+      newRelevance: 'Q1 == "Y"',
+      childIndex: 1,
+      childArray: openedWith,
+    })
+
+    expect(
+      handleUpdate.mock.calls[0][0].subquestions.map((sq) =>
+        pick(sq, ['qid', 'title', 'relevance'])
+      )
+    ).toEqual([
+      { qid: 7, title: 'SQ100', relevance: '1' },
+      { qid: 8, title: 'SQ002', relevance: 'Q1 == "Y"' },
+    ])
+  })
+
   test('changes nothing when the subquestion is gone', () => {
     const { result, handleUpdate } = renderChildren()
 

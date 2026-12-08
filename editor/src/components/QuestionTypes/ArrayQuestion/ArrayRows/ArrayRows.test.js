@@ -52,12 +52,12 @@ describe('ArrayRows subquestion relevance', () => {
 
     expect(
       screen.getByRole('textbox', {
-        name: 'Relevance equation of subquestion SQ001',
+        name: /^Relevance equation for SQ001\b/,
       })
     ).toHaveValue('Q1 == "Y"')
     expect(
       screen.getByRole('textbox', {
-        name: 'Relevance equation of subquestion SQ002',
+        name: /^Relevance equation for SQ002\b/,
       })
     ).toHaveValue('')
   })
@@ -97,7 +97,7 @@ describe('ArrayRows subquestion relevance', () => {
 
     fireEvent.change(
       screen.getByRole('textbox', {
-        name: 'Relevance equation of subquestion SQ002',
+        name: /^Relevance equation for SQ002\b/,
       }),
       { target: { value: '0' } }
     )

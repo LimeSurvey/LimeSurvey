@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { Draggable } from '@hello-pangea/dnd'
 import classNames from 'classnames'
+import { SubquestionCodeInput } from '../subquestionCodeComponents'
 import {
-  SubquestionCodeInput,
+  SubquestionRelevanceHeader,
   SubquestionRelevanceInput,
-} from '../subquestionCodeComponents'
+} from '../SubquestionRelevance'
 import {
   useToggleQuestionCodes,
   useToggleSubquestionRelevance,
@@ -68,6 +69,9 @@ export const RankingAdvancedQuestionSubquestions = ({
 
   return (
     <div>
+      {isFocused && isRelevanceVisible && subquestions.length > 0 && (
+        <SubquestionRelevanceHeader />
+      )}
       {subquestions.map((subquestion, index) => {
         return (
           // Keyed by the subquestion, not its position: A reorder moves the
@@ -160,11 +164,17 @@ export const RankingAdvancedQuestionSubquestions = ({
                       </div>
                       {isFocused && isRelevanceVisible && (
                         <SubquestionRelevanceInput
+                          questionId={qid}
                           code={subquestion.title}
+                          label={L10ns({
+                            l10ns: subquestion.l10ns,
+                            language,
+                            prop: 'question',
+                          })}
                           relevance={subquestion.relevance}
-                          onChange={(e) =>
+                          onUpdate={(value) =>
                             handleRelevanceUpdate({
-                              newRelevance: e.target.value,
+                              newRelevance: value,
                               childIndex: index,
                               childArray: subquestions,
                             })

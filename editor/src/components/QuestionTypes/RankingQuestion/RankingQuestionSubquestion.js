@@ -10,14 +10,13 @@ import {
   useAppState,
 } from 'hooks'
 import { STATES } from 'helpers'
-import {
-  SubquestionCodeInput,
-  SubquestionRelevanceInput,
-} from '../subquestionCodeComponents'
+import { SubquestionCodeInput } from '../subquestionCodeComponents'
+import { SubquestionRelevanceInput } from '../SubquestionRelevance'
 // Todo: handle switching between image and text using attributes.
 export const RankingQuestionSubquestion = ({
   subquestion,
   qid,
+  questionId,
   onChange = () => {},
   isFocused,
   provided = {},
@@ -54,9 +53,9 @@ export const RankingQuestionSubquestion = ({
       >
         <DragIcon className="text-secondary fill-current me-3" />
       </div>
-      <div className="d-flex align-items-center ">
+      <div className="d-flex align-items-center flex-grow-1">
         {!subquestion?.preview && isString(subquestion) && (
-          <div className="d-flex align-items-center gap-3">
+          <div className="d-flex align-items-center gap-3 flex-grow-1">
             {isFocused && areCodesVisible && (
               <SubquestionCodeInput
                 isSurveyActive={isSurveyActive}
@@ -72,9 +71,12 @@ export const RankingQuestionSubquestion = ({
             />
             {isFocused && isRelevanceVisible && (
               <SubquestionRelevanceInput
+                className="ms-auto"
+                questionId={questionId}
                 code={title}
+                label={subquestion}
                 relevance={relevance}
-                onChange={(e) => handleRelevanceUpdate(e.target.value)}
+                onUpdate={handleRelevanceUpdate}
               />
             )}
           </div>

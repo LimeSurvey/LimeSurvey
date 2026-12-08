@@ -23,10 +23,11 @@ import { ContentEditor, DragAndDrop, TooltipContainer } from 'components'
 import { CloseCircleFillIcon, DragIcon } from 'components/icons'
 import { ImageChoice } from 'components/QuestionTypes/ImageChoice'
 import { singleChoiceThemes } from '../singleChoiceThemes'
+import { SubquestionCodeInput } from '../subquestionCodeComponents'
 import {
-  SubquestionCodeInput,
+  SubquestionRelevanceHeader,
   SubquestionRelevanceInput,
-} from '../subquestionCodeComponents'
+} from '../SubquestionRelevance'
 import { AssessmentValueInput } from '../AssessmentValueInput'
 import {
   applyImageSettings,
@@ -537,6 +538,10 @@ export const OptionQuestionEditMode = ({
 
   return (
     <div>
+      {isFocused &&
+        isRelevanceVisible &&
+        !isSingleChoiceTheme &&
+        _children.length > 0 && <SubquestionRelevanceHeader />}
       <DragAndDrop
         className="children-parent edit-mode"
         onDragEnd={handleOnDragEnd}
@@ -643,13 +648,20 @@ export const OptionQuestionEditMode = ({
                     {...getImageOptionProps(child)}
                   />
                 </div>
-                {isRelevanceVisible && !isSingleChoiceTheme && (
+                {isFocused && isRelevanceVisible && !isSingleChoiceTheme && (
                   <SubquestionRelevanceInput
+                    className="ms-auto"
+                    questionId={question.qid}
                     code={child.title}
+                    label={L10ns({
+                      prop: childrenInfo.titleKey,
+                      language,
+                      l10ns: child.l10ns,
+                    })}
                     relevance={child.relevance}
-                    onChange={(e) =>
+                    onUpdate={(value) =>
                       handleChildRelevanceUpdate({
-                        newRelevance: e.target.value,
+                        newRelevance: value,
                         childIndex: index,
                         childArray: _children,
                       })
