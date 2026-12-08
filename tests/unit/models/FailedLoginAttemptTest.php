@@ -47,6 +47,29 @@ class FailedLoginAttemptTest extends TestBaseClass
     }
 
     /**
+     * Resetting the participant attempts deletes them from every IP address and keeps the admin login attempts
+     */
+    public function testDeleteAllAttemptsDeletesOnlyTheTypeFromAllIps()
+    {
+        FailedLoginAttempt::model()->deleteAllByAttributes(['ip' => ['192.0.2.1', '192.0.2.2']]);
+        foreach ([['192.0.2.1', true], ['192.0.2.2', true], ['192.0.2.1', false]] as [$ip, $isFrontend]) {
+            $attempt = new FailedLoginAttempt();
+            $attempt->ip = $ip;
+            $attempt->last_attempt = date('Y-m-d H:i:s');
+            $attempt->number_attempts = 3;
+            $attempt->is_frontend = $isFrontend;
+            $this->assertTrue($attempt->save());
+        }
+
+        FailedLoginAttempt::model()->deleteAllAttempts(FailedLoginAttempt::TYPE_TOKEN);
+
+        $this->assertSame('0', (string) FailedLoginAttempt::model()->countByAttributes(['is_frontend' => true]));
+        $this->assertNotNull(FailedLoginAttempt::model()->findByAttributes(['ip' => '192.0.2.1', 'is_frontend' => false]));
+
+        FailedLoginAttempt::model()->deleteAllByAttributes(['ip' => ['192.0.2.1', '192.0.2.2']]);
+    }
+
+    /**
      * @return void
      */
     public static function tearDownAfterClass(): void

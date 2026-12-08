@@ -512,6 +512,8 @@ function LEMconvert_value( fValueToReplace, iStrict, sTranslateFromList, sTransl
     {
         return null;
     }
+    // Same characters as PHP trim() in exprmgr_convert_value: JS trim() also removes Unicode spaces like U+00A0
+    var phpTrimPattern = /^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g;
     aFromValues = sTranslateFromList.split(",");
     aToValues = sTranslateToList.split(",");
     if ( (aFromValues.length > 0)  && (aFromValues.length == aToValues.length) )
@@ -525,7 +527,7 @@ function LEMconvert_value( fValueToReplace, iStrict, sTranslateFromList, sTransl
             }
             fCurrentDiff = Math.abs(aFromValues[i] - fValueToReplace);
             if (fCurrentDiff === 0) {
-                return aToValues[i];
+                return aToValues[i].replace(phpTrimPattern, '');
             } else if (i === 0) {
                 fMinimumDiff = fCurrentDiff;
             } else if ( fMinimumDiff > fCurrentDiff ) {
@@ -534,7 +536,7 @@ function LEMconvert_value( fValueToReplace, iStrict, sTranslateFromList, sTransl
             }
         }
         if ( iStrict != 1 ) {
-            return aToValues[iNearestIndex];
+            return aToValues[iNearestIndex].replace(phpTrimPattern, '');
         }
     }
     return null;
@@ -931,6 +933,29 @@ function LEMempty(v)
         return true;
     }
     return false;
+}
+
+/**
+ * Check whether a single choice question is answered with "No answer".
+ * When the question is on the current page and has a "No answer" radio, that radio must be checked:
+ * An untouched question (no preselected "No answer") is not answered with "No answer" yet.
+ * Otherwise an empty value means "No answer", like the empty "Please choose..." of a dropdown.
+ * @param {string} v The value of the question
+ * @param {string} sgqa The SGQA of the question, used as name of its radio inputs
+ * @return {boolean}
+ */
+function LEMis_noanswer(v, sgqa)
+{
+    if (!LEMempty(v)) {
+        return false;
+    }
+    var inputs = document.getElementsByName(sgqa);
+    for (var i = 0; i < inputs.length; i++) {
+        if (inputs[i].type === 'radio' && inputs[i].value === '') {
+            return inputs[i].checked;
+        }
+    }
+    return true;
 }
 
 function LEMbool(v)

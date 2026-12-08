@@ -225,7 +225,7 @@
             <sortorder>190</sortorder>
             <inputtype>text</inputtype>
             <expression>2</expression>
-            <help>Minimum date, valid date in YYYY-MM-DD format or any English textual datetime description. Expression Managed can be used (only with YYYY-MM-DD format). For dropdown : only the year is restricted if date use variable not in same page.</help>
+            <help>Minimum allowed date: a year (YYYY), a date in YYYY-MM-DD format or an expression without curly braces, e.g. a question code. Write relative dates in quotes, e.g. "today" or "+1 month". For dropdown display: only the year is restricted when the date variable is on a different page.</help>
             <caption>Minimum date</caption>
             <i18n></i18n>
             <readonly></readonly>
@@ -237,7 +237,7 @@
             <sortorder>191</sortorder>
             <inputtype>text</inputtype>
             <expression>2</expression>
-            <help>Maximum date, valid date in any English textual datetime description (YYYY-MM-DD for example). Expression Managed can be used (only with YYYY-MM-DD format) value. For dropdown : only the year is restricted if date use variable not in same page.</help>
+            <help>Maximum allowed date: a year (YYYY), a date in YYYY-MM-DD format or an expression without curly braces, e.g. a question code. Write relative dates in quotes, e.g. "today" or "+1 month". For dropdown display: only the year is restricted when the date variable is on a different page.</help>
             <caption>Maximum date</caption>
             <i18n></i18n>
             <readonly></readonly>

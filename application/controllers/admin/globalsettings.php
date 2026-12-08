@@ -777,7 +777,7 @@ class GlobalSettings extends SurveyCommonAction
     }
 
     /**
-     * Resets (deletes) failed login attempts for participants
+     * Resets (deletes) the failed login attempts of all participants, from every IP address
      *
      * Note: Needs the global settings update permission and a POST request.
      *
@@ -792,7 +792,7 @@ class GlobalSettings extends SurveyCommonAction
         if (!Yii::app()->getRequest()->isPostRequest) {
             throw new CHttpException(405, gT("Invalid action"));
         }
-        FailedLoginAttempt::model()->deleteAttempts(FailedLoginAttempt::TYPE_TOKEN);
+        FailedLoginAttempt::model()->deleteAllAttempts(FailedLoginAttempt::TYPE_TOKEN);
         Yii::app()->setFlashMessage(gT("Failed login attempts of participants have been reset."), 'success');
         $this->getController()->redirect(array("admin/globalsettings"));
     }
