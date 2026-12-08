@@ -53,6 +53,20 @@ input[type="file"]::file-selector-button {
     font-weight   : 500;
 }
 
+// Small screens: The button covered the text of a narrow field ("No file chosen" or the file name was cut off),
+// so it gets its own line above the text
+@include media-breakpoint-down(sm) {
+    input[type="file"] {
+        height : auto;
+    }
+    input[type="file"]::file-selector-button {
+        position      : static;
+        display       : block;
+        transform     : none;
+        margin-bottom : $input-padding-y;
+    }
+}
+
 // Single-line inputs and selects get a fixed height: Firefox doesn't allow a line height below "normal" in text inputs,
 // number, email and native date/time inputs don't get their height from padding and line height alone (e.g. email with
 // multiple), and the height of selects depends on how the browser lays out their text line

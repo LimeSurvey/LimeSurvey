@@ -19457,6 +19457,17 @@ input[type=file]::file-selector-button {
   font-weight: 500;
 }
 
+@media (max-width: 575.98px) {
+  input[type=file] {
+    height: auto;
+  }
+  input[type=file]::file-selector-button {
+    position: static;
+    display: block;
+    transform: none;
+    margin-bottom: 9px;
+  }
+}
 input:where(.form-control:not(.form-control-sm, .form-control-lg, .input-group-sm > *, .input-group-lg > *)),
 select:where(.form-select, .form-control):where(:not([multiple], [size]:not([size="1"]), .form-select-sm, .form-select-lg, .input-group-sm > *, .input-group-lg > *)),
 input[type=number],
