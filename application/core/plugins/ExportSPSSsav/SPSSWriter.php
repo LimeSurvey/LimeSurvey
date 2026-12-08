@@ -190,19 +190,25 @@ class SPSSWriter extends Writer
                         'code' => $yvalue,
                         'answer' => gT('Yes')
                     );
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['0'] = array(
-                        'code' => 0,
-                        'answer' => gT('Not selected')
-                    );
+                    // Unselected options are empty, they only have a value to label when N is converted
+                    if ($oOptions->convertN && $nvalue !== '') {
+                        $aFieldmap['answers'][$aQuestion['qid']]['0'][$nvalue] = array(
+                            'code' => $nvalue,
+                            'answer' => gT('Not selected')
+                        );
+                    }
                 } elseif ($aQuestion['type'] == "P") {
                     $aFieldmap['answers'][$aQuestion['qid']]['0'][$yvalue] = array(
                         'code' => $yvalue,
                         'answer' => gT('Yes')
                     );
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['0'] = array(
-                        'code' => 0,
-                        'answer' => gT('Not selected')
-                    );
+                    // Unselected options are empty, they only have a value to label when N is converted
+                    if ($oOptions->convertN && $nvalue !== '') {
+                        $aFieldmap['answers'][$aQuestion['qid']]['0'][$nvalue] = array(
+                            'code' => $nvalue,
+                            'answer' => gT('Not selected')
+                        );
+                    }
                 } elseif ($aQuestion['type'] == "G") {
                     $aFieldmap['answers'][$aQuestion['qid']]['0']['F'] = array(
                         'code' => 'F',
