@@ -2340,6 +2340,8 @@ class Tokens extends SurveyCommonAction
                 } else {
                     $aFilterDuplicateFields = Yii::app()->request->getPost('filterduplicatefields');
                 }
+                // Used to compare the values as they are saved in the duplicate check
+                $oFilterToken = Token::create($iSurveyId);
                 $sSeparator = Yii::app()->request->getPost('separator');
                 $aMissingAttrFieldName = $aInvalideAttrFieldName = array();
                 foreach ($aTokenListArray as $buffer) {
@@ -2453,7 +2455,7 @@ class Tokens extends SurveyCommonAction
                             foreach ($aFilterDuplicateFields as $field) {
                                 if (isset($aWriteArray[$field])) {
                                     $oCriteria->addCondition("{$field} = :{$field}");
-                                    $aParams[":{$field}"] = $aWriteArray[$field];
+                                    $aParams[":{$field}"] = $oFilterToken->getFilteredValue($field, $aWriteArray[$field]);
                                 }
                             }
                             if (!empty($aParams)) {

@@ -32,6 +32,39 @@ class TokenTest extends TestBaseClass
     }
 
     /**
+     * An access code that becomes an existing access code once sanitized is refused.
+     *
+     * @return void
+     */
+    public function testAccessCodeIsUniqueOnceSanitized()
+    {
+        $token = Token::create(self::$surveyId);
+        $token->setAttributes(['firstname' => 'First', 'token' => 'uniqueaftersanitize']);
+        $this->assertTrue($token->encryptSave(true), 'Saved first participant');
+
+        $duplicate = Token::create(self::$surveyId);
+        $duplicate->setAttributes(['firstname' => 'Second', 'token' => 'unique$after$sanitize']);
+        $this->assertFalse($duplicate->encryptSave(true), 'Participant with the same sanitized access code is refused');
+        $this->assertArrayHasKey('token', $duplicate->getErrors());
+        $this->assertSame('1', (string) Token::model(self::$surveyId)->countByAttributes(['token' => 'uniqueaftersanitize']));
+    }
+
+    /**
+     * The filtered value is the value as it is saved, so duplicate checks can compare it with the saved participants.
+     *
+     * @return void
+     */
+    public function testGetFilteredValueReturnsSavedValue()
+    {
+        $token = Token::create(self::$surveyId);
+        $this->assertSame('Ann', $token->getFilteredValue('firstname', '<b>Ann</b>'));
+        $this->assertSame('Smith', $token->getFilteredValue('lastname', 'Smith<br>'));
+        $this->assertSame('abc', $token->getFilteredValue('token', 'a$bc'));
+        $this->assertSame('ann@example.org', $token->getFilteredValue('email', ' ann@example.org '));
+        $this->assertSame('', $token->getFilteredValue('email', ''));
+    }
+
+    /**
      * Saving a participant again must not add a level of HTML encoding to its name.
      *
      * @return void
