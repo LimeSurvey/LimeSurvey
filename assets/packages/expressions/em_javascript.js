@@ -146,7 +146,7 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
         }
 
         if (window.correctNumberField[name] != null) {
-            clearTimeout(window.correctNumberField[name]);
+            clearTimeout(window.correctNumberField[name].timer);
             window.correctNumberField[name] = null;
         }
 
@@ -196,7 +196,7 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
         {
             newval=displayVal;
             if(cleansedValue == '' && value != cleansedValue) {
-                window.correctNumberField[name] = setTimeout(function(){$('#answer'+name).val(cleansedValue).trigger("keyup");}, 500);
+                setNumberFieldFix(name, function(){$('#answer'+name).val(cleansedValue).trigger("keyup");}, 500);
             }
         }
         else{
@@ -212,7 +212,7 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
             }
 
             if(value != newval){
-                window.correctNumberField[name] = setTimeout(function(){$('#answer'+name).val(newval).trigger("keyup");}, 1500);
+                setNumberFieldFix(name, function(){$('#answer'+name).val(newval).trigger("keyup");}, 1500);
             }
         }
     }
@@ -226,6 +226,32 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
     }
     checkconditions(newval, name, type, evt_type);
 }
+/**
+ * Delay the automatic fix of a number field, kept in window.correctNumberField to be applied at once on submit
+ * @param {string} name
+ * @param {function} fix
+ * @param {number} delay
+ */
+function setNumberFieldFix(name, fix, delay)
+{
+    window.correctNumberField[name] = {
+        fix: fix,
+        timer: setTimeout(function(){
+            window.correctNumberField[name] = null;
+            fix();
+        }, delay)
+    };
+}
+/* Submit before the delay of the automatic number fix: apply it at once, else the server refuses the value */
+$(document).on("click", "#limesurvey :submit", function(){
+    $.each(window.correctNumberField || {}, function(name, pending){
+        if (pending) {
+            clearTimeout(pending.timer);
+            window.correctNumberField[name] = null;
+            pending.fix();
+        }
+    });
+});
 /**
  * Default event to trigger on answer part
  * Launch function according to anser-item type
