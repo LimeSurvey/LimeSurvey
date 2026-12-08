@@ -128,6 +128,10 @@ const toDefinition = (attribute, attributesByName) => {
     props.labelText = attribute.caption
   }
 
+  if (attribute.help && props.helpText === undefined) {
+    props.helpText = attribute.help
+  }
+
   if (options && component === componentRegistry.ToggleButtons) {
     props.toggleOptions = options.map(({ name, label, value }) => ({
       name: name ?? label,
