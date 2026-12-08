@@ -146,6 +146,11 @@
                 font-weight : $font-weight-500;
             }
         }
+        // Disabled entries of the action menus stay muted: the link colours above would win against the dropdown rules
+        .dropdown-menu .disabled > .dropdown-item,
+        .dropdown-menu .dropdown-item.disabled {
+            color : $g-600;
+        }
     }
 
     li.dragged {

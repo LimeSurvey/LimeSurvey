@@ -17328,7 +17328,7 @@ body {
   margin-left: 4px;
 }
 .dropdown-menu [class^=ri-], .dropdown-menu [class*=" ri-"] {
-  vertical-align: -0.15em;
+  vertical-align: 0;
 }
 .dropdown-menu .dropdown-item {
   padding: 8px 16px;
@@ -17352,7 +17352,7 @@ body {
 .dropdown-menu .dropdown-item.disabled {
   color: #6E748C;
 }
-.dropdown-menu .dropdown-item.disabled i {
+.dropdown-menu .dropdown-item.disabled i, .dropdown-menu .dropdown-item.disabled [class^=ri-], .dropdown-menu .dropdown-item.disabled [class*=" ri-"] {
   color: #6E748C !important;
 }
 .dropdown-menu > li:not(.dropdown-item):focus-visible {
@@ -17387,8 +17387,35 @@ body {
   background-color: var(--bs-primary);
 }
 .dropdown-menu > .disabled > a,
-.dropdown-menu > .disabled > button {
+.dropdown-menu > .disabled > button,
+.dropdown-menu > li.disabled > a,
+.dropdown-menu > li.disabled > button {
+  cursor: default;
+}
+.dropdown-menu > .disabled > a, .dropdown-menu > .disabled > a:hover, .dropdown-menu > .disabled > a:focus,
+.dropdown-menu > .disabled > button,
+.dropdown-menu > .disabled > button:hover,
+.dropdown-menu > .disabled > button:focus,
+.dropdown-menu > li.disabled > a,
+.dropdown-menu > li.disabled > a:hover,
+.dropdown-menu > li.disabled > a:focus,
+.dropdown-menu > li.disabled > button,
+.dropdown-menu > li.disabled > button:hover,
+.dropdown-menu > li.disabled > button:focus {
   color: #6E748C;
+  background-color: transparent;
+}
+.dropdown-menu > .disabled > a i, .dropdown-menu > .disabled > a [class^=ri-], .dropdown-menu > .disabled > a [class*=" ri-"],
+.dropdown-menu > .disabled > button i,
+.dropdown-menu > .disabled > button [class^=ri-],
+.dropdown-menu > .disabled > button [class*=" ri-"],
+.dropdown-menu > li.disabled > a i,
+.dropdown-menu > li.disabled > a [class^=ri-],
+.dropdown-menu > li.disabled > a [class*=" ri-"],
+.dropdown-menu > li.disabled > button i,
+.dropdown-menu > li.disabled > button [class^=ri-],
+.dropdown-menu > li.disabled > button [class*=" ri-"] {
+  color: #6E748C !important;
 }
 
 .dropdown-header {
@@ -19761,6 +19788,10 @@ input[type=datetime-local] {
 }
 #sidebar #questionexplorer a:not(.btn, .nav-tabs .nav-link):active {
   font-weight: 500;
+}
+#sidebar #questionexplorer .dropdown-menu .disabled > .dropdown-item,
+#sidebar #questionexplorer .dropdown-menu .dropdown-item.disabled {
+  color: #6E748C;
 }
 #sidebar li.dragged {
   color: #E9EAF0;
