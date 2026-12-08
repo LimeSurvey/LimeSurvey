@@ -306,13 +306,11 @@ class SPSSWriter extends Writer
     protected function stripArray($tobestripped)
     {
         Yii::app()->loadHelper('export');
-        function clean(&$item)
-        {
+        array_walk_recursive($tobestripped, function (&$item) {
             if (is_string($item)) {
                 $item = trim((htmlspecialchars_decode(stripTagsFull($item))));
             }
-        }
-        array_walk_recursive($tobestripped, 'clean');
+        });
         return ($tobestripped);
     }
 
