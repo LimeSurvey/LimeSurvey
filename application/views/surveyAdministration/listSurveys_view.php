@@ -27,12 +27,13 @@ echo viewHelper::getViewTestTag('listSurveys');
         </div>
 
         <div id="surveygroups" class="tab-pane" role="tabpanel" aria-labelledby="surveygroups-tab">
-            <div class="pagetitle h3 ls-space margin top-25"><?php eT('Survey groups'); ?></div>
+            <h2 class="pagetitle h3 ls-space margin top-25"><?php eT('Survey groups'); ?></h2>
             <div class="row">
                 <div class="col-12 content-right">
                     <?php
                     $this->widget('application.extensions.admin.grid.CLSGridView', [
                         'id'               => 'surveygroups--gridview',
+                        'lsCaption'        => gT('List of survey groups'),
                         'dataProvider'     => $groupModel->search(),
                         'lsAfterAjaxUpdate'          => [],
                         'columns'          => $groupModel->columns,
