@@ -1157,10 +1157,11 @@ class TokenDynamic extends LSActiveRecord
     /**
      * Count the participants matching the given plain attribute values.
      * Values of the attributes listed in $encryptedAttributes are encrypted before the comparison.
-     * Null and empty values are compared as they are, the same way they are saved.
+     * Null and empty values are not encrypted: null only matches NULL in the database, an empty string only an empty string.
+     * encryptSave() stores an empty encrypted attribute as an empty string, even when its value was null.
      * @param array $attributes attribute name => plain value
      * @param string[] $encryptedAttributes names of the encrypted attributes, see getAllEncryptedAttributes()
-     * @return int
+     * @return int the number of participants matching all given attribute values
      */
     public function countByPlainAttributes(array $attributes, array $encryptedAttributes)
     {

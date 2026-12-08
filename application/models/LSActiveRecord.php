@@ -335,6 +335,9 @@ class LSActiveRecord extends CActiveRecord
      * Attribute values are encrypted ( if needed ) to be used for searching purposes
      * @param array $attributes list of attribute values (indexed by attribute names) that the active records should match.
      * An attribute value can be an array which will be used to generate an IN condition.
+     * @param bool $bEncryptedOnly whether to remove the attributes that are not encrypted from the returned array
+     * @param bool $bReplaceValues whether to replace the values of the encrypted attributes with their encrypted values,
+     * if false the values are returned as they are
      * @return array attributes array with encrypted attribute values is returned
      */
     public function encryptAttributeValues($attributes = null, $bEncryptedOnly = false, $bReplaceValues = true)

@@ -2285,9 +2285,10 @@ class Tokens extends SurveyCommonAction
     }
 
     /**
-     * import from csv
-     * @param int $iSurveyId
-     * @return void
+     * Imports participants from an uploaded CSV file into the participant list of a survey and renders the result page.
+     * A request that is not a POST request shows the import form.
+     * @param int $iSurveyId ID of the survey whose participant list receives the imported participants
+     * @return void The result page or the import form is rendered directly
      */
     public function import($iSurveyId)
     {
@@ -2371,9 +2372,9 @@ class Tokens extends SurveyCommonAction
                 } else {
                     $aFilterDuplicateFields = Yii::app()->request->getPost('filterduplicatefields');
                 }
-                $aEncryptedAttributes = array();
+                $encryptedAttributes = array();
                 if ($bFilterDuplicateToken) {
-                    $aEncryptedAttributes = TokenDynamic::model($iSurveyId)->getAllEncryptedAttributes($iSurveyId, 'TokenDynamic');
+                    $encryptedAttributes = TokenDynamic::model($iSurveyId)->getAllEncryptedAttributes($iSurveyId, 'TokenDynamic');
                 }
                 $sSeparator = Yii::app()->request->getPost('separator');
                 $aMissingAttrFieldName = $aInvalideAttrFieldName = array();
@@ -2480,18 +2481,18 @@ class Tokens extends SurveyCommonAction
                         }
 
                         if ($bFilterDuplicateToken) {
-                            $aDuplicateAttributes = array();
+                            $duplicateAttributes = array();
                             foreach ($aFilterDuplicateFields as $field) {
                                 if (isset($aWriteArray[$field])) {
-                                    $aDuplicateAttributes[$field] = $aWriteArray[$field];
+                                    $duplicateAttributes[$field] = $aWriteArray[$field];
                                     // Compare the value that is saved, the Token model strips the tags of these fields
                                     if ($field == 'firstname' || $field == 'lastname') {
-                                        $aDuplicateAttributes[$field] = Token::sanitizeAttribute($aWriteArray[$field]);
+                                        $duplicateAttributes[$field] = Token::sanitizeAttribute($aWriteArray[$field]);
                                     }
                                 }
                             }
                             // Encrypted values only match exactly, plain values are compared with the database collation
-                            if (!empty($aDuplicateAttributes) && TokenDynamic::model($iSurveyId)->countByPlainAttributes($aDuplicateAttributes, $aEncryptedAttributes) > 0) {
+                            if (!empty($duplicateAttributes) && TokenDynamic::model($iSurveyId)->countByPlainAttributes($duplicateAttributes, $encryptedAttributes) > 0) {
                                 $bDuplicateFound = true;
                                 $aDuplicateList[] = sprintf(gT("Line %s : %s %s (%s)"), $iRecordCount, CHtml::encode($aWriteArray['firstname']), CHtml::encode($aWriteArray['lastname']), CHtml::encode($aWriteArray['email']));
                             }

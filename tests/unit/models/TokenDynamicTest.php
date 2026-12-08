@@ -232,6 +232,7 @@ class TokenDynamicTest extends TestBaseClass
 
     /**
      * The survey encrypts lastname and email, the duplicate check on import must still find the participant.
+     * @return void
      */
     public function testCountByPlainAttributesWithEncryptedAttributes()
     {
@@ -277,7 +278,7 @@ class TokenDynamicTest extends TestBaseClass
                 'lastname' => '',
                 'email' => 'jane.nolastname@example.com',
             ], $encryptedAttributes), 'An empty encrypted value should be compared as it is saved.');
-            $this->assertSame(0, $model->countByAttributes([
+            $this->assertSame(0, (int) $model->countByAttributes([
                 'firstname' => 'Jane',
                 'lastname' => 'Doe',
                 'email' => 'jane.doe@example.com',

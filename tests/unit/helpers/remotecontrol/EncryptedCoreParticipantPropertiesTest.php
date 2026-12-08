@@ -37,6 +37,7 @@ class EncryptedCoreParticipantPropertiesTest extends BaseTest
 
     /**
      * Get properties from a participant found by an encrypted core property.
+     * @return void
      */
     public function testGetParticipantPropertiesByEncryptedCoreProperty()
     {
@@ -52,6 +53,7 @@ class EncryptedCoreParticipantPropertiesTest extends BaseTest
 
     /**
      * Find a participant by a list of values for an encrypted core property.
+     * @return void
      */
     public function testGetParticipantPropertiesByEncryptedCorePropertyValues()
     {
@@ -65,6 +67,7 @@ class EncryptedCoreParticipantPropertiesTest extends BaseTest
 
     /**
      * No participant has the encrypted core property value.
+     * @return void
      */
     public function testGetParticipantPropertiesByEncryptedCorePropertyWithoutMatch()
     {
