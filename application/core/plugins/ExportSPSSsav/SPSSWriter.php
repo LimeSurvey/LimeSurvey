@@ -37,8 +37,8 @@ class SPSSWriter extends Writer
         $this->spssfileversion = $pluginsettings['spssfileversion']['current'];
 
 
-        if ($this->spssfileversion >= 13) {
-            $this->maxStringLength = 32767; // for SPSS version 13 and above
+        if ($this->spssfileversion >= 14) {
+            $this->maxStringLength = 32767; // for SPSS version 14 and above
         } else {
             $this->maxStringLength = 255; // for older SPSS versions
         }
