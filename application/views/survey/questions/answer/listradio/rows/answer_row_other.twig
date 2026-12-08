@@ -55,13 +55,11 @@
             title="{{ flatString(processString(othertext,1),1) }}"
             {{ answer_other }}
             aria-labelledby="{{ otherLabelledby }}"
-            {# tabindex, not hidden: keeps "From|to 100" readable #}
-            {% if checkedState is empty %} tabindex="-1" aria-describedby="hint-{{ name }}-othertext" {% endif %}
             {% if numbers_only %} data-number="1" {% endif %}
             {% if otherInputSize %} size="{{ otherInputSize }}" {% endif %}
             {% if otherMaxLength %} maxlength="{{ otherMaxLength }}" {% endif %}
             />
-            <span class="visually-hidden" id="hint-{{ name }}-othertext">{{ gT("Typing here selects this option.") }}</span>
+            <span hidden id="hint-{{ name }}-othertext">{{ gT("Typing here selects this option.") }}</span>
         </div>
 
         {% if otherTextRight is defined and otherTextRight|length >0 %}
@@ -81,6 +79,7 @@
             var preClickChecked = false;
 
             /* The text input is in the tab sequence only when "other" is checked, else it tells that typing selects "other" */
+            /* tabindex, not hidden: keeps "From|to 100" readable ; set here: without javascript the input stays reachable */
             var updateOtherText = function () {
                 if (cb.checked) {
                     inputText.removeAttribute('tabindex');
@@ -90,6 +89,7 @@
                     inputText.setAttribute('aria-describedby', 'hint-{{ name }}-othertext');
                 }
             };
+            updateOtherText();
             /* On the list: rows after this one (e.g. "No answer") are not rendered yet */
             item.closest('ul').addEventListener('change', function (event) {
                 if (event.target.name === '{{ name }}') {
