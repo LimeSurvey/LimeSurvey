@@ -86,7 +86,7 @@ class AzureOAuthSMTP extends SmtpOAuthPluginBase
 
     /**
      * Returns the Microsoft Entra ID OAuth provider for the given credentials.
-     * @param array<string,string> $credentials the plugin credentials (clientId, clientSecret and tenantId)
+     * @param array<string,mixed> $credentials the plugin credentials (clientId, clientSecret and tenantId); a value is null as long as its setting was not saved
      * @return \IpwSystems\OAuth2\Client\Provider\EntraID the configured OAuth provider
      */
     protected function getProvider($credentials)
@@ -95,10 +95,9 @@ class AzureOAuthSMTP extends SmtpOAuthPluginBase
         $params = [
             'clientId' => $credentials['clientId'],
             'clientSecret' => $credentials['clientSecret'],
-            'tenantId' => $credentials['tenantId'],
+            // The provider only accepts a string here
+            'tenantId' => (string) ($credentials['tenantId'] ?? ''),
             'redirectUri' => $redirectUri,
-            'accessType' => 'offline',
-            'prompt' => 'consent',
             // PKCE would need the code verifier kept between the redirect and the callback, which the OAuth flow doesn't do yet
             'pkceMethod' => null,
         ];
