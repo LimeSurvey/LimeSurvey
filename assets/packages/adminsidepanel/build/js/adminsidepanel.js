@@ -880,7 +880,15 @@ class QuestionExplorer {
     html += '</ul>';
     html += '</div>';
     html += '</div>';
+    var keptFocusSelector = this.focusedControlSelector();
     this.container.innerHTML = html;
+    if (keptFocusSelector && !this.pendingFocusSelector) {
+      // Re-rendering replaced the focused control (e.g. "Expand group"): keep the keyboard focus on it
+      var keptFocusTarget = this.container.querySelector(keptFocusSelector);
+      if (keptFocusTarget) {
+        keptFocusTarget.focus();
+      }
+    }
     this.bindEvents();
     _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].redoTooltips();
     this.initQuestionTooltips();
@@ -1232,6 +1240,29 @@ class QuestionExplorer {
       var value = values[position - 1];
       return value === undefined ? match : String(value);
     });
+  }
+
+  /**
+   * Selector of the explorer control that has the keyboard focus, to find
+   * the same control again after a re-render replaced all elements
+   *
+   * @returns {string|null} the selector, null if the focus is not on such a control
+   */
+  focusedControlSelector() {
+    var focused = document.activeElement;
+    if (!this.container || !focused || !this.container.contains(focused)) {
+      return null;
+    }
+    var toolbarButtons = ['toggle-organizer-btn', 'expand-all-btn', 'collapse-all-btn'];
+    for (var i = 0; i < toolbarButtons.length; i++) {
+      if (focused.classList.contains(toolbarButtons[i])) {
+        return '.' + toolbarButtons[i];
+      }
+    }
+    if (focused.tagName === 'BUTTON' && focused.classList.contains('toggle-questiongroup')) {
+      return 'button.toggle-questiongroup[data-gid="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].parseIntOr(focused.getAttribute('data-gid'), 0) + '"]';
+    }
+    return null;
   }
 
   /**
@@ -2230,6 +2261,7 @@ class Sidebar {
     // Bind methods
     this.handleMouseDown = this.handleMouseDown.bind(this);
     this.handleMouseUp = this.handleMouseUp.bind(this);
+    this.handleResizeKeyDown = this.handleResizeKeyDown.bind(this);
     this.handleMouseMove = this.handleMouseMove.bind(this);
     this.handleQuestionGroupOrderChange = this.handleQuestionGroupOrderChange.bind(this);
     this.controlActiveLink = this.controlActiveLink.bind(this);
@@ -2433,6 +2465,36 @@ class Sidebar {
     this.isMouseDown = !_StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].getComputed('isCollapsed');
     $('#sidebar').removeClass('transition-animate-width');
     $('#pjax-content').removeClass('transition-animate-width');
+  }
+
+  /**
+   * Resize with the keyboard: the left and right arrow keys change the width in steps
+   */
+  handleResizeKeyDown(e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') {
+      return;
+    }
+    if (_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].useMobileView() || _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].getComputed('isCollapsed')) {
+      return;
+    }
+    e.preventDefault();
+    const isRTL = _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].getComputed('isRTL');
+    const grow = e.key === 'ArrowRight' !== !!isRTL;
+    const current = typeof this.sideBarWidth === 'string' ? parseInt(this.sideBarWidth) : this.sideBarWidth;
+    if (!grow && current <= 250) {
+      // Same as dragging the handle below the minimum width: collapse the side menu
+      this.toggleCollapse();
+      _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].commit('changeSidebarwidth', 340);
+      // The handle is not available while collapsed: continue on the button that expands the side menu again
+      $(this.container).find('.expand-sidebar-btn').trigger('focus');
+      return;
+    }
+    // Same limits as dragging: half of the screen, and never wider than the window
+    const maxWidth = Math.max(250, Math.min(Math.floor(screen.width / 2), window.innerWidth - 24));
+    const newWidth = Math.max(250, Math.min(maxWidth, current + (grow ? 20 : -20)));
+    this.sideBarWidth = newWidth;
+    _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].commit('changeSidebarwidth', newWidth);
+    $('#sidebar').css('width', newWidth + 'px');
   }
 
   /**
@@ -2706,7 +2768,7 @@ class Sidebar {
       if (_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].useMobileView() && !this.smallScreenHidden || !_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].useMobileView()) {
         html += '<div class="resize-handle ls-flex-column">';
         if (!isCollapsed) {
-          html += '<button class="btn resize-btn" type="button">' + '<svg width="9" height="14" viewBox="0 0 9 14" fill="none" xmlns="http://www.w3.org/2000/svg">' + '<path fill-rule="evenodd" clip-rule="evenodd" d="M0.4646 0.125H3.24762V2.625H0.4646V0.125ZM6.03064 0.125H8.81366V2.625H6.03064V0.125ZM0.4646 5.75H3.24762V8.25H0.4646V5.75ZM6.03064 5.75H8.81366V8.25H6.03064V5.75ZM0.4646 11.375H3.24762V13.875H0.4646V11.375ZM6.03064 11.375H8.81366V13.875H6.03064V11.375Z" fill="currentColor"/>' + '</svg>' + '</button>';
+          html += '<button class="btn resize-btn" type="button" aria-label="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].escapeHtml(_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('resizeSidebar')) + '">' + '<svg aria-hidden="true" focusable="false" width="9" height="14" viewBox="0 0 9 14" fill="none" xmlns="http://www.w3.org/2000/svg">' + '<path fill-rule="evenodd" clip-rule="evenodd" d="M0.4646 0.125H3.24762V2.625H0.4646V0.125ZM6.03064 0.125H8.81366V2.625H6.03064V0.125ZM0.4646 5.75H3.24762V8.25H0.4646V5.75ZM6.03064 5.75H8.81366V8.25H6.03064V5.75ZM0.4646 11.375H3.24762V13.875H0.4646V11.375ZM6.03064 11.375H8.81366V13.875H6.03064V11.375Z" fill="currentColor"/>' + '</svg>' + '</button>';
         }
         html += '</div>';
       }
@@ -2774,10 +2836,10 @@ class Sidebar {
     if (!isCollapsed) {
       const settingsSelected = currentTab === 'settings';
       const structureSelected = currentTab === 'questiontree';
-      html += '<div class="ls-flex-item grow-10 col-12">' + '<ul class="nav nav-tabs" id="adminsidepanel-sidebar-tablist" role="tablist">' + '<li class="nav-item">' + '<a id="adminsidepanel__sidebar--selectorSettingsButton" class="nav-link sidebar-tab-link' + (settingsSelected ? ' active' : '') + '" href="#settings" data-tab="settings" role="tab" aria-controls="sidemenu-container" aria-selected="' + (settingsSelected ? 'true' : 'false') + '" tabindex="' + (settingsSelected ? '0' : '-1') + '">' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('settings') + '</a>' + '</li>' + '<li class="nav-item">' + '<a id="adminsidepanel__sidebar--selectorStructureButton" class="nav-link sidebar-tab-link' + (structureSelected ? ' active' : '') + '" href="#structure" data-tab="questiontree" role="tab" aria-controls="questionexplorer-container" aria-selected="' + (structureSelected ? 'true' : 'false') + '" tabindex="' + (structureSelected ? '0' : '-1') + '">' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('structure') + '</a>' + '</li>' + '</ul>' + '</div>';
+      html += '<div class="ls-flex-item grow-10 col-12">' + '<ul class="nav nav-tabs" id="adminsidepanel-sidebar-tablist" role="tablist">' + '<li class="nav-item" role="presentation">' + '<a id="adminsidepanel__sidebar--selectorSettingsButton" class="nav-link sidebar-tab-link' + (settingsSelected ? ' active' : '') + '" href="#settings" data-tab="settings" role="tab" aria-controls="sidemenu-container" aria-selected="' + (settingsSelected ? 'true' : 'false') + '" tabindex="' + (settingsSelected ? '0' : '-1') + '">' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('settings') + '</a>' + '</li>' + '<li class="nav-item" role="presentation">' + '<a id="adminsidepanel__sidebar--selectorStructureButton" class="nav-link sidebar-tab-link' + (structureSelected ? ' active' : '') + '" href="#structure" data-tab="questiontree" role="tab" aria-controls="questionexplorer-container" aria-selected="' + (structureSelected ? 'true' : 'false') + '" tabindex="' + (structureSelected ? '0' : '-1') + '">' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('structure') + '</a>' + '</li>' + '</ul>' + '</div>';
     } else {
       const arrowClass = isRTL ? 'ri-arrow-left-s-line' : 'ri-arrow-right-s-line';
-      html += '<button class="btn btn-outline-secondary ls-space padding left-15 right-15 expand-sidebar-btn">' + '<i class="' + arrowClass + '"></i>' + '</button>';
+      html += '<button type="button" class="btn btn-outline-secondary ls-space padding left-15 right-15 expand-sidebar-btn" aria-label="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].escapeHtml(_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('expandSidebar')) + '">' + '<i class="' + arrowClass + '" aria-hidden="true"></i>' + '</button>';
     }
     html += '</div>';
     html += '</div>';
@@ -2854,6 +2916,7 @@ class Sidebar {
 
     // Resize handle
     $(this.container).off('mousedown', '.resize-btn').on('mousedown', '.resize-btn', this.handleMouseDown);
+    $(this.container).off('keydown', '.resize-btn').on('keydown', '.resize-btn', this.handleResizeKeyDown);
     $(document).off('mouseup.sidebar-resize').on('mouseup.sidebar-resize', this.handleMouseUp);
 
     // Placeholder click (mobile)

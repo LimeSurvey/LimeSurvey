@@ -100,6 +100,8 @@ $.fn.select2.amd.define(
           $first = $selection.clone(true);
           $first.data('isBaseLanguage', true);
           $first.addClass("select2-selection__baselanguage");
+          // The base language cannot be removed: keep its remove button out of the tab order
+          $first.find('.select2-selection__choice__remove').attr('tabindex', '-1');
           continue;
         }
 
@@ -126,6 +128,10 @@ $.fn.select2.amd.define(
       var self = this;
 
       MultipleSelection.__super__.bind.apply(this, arguments);
+
+      // Same ID as the default multiple selection adapter sets: The search field
+      // and the remove buttons refer to it (aria-describedby)
+      this.$selection.find('.select2-selection__rendered').attr('id', container.id + '-container');
 
       this.$selection.on('click', function (evt) {
         self.trigger('toggle', {
