@@ -20,10 +20,10 @@
 
 {# Name of the group, radio and text input : text before and text after the input ("left|right" in other_replace_text), else question text #}
 {% set otherLabelledby = '' %}
-{% if othertext is not empty %}
+{% if othertext|trim is not empty %}
     {% set otherLabelledby = 'label-id-' ~ name %}
 {% endif %}
-{% if otherTextRight is defined and otherTextRight|length > 0 %}
+{% if otherTextRight is defined and otherTextRight|trim|length > 0 %}
     {% set otherLabelledby = (otherLabelledby ~ ' suffix-id-' ~ name)|trim %}
 {% endif %}
 {% if otherLabelledby is empty %}
