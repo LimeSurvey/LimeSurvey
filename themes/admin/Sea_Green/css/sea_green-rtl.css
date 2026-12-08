@@ -16320,6 +16320,11 @@ body {
   width: 100%;
 }
 
+@media (max-width: 575.98px) {
+  .container-40 {
+    padding: 0 12px;
+  }
+}
 .main-content-container {
   max-width: 95%;
   overflow-x: hidden;
@@ -19919,6 +19924,12 @@ table .ls-sticky-column:last-child {
 }
 table [class^=ri-], table [class*=" ri-"] {
   vertical-align: 0;
+}
+@media (max-width: 575.98px) {
+  table .ls-sticky-column:first-child, table .ls-sticky-column:last-child {
+    position: static;
+    box-shadow: none;
+  }
 }
 
 .table > thead > tr.active > td, .table > thead > tr.active > th,
