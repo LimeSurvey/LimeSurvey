@@ -79,6 +79,11 @@ class ResponseAggregateBatchTest extends TestCase
         $defaultPattern = $this->invoke($batch, 'numericPatternForDriver', ['pgsql']);
 
         $this->assertSame(1, preg_match('/' . $sqlServerPattern . '/', ' +1.5'));
+        $this->assertSame(1, preg_match('/' . $sqlServerPattern . '/', '1.'));
+        $this->assertSame(1, preg_match('/' . $sqlServerPattern . '/', '1.5 '));
+        $this->assertSame(1, preg_match('/' . $sqlServerPattern . '/', '.5'));
+        $this->assertSame(0, preg_match('/' . $sqlServerPattern . '/', '.'));
+        $this->assertSame(0, preg_match('/' . $sqlServerPattern . '/', '1e2'));
         $this->assertSame(0, preg_match('/' . $defaultPattern . '/', ' +1.5'));
         $this->assertSame(1, preg_match('/' . $defaultPattern . '/', '-1.5'));
     }
@@ -119,6 +124,32 @@ class ResponseAggregateBatchTest extends TestCase
             7.5,
             $this->invoke($batch, 'accumulateValue', [0, '2.5', $request, 3]),
             0.00001
+        );
+    }
+
+    /**
+     * Answers that can't be decrypted still count as answered, so answered
+     * and blank add up to the total, but they match no option and no number.
+     */
+    public function testUnreadableEncryptedValuesCountAsAnsweredOnly(): void
+    {
+        $batch = new ResponseAggregateBatch(1);
+        $requests = [
+            'nonEmpty' => $this->getRequest($batch, $batch->countNonEmpty('Q12')),
+            'blank' => $this->getRequest($batch, $batch->countBlank('Q12')),
+            'value' => $this->getRequest($batch, $batch->countValue('Q12', 'Y')),
+            'numeric' => $this->getRequest($batch, $batch->countNumeric('Q12')),
+            'sum' => $this->getRequest($batch, $batch->sumValues('Q12')),
+        ];
+
+        $results = array_map(
+            fn(array $request) => $this->invoke($batch, 'accumulateUnreadableValue', [0, $request, 3]),
+            $requests
+        );
+
+        $this->assertSame(
+            ['nonEmpty' => 3, 'blank' => 0, 'value' => 0, 'numeric' => 0, 'sum' => 0],
+            $results
         );
     }
 

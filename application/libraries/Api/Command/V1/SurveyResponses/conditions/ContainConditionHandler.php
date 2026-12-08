@@ -28,7 +28,7 @@ class ContainConditionHandler implements HandlerInterface, SurveyContextAwareInt
     /** Set by the caller; needed only to know which columns are encrypted. */
     private ?int $surveyId = null;
 
-    /** @var array<string, true>|null Encrypted response columns of the survey */
+    /** @var array<string, true>|null Encrypted response columns of the survey, lowercased */
     private ?array $encryptedFields = null;
 
     /**
@@ -159,7 +159,8 @@ class ContainConditionHandler implements HandlerInterface, SurveyContextAwareInt
     /**
      * Whether a key names an encrypted column of the survey's responses.
      *
-     * Seam for tests, which cannot create encrypted surveys.
+     * Compared case-insensitively, like the filter key validation, so "q1"
+     * is treated as the encrypted column "Q1" and not searched as ciphertext.
      *
      * @param string $key The column name, optionally prefixed with a table alias
      * @return bool True when the column stores encrypted answers
@@ -170,10 +171,25 @@ class ContainConditionHandler implements HandlerInterface, SurveyContextAwareInt
             return false;
         }
         if ($this->encryptedFields === null) {
-            $this->encryptedFields = array_fill_keys(\Response::getEncryptedAttributes($this->surveyId), true);
+            $this->encryptedFields = array_fill_keys(
+                array_map('strtolower', $this->encryptedAttributes()),
+                true
+            );
         }
 
-        return isset($this->encryptedFields[$this->columnName($key)]);
+        return isset($this->encryptedFields[strtolower($this->columnName($key))]);
+    }
+
+    /**
+     * The encrypted response columns of the survey.
+     *
+     * Seam for tests, which cannot create encrypted surveys.
+     *
+     * @return string[] The column names, as stored in the survey's field map
+     */
+    protected function encryptedAttributes(): array
+    {
+        return \Response::getEncryptedAttributes($this->surveyId);
     }
 
     /**

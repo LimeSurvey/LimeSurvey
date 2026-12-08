@@ -165,6 +165,51 @@ class OpHandlerResponseContainConditionTest extends TestCondition
     }
 
     /**
+     * Filter keys are validated case-insensitively, so a lowercase key of an
+     * encrypted column must search the decrypted values too, not ciphertext.
+     */
+    public function testCaseVariantKeyOfEncryptedColumnMatchesDecryptedValues(): void
+    {
+        $match = \LSActiveRecord::encryptSingle('alice@example.test');
+        $handler = new class ($match) extends ContainConditionHandler {
+            /** @var string */
+            private string $stored;
+
+            /**
+             * @param string $stored The one stored ciphertext
+             */
+            public function __construct(string $stored)
+            {
+                $this->stored = $stored;
+            }
+
+            /**
+             * @return string[] The survey's encrypted columns, in their real case
+             */
+            protected function encryptedAttributes(): array
+            {
+                return ['Q1'];
+            }
+
+            /**
+             * @param string $key Column name
+             * @return string[] The given ciphertext
+             */
+            protected function distinctStoredValues(string $key): array
+            {
+                return [$this->stored];
+            }
+        };
+        $handler->setSurveyId(1);
+
+        $criteria = $handler->execute('q1', '@');
+
+        $this->assertSame([], $criteria->params);
+        $this->assertStringContainsString(App()->db->quoteValue($match), $criteria->condition);
+        $this->assertStringNotContainsString(' LIKE ', $criteria->condition);
+    }
+
+    /**
      * A handler whose encrypted columns and stored values are given, since
      * tests cannot create encrypted response tables.
      *

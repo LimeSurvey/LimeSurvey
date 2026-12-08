@@ -44,7 +44,8 @@ final class ResponseAggregateBatch
 
     /** Plain decimal test for numeric answers stored in text columns */
     private const NUMERIC_PATTERN = '^-?[0-9]*\.?[0-9]+$';
-    private const SQL_SERVER_NUMERIC_PATTERN = '^\s*[+-]?[0-9]*\.?[0-9]+$';
+    /** What TRY_CAST(... AS DECIMAL) accepts: surrounding spaces, a sign, "1." and ".5" */
+    private const SQL_SERVER_NUMERIC_PATTERN = '^\s*[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)\s*$';
 
     /** Separator joining the columns of a multi-field aggregate into one field key */
     private const FIELD_SEPARATOR = "\x1E";
@@ -437,6 +438,7 @@ final class ResponseAggregateBatch
         foreach ($requests as $alias => $request) {
             $results[$alias] = $this->initialAggregateValue($request);
         }
+        $unreadable = 0;
 
         foreach (array_keys($fields) as $field) {
             $fieldRequests = $requestsByField[$field] ?? [];
@@ -454,7 +456,13 @@ final class ResponseAggregateBatch
                 if ($value !== null && $value !== '') {
                     try {
                         $value = Response::decryptSingle($value);
-                    } catch (\SodiumException) {
+                    } catch (\SodiumException $e) {
+                        // Can't be read (e.g. the key changed): Still an answer,
+                        // so answered and unanswered add up to the total.
+                        foreach ($fieldRequests as $alias => $request) {
+                            $results[$alias] = $this->accumulateUnreadableValue($results[$alias], $request, $weight);
+                        }
+                        $unreadable += $weight;
                         continue;
                     }
                 }
@@ -483,6 +491,29 @@ final class ResponseAggregateBatch
         foreach ($medianValues as $alias => $values) {
             $this->results[$alias] = $this->weightedMedian($values);
         }
+        if ($unreadable > 0) {
+            \Yii::log(
+                sprintf('Survey %d: %d encrypted answers could not be decrypted for statistics.', $this->surveyId, $unreadable),
+                \CLogger::LEVEL_WARNING,
+                'application.statistics'
+            );
+        }
+    }
+
+    /**
+     * Add a group of answers that can't be decrypted to an aggregate.
+     *
+     * The answers exist, so they count as answered and not as blank, but
+     * they match no answer option and are no number.
+     *
+     * @param int|float|null $result The aggregate so far
+     * @param array $request The registered aggregate request
+     * @param int $weight Number of responses holding this stored value
+     * @return int|float|null The updated aggregate
+     */
+    private function accumulateUnreadableValue($result, array $request, int $weight)
+    {
+        return $request['kind'] === self::KIND_NON_EMPTY ? $result + $weight : $result;
     }
 
     /**
