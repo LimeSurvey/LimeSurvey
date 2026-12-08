@@ -346,7 +346,7 @@ export const getDisplayAttributes = () => ({
     component: Input,
     attributePath: 'attributes.dropdown_size',
     props: {
-      id: 'category-separator',
+      id: 'height-of-dropdown',
       labelText: t('Height of dropdown'),
       dataTestId: 'height-of-dropdown',
     },
@@ -356,7 +356,7 @@ export const getDisplayAttributes = () => ({
     attributePath: 'attributes.other_replace_text',
     languageBased: true,
     props: {
-      id: 'category-separator',
+      id: 'label-for-other-option',
       labelText: t("Label for 'Other:' option"),
       dataTestId: 'label-for-other-option',
       labelTooltip: t(
