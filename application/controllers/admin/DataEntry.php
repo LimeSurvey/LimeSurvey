@@ -452,45 +452,53 @@ class DataEntry extends SurveyCommonAction
                 $isUpdate = !$targetResponse->getIsNewRecord();
                 $isExplicitId = !$isUpdate && isset($targetResponse->id);
 
-                foreach ($fieldMap as $sourceField => $targetField) {
-                    $sourceEncrypted = in_array($sourceField, $archivedEncryptedAttributes, false);
-                    $value = $sourceResponse[$sourceField];
-                    if ($value === null || $value === '') {
-                        $targetResponse[$targetField] = $value;
-                    } elseif (in_array($targetField, $encryptedAttributes, false)) {
-                        /* Encrypt with the (new) encryption method of the survey : archived values can use the previous one, decrypt tries both */
-                        $plainValue = $sourceEncrypted ? LSActiveRecord::decryptSingle($value) : $value;
-                        $targetResponse[$targetField] = LSActiveRecord::encryptSingle($plainValue, $encryptionMethod);
-                    } elseif ($sourceEncrypted) {
-                        $targetResponse[$targetField] = LSActiveRecord::decryptSingle($value);
-                    } else {
-                        $targetResponse[$targetField] = $value;
-                    }
-                }
-                foreach ($otherCheckedFromText as $checkedColumn => $otherColumn) {
-                    $targetResponse[$checkedColumn] = $targetResponse[$otherColumn] === null ? null : '';
-                }
-                $rankingJSONs = [];
-
-                foreach ($rankingMap as $oldFieldName => $newFieldName) {
-                    if (!empty($sourceResponse[$oldFieldName])) {
-                        if (!isset($rankingJSONs[$newFieldName])) {
-                            $rankingJSONs[$newFieldName] = [];
+                try {
+                    foreach ($fieldMap as $sourceField => $targetField) {
+                        $sourceEncrypted = in_array($sourceField, $archivedEncryptedAttributes, false);
+                        $value = $sourceResponse[$sourceField];
+                        if ($value === null || $value === '') {
+                            $targetResponse[$targetField] = $value;
+                        } elseif (in_array($targetField, $encryptedAttributes, false)) {
+                            /* Encrypt with the (new) encryption method of the survey : archived values can use the previous one, decrypt tries both */
+                            $plainValue = $sourceEncrypted ? LSActiveRecord::decryptSingle($value) : $value;
+                            $targetResponse[$targetField] = LSActiveRecord::encryptSingle($plainValue, $encryptionMethod);
+                        } elseif ($sourceEncrypted) {
+                            $targetResponse[$targetField] = LSActiveRecord::decryptSingle($value);
+                        } else {
+                            $targetResponse[$targetField] = $value;
                         }
-
-                        $value = $sourceResponse[$oldFieldName];
-                        if (in_array($oldFieldName, $archivedEncryptedAttributes, false)) {
-                            $value = LSActiveRecord::decryptSingle($value);
-                        }
-                        $rankingJSONs[$newFieldName][] = $value;
                     }
-                }
+                    foreach ($otherCheckedFromText as $checkedColumn => $otherColumn) {
+                        $targetResponse[$checkedColumn] = $targetResponse[$otherColumn] === null ? null : '';
+                    }
+                    $rankingJSONs = [];
 
-                foreach ($rankingJSONs as $newFieldName => $value) {
-                    /* The whole JSON is stored in the ranking column : encrypt it with the encryption method of the survey */
-                    $targetResponse[$newFieldName] = in_array($newFieldName, $encryptedAttributes, false)
-                        ? LSActiveRecord::encryptSingle(json_encode($value), $encryptionMethod)
-                        : json_encode($value);
+                    foreach ($rankingMap as $oldFieldName => $newFieldName) {
+                        if (!empty($sourceResponse[$oldFieldName])) {
+                            if (!isset($rankingJSONs[$newFieldName])) {
+                                $rankingJSONs[$newFieldName] = [];
+                            }
+
+                            $value = $sourceResponse[$oldFieldName];
+                            if (in_array($oldFieldName, $archivedEncryptedAttributes, false)) {
+                                $value = LSActiveRecord::decryptSingle($value);
+                            }
+                            $rankingJSONs[$newFieldName][] = $value;
+                        }
+                    }
+
+                    foreach ($rankingJSONs as $newFieldName => $value) {
+                        /* The whole JSON is stored in the ranking column : encrypt it with the encryption method of the survey */
+                        $targetResponse[$newFieldName] = in_array($newFieldName, $encryptedAttributes, false)
+                            ? LSActiveRecord::encryptSingle(json_encode($value), $encryptionMethod)
+                            : json_encode($value);
+                    }
+                } catch (SodiumException $exception) {
+                    // An archived value can not be decrypted: report this response and continue with the next ones
+                    $responseErrors[$iOldID] = $iOldID;
+                    $aWarnings[$iOldID] = CHtml::encode($exception->getMessage());
+                    unset($targetResponse);
+                    continue;
                 }
 
                 if (isset($targetSchema->columns['startdate']) && empty($targetResponse['startdate'])) {
@@ -581,6 +589,7 @@ class DataEntry extends SurveyCommonAction
                 $this->getController()->redirect(["/responses/browse/", 'surveyId' => $surveyid]);
             }
             $aData = [
+                'iSurveyId' => $iSurveyId, // For the "Browse responses" link of the summary
                 'imported' => $imported,
                 'responseErrors' => $responseErrors,
                 'aWarnings' => $aWarnings,

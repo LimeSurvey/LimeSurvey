@@ -156,6 +156,49 @@ class ParticipantReencryptMethodChangeTest extends TestBaseClass
         $this->assertSame('extra value', \LSActiveRecord::decryptSingle($storedValue, 'H'));
     }
 
+    /**
+     * A participant with an extra attribute value that can not be decrypted is reported as failed only:
+     * the progress message of the batch does not count this participant as re-encrypted too.
+     */
+    public function testParticipantWithUndecryptableAttributeIsNotCountedAsReencrypted(): void
+    {
+        /* First participant of the run, the participant of setUp is left for the next batch */
+        $participant = new Participant();
+        $participant->participant_id = '00000000-0000-0000-0000-000000000000';
+        $participant->firstname = 'Kyle';
+        $participant->blacklisted = 'N';
+        $participant->owner_uid = 1;
+        $participant->created_by = 1;
+        $this->assertTrue($participant->encryptSave());
+        $attributeName = new ParticipantAttributeName();
+        $attributeName->attribute_type = 'TB';
+        $attributeName->defaultname = 'reencryptundecryptable';
+        $attributeName->visible = 'TRUE';
+        $attributeName->encrypted = 'Y';
+        $attributeName->core_attribute = 'N';
+        $this->assertTrue($attributeName->save());
+        Yii::app()->db->createCommand()->insert('{{participant_attribute}}', [
+            'participant_id' => $participant->participant_id,
+            'attribute_id' => $attributeName->attribute_id,
+            'value' => 'not encrypted',
+        ]);
+        Yii::app()->setConfig('CPDB_encryption_method', 'H');
+        Yii::app()->setConfig('CPDB_reencrypt_limit', 1);
+
+        (new \ParticipantsAction('dummy'))->reencryptParticipantData();
+
+        $remaining = Participant::model()->count(
+            'participant_id > :participantId',
+            [':participantId' => $participant->participant_id]
+        );
+        $this->assertGreaterThan(0, $remaining, 'The run is not complete.');
+        $this->assertContains(
+            sprintf('%s participant data have been re-encrypted; %s still need to be re-encrypted.', 0, $remaining),
+            $this->getFlashMessages()
+        );
+        $this->assertContains('1 participants could not be saved, see the error log.', $this->getFlashMessages());
+    }
+
     /** A duplicate index update resumed with another size stops : the cursor is cleared, nothing is processed. */
     public function testResumedDuplicateFinderRunWithAnotherSizeStops(): void
     {

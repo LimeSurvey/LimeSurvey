@@ -941,7 +941,8 @@ class ParticipantsAction extends SurveyCommonAction
                 'fullfilepath' => $sRandomFileName,
                 'linecount' => $iLineCount - 1,
                 'filterbea' => $filterblankemails,
-                'participant_id_exists' => in_array('participant_id', $fieldlist),
+                // Trimmed and lowercase like uploadCSV(), which finds the participant_id column with any letter case
+                'participant_id_exists' => in_array('participant_id', array_map(static fn($name) => strtolower(trim((string) $name)), $fieldlist)),
                 'duplicateControlDisable' => $duplicateControlDisable
             );
             App()->getClientScript()->registerPackage('jquery-nestedSortable');
@@ -3190,7 +3191,8 @@ class ParticipantsAction extends SurveyCommonAction
                     App()->user->setState($stateId, $lastParticipantId);
                     continue;
                 }
-                if (!$this->reencryptParticipantAttributes($oParticipant->participant_id, $encryptedAttributeIds, $cryptMethod)) {
+                $allAttributesConverted = $this->reencryptParticipantAttributes($oParticipant->participant_id, $encryptedAttributeIds, $cryptMethod);
+                if (!$allAttributesConverted) {
                     /* A value not decryptable was kept as it is : reported with the failures */
                     $failed++;
                     Yii::log(
@@ -3210,7 +3212,10 @@ class ParticipantsAction extends SurveyCommonAction
                 App()->user->setState($failedStateId, intval(App()->user->getState($failedStateId, 0)) + $failed);
                 throw $e;
             }
-            $processed++;
+            // A participant with an attribute kept as it is counts as failed only, not as re-encrypted too
+            if ($allAttributesConverted) {
+                $processed++;
+            }
             $lastParticipantId = $oParticipant->participant_id;
             App()->user->setState($stateId, $lastParticipantId);
         }

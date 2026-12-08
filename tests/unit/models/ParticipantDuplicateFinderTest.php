@@ -402,20 +402,80 @@ class ParticipantDuplicateFinderTest extends TestBaseClass
     /**
      * Back to a previous index size (global settings or config.php), the state cached before the change
      * is not used : the index updated with the other size is reported as outdated.
+     * Uses its own cache: the debug mode run of the unit tests uses CDummyCache, which stores nothing.
      */
     public function testUpToDateCacheIsNotUsedAfterASizeChange(): void
     {
-        $this->createParticipant(['firstname' => 'Danny', 'lastname' => 'Dyson', 'email' => 'danny@example.org']);
-        Yii::app()->cache->flush();
-        $this->assertTrue(Participant::isDuplicateFinderUpToDate(), 'Up to date with 128 bits, cached.');
+        $originalCache = Yii::app()->getComponent('cache');
+        Yii::app()->setComponent('cache', $this->createMemoryCache());
+        try {
+            $created = $this->createParticipant(['firstname' => 'Danny', 'lastname' => 'Dyson', 'email' => 'danny@example.org']);
+            $this->assertTrue(Participant::isDuplicateFinderUpToDate(), 'Up to date with 128 bits, cached.');
+            /* The cached state is used: an index emptied directly in the database is not seen */
+            Participant::model()->updateByPk($created->participant_id, ['duplicatefinder' => '']);
+            $this->assertTrue(Participant::isDuplicateFinderUpToDate(), 'The up to date state with 128 bits is cached.');
 
-        /* Index updated with 64 bits by the maintenance, then back to 128 bits */
-        Yii::app()->setConfig('CPDB_duplicatefinder_bits', 64);
-        $this->runMaintenance('recalculateDuplicateFinder');
-        $this->assertTrue(Participant::isDuplicateFinderUpToDate(), 'Up to date with 64 bits.');
-        Yii::app()->setConfig('CPDB_duplicatefinder_bits', 128);
+            /* Index updated with 64 bits by the maintenance, then back to 128 bits */
+            Yii::app()->setConfig('CPDB_duplicatefinder_bits', 64);
+            $this->runMaintenance('recalculateDuplicateFinder');
+            $this->assertTrue(Participant::isDuplicateFinderUpToDate(), 'Up to date with 64 bits.');
+            Yii::app()->setConfig('CPDB_duplicatefinder_bits', 128);
 
-        $this->assertFalse(Participant::isDuplicateFinderUpToDate(), 'The state cached with 128 bits before the change is not used.');
+            $this->assertFalse(Participant::isDuplicateFinderUpToDate(), 'The state cached with 128 bits before the change is not used.');
+        } finally {
+            Yii::app()->setComponent('cache', $originalCache);
+        }
+    }
+
+    /**
+     * Create a cache that keeps its values in memory, for the tests that need a cache that really stores values
+     * @return \CCache
+     */
+    private function createMemoryCache(): \CCache
+    {
+        $cache = new class extends \CCache {
+            /** @var array<string,string> */
+            private $values = [];
+
+            /** @inheritdoc */
+            protected function getValue($key)
+            {
+                return $this->values[$key] ?? false;
+            }
+
+            /** @inheritdoc */
+            protected function setValue($key, $value, $expire)
+            {
+                $this->values[$key] = $value;
+                return true;
+            }
+
+            /** @inheritdoc */
+            protected function addValue($key, $value, $expire)
+            {
+                if (isset($this->values[$key])) {
+                    return false;
+                }
+                $this->values[$key] = $value;
+                return true;
+            }
+
+            /** @inheritdoc */
+            protected function deleteValue($key)
+            {
+                unset($this->values[$key]);
+                return true;
+            }
+
+            /** @inheritdoc */
+            protected function flushValues()
+            {
+                $this->values = [];
+                return true;
+            }
+        };
+        $cache->init();
+        return $cache;
     }
 
     /** The duplicate index update action computes the missing duplicatefinder. */
