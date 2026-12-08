@@ -61,9 +61,18 @@ const loadArchives = async (archives) => {
 }
 
 describe('useSurveyArchive', () => {
+  // The tests run with REACT_APP_DEMO_MODE=true (yarn test), which turns the
+  // archive lookup off: The tests that need it on turn the demo off
+  const demoMode = process.env.REACT_APP_DEMO_MODE
+
   beforeEach(() => {
     mockGetSurveyArchives.mockReset()
     mockHasActivationPermission = true
+    delete process.env.REACT_APP_DEMO_MODE
+  })
+
+  afterEach(() => {
+    process.env.REACT_APP_DEMO_MODE = demoMode
   })
 
   test('Should only list the response archives that can be restored', async () => {
@@ -91,19 +100,7 @@ describe('useSurveyArchive', () => {
     expect(result.current.hasArchivedParticipants).toBe(false)
   })
 
-  // The tests run with REACT_APP_DEMO_MODE=true (yarn test), which turns the
-  // archive lookup off: These tests need it on
   describe('with the archive lookup', () => {
-    const demoMode = process.env.REACT_APP_DEMO_MODE
-
-    beforeEach(() => {
-      delete process.env.REACT_APP_DEMO_MODE
-    })
-
-    afterEach(() => {
-      process.env.REACT_APP_DEMO_MODE = demoMode
-    })
-
     test('Should load the archives before returning them when no lookup succeeded yet', async () => {
       mockGetSurveyArchives.mockRejectedValueOnce(new Error('Network error'))
       mockGetSurveyArchives.mockResolvedValueOnce([responsesArchive])
@@ -210,6 +207,33 @@ describe('useSurveyArchive', () => {
       })
       expect(result.current.surveyArchives).toEqual([])
       expect(mockGetSurveyArchives).not.toHaveBeenCalled()
+    })
+
+    // The activation refreshes the archives on every editor load
+    test('Should not refresh the archives without the activation permission', async () => {
+      mockHasActivationPermission = false
+      mockGetSurveyArchives.mockResolvedValue([responsesArchive])
+      const { result } = renderHook(() => useSurveyArchive(123), { wrapper })
+
+      await act(async () => {
+        await result.current.fetchSurveyArchives()
+      })
+
+      expect(mockGetSurveyArchives).not.toHaveBeenCalled()
+    })
+
+    test('Should refresh the archives with the activation permission', async () => {
+      mockGetSurveyArchives.mockResolvedValue([responsesArchive])
+      const { result } = renderHook(() => useSurveyArchive(123), { wrapper })
+      await waitFor(() =>
+        expect(mockGetSurveyArchives).toHaveBeenCalledTimes(1)
+      )
+
+      await act(async () => {
+        await result.current.fetchSurveyArchives()
+      })
+
+      expect(mockGetSurveyArchives).toHaveBeenCalledTimes(2)
     })
   })
 

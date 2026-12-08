@@ -149,7 +149,10 @@ export const useSurveyArchive = (sid) => {
   return {
     surveyArchives,
     hasArchivedParticipants,
-    fetchSurveyArchives: refetch,
+    // TanStack Query's refetch also runs a disabled lookup: The activation
+    // refreshes the archives on every load, also for users who may not see them
+    fetchSurveyArchives: () =>
+      isLookupEnabled ? refetch() : Promise.resolve(undefined),
     loadSurveyArchives,
     fetchFilteredSurveyArchivesByBase,
   }
