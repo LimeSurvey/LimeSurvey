@@ -75,7 +75,8 @@
         }
 
         if (ariaLabelledBy) {
-            var merged = mergeIdTokens($combobox.attr('aria-labelledby'), ariaLabelledBy);
+            // Label first, then the element with the selected value: "Theme: vanilla" and not "vanilla Theme:"
+            var merged = mergeIdTokens(ariaLabelledBy, $combobox.attr('aria-labelledby'));
             if (merged) {
                 $combobox.attr('aria-labelledby', merged);
             }

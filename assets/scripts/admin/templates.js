@@ -103,6 +103,11 @@ $(document).on('ready pjax:scriptcomplete', function(){
 
     $('.jquery-ace-wrapper').addClass('card');
 
+    const changesEditor = $('#changes').ace('check') ? $('#changes').ace('get') : null;
+    if (changesEditor) {
+        makeEditorKeyboardAccessible(changesEditor);
+    }
+
     const changesAce = document.getElementById('changes__ace');
     if (changesAce) {
         changesAce.style.width = null;
@@ -114,6 +119,118 @@ $(document).on('ready pjax:scriptcomplete', function(){
 
     initPreviewSize();
 });
+
+/**
+ * The code editor uses the Tab key for indentation, which kept the keyboard focus inside the editor.
+ * With the keyboard accessibility mode of ACE the editor is a tab stop of its own: Enter starts editing,
+ * Escape leaves the editor, then Tab moves on.
+ *
+ * @param {object} editor ACE editor
+ */
+function makeEditorKeyboardAccessible(editor)
+{
+    const lang = window.surveyThemeEditorLanguageData || {};
+    editor.setOption('enableKeyboardAccessibility', true);
+
+    const toolbar = document.getElementById('editor-toolbar');
+    if (toolbar && lang.editorHelp && !document.getElementById('editor-keyboard-help')) {
+        const help = document.createElement('p');
+        help.id = 'editor-keyboard-help';
+        help.className = 'small text-muted mb-0 mt-1';
+        help.textContent = lang.editorHelp;
+        toolbar.appendChild(help);
+        const toolbarHeight = toolbar.offsetHeight;
+        const wrapper = toolbar.parentElement;
+        if (wrapper && wrapper.offsetHeight > toolbarHeight) {
+            editor.container.style.height = (wrapper.offsetHeight - toolbarHeight) + 'px';
+            editor.resize();
+        }
+    }
+    const scroller = editor.renderer.scroller;
+    if (scroller && lang.editorLabel) {
+        // Translated name, ACE only has an English one
+        scroller.setAttribute('aria-label', lang.editorLabel);
+        scroller.setAttribute('aria-describedby', 'editor-keyboard-help');
+    }
+
+    // The find / replace box is created when it is used for the first time
+    const searchBoxObserver = new MutationObserver(function () {
+        const searchBox = editor.container.querySelector('.ace_search');
+        if (searchBox && !searchBox.hasAttribute('data-ls-a11y')) {
+            makeEditorSearchBoxAccessible(searchBox, lang);
+        }
+    });
+    // Depending on the ACE version the box is added to the editor container or to its scroller
+    searchBoxObserver.observe(editor.container, {childList: true});
+    if (scroller) {
+        searchBoxObserver.observe(scroller, {childList: true});
+    }
+}
+
+/**
+ * The controls of the ACE find / replace box are spans that could only be used with the mouse,
+ * and the Tab key only switched between its two fields.
+ * They become buttons that can be reached with Tab and used with Enter or Space, the number of results is announced.
+ *
+ * @param {HTMLElement} searchBox
+ * @param {object} lang
+ */
+function makeEditorSearchBoxAccessible(searchBox, lang)
+{
+    searchBox.setAttribute('data-ls-a11y', '1');
+    const names = {hide: lang.close, findPrev: lang.previous, findNext: lang.next};
+    const toggles = ['toggleRegexpMode', 'toggleCaseSensitive', 'toggleWholeWords', 'searchInSelection', 'toggleReplace'];
+
+    const syncToggles = function () {
+        searchBox.querySelectorAll('[action]').forEach(function (control) {
+            const action = control.getAttribute('action');
+            if (action === 'toggleReplace') {
+                const replaceForm = searchBox.querySelector('.ace_replace_form');
+                control.setAttribute('aria-expanded', replaceForm && replaceForm.style.display !== 'none' ? 'true' : 'false');
+            } else if (toggles.indexOf(action) !== -1) {
+                control.setAttribute('aria-pressed', control.classList.contains('checked') ? 'true' : 'false');
+            }
+        });
+    };
+
+    searchBox.querySelectorAll('[action]').forEach(function (control) {
+        const action = control.getAttribute('action');
+        control.setAttribute('role', 'button');
+        control.setAttribute('tabindex', '0');
+        // The toggles only show a symbol, their title is their name; the other titles are shortcuts
+        const name = names[action] || (toggles.indexOf(action) !== -1 ? control.getAttribute('title') : null);
+        if (name) {
+            control.setAttribute('aria-label', name);
+        }
+    });
+    searchBox.querySelectorAll('input.ace_search_field').forEach(function (field) {
+        field.setAttribute('aria-label', field.getAttribute('placeholder'));
+    });
+    const counter = searchBox.querySelector('.ace_search_counter');
+    if (counter) {
+        counter.setAttribute('role', 'status');
+        counter.setAttribute('aria-live', 'polite');
+    }
+    syncToggles();
+
+    // In the capture phase, before the key handling of ACE on the box
+    searchBox.addEventListener('keydown', function (event) {
+        if (event.key === 'Tab') {
+            // Let the browser move the focus through all controls of the box
+            event.stopPropagation();
+            return;
+        }
+        const control = event.target instanceof Element ? event.target.closest('[action][role="button"]') : null;
+        if (control && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            event.stopPropagation();
+            control.click();
+        }
+    }, true);
+    searchBox.addEventListener('click', function () {
+        window.setTimeout(syncToggles, 0);
+    });
+}
 
 // Creates a toolbar.
 function createToolbar(element, editor)
@@ -139,5 +256,4 @@ function createToolbar(element, editor)
     {
         editor.commands.exec('replace', editor);
     });
-    editor.focus();
 }
