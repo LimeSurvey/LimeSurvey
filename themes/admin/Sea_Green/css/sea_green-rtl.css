@@ -17477,6 +17477,9 @@ body {
   border-radius: 35px;
   text-align: center;
 }
+.btn-circle [class^=ri-], .btn-circle [class*=" ri-"] {
+  vertical-align: 0;
+}
 
 .btn-black60 {
   color: #fff;
@@ -19820,6 +19823,9 @@ input[type=datetime-local] {
 }
 #sidebar .subpanel {
   font-size: 14px;
+}
+#sidebar .subpanel .wrapper > .icon {
+  vertical-align: 0;
 }
 #sidebar .subpanel.level-0 .menu-selected {
   background: linear-gradient(to left, #40ab46 0px, #40ab46 6px, #fff 6px, #fff 100%);
