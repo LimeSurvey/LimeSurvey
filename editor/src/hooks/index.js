@@ -26,6 +26,8 @@ export * from './useDebounce'
 export * from './useConditionDesigner'
 export * from './useCloseConditionPopups'
 export * from './feedback'
+// Only used by the cloud editor
+export * from './useSurveyUpdatePermission'
 export * from './useResponses'
 export * from './useDebouncedCallback'
 export * from './useResponses'
