@@ -158,7 +158,6 @@ class SurveyPatchPermissionTest extends TestBaseClass
         try {
             $this->runPatch([$op]);
 
-            \Question::model()->resetCache();
             $this->assertSame($existing->title, \Question::model()->findByPk($existing->qid)->title);
             $this->assertSame($questionsBefore + 1, $this->countQuestions());
         } finally {
