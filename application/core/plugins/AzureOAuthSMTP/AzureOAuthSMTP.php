@@ -85,7 +85,9 @@ class AzureOAuthSMTP extends SmtpOAuthPluginBase
     }
 
     /**
-     * @inheritdoc
+     * Returns the Microsoft Entra ID OAuth provider for the given credentials.
+     * @param array<string,string> $credentials the plugin credentials (clientId, clientSecret and tenantId)
+     * @return \IpwSystems\OAuth2\Client\Provider\EntraID the configured OAuth provider
      */
     protected function getProvider($credentials)
     {
@@ -97,11 +99,10 @@ class AzureOAuthSMTP extends SmtpOAuthPluginBase
             'redirectUri' => $redirectUri,
             'accessType' => 'offline',
             'prompt' => 'consent',
+            // PKCE would need the code verifier kept between the redirect and the callback, which the OAuth flow doesn't do yet
+            'pkceMethod' => null,
         ];
-        /**
-         * @psalm-suppress UndefinedClass
-         */
-        return new Greew\OAuth2\Client\Provider\Azure($params);
+        return new IpwSystems\OAuth2\Client\Provider\EntraID($params);
     }
 
     /**

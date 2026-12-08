@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c3cf745e6f00126796344f5151f14241",
+    "content-hash": "4705f76cb6e18762ee4666d8c65f7de0",
     "packages": [
         {
             "name": "anper/iuliia",
@@ -223,50 +223,6 @@
                 }
             ],
             "time": "2025-10-28T21:47:52+00:00"
-        },
-        {
-            "name": "greew/oauth2-azure-provider",
-            "version": "v1.0.4",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/greew/oauth2-azure-provider.git",
-                "reference": "64f6c910299046ad2241b55cf6509fb697fc6ab5"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/greew/oauth2-azure-provider/zipball/64f6c910299046ad2241b55cf6509fb697fc6ab5",
-                "reference": "64f6c910299046ad2241b55cf6509fb697fc6ab5",
-                "shasum": ""
-            },
-            "require": {
-                "guzzlehttp/psr7": "^2.4",
-                "league/oauth2-client": "^2.6",
-                "php": "^7.3 || ^7.4 || ^8.0 || ^8.1 || ^8.2 || ^8.3",
-                "psr/http-message": "^1.0"
-            },
-            "require-dev": {
-                "mockery/mockery": "^1.3.5",
-                "phpunit/phpunit": "^9.5",
-                "roave/security-advisories": "dev-latest",
-                "squizlabs/php_codesniffer": "^3.0"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Greew\\OAuth2\\Client\\Provider\\": "src/Provider/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "GPL-3.0-or-later"
-            ],
-            "description": "An OAuth2 client provider for Microsoft Azure to be used with thephpleague/oauth2-client",
-            "support": {
-                "issues": "https://github.com/greew/oauth2-azure-provider/issues",
-                "source": "https://github.com/greew/oauth2-azure-provider/tree/v1.0.4"
-            },
-            "time": "2024-04-09T08:46:01+00:00",
-            "published-time": "2024-04-09T08:48:18+00:00"
         },
         {
             "name": "guzzlehttp/guzzle",
@@ -640,6 +596,48 @@
             },
             "time": "2024-08-20T02:43:29+00:00",
             "published-time": "2024-08-20T03:01:09+00:00"
+        },
+        {
+            "name": "ipwsystems/oauth2-entraid-provider",
+            "version": "2.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://bitbucket.org/ipwsystems/oauth2-entraid-provider.git",
+                "reference": "ba6d4f915761a9da6825d0021a6a043c3a7e8412"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://bitbucket.org/ipwsystems/oauth2-entraid-provider/get/ba6d4f915761a9da6825d0021a6a043c3a7e8412.zip",
+                "reference": "ba6d4f915761a9da6825d0021a6a043c3a7e8412",
+                "shasum": ""
+            },
+            "require": {
+                "guzzlehttp/psr7": "^2.12.3",
+                "league/oauth2-client": "^2.7",
+                "php": "^8.2",
+                "psr/http-message": "^1.0.0 || ^2.0.0"
+            },
+            "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3.64",
+                "phpunit/phpunit": "^11"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "IpwSystems\\OAuth2\\Client\\Provider\\": "src/Provider/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "An OAuth2 client provider for Microsoft Entra ID to be used with thephpleague/oauth2-client",
+            "homepage": "https://bitbucket.org/ipwsystems/oauth2-entraid-provider",
+            "support": {
+                "source": "https://bitbucket.org/ipwsystems/oauth2-entraid-provider/src/ba6d4f915761a9da6825d0021a6a043c3a7e8412/?at=2.0.0"
+            },
+            "time": "2026-11-25T13:11:01+00:00",
+            "published-time": "2026-11-25T13:16:13+00:00"
         },
         {
             "name": "khaled.alshamaa/ar-php",
