@@ -28,6 +28,7 @@ export const Input = ({
   paddinRight = '40px',
   paddingLeft = '40px',
   disabled = false,
+  readOnly = false,
   max = Infinity,
   min = -Infinity,
   className = '',
@@ -61,10 +62,11 @@ export const Input = ({
     noPermissionDisabled,
     noAccessDisabled,
   })
-  // Locked only for a missing permission: Read-only keeps the text copyable.
-  // Browsers ignore readOnly on these types, so they stay disabled
+  // Locked only for a missing permission, or only shown: Read-only keeps the
+  // text copyable. Browsers ignore readOnly on these types, so they stay disabled
   const canBeReadOnly = !TYPES_WITHOUT_READ_ONLY.includes(type)
-  const inputReadOnly = isReadOnly && canBeReadOnly
+  const inputReadOnly =
+    canBeReadOnly && (isReadOnly || (readOnly && !inputLocked))
   const inputDisabled = inputLocked && !inputReadOnly
 
   useEffect(() => {

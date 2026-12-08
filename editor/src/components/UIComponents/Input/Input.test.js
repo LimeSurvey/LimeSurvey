@@ -210,3 +210,27 @@ describe('Input with noPermissionDisabled', () => {
     expect(screen.getByTestId('permission-input')).toBeEnabled()
   })
 })
+
+describe('Input with readOnly', () => {
+  // E.g. a value that is only shown, but should stay selectable to copy it
+  test('Should be read-only, not disabled', async () => {
+    await renderWithProviders(
+      <Input dataTestId={'read-only-input'} readOnly={true} />
+    )
+
+    expect(screen.getByTestId('read-only-input')).toHaveAttribute('readonly')
+    expect(screen.getByTestId('read-only-input')).toBeEnabled()
+  })
+
+  test('Should stay disabled on an active survey', async () => {
+    await renderWithProviders(
+      <Input
+        dataTestId={'active-read-only-input'}
+        readOnly={true}
+        activeDisabled={true}
+      />
+    )
+
+    expect(screen.getByTestId('active-read-only-input')).toBeDisabled()
+  })
+})
