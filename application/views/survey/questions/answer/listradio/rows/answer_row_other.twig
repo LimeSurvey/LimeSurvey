@@ -19,11 +19,14 @@
 #}
 
 {# Name of the group, radio and text input : text before and text after the input ("left|right" in other_replace_text), else question text #}
+{# Rendered text: an expression (LEMtailor span) can be filled later on the page, it is kept #}
+{% set EMothertext = processString(othertext) %}
+{% set EMotherTextRight = (otherTextRight is defined and otherTextRight|length > 0) ? processString(otherTextRight) : '' %}
 {% set otherLabelledby = '' %}
-{% if othertext|trim is not empty %}
+{% if EMothertext|trim is not empty %}
     {% set otherLabelledby = 'label-id-' ~ name %}
 {% endif %}
-{% if otherTextRight is defined and otherTextRight|trim|length > 0 %}
+{% if EMotherTextRight|trim is not empty %}
     {% set otherLabelledby = (otherLabelledby ~ ' suffix-id-' ~ name)|trim %}
 {% endif %}
 {% if otherLabelledby is empty %}
@@ -42,7 +45,7 @@
             aria-labelledby="{{ otherLabelledby }}"
             />
 
-            <label for="SOTH{{ name }}" class="control-label label-radio" id="label-id-{{ name }}">{{ processString(othertext) }}</label>
+            <label for="SOTH{{ name }}" class="control-label label-radio" id="label-id-{{ name }}">{{ EMothertext }}</label>
         </div>
 
         <!-- comment -->
@@ -64,7 +67,7 @@
 
         {% if otherTextRight is defined and otherTextRight|length >0 %}
             <div class="othertext-suffix-label col-auto" id="suffix-id-{{ name }}">
-                {{ processString(otherTextRight) }}
+                {{ EMotherTextRight }}
             </div>
         {% endif %}
     <script>
