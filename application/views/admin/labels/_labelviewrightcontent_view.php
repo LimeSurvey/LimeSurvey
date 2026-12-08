@@ -103,7 +103,6 @@
                         </div>
                     </div>
                 </div>
-            </div>
               <input type='hidden' name='lid' value='<?php
                 echo $lid; ?>'/>
               <input type='hidden' name='action' value='importlabelresources'/>
