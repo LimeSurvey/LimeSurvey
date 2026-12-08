@@ -47,6 +47,12 @@ class TokenTest extends TestBaseClass
         $token = Token::create(self::$surveyId);
         $token->setAttributes(['firstname' => 'Empty', 'token' => '$$$']);
         $this->assertFalse($token->encryptSave(true), 'Access code with only characters not allowed is refused');
+
+        $token = Token::create(self::$surveyId);
+        $token->setAttributes(['firstname' => 'Array', 'token' => ['arraycode']]);
+        $this->assertFalse($token->encryptSave(true), 'Access code given as an array is refused');
+        $this->assertArrayHasKey('token', $token->getErrors());
+        $this->assertSame('0', (string) Token::model(self::$surveyId)->countByAttributes(['token' => 'Array']));
     }
 
     /**

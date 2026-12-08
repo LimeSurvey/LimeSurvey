@@ -31,6 +31,11 @@ class LSYii_AccessCodeValidator extends CValidator
      */
     protected function validateAttribute($object, $attribute)
     {
+        // An array or object (e.g. posted through the API) is not an access code, don't convert it to a string
+        if (is_array($object->$attribute) || is_object($object->$attribute)) {
+            $this->addError($object, $attribute, Yii::t('yii', '{attribute} is invalid.'));
+            return;
+        }
         if ($object instanceof LSActiveRecord && !$object->isAttributeModifiedFromStored($attribute)) {
             return;
         }
