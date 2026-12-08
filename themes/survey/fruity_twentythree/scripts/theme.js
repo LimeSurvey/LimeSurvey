@@ -1439,6 +1439,13 @@ var DeselectSinglechoiceOtherScripts = function () {
         otherTextField.value = '';
       }
 
+      // Standard list-radio: the text input leaves the tab order and gets its hint back (core answer_row_other.twig)
+      var otherTextHintId = 'hint-' + name + '-othertext';
+      if (otherTextField && document.getElementById(otherTextHintId)) {
+        otherTextField.setAttribute('tabindex', '-1');
+        otherTextField.setAttribute('aria-describedby', otherTextHintId);
+      }
+
       // Bootstrap buttons: hide the other text container and clear the aux field
       var otherContainer = document.getElementById('div' + name + 'other');
       if (otherContainer) {

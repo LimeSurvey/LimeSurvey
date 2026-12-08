@@ -90,10 +90,12 @@
                     inputText.setAttribute('aria-describedby', 'hint-{{ name }}-othertext');
                 }
             };
-            Array.prototype.forEach.call(document.getElementsByName('{{ name }}'), function (radio) {
-                radio.addEventListener('change', updateOtherText);
+            /* On the list: rows after this one (e.g. "No answer") are not rendered yet */
+            item.closest('ul').addEventListener('change', function (event) {
+                if (event.target.name === '{{ name }}') {
+                    updateOtherText();
+                }
             });
-            document.addEventListener('ls:singlechoiceDeselected', updateOtherText);
 
             ['.other-text-item', '.othertext-suffix-label'].forEach(function (sel) {
                 var el = item.querySelector(sel);
