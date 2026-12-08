@@ -68,7 +68,7 @@
             </div>
         {% endif %}
     <script>
-        $("#answer{{ name }}othertext").on("keyup",function(){
+        $("#answer{{ name }}othertext").on("input",function(){
             if($.trim($(this).val())!=''){ $('#SOTH{{ name }}').click(); };
         });
         (function () {
