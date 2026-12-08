@@ -14,10 +14,13 @@ class SurveyActivateRestorePermissionTest extends TestBaseClass
     /** @var int A user who may activate the survey, but not create responses. */
     private static int $activationUserId;
 
-    /** @var int A user who may create responses, but not participants. */
+    /** @var int A user who may create responses, but not activate the survey. */
+    private static int $responsesOnlyUserId;
+
+    /** @var int A user who may activate the survey and create responses, but not participants. */
     private static int $responsesUserId;
 
-    /** @var int A user who may create responses and participants. */
+    /** @var int A user who may activate the survey and create responses and participants. */
     private static int $participantsUserId;
 
     /**
@@ -31,12 +34,16 @@ class SurveyActivateRestorePermissionTest extends TestBaseClass
         self::importSurvey(self::$surveysFolder . '/limesurvey_survey_376789_quotas.lss');
 
         self::$activationUserId = self::createUser('restoreactivation');
+        self::$responsesOnlyUserId = self::createUser('restoreresponsesonly');
         self::$responsesUserId = self::createUser('restoreresponses');
         self::$participantsUserId = self::createUser('restoreparticipants');
 
         self::addSurveyPermission(self::$activationUserId, 'surveyactivation', 'update_p');
-        self::addSurveyPermission(self::$responsesUserId, 'responses', 'create_p');
-        self::addSurveyPermission(self::$participantsUserId, 'responses', 'create_p');
+        self::addSurveyPermission(self::$responsesOnlyUserId, 'responses', 'create_p');
+        foreach ([self::$responsesUserId, self::$participantsUserId] as $userId) {
+            self::addSurveyPermission($userId, 'surveyactivation', 'update_p');
+            self::addSurveyPermission($userId, 'responses', 'create_p');
+        }
         self::addSurveyPermission(self::$participantsUserId, 'tokens', 'create_p');
     }
 
@@ -48,7 +55,13 @@ class SurveyActivateRestorePermissionTest extends TestBaseClass
     public static function tearDownAfterClass(): void
     {
         \Yii::app()->session['loginID'] = 1;
-        foreach ([self::$activationUserId, self::$responsesUserId, self::$participantsUserId] as $userId) {
+        $userIds = [
+            self::$activationUserId,
+            self::$responsesOnlyUserId,
+            self::$responsesUserId,
+            self::$participantsUserId,
+        ];
+        foreach ($userIds as $userId) {
             \Permission::model()->deleteAllByAttributes(['uid' => $userId]);
             \User::model()->deleteByPk($userId);
         }
@@ -80,11 +93,27 @@ class SurveyActivateRestorePermissionTest extends TestBaseClass
     }
 
     /**
-     * Without an archived participant table, the response create permission is enough.
+     * A restore is part of reactivating the survey: The response create
+     * permission alone isn't enough, so the archives can't be restored into an
+     * active survey on their own.
      *
      * @return void
      */
-    public function testRestoreWithoutArchivedParticipantsNeedsOnlyTheResponseCreatePermission(): void
+    public function testRestoreNeedsTheActivationPermission(): void
+    {
+        \Yii::app()->session['loginID'] = self::$responsesOnlyUserId;
+
+        $this->expectException(PermissionDeniedException::class);
+        $this->getSurveyActivate()->checkRestorePermission(self::$surveyId);
+    }
+
+    /**
+     * Without an archived participant table, the activation and the response
+     * create permission are enough.
+     *
+     * @return void
+     */
+    public function testRestoreWithoutArchivedParticipantsNeedsActivationAndResponseCreate(): void
     {
         \Yii::app()->session['loginID'] = self::$responsesUserId;
 

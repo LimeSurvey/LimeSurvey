@@ -110,9 +110,10 @@ class SurveyActivate
     }
 
     /**
-     * Checks that the current user may restore the survey's archives, as in the
-     * classic editor: Restoring the responses needs the response create
-     * permission, and restoring an archived participant table also needs the
+     * Checks that the current user may restore the survey's archives. A restore
+     * is part of reactivating the survey, so it needs the activation permission.
+     * As in the classic editor, restoring the responses also needs the response
+     * create permission, and restoring an archived participant table the
      * participant create or the survey settings update permission.
      *
      * @param int $surveyId The survey to restore.
@@ -121,7 +122,10 @@ class SurveyActivate
      */
     public function checkRestorePermission(int $surveyId): void
     {
-        if (!$this->permission->hasSurveyPermission($surveyId, 'responses', 'create')) {
+        if (
+            !$this->permission->hasSurveyPermission($surveyId, 'surveyactivation', 'update')
+            || !$this->permission->hasSurveyPermission($surveyId, 'responses', 'create')
+        ) {
             throw new PermissionDeniedException('Permission denied for this survey');
         }
         require_once "application/helpers/admin/import_helper.php";

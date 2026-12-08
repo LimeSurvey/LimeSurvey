@@ -129,6 +129,14 @@ describe('getOperationPermissionStates', () => {
     ).toEqual([SETTINGS, STATES.HAS_TOKENS_DELETE_PERMISSION])
   })
 
+  // A restore is part of reactivating the survey, as the server checks
+  test('restoring the archived responses also needs the activation permission', () => {
+    expect(getOperationPermissionStates(op(Entities.importResponses))).toEqual([
+      STATES.HAS_RESPONSES_CREATE_PERMISSION,
+      STATES.HAS_SURVEY_ACTIVATION_PERMISSION,
+    ])
+  })
+
   test('other changes need the permission of their entity', () => {
     expect(getOperationPermissionStates(op(Entities.survey))).toEqual([
       SETTINGS,
