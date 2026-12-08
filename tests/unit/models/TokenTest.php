@@ -32,7 +32,25 @@ class TokenTest extends TestBaseClass
     }
 
     /**
-     * An access code that becomes an existing access code once sanitized is refused.
+     * A new access code with characters that are not allowed is refused, not saved as another access code.
+     *
+     * @return void
+     */
+    public function testAccessCodeWithCharactersNotAllowedIsRefused()
+    {
+        $token = Token::create(self::$surveyId);
+        $token->setAttributes(['firstname' => 'Refused', 'token' => 'not$allowed']);
+        $this->assertFalse($token->encryptSave(true), 'Participant with characters not allowed in the access code is refused');
+        $this->assertArrayHasKey('token', $token->getErrors());
+        $this->assertSame('0', (string) Token::model(self::$surveyId)->countByAttributes(['token' => 'notallowed']));
+
+        $token = Token::create(self::$surveyId);
+        $token->setAttributes(['firstname' => 'Empty', 'token' => '$$$']);
+        $this->assertFalse($token->encryptSave(true), 'Access code with only characters not allowed is refused');
+    }
+
+    /**
+     * Surrounding whitespace is removed from the access code before the unique check, so it can't create a duplicate.
      *
      * @return void
      */
@@ -43,10 +61,30 @@ class TokenTest extends TestBaseClass
         $this->assertTrue($token->encryptSave(true), 'Saved first participant');
 
         $duplicate = Token::create(self::$surveyId);
-        $duplicate->setAttributes(['firstname' => 'Second', 'token' => 'unique$after$sanitize']);
-        $this->assertFalse($duplicate->encryptSave(true), 'Participant with the same sanitized access code is refused');
+        $duplicate->setAttributes(['firstname' => 'Second', 'token' => ' uniqueaftersanitize ']);
+        $this->assertFalse($duplicate->encryptSave(true), 'Participant with the same access code once sanitized is refused');
         $this->assertArrayHasKey('token', $duplicate->getErrors());
         $this->assertSame('1', (string) Token::model(self::$surveyId)->countByAttributes(['token' => 'uniqueaftersanitize']));
+
+        $spaces = Token::create(self::$surveyId);
+        $spaces->setAttributes(['firstname' => 'Third', 'token' => ' withspaces ']);
+        $this->assertTrue($spaces->encryptSave(true), 'Surrounding whitespace is allowed');
+        $this->assertSame('withspaces', $spaces->token);
+    }
+
+    /**
+     * A saved participant whose access code has characters not allowed by the current pattern can still be saved.
+     *
+     * @return void
+     */
+    public function testSavedAccessCodeIsNotChecked()
+    {
+        \Yii::app()->db->createCommand()->insert('{{tokens_' . self::$surveyId . '}}', ['firstname' => 'Old', 'token' => 'old.code']);
+        $token = Token::model(self::$surveyId)->findByAttributes(['token' => 'old.code']);
+        $token->decrypt();
+        $token->firstname = 'Older';
+        $this->assertTrue($token->encryptSave(true), 'Participant with an access code saved earlier can still be saved');
+        $this->assertSame([], $token->getErrors());
     }
 
     /**
