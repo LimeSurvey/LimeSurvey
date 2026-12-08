@@ -2059,9 +2059,9 @@ class userstatistics_helper
     /**
      * Generates the public statistics of all responses, without any filter
      *
-     * @param int $surveyid The survey ID
+     * @param int $surveyid The survey ID, checked by the caller (public statistics enabled)
      * @param array $allfields Field names of the questions shown in the public statistics (not used anymore, kept for compatibility)
-     * @param array|string $q2show Field names to show, or 'all' for every question of the survey
+     * @param array|string $q2show Field names to show (array or "+"-separated string), or 'all' for every question of the survey
      * @param integer $usegraph 1 to show graphs, 0 otherwise
      * @param string $outputType Optional - Can be xls, html or pdf - Defaults to pdf
      * @param string $pdfOutput Sets the target for the PDF output: DD=File download , F=Save file to local disk
@@ -2071,11 +2071,8 @@ class userstatistics_helper
      */
     public function generate_statistics($surveyid, $allfields, $q2show = 'all', $usegraph = 0, $outputType = 'pdf', $pdfOutput = 'I', $sLanguageCode = null, $browse = true)
     {
-        if (!isset($surveyid)) {
-            $surveyid = (int) returnGlobal('sid');
-        } else {
-            $surveyid = (int) $surveyid;
-        }
+        // The survey comes from the caller only, never from the request (bug #20936).
+        $surveyid = (int) $surveyid;
 
         $survey = Survey::model()->findByPk($surveyid);
 
@@ -2184,18 +2181,9 @@ class userstatistics_helper
                 //$allfields[]=$myField;
             }
         } else {
-            // This gets all the 'to be shown questions' from the POST and puts these into an array
-            if (!is_array($q2show)) {
-                $summary = returnGlobal('summary');
-            } else {
-                $summary = $q2show;
-            }
-
-            //print_r($_POST);
-            //if $summary isn't an array we create one
-            if (isset($summary) && !is_array($summary)) {
-                $summary = explode("+", (string) $summary);
-            }
+            // The questions to show come from the caller only, never from the request (bug #20936).
+            // A string is a list of field names separated by "+".
+            $summary = is_array($q2show) ? $q2show : explode("+", (string) $q2show);
         }
 
         /**
@@ -2325,10 +2313,10 @@ class userstatistics_helper
                 }
                 $sOutputHTML .= "<tr><td>&nbsp</td></tr>";
                 if ($outputType == 'html' && $browse === true && Permission::model()->hasSurveyPermission($surveyid, 'responses', 'read')) {
-                    //add a buttons to browse results
+                    //add a buttons to browse results, without statistics filter as none is applied here (bug #20936)
                     $sOutputHTML .= "<tr><td clospan='2' style='text-align:center'>";
-                    $sOutputHTML .= CHtml::link(gT("Browse"), ["responses/browse", 'surveyId' => $surveyid, 'statfilter' => 1], array('class' => 'button btn-link'));
-                    $sOutputHTML .= CHtml::link(gT("Export"), ["admin/export", "sa" => 'exportresults', 'surveyid' => $surveyid, 'statfilter' => 1], array('class' => 'button btn-link'));
+                    $sOutputHTML .= CHtml::link(gT("Browse"), ["responses/browse", 'surveyId' => $surveyid], array('class' => 'button btn-link'));
+                    $sOutputHTML .= CHtml::link(gT("Export"), ["admin/export", "sa" => 'exportresults', 'surveyid' => $surveyid], array('class' => 'button btn-link'));
                     $sOutputHTML .= "</td></tr>";
                 }
                 $sOutputHTML .= "</table></div>\n";

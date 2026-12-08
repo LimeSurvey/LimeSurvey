@@ -92,6 +92,24 @@ class UserStatisticsIgnoresFiltersTest extends TestBaseClass
     }
 
     /**
+     * The questions to show come from the caller only: a "summary" sent with the request
+     * does not add a question to the statistics.
+     *
+     * @return void
+     */
+    public function testRequestSummaryIsIgnored()
+    {
+        $fieldname = 'Q' . self::$listQuestion->qid;
+        $_POST['summary'] = 'TQ' . self::$textQuestion->qid;
+
+        $html = (new \userstatistics_helper())->generate_statistics(self::$surveyId, [$fieldname], $fieldname, 0, 'html', null, 'en', false);
+        $counts = StatisticsListOtherCountData::countsFromHtml($html);
+
+        $this->assertArrayHasKey(gT('Other'), $counts, 'The requested list question is missing');
+        $this->assertArrayNotHasKey(gT('Answer'), $counts, 'The text question from the request summary is shown');
+    }
+
+    /**
      * The listing of text answers does not use the filters the admin statistics store in the session.
      *
      * @return void
