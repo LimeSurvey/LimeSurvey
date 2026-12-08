@@ -21,7 +21,7 @@
     },
     "browserslist": "> 0.25%, not dead",
     "resolutions": {
-        "cross-spawn": "7.0.6",
-        "serialize-javascript": "7.1.0"
+        "cross-spawn": "^7.1.0",
+        "serialize-javascript": "^7.1.3"
     }
 }

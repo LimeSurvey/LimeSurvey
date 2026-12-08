@@ -4,17 +4,22 @@ import 'tests/mocks'
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { QT_L_LIST } from 'helpers'
+import { QT_D_DATE, QT_L_LIST } from 'helpers'
 import { renderWithProviders } from 'tests/testUtils'
 
 import { ChartRendererV2 } from './ChartRenderV2'
+import { statisticsGraphs } from './ChartsUtils'
 
 // Recharts' d3 dependencies are ESM-only and don't load under Jest; stub the
-// charts and expose the orientation they receive.
+// charts and expose the orientation they receive and the "other" click.
 jest.mock('./Charts/index.js', () => {
   const stub = (testId) => {
-    const ChartStub = ({ orientation }) => (
-      <div data-testid={testId} data-orientation={orientation} />
+    const ChartStub = ({ orientation, onViewOther }) => (
+      <div data-testid={testId} data-orientation={orientation}>
+        {onViewOther && (
+          <button data-testid={`${testId}-other`} onClick={onViewOther} />
+        )}
+      </div>
     )
     return ChartStub
   }
@@ -31,6 +36,14 @@ jest.mock('./Charts/index.js', () => {
     DoughnutChart: stub('doughnut-chart'),
   }
 })
+
+// The date/time views load their own data; stub them to see which one opens.
+jest.mock('./DateTimeCalendar.js', () => ({
+  DateTimeCalendar: () => <div data-testid="date-time-calendar" />,
+}))
+jest.mock('./DateTimeTable.js', () => ({
+  DateTimeTable: () => <div data-testid="date-time-table" />,
+}))
 
 const data = [
   { key: 'A1', title: 'Every day', value: 2, percentageValue: 20 },
@@ -257,5 +270,137 @@ describe('ChartRendererV2 bar chart orientation', () => {
     const [firstChart, secondChart] = screen.getAllByTestId('bar-chart')
     expect(firstChart).toHaveAttribute('data-orientation', 'horizontal')
     expect(secondChart).toHaveAttribute('data-orientation', 'vertical')
+  })
+})
+
+describe('ChartRendererV2 "other" answers', () => {
+  const dataWithOther = [
+    ...data,
+    {
+      key: 'other',
+      title: 'Other',
+      value: 3,
+      otherAnswers: [{ text: 'Darts', count: 3 }],
+    },
+  ]
+
+  const getOtherAnswers = () =>
+    document.querySelector('.responses-statistics-other-answers')
+
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = jest.fn()
+  })
+
+  test('clicking "Other" in the bar chart opens and closes the list', async () => {
+    await renderCard({ data: dataWithOther })
+    expect(getOtherAnswers()).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('bar-chart-other'))
+    expect(getOtherAnswers()).toHaveTextContent('Darts')
+
+    await userEvent.click(screen.getByTestId('bar-chart-other'))
+    expect(getOtherAnswers()).not.toBeInTheDocument()
+  })
+
+  test('the list stays open in the table, where the "Other" row closes it', async () => {
+    await renderCard({ data: dataWithOther })
+    await userEvent.click(screen.getByTestId('bar-chart-other'))
+
+    await userEvent.click(
+      screen.getByTestId('toggleButton-chart-view-0-option-2')
+    )
+    expect(getOtherAnswers()).toBeInTheDocument()
+
+    await userEvent.click(
+      document.querySelector('.responses-statistics-table-other')
+    )
+    expect(getOtherAnswers()).not.toBeInTheDocument()
+  })
+
+  test('the table "Other" button keeps focus and announces the open list', async () => {
+    await renderCard({ data: dataWithOther })
+    await userEvent.click(
+      screen.getByTestId('toggleButton-chart-view-0-option-2')
+    )
+    const button = document.querySelector('.responses-statistics-table-other')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+
+    await userEvent.click(button)
+
+    expect(document.querySelector('.responses-statistics-table-other')).toBe(
+      button
+    )
+    expect(button).toHaveFocus()
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(button.getAttribute('aria-controls')).toBe(getOtherAnswers().id)
+  })
+
+  test('"Other" is not clickable without its answers', async () => {
+    await renderCard({
+      data: [...data, { key: 'other', title: 'Other', value: 3 }],
+    })
+
+    expect(screen.queryByTestId('bar-chart-other')).not.toBeInTheDocument()
+  })
+
+  test('an "Other" nobody chose opens no list, and is plain text in the table', async () => {
+    await renderCard({
+      data: [
+        ...data,
+        { key: 'other', title: 'Other', value: 0, otherAnswers: [] },
+      ],
+    })
+
+    await userEvent.click(screen.getByTestId('bar-chart-other'))
+    expect(getOtherAnswers()).not.toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByTestId('toggleButton-chart-view-0-option-2')
+    )
+    expect(
+      document.querySelector('.responses-statistics-table-other')
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Other')).toBeInTheDocument()
+  })
+})
+
+describe('ChartRendererV2 date/time question', () => {
+  const dateQuestion = { type: QT_D_DATE, code: 'Q2', title: 'When?' }
+  const dateData = [{ key: 'Q2', title: 'When?', value: 3 }]
+
+  test('opens on the calendar and offers the table too', async () => {
+    await renderCard({ data: dateData, question: dateQuestion })
+
+    expect(screen.getByTestId('date-time-calendar')).toBeInTheDocument()
+    expect(
+      screen.getByTestId('toggleButton-chart-view-0-option-1')
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByTestId('toggleButton-chart-view-0-option-2')
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByTestId('toggleButton-chart-view-0-option-1')
+    )
+    expect(screen.getByTestId('date-time-table')).toBeInTheDocument()
+  })
+
+  test('opens on the table when the question setting asks for it', async () => {
+    await renderCard({
+      data: dateData,
+      question: { ...dateQuestion, chartType: statisticsGraphs.TABLE },
+    })
+
+    expect(screen.getByTestId('date-time-table')).toBeInTheDocument()
+  })
+
+  test('a time-only question has no calendar, only the table', async () => {
+    await renderCard({
+      data: dateData,
+      question: { ...dateQuestion, hasDate: false, hasTime: true },
+    })
+
+    expect(screen.queryByTestId('date-time-calendar')).not.toBeInTheDocument()
+    expect(screen.getByTestId('date-time-table')).toBeInTheDocument()
   })
 })

@@ -512,6 +512,8 @@ function LEMconvert_value( fValueToReplace, iStrict, sTranslateFromList, sTransl
     {
         return null;
     }
+    // Same characters as PHP trim() in exprmgr_convert_value: JS trim() also removes Unicode spaces like U+00A0
+    var phpTrimPattern = /^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g;
     aFromValues = sTranslateFromList.split(",");
     aToValues = sTranslateToList.split(",");
     if ( (aFromValues.length > 0)  && (aFromValues.length == aToValues.length) )
@@ -525,7 +527,7 @@ function LEMconvert_value( fValueToReplace, iStrict, sTranslateFromList, sTransl
             }
             fCurrentDiff = Math.abs(aFromValues[i] - fValueToReplace);
             if (fCurrentDiff === 0) {
-                return aToValues[i];
+                return aToValues[i].replace(phpTrimPattern, '');
             } else if (i === 0) {
                 fMinimumDiff = fCurrentDiff;
             } else if ( fMinimumDiff > fCurrentDiff ) {
@@ -534,7 +536,7 @@ function LEMconvert_value( fValueToReplace, iStrict, sTranslateFromList, sTransl
             }
         }
         if ( iStrict != 1 ) {
-            return aToValues[iNearestIndex];
+            return aToValues[iNearestIndex].replace(phpTrimPattern, '');
         }
     }
     return null;
@@ -931,6 +933,29 @@ function LEMempty(v)
         return true;
     }
     return false;
+}
+
+/**
+ * Check whether a single choice question is answered with "No answer".
+ * When the question is on the current page and has a "No answer" radio, that radio must be checked:
+ * An untouched question (no preselected "No answer") is not answered with "No answer" yet.
+ * Otherwise an empty value means "No answer", like the empty "Please choose..." of a dropdown.
+ * @param {string} v The value of the question
+ * @param {string} sgqa The SGQA of the question, used as name of its radio inputs
+ * @return {boolean}
+ */
+function LEMis_noanswer(v, sgqa)
+{
+    if (!LEMempty(v)) {
+        return false;
+    }
+    var inputs = document.getElementsByName(sgqa);
+    for (var i = 0; i < inputs.length; i++) {
+        if (inputs[i].type === 'radio' && inputs[i].value === '') {
+            return inputs[i].checked;
+        }
+    }
+    return true;
 }
 
 function LEMbool(v)
@@ -1340,6 +1365,32 @@ function LEMval(alias, keepText)
     }
 }
 
+
+/**
+ * Round a float to the number of significant digits PHP uses when it prints a float (ini setting "precision").
+ * PHP prints 1850/100/20*0.1*100 as 9.25 while JavaScript prints 9.250000000000002: Without rounding the page
+ * shows another value than the one PHP calculates and saves.
+ * Used for the calculated results written into the page, not inside calculations.
+ * Integers and non-numbers are returned unchanged.
+ * @param {*} value
+ * @return {*}
+ */
+function LEMroundFloat(value)
+{
+    if (typeof value !== 'number' || !isFinite(value) || Math.floor(value) === value) {
+        return value;
+    }
+    // PHP default, used when the page does not tell the setting
+    var precision = 14;
+    if (typeof LSvar !== 'undefined' && typeof LSvar.floatPrecision === 'number') {
+        precision = LSvar.floatPrecision;
+    }
+    // With -1 PHP prints the shortest exact form, like JavaScript does. From 17 digits on PHP prints more digits than JavaScript.
+    if (precision < 1 || precision > 16) {
+        return value;
+    }
+    return parseFloat(value.toPrecision(precision));
+}
 
 /** Display number with comma as radix separator, if needed
  */

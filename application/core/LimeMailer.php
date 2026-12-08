@@ -17,25 +17,25 @@ class LimeMailer extends PHPMailer
      * Reset part
      */
     /* No reset */
-    const ResetNone = 0;
+    public const ResetNone = 0;
     /* Basic reset */
-    const ResetBase = 1;
+    public const ResetBase = 1;
     /* Complete reset : all except survey part , remind : you always can get a new one */
-    const ResetComplete = 2;
+    public const ResetComplete = 2;
 
     /**
      * Email methods
      */
     /* PHP mail() */
-    const MethodMail = 'mail';
+    public const MethodMail = 'mail';
     /* Sendmail */
-    const MethodSendmail = 'sendmail';
+    public const MethodSendmail = 'sendmail';
     /* Qmail */
-    const MethodQmail = 'qmail';
+    public const MethodQmail = 'qmail';
     /* SMTP */
-    const MethodSmtp = 'smtp';
+    public const MethodSmtp = 'smtp';
     /* Plugin */
-    const MethodPlugin = 'plugin';
+    public const MethodPlugin = 'plugin';
 
     /* @var null|integer $surveyId Current survey ID */
     public $surveyId;
@@ -141,6 +141,7 @@ class LimeMailer extends PHPMailer
      * @inheritdoc
      * Default exception to false (we use getError or getDebug)
      * WIP Set all needed fixed in params
+     * @param bool|null $exceptions whether PHPMailer should throw exceptions instead of only setting the error
      */
     public function __construct($exceptions = false)
     {
@@ -155,8 +156,8 @@ class LimeMailer extends PHPMailer
         $emailcharset = Yii::app()->getConfig("emailcharset");
 
         /* Set language for errors */
-        if (!$this->SetLanguage(Yii::app()->getConfig("defaultlang"), APPPATH . '/vendor/phpmailer/language/')) {
-            $this->SetLanguage('en', APPPATH . '/vendor/phpmailer/language/');
+        if (!self::setLanguage(Yii::app()->getConfig("defaultlang"), APPPATH . '/vendor/phpmailer/language/')) {
+            self::setLanguage('en', APPPATH . '/vendor/phpmailer/language/');
         }
         /* Default language to current one */
         $this->mailLanguage = Yii::app()->getLanguage();
@@ -360,6 +361,63 @@ class LimeMailer extends PHPMailer
             $this->addAddress($sEmailaddress, $oToken->firstname . " " . $oToken->lastname);
         }
         $this->addCustomHeader("X-tokenid", $oToken->token);
+    }
+
+    /**
+     * Add the List-Unsubscribe headers if the message offers an opt-out link
+     * Only token emails whose raw template uses OPTOUTURL or whose body contains the opt-out url get the headers,
+     * so that one click unsubscribe is not offered on emails without an opt-out link (e.g. registration or confirmation)
+     * List-Unsubscribe-Post (one click unsubscribe) is only added if the opt-out url uses HTTPS, as required by RFC 8058
+     * @see https://datatracker.ietf.org/doc/html/rfc2369
+     * @see https://datatracker.ietf.org/doc/html/rfc8058
+     * @return void
+     */
+    private function addListUnsubscribeHeaders()
+    {
+        if (empty($this->oToken)) {
+            return;
+        }
+        /* Do not add unsubscribe URL if not OPTOUTURL in body */
+        $optoutBaseUrl = $this->createListUnsubscribeUrl("/optout/tokens");
+        if (
+            strpos((string) $this->Body, $optoutBaseUrl) === false
+            && strpos((string) $this->rawBody, 'OPTOUTURL') === false
+        ) {
+            return;
+        }
+        // separate one click url, so that the OPTOUTURL replacement field always requires a confirmation
+        $unsubscribeUrl = $this->createListUnsubscribeUrl(
+            "/optout/oneclick",
+            [
+                "surveyid" => $this->surveyId,
+                "token" => $this->oToken->token,
+                "langcode" => $this->mailLanguage,
+            ]
+        );
+        // avoid duplicate headers if the same instance sends the message more than once
+        $this->clearCustomHeader("List-Unsubscribe");
+        $this->clearCustomHeader("List-Unsubscribe-Post");
+        $this->addCustomHeader("List-Unsubscribe", "<$unsubscribeUrl>");
+        // one click unsubscribe requires an HTTPS URI, over plain HTTP the receiver only gets the manual opt-out link
+        if (strtolower((string) parse_url($unsubscribeUrl, PHP_URL_SCHEME)) === 'https') {
+            $this->addCustomHeader("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+        }
+    }
+
+    /**
+     * Create an absolute url for the List-Unsubscribe headers the same way as the token replacement urls:
+     * validated against the allowed hosts to prevent host header injection, with a fallback to the request host
+     * @param string $route
+     * @param array<string, mixed> $params
+     * @return string
+     */
+    private function createListUnsubscribeUrl($route, $params = [])
+    {
+        $url = App()->createValidatedAbsoluteUrl($route, $params);
+        if ($url === false) {
+            $url = App()->getController()->createAbsoluteUrl($route, $params);
+        }
+        return $url;
     }
 
     /**
@@ -661,6 +719,7 @@ class LimeMailer extends PHPMailer
             $this->setError(gT('Email was not sent. One or more attachments did not exist.'));
             return false;
         }
+        $this->addListUnsubscribeHeaders();
         /* All core done, next are done for all survey */
         $eventResult = $this->manageEvent();
         if (!is_null($eventResult)) {
@@ -704,13 +763,22 @@ class LimeMailer extends PHPMailer
                 return $event->get('error') == null;
             }
         }
-        return parent::Send();
+        // PHPMailer changes the content type to multipart/alternative when the email has a plain text alternative.
+        // Restore it: This mailer instance can be reused for the next recipient and getIsHtml() must stay right,
+        // else the next email gets no links and no HTML wrapper.
+        $contentType = $this->ContentType;
+        try {
+            return parent::Send();
+        } finally {
+            $this->ContentType = $contentType;
+        }
     }
 
     /**
      * resend functionality for phpmailer, can resend saved MIME body
-     * @param $resendVars array variables needed for a resend [message_type,Subject,uniqueid,boundary[1],boundary[2],boundary[3],MIMEBody]
-     * @return bool
+     * @param array|null $resendVars variables needed for a resend, see getResendEmailVars().
+     *                               Anything else (e.g. stored data that could not be decoded) fails with a mailer error.
+     * @return bool true if the email was sent, false on error
      * @throws \PHPMailer\PHPMailer\Exception
      */
     public function resend($resendVars)
@@ -719,6 +787,16 @@ class LimeMailer extends PHPMailer
             $this->setError(gT('Email was not sent because demo-mode is activated.'));
             return false;
         }
+        $requiredKeys = ['message_type', 'Subject', 'uniqueid', 'MIMEBody'];
+        if (!is_array($resendVars) || array_diff($requiredKeys, array_keys($resendVars))) {
+            $this->setError(gT('Email was not sent. The saved email data could not be read.'));
+            return false;
+        }
+        // preResend() applies the settings of the saved email. Restore the own ones afterwards:
+        // this mailer instance can be reused for the next recipient.
+        $encoding = $this->Encoding;
+        $contentType = $this->ContentType;
+        $charSet = $this->CharSet;
         try {
             if (!$this->preResend($resendVars)) {
                 return false;
@@ -733,23 +811,24 @@ class LimeMailer extends PHPMailer
             }
 
             return false;
+        } finally {
+            $this->Encoding = $encoding;
+            $this->ContentType = $contentType;
+            $this->CharSet = $charSet;
         }
     }
 
     /**
      * preResend function that sets values for the resending process @see resend()
-     * @param $resendVars array variables needed for a resend [message_type,Subject,uniqueid,boundary[1],boundary[2],boundary[3],MIMEBody]
-     * @return bool
+     * @param array $resendVars variables needed for a resend, see getResendEmailVars()
+     * @return bool true if the saved email is ready to be sent, false on error
      * @throws \PHPMailer\PHPMailer\Exception
      */
     public function preResend(array $resendVars): bool
     {
-        if (
-            'smtp' === $this->Mailer
-            || ('mail' === $this->Mailer && stripos(PHP_OS, 'WIN') === 0)
-        ) {
+        if ('smtp' === $this->Mailer || 'mail' === $this->Mailer) {
             //SMTP mandates RFC-compliant line endings
-            //and it's also used with mail() on Windows
+            //and mail() needs them too since PHP 8
             static::setLE(self::CRLF);
         } else {
             //Maintain backward compatibility with legacy Linux command line mailers
@@ -766,7 +845,7 @@ class LimeMailer extends PHPMailer
                 call_user_func_array([$this, 'addAnAddress'], $params);
             }
             if (count($this->to) + count($this->cc) + count($this->bcc) < 1) {
-                throw new Exception($this->lang('provide_address'), self::STOP_CRITICAL);
+                throw new \PHPMailer\PHPMailer\Exception(self::lang('provide_address'), self::STOP_CRITICAL);
             }
 
             //Validate From, Sender, and ConfirmReadingTo addresses
@@ -779,17 +858,24 @@ class LimeMailer extends PHPMailer
                 if (!static::validateAddress($this->{$address_kind})) {
                     $error_message = sprintf(
                         '%s (%s): %s',
-                        $this->lang('invalid_address'),
+                        self::lang('invalid_address'),
                         $address_kind,
                         $this->{$address_kind}
                     );
                     $this->setError($error_message);
                     $this->edebug($error_message);
                     if ($this->exceptions) {
-                        throw new Exception($error_message);
+                        throw new \PHPMailer\PHPMailer\Exception($error_message);
                     }
 
                     return false;
+                }
+            }
+
+            //The headers must describe the saved body: Use the settings it was created with (not saved by older versions)
+            foreach (['Encoding', 'ContentType', 'CharSet'] as $setting) {
+                if (!empty($resendVars[$setting])) {
+                    $this->{$setting} = $resendVars[$setting];
                 }
             }
 
@@ -804,9 +890,9 @@ class LimeMailer extends PHPMailer
             //Create body before headers in case body makes changes to headers (e.g. altering transfer encoding)
             $this->MIMEHeader = '';
             $this->uniqueid = $resendVars['uniqueid'];
-            $this->boundary[1] = $resendVars['boundary'][1];
-            $this->boundary[2] = $resendVars['boundary'][2];
-            $this->boundary[3] = $resendVars['boundary'][3];
+            $this->boundary[1] = $resendVars['boundary'][1] ?? '';
+            $this->boundary[2] = $resendVars['boundary'][2] ?? '';
+            $this->boundary[3] = $resendVars['boundary'][3] ?? '';
             $this->MIMEBody = $resendVars['MIMEBody'];
             //createBody may have added some headers, so retain them
             $tempheaders = $this->MIMEHeader;
@@ -827,7 +913,13 @@ class LimeMailer extends PHPMailer
                 );
             }
 
-            //Sign with DKIM if enabled
+            //Sign with DKIM if enabled and params are valid
+            if (!static::isValidHost($this->DKIM_domain)) {
+                $this->DKIM_domain = '';
+            }
+            if (!$this->validateDKIMSelector($this->DKIM_selector)) {
+                $this->DKIM_selector = '';
+            }
             if (
                 !empty($this->DKIM_domain)
                 && !empty($this->DKIM_selector)
@@ -860,7 +952,7 @@ class LimeMailer extends PHPMailer
 
     /**
      * Variables needed to resend saved emails
-     * @return array
+     * @return array [message_type,Subject,uniqueid,boundary[1],boundary[2],boundary[3],MIMEBody,Encoding,ContentType,CharSet]
      */
     public function getResendEmailVars()
     {
@@ -873,6 +965,11 @@ class LimeMailer extends PHPMailer
         $resendHeader['boundary'][2] = $this->boundary[2] ?? '';
         $resendHeader['boundary'][3] = $this->boundary[3] ?? '';
         $resendHeader['MIMEBody'] = $this->MIMEBody;
+        // Building the MIME body can change the transfer encoding (e.g. to quoted-printable for long lines):
+        // the headers of the resent email must use the same settings as the saved body.
+        $resendHeader['Encoding'] = $this->Encoding;
+        $resendHeader['ContentType'] = $this->ContentType;
+        $resendHeader['CharSet'] = $this->CharSet;
 
         return $resendHeader;
     }
@@ -900,6 +997,12 @@ class LimeMailer extends PHPMailer
         if ($this->replaceTokenAttributes) {
             foreach ($this->oToken->attributes as $attribute => $value) {
                 $aTokenReplacements[strtoupper((string) $attribute)] = $value;
+            }
+            // Validity dates are stored in UTC. Show them in the display timezone (the timezone of the sending admin).
+            foreach (['VALIDFROM', 'VALIDUNTIL'] as $validityField) {
+                if (!empty($aTokenReplacements[$validityField])) {
+                    $aTokenReplacements[$validityField] = dateShift($aTokenReplacements[$validityField], 'Y-m-d H:i:s');
+                }
             }
         }
         /* Set the minimal url and add it to Placeholders - use validated URLs to prevent host header injection */
@@ -930,7 +1033,7 @@ class LimeMailer extends PHPMailer
             $aTokenReplacements["GLOBALOPTINURL"] = App()->getController()
                 ->createAbsoluteUrl("/optin/participants", array("surveyid" => $this->surveyId, "token" => $token,"langcode" => $language));
         }
-        $this->addUrlsPlaceholders("GLOBALOPTINURL");
+        $this->addUrlsPlaceholders("GLOBALOPTIN");
         $aTokenReplacements["SURVEYURL"] = $survey->getSurveyUrl($language, ["token" => $token]);
         // Validate the survey URL host against allowed hosts to prevent host header injection
         $parsedSurveyUrl = parse_url($aTokenReplacements["SURVEYURL"]);
@@ -1071,7 +1174,7 @@ class LimeMailer extends PHPMailer
      * Validate a list of email addresses - either as array or as comma or semicolon-limited text
      * @param string|string[] $aEmailAddressList  Email address to check
      * @param string|callable $patternselect Which pattern to use (default to static::$validator)
-     * @return string[]|false List with valid email addresses - invalid email addresses are filtered - false if none of the email addresses are valid
+     * @return string[] List with valid email addresses - invalid email addresses are filtered
      */
     public static function validateAddresses($aEmailAddressList, $patternselect = null)
     {

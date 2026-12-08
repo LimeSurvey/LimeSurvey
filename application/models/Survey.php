@@ -13,6 +13,7 @@
 *
 */
 
+use LimeSurvey\Models\Services\SurveySessionState;
 use LimeSurvey\Models\Services\SurveyUseCaptcha;
 use LimeSurvey\PluginManager\PluginEvent;
 
@@ -145,6 +146,7 @@ use LimeSurvey\PluginManager\PluginEvent;
  * @property bool $isShowQnumCode Show question number and/or code
  * @property bool $isShowWelcome Show welcome screen
  * @property bool $isShowProgress how progress bar
+ * @property string $code Survey code / internal title
  * @property bool $showsurveypolicynotice Show the security notice
  * @property bool $isAllowEditAfterCompletion Allow multiple responses or update responses with one token
  * @property string $access_mode Whether the access mode is open (O) or closed (C), if O token-based participation may be supported, if C, it's enforced
@@ -152,6 +154,8 @@ use LimeSurvey\PluginManager\PluginEvent;
  * @property SurveysGroups $surveygroup
  * @property boolean $isDateExpired Whether survey is expired depending on the current time and survey configuration status
  * @property string $lastmodified date as SQL datetime (YYYY-MM-DD HH:mm:ss)
+ * @property string[] $welcome_image image path and settings for uploaded image to be isplayed on welcome screen
+ * @property-read array|null $welcomeImageSettings decoded welcome_image json (image_path, image_align, image_brightness, image_radius, image_alt_text, image_styles)
  * @method mixed active()
  */
 class Survey extends LSActiveRecord implements PermissionInterface
@@ -442,8 +446,9 @@ class Survey extends LSActiveRecord implements PermissionInterface
             $sLang = Yii::app()->request->getParam('lang');
         } else {
             // SESSION
-            if (isset(Yii::app()->session['responses_' . $this->sid]['s_lang'])) {
-                $sLang = Yii::app()->session['responses_' . $this->sid]['s_lang'];
+            $sessionLanguage = SurveySessionState::forSurvey((int) $this->sid)->getLanguage();
+            if ($sessionLanguage !== null) {
+                $sLang = $sessionLanguage;
             }
         }
         return $sLang;
@@ -605,6 +610,10 @@ class Survey extends LSActiveRecord implements PermissionInterface
             array('showqnumcode', 'in', 'range' => array('B', 'N', 'C', 'X', 'I'), 'allowEmpty' => true),
             array('format', 'in', 'range' => array('G', 'S', 'A', 'I'), 'allowEmpty' => true),
             array('googleanalyticsstyle', 'numerical', 'integerOnly' => true, 'min' => '0', 'max' => '3', 'allowEmpty' => true),
+            // Plain text, stored exactly as typed ("Q1<Q2 test", "R&D"): Every output HTML-encodes it.
+            // Not strip_tags: It cuts everything after a "<" followed by a letter.
+            array('code', 'LSYii_FilterValidator', 'filter' => 'trim', 'skipOnEmpty' => true),
+            array('code', 'length', 'max' => 128, 'allowEmpty' => true),
             array('autonumber_start', 'numerical', 'integerOnly' => true, 'allowEmpty' => true),
             array('tokenlength', 'default', 'value' => 15),
             array('tokenlength', 'numerical', 'integerOnly' => true, 'allowEmpty' => false),
@@ -618,9 +627,9 @@ class Survey extends LSActiveRecord implements PermissionInterface
             array('additional_languages', 'LSYii_FilterValidator', 'filter' => 'trim', 'skipOnEmpty' => true),
             array('additional_languages', 'LSYii_Validators', 'isLanguageMulti' => true),
             array('running', 'safe', 'on' => 'search'),
-            array('expires', 'date', 'format' => ['yyyy-MM-dd HH:mm:ss','yyyy-M-d H:m:s.???','yyyy-M-d H:m:s','yyyy-M-d H:m'], 'allowEmpty' => true),
-            array('startdate', 'date','format' => ['yyyy-MM-dd HH:mm:ss','yyyy-M-d H:m:s.???','yyyy-M-d H:m:s','yyyy-M-d H:m'],'allowEmpty' => true),
-            array('datecreated', 'date','format' => ['yyyy-MM-dd HH:mm:ss','yyyy-M-d H:m:s.???','yyyy-M-d H:m:s','yyyy-M-d H:m'],'allowEmpty' => true),
+            array('expires', 'date', 'format' => ['yyyy-MM-dd HH:mm:ss', 'yyyy-M-d H:m:s.???', 'yyyy-M-d H:m:s', 'yyyy-M-d H:m'], 'allowEmpty' => true),
+            array('startdate', 'date', 'format' => ['yyyy-MM-dd HH:mm:ss', 'yyyy-M-d H:m:s.???', 'yyyy-M-d H:m:s', 'yyyy-M-d H:m'], 'allowEmpty' => true),
+            array('datecreated', 'date', 'format' => ['yyyy-MM-dd HH:mm:ss', 'yyyy-M-d H:m:s.???', 'yyyy-M-d H:m:s', 'yyyy-M-d H:m'], 'allowEmpty' => true),
             array('expires', 'checkExpireAfterStart'),
             // The Google Analytics Tracking ID is inserted in a JS script. If the following rule is changed, make sure
             // that it doesn't render it vulnerable to XSS attacks.
@@ -1589,6 +1598,26 @@ class Survey extends LSActiveRecord implements PermissionInterface
     {
         return ($this->oOptions->showqnumcode === 'Y');
     }
+
+    /**
+     * Whether question codes are shown for this survey ("Show both" or
+     * "Show question code only"), resolving the inherited value if needed.
+     * The survey code (internal title) follows the same visibility.
+     *
+     * @return bool
+     */
+    public function getShowsQuestionCodes(): bool
+    {
+        $showQNumCode = $this->showqnumcode;
+        if ($showQNumCode === 'I') {
+            if ($this->oOptions === null || !property_exists($this->oOptions, 'showqnumcode')) {
+                $this->setOptions($this->gsid);
+            }
+            $showQNumCode = $this->oOptions->showqnumcode ?? null;
+        }
+        return in_array($showQNumCode, ['B', 'C'], true);
+    }
+
     /**
      * @return bool
      */
@@ -1914,7 +1943,14 @@ class Survey extends LSActiveRecord implements PermissionInterface
                 'type'        => 'raw',
                 'value'       => '$data->hasTokensTable ? gT("Yes"):gT("No")',
                 'htmlOptions' => ['class' => 'has-link'],
-            ]
+            ],
+            'code' => [
+                'header'            => gT('Internal title'),
+                'name'              => 'code',
+                'value'             => '$data->code',
+                'headerHtmlOptions' => ['class' => 'text-nowrap'],
+                'htmlOptions'       => ['class' => 'has-link'],
+            ],
         ];
 
         return $additionalColumns;
@@ -1995,8 +2031,23 @@ class Survey extends LSActiveRecord implements PermissionInterface
                 'desc' => 'surveygroup.title desc',
             ),
 
+            // Surveys without internal title are stored as NULL or as empty string: Sort both the same way on all
+            // databases (PostgreSQL puts NULL last). Most surveys have none, the survey ID keeps the pages stable.
+            'code' => array(
+                'asc'  => "COALESCE(t.code, '') asc, t.sid asc",
+                'desc' => "COALESCE(t.code, '') desc, t.sid desc",
+            ),
+
         );
         $sort->defaultOrder = array('creation_date' => CSort::SORT_DESC);
+
+        // Persist the chosen sort order in session, the same way pageSize is persisted,
+        // since CSort itself only reads from the current request's GET params.
+        if (isset($_GET[$sort->sortVar]) && is_string($_GET[$sort->sortVar])) {
+            Yii::app()->user->setState('surveyListSort', $_GET[$sort->sortVar]);
+        } elseif (($surveyListSort = Yii::app()->user->getState('surveyListSort')) !== null) {
+            $_GET[$sort->sortVar] = $surveyListSort;
+        }
 
         $criteria = new LSDbCriteria();
         $aWithRelations = array('correct_relation_defaultlanguage');
@@ -2009,6 +2060,7 @@ class Survey extends LSActiveRecord implements PermissionInterface
         $criteria->compare('t.admin', $this->searched_value, true, 'OR');
         $criteria->compare('owner.users_name', $this->searched_value, true, 'OR');
         $criteria->compare('correct_relation_defaultlanguage.surveyls_title', $this->searched_value, true, 'OR');
+        $criteria->compare('t.code', $this->searched_value, true, 'OR');
         $criteria->compare('surveygroup.title', $this->searched_value, true, 'OR');
 
         // Survey group filter
@@ -2094,9 +2146,13 @@ class Survey extends LSActiveRecord implements PermissionInterface
 
     /**
      * Get criteria from Permission
-     * @param $userid for this user id , if not set : get current one
+     * Plugins can change the criteria with the getSurveyPermissionCriteria event, for example to
+     * list surveys they give access to with beforeHasPermission. The event gets:
+     * - userid: The user the criteria is for
+     * - hasGlobalRead: Whether the user has the global surveys read permission, the criteria is empty then
+     * - criteria: The core CDbCriteria, plugins can update it (e.g. mergeWith() with 'OR') or set a new one
+     * @param int|null $userid for this user id , if not set : get current one
      * @todo : move to PermissionInterface
-     * @todo : create an event
      * @return CDbCriteria
      */
     protected static function getPermissionCriteria($userid = null)
@@ -2107,7 +2163,8 @@ class Survey extends LSActiveRecord implements PermissionInterface
         // Note: reflect Permission::hasPermission
         $criteriaPerm = new CDbCriteria();
         $criteriaPerm->params = array();
-        if (!Permission::model()->hasGlobalPermission("surveys", 'read', $userid)) {
+        $hasGlobalRead = Permission::model()->hasGlobalPermission("surveys", 'read', $userid);
+        if (!$hasGlobalRead) {
             /* it's the owner of the survey */
             $criteriaPerm->compare('t.owner_id', $userid, false);
 
@@ -2139,7 +2196,15 @@ class Survey extends LSActiveRecord implements PermissionInterface
                 $criteriaPerm->compare("surveysgroupsowner{$userid}.owner_id", $userid, false, 'OR');
             }
         }
-        /* Place for a new event */
+        $event = new PluginEvent('getSurveyPermissionCriteria');
+        $event->set('userid', $userid);
+        $event->set('hasGlobalRead', $hasGlobalRead);
+        $event->set('criteria', $criteriaPerm);
+        App()->getPluginManager()->dispatchEvent($event);
+        $pluginCriteria = $event->get('criteria');
+        if ($pluginCriteria instanceof CDbCriteria) {
+            return $pluginCriteria;
+        }
         return $criteriaPerm;
     }
     /**
@@ -2462,6 +2527,18 @@ class Survey extends LSActiveRecord implements PermissionInterface
         }
         $criteria->addColumnCondition(['type' => $type]);
         return Question::model()->find($criteria);
+    }
+
+    /**
+     * decodes the welcome_image json to be used anywhere necessary
+     * @return array|null
+     */
+    public function getWelcomeImageSettings()
+    {
+        if (!$this->hasAttribute('welcome_image')) {
+            return [];
+        }
+        return json_decode_ls($this->welcome_image);
     }
 
     /**

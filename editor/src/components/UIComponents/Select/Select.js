@@ -1,15 +1,14 @@
-import React, { useEffect, useState, useMemo } from 'react'
-import { Form } from 'react-bootstrap'
-import ReactSelect from 'react-select'
+import React, { useState, useMemo } from 'react'
+import ReactSelect, { components as selectComponents } from 'react-select'
 import CreatableSelect from 'react-select/creatable'
 import { format } from 'util'
 import classNames from 'classnames'
-import { useQueryClient } from '@tanstack/react-query'
 
 import { useAppState } from '../../../hooks'
 import { RemoveHTMLTagsInString, STATES } from '../../../helpers'
 import { getTooltipMessages } from 'helpers/options'
 import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
+import { SettingLabel, useSettingLabelIds } from '../SettingLabel/SettingLabel'
 
 // the reason for using "==" instead of "===" is that sometimes the backend returns numbers and sometimes strings, we want to make sure it works in both cases
 // till we have a backend that is consistent in the types it returns, we need to keep this logic here
@@ -18,6 +17,7 @@ const optionFilter = (options, fieldName, value) =>
 
 export const Select = ({
   labelText,
+  helpText = '',
   options = [],
   className = '',
   dataTestId = '',
@@ -43,7 +43,28 @@ export const Select = ({
   isClearable = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false)
-  const [canUseAppState, setCanUseAppState] = useState(false)
+  const settingIds = useSettingLabelIds(helpText)
+  // Adds the help text to the description react-select gives its input itself
+  const SelectInput = useMemo(
+    () =>
+      settingIds.describedBy
+        ? (props) => (
+            <selectComponents.Input
+              {...props}
+              aria-describedby={[
+                props['aria-describedby'],
+                settingIds.describedBy,
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            />
+          )
+        : selectComponents.Input,
+    [settingIds.describedBy]
+  )
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
 
   options = useMemo(
     () =>
@@ -54,30 +75,15 @@ export const Select = ({
     [options]
   )
 
-  useEffect(() => {
-    try {
-      useQueryClient()
-      setCanUseAppState(true)
-    } catch (error) {
-      setCanUseAppState(false)
-    }
-  }, [])
-
-  const [isSurveyActive] = canUseAppState
-    ? useAppState(STATES.IS_SURVEY_ACTIVE)
-    : [true]
-  const [hasSurveyUpdatePermission] = canUseAppState
-    ? useAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION)
-    : [true]
-
+  // Callers pass activeDisabled already resolved against the survey's active
+  // state, so it locks the select on its own.
   const permissionDisabled =
-    (isSurveyActive && activeDisabled) ||
+    activeDisabled ||
     (!hasSurveyUpdatePermission && noPermissionDisabled) ||
     noAccessDisabled
-  const toolTip =
-    isSurveyActive && activeDisabled
-      ? getTooltipMessages().ACTIVE_DISABLED
-      : getTooltipMessages().NO_PERMISSION
+  const toolTip = activeDisabled
+    ? getTooltipMessages().ACTIVE_DISABLED
+    : getTooltipMessages().NO_PERMISSION
 
   if (isCreatable && !isMultiselect && value !== null && value !== undefined) {
     // A value that is not one of the options was typed in, so show it as is
@@ -149,10 +155,19 @@ export const Select = ({
       })}
       data-testid={dataTestId}
     >
-      {labelText && <Form.Label htmlFor="select">{labelText}</Form.Label>}
+      {labelText && (
+        <SettingLabel
+          labelText={labelText}
+          helpText={helpText}
+          className=""
+          htmlFor={settingIds.fieldId}
+          helpId={settingIds.helpId}
+        />
+      )}
       <TooltipContainer tip={toolTip} showTip={permissionDisabled}>
         <SelectComponent
           {...creatableProps}
+          inputId={settingIds.fieldId}
           classNames={{
             control: () => 'select',
             menu: () => menuClassName,
@@ -170,6 +185,7 @@ export const Select = ({
           formatOptionLabel={formatOptionLabel}
           components={{
             IndicatorSeparator: () => null,
+            Input: SelectInput,
           }}
           theme={(theme) => ({
             ...theme,

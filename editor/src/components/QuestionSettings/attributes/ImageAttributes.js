@@ -5,40 +5,46 @@ import { Direction } from 'react-range'
 import {
   AlignButtons,
   DropZone,
-  ImageEditor,
   InputRange,
   ToggleButtons,
 } from 'components/UIComponents'
 import { DeleteIconFilled, EditIcon } from 'components/icons'
 import { useFileService } from 'hooks'
 import {
-  getQuestionImageObjectFromImageAttribute,
+  getImageObjectFromJsonData,
   getAndGenerateImageStyles,
-  getClearedQuestionImageObject,
-} from 'helpers/questionImage'
+  getClearedImageObject,
+} from 'helpers/surveyImage'
 import { getYesNoOptions, isTrue } from 'helpers'
+import classNames from 'classnames'
+
+// Stable empty object reference so the `value` prop doesn't change identity
+// on every render when `welcomeImage`/`value` is undefined. Using an inline
+// default (`value = {}`) creates a brand new object on every call, which
+// breaks the useEffect dependency below and causes an infinite render loop.
+const EMPTY_IMAGE_VALUE = {}
 
 export const ImageAttributes = ({
   update,
-  value = {},
+  value = EMPTY_IMAGE_VALUE,
   isSimpleSettings = false,
   disabled = false,
+  wrapperClass = '',
 }) => {
   const charLimit = 125
-  const [show, setShow] = useState(false)
   const [imageState, setImageState] = useState(() =>
-    getQuestionImageObjectFromImageAttribute(value)
+    getImageObjectFromJsonData(value)
   )
   const [previewUrl, setPreviewUrl] = useState(() => {
-    const obj = getQuestionImageObjectFromImageAttribute(value)
+    const obj = getImageObjectFromJsonData(value)
     return obj.imagePath ? obj.imagePreviewUrl : null
   })
   const [showAltText, setShowAltText] = useState(() => {
-    const obj = getQuestionImageObjectFromImageAttribute(value)
+    const obj = getImageObjectFromJsonData(value)
     return !!obj.imageAltText
   })
   const [remainingChars, setRemainingChars] = useState(() => {
-    const obj = getQuestionImageObjectFromImageAttribute(value)
+    const obj = getImageObjectFromJsonData(value)
     return charLimit - (obj.imageAltText?.length || 0)
   })
   const dropzoneRef = useRef(null)
@@ -46,7 +52,7 @@ export const ImageAttributes = ({
 
   // Keep state in sync when value changes (e.g. after a save confirmation)
   useEffect(() => {
-    const imageObject = getQuestionImageObjectFromImageAttribute(value)
+    const imageObject = getImageObjectFromJsonData(value)
     setImageState(imageObject)
     setRemainingChars(charLimit - (imageObject.imageAltText?.length || 0))
     setShowAltText(!!imageObject.imageAltText)
@@ -68,7 +74,8 @@ export const ImageAttributes = ({
     // Generate styles if needed
     if (
       changes.imageBrightness !== undefined ||
-      changes.imageRadius !== undefined
+      changes.imageRadius !== undefined ||
+      changes.imageOpacity !== undefined
     ) {
       newImageState.imageStyles = getAndGenerateImageStyles(newImageState)
     }
@@ -79,6 +86,10 @@ export const ImageAttributes = ({
     const saveObject = {
       image_path: newImageState.imagePath || '',
       image_align: newImageState.imageAlign || 'left',
+      image_opacity:
+        newImageState.imageOpacity === undefined
+          ? 100
+          : newImageState.imageOpacity,
       image_brightness: newImageState.imageBrightness || 0,
       image_radius: newImageState.imageRadius || 0,
       image_alt_text: newImageState.imageAltText || '',
@@ -96,6 +107,10 @@ export const ImageAttributes = ({
 
   const handleAlignChange = (alignValue) => {
     updateImageState({ imageAlign: alignValue })
+  }
+
+  const handleOpacityChange = (opacityValue) => {
+    updateImageState({ imageOpacity: opacityValue[0] })
   }
 
   const handleBrightnessChange = (brightnessValue) => {
@@ -124,26 +139,13 @@ export const ImageAttributes = ({
   }
 
   const handleDeleteImage = () => {
-    updateImageState(getClearedQuestionImageObject())
+    updateImageState(getClearedImageObject())
     setPreviewUrl(null)
   }
 
-  const handleEditModalSave = (imageObject) => {
-    updateImageState({
-      imageZoom: imageObject.imageZoom,
-      imageRotate: imageObject.imageRotate,
-      imageRadius: imageObject.imageRadius,
-      imagePositionX: imageObject.imagePositionX,
-      imagePositionY: imageObject.imagePositionY,
-      imageStyles: imageObject.imageStyles,
-    })
-  }
-
-  const handleClose = () => setShow(false)
-
   return (
     <>
-      <div className="mb-3">
+      <div className={classNames('mb-3', wrapperClass)}>
         {isSimpleSettings && <hr className="mb-3" />}
         <DropZone
           ref={dropzoneRef}
@@ -157,6 +159,7 @@ export const ImageAttributes = ({
           dataTestId="add-image-or-video"
           trashIconEnabled={false}
           disabled={disabled}
+          fixedHeight="80px"
         />
 
         {previewUrl && (
@@ -187,6 +190,20 @@ export const ImageAttributes = ({
                 update={handleAlignChange}
                 labelText={t('Alignment')}
                 value={imageState.imageAlign}
+              />
+            </div>
+            <div
+              className={'qe-input-group image-attributes-range multi-settings'}
+            >
+              <InputRange
+                key="opacity"
+                onChange={handleOpacityChange}
+                labelText={t('Opacity')}
+                min={0}
+                max={100}
+                value={imageState.imageOpacity}
+                step={1}
+                direction={Direction.Right}
               />
             </div>
             <div
@@ -255,12 +272,6 @@ export const ImageAttributes = ({
                 </div>
               )}
             </div>
-            <ImageEditor
-              showModal={show}
-              onClose={handleClose}
-              onChange={(imageObject) => handleEditModalSave(imageObject)}
-              imageObject={imageState}
-            />
           </>
         )}
       </div>

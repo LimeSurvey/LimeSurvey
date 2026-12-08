@@ -44,6 +44,7 @@ abstract class AbstractQuestionProcessor
         Question::QT_1_ARRAY_DUAL,
         Question::QT_SEMICOLON_ARRAY_TEXT,
         Question::QT_S_SHORT_FREE_TEXT,
+        Question::QT_J_MAP,
         Question::QT_T_LONG_FREE_TEXT,
     ];
 
@@ -123,6 +124,19 @@ abstract class AbstractQuestionProcessor
     protected function countFieldResponses(string $fieldName): callable
     {
         return $this->read($this->batch->countNonEmpty($fieldName));
+    }
+
+    /**
+     * Returns the deferred free-text "other" answers of a column, grouped
+     * with their counts, most frequent first.
+     *
+     * @param string $fieldName Column name in the response table
+     * @return callable Resolves to array<int, array{text: string, count: int}>
+     */
+    protected function groupOtherAnswers(string $fieldName): callable
+    {
+        $encrypted = ($this->question['encrypted'] ?? 'N') === 'Y';
+        return fn() => $this->batch->groupedValueCounts($fieldName, $encrypted);
     }
 
     /**
@@ -209,7 +223,7 @@ abstract class AbstractQuestionProcessor
                 $legend[] = 'NoAnswer';
                 $items[] = [
                     'key' => 'NoAnswer',
-                    'title' => 'No answer',
+                    'title' => gT('No answer', 'unescaped'),
                     'value' => $this->read($this->batch->countBlank($field)),
                 ];
             }
