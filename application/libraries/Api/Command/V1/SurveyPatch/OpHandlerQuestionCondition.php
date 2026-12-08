@@ -974,6 +974,9 @@ class OpHandlerQuestionCondition implements OpHandlerInterface
      */
     public function validateOperation(OpInterface $op): array
     {
+        // Only this operation's permissions: The handler is reused for all
+        // condition changes of a save
+        $this->permissionMap = [];
         $props = $op->getProps();
         if ((!isset($props['qid'])) && (!isset($props['sid']))) {
             throw new \Exception("Question id is mandatory");
