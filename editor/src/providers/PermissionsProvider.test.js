@@ -403,3 +403,28 @@ describe('PermissionsProvider on the results pages', () => {
     expect(screen.queryByText('Editor content')).toBeNull()
   })
 })
+
+describe('PermissionsProvider permission states', () => {
+  beforeEach(() => {
+    mockGetUserPermissions.mockReset()
+  })
+
+  // Read when e.g. the theme options open, maybe long after the load: Without
+  // a component reading them until then, they must not be garbage collected
+  test.each([true, false])(
+    'Should keep a permission state no component reads yet (granted %s)',
+    async (granted) => {
+      mockGetUserPermissions.mockImplementation(
+        respondWith(permissionsWithResults({ themeOptionsUpdate: granted }))
+      )
+      await renderProvider()
+
+      const query = queryClient.getQueryCache().find({
+        queryKey: ['appState', STATES.HAS_THEME_OPTIONS_UPDATE_PERMISSION],
+        exact: true,
+      })
+      expect(query.state.data).toBe(granted)
+      expect(query.gcTime).toBe(Infinity)
+    }
+  )
+})

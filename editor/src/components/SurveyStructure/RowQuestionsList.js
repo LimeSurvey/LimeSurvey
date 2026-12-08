@@ -93,9 +93,11 @@ export const RowQuestionsList = ({
       .question()
       .delete()
 
-    addToBuffer(operation)
-    handleUpdate(updatedQuestions)
-    unFocus()
+    // Refused, e.g. without the delete permission: The question stays
+    if (addToBuffer(operation)) {
+      handleUpdate(updatedQuestions)
+      unFocus()
+    }
     setDeleteState({ show: false, index: null })
   }
 

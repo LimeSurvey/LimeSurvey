@@ -159,6 +159,37 @@ describe('ToggleButtons with activeDisabled', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
+  // The label is the visible control: Keyboard and screen reader users must
+  // not reach a locked option as a usable button
+  test('Should mark the label of a locked option as disabled and take it out of the tab order', async () => {
+    await renderWithProviders(
+      <ToggleButtons id="locked-label" activeDisabled={true} />
+    )
+
+    const label = screen.getByTestId('toggleButton-locked-label-option-0')
+    expect(label).toHaveAttribute('aria-disabled', 'true')
+    expect(label).toHaveAttribute('tabindex', '-1')
+  })
+
+  test('Should keep the label of a single disabled option apart from the others', async () => {
+    await renderWithProviders(
+      <ToggleButtons
+        id="one-locked"
+        toggleOptions={[
+          { name: 'A', value: 'a', disabled: true },
+          { name: 'B', value: 'b' },
+        ]}
+      />
+    )
+
+    const locked = screen.getByTestId('toggleButton-one-locked-option-0')
+    const open = screen.getByTestId('toggleButton-one-locked-option-1')
+    expect(locked).toHaveAttribute('aria-disabled', 'true')
+    expect(locked).toHaveAttribute('tabindex', '-1')
+    expect(open).toHaveAttribute('aria-disabled', 'false')
+    expect(open).toHaveAttribute('tabindex', '0')
+  })
+
   test('Should stay enabled without activeDisabled', async () => {
     await renderWithProviders(<ToggleButtons id="unlocked" />)
 

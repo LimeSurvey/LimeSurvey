@@ -1,9 +1,9 @@
 import 'tests/mocks'
 
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DragDropContext } from '@hello-pangea/dnd'
-import { renderWithProviders } from 'tests/testUtils'
+import { renderWithProviders, setAppState } from 'tests/testUtils'
 import { queryClient } from 'queryClient'
 import { STATES } from 'helpers'
 
@@ -47,5 +47,59 @@ describe('RowQuestionsList question codes toggle', () => {
     queryClient.setQueryData(APP_STATE_KEY, true)
     await openMenuAndToggle()
     expect(queryClient.getQueryData(APP_STATE_KEY)).toBe(false)
+  })
+})
+
+describe('RowQuestionsList question delete', () => {
+  afterEach(() =>
+    setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, true)
+  )
+
+  /**
+   * Opens the delete confirmation of the question and confirms it.
+   * @param {boolean} hasDeletePermission The delete permission when confirming.
+   * @returns {Promise<jest.Mock>} The list's update callback.
+   */
+  const deleteTheQuestion = async (hasDeletePermission) => {
+    const handleUpdate = jest.fn()
+    await renderWithProviders(
+      <DragDropContext onDragEnd={() => {}}>
+        <RowQuestionsList
+          questions={questions}
+          language="en"
+          groupIndex={0}
+          handleUpdate={handleUpdate}
+        />
+      </DragDropContext>
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Question menu' })
+    )
+    await userEvent.click(
+      screen.getByText('Delete question', { selector: '*:not(.modal-title)' })
+    )
+    // E.g. taken back by a permission reload while the confirmation is open
+    await setAppState(
+      STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION,
+      hasDeletePermission
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    return handleUpdate
+  }
+
+  test('removes the question once its deletion is queued', async () => {
+    const handleUpdate = await deleteTheQuestion(true)
+
+    expect(handleUpdate).toHaveBeenCalledWith([])
+  })
+
+  test('keeps the question and closes the confirmation when its deletion is refused', async () => {
+    const handleUpdate = await deleteTheQuestion(false)
+
+    expect(handleUpdate).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+    )
   })
 })

@@ -117,7 +117,12 @@ export const SurveyHeader = ({
         [activeLanguage]: updateData[activeLanguage],
       })
 
-    addToBuffer(operation)
+    // Refused, e.g. without the texts permission: The edit isn't shown as saved
+
+    if (!addToBuffer(operation)) {
+      return
+    }
+
     update({ languageSettings: updateData })
   }
 

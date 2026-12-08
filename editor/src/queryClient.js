@@ -1,6 +1,8 @@
 import { QueryClient, defaultShouldDehydrateQuery } from '@tanstack/react-query'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 
+import { EFFECTIVE_PERMISSION_STATES } from 'helpers/constants/constants'
+
 const millisecondsPerDay = 1000 * 60 * 60 * 24
 const persistenceMaxAgeMilliseconds = millisecondsPerDay * 30
 
@@ -21,6 +23,14 @@ export const queryClient = new QueryClient({
     },
   },
 })
+
+// The permission states are set when the permissions load, but some are only
+// read much later, e.g. when the theme options open: Never garbage collect
+// them in between. Set before any of them exists, as defaults only apply to
+// queries created afterwards.
+Object.values(EFFECTIVE_PERMISSION_STATES).forEach((state) =>
+  queryClient.setQueryDefaults(['appState', state], { gcTime: Infinity })
+)
 
 const persister = createSyncStoragePersister({
   storage: process.env.NODE_ENV === 'test' ? null : window.localStorage,

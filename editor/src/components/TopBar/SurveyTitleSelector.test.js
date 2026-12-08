@@ -4,7 +4,8 @@ import 'tests/mocks'
 import { useState } from 'react'
 import { fireEvent, screen } from '@testing-library/react'
 
-import { renderWithProviders } from 'tests/testUtils'
+import { renderWithProviders, setAppState } from 'tests/testUtils'
+import { STATES } from 'helpers'
 
 import { SurveyCodeForm } from './SurveyCodeForm'
 import { SurveyTitleSelector } from './SurveyTitleSelector'
@@ -120,6 +121,36 @@ describe('SurveyTitleSelector internal title', () => {
 
     expect(queryForm()).not.toBeInTheDocument()
     expect(onSurveyCodeSave).not.toHaveBeenCalled()
+  })
+})
+
+// The title is survey text, the internal title a survey setting: A user may
+// have only the settings permission
+describe('SurveyTitleSelector internal title without the texts permission', () => {
+  afterEach(() => setAppState(STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION, true))
+
+  // The read-only title can't be focused, which shows the add button otherwise
+  test('The add button is shown and opens the form by mouse while there is no code', async () => {
+    await renderSelector()
+    await setAppState(STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION, false)
+
+    expect(getAddButton()).not.toHaveClass('opacity-0')
+    fireEvent.mouseDown(getAddButton())
+    expect(queryForm()).toBeInTheDocument()
+  })
+
+  test('The add button stays hidden once there is a code: The badge opens it', async () => {
+    await renderSelector({ survey: makeSurvey(1, 'ACME') })
+    await setAppState(STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION, false)
+
+    expect(getAddButton()).toHaveClass('opacity-0')
+  })
+
+  test('The add button stays hidden without the settings permission', async () => {
+    await renderSelector({ canEditSurveyCode: false })
+    await setAppState(STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION, false)
+
+    expect(getAddButton()).toHaveClass('opacity-0')
   })
 })
 

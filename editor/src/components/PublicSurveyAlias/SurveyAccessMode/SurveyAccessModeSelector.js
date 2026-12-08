@@ -17,6 +17,7 @@ import {
   useSurveyArchive,
 } from 'hooks'
 import { ArrowDownIcon, CheckIcon } from 'components/icons'
+import { queryClient } from 'queryClient'
 import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 
 import {
@@ -59,8 +60,13 @@ export const SurveyAccessModeSelector = ({
   // The permission reload of the queued switch: Removed with the switch
   const unsubscribeQueuedReloadRef = useRef(null)
   // Whether the survey had a participant table before the queued switch: The
-  // switch changes it on the screen, and taking it back restores it
-  const hasTokensBeforeQueuedSwitchRef = useRef(undefined)
+  // switch changes it on the screen, and taking it back restores it. Kept in
+  // the query cache, not in the component: A language change renders the
+  // sharing overview again. Not saved in the browser, as the queue isn't.
+  const hasTokensBeforeQueuedSwitchKey = [
+    'accessModeQueuedSwitchHasTokens',
+    survey.sid,
+  ]
   const { operationsBuffer, removeOperationFromBuffer } = useBuffer()
   // A switch that wasn't sent yet: The saved mode is still the other one,
   // and the user may go back to it, which discards the queued switch
@@ -127,7 +133,7 @@ export const SurveyAccessModeSelector = ({
       // Nothing changed on the server: No hint about the switch
       showMessage: !isCancellingQueuedChange,
       restoredHasTokens: isCancellingQueuedChange
-        ? hasTokensBeforeQueuedSwitchRef.current
+        ? queryClient.getQueryData(hasTokensBeforeQueuedSwitchKey)
         : undefined,
     })
     // Refused by the save queue: Nothing will be saved
@@ -135,9 +141,12 @@ export const SurveyAccessModeSelector = ({
       return
     }
     if (isCancellingQueuedChange) {
-      hasTokensBeforeQueuedSwitchRef.current = undefined
+      queryClient.removeQueries({
+        queryKey: hasTokensBeforeQueuedSwitchKey,
+        exact: true,
+      })
     } else {
-      hasTokensBeforeQueuedSwitchRef.current = hasTokensBefore
+      queryClient.setQueryData(hasTokensBeforeQueuedSwitchKey, hasTokensBefore)
       // Switching creates or deletes the participant table, which changes
       // e.g. whether the user may export the survey archive
       unsubscribeQueuedReloadRef.current = subscribeToOperationFinish({

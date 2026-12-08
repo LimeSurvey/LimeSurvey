@@ -118,6 +118,10 @@ export const ToggleButtons = ({
               {option.control ?? (
                 <ToggleButton
                   data-testid={`toggleButton-${id}-option-${index}`}
+                  // The label is the visible button, but only the hidden input
+                  // gets disabled: Lock the label for keyboard and screen readers
+                  aria-disabled={!!(isDisabled || option.disabled)}
+                  tabIndex={isDisabled || option.disabled ? -1 : 0}
                   id={`toggleButton-${id}-option-${index}`}
                   name={name || id || labelText}
                   variant="outline-lime-toggle"

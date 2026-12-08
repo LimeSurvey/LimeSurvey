@@ -532,6 +532,9 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
         screen.queryByRole('menuitem', { name: /Anyone with link/ })
 
       const mockUnsubscribe = jest.fn()
+      // The selector as the pages render it, and its rendering
+      let selector
+      let view
 
       beforeEach(async () => {
         mockSubscribeToOperationFinish.mockReturnValue(mockUnsubscribe)
@@ -547,7 +550,7 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
           access_mode: ACCESS_MODES.OPEN_TO_ALL,
           hasTokens: false,
         }
-        const selector = () => (
+        selector = () => (
           <QueryClientProvider client={testQueryClient}>
             <PublicSurveyAlias
               survey={survey}
@@ -561,12 +564,12 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
             />
           </QueryClientProvider>
         )
-        const { rerender } = render(selector())
+        view = render(selector())
         openMenu(t('Anyone with link'))
         fireEvent.click(
           screen.getByRole('menuitem', { name: /Link with access code/ })
         )
-        rerender(selector())
+        view.rerender(selector())
         await waitForQueueUpdate()
       })
 
@@ -605,6 +608,26 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
           expect(
             screen.getByRole('button', { name: /Anyone with link/ })
           ).toBeInTheDocument()
+        )
+      })
+
+      // E.g. after a language change, which renders the sharing overview again
+      it('should restore the participant table state after the selector is shown again', async () => {
+        queryClient.setQueryData([SURVEY_ARCHIVED_TOKENS_QUERY_KEY], {
+          tokens: { types: [], timestamp: 0, hastokens: true },
+        })
+        view.unmount()
+        render(selector())
+        await waitForQueueUpdate()
+        mockUpdate.mockClear()
+        openMenu(t('Link with access code'))
+        fireEvent.click(getOpenOption())
+
+        expect(mockUpdate).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            access_mode: ACCESS_MODES.OPEN_TO_ALL,
+            hasTokens: false,
+          })
         )
       })
 
