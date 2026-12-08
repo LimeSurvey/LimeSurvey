@@ -30,12 +30,19 @@ class LSTwigExtensionHomeScreenIconTest extends TestBaseClass
     }
 
     /**
-     * Removes the temporary theme folders and the theme instance.
+     * Removes the published copies of the test icons, the temporary theme folders and the theme instance.
      *
      * @return void
      */
     protected function tearDown(): void
     {
+        $assetManager = \Yii::app()->assetManager;
+        foreach (glob($this->themesRoot . '/*/files/home-screen-icon-192.png') as $iconFile) {
+            $publishedDir = dirname($assetManager->getPublishedPath($iconFile));
+            if (is_dir($publishedDir)) {
+                rmdirr($publishedDir);
+            }
+        }
         rmdirr($this->themesRoot);
         \Template::resetInstance();
         parent::tearDown();
@@ -91,8 +98,10 @@ class LSTwigExtensionHomeScreenIconTest extends TestBaseClass
 
     /**
      * A core theme shows its own home screen icon.
+     *
+     * @return void
      */
-    public function testCoreTheme()
+    public function testCoreTheme(): void
     {
         $core = $this->createTheme('core', ['favicon.ico', 'home-screen-icon-192.png']);
         $this->renderTheme($core);
@@ -101,8 +110,10 @@ class LSTwigExtensionHomeScreenIconTest extends TestBaseClass
 
     /**
      * An extended theme without own icons inherits the home screen icon together with the favicon.
+     *
+     * @return void
      */
-    public function testExtendedThemeWithoutOwnIcons()
+    public function testExtendedThemeWithoutOwnIcons(): void
     {
         $core = $this->createTheme('core', ['favicon.ico', 'home-screen-icon-192.png']);
         $this->renderTheme($this->createTheme('extended', [], $core));
@@ -111,8 +122,10 @@ class LSTwigExtensionHomeScreenIconTest extends TestBaseClass
 
     /**
      * An extended theme with its own favicon but no own home screen icon shows no home screen icon.
+     *
+     * @return void
      */
-    public function testExtendedThemeWithOwnFaviconOnly()
+    public function testExtendedThemeWithOwnFaviconOnly(): void
     {
         $core = $this->createTheme('core', ['favicon.ico', 'home-screen-icon-192.png']);
         $this->renderTheme($this->createTheme('extended', ['favicon.ico'], $core));
@@ -121,8 +134,10 @@ class LSTwigExtensionHomeScreenIconTest extends TestBaseClass
 
     /**
      * An extended theme with its own favicon and home screen icon shows its own home screen icon.
+     *
+     * @return void
      */
-    public function testExtendedThemeWithOwnFaviconAndIcon()
+    public function testExtendedThemeWithOwnFaviconAndIcon(): void
     {
         $core = $this->createTheme('core', ['favicon.ico', 'home-screen-icon-192.png']);
         $extended = $this->createTheme('extended', ['favicon.ico', 'home-screen-icon-192.png'], $core);
@@ -132,8 +147,10 @@ class LSTwigExtensionHomeScreenIconTest extends TestBaseClass
 
     /**
      * An extended theme with only its own home screen icon shows it, even with the inherited favicon.
+     *
+     * @return void
      */
-    public function testExtendedThemeWithOwnIconOnly()
+    public function testExtendedThemeWithOwnIconOnly(): void
     {
         $core = $this->createTheme('core', ['favicon.ico', 'home-screen-icon-192.png']);
         $extended = $this->createTheme('extended', ['home-screen-icon-192.png'], $core);
@@ -143,8 +160,10 @@ class LSTwigExtensionHomeScreenIconTest extends TestBaseClass
 
     /**
      * A theme extending a theme with its own favicon doesn't get the core home screen icon either.
+     *
+     * @return void
      */
-    public function testSecondLevelThemeBelowOwnFavicon()
+    public function testSecondLevelThemeBelowOwnFavicon(): void
     {
         $core = $this->createTheme('core', ['favicon.ico', 'home-screen-icon-192.png']);
         $extended = $this->createTheme('extended', ['favicon.ico'], $core);
@@ -154,8 +173,10 @@ class LSTwigExtensionHomeScreenIconTest extends TestBaseClass
 
     /**
      * Without a favicon anywhere in the chain, the home screen icon is shown.
+     *
+     * @return void
      */
-    public function testNoFavicon()
+    public function testNoFavicon(): void
     {
         $core = $this->createTheme('core', ['home-screen-icon-192.png']);
         $this->renderTheme($this->createTheme('extended', [], $core));
@@ -164,8 +185,10 @@ class LSTwigExtensionHomeScreenIconTest extends TestBaseClass
 
     /**
      * Without a home screen icon anywhere in the chain, there is nothing to show.
+     *
+     * @return void
      */
-    public function testNoHomeScreenIcon()
+    public function testNoHomeScreenIcon(): void
     {
         $core = $this->createTheme('core', ['favicon.ico']);
         $this->renderTheme($this->createTheme('extended', [], $core));
@@ -174,8 +197,10 @@ class LSTwigExtensionHomeScreenIconTest extends TestBaseClass
 
     /**
      * The function is available to survey themes.
+     *
+     * @return void
      */
-    public function testAvailableInTwig()
+    public function testAvailableInTwig(): void
     {
         $templateConfiguration = \Template::getInstance('fruity_twentythree', null, null, false);
         $output = \Yii::app()->twigRenderer->convertTwigToHtml('{{ homeScreenIconSrc() }}', [], $templateConfiguration);
