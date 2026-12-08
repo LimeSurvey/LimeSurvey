@@ -1,8 +1,7 @@
-import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { memo, useState } from 'react'
 import classNames from 'classnames'
 
-import { useAppState, useFocused } from 'hooks'
+import { useAppState } from 'hooks'
 import { STATES } from 'helpers'
 import { SideBarRow } from 'components/SideBar/SideBarRow'
 import { QuestionListIcon } from 'components/icons'
@@ -10,38 +9,46 @@ import { QuestionListIcon } from 'components/icons'
 import { SurveyLogicModal } from './SurveyLogicModal'
 
 /**
- * Renders a question row in the survey structure, with its menu.
+ * Structure row of a question, with its menu. Memoized, so it only renders
+ * again when its own props change: Not on every pointer move of a drag, and
+ * not for changes to other questions, the focus or the URL. That needs props
+ * that keep their identity, so the handlers get the question and its index as
+ * arguments instead of being created for each row. The question actions are
+ * hidden without their permissions.
  * @param {Object} props Component properties.
  * @param {Object} props.question The question.
  * @param {string} props.language The language to show the question text in.
- * @param {Object} props.provided The drag and drop props of the row.
- * @param {Function} props.duplicateQuestion Duplicates the question.
- * @param {Function} props.deleteQuestion Deletes the question.
- * @param {number} props.groupIndex The index of the question's group.
+ * @param {number|string} props.surveyId The survey of the question.
+ * @param {Object} props.dragHandleProps The drag handle props of the row.
  * @param {number} props.questionIndex The index of the question in its group.
- * @param {Object} props.snapshot The drag and drop state of the row.
- * @param {Object} props.focused The focused entity.
+ * @param {boolean} props.isDragging Whether the row is being dragged.
+ * @param {boolean} props.isFocused Whether the question is focused.
  * @param {boolean} props.isSurveyActive Whether the survey is active.
  * @param {boolean} props.areCodesVisible Whether the question codes are shown.
+ * @param {Function} props.onSelect Focuses the question, called with the question and its index.
+ * @param {Function} props.duplicateQuestion Duplicates the question, called with the question and its index.
+ * @param {Function} props.deleteQuestion Deletes the question, called with its index.
  * @param {Function} props.toggleQuestionCodes Shows or hides the question codes.
  * @returns {JSX.Element} The question row.
  */
-export const RowQuestion = ({
+export const RowQuestion = memo(function RowQuestion({
   question,
   language,
-  provided,
-  duplicateQuestion,
-  deleteQuestion,
-  groupIndex,
+  surveyId,
+  dragHandleProps,
   questionIndex,
-  snapshot,
-  focused,
+  isDragging = false,
+  isFocused = false,
   isSurveyActive,
   areCodesVisible = false,
+  /* (question, questionIndex) */
+  onSelect,
+  /* (question, questionIndex) */
+  duplicateQuestion,
+  /* (questionIndex) */
+  deleteQuestion,
   toggleQuestionCodes,
-}) => {
-  const { setFocused } = useFocused()
-  const { surveyId } = useParams()
+}) {
   const [showLogicModal, setShowLogicModal] = useState(false)
   const [hasSurveyUpdatePermission] = useAppState(
     STATES.HAS_SURVEY_UPDATE_PERMISSION
@@ -68,7 +75,7 @@ export const RowQuestion = ({
             type: 'item',
             label: t('Duplicate question'),
             icon: 'ri-file-copy-2-line',
-            onClick: duplicateQuestion,
+            onClick: () => duplicateQuestion(question, questionIndex),
             testId: 'duplicate-button',
             disabled: { state: isSurveyActive },
           },
@@ -76,7 +83,7 @@ export const RowQuestion = ({
             type: 'item',
             label: t('Delete question'),
             icon: 'ri-delete-bin-fill',
-            onClick: deleteQuestion,
+            onClick: () => deleteQuestion(questionIndex),
             className: 'text-danger',
             testId: 'delete-button',
             disabled: { state: isSurveyActive },
@@ -88,16 +95,16 @@ export const RowQuestion = ({
   return (
     <div
       className={classNames({
-        'focus-element': snapshot.isDragging,
+        'focus-element': isDragging,
         'opacity-25': question.attributes?.hide_question?.value,
       })}
     >
       <SideBarRow
         titlePlaceholder={t("What's your question?")}
-        provided={provided}
+        provided={{ dragHandleProps }}
         menuToggleId="meatball-menu-button"
         title={question.l10ns[language]?.question}
-        isFocused={focused?.qid === question?.qid}
+        isFocused={isFocused}
         menuItems={[
           ...questionActions,
           {
@@ -121,9 +128,7 @@ export const RowQuestion = ({
         icon={<QuestionListIcon />}
         code={question.title}
         testId={`sidebar-row-question`}
-        onRowClick={() =>
-          setFocused({ ...question }, groupIndex, questionIndex)
-        }
+        onRowClick={() => onSelect(question, questionIndex)}
       />
       <SurveyLogicModal
         show={showLogicModal}
@@ -134,4 +139,4 @@ export const RowQuestion = ({
       />
     </div>
   )
-}
+})

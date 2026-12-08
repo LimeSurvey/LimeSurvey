@@ -4,6 +4,7 @@ import { Form } from 'react-bootstrap'
 import { useFieldLock } from 'hooks/useFieldLock'
 
 import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
+import { SettingLabel, useSettingLabelIds } from '../SettingLabel/SettingLabel'
 
 // Input types whose value readOnly doesn't lock
 const TYPES_WITHOUT_READ_ONLY = ['checkbox', 'radio', 'range', 'color', 'file']
@@ -14,6 +15,7 @@ export const Input = ({
   dataTestId,
   onChange = () => {},
   onBlur = () => {},
+  onKeyDown = () => {},
   inputRef: inputRefProp = null,
   type = 'text',
   role = 'input',
@@ -35,6 +37,7 @@ export const Input = ({
   inputClass = '',
   labelClass = '',
   labelTooltip = '',
+  helpText = '',
   showClassWhenValue = false,
   update = () => {},
   activeDisabled = false,
@@ -43,7 +46,10 @@ export const Input = ({
   autoComplete = true,
   allowEmpty = true,
   focus,
+  maxLength,
 }) => {
+  const settingIds = useSettingLabelIds(helpText || labelTooltip)
+  const inputId = id || settingIds.fieldId
   const inputRef = inputRefProp ? inputRefProp : useRef(null)
   const {
     isDisabled: inputLocked,
@@ -112,18 +118,21 @@ export const Input = ({
           <span className="qe-input-icon-left">{leftIcons}</span>
         )}
         {labelText && (
-          <TooltipContainer tip={labelTooltip} showTip={!!labelTooltip}>
-            <Form.Label className={`ui-label ${labelClass}`}>
-              {labelText}
-            </Form.Label>
-          </TooltipContainer>
+          <SettingLabel
+            labelText={labelText}
+            helpText={helpText || labelTooltip}
+            className={`ui-label ${labelClass}`}
+            htmlFor={inputId}
+            helpId={settingIds.helpId}
+          />
         )}
         <TooltipContainer tip={toolTip} showTip={inputLocked}>
           <Form.Control
             pattern="[A-Z0-9]+"
             disabled={inputDisabled}
             readOnly={inputReadOnly}
-            id={id}
+            id={inputId}
+            aria-describedby={settingIds.describedBy}
             ref={inputRef}
             data-testid={dataTestId}
             placeholder={placeholder}
@@ -132,6 +141,7 @@ export const Input = ({
             type={type}
             role={role}
             rows={rows}
+            onKeyDown={onKeyDown}
             as={role}
             onBlur={handleOnBlur}
             style={{
@@ -143,6 +153,7 @@ export const Input = ({
             }`}
             autoComplete={autoComplete ? 1 : 0}
             autoFocus={focus}
+            maxLength={maxLength}
           />
         </TooltipContainer>
         {Icon && typeof Icon === 'string' && (
