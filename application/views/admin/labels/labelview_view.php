@@ -40,7 +40,7 @@
 
         <!-- FORM (only with update permission, else the labels are shown read-only) -->
         <?php if ($hasUpdatePermission) : ?>
-            <?php echo CHtml::form(["admin/labels/sa/process"], 'post', ['id' => 'mainform', 'role' => 'presentation']); ?>
+            <?php echo CHtml::form(["admin/labels/sa/process"], 'post', ['id' => 'mainform']); ?>
             <input type='hidden' name='lid' value='<?php echo $lid ?>'/>
             <input type='hidden' name='action' value='modlabelsetanswers'/>
         <?php endif; ?>

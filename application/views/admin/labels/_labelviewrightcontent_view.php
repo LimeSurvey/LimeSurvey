@@ -23,7 +23,7 @@
               <?php
                 // Dark mode of the admin pages (data-bs-theme, set by AdminTheme::registerAppearanceMode()): The file manager gets its dark theme
                 $setFileManagerTheme = "this.elements.theme.value = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'default';";
-                echo CHtml::form(Yii::app()->baseUrl . '/assets/packages/kcfinder/browse.php?language=' . sTranslateLangCode2CK(App()->language), 'get', array('id' => 'browselabelresources','class' => 'form30','name' => 'browselabelresources','target' => '_blank', 'role' => 'presentation', 'onsubmit' => $setFileManagerTheme));
+                echo CHtml::form(Yii::app()->baseUrl . '/assets/packages/kcfinder/browse.php?language=' . sTranslateLangCode2CK(App()->language), 'get', array('id' => 'browselabelresources','class' => 'form30','target' => '_blank', 'onsubmit' => $setFileManagerTheme));
                 ?>
 
                   <!-- Browse uploaded resources -->
@@ -61,9 +61,6 @@
                     array(
                         'id' => 'importlabelresources',
                         'class' => 'form30',
-                        'name' => 'importlabelresources',
-                        // Not a landmark of its own (the name attribute made it one for some screen readers)
-                        'role' => 'presentation',
                         'enctype' => 'multipart/form-data',
                         'onsubmit' => 'return window.LS.validatefilename(this, "' . gT(
                             'Please select a file to import!',
