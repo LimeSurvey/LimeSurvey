@@ -197,6 +197,62 @@ class SurveyActivateRestorePermissionTest extends TestBaseClass
     }
 
     /**
+     * The restore only gets the archives the permission check saw: A participant
+     * archive created meanwhile, e.g. by another user's access mode switch right
+     * after the activation, is not restored without the participant permission.
+     *
+     * @return void
+     */
+    public function testActivationRestoresOnlyTheCheckedArchives(): void
+    {
+        $archiveTable = '{{old_tokens_' . self::$surveyId . '_20260301000000}}';
+        $participantTable = '{{tokens_' . self::$surveyId . '}}';
+        $db = \Yii::app()->db;
+        // Activating creates the participant archive, as a switch at that moment would
+        $surveyActivator = $this->createMock(\SurveyActivator::class);
+        $surveyActivator->method('setSurvey')->willReturnSelf();
+        $surveyActivator->method('activate')->willReturnCallback(
+            function () use ($db, $archiveTable): array {
+                $db->createCommand()->createTable($archiveTable, ['tid' => 'pk']);
+                $db->schema->refresh();
+                return ['status' => 'OK'];
+            }
+        );
+        $container = DI::getContainer();
+        $surveyActivate = $this->getMockBuilder(SurveyActivate::class)
+            ->setConstructorArgs([
+                $container->get(\Survey::class),
+                $container->get(\Permission::class),
+                $surveyActivator,
+                \Yii::app(),
+                $container->get(\LimeSurvey\Models\Services\SurveyAccessModeService::class),
+            ])
+            ->onlyMethods(['restoreData'])
+            ->getMock();
+        $surveyActivate->expects($this->once())
+            ->method('restoreData')
+            ->with(
+                self::$surveyId,
+                null,
+                false,
+                $this->callback(fn($archives): bool => is_array($archives) && !isset($archives['tokens']))
+            )
+            ->willReturn(true);
+
+        try {
+            $surveyActivate->activate(self::$surveyId, ['restore' => true]);
+        } finally {
+            foreach ([$archiveTable, $participantTable] as $table) {
+                if ($db->schema->getTable($table) !== null) {
+                    $db->createCommand()->dropTable($table);
+                }
+            }
+            $db->schema->refresh();
+            \Survey::model()->resetCache();
+        }
+    }
+
+    /**
      * Returns the activation service.
      *
      * @return SurveyActivate The service.

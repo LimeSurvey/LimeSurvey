@@ -50,6 +50,8 @@ class OpHandlerImport implements OpHandlerInterface
     }
 
     /**
+     * Restores the survey's archived responses, and its archived participants if any.
+     * Expects a patch like this:
      *     "patch": [{
      *             "entity": "importResponses",
      *             "op": "update",
@@ -60,12 +62,24 @@ class OpHandlerImport implements OpHandlerInterface
      *             }
      *         }
      *     ]
-     * @param \LimeSurvey\ObjectPatch\Op\OpInterface $op
+     * @param \LimeSurvey\ObjectPatch\Op\OpInterface $op The restore operation.
      * @return void
+     * @throws PermissionDeniedException If the user may not restore the archives.
      */
     public function handle(OpInterface $op)
     {
-        $this->surveyActivate->restoreData((int)$op->getEntityId(), $op->getProps()['timestamp'] ? intval($op->getProps()['timestamp']) : null, ($op->getProps()['preserveIDs'] ?? false) == "true");
+        $sid = (int)$op->getEntityId();
+        require_once "application/helpers/admin/import_helper.php";
+        // Checked again with the archives that are restored: One created since
+        // the validation, e.g. by an access mode switch, isn't restored unchecked
+        $archives = getDeactivatedArchives($sid);
+        $this->surveyActivate->checkRestorePermission($sid, $archives);
+        $this->surveyActivate->restoreData(
+            $sid,
+            $op->getProps()['timestamp'] ? intval($op->getProps()['timestamp']) : null,
+            ($op->getProps()['preserveIDs'] ?? false) == "true",
+            $archives
+        );
     }
 
     /**

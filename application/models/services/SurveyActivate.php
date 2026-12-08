@@ -55,9 +55,18 @@ class SurveyActivate
         if (!is_array($params)) {
             $params = [];
         }
+        $restore = (bool)($params['restore'] ?? false);
+        // Resolved once: The permission check and the restore use the same
+        // archives, so an archive created in between, e.g. by another user's
+        // access mode switch, isn't restored unchecked
+        $archives = null;
+        if ($restore) {
+            require_once "application/helpers/admin/import_helper.php";
+            $archives = getDeactivatedArchives($surveyId);
+        }
         // Checked before activating: A refused restore leaves the survey inactive
-        if (!$force && ($params['restore'] ?? false)) {
-            $this->checkRestorePermission($surveyId);
+        if (!$force && $restore) {
+            $this->checkRestorePermission($surveyId, $archives);
         }
 
         $survey = $this->survey->findByPk($surveyId);
@@ -96,9 +105,9 @@ class SurveyActivate
         if (!empty($result['error'])) {
             return $result;
         }
-        if ($params['restore'] ?? false) {
+        if ($restore) {
             $timestamp = !empty($params['timestamp']) ? (int)$params['timestamp'] : null;
-            $result['restored'] = $this->restoreData($surveyId, $timestamp);
+            $result['restored'] = $this->restoreData($surveyId, $timestamp, false, $archives);
         }
 
         $publicRegistrationAllowed = $survey->getIsAllowRegister();
@@ -119,10 +128,12 @@ class SurveyActivate
      * participant create or the survey settings update permission.
      *
      * @param int $surveyId The survey to restore.
+     * @param array|null $archives The survey's archives as getDeactivatedArchives() returns
+     *     them, e.g. those that are restored afterwards; null to look them up.
      * @return void
      * @throws PermissionDeniedException If the user may not restore the archives.
      */
-    public function checkRestorePermission(int $surveyId): void
+    public function checkRestorePermission(int $surveyId, ?array $archives = null): void
     {
         if (
             !$this->permission->hasSurveyPermission($surveyId, 'surveyactivation', 'update')
@@ -130,9 +141,12 @@ class SurveyActivate
         ) {
             throw new PermissionDeniedException('Permission denied for this survey');
         }
-        require_once "application/helpers/admin/import_helper.php";
+        if ($archives === null) {
+            require_once "application/helpers/admin/import_helper.php";
+            $archives = getDeactivatedArchives($surveyId);
+        }
         if (
-            isset(getDeactivatedArchives($surveyId)['tokens'])
+            isset($archives['tokens'])
             && !$this->permission->hasSurveyPermission($surveyId, 'tokens', 'create')
             && !$this->permission->hasSurveyPermission($surveyId, 'surveysettings', 'update')
         ) {
@@ -145,21 +159,23 @@ class SurveyActivate
      * Archived timings are copied only when the survey's savetimings setting is
      * 'Y' and its timings table exists.
      *
-     * @param int $surveyId
+     * @param int $surveyId The survey to restore the archives into.
      * @param int|null $timestamp Archive suffix in YmdHis format, not Unix time.
      *     Each table type falls back to its latest archive if no match is found or no suffix is supplied.
      * @param bool $preserveIDs Whether to retain archived IDs; forced to true for SQL Server drivers.
+     * @param array|null $archives The survey's archives as getDeactivatedArchives() returns them,
+     *     e.g. those the permission check saw; null to look them up.
      * @return bool False if response or question archives are missing; true after restoration runs.
      * @throws CException If restoration fails. Database errors propagate, except errors
      *     creating the participant table, which are ignored before attempting the copy.
      */
-    public function restoreData(int $surveyId, $timestamp = null, $preserveIDs = false): bool
+    public function restoreData(int $surveyId, $timestamp = null, $preserveIDs = false, ?array $archives = null): bool
     {
         if (in_array(\Yii::app()->db->getDriverName(), ['mssql', 'sqlsrv', 'dblib'])) {
             $preserveIDs = true;
         }
         require_once "application/helpers/admin/import_helper.php";
-        $archives = $this->getArchivesToRestore($surveyId, $timestamp);
+        $archives = $this->getArchivesToRestore($surveyId, $timestamp, $archives);
         if (is_array($archives) && isset($archives['responses']) && isset($archives['questions'])) {
             //Recover survey
             $qParts = explode("_", $archives['questions']);
@@ -197,14 +213,15 @@ class SurveyActivate
     /**
      * Picks the archive table to restore for each archived table type (responses, questions, tokens, timings ...)
      *
-     * @param int $surveyId
+     * @param int $surveyId The survey whose archives are picked.
      * @param int|null $timestamp Archive suffix in YmdHis format, not Unix time.
      *     Each table type falls back to its latest archive if no match is found or no suffix is supplied.
+     * @param array|null $deactivatedArchives The survey's archives, null to look them up.
      * @return array<string,string> archive table name indexed by table type
      */
-    private function getArchivesToRestore(int $surveyId, $timestamp = null): array
+    private function getArchivesToRestore(int $surveyId, $timestamp = null, ?array $deactivatedArchives = null): array
     {
-        $deactivatedArchives = getDeactivatedArchives($surveyId);
+        $deactivatedArchives = $deactivatedArchives ?? getDeactivatedArchives($surveyId);
         $archives = [];
         foreach ($deactivatedArchives as $key => $deactivatedArchive) {
             $candidates = explode(",", $deactivatedArchive);
