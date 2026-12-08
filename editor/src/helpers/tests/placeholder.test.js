@@ -69,6 +69,23 @@ describe('encodeExpressionsForEditor', () => {
     ).toBe('<p>{Q1 <strong>+</strong> Q2}</p>')
   })
 
+  it('should keep HTML tags with attributes inside an expression', () => {
+    expect(
+      encodeExpressionsForEditor(
+        '{Q1 <span style="color: red;">+</span> Q2<br />}'
+      )
+    ).toBe('{Q1 <span style="color: red;">+</span> Q2<br />}')
+  })
+
+  it('should encode comparisons with a question code named like a tag', () => {
+    expect(encodeExpressionsForEditor('{Q1 <b && Q2 > 3}')).toBe(
+      '{Q1 &lt;b &amp;&amp; Q2 &gt; 3}'
+    )
+    expect(encodeExpressionsForEditor('{Q1 <b and Q2 > 3}')).toBe(
+      '{Q1 &lt;b and Q2 &gt; 3}'
+    )
+  })
+
   it('should keep entities inside an expression', () => {
     expect(
       encodeExpressionsForEditor(
