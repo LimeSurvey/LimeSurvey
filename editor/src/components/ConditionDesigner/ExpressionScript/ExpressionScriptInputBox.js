@@ -10,13 +10,9 @@ import { QUESTION_RELEVANCE_DEFAULT_VALUE, STATES } from 'helpers'
 import { Button } from 'components/UIComponents'
 import { CloseCircleIcon, ExpandIcon } from 'components/icons'
 
-import { ExpressionScriptEditorOverlay } from '../Overlays'
+import { showExpressionScriptEditorPopup } from '../Overlays'
 import { handleConditionScriptUpdate } from './handleConditionScriptUpdate'
-import {
-  showConditionPopup,
-  showResetAllConditionsOverlay,
-  showWarningMessage,
-} from '../utils'
+import { showResetAllConditionsOverlay, showWarningMessage } from '../utils'
 
 /**
  * Shows the question's condition expression and opens it in the expression
@@ -111,17 +107,11 @@ export const ExpressionScriptInputBox = ({
             variant="link"
             ariaLabel={t('Expand expression script')}
             onClick={() => {
-              showConditionPopup({
-                html: (
-                  <ExpressionScriptEditorOverlay
-                    question={question}
-                    onApply={handleApply}
-                    validateExpression={validateExpression}
-                    readOnly={!hasSurveyUpdatePermission}
-                  />
-                ),
-                showCloseButton: false,
-                width: '1156px',
+              showExpressionScriptEditorPopup({
+                question,
+                onApply: handleApply,
+                validateExpression,
+                readOnly: !hasSurveyUpdatePermission,
               })
               if (hasSurveyUpdatePermission) {
                 maybeShowConditionsOverwriteWarning()

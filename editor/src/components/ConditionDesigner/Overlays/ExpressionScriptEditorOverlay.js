@@ -14,6 +14,7 @@ import {
   getCurrentQuestionInfo,
   runIfConditionUnchanged,
   showConditionOverwriteConfirmationOverlay,
+  showConditionPopup,
 } from '../utils'
 
 /**
@@ -24,6 +25,8 @@ import {
  * @param {Function} props.validateExpression Validates the expression while it is typed.
  * @param {boolean} props.readOnly Whether the expression can only be viewed. The popup
  *   is rendered outside the app's providers, so the caller passes the permission.
+ * @param {string} [props.draft] The expression to show instead of the question's,
+ *   e.g. a draft whose saving was refused.
  * @returns {JSX.Element} The expression popup.
  */
 export const ExpressionScriptEditorOverlay = ({
@@ -31,6 +34,7 @@ export const ExpressionScriptEditorOverlay = ({
   onApply,
   validateExpression,
   readOnly = false,
+  draft,
 }) => {
   const expressionScript =
     question?.relevance === QUESTION_RELEVANCE_DEFAULT_VALUE
@@ -38,7 +42,7 @@ export const ExpressionScriptEditorOverlay = ({
       : question?.relevance || ''
 
   const [content, setContent] = useState(
-    makeExpressionReadable(expressionScript)
+    draft ?? makeExpressionReadable(expressionScript)
   )
   const [cleanContent, setCleanContent] = useState(clean(content))
 
@@ -58,9 +62,19 @@ export const ExpressionScriptEditorOverlay = ({
       showConditionOverwriteConfirmationOverlay({
         onConfirm: () => {
           SwalAlert.close()
-          runIfConditionUnchanged(currentQuestion.qid, shownCondition, () =>
-            onApply(cleanContent)
-          )
+          runIfConditionUnchanged(currentQuestion.qid, shownCondition, () => {
+            // Refused, e.g. without the permission: The confirmation replaced
+            // the editor, so show it again with the draft
+            if (!onApply(cleanContent)) {
+              showExpressionScriptEditorPopup({
+                question,
+                onApply,
+                validateExpression,
+                readOnly,
+                draft: content,
+              })
+            }
+          })
         },
       })
     } else if (onApply(cleanContent)) {
@@ -117,4 +131,17 @@ export const ExpressionScriptEditorOverlay = ({
       </div>
     </div>
   )
+}
+
+/**
+ * Opens the popup to edit a question's condition expression.
+ * @param {Object} props The popup's properties, see ExpressionScriptEditorOverlay.
+ * @returns {void}
+ */
+export const showExpressionScriptEditorPopup = (props) => {
+  showConditionPopup({
+    html: <ExpressionScriptEditorOverlay {...props} />,
+    showCloseButton: false,
+    width: '1156px',
+  })
 }

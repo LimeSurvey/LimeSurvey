@@ -412,6 +412,37 @@ describe('applying in the expression popup', () => {
     await waitFor(() => expect(getVisiblePopup()).toBeNull())
   })
 
+  // The confirmation replaced the editor popup: It is shown again
+  it('shows the editor with the draft again when the confirmed script is refused', async () => {
+    mockAddToBuffer.mockReturnValueOnce(false)
+    const question = createQuestion()
+    setCachedQuestionGroups([{ gid: 1, questions: [question] }])
+    const { container } = render(<QuestionPanel question={question} />)
+    await openOverwriteConfirmation(container)
+
+    await confirmOverwrite()
+
+    expect(mockUpdate).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-testid="expression-script-editor"]')
+      ).toHaveValue('Q1 == "B"')
+    )
+    expect(getVisiblePopup()).toHaveClass(CONDITION_POPUP_CLASS)
+  })
+
+  it('closes the confirmation once the confirmed script is queued', async () => {
+    const question = createQuestion()
+    setCachedQuestionGroups([{ gid: 1, questions: [question] }])
+    const { container } = render(<QuestionPanel question={question} />)
+    await openOverwriteConfirmation(container)
+
+    await confirmOverwrite()
+
+    expect(mockAddToBuffer).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(getVisiblePopup()).toBeNull())
+  })
+
   // E.g. without the permission: The user keeps the draft
   it('keeps the popup open with the draft when the script is refused', async () => {
     mockAddToBuffer.mockReturnValueOnce(false)
