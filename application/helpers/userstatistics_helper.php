@@ -1003,7 +1003,7 @@ class userstatistics_helper
         $sColumnName = null;
         // Initialize $qqid from $outputs['parentqid'] (set by buildOutputList).
         $qqid = $outputs['parentqid'] ?? "";
-        // $TotalIncomplete is set later when noncompleted filter is NOT active; default to 0.
+        // $TotalIncomplete is set later for questions other than multiple choice; default to 0.
         $TotalIncomplete = 0;
         if ($usegraph == 1) {
             //for creating graphs we need some more scripts which are included here
@@ -1434,67 +1434,42 @@ class userstatistics_helper
         //if ((self::completionFilterState() != "complete") and ($outputs['qtype'] != "M") and ($outputs['qtype'] != "P"))
         //error_log("TIBO ".print_r($showaggregated_indice_table,true));
         if (($outputs['qtype'] != Question::QT_M_MULTIPLE_CHOICE) and ($outputs['qtype'] != Question::QT_P_MULTIPLE_CHOICE_WITH_COMMENTS)) {
-            //is the checkbox "Don't consider NON completed responses (only works when Filter incomplete answers is Disable)" checked?
-            //if (isset($_POST[''noncompleted']) and ($_POST['noncompleted'] == "on") && (isset(Yii::app()->getConfig('showaggregateddata')) && Yii::app()->getConfig('showaggregateddata') == 0))
-            // TIBO: TODO WE MUST SKIP THE FOLLOWING SECTION FOR TYPE A and 5 when
-            // showaggreagated data is set and set to 1
-            if (isset($_POST['noncompleted']) and ($_POST['noncompleted'] == "on")) {
-                //counter
-                $i = 0;
+            // The public statistics always count the not completed or not displayed answers,
+            // the request cannot change this (bug #20936).
+            //calculate total number of incompleted records
+            $TotalIncomplete = max(($results - $TotalCompleted), 0); // don't show negative number
 
-                while (isset($gdata[$i])) {
-                    if (isset($showaggregated_indice_table[$i]) && $showaggregated_indice_table[$i] == "aggregated") {
-                        // do nothing, we don't rewrite aggregated results
-                        // or at least I don't know how !!! (lemeur)
-                    } else {
-                        //we want to have some "real" data here
-                        if ($gdata[$i] != "N/A") {
-                            //calculate percentage
-                            $gdata[$i] = ($grawdata[$i] / $TotalCompleted) * 100;
-                        }
-                    }
-
-                    //increase counter
-                    $i++;
-                }    //end while (data available)
-                //end if -> noncompleted checked
+            //output
+            if ((self::completionFilterState() != "complete")) {
+                $fname = gT("Not completed or not displayed");
             } else {
-                //noncompleted is NOT checked
-                //calculate total number of incompleted records
-                $TotalIncomplete = max(($results - $TotalCompleted), 0); // don't show negative number
+                $fname = gT("Not displayed");
+            }
 
-                //output
-                if ((self::completionFilterState() != "complete")) {
-                    $fname = gT("Not completed or not displayed");
-                } else {
-                    $fname = gT("Not displayed");
-                }
+            //we need some data
+            if ($results > 0) {
+                //calculate percentage
+                $gdata[] = ($TotalIncomplete / $results) * 100;
+            } else {
+                //no data :(
+                $gdata[] = "N/A";
+            }
 
-                //we need some data
-                if ($results > 0) {
-                    //calculate percentage
-                    $gdata[] = ($TotalIncomplete / $results) * 100;
-                } else {
-                    //no data :(
-                    $gdata[] = "N/A";
-                }
+            //put data of incompleted records into array
+            $grawdata[] = $TotalIncomplete;
 
-                //put data of incompleted records into array
-                $grawdata[] = $TotalIncomplete;
+            //put question title ("Not completed") into array
+            $label[] = $fname;
 
-                //put question title ("Not completed") into array
-                $label[] = $fname;
+            //put the code ("Not completed") into the array
+            $justcode[] = $fname;
 
-                //put the code ("Not completed") into the array
-                $justcode[] = $fname;
-
-                //edit labels and put them into another array
-                if ((self::completionFilterState() != "complete")) {
-                    $lbl[gT("Not completed or not displayed")] = $TotalIncomplete;
-                } else {
-                    $lbl[gT("Not displayed")] = $TotalIncomplete;
-                }
-            }    //end else -> noncompleted NOT checked
+            //edit labels and put them into another array
+            if ((self::completionFilterState() != "complete")) {
+                $lbl[gT("Not completed or not displayed")] = $TotalIncomplete;
+            } else {
+                $lbl[gT("Not displayed")] = $TotalIncomplete;
+            }
         }
 
         // For multiple choice question type, we have to check non completed with ALL sub question set to NULL
@@ -1509,42 +1484,25 @@ class userstatistics_helper
                 $criteria->addCondition("submitdate IS NOT NULL");
             }
             $multiNotDisplayed = SurveyDynamic::model($surveyid)->count($criteria);
-            if (isset($_POST['noncompleted']) and ($_POST['noncompleted'] == "on")) {
-                //counter
-                $i = 0;
-                while (isset($gdata[$i])) {
-                    //we want to have some "real" data here
-                    if ($gdata[$i] != "N/A") {
-                        //calculate percentage
-                        if ($results > $multiNotDisplayed) {
-                            $gdata[$i] = ($grawdata[$i] / ($results - $multiNotDisplayed)) * 100;
-                        } else {
-                            $gdata[$i] = "N/A";
-                        }
-                    }
-                    $i++;
+            // Add a line with not displayed %
+            if ($multiNotDisplayed > 0) {
+                if ((self::completionFilterState() != "complete")) {
+                    $fname = gT("Not completed or not displayed");
+                } else {
+                    $fname = gT("Not displayed");
                 }
-            } else {
-                // Add a line with not displayed %
-                if ($multiNotDisplayed > 0) {
-                    if ((self::completionFilterState() != "complete")) {
-                        $fname = gT("Not completed or not displayed");
-                    } else {
-                        $fname = gT("Not displayed");
-                    }
-                    $label[] = $fname;
-                    $lbl[$fname] = $multiNotDisplayed;
-                    //we need some data
-                    if ($results > 0) {
-                        //calculate percentage
-                        $gdata[] = ($multiNotDisplayed / $results) * 100;
-                    } else {
-                        //no data :(
-                        $gdata[] = "N/A";
-                    }
-                    //put data of incompleted records into array
-                    $grawdata[] = $multiNotDisplayed;
+                $label[] = $fname;
+                $lbl[$fname] = $multiNotDisplayed;
+                //we need some data
+                if ($results > 0) {
+                    //calculate percentage
+                    $gdata[] = ($multiNotDisplayed / $results) * 100;
+                } else {
+                    //no data :(
+                    $gdata[] = "N/A";
                 }
+                //put data of incompleted records into array
+                $grawdata[] = $multiNotDisplayed;
             }
         }
 
@@ -1633,7 +1591,7 @@ class userstatistics_helper
                     $aggregated = true;
 
                     // $grawdata[5] = "No answer" count (6th alist entry for QT_5_POINT_CHOICE: choices 1-5 + No answer).
-                    // $TotalIncomplete = "Not completed/Not displayed" count (appended separately, 0 when noncompleted filter is active).
+                    // $TotalIncomplete = "Not completed/Not displayed" count (appended separately).
                     // Both are excluded from the denominator when calculating answered-only percentages.
                     $noAnswerCount = $grawdata[5] ?? 0;
 

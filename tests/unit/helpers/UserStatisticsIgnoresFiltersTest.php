@@ -92,6 +92,24 @@ class UserStatisticsIgnoresFiltersTest extends TestBaseClass
     }
 
     /**
+     * The "noncompleted" option of the admin statistics sent with the request does not
+     * remove the "Not completed or not displayed" row nor change the percentages.
+     *
+     * @return void
+     */
+    public function testRequestNoncompletedIsIgnored()
+    {
+        $fieldname = 'Q' . self::$listQuestion->qid;
+
+        $html = (new \userstatistics_helper())->generate_statistics(self::$surveyId, [$fieldname], [$fieldname], 0, 'html', null, 'en', false);
+        $_POST['noncompleted'] = 'on';
+        $htmlWithOption = (new \userstatistics_helper())->generate_statistics(self::$surveyId, [$fieldname], [$fieldname], 0, 'html', null, 'en', false);
+
+        $this->assertArrayHasKey(gT('Not completed or not displayed'), StatisticsListOtherCountData::countsFromHtml($htmlWithOption));
+        $this->assertSame($html, $htmlWithOption, 'The noncompleted option from the request changed the output');
+    }
+
+    /**
      * The questions to show come from the caller only: a "summary" sent with the request
      * does not add a question to the statistics.
      *
