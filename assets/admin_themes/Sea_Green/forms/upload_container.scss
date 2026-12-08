@@ -50,7 +50,7 @@
 
 // "Uploaded resources management" card (label sets): on small screens the nested paddings left
 // too little room for the file field ("No file chosen" was cut off) and the buttons
-@media (max-width: 575.98px) {
+@include media-breakpoint-down(sm) {
     #up_resmgmt {
         padding-left: 0.5rem;
         padding-right: 0.5rem;
