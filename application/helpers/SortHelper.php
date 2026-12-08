@@ -49,9 +49,15 @@ class SortHelper
      * @var \Collator if possible
      */
     private static $collator = null;
+    /**
+     * @var \Transliterator|null lowercases by the case rules of the language, set together with the collator
+     */
+    private static $lowercaser = null;
 
     /**
      * Set the language when construct
+     *
+     * @param string $language LimeSurvey language code used to pick the collation locale
      */
     private function __construct($language)
     {
@@ -63,6 +69,9 @@ class SortHelper
                 $locale = $languageData[$language]['cldr'];
             }
             self::$collator = new \Collator($locale);
+            // ICU only has lowercase rules of its own for a few languages (e.g. Turkish), others use the general rules
+            self::$lowercaser = \Transliterator::create(\Locale::getPrimaryLanguage($locale) . '-Lower')
+                ?: \Transliterator::create('Any-Lower');
         } else {
             Yii::log(
                 "For better alphabetical ordering : you need php-intl.",
@@ -145,9 +154,10 @@ class SortHelper
     /**
      * Whether two strings are the same text, ignoring case.
      *
-     * With php-intl, the collator compares the strings without case (secondary strength), using
-     * the case rules of the language (e.g. Turkish "I" and "ı"), and treats differently encoded
-     * but identical characters (e.g. a precomposed and a decomposed "é") as equal. Without
+     * With php-intl, both strings are lowercased by the case rules of the language (e.g. Turkish
+     * "I" and "ı") and then compared by the collator, which treats differently encoded but
+     * identical characters (e.g. a precomposed and a decomposed "é") as equal, but keeps other
+     * differences such as small and large kana or full-width and normal letters. Without
      * php-intl, the strings are compared lowercased.
      *
      * @param string $a First string
@@ -159,13 +169,10 @@ class SortHelper
         if (is_null(self::$collator)) {
             return mb_strtolower($a) === mb_strtolower($b);
         }
-        $strength = self::$collator->getStrength();
-        self::$collator->setStrength(\Collator::SECONDARY);
-        try {
-            return self::$collator->compare($a, $b) === 0;
-        } finally {
-            self::$collator->setStrength($strength);
-        }
+        return self::$collator->compare(
+            self::$lowercaser->transliterate($a),
+            self::$lowercaser->transliterate($b)
+        ) === 0;
     }
 
     /**

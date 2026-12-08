@@ -50,6 +50,9 @@ class SortHelperTest extends TestBaseClass
             'precomposed and decomposed accent' => ['en', "\u{00E9}t\u{00E9}", "e\u{0301}te\u{0301}", true],
             'Turkish capital I and dotless i' => ['tr', 'Irmak', 'ırmak', true],
             'Turkish capital I and dotted i' => ['tr', 'Irmak', 'irmak', false],
+            'Turkish capital dotted I and dotted i' => ['tr', 'İnci', 'inci', true],
+            'Japanese small and large kana' => ['ja', 'キャノン', 'キヤノン', false],
+            'full-width and normal letters' => ['en', 'ＡＢＣ', 'ABC', false],
         ];
     }
 
