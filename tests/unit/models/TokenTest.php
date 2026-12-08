@@ -73,18 +73,51 @@ class TokenTest extends TestBaseClass
     }
 
     /**
-     * A saved participant whose access code has characters not allowed by the current pattern can still be saved.
+     * A saved participant whose access code has characters not allowed by the current pattern can still be saved,
+     * its access code is kept as it is, even when the access code without these characters is used by another participant.
      *
      * @return void
      */
-    public function testSavedAccessCodeIsNotChecked()
+    public function testSavedAccessCodeIsKept()
     {
+        $other = Token::create(self::$surveyId);
+        $other->setAttributes(['firstname' => 'Other', 'token' => 'oldcode']);
+        $this->assertTrue($other->encryptSave(true), 'Saved participant with the access code without the dot');
         \Yii::app()->db->createCommand()->insert('{{tokens_' . self::$surveyId . '}}', ['firstname' => 'Old', 'token' => 'old.code']);
+
         $token = Token::model(self::$surveyId)->findByAttributes(['token' => 'old.code']);
         $token->decrypt();
         $token->firstname = 'Older';
         $this->assertTrue($token->encryptSave(true), 'Participant with an access code saved earlier can still be saved');
         $this->assertSame([], $token->getErrors());
+
+        $token = Token::model(self::$surveyId)->findByPk($token->tid);
+        $this->assertSame('old.code', $token->token, 'The access code saved earlier is kept');
+        $token->decrypt();
+        $this->assertSame('Older', $token->firstname);
+
+        $token->token = 'new.code';
+        $this->assertFalse($token->encryptSave(true), 'Changing it to another access code with characters not allowed is refused');
+        $this->assertArrayHasKey('token', $token->getErrors());
+    }
+
+    /**
+     * TokenDynamic uses the rules of Token: the access code is validated the same way.
+     *
+     * @return void
+     */
+    public function testTokenDynamicValidatesAccessCode()
+    {
+        $token = Token::create(self::$surveyId);
+        $token->setAttributes(['firstname' => 'Dynamic', 'token' => 'dynamiccode']);
+        $this->assertTrue($token->encryptSave(true), 'Saved participant');
+
+        $dynamic = \TokenDynamic::model(self::$surveyId)->findByPk($token->tid);
+        $dynamic->decrypt();
+        $dynamic->lastname = 'Changed';
+        $this->assertTrue($dynamic->encryptSave(true), 'TokenDynamic with an unchanged access code is saved');
+        $dynamic->token = 'dynamic$code';
+        $this->assertFalse($dynamic->encryptSave(true), 'TokenDynamic with characters not allowed in the access code is refused');
     }
 
     /**
@@ -98,7 +131,7 @@ class TokenTest extends TestBaseClass
         $token->setAttribute('firstname', '<b>Ann</b>');
         $token->setAttribute('lastname', 'Smith<br>');
         $token->setAttribute('email', ' ann@example.org ');
-        $token->setAttribute('token', 'a$bc');
+        $token->setAttribute('token', ' abc ');
         $token->validate(['firstname', 'lastname', 'email', 'token']);
         $this->assertSame('Ann', $token->firstname);
         $this->assertSame('Smith', $token->lastname);

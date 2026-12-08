@@ -374,27 +374,7 @@ abstract class Token extends Dynamic
     public static function sanitizeAttribute($attribute)
     {
         return strip_tags((string) $attribute);
-    }
-
-    /**
-     * Validate that a new or changed access code only contains allowed characters.
-     * Surrounding whitespace is allowed, it is removed when saved. Access codes already saved are not checked,
-     * so participants with an access code from an older pattern can still be saved.
-     * @param string $attribute the attribute name, 'token'
-     * @param array $params the validation parameters, not used
-     * @return void
-     */
-    public function validateTokenCharacters($attribute, $params)
-    {
-        if (!$this->isAttributeModifiedFromStored($attribute)) {
-            return;
-        }
-        $token = trim((string) $this->$attribute);
-        if ($token !== self::sanitizeToken($token)) {
-            $this->addError($attribute, gT("The access code contains characters that are not allowed."));
-        }
-    }
-    /**
+    }    /**
      * Generates a token for all token objects in this survey.
      * Syntax: Token::model(12345)->generateTokens();
      * @return integer[]
@@ -480,10 +460,9 @@ abstract class Token extends Dynamic
     public function rules()
     {
         $aRules = array(
-            /* Refuse a new or changed access code with characters that are not allowed instead of saving another access code */
-            array('token', 'validateTokenCharacters'),
-            /* Sanitize before the unique and length checks: they must run on the value that is saved */
-            array('token', 'filter', 'filter' => array(self::class, 'sanitizeToken')),
+            /* Refuse a new or changed access code with characters that are not allowed, keep an unchanged one.
+             * Runs before the unique and length checks: they must run on the value that is saved */
+            array('token', 'LSYii_AccessCodeValidator'),
             array('token', 'unique', 'allowEmpty' => true),
             array('token', 'length', 'min' => 0, 'max' => 36),
             array('firstname', 'filter', 'filter' => array(self::class, 'sanitizeAttribute')),
