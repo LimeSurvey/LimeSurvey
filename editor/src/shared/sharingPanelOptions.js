@@ -30,11 +30,15 @@ export const sharingOptions = (surveyId, hasParticipantsAccess = true) => [
  * @param {number|string} surveyId The survey's id, for the redirect links.
  * @param {boolean} hasParticipantsAccess Whether the user may open the
  *   survey's participant list.
+ * @param {boolean} hasSurveyUpdatePermission Whether the user may change the
+ *   survey content. No entry here needs it: It is for overrides with entries
+ *   that change the survey.
  * @returns {Object} The menu entries, keyed by panel.
  */
 export const getSharingPanelOptions = (
   surveyId,
-  hasParticipantsAccess = true
+  hasParticipantsAccess = true,
+  hasSurveyUpdatePermission = true // eslint-disable-line no-unused-vars
 ) => {
   const sharingPanels = getSharingPanels()
   return {

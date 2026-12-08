@@ -29,6 +29,10 @@ export const LeftSideBar = ({
   const [hasParticipantsAccessPermission] = useAppState(
     STATES.HAS_PARTICIPANTS_ACCESS_PERMISSION
   )
+  // For sharing options that change the survey, e.g. the cloud's embed settings
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
 
   const menuEntries = useMemo(() => {
     const menuKeys = Object.keys(surveyMenus)
@@ -89,7 +93,11 @@ export const LeftSideBar = ({
     const isSharing = page === PAGES.SHARE
 
     if (isSharing) {
-      return getSharingPanelOptions(surveyId, hasParticipantsAccessPermission)
+      return getSharingPanelOptions(
+        surveyId,
+        hasParticipantsAccessPermission,
+        hasSurveyUpdatePermission
+      )
     }
 
     return {
@@ -105,6 +113,7 @@ export const LeftSideBar = ({
     menuEntries,
     survey.active,
     hasParticipantsAccessPermission,
+    hasSurveyUpdatePermission,
   ])
 
   const panelComponents = {
