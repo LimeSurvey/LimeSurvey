@@ -19627,6 +19627,20 @@ input[type=datetime-local] {
   border: 0;
 }
 
+@media (max-width: 575.98px) {
+  #up_resmgmt {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+  #up_resmgmt .card-body,
+  #up_resmgmt .container {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  #up_resmgmt .btn {
+    white-space: normal;
+  }
+}
 .welcome #lime-logo {
   animation: fadein 1s;
 }
@@ -21396,6 +21410,11 @@ input[type=checkbox]:checked:after {
   background-color: #E9EAF0;
   border-color: #E9EAF0;
 }
+input[type=checkbox]:focus-visible:after {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8250F6;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
 
 .checkbox input[type=checkbox] {
   position: relative;
@@ -21468,6 +21487,11 @@ input[type=checkbox]:checked:after {
   background-color: #E9EAF0;
   border-color: #E9EAF0;
 }
+.checkbox input[type=checkbox]:focus-visible:after {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8250F6;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
 
 .checkbox-inline input[type=checkbox] {
   position: relative;
@@ -21539,6 +21563,11 @@ input[type=checkbox]:checked:after {
 .checkbox-inline input[type=checkbox]:checked:after {
   background-color: #E9EAF0;
   border-color: #E9EAF0;
+}
+.checkbox-inline input[type=checkbox]:focus-visible:after {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8250F6;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
 .form-check-input:focus {
