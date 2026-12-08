@@ -204,11 +204,11 @@ class SPSSWriter extends Writer
                         'answer' => gT('Not selected')
                     );
                 } elseif ($aQuestion['type'] == "G") {
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['0'] = array(
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['F'] = array(
                         'code' => 'F',
                         'answer' => gT('Female')
                     );
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['1'] = array(
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['M'] = array(
                         'code' => 'M',
                         'answer' => gT('Male')
                     );
@@ -222,29 +222,29 @@ class SPSSWriter extends Writer
                         'answer' => gT('No')
                     );
                 } elseif ($aQuestion['type'] == "C") {
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['1'] = array(
-                        'code' => 1,
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['Y'] = array(
+                        'code' => 'Y',
                         'answer' => gT('Yes')
                     );
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['0'] = array(
-                        'code' => 2,
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['N'] = array(
+                        'code' => 'N',
                         'answer' => gT('No')
                     );
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['9'] = array(
-                        'code' => 3,
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['U'] = array(
+                        'code' => 'U',
                         'answer' => gT('Uncertain')
                     );
                 } elseif ($aQuestion['type'] == "E") {
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['1'] = array(
-                        'code' => 1,
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['I'] = array(
+                        'code' => 'I',
                         'answer' => gT('Increase')
                     );
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['0'] = array(
-                        'code' => 2,
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['S'] = array(
+                        'code' => 'S',
                         'answer' => gT('Same')
                     );
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['-1'] = array(
-                        'code' => 3,
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['D'] = array(
+                        'code' => 'D',
                         'answer' => gT('Decrease')
                     );
                 }
