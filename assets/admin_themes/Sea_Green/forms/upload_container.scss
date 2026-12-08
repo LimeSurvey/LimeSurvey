@@ -61,8 +61,10 @@
             padding-right: 0;
         }
 
+        // Long words of other languages break too, so the buttons stay inside the card
         .btn {
             white-space: normal;
+            overflow-wrap: anywhere;
         }
     }
 }

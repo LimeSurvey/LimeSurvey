@@ -19615,6 +19615,7 @@ input[type=datetime-local] {
   }
   #up_resmgmt .btn {
     white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 .welcome #lime-logo {
