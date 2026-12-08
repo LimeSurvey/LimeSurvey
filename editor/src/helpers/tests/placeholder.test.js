@@ -1,6 +1,7 @@
 import {
   decodeExpressionsFromEditor,
   encodeExpressionsForEditor,
+  RemoveHTMLTagsInString,
   removePlaceholderBadges,
   wrapPlaceholdersInBadges,
 } from 'helpers'
@@ -75,6 +76,23 @@ describe('encodeExpressionsForEditor', () => {
         '{Q1 <span style="color: red;">+</span> Q2<br />}'
       )
     ).toBe('{Q1 <span style="color: red;">+</span> Q2<br />}')
+  })
+
+  it('should keep HTML tags with unquoted and boolean attributes', () => {
+    expect(
+      encodeExpressionsForEditor('{Q1 <span style=color:red>+</span> Q2}')
+    ).toBe('{Q1 <span style=color:red>+</span> Q2}')
+    expect(encodeExpressionsForEditor('{Q1 <span hidden>+</span> Q2}')).toBe(
+      '{Q1 <span hidden>+</span> Q2}'
+    )
+  })
+
+  it('should let both tags of an expression be removed for the sidebar', () => {
+    expect(
+      RemoveHTMLTagsInString(
+        encodeExpressionsForEditor('{Q1 <span style=color:red>+</span> Q2}')
+      )
+    ).toBe('{Q1 + Q2}')
   })
 
   it('should encode comparisons with a question code named like a tag', () => {
