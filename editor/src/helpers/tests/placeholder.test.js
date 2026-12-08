@@ -87,6 +87,17 @@ describe('encodeExpressionsForEditor', () => {
     )
   })
 
+  it.each(['role="note"', "xml:lang='en' hidden"])(
+    'should preserve tags with the quoted attribute %s',
+    (attributes) => {
+      const expression = `{Q1 <span ${attributes}>+</span> Q2}`
+      const encoded = encodeExpressionsForEditor(expression)
+
+      expect(encoded).toBe(expression)
+      expect(RemoveHTMLTagsInString(encoded)).toBe('{Q1 + Q2}')
+    }
+  )
+
   it('should let both tags of an expression be removed for the sidebar', () => {
     expect(
       RemoveHTMLTagsInString(

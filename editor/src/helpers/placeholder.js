@@ -38,15 +38,15 @@ const EXPRESSION_REGEX = /\{(?!\s)[^{}]*(?<!\s)\}/g
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;' }
 const CHARS = { '&amp;': '&', '&lt;': '<', '&gt;': '>' }
 
-// Only known attribute names count (quoted, unquoted or boolean), so a
-// comparison with a question code named like a tag (e.g. {Q1 <b and Q2 > 3})
-// is not mistaken for markup.
+// Quoted values can use any attribute name. Require known names for unquoted
+// and boolean attributes to distinguish comparisons such as {Q1 <b and Q2 > 3}.
 const TAG_NAMES = 'a|b|br|div|em|font|i|img|p|s|small|span|strong|sub|sup|u'
 const ATTRIBUTE_NAMES =
   'align|alt|border|class|color|dir|download|face|height|hidden|href|id|lang|name|rel|size|src|style|target|title|width|(?:aria|data)-[\\w-]+'
-const ATTRIBUTE_VALUE = `\\s*=\\s*(?:"[^"<>]*"|'[^'<>]*'|[^\\s"'<>=\`]+)`
+const QUOTED_ATTRIBUTE = `[^\\s"'<>/=]+\\s*=\\s*(?:"[^"<>]*"|'[^'<>]*')`
+const UNQUOTED_ATTRIBUTE = `(?:${ATTRIBUTE_NAMES})(?:\\s*=\\s*[^\\s"'<>=\`]+)?`
 const HTML_TAG_REGEX = new RegExp(
-  `(<\\/?(?:${TAG_NAMES})(?:\\s+(?:${ATTRIBUTE_NAMES})(?:${ATTRIBUTE_VALUE})?)*\\s*\\/?>)`,
+  `(<\\/?(?:${TAG_NAMES})(?:\\s+(?:${QUOTED_ATTRIBUTE}|${UNQUOTED_ATTRIBUTE}))*\\s*\\/?>)`,
   'i'
 )
 const OPERATOR_REGEX = /&(?![a-z][a-z\d]*;|#\d+;|#x[\da-f]+;)|<|>/gi
