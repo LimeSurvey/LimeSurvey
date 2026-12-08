@@ -34,6 +34,36 @@ Thank you to everyone who helped with this new release!
 
 CHANGE LOG
 ------------------------------------------------------
+Changes from 7.13.1 (build 261203) to 7.14.0 (build 261208) December 8, 2026
++New feature #JD-7: Show all "other" answers in statistics (#5542) (SaraDimoska)
++New feature #AT-2324: Edit the images of image select options in a modal (#5550) (Tim Willig)
++New feature #AT-2107: Survey project title (#5236) (Rami S. Zaki)
++New feature #19895: Admin theme "Sea Green - WCAG AA" and dark mode for the admin interface (#5584) (Carsten Schmitz)
+-Fixed issue: Uploading a survey image with the same name as an existing, different image replaced that image (Carsten Schmitz)
+-Fixed issue: Resent failed email notifications could arrive with unreadable text, or the resend ended in an error page (Carsten Schmitz)
+-Fixed issue: Expression function convert_value() returned an empty result for exact decimal matches in strict mode (#5150) (Syed Osama Ali Shah)
+-Fixed issue: Deleting survey participants was slow and used much memory in surveys with many participants linked to the central participant database (Carsten Schmitz)
+-Fixed issue: A11y improvements in label set editor and quick add dialogs (LS-NEW-150 to LS-NEW-158) (#5558) (Anblik Audit Team)
+-Fixed issue #JD-228: Questions with a condition on "No answer" were shown before the respondent chose "No answer" (#5570) (Adil Moumni Abdou)
+-Fixed issue #AT-2375: Minimum and maximum date settings in the new question editor did not accept expressions, years or relative dates (#5632) (Stefan K)
+-Fixed issue #AT-2337: Dragging questions, groups, answer options and subquestions in the editor flickered and the dropped item jumped into place (#5590) (Rami S. Zaki)
+-Fixed issue #20928: Survey responses export fails if savetimings is enabled with missing timings table (#5650) (Richard Aljaste)
+-Fixed issue #20927: Installation and database update were refused on Azure SQL Database because it was seen as SQL Server 2014 (Carsten Schmitz)
+-Fixed issue #20919: The question settings in the new question editor showed no hint explaining what a setting does (#5640) (Carsten Schmitz)
+-Fixed issue #20820: Completing a survey caused an internal server error after upgrading from a version before 7.0 when detailed admin notifications were enabled (Carsten Schmitz)
+-Fixed issue #19269: Logo and background image lists in the theme options showed empty group headings (Carsten Schmitz)
+-* Fixed issue #20919: The question settings in the new question editor showed no hint explaining what a setting does (Carsten Schmitz)
+#Updated translation: Polish by translations_bot
+#Updated translation: Polish (Informal) by translations_bot
+#Updated translation: Japanese by translations_bot
+#Updated translation: German by translations_bot
+#Updated translation: German (Informal) by c_schmitz
+#Updated translation: Galician by c_schmitz, Calidonia, Gronnd, translations_bot
+#Updated translation: Danish by translations_bot
+#Updated translation: Croatian by rovinj
+#Updated translation: Catalan by qualitatuvic, translations_bot
+
+
 Changes from 7.13.0 (build 261130) to 7.13.1 (build 261203) December 3, 2026
 -Fixed issue #CT-2071: Database update to LimeSurvey 7 failed on Microsoft SQL Server with "String or binary data would be truncated" and rounded decimal answers (#5565) (Tim Willig)
 -Fixed issue #20918: [security] Path traversal vulnerability in survey theme export. Severity: High (CVSS 8.1, AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:H). An authenticated user with only read permission on survey themes could delete all user survey themes and other folders in the upload directory by exporting a theme. Affects versions 6.5.10 and later. (#5638) (Stefan K)
