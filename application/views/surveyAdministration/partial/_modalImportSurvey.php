@@ -29,7 +29,7 @@
                 <p class="note"><?php echo sprintf(gT('Fields with %s are required.'), '<span class="required">*</span>'); ?></p>
                 <div class="row">
                     <div class="mb-3">
-                        <label class='form-label ' id="fileUpload-instructions">
+                        <div class="form-label" id="fileUpload-instructions">
                             <?php if (isFileUploadSizeLimited()) {
                                 printf(
                                     gT(
@@ -40,9 +40,9 @@
                             } else {
                                 eT("Select survey structure file (*.lss, *.txt) or survey archive (*.lsa)");
                             } ?>
-                        </label>
+                        </div>
                         <div class="upload-container">
-                            <label id="fileUpload-label" for="fileUpload"><b><?php eT("Select or drop a file here"); ?> <span class="required" aria-hidden="true">*</span></b></label>
+                            <div class="form-label" id="fileUpload-label"><b><?php eT("Select or drop a file here"); ?> <span class="required" aria-hidden="true">*</span></b></div>
                             <label for="fileUpload" class="upload-label" id="drop_zone">
                                 <div class="upload-text" id="file-upload-text">
                                     <span class="ri-upload-line">&nbsp;</span> </br>

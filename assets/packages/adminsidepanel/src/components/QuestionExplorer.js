@@ -118,16 +118,23 @@ class QuestionExplorer {
 
         // Toolbar buttons
         html += '<div class="ls-flex-row button-sub-bar mb-2">';
-        html += '<div class="scoped-toolbuttons-right me-2">';
-        html += '<button class="btn btn-sm btn-outline-secondary toggle-organizer-btn" title="' + UIHelpers.translate(allowOrganizer ? 'lockOrganizerTitle' : 'unlockOrganizerTitle') + '">';
-        html += '<i class="' + (allowOrganizer ? 'ri-lock-unlock-fill' : 'ri-lock-fill') + '"></i>';
+        // The three buttons are a list for assistive technology; the list items do not change the layout
+        html += '<div class="scoped-toolbuttons-right me-2" role="list">';
+        html += '<span role="listitem">';
+        html += '<button type="button" class="btn btn-sm btn-outline-secondary toggle-organizer-btn" title="' + UIHelpers.translate(allowOrganizer ? 'lockOrganizerTitle' : 'unlockOrganizerTitle') + '">';
+        html += '<i class="' + (allowOrganizer ? 'ri-lock-unlock-fill' : 'ri-lock-fill') + '" aria-hidden="true"></i>';
         html += '</button>';
-        html += '<button class="btn btn-sm btn-outline-secondary me-2 expand-all-btn" title="' + UIHelpers.translate('expandAll') + '">';
-        html += '<i class="ri-expand-up-down-line"></i>';
+        html += '</span>';
+        html += '<span role="listitem">';
+        html += '<button type="button" class="btn btn-sm btn-outline-secondary me-2 expand-all-btn" title="' + UIHelpers.translate('expandAll') + '">';
+        html += '<i class="ri-expand-up-down-line" aria-hidden="true"></i>';
         html += '</button>';
-        html += '<button class="btn btn-sm btn-outline-secondary me-2 collapse-all-btn" title="' + UIHelpers.translate('collapseAll') + '">';
-        html += '<i class="ri-contract-up-down-line"></i>';
+        html += '</span>';
+        html += '<span role="listitem">';
+        html += '<button type="button" class="btn btn-sm btn-outline-secondary me-2 collapse-all-btn" title="' + UIHelpers.translate('collapseAll') + '">';
+        html += '<i class="ri-contract-up-down-line" aria-hidden="true"></i>';
         html += '</button>';
+        html += '</span>';
         html += '</div>';
         html += '</div>';
 
@@ -164,7 +171,15 @@ class QuestionExplorer {
         html += '</div>';
         html += '</div>';
 
+        var keptFocusSelector = this.focusedControlSelector();
         this.container.innerHTML = html;
+        if (keptFocusSelector && !this.pendingFocusSelector) {
+            // Re-rendering replaced the focused control (e.g. "Expand group"): keep the keyboard focus on it
+            var keptFocusTarget = this.container.querySelector(keptFocusSelector);
+            if (keptFocusTarget) {
+                keptFocusTarget.focus();
+            }
+        }
         this.bindEvents();
         UIHelpers.redoTooltips();
         this.initQuestionTooltips();
@@ -438,7 +453,7 @@ class QuestionExplorer {
                     html += '</a>';
                     html += '</li>';
                 } else if (key === 'language' && Array.isArray(value)) {
-                    html += '<li role="separator" class="dropdown-divider"></li>';
+                    html += '<li class="dropdown-divider" aria-hidden="true"></li>';
                     html += '<li class="dropdown-header">Survey logic file</li>';
                     value.forEach(function(language) {
                         html += '<li>';
@@ -486,7 +501,7 @@ class QuestionExplorer {
         html += '<li><button type="button" class="dropdown-item questionexplorer-move" data-direction="down" ' + dataAttributes + (canMoveDown ? '' : ' disabled') + '>';
         html += '<span class="ri-arrow-down-line" aria-hidden="true"></span> ' + UIHelpers.escapeHtml(UIHelpers.translate('moveDown'));
         html += '</button></li>';
-        html += '<li role="separator" class="dropdown-divider"></li>';
+        html += '<li class="dropdown-divider" aria-hidden="true"></li>';
         return html;
     }
 
@@ -532,6 +547,29 @@ class QuestionExplorer {
             var value = values[position - 1];
             return value === undefined ? match : String(value);
         });
+    }
+
+    /**
+     * Selector of the explorer control that has the keyboard focus, to find
+     * the same control again after a re-render replaced all elements
+     *
+     * @returns {string|null} the selector, null if the focus is not on such a control
+     */
+    focusedControlSelector() {
+        var focused = document.activeElement;
+        if (!this.container || !focused || !this.container.contains(focused)) {
+            return null;
+        }
+        var toolbarButtons = ['toggle-organizer-btn', 'expand-all-btn', 'collapse-all-btn'];
+        for (var i = 0; i < toolbarButtons.length; i++) {
+            if (focused.classList.contains(toolbarButtons[i])) {
+                return '.' + toolbarButtons[i];
+            }
+        }
+        if (focused.tagName === 'BUTTON' && focused.classList.contains('toggle-questiongroup')) {
+            return 'button.toggle-questiongroup[data-gid="' + UIHelpers.parseIntOr(focused.getAttribute('data-gid'), 0) + '"]';
+        }
+        return null;
     }
 
     /**
