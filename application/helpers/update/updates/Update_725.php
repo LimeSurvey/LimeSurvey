@@ -9,12 +9,11 @@ use LimeSurvey\Helpers\Update\DatabaseUpdateBase;
  */
 class Update_725 extends DatabaseUpdateBase
 {
-
     /**
      * @inheritDoc
      */
+    #[\Override]
     public function up()
     {
-
     }
 }
