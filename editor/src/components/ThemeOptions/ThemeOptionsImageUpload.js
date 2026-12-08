@@ -14,8 +14,8 @@ import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
  * @param {Object} props.setting The theme option setting.
  * @param {boolean} props.activeDisabled Whether the upload is locked because the survey is active.
  * @param {boolean} props.disabled Whether the upload is disabled for another reason.
- * @param {boolean} props.noPermissionDisabled Whether the upload is locked without the permission of its
- *   area, the theme options. Uploading also needs the survey content permission.
+ * @param {boolean} props.noPermissionDisabled Whether the image is locked without the permission of its
+ *   area, the theme options. Uploading also needs the survey content permission, removing doesn't.
  * @param {boolean} props.noAccessDisabled Whether the upload is locked because the user has no access to it.
  * @returns {?JSX.Element} The image upload, or nothing when the user may not upload and no image is set.
  */
@@ -28,18 +28,19 @@ const ThemeOptionsImageUpload = ({
   noPermissionDisabled = false,
   noAccessDisabled = false,
 }) => {
-  // Uploading adds a file to the survey, which needs the survey content
-  // permission, as the server and the classic editor check
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
   const { isDisabled, isPermissionLocked, toolTip } = useFieldLock({
     activeDisabled,
     disabled,
     noPermissionDisabled,
-    noAccessDisabled:
-      noAccessDisabled || (noPermissionDisabled && !hasSurveyUpdatePermission),
+    noAccessDisabled,
   })
+  // Uploading adds a file to the survey, which needs the survey content
+  // permission, as the server and the classic editor check. Removing only
+  // changes the theme option.
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
+  const isUploadLocked = noPermissionDisabled && !hasSurveyUpdatePermission
   const EMPTY_ZONE_TEXT = t('Drop image here or click here to select a file')
   const { fileService } = useFileService()
 
@@ -95,7 +96,7 @@ const ThemeOptionsImageUpload = ({
   }
 
   // Users who may not upload don't see an empty upload zone at all
-  if (isPermissionLocked && !previewUrl) {
+  if ((isPermissionLocked || isUploadLocked) && !previewUrl) {
     return null
   }
 
@@ -104,6 +105,7 @@ const ThemeOptionsImageUpload = ({
       <div className="mt-3">
         <DropZone
           disabled={isDisabled}
+          uploadDisabled={isUploadLocked}
           fileService={fileService}
           emptyZoneText={EMPTY_ZONE_TEXT}
           previewUrlInit={

@@ -58,6 +58,9 @@ export const DropZone = forwardRef(
       // several dropzones apart for screen readers.
       imageName = '',
       disabled = false,
+      // Blocks only adding an image: The image can still be deleted, which
+      // only removes the reference to it.
+      uploadDisabled = false,
       previewCover = true,
       // When set, both the empty and the uploaded-image states use this
       // exact height. The uploaded image then fills the full width/height
@@ -238,6 +241,8 @@ export const DropZone = forwardRef(
       errorToast(error.message)
     }
 
+    const isUploadDisabled = disabled || uploadDisabled
+
     const { getRootProps, getInputProps, open } = useDropzone({
       onDropAccepted,
       onDropRejected,
@@ -249,7 +254,7 @@ export const DropZone = forwardRef(
         'image/jpeg': ['.jpg'],
         'image/gif': ['.gif'],
       },
-      disabled: disabled,
+      disabled: isUploadDisabled,
     })
 
     useImperativeHandle(ref, () => ({ open }))
@@ -262,7 +267,7 @@ export const DropZone = forwardRef(
 
     const emptyDropzone = (
       <div
-        className={classNames('dropzone', { disabled: disabled })}
+        className={classNames('dropzone', { disabled: isUploadDisabled })}
         style={fixedHeight ? { height: fixedHeight } : undefined}
       >
         <UploadIcon className="icon" />
@@ -275,11 +280,13 @@ export const DropZone = forwardRef(
       onMouseLeave: handleOnMouseLeave,
     }
     // Follows the current lock: It may change while the buttons are shown
+    // Without the upload, the dropzone is no tab stop that could show them:
+    // They stay shown to be reachable.
     const areButtonsShown =
       !isLoading &&
       !disabled &&
       (trashIconEnabled || showEditButton) &&
-      (isHovered || hasFocus || isKeyboardEdit)
+      (isHovered || hasFocus || isKeyboardEdit || uploadDisabled)
 
     // Beside the image, the buttons look like the image buttons of the
     // sidebar (ImageAttributes.js). On the image, they need a light background

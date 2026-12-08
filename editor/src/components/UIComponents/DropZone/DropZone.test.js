@@ -109,6 +109,52 @@ describe('DropZone', () => {
     )
   })
 
+  // Deleting only removes the reference to the image, no file is uploaded
+  test('Should keep the delete button reachable while only the upload is disabled', async () => {
+    const onDelete = jest.fn()
+    await renderWithProviders(
+      <DropZone
+        previewUrlInit="/upload/image.png"
+        uploadDisabled={true}
+        onDelete={onDelete}
+      />
+    )
+
+    // No upload: The dropzone itself isn't a tab stop
+    expect(screen.getByTestId('dropzone')).not.toHaveAttribute('tabindex')
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'Delete image' })).toHaveFocus()
+
+    await userEvent.keyboard('{Enter}')
+
+    expect(onDelete).toHaveBeenCalledTimes(1)
+  })
+
+  test('Should show the empty dropzone disabled while the upload is disabled', async () => {
+    await renderWithProviders(<DropZone uploadDisabled={true} />)
+
+    expect(document.querySelector('.dropzone')).toHaveClass('disabled')
+  })
+
+  // An accepted file is previewed at once, before it is uploaded
+  test.each([
+    [false, 1],
+    [true, 0],
+  ])(
+    'With the upload disabled %s, a chosen file is accepted %s times',
+    async (uploadDisabled, times) => {
+      URL.createObjectURL.mockClear()
+      await renderWithProviders(<DropZone uploadDisabled={uploadDisabled} />)
+
+      await userEvent.upload(
+        screen.getByTestId('dropzone').querySelector('input'),
+        new File(['image'], 'image.png', { type: 'image/png' })
+      )
+
+      expect(URL.createObjectURL).toHaveBeenCalledTimes(times)
+    }
+  )
+
   test('Should offer to delete the image on hover while enabled', async () => {
     await renderWithProviders(<DropZone previewUrlInit="/upload/image.png" />)
 

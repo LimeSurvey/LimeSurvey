@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 
 import 'tests/mocks'
 import {
@@ -70,13 +70,15 @@ describe('ThemeOptionsImageUpload in the theme options', () => {
     await setAppState(STATES.HAS_THEME_OPTIONS_UPDATE_PERMISSION, true)
   })
 
-  const renderInThemeOptions = (previewUrl) =>
+  const renderInThemeOptions = (previewUrl, update = jest.fn()) =>
     renderWithProviders(
       <div>
         <PermissionArea permission={STATES.HAS_THEME_OPTIONS_UPDATE_PERMISSION}>
           <ThemeOptionsImageUpload
             noPermissionDisabled={true}
             previewUrl={previewUrl}
+            update={update}
+            setting={{ keyPath: 'themesettings.brandlogo' }}
           />
         </PermissionArea>
       </div>
@@ -112,4 +114,25 @@ describe('ThemeOptionsImageUpload in the theme options', () => {
       )
     }
   )
+
+  // Removing only changes the theme option: No file is added to the survey
+  test('Should let the image be removed without the survey content permission', async () => {
+    const update = jest.fn()
+    await renderInThemeOptions('/upload/surveys/1/images/logo.png', update)
+    await setSurveyUpdatePermission(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete image' }))
+
+    expect(update).toHaveBeenCalledWith(null, expect.anything())
+  })
+
+  test('Should not let the image be removed without the theme options permission', async () => {
+    const update = jest.fn()
+    await renderInThemeOptions('/upload/surveys/1/images/logo.png', update)
+    await setAppState(STATES.HAS_THEME_OPTIONS_UPDATE_PERMISSION, false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete image' }))
+
+    expect(update).not.toHaveBeenCalled()
+  })
 })
