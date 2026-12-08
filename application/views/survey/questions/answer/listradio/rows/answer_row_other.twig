@@ -18,8 +18,19 @@
  */
 #}
 
+{# Name of the group, radio and text input : text before and text after the input ("left|right" in other_replace_text), else question text #}
+{% set otherLabelledby = '' %}
+{% if othertext is not empty %}
+    {% set otherLabelledby = 'label-id-' ~ name %}
+{% endif %}
+{% if otherTextRight is defined and otherTextRight|length > 0 %}
+    {% set otherLabelledby = (otherLabelledby ~ ' suffix-id-' ~ name)|trim %}
+{% endif %}
+{% if otherLabelledby is empty %}
+    {% set otherLabelledby = 'ls-question-text-' ~ name %}
+{% endif %}
 <!-- answer_row_other -->
-<li id='javatbd{{ myfname }}' class='row answer-item radio-text-item radio-item d-flex {{ otherItemExtraClass }}' role='group' {{ sDisplayStyle }} >
+<li id='javatbd{{ myfname }}' class='row answer-item radio-text-item radio-item d-flex {{ otherItemExtraClass }}' role='group' aria-labelledby="{{ otherLabelledby }}" {{ sDisplayStyle }} >
         <!-- Checkbox + label -->
         <div class="othertext-label-checkox-container  col-auto">
             <input
@@ -28,13 +39,7 @@
             name="{{ name }}"
             id="SOTH{{ name }}"
             {{ checkedState }}
-            {% if othertext is not empty %}
-                aria-labelledby="label-id-{{ name }}"
-            {% elseif otherTextRight is defined and otherTextRight|length > 0 %}
-                aria-labelledby="suffix-id-{{ name }}"
-            {% else %}
-                aria-labelledby="ls-question-text-{{ name }}"
-            {% endif %}
+            aria-labelledby="{{ otherLabelledby }}"
             />
 
             <label for="SOTH{{ name }}" class="control-label label-radio" id="label-id-{{ name }}">{{ processString(othertext) }}</label>
@@ -49,15 +54,14 @@
             name="{{ name }}_Cother"
             title="{{ flatString(processString(othertext,1),1) }}"
             {{ answer_other }}
-            {% if othertext is empty and otherTextRight is defined and otherTextRight|length > 0 %}
-                aria-labelledby="suffix-id-{{ name }}"
-            {% else %}
-                aria-labelledby="label-id-{{ name }}"
-            {% endif %}
+            aria-labelledby="{{ otherLabelledby }}"
+            {# tabindex, not hidden: keeps "From|to 100" readable #}
+            {% if checkedState is empty %} tabindex="-1" aria-describedby="hint-{{ name }}-othertext" {% endif %}
             {% if numbers_only %} data-number="1" {% endif %}
             {% if otherInputSize %} size="{{ otherInputSize }}" {% endif %}
             {% if otherMaxLength %} maxlength="{{ otherMaxLength }}" {% endif %}
             />
+            <span class="visually-hidden" id="hint-{{ name }}-othertext">{{ gT("Typing here selects this option.") }}</span>
         </div>
 
         {% if otherTextRight is defined and otherTextRight|length >0 %}
@@ -75,6 +79,21 @@
             var item      = document.getElementById('javatbd{{ myfname }}');
 
             var preClickChecked = false;
+
+            /* The text input is in the tab sequence only when "other" is checked, else it tells that typing selects "other" */
+            var updateOtherText = function () {
+                if (cb.checked) {
+                    inputText.removeAttribute('tabindex');
+                    inputText.removeAttribute('aria-describedby');
+                } else {
+                    inputText.setAttribute('tabindex', '-1');
+                    inputText.setAttribute('aria-describedby', 'hint-{{ name }}-othertext');
+                }
+            };
+            Array.prototype.forEach.call(document.getElementsByName('{{ name }}'), function (radio) {
+                radio.addEventListener('change', updateOtherText);
+            });
+            document.addEventListener('ls:singlechoiceDeselected', updateOtherText);
 
             ['.other-text-item', '.othertext-suffix-label'].forEach(function (sel) {
                 var el = item.querySelector(sel);
