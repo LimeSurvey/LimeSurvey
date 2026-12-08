@@ -90,8 +90,8 @@ const getConditionPermissionStates = (props = {}) => {
  * Returns the app states of all permissions a queued change needs, matching
  * the server's checks: Condition changes need the rights of their actions,
  * switching the access mode also creates or deletes the participant table,
- * and restoring the archived responses is part of reactivating the survey.
- * Restoring them also restores an archived participant table, which needs the
+ * and restoring the archived responses is part of reactivating the survey,
+ * on its own or with the activation. Restoring them also restores an archived participant table, which needs the
  * participant create or the survey settings update permission.
  * @param {Object} operation The change, with its entity, op and props.
  * @param {Object} survey The survey, for its current access mode.
@@ -109,14 +109,20 @@ export const getOperationPermissionStates = (
     return getConditionPermissionStates(operation.props)
   }
   const states = [getOperationPermissionState(operation)]
-  if (operation.entity === Entities.importResponses) {
+  const isImport = operation.entity === Entities.importResponses
+  const isActivationRestore =
+    operation.entity === Entities.surveyStatus && !!operation.props?.restore
+  if (isImport) {
     states.push(STATES.HAS_SURVEY_ACTIVATION_PERMISSION)
-    if (hasArchivedParticipants) {
-      states.push([
-        STATES.HAS_TOKENS_CREATE_PERMISSION,
-        STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION,
-      ])
-    }
+  }
+  if (isActivationRestore) {
+    states.push(STATES.HAS_RESPONSES_CREATE_PERMISSION)
+  }
+  if ((isImport || isActivationRestore) && hasArchivedParticipants) {
+    states.push([
+      STATES.HAS_TOKENS_CREATE_PERMISSION,
+      STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION,
+    ])
   }
   if (operation.entity === Entities.accessMode) {
     const isOpen = survey?.access_mode === ACCESS_MODES.OPEN_TO_ALL

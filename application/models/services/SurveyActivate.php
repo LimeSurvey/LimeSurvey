@@ -37,7 +37,8 @@ class SurveyActivate
      * Activates the survey, and restores its archived responses when asked to.
      *
      * @param int $surveyId The survey to activate.
-     * @param array $params The activation settings, with restore to restore the archives.
+     * @param array $params The activation settings, with restore to restore the archives,
+     *     and timestamp for the archive to restore (YmdHis), the latest one without it.
      * @param bool $force Whether to skip the permission checks.
      * @return array The result of the activation.
      * @throws PermissionDeniedException If the user may not activate the survey or restore its archives.
@@ -96,7 +97,8 @@ class SurveyActivate
             return $result;
         }
         if ($params['restore'] ?? false) {
-            $result['restored'] = $this->restoreData($surveyId);
+            $timestamp = !empty($params['timestamp']) ? (int)$params['timestamp'] : null;
+            $result['restored'] = $this->restoreData($surveyId, $timestamp);
         }
 
         $publicRegistrationAllowed = $survey->getIsAllowRegister();

@@ -100,14 +100,15 @@ const SurveyActivationHandler = forwardRef(
     const offeredArchivesRef = useRef([])
 
     /**
-     * Creates the changes of a status switch: The status change, and the
-     * response restore when the responses are kept.
+     * Creates the change of a status switch. Keeping the responses restores
+     * the chosen archive with the activation, in the same change: The server
+     * checks the restore before activating, so a refused restore leaves the
+     * survey inactive.
      * @param {string} switchType The status change, one of SURVEY_STATUS_SWITCH_TYPES.
      * @returns {Object[]} The changes, saved together.
      */
     const createStatusSwitchOperations = (switchType) => {
       const operationProps = { anonymized: false }
-      let shouldCallImport = false
 
       switch (switchType) {
         case SURVEY_STATUS_SWITCH_TYPES.DEACTIVATE:
@@ -119,31 +120,20 @@ const SurveyActivationHandler = forwardRef(
         case SURVEY_STATUS_SWITCH_TYPES.START_FROM_SCRATCH:
           operationProps.activate = true
           break
-        case SURVEY_STATUS_SWITCH_TYPES.KEEP_RESPONSES:
+        case SURVEY_STATUS_SWITCH_TYPES.KEEP_RESPONSES: {
+          const archiveTimestamp = selectedArchiveTableRef.current
+            ? selectedArchiveTableRef.current.timestamp
+            : offeredArchivesRef.current[0].timestamp
           operationProps.activate = true
-          shouldCallImport = true
+          operationProps.restore = true
+          operationProps.timestamp = +archiveTimestamp
           break
+        }
       }
 
-      const operations = [
+      return [
         createBufferOperation(survey.sid).surveyStatus().update(operationProps),
       ]
-
-      if (shouldCallImport) {
-        const archiveTimestamp = selectedArchiveTableRef.current
-          ? selectedArchiveTableRef.current.timestamp
-          : offeredArchivesRef.current[0].timestamp
-        const importResponsesOperation = createBufferOperation(survey.sid)
-          .importResponses()
-          .update({
-            preserveIDs: false,
-            timestamp: +archiveTimestamp,
-          })
-
-        operations.push(importResponsesOperation)
-      }
-
-      return operations
     }
 
     const isSurveyInvalid = () => {

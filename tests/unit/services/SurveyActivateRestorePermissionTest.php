@@ -5,6 +5,7 @@ namespace ls\tests;
 use LimeSurvey\DI;
 use LimeSurvey\Models\Services\Exception\PermissionDeniedException;
 use LimeSurvey\Models\Services\SurveyActivate;
+use LimeSurvey\Models\Services\SurveyDeactivate;
 
 /**
  * Tests the permissions needed to restore a survey's archived responses.
@@ -160,6 +161,38 @@ class SurveyActivateRestorePermissionTest extends TestBaseClass
         } catch (PermissionDeniedException $e) {
             \Survey::model()->resetCache();
             $this->assertSame('N', \Survey::model()->findByPk(self::$surveyId)->active);
+        }
+    }
+
+    /**
+     * Activating with a restore restores the archive the user chose, not
+     * always the latest one.
+     *
+     * @return void
+     */
+    public function testActivationWithRestoreRestoresTheChosenArchive(): void
+    {
+        $container = DI::getContainer();
+        $surveyActivate = $this->getMockBuilder(SurveyActivate::class)
+            ->setConstructorArgs([
+                $container->get(\Survey::class),
+                $container->get(\Permission::class),
+                $container->get(\SurveyActivator::class),
+                \Yii::app(),
+                $container->get(\LimeSurvey\Models\Services\SurveyAccessModeService::class),
+            ])
+            ->onlyMethods(['restoreData'])
+            ->getMock();
+        $surveyActivate->expects($this->once())
+            ->method('restoreData')
+            ->with(self::$surveyId, 20260201120000)
+            ->willReturn(true);
+
+        try {
+            $surveyActivate->activate(self::$surveyId, ['restore' => true, 'timestamp' => 20260201120000]);
+        } finally {
+            DI::getContainer()->get(SurveyDeactivate::class)->deactivate(self::$surveyId, ['ok' => true]);
+            \Survey::model()->resetCache();
         }
     }
 

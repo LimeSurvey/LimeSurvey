@@ -245,7 +245,7 @@ describe('SurveyActivationHandler with a refused change', () => {
   }
 
   test('Should not activate when restoring the responses is refused', async () => {
-    mockCanAddToBuffer = (operation) => operation.entity !== 'importResponses'
+    mockCanAddToBuffer = (operation) => !operation.props.restore
 
     await activateKeepingResponses()
 
@@ -254,13 +254,16 @@ describe('SurveyActivationHandler with a refused change', () => {
     expect(getPublishRunning()).toBeFalsy()
   })
 
-  test('Should activate and restore the responses when both are allowed', async () => {
+  // One change: The server checks the restore before activating, and the
+  // overview only opens once both are done
+  test('Should activate and restore the chosen archive in one change when allowed', async () => {
     await activateKeepingResponses()
 
-    expect(mockAddToBuffer.mock.calls.map(([op]) => op.entity)).toEqual([
-      'surveyStatus',
-      'importResponses',
-    ])
+    expect(mockAddToBuffer).toHaveBeenCalledTimes(1)
+    expect(mockAddToBuffer.mock.calls[0][0]).toMatchObject({
+      entity: 'surveyStatus',
+      props: { activate: true, restore: true, timestamp: archive.timestamp },
+    })
     expect(mockSubscriptions).toHaveLength(1)
     expect(getPublishRunning()).toBe(true)
   })

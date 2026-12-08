@@ -152,6 +152,34 @@ describe('getOperationPermissionStates', () => {
     ])
   })
 
+  // Activated and restored in one change, checked as the server does
+  test('activating with a restore also needs the restore permissions', () => {
+    expect(
+      getOperationPermissionStates(
+        op(Entities.surveyStatus, 'update', { activate: true, restore: true }),
+        undefined,
+        { hasArchivedParticipants: true }
+      )
+    ).toEqual([
+      STATES.HAS_SURVEY_ACTIVATION_PERMISSION,
+      STATES.HAS_RESPONSES_CREATE_PERMISSION,
+      [
+        STATES.HAS_TOKENS_CREATE_PERMISSION,
+        STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION,
+      ],
+    ])
+  })
+
+  test('activating without a restore only needs the activation permission', () => {
+    expect(
+      getOperationPermissionStates(
+        op(Entities.surveyStatus, 'update', { activate: true }),
+        undefined,
+        { hasArchivedParticipants: true }
+      )
+    ).toEqual([STATES.HAS_SURVEY_ACTIVATION_PERMISSION])
+  })
+
   // An empty list would count as allowed
   test.each([
     ['an unknown action', { action: 'somethingNew' }],
