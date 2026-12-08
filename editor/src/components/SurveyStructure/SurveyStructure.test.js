@@ -232,3 +232,41 @@ describe('SurveyStructure', () => {
     })
   })
 })
+
+describe('SurveyStructure group actions by permission', () => {
+  afterEach(async () => {
+    await setAppState(STATES.IS_SURVEY_ACTIVE, false)
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, true)
+  })
+
+  const openFirstGroupMenu = async ({ update, create, del }) => {
+    await renderWithProviders(<SurveyStructure />)
+    await setAppState(STATES.IS_SURVEY_ACTIVE, false)
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, update)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, create)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, del)
+    const [toggle] = await screen.findAllByRole('button', {
+      name: 'Question group menu',
+    })
+    await userEvent.click(toggle)
+  }
+
+  // Deleting a group only needs the content delete permission
+  test('Should ask to delete a group with only the delete permission', async () => {
+    await openFirstGroupMenu({ update: false, create: false, del: true })
+
+    await userEvent.click(screen.getByText('Delete group'))
+
+    expect(await screen.findByText('Delete question group')).toBeInTheDocument()
+  })
+
+  // Duplicating adds a group and copies its questions and their order, which
+  // needs the update permission as well
+  test('Should not offer duplicating a group without the update permission', async () => {
+    await openFirstGroupMenu({ update: false, create: true, del: false })
+
+    expect(screen.queryByText('Duplicate group')).toBeNull()
+  })
+})

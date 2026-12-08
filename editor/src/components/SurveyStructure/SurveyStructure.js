@@ -34,6 +34,7 @@ import {
   useEventCallback,
   useSurvey,
   useSurveyRequestTimestamp,
+  useQuestionGroupPermissions,
 } from 'hooks'
 import { SideBarHeader } from 'components/SideBar'
 import { CloseIcon } from 'components/icons'
@@ -65,7 +66,9 @@ export const SurveyStructure = () => {
   )
 
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
-  const canModifyGroups = !isSurveyActive && hasSurveyUpdatePermission
+  const { mayDuplicate, mayDelete } = useQuestionGroupPermissions()
+  const canDeleteGroups = !isSurveyActive && mayDelete
+  const canDuplicateGroups = !isSurveyActive && mayDuplicate
   const [isDraggingOutOfGroup, setIsDraggingOutOfGroup] = useState(false)
   const [deleteGroupState, setDeleteGroupState] = useState({
     show: false,
@@ -91,7 +94,7 @@ export const SurveyStructure = () => {
   }
 
   const handleGroupDeletion = (questionGroup, index) => {
-    if (!canModifyGroups) return
+    if (!canDeleteGroups) return
     setDeleteGroupState({ show: true, questionGroup, index })
   }
 
@@ -101,7 +104,7 @@ export const SurveyStructure = () => {
       deleteGroupState.questionGroup?.gid
     )
     const questionGroup = questionGroups[index]
-    if (!canModifyGroups || !questionGroup) {
+    if (!canDeleteGroups || !questionGroup) {
       setDeleteGroupState({ show: false, questionGroup: null, index: null })
       return
     }
@@ -347,7 +350,7 @@ export const SurveyStructure = () => {
   }
 
   const handleQuestionGroupDuplication = (questionGroup, index) => {
-    if (!canModifyGroups) return
+    if (!canDuplicateGroups) return
     const duplicatedQuestionGroup = DuplicateQuestionGroup(questionGroup)
 
     const updatedQuestionGroups = InsertElementAndIncrementProperty(

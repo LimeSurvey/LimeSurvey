@@ -1,5 +1,6 @@
 import React from 'react'
 import {
+  act,
   render,
   screen,
   fireEvent,
@@ -12,7 +13,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from 'queryClient'
 import { PublicSurveyAlias } from '../PublicSurveyAlias'
 import surveyData from 'helpers/data/survey-detail.json'
-import { ACCESS_MODES, ARCHIVE_BASE_TABLE_TOKENS, Toast } from 'helpers'
+import { ACCESS_MODES, ARCHIVE_BASE_TABLE_TOKENS, STATES, Toast } from 'helpers'
 
 import {
   getSurveyAccessModeOptions,
@@ -20,6 +21,16 @@ import {
 } from './surveyAccessModeHandler'
 
 global.t = (key) => key
+
+// The component's subscriptions live in the app's query client, not in this
+// test's client: Collect them here instead
+const mockSubscribeToOperationFinish = jest.fn()
+jest.mock('hooks/useOperationCallback', () => ({
+  useOperationCallback: () => ({
+    subscribeToOperationFinish: mockSubscribeToOperationFinish,
+    triggerCallbacks: jest.fn(),
+  }),
+}))
 jest.mock('helpers', () => {
   const original = jest.requireActual('helpers')
   return {
@@ -46,6 +57,17 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
   })
 
   const testQueryClient = new QueryClient()
+  // The access mode is a survey setting, and switching it creates or deletes
+  // the participant table: The user has all these permissions
+  const grantAll = () =>
+    [
+      'has_survey_settings_update_permission',
+      'has_tokens_create_permission',
+      'has_tokens_delete_permission',
+    ].forEach((state) =>
+      testQueryClient.setQueryData(['appState', state], true)
+    )
+  grantAll()
   const renderComponent = (props = {}) => {
     return render(
       <QueryClientProvider client={testQueryClient}>
@@ -142,6 +164,42 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
         expect(mockUpdate).toHaveBeenCalled()
         expect(mockAddToBuffer).toHaveBeenCalled()
       })
+    })
+
+    it('should load the permissions again once the new access mode is saved', async () => {
+      // Its own copy: Switching changes the access mode of the given survey
+      renderComponent({
+        survey: { ...mockSurvey, access_mode: ACCESS_MODES.OPEN_TO_ALL },
+        currentSurveyAccessMode: ACCESS_MODES.OPEN_TO_ALL,
+      })
+
+      fireEvent.click(screen.getByText(t('Anyone with link')))
+      fireEvent.click(await screen.findByText(t('Link with access code')))
+
+      // App state setters write to the app's query client
+      await waitFor(() =>
+        expect(mockSubscribeToOperationFinish).toHaveBeenCalledWith(
+          expect.objectContaining({ entity: 'accessMode', operation: 'update' })
+        )
+      )
+      expect(
+        queryClient.getQueryData(['appState', 'permissions_reload_request'])
+      ).toBeFalsy()
+
+      // Only for this switch, not e.g. for a switch back sent before it
+      const { id, match } = mockSubscribeToOperationFinish.mock.calls[0][0]
+      expect(id).toBe(mockSurvey.sid)
+      expect(match({ props: { accessMode: ACCESS_MODES.CLOSED } })).toBe(true)
+      expect(match({ props: { accessMode: ACCESS_MODES.OPEN_TO_ALL } })).toBe(
+        false
+      )
+
+      // The save succeeded
+      act(() => mockSubscribeToOperationFinish.mock.calls[0][0].callback())
+
+      expect(
+        queryClient.getQueryData(['appState', 'permissions_reload_request'])
+      ).toBeTruthy()
     })
 
     it('should change to open access mode when selected', async () => {
@@ -400,6 +458,192 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
         })
 
         assertToastCalledWithTestId('toast-open-mode-with-participants')
+      })
+    })
+  })
+
+  describe('Participant permissions', () => {
+    afterEach(() => grantAll())
+
+    it('should not offer closing an open survey without the participant create permission', async () => {
+      testQueryClient.setQueryData(
+        ['appState', 'has_tokens_create_permission'],
+        false
+      )
+      // Earlier tests change the shared survey: Start from an open survey
+      renderComponent({
+        survey: { ...mockSurvey, access_mode: ACCESS_MODES.OPEN_TO_ALL },
+        currentSurveyAccessMode: ACCESS_MODES.OPEN_TO_ALL,
+      })
+
+      fireEvent.click(screen.getByText(t('Anyone with link')))
+
+      await waitFor(() =>
+        expect(
+          screen.getAllByText(t('Anyone with link')).length
+        ).toBeGreaterThan(0)
+      )
+      expect(screen.queryByText(t('Link with access code'))).toBeNull()
+    })
+
+    it('should tell a user without the settings permission why the access mode is locked', async () => {
+      testQueryClient.setQueryData(
+        ['appState', 'has_survey_settings_update_permission'],
+        false
+      )
+      renderComponent({
+        survey: { ...mockSurvey, access_mode: ACCESS_MODES.OPEN_TO_ALL },
+        currentSurveyAccessMode: ACCESS_MODES.OPEN_TO_ALL,
+      })
+
+      // Announced as unavailable
+      expect(screen.getByTestId('access-mode-toggle')).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      )
+      await userEvent.hover(screen.getByTestId('access-mode-toggle'))
+
+      expect(await screen.findByText('No permission.')).toBeInTheDocument()
+      // A block around the row: The row takes no mouse events, so the
+      // wrapper must cover all of it to get the hover
+      expect(
+        screen.getByTestId('access-mode-heading').children[1].tagName
+      ).toBe('DIV')
+    })
+
+    describe('without the participant delete permission', () => {
+      const queuedClose = {
+        id: mockSurvey.sid,
+        op: 'update',
+        entity: 'accessMode',
+        props: { accessMode: ACCESS_MODES.CLOSED },
+      }
+      // The save queue is read from this test's client, and changed in the app's
+      const setQueue = (operations) =>
+        [testQueryClient, queryClient].forEach((client) =>
+          client.setQueryData([STATES.BUFFER], operations)
+        )
+      // React Query tells the components on the next tick
+      const waitForQueueUpdate = () =>
+        act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+      const openMenu = (label) =>
+        fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }))
+      const getOpenOption = () =>
+        screen.queryByRole('menuitem', { name: /Anyone with link/ })
+
+      const mockUnsubscribe = jest.fn()
+
+      beforeEach(async () => {
+        mockSubscribeToOperationFinish.mockReturnValue(mockUnsubscribe)
+        testQueryClient.setQueryData(
+          ['appState', 'has_tokens_delete_permission'],
+          false
+        )
+        mockAddToBuffer.mockImplementation(() => setQueue([queuedClose]))
+        // The pages pass the access mode of the survey, which a switch changes.
+        // Without a participant table: Earlier tests change the shared survey
+        const survey = {
+          ...mockSurvey,
+          access_mode: ACCESS_MODES.OPEN_TO_ALL,
+          hasTokens: false,
+        }
+        const selector = () => (
+          <QueryClientProvider client={testQueryClient}>
+            <PublicSurveyAlias
+              survey={survey}
+              update={mockUpdate}
+              language={'en'}
+              setLink={mockSetLink}
+              currentSurveyAccessMode={survey.access_mode}
+              onSurveyAccessModeChange={() => {}}
+              createBufferOperation={mockCreateBufferOperation}
+              addToBuffer={mockAddToBuffer}
+            />
+          </QueryClientProvider>
+        )
+        const { rerender } = render(selector())
+        openMenu(t('Anyone with link'))
+        fireEvent.click(
+          screen.getByRole('menuitem', { name: /Link with access code/ })
+        )
+        rerender(selector())
+        await waitForQueueUpdate()
+      })
+
+      afterEach(() => {
+        mockAddToBuffer.mockReset()
+        setQueue([])
+      })
+
+      it('should let the user go back to open while closing is not sent yet', async () => {
+        // The survey still has its participant table: Going back changes
+        // nothing, so there is no hint to remove it
+        queryClient.setQueryData([SURVEY_ARCHIVED_TOKENS_QUERY_KEY], {
+          tokens: { types: [], timestamp: 0, hastokens: true },
+        })
+        Toast.mockClear()
+        mockUpdate.mockClear()
+        openMenu(t('Link with access code'))
+        fireEvent.click(getOpenOption())
+
+        // The survey had no participant table before the switch, whatever
+        // the participant lookup says now
+        expect(mockUpdate).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            access_mode: ACCESS_MODES.OPEN_TO_ALL,
+            hasTokens: false,
+          })
+        )
+        // The queued switch is discarded, and no switch back is queued
+        expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([])
+        expect(mockAddToBuffer).toHaveBeenCalledTimes(1)
+        expect(mockSubscribeToOperationFinish).toHaveBeenCalledTimes(1)
+        // The discarded switch won't be saved: Its permission reload goes too
+        expect(mockUnsubscribe).toHaveBeenCalledTimes(1)
+        expect(Toast).not.toHaveBeenCalled()
+        await waitFor(() =>
+          expect(
+            screen.getByRole('button', { name: /Anyone with link/ })
+          ).toBeInTheDocument()
+        )
+      })
+
+      it('should queue a switch back if closing was sent while the user chose open', () => {
+        // Sent by the save in the meantime: Only the app's queue knows yet
+        queryClient.setQueryData([STATES.BUFFER], [])
+        openMenu(t('Link with access code'))
+        fireEvent.click(getOpenOption())
+
+        expect(mockAddToBuffer).toHaveBeenCalledTimes(2)
+        expect(mockSubscribeToOperationFinish).toHaveBeenCalledTimes(2)
+      })
+
+      it('should keep showing closed if the switch back is refused', async () => {
+        // Sent in the meantime, and the queue refuses the switch back: The
+        // survey stays closed on the server
+        queryClient.setQueryData([STATES.BUFFER], [])
+        mockAddToBuffer.mockImplementation(() => false)
+        mockUpdate.mockClear()
+        openMenu(t('Link with access code'))
+        fireEvent.click(getOpenOption())
+
+        expect(mockAddToBuffer).toHaveBeenCalledTimes(2)
+        expect(mockUpdate).not.toHaveBeenCalled()
+        expect(mockSubscribeToOperationFinish).toHaveBeenCalledTimes(1)
+        await waitFor(() =>
+          expect(
+            screen.getByRole('button', { name: /Link with access code/ })
+          ).toBeInTheDocument()
+        )
+      })
+
+      it('should not offer open again once closing is sent', async () => {
+        // Sending takes the change out of the queue
+        setQueue([])
+        await waitForQueueUpdate()
+        openMenu(t('Link with access code'))
+
+        expect(getOpenOption()).toBeNull()
       })
     })
   })

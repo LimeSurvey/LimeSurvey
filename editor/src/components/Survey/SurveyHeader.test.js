@@ -1,9 +1,13 @@
 // Import shared mocks
 import 'tests/mocks'
 
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
-import { renderWithProviders } from 'tests/testUtils'
+import { renderWithProviders, setAppState } from 'tests/testUtils'
+import { STATES } from 'helpers'
+import { queryClient } from 'queryClient'
+import { getQuestionTypeInfo } from 'components/QuestionTypes/getQuestionTypeInfo'
 import surveyData from 'helpers/data/survey-detail.json'
 
 import { SurveyHeader } from './SurveyHeader'
@@ -32,4 +36,104 @@ describe('SurveyHeader', () => {
     const languageSelect = screen.getByTestId('language-change-select')
     expect(languageSelect).toBeInTheDocument()
   })
+})
+
+describe('SurveyHeader start survey button', () => {
+  // The welcome screen is survey text: It follows the texts permission
+  const renderHeader = async (locale) => {
+    await renderWithProviders(
+      <SurveyHeader
+        update={() => {}}
+        survey={surveyData.survey}
+        allLanguages={{
+          en: { description: 'English', nativedescription: 'English' },
+        }}
+        activeLanguage="en"
+      />
+    )
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
+    await setAppState(STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION, locale)
+  }
+
+  afterEach(async () => {
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
+    await setAppState(STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION, true)
+  })
+
+  test('Should be hidden without the texts permission', async () => {
+    await renderHeader(false)
+
+    // The hint refers to the button, so it's hidden with it
+    expect(document.querySelector('.start-button')).toBeNull()
+    expect(document.querySelector('.or-press-enter-text')).toBeNull()
+  })
+
+  test('Should be shown with the texts permission only', async () => {
+    await renderHeader(true)
+
+    expect(document.querySelector('.start-button')).toBeEnabled()
+  })
+})
+
+describe('SurveyHeader welcome screen settings', () => {
+  /**
+   * Renders the header with the given permissions, and clicks it.
+   * @param {{texts: boolean, settings: boolean}} permissions Whether the user may change the survey texts and settings.
+   * @returns {Promise<void>} Resolves after the click.
+   */
+  const clickHeaderWith = async ({ texts, settings }) => {
+    await renderWithProviders(
+      <SurveyHeader
+        update={() => {}}
+        survey={surveyData.survey}
+        allLanguages={{
+          en: { description: 'English', nativedescription: 'English' },
+        }}
+        activeLanguage="en"
+      />
+    )
+    await setAppState(STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION, texts)
+    await setAppState(STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION, settings)
+    queryClient.setQueryData([STATES.FOCUSED_ENTITY], {})
+
+    fireEvent.click(screen.getByTestId('survey-header-section'))
+  }
+  const getFocusedType = () =>
+    queryClient.getQueryData([STATES.FOCUSED_ENTITY])?.focused?.info?.type
+
+  afterEach(async () => {
+    await setAppState(STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION, true)
+    await setAppState(STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION, true)
+  })
+
+  test('Should open them with the settings permission only', async () => {
+    await clickHeaderWith({ texts: false, settings: true })
+
+    expect(getFocusedType()).toBe(getQuestionTypeInfo().WELCOME_SCREEN.type)
+  })
+
+  test('Should not open them without the texts and the settings permission', async () => {
+    await clickHeaderWith({ texts: false, settings: false })
+
+    expect(getFocusedType()).toBeUndefined()
+  })
+
+  test.each([
+    [true, false],
+    [false, true],
+  ])(
+    'Should only show the no permission hint on the section without the texts and the settings permission (settings %s)',
+    async (settings, showsHint) => {
+      await clickHeaderWith({ texts: false, settings })
+
+      await userEvent.hover(screen.getByTestId('survey-header-section'))
+
+      if (showsHint) {
+        expect(await screen.findByText('No permission.')).toBeInTheDocument()
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        expect(screen.queryByText('No permission.')).toBeNull()
+      }
+    }
+  )
 })

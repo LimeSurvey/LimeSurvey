@@ -9,6 +9,7 @@ export const AnswerTypeSelect = ({
   condition,
   updateCondition,
   previousQuestions,
+  disabled = false,
 }) => {
   const conditionTypeInfo = getConditionTypeInfo()
   const allowedMethods = getAllowedMethods()
@@ -72,6 +73,7 @@ export const AnswerTypeSelect = ({
         options={selectOptions}
         value={selectedOption?.value || null}
         onChange={handleChange}
+        disabled={disabled}
       />
     </div>
   )

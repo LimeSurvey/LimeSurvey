@@ -34,11 +34,13 @@ class SurveyActivate
     }
 
     /**
-     * @param int $surveyId
-     * @param array $params
-     * @param bool $force
-     * @return array
-     * @throws PermissionDeniedException
+     * Activates the survey, and restores its archived responses when asked to.
+     *
+     * @param int $surveyId The survey to activate.
+     * @param array $params The activation settings, with restore to restore the archives.
+     * @param bool $force Whether to skip the permission checks.
+     * @return array The result of the activation.
+     * @throws PermissionDeniedException If the user may not activate the survey or restore its archives.
      * @throws CException
      */
     public function activate(int $surveyId, array $params = [], bool $force = false): array
@@ -51,6 +53,10 @@ class SurveyActivate
 
         if (!is_array($params)) {
             $params = [];
+        }
+        // Checked before activating: A refused restore leaves the survey inactive
+        if (!$force && ($params['restore'] ?? false)) {
+            $this->checkRestorePermission($surveyId);
         }
 
         $survey = $this->survey->findByPk($surveyId);
@@ -101,6 +107,35 @@ class SurveyActivate
             $this->surveyAccessModeService->newParticipantTable($survey, true);
         }
         return $result;
+    }
+
+    /**
+     * Checks that the current user may restore the survey's archives. A restore
+     * is part of reactivating the survey, so it needs the activation permission.
+     * As in the classic editor, restoring the responses also needs the response
+     * create permission, and restoring an archived participant table the
+     * participant create or the survey settings update permission.
+     *
+     * @param int $surveyId The survey to restore.
+     * @return void
+     * @throws PermissionDeniedException If the user may not restore the archives.
+     */
+    public function checkRestorePermission(int $surveyId): void
+    {
+        if (
+            !$this->permission->hasSurveyPermission($surveyId, 'surveyactivation', 'update')
+            || !$this->permission->hasSurveyPermission($surveyId, 'responses', 'create')
+        ) {
+            throw new PermissionDeniedException('Permission denied for this survey');
+        }
+        require_once "application/helpers/admin/import_helper.php";
+        if (
+            isset(getDeactivatedArchives($surveyId)['tokens'])
+            && !$this->permission->hasSurveyPermission($surveyId, 'tokens', 'create')
+            && !$this->permission->hasSurveyPermission($surveyId, 'surveysettings', 'update')
+        ) {
+            throw new PermissionDeniedException('Permission denied for the survey participants');
+        }
     }
 
     /**

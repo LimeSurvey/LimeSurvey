@@ -223,6 +223,9 @@ export const DropZone = forwardRef(
     }, [])
 
     const handleDelete = () => {
+      if (disabled) {
+        return
+      }
       // Deleting - does not delete the file from the server
       // - we just remove the reference in the related data
       hideImageButtons()
@@ -271,8 +274,10 @@ export const DropZone = forwardRef(
       onMouseOver: handleOnMouseHover,
       onMouseLeave: handleOnMouseLeave,
     }
+    // Follows the current lock: It may change while the buttons are shown
     const areButtonsShown =
       !isLoading &&
+      !disabled &&
       (trashIconEnabled || showEditButton) &&
       (isHovered || hasFocus || isKeyboardEdit)
 
@@ -315,6 +320,9 @@ export const DropZone = forwardRef(
             onClick={(event) => {
               // Keep the click from opening the file dialog of the dropzone.
               event.stopPropagation()
+              if (disabled) {
+                return
+              }
               // Clicks from the keyboard have no click count. After a mouse
               // click, the buttons are hidden: The editor covers the image, so
               // the mouse leaving it isn't noticed.

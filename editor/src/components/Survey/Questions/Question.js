@@ -136,112 +136,124 @@ export const Question = ({
   }, [])
 
   return (
-    <TooltipContainer
-      tip={getTooltipMessages().NO_PERMISSION}
-      showTip={!hasSurveyUpdatePermission}
-      placement="left"
+    <div
+      data-error={getError(question.qid, Entities.question)}
+      onClick={handleFocusQuestion}
+      id={`${question.qid}-question`}
+      data-testid={`question`}
+      className={classNames(
+        'question position-relative',
+        getAttributeValue(attributes.cssclass),
+        {
+          'focus-element': isFocused,
+          'hover-element': !isFocused,
+          'opacity-25': isTrue(getAttributeValue(attributes.hide_question)),
+          'p-0': questionImageObject.hasImageAsBackground,
+        }
+      )}
+      ref={questionRef}
     >
-      <div
-        data-error={getError(question.qid, Entities.question)}
-        onClick={handleFocusQuestion}
-        id={`${question.qid}-question`}
-        data-testid={`question`}
-        className={classNames(
-          'question position-relative',
-          getAttributeValue(attributes.cssclass),
-          {
-            'focus-element': isFocused,
-            'hover-element': !isFocused,
-            'opacity-25': isTrue(getAttributeValue(attributes.hide_question)),
-            'cursor-not-allowed': !hasSurveyUpdatePermission,
-            'p-0': questionImageObject.hasImageAsBackground,
-          }
-        )}
-        ref={questionRef}
-      >
-        {isInView || isInTestMode ? (
-          <QuestionContainer questionImageObject={questionImageObject}>
-            <div
-              className="question-content w-100"
-              data-testid="question-container"
-              ref={questionBodyRef}
+      {isInView || isInTestMode ? (
+        <QuestionContainer questionImageObject={questionImageObject}>
+          <div
+            className="question-content w-100"
+            data-testid="question-container"
+            ref={questionBodyRef}
+          >
+            {/* Only the texts are locked without the update permission:
+                  The footer's actions check their own permissions */}
+            <TooltipContainer
+              as="div"
+              tip={getTooltipMessages().NO_PERMISSION}
+              showTip={!hasSurveyUpdatePermission}
+              placement="left"
             >
-              <div>
-                <QuestionHeader
-                  handleUpdate={handleUpdate}
-                  language={language}
-                  question={question}
-                  questionNumber={questionNumber}
-                  onError={(errors) => handleOnErrors(errors)}
-                  isFocused={focused.qid === question.qid}
-                  setIsTitleFocused={setIsTitleFocused}
-                />
-              </div>
-              {focused.qid === question.qid && question.showAssessmentValue && (
-                <div className="assessment-value-label-row">
-                  <AssessmentValueBadge />
+              <div
+                className={classNames({
+                  'cursor-not-allowed': !hasSurveyUpdatePermission,
+                })}
+                data-testid="question-locked-content"
+              >
+                <div>
+                  <QuestionHeader
+                    handleUpdate={handleUpdate}
+                    language={language}
+                    question={question}
+                    questionNumber={questionNumber}
+                    onError={(errors) => handleOnErrors(errors)}
+                    isFocused={focused.qid === question.qid}
+                    setIsTitleFocused={setIsTitleFocused}
+                  />
                 </div>
-              )}
-              <div className="question-body-container">
-                <QuestionBody
-                  language={language}
+                {focused.qid === question.qid &&
+                  question.showAssessmentValue && (
+                    <div className="assessment-value-label-row">
+                      <AssessmentValueBadge />
+                    </div>
+                  )}
+                <div className="question-body-container">
+                  <QuestionBody
+                    language={language}
+                    question={question}
+                    handleUpdate={handleUpdate}
+                    handleUpdateWithoutFocus={handleUpdateWithoutFocus}
+                    questionNumber={questionNumber}
+                    isFocused={focused.qid === question.qid}
+                    isQuestionDisabled={isQuestionDisabled}
+                    surveySettings={surveySettings}
+                    isTitleFocused={isTitleFocused}
+                  />
+                </div>
+              </div>
+            </TooltipContainer>
+            <div>
+              {/* Each action checks its own permission: E.g. deleting
+                    needs the delete permission, not the update one */}
+              <div>
+                <QuestionFooter
                   question={question}
-                  handleUpdate={handleUpdate}
-                  handleUpdateWithoutFocus={handleUpdateWithoutFocus}
-                  questionNumber={questionNumber}
                   isFocused={focused.qid === question.qid}
-                  isQuestionDisabled={isQuestionDisabled}
-                  surveySettings={surveySettings}
-                  isTitleFocused={isTitleFocused}
+                  handleUpdate={handleUpdate}
+                  handleRemove={handleRemove}
+                  handleDuplicate={handleDuplicate}
                 />
               </div>
-              <div>
-                {hasSurveyUpdatePermission && (
-                  <div>
-                    <QuestionFooter
-                      question={question}
-                      isFocused={focused.qid === question.qid}
-                      handleUpdate={handleUpdate}
-                      handleRemove={handleRemove}
-                      handleDuplicate={handleDuplicate}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-          </QuestionContainer>
-        ) : (
-          <QuestionSkeleton height={virtualHeight} />
-        )}
-        {!isTestMode && isFocused && (
-          <div className="position-absolute question-scroll">
-            <div>
-              <Button
-                variant="secondary"
-                onClick={() => handleSwapQuestionPosition(-1)}
-                size="sm"
-                disabled={questionIndex === 0}
-                className="question-scroll-button"
-                data-testid="question-arrow-up-button"
-              >
-                <ArrowUpIcon className="text-white fill-current" />
-              </Button>
-            </div>
-            <div className="mt-1">
-              <Button
-                onClick={() => handleSwapQuestionPosition(+1)}
-                variant="secondary"
-                size="sm"
-                disabled={questionIndex === lastQuestionIndex}
-                className="question-scroll-button"
-                data-testid="question-arrow-down-button"
-              >
-                <ArrowDownIcon className="text-white fill-current" />
-              </Button>
             </div>
           </div>
-        )}
-      </div>
-    </TooltipContainer>
+        </QuestionContainer>
+      ) : (
+        <QuestionSkeleton height={virtualHeight} />
+      )}
+      {!isTestMode && isFocused && hasSurveyUpdatePermission && (
+        <div className="position-absolute question-scroll">
+          <div>
+            <Button
+              variant="secondary"
+              onClick={() => handleSwapQuestionPosition(-1)}
+              size="sm"
+              disabled={questionIndex === 0}
+              className="question-scroll-button"
+              data-testid="question-arrow-up-button"
+              aria-label={t('Move up')}
+            >
+              <ArrowUpIcon className="text-white fill-current" />
+            </Button>
+          </div>
+          <div className="mt-1">
+            <Button
+              onClick={() => handleSwapQuestionPosition(+1)}
+              variant="secondary"
+              size="sm"
+              disabled={questionIndex === lastQuestionIndex}
+              className="question-scroll-button"
+              data-testid="question-arrow-down-button"
+              aria-label={t('Move down')}
+            >
+              <ArrowDownIcon className="text-white fill-current" />
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

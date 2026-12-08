@@ -85,7 +85,9 @@ class SurveyQuestionsFieldname implements CommandInterface
         $surveyId = (string) $request->getData('_id');
 
 
-        if (!$this->permission->hasSurveyPermission($surveyId, 'fieldnames')) {
+        // The same right as the survey details, which hold the same questions:
+        // There is no survey permission called fieldnames
+        if (!$this->permission->hasSurveyPermission((int) $surveyId, 'survey', 'read')) {
             return $this->responseFactory->makeErrorUnauthorised();
         }
 

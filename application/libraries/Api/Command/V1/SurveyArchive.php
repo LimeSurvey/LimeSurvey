@@ -60,6 +60,7 @@ class SurveyArchive implements CommandInterface
             $split = explode(",", $rawData[$index]['tables']);
             $types = [];
             foreach ($split as $tbl) {
+                $tbl = $this->withoutTablePrefix($tbl);
                 if (strpos($tbl, 'questions') !== false) {
                     $types[] = 'questions';
                     $newData['newformat'] = true;
@@ -86,6 +87,23 @@ class SurveyArchive implements CommandInterface
             ];
         }
         return $data;
+    }
+
+    /**
+     * Removes the table prefix from an archived table's name: The prefix is
+     * chosen freely and may contain a word the archive types are told by,
+     * e.g. "tokens".
+     *
+     * @param string $tableName The table name, with the prefix.
+     * @return string The table name without the prefix.
+     */
+    private function withoutTablePrefix(string $tableName): string
+    {
+        $prefix = (string) \Yii::app()->db->tablePrefix;
+        if ($prefix !== '' && strpos($tableName, $prefix) === 0) {
+            return substr($tableName, strlen($prefix));
+        }
+        return $tableName;
     }
 
     /**
@@ -118,22 +136,21 @@ class SurveyArchive implements CommandInterface
     }
 
     /**
-     * Ensure Permissions
+     * Checks that the user may see the survey's archives: With read permission on
+     * the survey content, or with the activation permission, which needs the
+     * archives to offer restoring the archived responses.
      *
      * This runs before the survey lookup on purpose: An unknown survey id
      * gives a 403 as well, so users cannot probe which survey ids exist.
      *
-     * @param int $surveyId
+     * @param int $surveyId The id of the survey.
      * @return Response|false Forbidden response, or false if access is allowed
      */
     private function ensurePermissions($surveyId)
     {
         if (
-            !$this->hasSurveyPermission(
-                $surveyId,
-                'surveycontent',
-                'read'
-            )
+            !$this->hasSurveyPermission($surveyId, 'surveycontent', 'read')
+            && !$this->hasSurveyPermission($surveyId, 'surveyactivation', 'update')
         ) {
             return $this->responseFactory
                 ->makeErrorForbidden();

@@ -6,7 +6,7 @@ import { renderWithProviders } from 'tests/testUtils'
 import { queryClient } from 'queryClient'
 import { STATES } from 'helpers'
 import { ToggleButtons } from './ToggleButtons'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 function BasicWrapper() {
@@ -135,6 +135,28 @@ describe('ToggleButtons with activeDisabled', () => {
     expect(
       document.getElementById('toggleButton-locked-option-0')
     ).toBeDisabled()
+  })
+
+  test('Should not change when its locked option is clicked', async () => {
+    const onChange = jest.fn()
+    const update = jest.fn()
+    // In a wrapper: The test wrapper would replace the update prop of its child
+    await renderWithProviders(
+      <div>
+        <ToggleButtons
+          id="locked-click"
+          activeDisabled={true}
+          onChange={onChange}
+          update={update}
+        />
+      </div>
+    )
+
+    // The label takes the click, although its input is disabled
+    fireEvent.click(screen.getByTestId('toggleButton-locked-click-option-0'))
+
+    expect(onChange).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
   })
 
   test('Should stay enabled without activeDisabled', async () => {

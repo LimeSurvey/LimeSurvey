@@ -35,6 +35,9 @@ class SurveyArchiveTest extends TestBaseClass
         $permission->shouldReceive('hasSurveyPermission')
             ->with(123, 'surveycontent', 'read', null)
             ->andReturn(false);
+        $permission->shouldReceive('hasSurveyPermission')
+            ->with(123, 'surveyactivation', 'update', null)
+            ->andReturn(false);
 
         $command = $this->makeCommand($survey, $permission);
         $response = $command->run(new Request(['_id' => 123]));
@@ -53,6 +56,9 @@ class SurveyArchiveTest extends TestBaseClass
         $permission = Mockery::mock(Permission::class)->makePartial();
         $permission->shouldReceive('hasSurveyPermission')
             ->with(123, 'surveycontent', 'read', null)
+            ->andReturn(false);
+        $permission->shouldReceive('hasSurveyPermission')
+            ->with(123, 'surveyactivation', 'update', null)
             ->andReturn(false);
 
         $command = $this->makeCommand($survey, $permission);
@@ -80,6 +86,62 @@ class SurveyArchiveTest extends TestBaseClass
 
         $this->assertResponseStatus($response, new StatusSuccess());
         $this->assertIsArray($response->getData());
+    }
+
+    /**
+     * A user who may activate the survey without reading its content gets the archive
+     * list too: Activating needs it to offer restoring the archived responses.
+     */
+    public function testActivationPermissionGivesSuccess(): void
+    {
+        $survey = Mockery::mock(Survey::class)->makePartial();
+        $survey->shouldReceive('findByPk')->with(123)->andReturn($survey);
+        $survey->shouldReceive('getIsActive')->andReturn(false);
+
+        $permission = Mockery::mock(Permission::class)->makePartial();
+        $permission->shouldReceive('hasSurveyPermission')
+            ->with(123, 'surveycontent', 'read', null)
+            ->andReturn(false);
+        $permission->shouldReceive('hasSurveyPermission')
+            ->with(123, 'surveyactivation', 'update', null)
+            ->andReturn(true);
+
+        $command = $this->makeCommand($survey, $permission);
+        $response = $command->run(new Request(['_id' => 123]));
+
+        $this->assertResponseStatus($response, new StatusSuccess());
+        $this->assertIsArray($response->getData());
+    }
+
+    /**
+     * The table prefix may contain a word the archive types are told by: It
+     * must not make every archived table look like that type.
+     *
+     * @return void
+     */
+    public function testTablePrefixDoesNotChangeTheArchiveTypes(): void
+    {
+        $survey = new Survey();
+        $survey->active = 'N';
+        $command = $this->makeCommand($survey, Mockery::mock(Permission::class)->makePartial());
+        $processData = new \ReflectionMethod($command, 'processData');
+
+        $db = \Yii::app()->db;
+        $prefix = $db->tablePrefix;
+        // Only while the archives are read: The models use the real prefix
+        $db->tablePrefix = 'lstokens_';
+        try {
+            $archives = $processData->invoke($command, $survey, [[
+                'tables' => 'lstokens_old_survey_123_20260101,lstokens_old_questions_123_20260101',
+                'cnt' => 5,
+                'timestamp' => '20260101',
+            ]]);
+        } finally {
+            $db->tablePrefix = $prefix;
+        }
+
+        $this->assertSame(['survey', 'questions'], $archives[0]['types']);
+        $this->assertTrue($archives[0]['newformat']);
     }
 
     /**

@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import surveyData from 'helpers/data/survey-detail.json'
 
 import { queryClient } from 'queryClient'
-import { STATES, SURVEY_NOT_MODIFIED } from 'helpers'
+import { OperationsBuffer, STATES, SURVEY_NOT_MODIFIED } from 'helpers'
 
 import {
   useAppState,
@@ -187,12 +187,17 @@ export const useSurvey = (id) => {
   const surveyPatch = useCallback(
     debounce(
       async (
-        operations,
+        queuedOperations,
         beforeCallback = () => {},
         thenCallback = () => {},
         finallyCallback = () => {},
         catchCallBack = () => {}
       ) => {
+        // Only what is still queued: A change can leave the queue while the
+        // save waits, e.g. one refused or undone meanwhile
+        const operations = new OperationsBuffer(
+          queryClient.getQueryData([STATES.BUFFER])
+        ).keepQueuedOperations(queuedOperations)
         if (!operations.length) {
           return
         }

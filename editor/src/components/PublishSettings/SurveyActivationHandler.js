@@ -2,7 +2,6 @@ import {
   forwardRef,
   useEffect,
   useImperativeHandle,
-  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -28,6 +27,7 @@ import {
   useOperationCallback,
   useSurveyArchive,
 } from 'hooks'
+import { queryClient } from 'queryClient'
 import { ComponentModal } from 'components/Modals'
 import { getSharingPanels } from 'shared/getSharingPanels'
 import {
@@ -39,15 +39,20 @@ import {
   SURVEY_STATUS_SWITCH_TYPES,
   SurveyOverview,
 } from 'components'
+import { getHiddenStatusSwitchChoices } from 'components/SurveyStatusSwitchPopup/getHiddenStatusSwitchChoices'
 
 const SurveyActivationHandler = forwardRef(
   ({ showOverViewModal, setShowOverViewModal }, ref) => {
     const { surveyId: surveyIdParam } = useParams()
     const { survey = {}, update } = useSurvey(surveyIdParam)
-    const { surveyArchives, fetchSurveyArchives } =
-      useSurveyArchive(surveyIdParam)
+    const {
+      surveyArchives,
+      hasArchivedParticipants,
+      fetchSurveyArchives,
+      loadSurveyArchives,
+    } = useSurveyArchive(surveyIdParam)
     const { setFocused } = useFocused()
-    const { operationsBuffer, addToBuffer } = useBuffer()
+    const { operationsBuffer, addToBuffer, canAddToBuffer } = useBuffer()
     const navigate = useNavigate()
     const { subscribeToOperationFinish } = useOperationCallback()
     const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
@@ -55,8 +60,18 @@ const SurveyActivationHandler = forwardRef(
     const [isSurveyActiveAfterPublish, setIsSurveyActiveAfterPublish] =
       useState(false)
 
-    const [hasSurveyUpdatePermission] = useAppState(
-      STATES.HAS_SURVEY_UPDATE_PERMISSION
+    // Activation has its own permission, independent of updating the survey
+    const [hasSurveyActivationPermission] = useAppState(
+      STATES.HAS_SURVEY_ACTIVATION_PERMISSION
+    )
+    const [canUpdateSettings] = useAppState(
+      STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION
+    )
+    const [canCreateResponses] = useAppState(
+      STATES.HAS_RESPONSES_CREATE_PERMISSION
+    )
+    const [canCreateParticipants] = useAppState(
+      STATES.HAS_TOKENS_CREATE_PERMISSION
     )
     const [isSurveyActive, setIsSurveyActive] = useAppState(
       STATES.IS_SURVEY_ACTIVE,
@@ -67,23 +82,30 @@ const SurveyActivationHandler = forwardRef(
       STATES.SURVEY_PUBLISH_RUNNING,
       false
     )
+    // The survey open now: Callbacks that finish later, after awaiting the
+    // archives or the save, compare their survey with it
+    // The demo's /survey route has no survey id: Its survey is the loaded one
+    const openSurveyId = surveyIdParam ?? survey.sid
+    const openSurveyIdRef = useRef(openSurveyId)
+    openSurveyIdRef.current = openSurveyId
+    /**
+     * Returns whether the survey is still the one open in the editor.
+     * @param {number|string} surveyId The survey to check.
+     * @returns {boolean} Whether it is open.
+     */
+    const isSurveyOpen = (surveyId) =>
+      String(surveyId) === String(openSurveyIdRef.current)
     const selectedArchiveTableRef = useRef(null)
+    // The response archives offered in the popup, newest first
+    const offeredArchivesRef = useRef([])
 
-    const surveyHasArchivedResponses = useMemo(
-      () => surveyArchives.length > 0,
-      [surveyArchives]
-    )
-
-    const responseTableSelectionOptions = useMemo(() => {
-      return {
-        options: surveyArchives || [],
-        onChange: (table) => {
-          selectedArchiveTableRef.current = table
-        },
-      }
-    }, [surveyArchives])
-
-    const runStatusSwitchOperation = (switchType) => {
+    /**
+     * Creates the changes of a status switch: The status change, and the
+     * response restore when the responses are kept.
+     * @param {string} switchType The status change, one of SURVEY_STATUS_SWITCH_TYPES.
+     * @returns {Object[]} The changes, saved together.
+     */
+    const createStatusSwitchOperations = (switchType) => {
       const operationProps = { anonymized: false }
       let shouldCallImport = false
 
@@ -103,16 +125,14 @@ const SurveyActivationHandler = forwardRef(
           break
       }
 
-      const surveyStatusOperation = createBufferOperation(survey.sid)
-        .surveyStatus()
-        .update(operationProps)
-
-      addToBuffer(surveyStatusOperation)
+      const operations = [
+        createBufferOperation(survey.sid).surveyStatus().update(operationProps),
+      ]
 
       if (shouldCallImport) {
         const archiveTimestamp = selectedArchiveTableRef.current
           ? selectedArchiveTableRef.current.timestamp
-          : surveyArchives[0].timestamp
+          : offeredArchivesRef.current[0].timestamp
         const importResponsesOperation = createBufferOperation(survey.sid)
           .importResponses()
           .update({
@@ -120,8 +140,10 @@ const SurveyActivationHandler = forwardRef(
             timestamp: +archiveTimestamp,
           })
 
-        addToBuffer(importResponsesOperation)
+        operations.push(importResponsesOperation)
       }
+
+      return operations
     }
 
     const isSurveyInvalid = () => {
@@ -160,22 +182,50 @@ const SurveyActivationHandler = forwardRef(
       return questionKeys.length || groupKeys.length
     }
 
+    /**
+     * Queues the status change of the survey and waits for it to be saved.
+     * @param {string} switchType The status change, one of SURVEY_STATUS_SWITCH_TYPES.
+     * @param {boolean} shouldActivate Whether the survey is activated.
+     * @returns {void}
+     */
     const handleStatusSwitchAction = (switchType, shouldActivate) => {
+      // Asked for another survey, e.g. in a popup opened before a survey switch
+      if (!isSurveyOpen(survey.sid)) {
+        return
+      }
       const isPauseSwitch = switchType === SURVEY_STATUS_SWITCH_TYPES.PAUSE
       const isSurveyActiveAfterOperation = shouldActivate || isPauseSwitch
+      const switchedSurveyId = survey.sid
+      // All or nothing: Activating without the chosen restore would start
+      // with an empty response table
+      const operations = createStatusSwitchOperations(switchType)
+      if (!operations.every((operation) => canAddToBuffer(operation))) {
+        errorToast(t("Not saved: You don't have permission for this change."))
+        return
+      }
 
       setSurveyPublishRunning(true)
       subscribeToOperationFinish({
         entity: Entities.surveyStatus,
         operation: Operations.update,
-        callback: (extraData) =>
-          onSwitchComplete(isSurveyActiveAfterOperation, switchType, extraData),
+        callback: (extraData) => {
+          // Saved after the user opened another survey: Its state stays as is
+          if (!isSurveyOpen(switchedSurveyId)) {
+            setSurveyPublishRunning(false)
+            return
+          }
+          onSwitchComplete(isSurveyActiveAfterOperation, switchType, extraData)
+        },
         onError: () => setSurveyPublishRunning(false),
       })
-      runStatusSwitchOperation(switchType)
+      operations.forEach((operation) => addToBuffer(operation))
     }
 
-    const togglePublish = () => {
+    /**
+     * Activates or deactivates the survey, after asking how when there is a choice.
+     * @returns {Promise<void>}
+     */
+    const togglePublish = async () => {
       const shouldActivate = !isSurveyActive
       const surveyIsExpired = isSurveyExpired(survey.expires)
       setShowOverViewModal(false)
@@ -187,7 +237,32 @@ const SurveyActivationHandler = forwardRef(
         return
       }
 
-      if (shouldActivate && !surveyHasArchivedResponses) {
+      // Activating offers to restore archived responses: Only a successful
+      // lookup may tell that there are none
+      const lookedUpSurveyId = openSurveyId
+      const archives = shouldActivate
+        ? await loadSurveyArchives()
+        : { surveyArchives, hasArchivedParticipants }
+      // Another survey was opened during the lookup: Ask again there
+      if (!isSurveyOpen(lookedUpSurveyId)) {
+        return
+      }
+      // Activated during the lookup, e.g. by a second click: Nothing to do
+      if (
+        shouldActivate &&
+        queryClient.getQueryData(['appState', STATES.IS_SURVEY_ACTIVE])
+      ) {
+        return
+      }
+      if (!archives) {
+        errorToast(
+          t('The archived responses could not be loaded. Please try again.')
+        )
+        return
+      }
+      offeredArchivesRef.current = archives.surveyArchives
+
+      if (shouldActivate && !archives.surveyArchives.length) {
         setIsSurveyActiveAfterPublish(true)
         handleStatusSwitchAction(
           SURVEY_STATUS_SWITCH_TYPES.START_FROM_SCRATCH,
@@ -198,11 +273,24 @@ const SurveyActivationHandler = forwardRef(
 
       const popupProps = {
         surveyId: survey.sid,
-        responseTableSelectionOptions,
+        responseTableSelectionOptions: {
+          options: archives.surveyArchives,
+          onChange: (table) => {
+            selectedArchiveTableRef.current = table
+          },
+        },
         surveyIsExpired,
         onConfirm: (switchType) =>
           handleStatusSwitchAction(switchType, shouldActivate),
         navigateToPublication: () => navigate(getPublicationPath(survey.sid)),
+        // Pausing and keeping the responses need more than the activation right
+        hiddenChoices: getHiddenStatusSwitchChoices({
+          canUpdateSettings,
+          canCreateResponses,
+          canCreateParticipants,
+          // Any archived participant table is restored, whichever archive is chosen
+          hasArchivedParticipants: archives.hasArchivedParticipants,
+        }),
       }
 
       const popupOptions = shouldActivate
@@ -274,7 +362,7 @@ const SurveyActivationHandler = forwardRef(
               survey={survey}
               update={update}
               hasOperations={!operationsBuffer.isEmpty()}
-              hasSurveyUpdatePermission={hasSurveyUpdatePermission}
+              hasSurveyActivationPermission={hasSurveyActivationPermission}
               numberOfQuestions={numberOfQuestions}
               setShowSharingPanel={() => {
                 setShowOverViewModal(false)

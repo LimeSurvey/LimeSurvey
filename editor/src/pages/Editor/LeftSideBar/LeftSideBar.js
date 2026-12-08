@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 
 import { SideBar } from 'components/SideBar'
 import { SurveyStructure } from 'components/SurveyStructure'
-import { useSurvey } from 'hooks'
+import { useAppState, useSurvey } from 'hooks'
 import { getSurveyPanels } from 'helpers/options'
 
 import {
@@ -11,7 +11,7 @@ import {
   presentationOptions,
   settingsOptions,
 } from 'components/SurveySettings/panelOptions'
-import { PAGES } from 'helpers'
+import { PAGES, STATES } from 'helpers'
 import { getSharingPanels } from 'shared/getSharingPanels'
 import { getSharingPanelOptions } from 'shared/sharingPanelOptions'
 import { translationsPanelOptions } from 'shared/translationPanelOptions'
@@ -26,6 +26,13 @@ export const LeftSideBar = ({
   const navigate = useNavigate()
 
   const { survey = {}, surveyMenus = {} } = useSurvey(surveyId)
+  const [hasParticipantsAccessPermission] = useAppState(
+    STATES.HAS_PARTICIPANTS_ACCESS_PERMISSION
+  )
+  // For sharing options that change the survey, e.g. the cloud's embed settings
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
 
   const menuEntries = useMemo(() => {
     const menuKeys = Object.keys(surveyMenus)
@@ -86,7 +93,11 @@ export const LeftSideBar = ({
     const isSharing = page === PAGES.SHARE
 
     if (isSharing) {
-      return getSharingPanelOptions(surveyId)
+      return getSharingPanelOptions(
+        surveyId,
+        hasParticipantsAccessPermission,
+        hasSurveyUpdatePermission
+      )
     }
 
     return {
@@ -95,7 +106,15 @@ export const LeftSideBar = ({
       [panels.menu?.panel]: menuOptions(surveyId, menuEntries, survey.active),
       [panels.translations?.panel]: translationsPanelOptions(surveyId, survey),
     }
-  }, [page, panels, surveyId, menuEntries, survey.active])
+  }, [
+    page,
+    panels,
+    surveyId,
+    menuEntries,
+    survey.active,
+    hasParticipantsAccessPermission,
+    hasSurveyUpdatePermission,
+  ])
 
   const panelComponents = {
     [getSurveyPanels().structure.panel]: <SurveyStructure />,

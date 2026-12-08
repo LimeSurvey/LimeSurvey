@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react'
 
-import { useAppState } from 'hooks'
-import { RemoveHTMLTagsInString, STATES } from 'helpers'
+import { RemoveHTMLTagsInString } from 'helpers'
 import { getTooltipMessages } from 'helpers/options'
 import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 
 import { TinyMCE } from './TinyMCE/TinyMCE'
 import { ContentEditable } from './ContentEditable'
+import { useAreaUpdatePermission } from 'providers/PermissionArea'
 
 export const ContentEditor = ({
   value = '',
@@ -25,7 +25,8 @@ export const ContentEditor = ({
   disabled = false,
   replaceVariables = false,
   editorRef,
-  noPermissionDisabled = false,
+  // Editable content changes the survey: Locked without update permission by default
+  noPermissionDisabled = true,
   noAccessDisabled = false,
   showToolTip = true,
   toolTipPlacement = 'top',
@@ -33,9 +34,8 @@ export const ContentEditor = ({
   showToolbar = false,
   ...data
 }) => {
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
+  // The permission of the field's area, by default the survey content
+  const hasSurveyUpdatePermission = useAreaUpdatePermission()
 
   const editorDisabled =
     disabled ||
@@ -47,8 +47,10 @@ export const ContentEditor = ({
     !RemoveHTMLTagsInString(value).trim()
   )
 
+  // Display-only content (disabled) is never editable: No permission to explain
   const toolTip =
-    (!hasSurveyUpdatePermission && noPermissionDisabled) || noAccessDisabled
+    !disabled &&
+    ((!hasSurveyUpdatePermission && noPermissionDisabled) || noAccessDisabled)
       ? getTooltipMessages().NO_PERMISSION
       : ''
 

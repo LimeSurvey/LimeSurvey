@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Entities, L10ns, RemoveHTMLTagsInString } from 'helpers'
+import { Entities, L10ns, RemoveHTMLTagsInString, STATES } from 'helpers'
 import { Button, ContentEditor, TooltipContainer } from 'components'
+import { PermissionArea } from 'providers/PermissionArea'
 import { SurveyListComponent } from './SurveyListComponent'
 import { SurveyCodeBadge } from './SurveyCodeBadge'
 import { SurveyCodeForm } from './SurveyCodeForm'
@@ -97,19 +98,24 @@ export const SurveyTitleSelector = ({
           showBadge={showCode}
         />
         <div className="d-flex align-items-center">
-          <ContentEditor
-            value={RemoveHTMLTagsInString(surveyTitle)}
-            placeholder={t('Survey title')}
-            update={onSurveyTitleChange}
-            editorRef={titleRef}
-            className="survey-title-content-editor"
-            onBlur={handleSurveyTitleFocusChange(false)}
-            onFocus={handleSurveyTitleFocusChange(true)}
-            onKeyDown={onTitleKeyDown}
-            noPermissionDisabled={true}
-            toolTipPlacement={'bottom'}
-            testId="topbar-survey-title-content-editor"
-          />
+          {/* The survey title is survey text */}
+          <PermissionArea
+            permission={STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION}
+          >
+            <ContentEditor
+              value={RemoveHTMLTagsInString(surveyTitle)}
+              placeholder={t('Survey title')}
+              update={onSurveyTitleChange}
+              editorRef={titleRef}
+              className="survey-title-content-editor"
+              onBlur={handleSurveyTitleFocusChange(false)}
+              onFocus={handleSurveyTitleFocusChange(true)}
+              onKeyDown={onTitleKeyDown}
+              noPermissionDisabled={true}
+              toolTipPlacement={'bottom'}
+              testId="topbar-survey-title-content-editor"
+            />
+          </PermissionArea>
 
           <TooltipContainer
             tip={

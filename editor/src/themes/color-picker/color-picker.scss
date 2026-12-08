@@ -12,7 +12,14 @@
   justify-content: space-evenly;
   border: 2px solid $g-700;
   border-radius: 4px;
+  padding: 0;
+  background: transparent;
   cursor: pointer;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
 }
 
 .swatch {

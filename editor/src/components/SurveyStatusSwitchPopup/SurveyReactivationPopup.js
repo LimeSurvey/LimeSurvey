@@ -16,6 +16,7 @@ const SurveyReactivationPopup = ({
   surveyId,
   onConfirm,
   responseTableSelectionOptions,
+  hiddenChoices,
 }) => {
   const title = useMemo(
     () => (
@@ -39,6 +40,7 @@ const SurveyReactivationPopup = ({
       getCards={getReactivationCards}
       onConfirm={onConfirm}
       responseTableSelectionOptions={responseTableSelectionOptions}
+      hiddenChoices={hiddenChoices}
     />
   )
 }
@@ -47,6 +49,7 @@ export const getSurveyReactivationPopupOptions = ({
   surveyId,
   onConfirm,
   responseTableSelectionOptions,
+  hiddenChoices,
 }) => {
   return {
     html: (
@@ -54,6 +57,7 @@ export const getSurveyReactivationPopupOptions = ({
         surveyId={surveyId}
         onConfirm={onConfirm}
         responseTableSelectionOptions={responseTableSelectionOptions}
+        hiddenChoices={hiddenChoices}
       />
     ),
   }

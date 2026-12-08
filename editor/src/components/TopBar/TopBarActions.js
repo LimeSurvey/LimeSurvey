@@ -4,16 +4,12 @@ import classNames from 'classnames'
 
 import {
   useAppState,
+  useCanViewResults,
   useSurveyImportService,
   useToggleQuestionCodes,
 } from 'hooks'
-import {
-  getSiteUrl,
-  getTooltipMessages,
-  PAGES,
-  STATES,
-  SURVEY_MENU_TITLES,
-} from 'helpers'
+import { getTooltipMessages, PAGES, STATES, SURVEY_MENU_TITLES } from 'helpers'
+import { getSurveyToolsMenuItems } from 'helpers/getSurveyToolsMenuItems'
 import { Dropdown } from 'components/UIComponents/Dropdown/Dropdown'
 import { PreviewButton } from './PreviewButton'
 import { getSharingPanels } from 'shared/getSharingPanels'
@@ -46,6 +42,8 @@ export const TopBarActions = ({
   const surveyImportService = useSurveyImportService()
   const { areCodesVisible, toggleQuestionCodes } = useToggleQuestionCodes()
   const [siteSettings = {}] = useAppState(STATES.SITE_SETTINGS, {})
+  const [permissions] = useAppState(STATES.USER_PERMISSIONS)
+  const canViewResults = useCanViewResults()
   const [, startEditorTutorial] = useAppState(
     STATES.START_EDITOR_TUTORIAL,
     false
@@ -101,18 +99,24 @@ export const TopBarActions = ({
         tooltip: t('Current page'),
       },
     },
-    {
-      type: 'item',
-      label: t('Results'),
-      icon: 'ri-bar-chart-2-line',
-      url: `#/responses/${survey.sid}`,
-      disabled: {
-        state: !isSurveyActive || isActiveMenuItem(`/responses/${survey.sid}`),
-        tooltip: !isSurveyActive
-          ? getTooltipMessages().SURVEY_NOT_ACTIVE_NO_RESULTS
-          : t('Current page'),
-      },
-    },
+    // Hidden without the permission to see the responses
+    ...(canViewResults
+      ? [
+          {
+            type: 'item',
+            label: t('Results'),
+            icon: 'ri-bar-chart-2-line',
+            url: `#/responses/${survey.sid}`,
+            disabled: {
+              state:
+                !isSurveyActive || isActiveMenuItem(`/responses/${survey.sid}`),
+              tooltip: !isSurveyActive
+                ? getTooltipMessages().SURVEY_NOT_ACTIVE_NO_RESULTS
+                : t('Current page'),
+            },
+          },
+        ]
+      : []),
     {
       type: 'divider',
     },
@@ -133,63 +137,12 @@ export const TopBarActions = ({
       type: 'header',
       label: t('Tools'),
     },
-    {
-      type: 'submenu',
-      label: t('Export'),
-      submenu: [
-        {
-          type: 'item',
-          label: t('Survey structure (.lss)'),
-          url: getSiteUrl(
-            `/admin/export/sa/survey/action/exportstructurexml/surveyid/${survey.sid}`
-          ),
-        },
-        {
-          type: 'item',
-          label: t('Survey archive'),
-          url: getSiteUrl(
-            `/admin/export/sa/survey/action/exportarchive/surveyid/${survey.sid}`
-          ),
-          disabled: {
-            state: !isSurveyActive,
-            tooltip: t('Only available for active surveys'),
-          },
-        },
-        {
-          type: 'item',
-          label: t('queXML format (.xml)'),
-          url: getSiteUrl(
-            `/admin/export/sa/survey/action/exportstructurequexml/surveyid/${survey.sid}`
-          ),
-        },
-        {
-          type: 'item',
-          label: t('Tab-separated-values format (.txt)'),
-          url: getSiteUrl(
-            `/admin/export/sa/survey/action/exportstructuretsv/surveyid/${survey.sid}`
-          ),
-        },
-        {
-          type: 'item',
-          label: t('Printable survey (.html)'),
-          url: getSiteUrl(
-            `/admin/export/sa/survey/action/exportprintables/surveyid/${survey.sid}`
-          ),
-        },
-        {
-          type: 'item',
-          label: t('Printable survey'),
-          url: getSiteUrl(
-            `/admin/printablesurvey/sa/index/surveyid/${survey.sid}`
-          ),
-        },
-      ],
-    },
-    {
-      type: 'item',
-      label: t('Import'),
-      onClick: () => setShowImportSurveyModal(true),
-    },
+    ...getSurveyToolsMenuItems({
+      surveyId: survey.sid,
+      isSurveyActive,
+      effective: permissions?.effective,
+      onImport: () => setShowImportSurveyModal(true),
+    }),
     {
       type: 'divider',
     },

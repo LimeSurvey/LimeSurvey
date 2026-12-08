@@ -3,10 +3,11 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import classNames from 'classnames'
 
-import { useBuffer, useFocused, useSurvey } from 'hooks'
+import { useAppState, useBuffer, useFocused, useSurvey } from 'hooks'
 import {
   createBufferOperation,
   QUESTION_RELEVANCE_DEFAULT_VALUE,
+  STATES,
 } from 'helpers'
 import { Button } from 'components'
 import { CloseCircleIcon } from 'components/icons'
@@ -18,6 +19,17 @@ import {
   showDeleteScenarioOverlay,
 } from './utils'
 
+/**
+ * Lists the question's condition scenarios. A scenario opens in the condition
+ * designer, read-only for users without survey update permission. Deleting it
+ * needs the content delete permission.
+ * @param {Object} props Component properties.
+ * @param {Object} props.question The question with its scenarios.
+ * @param {Function} props.setScenarioToPatch Opens a scenario in the condition designer.
+ * @param {string} props.pendingScenarioName The id of a scenario that is being saved.
+ * @param {Function} props.setPendingScenarioName Sets the id of the scenario that is being saved.
+ * @returns {JSX.Element} The scenario list.
+ */
 export const ScenarioList = ({
   question,
   setScenarioToPatch,
@@ -28,6 +40,10 @@ export const ScenarioList = ({
   const { update } = useSurvey(surveyId)
   const { focused } = useFocused()
   const { addToBuffer } = useBuffer()
+  // Deleting a scenario needs the content delete permission
+  const [hasDeletePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
+  )
 
   const scenarios = question.scenarios || []
 
@@ -78,7 +94,8 @@ export const ScenarioList = ({
       .delete()
     operation.qid = currentQuestion.qid
     operation.props = properties
-    addToBuffer(operation)
+    // Refused: The scenario stays, as on the server
+    if (!addToBuffer(operation)) return
 
     const remainingScenarios = currentQuestion.scenarios.filter(
       (scenario) => scenario.scid !== scenarioId
@@ -123,17 +140,24 @@ export const ScenarioList = ({
             >
               {format(t('Scenario %s'), scenario.scid)}
             </span>
-            <div className="d-flex gap-2">
-              <Button
-                className="d-flex align-items-center p-0 text-secondary"
-                variant="link"
-                onClick={() =>
-                  showDeleteScenarioOverlay(scenario.scid, handleDeleteScenario)
-                }
-              >
-                <CloseCircleIcon />
-              </Button>
-            </div>
+            {/* Deleting is hidden, not disabled, without the permission */}
+            {hasDeletePermission && (
+              <div className="d-flex gap-2">
+                <Button
+                  className="d-flex align-items-center p-0 text-secondary"
+                  variant="link"
+                  onClick={() =>
+                    showDeleteScenarioOverlay(
+                      scenario.scid,
+                      handleDeleteScenario
+                    )
+                  }
+                  ariaLabel={format(t('Delete scenario %s'), scenario.scid)}
+                >
+                  <CloseCircleIcon />
+                </Button>
+              </div>
+            )}
           </div>
         )
       })}

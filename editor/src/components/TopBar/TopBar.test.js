@@ -115,6 +115,39 @@ describe('TopBar', () => {
     )
   })
 
+  // The survey code is a survey setting, saved with the settings permission
+  test.each([
+    [true, false, true],
+    [false, true, false],
+  ])(
+    'Survey code can be edited with settings permission %s and content permission %s: %s',
+    async (canUpdateSettings, canUpdateContent, isEditable) => {
+      await renderWithProviders(<TopBar surveyId={Survey.sid} />)
+      await waitFor(() => screen.getByTestId('add-question-button'))
+      await act(async () => {
+        queryClient.setQueryData([STATES.SURVEY], (data) => ({
+          ...data,
+          survey: { ...data.survey, showQNumCode: { showCode: true } },
+        }))
+        queryClient.setQueryData(
+          ['appState', STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION],
+          canUpdateSettings
+        )
+        queryClient.setQueryData(
+          ['appState', STATES.HAS_SURVEY_UPDATE_PERMISSION],
+          canUpdateContent
+        )
+      })
+
+      const button = screen.getByTestId('internal-title-plus-button')
+      if (isEditable) {
+        await waitFor(() => expect(button).toBeEnabled())
+      } else {
+        await waitFor(() => expect(button).toBeDisabled())
+      }
+    }
+  )
+
   test('Publish settings should exist', async () => {
     await renderWithProviders(<TopBar surveyId={Survey.sid} />)
 

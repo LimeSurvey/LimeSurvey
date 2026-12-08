@@ -196,7 +196,8 @@ class OpHandlerQuestionCreate implements OpHandlerInterface
             QuestionAggregateService::class
         );
         $surveyId = $this->getSurveyIdFromContext($op);
-        $questionService->checkUpdatePermission($surveyId);
+        // Adding a question needs the create permission, as in the classic editor
+        $questionService->checkCreatePermission($surveyId);
         $transformOptions = ['operation' => $op->getType()->getId()];
         $data = $this->transformer->transform(
             $op->getProps(),
@@ -211,7 +212,7 @@ class OpHandlerQuestionCreate implements OpHandlerInterface
 
         $tempId = $this->extractTempId($questionData);
 
-        $question = $questionService->save(
+        $question = $questionService->create(
             $surveyId,
             $data
         );

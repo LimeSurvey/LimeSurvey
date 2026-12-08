@@ -17,7 +17,6 @@ use LimeSurvey\Models\Services\Exception\{
     PermissionDeniedException
 };
 use LimeSurvey\Models\Services\SurveyActivate;
-use Permission;
 
 class OpHandlerImport implements OpHandlerInterface
 {
@@ -70,20 +69,20 @@ class OpHandlerImport implements OpHandlerInterface
     }
 
     /**
-     * Checks if patch is valid for this operation.
-     * @param OpInterface $op
-     * @return array
-     * @throws NotFoundException
-     * @throws PermissionDeniedException
+     * Checks if patch is valid for this operation, right before it is applied:
+     * A deactivation earlier in the patch has archived the participants by then.
+     *
+     * @param OpInterface $op The operation to validate.
+     * @return array An empty list: The operation has no validation errors.
+     * @throws NotFoundException If the survey id is not a number.
+     * @throws PermissionDeniedException If the user may not restore the archives.
      */
     public function validateOperation(OpInterface $op): array
     {
         if (!($sid = intval($op->getEntityId()))) {
             throw new NotFoundException('sid is not a number');
         }
-        if (!Permission::model()->hasSurveyPermission($sid, 'surveycontent', 'update')) {
-            throw new PermissionDeniedException('Permission denied for this survey');
-        }
+        $this->surveyActivate->checkRestorePermission($sid);
         return [];
     }
 }

@@ -4,10 +4,10 @@ import CreatableSelect from 'react-select/creatable'
 import { format } from 'util'
 import classNames from 'classnames'
 
-import { useAppState } from '../../../hooks'
-import { RemoveHTMLTagsInString, STATES } from '../../../helpers'
+import { RemoveHTMLTagsInString } from '../../../helpers'
 import { getTooltipMessages } from 'helpers/options'
 import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
+import { useAreaUpdatePermission } from 'providers/PermissionArea'
 import { SettingLabel, useSettingLabelIds } from '../SettingLabel/SettingLabel'
 
 // the reason for using "==" instead of "===" is that sometimes the backend returns numbers and sometimes strings, we want to make sure it works in both cases
@@ -43,6 +43,8 @@ export const Select = ({
   isClearable = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false)
+  // The permission of the field's area, by default the survey content
+  const hasSurveyUpdatePermission = useAreaUpdatePermission()
   const settingIds = useSettingLabelIds(helpText)
   // Adds the help text to the description react-select gives its input itself
   const SelectInput = useMemo(
@@ -61,9 +63,6 @@ export const Select = ({
           )
         : selectComponents.Input,
     [settingIds.describedBy]
-  )
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
   )
 
   options = useMemo(
@@ -242,5 +241,8 @@ export const Select = ({
     </div>
   )
 }
+
+// Shows the lock tooltip itself, so Setting doesn't add a second one
+Select.handlesLockTooltip = true
 
 export const selectName = Select.name

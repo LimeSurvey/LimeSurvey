@@ -19,12 +19,11 @@ class UserPermission implements CommandInterface
     protected ResponseFactory $responseFactory;
 
     /**
-     * Constructor
+     * Creates the user permission command.
      *
-     * @param Permission $permission
-     * @param TransformerOutputUserPermissions $transformOutputUserPermissions
-     * @param AuthTokenSimple $auth
-     * @param ResponseFactory $responseFactory
+     * @param Permission $permission The permission model used for the lookups.
+     * @param TransformerOutputUserPermissions $transformOutputUserPermissions Transforms the permission rows.
+     * @param ResponseFactory $responseFactory Builds the command response.
      */
     public function __construct(
         Permission $permission,
@@ -37,10 +36,10 @@ class UserPermission implements CommandInterface
     }
 
     /**
-     * Run user permission command
+     * Returns the current user's permissions, plus the effective permissions on a survey when a surveyId is given.
      *
-     * @param Request $request
-     * @return Response
+     * @param Request $request The request, optionally with a surveyId.
+     * @return Response The success response with the permissions.
      */
     public function run(Request $request)
     {
@@ -59,23 +58,74 @@ class UserPermission implements CommandInterface
     }
 
     /**
-     * Resolved flags incl. owner, global and survey group inheritance.
+     * Resolves the current user's effective permissions on a survey, including
+     * owner, global and survey group inheritance. The editor locks each area
+     * (content, settings, texts, theme options, activation, participants,
+     * responses, export) by the permission the server checks for it.
      *
-     * @param int $surveyId
-     * @return array<string, bool>
+     * @param int $surveyId The survey to resolve the permissions for.
+     * @return array<string, bool> The permission flags, by name.
      */
     private function getEffectiveSurveyPermissions(int $surveyId): array
     {
         $can = fn(string $permission, string $crud): bool =>
             $this->permission->hasSurveyPermission($surveyId, $permission, $crud);
 
+        $contentUpdate = $can('surveycontent', 'update');
+        $settingsUpdate = $can('surveysettings', 'update');
+        $localeUpdate = $can('surveylocale', 'update');
+        $themeOptionsUpdate = $settingsUpdate
+            || $this->permission->hasGlobalPermission('templates', 'update');
+
         return [
             'surveyRead' => $can('survey', 'read'),
-            'surveyUpdate' => $can('survey', 'update'),
+            // Survey rights only: The global theme right alone doesn't open a survey
+            'surveyUpdate' => $contentUpdate || $settingsUpdate || $localeUpdate,
+            'surveyContentUpdate' => $contentUpdate,
+            'surveyContentCreate' => $can('surveycontent', 'create'),
+            'surveyContentDelete' => $can('surveycontent', 'delete'),
+            'surveySettingsUpdate' => $settingsUpdate,
+            'surveyLocaleUpdate' => $localeUpdate,
+            'themeOptionsUpdate' => $themeOptionsUpdate,
+            'tokensCreate' => $can('tokens', 'create'),
+            'tokensDelete' => $can('tokens', 'delete'),
+            // The same rights as the classic participant list page
+            'participantsAccess' => $settingsUpdate
+                || $can('tokens', 'read')
+                || $can('tokens', 'create')
+                || $can('tokens', 'update')
+                || $can('tokens', 'export')
+                || $can('tokens', 'import'),
             'responsesRead' => $can('responses', 'read')
                 || $can('responses', 'update')
                 || $can('statistics', 'read'),
             'responsesUpdate' => $can('responses', 'update'),
+            // The responses list itself, unlike responsesRead
+            'responsesList' => $can('responses', 'read'),
+            'responsesExport' => $can('responses', 'export'),
+            'responsesDelete' => $can('responses', 'delete'),
+            // The results overview and the statistics
+            'statisticsRead' => $can('statistics', 'read'),
+            // Keeping the archived responses on activation restores them
+            'responsesCreate' => $can('responses', 'create'),
+            'surveyActivation' => $can('surveyactivation', 'update'),
+            'surveyExport' => $can('surveycontent', 'export'),
+            'surveyArchiveExport' => $can('surveycontent', 'export')
+                && $can('responses', 'export')
+                && (!$this->surveyHasTokensTable($surveyId) || $can('tokens', 'export')),
+            'surveyCreate' => $this->permission->hasGlobalPermission('surveys', 'create'),
         ];
+    }
+
+    /**
+     * Returns whether the survey has a participant table.
+     *
+     * @param int $surveyId The survey to check.
+     * @return bool Whether the survey exists and has a participant table.
+     */
+    protected function surveyHasTokensTable(int $surveyId): bool
+    {
+        $survey = \Survey::model()->findByPk($surveyId);
+        return $survey && $survey->hasTokensTable;
     }
 }

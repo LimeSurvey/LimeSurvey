@@ -5,7 +5,7 @@ import React from 'react'
 import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { renderWithProviders } from 'tests/testUtils'
+import { renderWithProviders, setSurveyUpdatePermission } from 'tests/testUtils'
 import { ContentEditor } from './ContentEditor'
 
 jest.mock('./TinyMCE/TinyMCE', () => {
@@ -68,5 +68,51 @@ describe('ContentEditor', () => {
     )
 
     expect(screen.getByTestId('content-editor-tinymce')).toBeInTheDocument()
+  })
+
+  describe('without survey update permission', () => {
+    afterEach(async () => {
+      await setSurveyUpdatePermission(true)
+    })
+
+    test('Should not be editable by default', async () => {
+      await renderWithProviders(<ContentEditor testId="locked-content" />)
+      await setSurveyUpdatePermission(false)
+
+      expect(screen.getByTestId('locked-content')).toHaveAttribute(
+        'contenteditable',
+        'false'
+      )
+    })
+
+    test('Should not explain a missing permission for display-only content', async () => {
+      await renderWithProviders(
+        <ContentEditor testId="display-content" disabled={true} />
+      )
+      await setSurveyUpdatePermission(false)
+
+      await userEvent.hover(screen.getByTestId('display-content'))
+
+      expect(screen.queryByText('No permission.')).toBeNull()
+    })
+
+    test('Should explain the missing permission for editable content', async () => {
+      await renderWithProviders(<ContentEditor testId="locked-tip-content" />)
+      await setSurveyUpdatePermission(false)
+
+      await userEvent.hover(screen.getByTestId('locked-tip-content'))
+
+      expect(await screen.findByText('No permission.')).toBeInTheDocument()
+    })
+
+    test('Should stay editable with survey update permission', async () => {
+      await renderWithProviders(<ContentEditor testId="editable-content" />)
+      await setSurveyUpdatePermission(true)
+
+      expect(screen.getByTestId('editable-content')).toHaveAttribute(
+        'contenteditable',
+        'true'
+      )
+    })
   })
 })

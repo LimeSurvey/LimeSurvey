@@ -20,7 +20,7 @@ const questionSourcedCondition = {
 // Not the first row, to check that the reset targets the toggle's row
 const ROW_INDEX = 2
 
-const renderToggle = (isFirstQuestion) => {
+const renderToggle = (isFirstQuestion, isLocked = false) => {
   const updateCondition = jest.fn()
   renderWithQueryClient(
     <QuestionTypeToggle
@@ -28,6 +28,7 @@ const renderToggle = (isFirstQuestion) => {
       condition={questionSourcedCondition}
       updateCondition={updateCondition}
       isFirstQuestion={isFirstQuestion}
+      isLocked={isLocked}
     />
   )
   return updateCondition
@@ -60,5 +61,17 @@ describe('QuestionTypeToggle', () => {
     const updateCondition = renderToggle(false)
 
     expect(updateCondition).not.toHaveBeenCalled()
+  })
+
+  it('keeps the locked condition of the first question: The user may not save the reset', () => {
+    const updateCondition = renderToggle(true, true)
+
+    expect(updateCondition).not.toHaveBeenCalled()
+    // It shows the saved source, not the reset one
+    expect(
+      document.getElementById(
+        `toggleButton-question-type-toggle-${ROW_INDEX}-option-0`
+      )
+    ).toBeChecked()
   })
 })
