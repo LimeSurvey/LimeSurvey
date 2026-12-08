@@ -243,15 +243,15 @@ class CopySurveyTest extends TestBaseClass
         $languageSetting = SurveyLanguageSetting::model()->findByAttributes(['surveyls_survey_id' => $survey->sid]);
 
         $originalValues = [$answerL10n->answer, $subquestionL10n->help, $languageSetting->surveyls_endtext];
-        $answerL10n->answer = $link($survey->sid);
-        $this->assertTrue($answerL10n->save());
-        $subquestionL10n->help = $link($survey->sid);
-        $this->assertTrue($subquestionL10n->save());
-        $languageSetting->surveyls_endtext = $link($survey->sid);
-        $this->assertTrue($languageSetting->save());
-
         $copiedSurvey = null;
         try {
+            $answerL10n->answer = $link($survey->sid);
+            $this->assertTrue($answerL10n->save());
+            $subquestionL10n->help = $link($survey->sid);
+            $this->assertTrue($subquestionL10n->save());
+            $languageSetting->surveyls_endtext = $link($survey->sid);
+            $this->assertTrue($languageSetting->save());
+
             $result = $this->copySurvey($survey);
             $this->assertEquals($result->getErrors(), []);
             $copiedSurvey = $result->getCopiedSurvey();
