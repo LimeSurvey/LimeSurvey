@@ -74,6 +74,21 @@ class SortHelperTest extends TestBaseClass
     }
 
     /**
+     * Case variants stay next to each other even when another variant of the letter, such as
+     * a full-width one, would sort between them.
+     *
+     * @testdox Case variants are sorted next to each other
+     * @requires extension intl
+     * @return void
+     */
+    public function testCaseVariantsStayAdjacent(): void
+    {
+        $words = ['Ａ', 'A', 'ａ', 'a'];
+        usort($words, [SortHelper::getInstance('en'), 'compare']);
+        $this->assertSame(['a', 'A', 'ａ', 'Ａ'], $words);
+    }
+
+    /**
      * Comparing without case must not change how the helper sorts afterwards.
      *
      * @testdox The equality check leaves the sort order case-sensitive

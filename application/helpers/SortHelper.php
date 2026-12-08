@@ -135,9 +135,11 @@ class SortHelper
     /**
      * Compare two strings in alphabetical order of the language.
      *
-     * Strings differing only in case are adjacent in this order, so a sorted list keeps them
-     * together. Without php-intl, the strings are compared lowercased, which also keeps case
-     * variants of non-ASCII letters together.
+     * Strings that isEqualIgnoringCase() treats as equal are adjacent in this order, so a sorted
+     * list keeps them together. With php-intl, the strings are therefore compared lowercased
+     * first, and only strings equal apart from case are ordered by their case. Otherwise the
+     * collator would put e.g. the full-width "ａ" between "a" and "A". Without php-intl, the
+     * strings are compared lowercased, which also keeps case variants of non-ASCII letters together.
      *
      * @param string $a First string
      * @param string $b Second string
@@ -148,7 +150,11 @@ class SortHelper
         if (is_null(self::$collator)) {
             return strcmp(mb_strtolower($a), mb_strtolower($b));
         }
-        return (int) self::$collator->compare($a, $b);
+        $result = (int) self::$collator->compare(
+            self::$lowercaser->transliterate($a),
+            self::$lowercaser->transliterate($b)
+        );
+        return $result !== 0 ? $result : (int) self::$collator->compare($a, $b);
     }
 
     /**
