@@ -220,9 +220,99 @@ function init_chart_js_graph_with_datas($type, $qid) {
     });
 }
 
+/** Label, grid line and label backdrop colours of Chart.js before the first change: They are made for a white background */
+var lightChartColors = null;
+var followsAppearanceMode = false;
+
+/**
+ * Returns whether the admin interface is shown in the dark appearance mode
+ * @return {boolean}
+ */
+var isDarkAppearance = function () {
+    return document.documentElement.getAttribute('data-bs-theme') === 'dark';
+};
+
+/**
+ * Sets the colours of the chart labels and grid lines, also for the charts that are already drawn:
+ * The colours of the admin theme in the dark appearance mode, the Chart.js defaults otherwise
+ * @param {boolean} dark
+ */
+var setChartColors = function (dark) {
+    if (lightChartColors === null) {
+        lightChartColors = {
+            color: Chart.defaults.color,
+            borderColor: Chart.defaults.borderColor,
+            backdropColor: Chart.defaults.scale.ticks.backdropColor
+        };
+    }
+    if (dark) {
+        var themeColors = window.getComputedStyle(document.documentElement);
+        Chart.defaults.color = themeColors.getPropertyValue('--ls-text-color').trim() || '#E9EAF0';
+        Chart.defaults.borderColor = themeColors.getPropertyValue('--ls-border-color').trim() || '#434756';
+        // Radar and polar area charts draw a backdrop behind the axis labels, it is nearly white by default
+        Chart.defaults.scale.ticks.backdropColor = themeColors.getPropertyValue('--ls-surface-bg').trim() || '#1B1C22';
+    } else {
+        Chart.defaults.color = lightChartColors.color;
+        Chart.defaults.borderColor = lightChartColors.borderColor;
+        Chart.defaults.scale.ticks.backdropColor = lightChartColors.backdropColor;
+    }
+    // The charts are stored by question ID, as properties of an array
+    Object.keys(window.chartjs || {}).forEach(function (qid) {
+        var chart = window.chartjs[qid];
+        // A destroyed chart has no canvas anymore
+        if (!chart || !chart.canvas) {
+            return;
+        }
+        // Chart.js copies the default colours into the axes of a chart when it is created, so they are set again
+        var scales = (chart.config.options && chart.config.options.scales) || {};
+        Object.keys(scales).forEach(function (scaleId) {
+            var scale = scales[scaleId];
+            ['ticks', 'title', 'pointLabels'].forEach(function (part) {
+                if (scale[part]) {
+                    scale[part].color = Chart.defaults.color;
+                }
+            });
+            ['grid', 'border', 'angleLines'].forEach(function (part) {
+                if (scale[part]) {
+                    scale[part].color = Chart.defaults.borderColor;
+                }
+            });
+            if (scale.ticks) {
+                scale.ticks.backdropColor = Chart.defaults.scale.ticks.backdropColor;
+            }
+        });
+        chart.update('none');
+    });
+};
+
+/**
+ * Keeps the chart colours in line with the page: They follow a change of the appearance mode
+ * (the "System" mode follows the device), and charts are printed with the light colours, like the page
+ */
+var followAppearanceMode = function () {
+    if (followsAppearanceMode) {
+        return;
+    }
+    followsAppearanceMode = true;
+    if (typeof MutationObserver !== 'undefined') {
+        new MutationObserver(function () {
+            setChartColors(isDarkAppearance());
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+    }
+    window.addEventListener('beforeprint', function () {
+        setChartColors(false);
+    });
+    window.addEventListener('afterprint', function () {
+        setChartColors(isDarkAppearance());
+    });
+};
+
 LS.Statistics2 = function () {
 
     Chart.defaults.plugins.legend.display = false;
+
+    setChartColors(isDarkAppearance());
+    followAppearanceMode();
 
     if ($('#completionstateSimpleStat').length > 0) {
         $actionUrl = $('#completionstateSimpleStat').data('grid-display-url');
@@ -303,7 +393,7 @@ LS.Statistics2 = function () {
      */
     var loadBrowse = (function () {
 
-        // Static variable for function loadBrowse, catched through closure
+        // Static variable for function loadBrowse, caught through closure
         // Use this to track if we should hide/show responses
         var toggle = {};
 
@@ -635,7 +725,7 @@ function graphQuery(id, cmd, success) {
 
 function ajaxError() {
     // TODO: Use NotifyFader?
-    alert("An error occured! Please reload the page!");
+    alert("An error occurred! Please reload the page!");
 }
 
 function selectCheckboxes(Div, CheckBoxName, Button) {
@@ -816,20 +906,73 @@ var createOverlay = function () {
     return overlay;
 };
 
+/**
+ * Returns a copy of the chart canvas with the question title drawn above the chart
+ * @param {HTMLCanvasElement} chartCanvas
+ * @param {string} title
+ * @return {HTMLCanvasElement}
+ */
+var addTitleToChartImage = function (chartCanvas, title) {
+    if (!title) {
+        return chartCanvas;
+    }
+    // The canvas is scaled up on high-DPI screens, so scale the title with it
+    var scale = chartCanvas.clientWidth ? chartCanvas.width / chartCanvas.clientWidth : 1,
+        fontSize = Math.round(16 * scale),
+        lineHeight = Math.round(fontSize * 1.3),
+        padding = Math.round(10 * scale),
+        font = 'bold ' + fontSize + 'px ' + window.getComputedStyle(document.body).fontFamily,
+        imageCanvas = document.createElement('canvas'),
+        context = imageCanvas.getContext('2d'),
+        lines = [],
+        line = '';
+
+    // Wrap the title to the width of the chart
+    context.font = font;
+    title.split(/\s+/).forEach(function (word) {
+        var testLine = line ? line + ' ' + word : word;
+        if (line && context.measureText(testLine).width > chartCanvas.width - 2 * padding) {
+            lines.push(line);
+            line = word;
+        } else {
+            line = testLine;
+        }
+    });
+    lines.push(line);
+
+    imageCanvas.width = chartCanvas.width;
+    imageCanvas.height = chartCanvas.height + lines.length * lineHeight + 2 * padding;
+    // Resizing the canvas resets the context settings
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, imageCanvas.width, imageCanvas.height);
+    context.font = font;
+    context.fillStyle = '#000000';
+    context.textBaseline = 'top';
+    lines.forEach(function (text, index) {
+        context.fillText(text, padding, padding + index * lineHeight);
+    });
+    context.drawImage(chartCanvas, 0, lines.length * lineHeight + 2 * padding);
+    return imageCanvas;
+};
+
 var exportImages = function () {
     var zip = new JSZip(),
         overlay = createOverlay();
 
+    // The images have a white background, so the charts are drawn with the light colours for the export
+    setChartColors(false);
     $('.chartjs-container').loadGraph();
     $('.chartjs-container').each(function (i, container) {
         var canvasElements = $(container).find('canvas');
         if (canvasElements.length > 0) {
-            var canvas = canvasElements.get(0);
+            // attr() instead of data(): data() would turn a numeric title into a number
+            var canvas = addTitleToChartImage(canvasElements.get(0), $(container).attr('data-title'));
             var imgData = canvas.toDataURL();
             imgData = imgData.replace(/^data:image\/(png|jpg);base64,/, "");
             zip.file($(container).data('qid') + '.png', imgData, { base64: true });
         }
     });
+    setChartColors(isDarkAppearance());
     zip.generateAsync({ type: "blob" })
         .then(function (content) {
             // see FileSaver.js
@@ -859,15 +1002,26 @@ $(document).on('ready  pjax:scriptcomplete', function () {
 
         var $self = $(this),
             overlay = createOverlay(),
-            thisTable = $('#' + $self.data('questionId'));
+            // Subquestions of a question share the same table id, so use the table the button is in
+            thisTable = $self.closest('table'),
+            // Buttons are left out of the PDF; the chart and numerical browse buttons have a row of their own
+            hiddenElements = $self
+                .add(thisTable.find('.chartjs-buttons, .numericalbrowse').closest('tr'))
+                .add(thisTable.find('.statisticsbrowsebutton').not('.numericalbrowse'));
 
-        $self.css({ display: 'none' });
-        thisTable.find('.chartjs-buttons').closest('tr').css({ display: 'none' });
+        hiddenElements.css({ display: 'none' });
+        // Charts are only drawn once scrolled into view, so draw it now and skip the animation to capture it complete
+        thisTable.find('.chartjs-container').loadGraph().each(function () {
+            var chart = chartjs[$(this).data('qid')];
+            if (chart) {
+                chart.stop();
+                chart.update('none');
+            }
+        });
         createPDFworker.call(null, thisTable).then(
             function (success) {
                 overlay.remove();
-                thisTable.find('.chartjs-buttons').closest('tr').css({ display: '' });
-                $self.css({ display: '' });
+                hiddenElements.css({ display: '' });
             },
             function () { console.ls.error(arguments); }
         )

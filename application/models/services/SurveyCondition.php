@@ -268,7 +268,7 @@ class SurveyCondition
                     'method' => $p_method,
                     'value' => $ca
                 );
-                $results[] = \Condition::model()->insertRecords($updated_data, true, array('cid' => $p_cid));
+                $results[] = \Condition::model()->insertRecords($updated_data, true, array('cid' => $p_cid, 'qid' => $qid));
             }
 
             // Check if any result returned false
@@ -309,7 +309,7 @@ class SurveyCondition
                 if ($editSourceTab === "#SRCPREVQUEST") {
                     $updated_data['cqid'] = $p_cqid;
                 }
-                $result = \Condition::model()->insertRecords($updated_data, true, array('cid' => $p_cid));
+                $result = \Condition::model()->insertRecords($updated_data, true, array('cid' => $p_cid, 'qid' => $qid));
             }
             if (is_numeric($result)) {
                 $app->setFlashMessage(gT('Condition updated.'), 'success');
@@ -334,7 +334,7 @@ class SurveyCondition
     public function deleteCondition(int $qid, int $p_cid)
     {
         \LimeExpressionManager::RevertUpgradeConditionsToRelevance(null, $qid); // in case deleted the last condition
-        \Condition::model()->deleteRecords(array('cid' => $p_cid));
+        \Condition::model()->deleteRecords(array('cid' => $p_cid, 'qid' => $qid));
         \LimeExpressionManager::UpgradeConditionsToRelevance(null, $qid);
     }
 
@@ -391,6 +391,11 @@ class SurveyCondition
 
     /**
      * conditionScript action
+     *
+     * Stores the script as the question's relevance and deletes its conditions.
+     * The conditions are deleted even when the script equals the stored
+     * relevance: the relevance generated from the conditions can be submitted
+     * unchanged to replace them with a script.
      * @param int $qid the question id
      * @param string $script the custom script to be stored
      * @return void
@@ -398,7 +403,8 @@ class SurveyCondition
     public function conditionScript(int $qid, string $script)
     {
         $question = \Question::model()->findByPk($qid);
-        if ($script != $question->relevance) {
+        $hasConditions = \Condition::model()->exists('qid = :qid', [':qid' => $qid]);
+        if ($script != $question->relevance || $hasConditions) {
             $question->relevance = $script;
             $question->save();
             \Condition::model()->deleteRecords(array('qid' => $qid));
@@ -696,7 +702,7 @@ class SurveyCondition
         $canswers = array();
 
         foreach ($theserows as $rows) {
-            $shortquestion = $rows['title'] . ": " . strip_tags((string) $rows['question']);
+            $shortquestion = $rows['title'] . ": " . flattenText($rows['question']);
 
             if ($rows['type'] == "A" || $rows['type'] == "B" || $rows['type'] == "C" || $rows['type'] == "E" || $rows['type'] == "F" || $rows['type'] == "H") {
                 $aresult = \Question::model()->with('questionl10ns')->findAllByAttributes(array('parent_qid' => $rows['qid']), array('order' => 'question_order ASC'));
@@ -802,7 +808,7 @@ class SurveyCondition
                 foreach ($y_axis_db->readAll() as $yrow) {
                     foreach ($x_axis as $key => $val) {
                         $fieldName = $this->getFieldName($rows['sid'], $rows['gid'], $rows['qid'], $yrow['title'] . "_" . $key);
-                        $shortquestion = $rows['title'] . ":{$yrow['title']}:$key: [" . strip_tags((string) $yrow['question']) . "][" . strip_tags((string) $val) . "] " . flattenText($rows['question']);
+                        $shortquestion = $rows['title'] . ":{$yrow['title']}:$key: [" . flattenText($yrow['question']) . "][" . flattenText($val) . "] " . flattenText($rows['question']);
                         $cquestions[] = array($shortquestion, $rows['qid'], $rows['type'], $fieldName);
                         if ($rows['mandatory'] != 'Y' && $rows['mandatory'] != 'S') {
                         }
@@ -818,42 +824,36 @@ class SurveyCondition
                                 'condition' => 'questionl10ns.language = :lang',
                                 'params' => array(':lang' => $this->language)
                             )))->findAllByAttributes(array('parent_qid' => $rows['qid']), array('order' => 'question_order ASC, scale_id ASC'));
+                // Answer options of both scales, the same for every subquestion
+                $scaleAnswers = [];
+                foreach ([0, 1] as $scaleId) {
+                    $scaleAnswers[$scaleId] = \Answer::model()->with(array(
+                            'answerl10ns' => array(
+                                'condition' => 'answerl10ns.language = :lang',
+                                'params' => array(':lang' => $this->language)
+                            )))->findAllByAttributes(
+                                array('qid' => $rows['qid'], 'scale_id' => $scaleId),
+                                array('order' => 't.sortorder ASC')
+                            );
+                }
                 foreach ($aresult as $arows) {
                     $fieldName = $this->getFieldName($rows['sid'], $rows['gid'], $rows['qid'], $arows['title']);
                     $sLanguage = $this->language;
                     // dualscale_header are always set, but can be empty
                     $label1 = empty($attr['dualscale_headerA'][$sLanguage]) ? gT('Scale 1') : $attr['dualscale_headerA'][$sLanguage];
                     $label2 = empty($attr['dualscale_headerB'][$sLanguage]) ? gT('Scale 2') : $attr['dualscale_headerB'][$sLanguage];
-                    $shortanswer = "{$arows['title']}: [" . strip_tags((string) $arows->questionl10ns[$this->language]->question) . "][$label1]";
-                    $shortquestion = $rows['title'] . ":$shortanswer " . strip_tags((string) $arows->questionl10ns[$this->language]->question);
+                    $shortanswer = "{$arows['title']}: [" . flattenText($arows->questionl10ns[$this->language]->question) . "][$label1]";
+                    $shortquestion = $rows['title'] . ":$shortanswer " . flattenText($arows->questionl10ns[$this->language]->question);
                     $cquestions[] = array($shortquestion, $rows['qid'], $rows['type'], $fieldName . "#0");
 
-                    $shortanswer = "{$arows['title']}: [" . strip_tags((string) $arows->questionl10ns[$this->language]->question) . "][$label2]";
-                    $shortquestion = $rows['title'] . ":$shortanswer " . strip_tags((string) $arows->questionl10ns[$this->language]->question);
+                    $shortanswer = "{$arows['title']}: [" . flattenText($arows->questionl10ns[$this->language]->question) . "][$label2]";
+                    $shortquestion = $rows['title'] . ":$shortanswer " . flattenText($arows->questionl10ns[$this->language]->question);
                     $cquestions[] = array($shortquestion, $rows['qid'], $rows['type'], $fieldName . "#1");
 
-                    // first label
-                    $lresult = \Answer::model()->with(array(
-                            'answerl10ns' => array(
-                                'condition' => 'answerl10ns.language = :lang',
-                                'params' => array(':lang' => $this->language)
-                            )))->findAllByAttributes(array('qid' => $rows['qid'], 'scale_id' => 0));
-                    foreach ($lresult as $lrows) {
-                        $canswers[] = array($fieldName . "#0", "{$lrows['code']}", "{$lrows['code']}");
-                    }
-
-                    // second label
-                    $lresult = \Answer::model()->with(array(
-                            'answerl10ns' => array(
-                                'condition' => 'answerl10ns.language = :lang',
-                                'params' => array(':lang' => $this->language)
-                            )))->findAllByAttributes(array(
-                                'qid' => $rows['qid'],
-                                'scale_id' => 1
-                            ));
-
-                    foreach ($lresult as $lrows) {
-                        $canswers[] = array($fieldName . "#1", "{$lrows['code']}", "{$lrows['code']}");
+                    foreach ($scaleAnswers as $scaleId => $lresult) {
+                        foreach ($lresult as $lrows) {
+                            $canswers[] = array($fieldName . "#" . $scaleId, $lrows['code'], $lrows->answerl10ns[$this->language]->answer);
+                        }
                     }
 
                     // Only Show No-Answer if question is not mandatory
@@ -870,8 +870,8 @@ class SurveyCondition
 
                 foreach ($aresult as $arows) {
                     $fieldName = $this->getFieldName($rows['sid'], $rows['gid'], $rows['qid'], $arows['title']);
-                    $shortanswer = "{$arows['title']}: [" . strip_tags((string) $arows->questionl10ns[$this->language]->question) . "]";
-                    $shortquestion = $rows['title'] . ":$shortanswer " . strip_tags((string) $rows['question']);
+                    $shortanswer = "{$arows['title']}: [" . flattenText($arows->questionl10ns[$this->language]->question) . "]";
+                    $shortquestion = $rows['title'] . ":$shortanswer " . flattenText($rows['question']);
                     $cquestions[] = array($shortquestion, $rows['qid'], $rows['type'], $fieldName);
 
                     // Only Show No-Answer if question is not mandatory
@@ -894,16 +894,16 @@ class SurveyCondition
 
                 $acount = count($aresult);
 
-                $quicky = [];
+                $quickList = [];
                 foreach ($aresult as $arow) {
                     $thesubquestion = $arow->questionl10ns[$this->language]->question;
-                    $quicky[] = array($arow['title'], $thesubquestion);
+                    $quickList[] = array($arow['title'], $thesubquestion);
                 }
 
                 for ($i = 1; $i <= $acount; $i++) {
                     $fieldName = $this->getFieldName($rows['sid'], $rows['gid'], $rows['qid'], (string)$i);
-                    $cquestions[] = array("{$rows['title']}: [RANK $i] " . strip_tags((string) $rows['question']), $rows['qid'], $rows['type'], $fieldName);
-                    foreach ($quicky as $qck) {
+                    $cquestions[] = array("{$rows['title']}: [RANK $i] " . flattenText($rows['question']), $rows['qid'], $rows['type'], $fieldName);
+                    foreach ($quickList as $qck) {
                         $canswers[] = array($fieldName, $qck[0], $qck[1]);
                     }
                     // Only Show No-Answer if question is not mandatory
@@ -911,12 +911,12 @@ class SurveyCondition
                         $canswers[] = array($fieldName, " ", gT("No answer"));
                     }
                 }
-                unset($quicky);
+                unset($quickList);
                 // End if type R
             } elseif ($rows['type'] == \Question::QT_M_MULTIPLE_CHOICE || $rows['type'] == \Question::QT_P_MULTIPLE_CHOICE_WITH_COMMENTS) {
                 $fieldName = $this->getFieldName($rows['sid'], $rows['gid'], $rows['qid']);
                 $shortanswer = " [" . gT("Group of checkboxes") . "]";
-                $shortquestion = $rows['title'] . ":$shortanswer " . strip_tags((string) $rows['question']);
+                $shortquestion = $rows['title'] . ":$shortanswer " . flattenText($rows['question']);
                 $cquestions[] = array($shortquestion, $rows['qid'], $rows['type'], $fieldName);
 
                 $aresult = \Question::model()->with('questionl10ns')->findAllByAttributes(array(
@@ -928,9 +928,9 @@ class SurveyCondition
                     $theanswer = $arows->questionl10ns[$this->language]->question;
                     $canswers[] = array($fieldName, $arows['title'], $theanswer);
 
-                    $shortanswer = "{$arows['title']}: [" . strip_tags((string) $theanswer) . "]";
+                    $shortanswer = "{$arows['title']}: [" . flattenText($theanswer) . "]";
                     $shortanswer .= "[" . gT("Single checkbox") . "]";
-                    $shortquestion = $rows['title'] . ":$shortanswer " . strip_tags((string) $rows['question']);
+                    $shortquestion = $rows['title'] . ":$shortanswer " . flattenText($rows['question']);
                     $cquestions[] = array($shortquestion, $rows['qid'], $rows['type'], "+" . $fieldNameWithTitle);
                     $canswers[] = array("+" . $fieldNameWithTitle, 'Y', gT("Checked"));
                     $canswers[] = array("+" . $fieldNameWithTitle, '', gT("Not checked"));
@@ -938,8 +938,8 @@ class SurveyCondition
                 if ($rows['other'] == "Y") {
                     $fieldNameWithTitle = $this->getFieldName($rows['sid'], $rows['gid'], $rows['qid'], 'other');
                     $theanswer = gT("Other");
-                    $shortanswer = "other: [" . strip_tags((string) $theanswer) . "]";
-                    $shortquestion = $rows['title'] . ":$shortanswer " . strip_tags((string) $rows['question']);
+                    $shortanswer = "other: [" . flattenText($theanswer) . "]";
+                    $shortquestion = $rows['title'] . ":$shortanswer " . flattenText($rows['question']);
                     $cquestions[] = array($shortquestion, $rows['qid'], $rows['type'] . 'other', $fieldNameWithTitle); // Set QTypes to specific for javascript
                     $canswers[] = array($fieldNameWithTitle, '', gT("No answer"));
                 }
@@ -1046,7 +1046,7 @@ class SurveyCondition
 
         $theserows2 = array();
         foreach ($theserows as $row) {
-            $question = strip_tags((string) $row['question']);
+            $question = flattenText($row['question']);
             $questionselecter = \viewHelper::flatEllipsizeText($question, true, 40);
             $theserows2[] = array(
                 'value' => $caller->createNavigatorUrl($row['gid'], $row['qid']),
@@ -1056,7 +1056,7 @@ class SurveyCondition
 
         $postrows2 = array();
         foreach ($postrows as $row) {
-            $question = strip_tags((string) $row['question']);
+            $question = flattenText($row['question']);
             $questionselecter = \viewHelper::flatEllipsizeText($question, true, 40);
             $postrows2[] = array(
                 'value' => $caller->createNavigatorUrl($row['gid'], $row['qid']),
@@ -1068,7 +1068,7 @@ class SurveyCondition
             'theserows' => $theserows2,
             'postrows' => $postrows2,
             'currentValue' => $caller->createNavigatorUrl($gid, $qid),
-            'currentText' => $questiontitle . ':' . \viewHelper::flatEllipsizeText(strip_tags((string) $sCurrentFullQuestionText), true, 40)
+            'currentText' => $questiontitle . ':' . \viewHelper::flatEllipsizeText(flattenText($sCurrentFullQuestionText), true, 40)
         );
 
         return $caller->renderPartialView('navigator', $data, true);
@@ -1279,7 +1279,7 @@ class SurveyCondition
         if (isset($postquestionscount) && $postquestionscount > 0) {
             //Build the array used for the questionNav and copyTo select boxes
             foreach ($postrows as $pr) {
-                $pquestions[] = array("text" => $pr['title'] . ": " . (string) substr(strip_tags((string) $pr['question']), 0, 80),
+                $pquestions[] = array("text" => $pr['title'] . ": " . mb_substr(flattenText($pr['question']), 0, 80, 'UTF-8'),
                     "fieldname" => $this->getFieldName($pr['sid'], $pr['gid'], $pr['qid']));
             }
         }
@@ -1611,7 +1611,7 @@ class SurveyCondition
                 }
                 // If we have a condition, all ways reset the condition, this can fix old import (see #09344)
                 // LimeExpressionManager::UpgradeConditionsToRelevance(NULL,$qid);
-            } elseif (!empty(trim((string) $oQuestion->relevance)) ||  trim((string) $oQuestion->relevance) == '1') {
+            } elseif (trim((string) $oQuestion->relevance) !== '' && trim((string) $oQuestion->relevance) !== '1') {
                 $aViewUrls['output'] = $caller->renderPartialView('customized_conditions', $aData, true);
             } else {
                 // no condition ==> disable delete all conditions button, and display a simple comment
@@ -1689,18 +1689,36 @@ class SurveyCondition
      */
     public function getScenariosAndConditionsOfQuestion($qid)
     {
-        $results = [];
+        return $this->getScenariosAndConditionsOfQuestions([(int) $qid])[(int) $qid];
+    }
+
+    /**
+     * Returns the scenarios and conditions of several questions with one query,
+     * in the format of getScenariosAndConditionsOfQuestion().
+     *
+     * @param int[] $qids The question IDs
+     * @return array<int, array> The scenarios of each question indexed by question ID, empty for a question without conditions
+     */
+    public function getScenariosAndConditionsOfQuestions(array $qids): array
+    {
+        $results = array_fill_keys(array_map('intval', $qids), []);
+        if (empty($results)) {
+            return [];
+        }
+        $criteria = new \CDbCriteria();
+        $criteria->addInCondition('qid', array_keys($results));
+        $criteria->order = 'qid, scenario';
         $keys = [];
-        $conditions = \Condition::model()->findAllByAttributes(["qid" => $qid], ['order' => 'scenario']);
-        foreach ($conditions as $condition) {
-            if (!isset($keys[$condition->scenario])) {
-                $keys[$condition->scenario] = count($results);
-                $results [] = [
+        foreach (\Condition::model()->findAll($criteria) as $condition) {
+            $qid = (int) $condition->qid;
+            if (!isset($keys[$qid][$condition->scenario])) {
+                $keys[$qid][$condition->scenario] = count($results[$qid]);
+                $results[$qid][] = [
                     "scid" => (int)$condition->scenario,
                     "conditions" => []
                 ];
             }
-            $results[$keys[$condition->scenario]]["conditions"] [] = [
+            $results[$qid][$keys[$qid][$condition->scenario]]["conditions"][] = [
                 "cid" => $condition->cid,
                 "qid" => $qid,
                 "cqid" => $condition->cqid,

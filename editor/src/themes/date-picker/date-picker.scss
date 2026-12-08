@@ -2,7 +2,7 @@
   min-width: 100% !important;
 
   .settings-buttons {
-    background-color: $g-700 !important;
+    background-color: $g-700-bg !important;
     border-radius: 0 4px 4px 0;
     .settings-button {
       background: transparent;
@@ -14,7 +14,9 @@
 
   .MuiInputBase-input {
     color: $g-900;
-    padding: 10px 12px;
+    // Fixed content height instead of MUI's 1.4375em, so the field is 38px high like all other inputs
+    height: 20px;
+    padding: 9px 12px;
   }
   .MuiOutlinedInput-notchedOutline {
     border-radius: 4px !important;
@@ -30,4 +32,30 @@ input[type='date'].selected::-webkit-calendar-picker-indicator {
   width: 20px;
   height: 20px;
   border-width: thin;
+}
+
+.date-limit-input .qe-input-group .date-limit-input-icon {
+  // The group also holds the label: Align with the input, not the group's middle
+  top: auto;
+  bottom: 0;
+  transform: none;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  background-color: $g-700;
+  border-radius: 0 4px 4px 0;
+
+  .settings-button {
+    height: 100%;
+    padding: 0 12px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: $white;
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+  }
 }

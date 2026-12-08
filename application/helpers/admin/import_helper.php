@@ -12,7 +12,6 @@
 * See COPYRIGHT.php for copyright notices and details.
 */
 
-use LimeSurvey\Helpers\questionHelper;
 use LimeSurvey\Models\Services\SurveyAccessModeService;
 
 /**
@@ -27,14 +26,15 @@ use LimeSurvey\Models\Services\SurveyAccessModeService;
  */
 function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $supportArchivedFields = true)
 {
-    $sBaseLanguage         = Survey::model()->findByPk($iNewSID)->language;
+    $oSurvey               = Survey::model()->findByPk($iNewSID);
+    $sBaseLanguage         = $oSurvey->language;
 
     $sXMLdata              = file_get_contents($sFullFilePath);
-    $xml                   = simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
+    $xml                   = @simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
 
 
     if ($xml === false || $xml->LimeSurveyDocType != 'Group') {
-        throw new Exception('This is not a valid LimeSurvey group structure XML file.');
+        throw new Exception(gT('This is not a valid LimeSurvey group structure XML file.'));
     }
 
     // This array will collect all records that need INSERTANS conversion
@@ -62,6 +62,9 @@ function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $suppo
         $results['fatalerror'] = gT("The languages of the imported group file must at least include the base language of this survey.");
         return $results;
     }
+
+    // Translated question attributes are only imported in the languages that the file and the survey have in common
+    $aLanguagesSupported = array_values(array_intersect($importlanguages, $oSurvey->allLanguages));
 
     // Import group table ===================================================================================
     $iGroupOrder = Yii::app()->db->createCommand()->select('MAX(group_order)')->from('{{groups}}')->where('sid=:sid', array(':sid' => $iNewSID))->queryScalar();
@@ -127,9 +130,12 @@ function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $suppo
             }
             unset($insertdata['id']);
             // now translate any links
-            // TODO: Should this depend on $bTranslateLinksFields?
-            $insertdata['group_name'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['group_name']);
-            $insertdata['description'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['description']);
+            if ($bTranslateLinksFields) {
+                $insertdata['group_name'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['group_name']);
+                if (isset($insertdata['description'])) {
+                    $insertdata['description'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['description']);
+                }
+            }
             if (isset($aGIDReplacements[$insertdata['gid']])) {
                 $insertdata['gid'] = $aGIDReplacements[$insertdata['gid']];
             } else {
@@ -186,13 +192,8 @@ function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $suppo
                 unset($insertdata['language']);
             }
 
-            if (!$bTranslateLinksFields) {
-                $sScenario = 'archiveimport';
-            } else {
-                $sScenario = 'import';
-            }
-
-            $oQuestion = new Question($sScenario);
+            // The group is added to an existing survey, so question codes must always be checked for uniqueness
+            $oQuestion = new Question('import');
             $oQuestion->setAttributes($insertdata, false);
 
             if (!isset($aQIDReplacements[$iOldQID])) {
@@ -417,9 +418,12 @@ function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $suppo
             }
             unset($insertdata['id']);
             // now translate any links
-            // TODO: Should this depend on $bTranslateLinksFields?
-            $insertdata['question'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['question']);
-            $insertdata['help'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['help']);
+            if ($bTranslateLinksFields) {
+                $insertdata['question'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['question']);
+                if (isset($insertdata['help'])) {
+                    $insertdata['help'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['help']);
+                }
+            }
 
             if (isset($aQIDReplacements[$insertdata['qid']])) {
                 $insertdata['qid'] = $aQIDReplacements[$insertdata['qid']];
@@ -510,10 +514,12 @@ function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $suppo
 
     // Import questionattributes --------------------------------------------------------------
     if (isset($xml->question_attributes)) {
-        $aAllAttributes = questionHelper::getAttributesDefinitions();
+        // Only needed to copy the translatable attributes of files older than DB version 156 to each language
+        $aAllAttributes = $iDBVersion < 156 ? QuestionAttribute::getAllAttributesSettings() : [];
 
         /** @var array<integer,array<string,mixed>> List of "answer order" related attributes, grouped by qid */
         $answerOrderAttributes = [];
+        importQuestionThemeAttributes($xml, $aQIDReplacements, $aLanguagesSupported);
         foreach ($xml->question_attributes->rows->row as $row) {
             $insertdata = array();
             foreach ($row as $key => $value) {
@@ -526,16 +532,13 @@ function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $suppo
             }
             $insertdata['qid'] = $aQIDReplacements[(int) $insertdata['qid']]; // remap the parent_qid
 
-            // Question theme was previously stored as a question attribute ('question_template'), but now it
-            // is a normal attribute of the Question model. So we must check if the imported question has the
-            // 'question_template' attribute and use it for overriding 'question_theme_name' instead of saving
-            // as QuestionAttribute.
+            // Skip translated attributes in languages not used by the survey
+            if (!empty($insertdata['language']) && !in_array($insertdata['language'], $aLanguagesSupported)) {
+                continue;
+            }
+
+            // The question theme was already set by importQuestionThemeAttributes()
             if ($insertdata['attribute'] == 'question_template') {
-                $oQuestion = Question::model()->findByPk($insertdata['qid']);
-                if (!empty($oQuestion)) {
-                    $oQuestion->question_theme_name = $insertdata['value'];
-                    $oQuestion->save();
-                }
                 continue;
             }
 
@@ -551,11 +554,17 @@ function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $suppo
                 continue;
             }
 
+            // Sanitize and XSS filter the value like a model save does, but keep the faster direct insert
+            $questionAttribute = new QuestionAttribute();
+            $questionAttribute->setAttributes($insertdata, false);
+            $questionAttribute->validate(['value']);
+            $insertdata['value'] = $questionAttribute->value;
+
             if (
                 $iDBVersion < 156 && isset($aAllAttributes[$insertdata['attribute']]['i18n']) &&
                 $aAllAttributes[$insertdata['attribute']]['i18n']
             ) {
-                foreach ($importlanguages as $sLanguage) {
+                foreach ($aLanguagesSupported as $sLanguage) {
                     $insertdata['language'] = $sLanguage;
                     App()->db->createCommand()->insert('{{question_attributes}}', $insertdata);
                 }
@@ -589,6 +598,7 @@ function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $suppo
         }
     }
 
+    convertLegacyMapQuestions($importedQuestions);
 
     // Import defaultvalues ------------------------------------------------------
     importDefaultValues($xml, $importlanguages, $aQIDReplacements, $results, $allImportedQuestions, $newOldQidMapping, $oldNewFieldRoots);
@@ -664,21 +674,27 @@ function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $suppo
 /**
  * This function imports a LimeSurvey .lsq question XML file
  *
+ * Only the languages that the file and the target survey have in common are imported;
+ * texts in any other language of the file are skipped.
+ *
  * @param string $sFullFilePath The full filepath of the uploaded file
  * @param integer $iNewSID The new survey ID
- * @param $iNewGID
- * @param bool[] $options
+ * @param integer $iNewGID The id of the question group the question is added to
+ * @param bool[] $options Import options: 'autorename' to rename conflicting question codes,
+ *                        'translinkfields' to translate links to the old survey (defaults to true if missing)
  * @param bool $supportArchivedFields whether we are looking for old fieldnames
- * @return array
- * @throws CException
+ * @return array The import results, or an array with only 'fatalerror' set if the file is not a valid question file
+ * @throws Exception
  */
 function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array('autorename' => false, 'translinkfields' => true), $supportArchivedFields = true)
 {
-    $sBaseLanguage = Survey::model()->findByPk($iNewSID)->language;
+    $options['translinkfields'] = $options['translinkfields'] ?? true;
+    $oSurvey = Survey::model()->findByPk($iNewSID);
+    $sBaseLanguage = $oSurvey->language;
     $sXMLdata = file_get_contents($sFullFilePath);
-    $xml = simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
-    if ($xml->LimeSurveyDocType != 'Question') {
-        throw new \CHttpException(500, 'This is not a valid LimeSurvey question structure XML file.');
+    $xml = @simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
+    if ($xml === false || $xml->LimeSurveyDocType != 'Question') {
+        return ['fatalerror' => gT('This is not a valid LimeSurvey question structure XML file.')];
     }
     $iDBVersion = (int) $xml->DBVersion;
     $aQIDReplacements = array();
@@ -719,10 +735,8 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
     }
 
 
-    $aLanguagesSupported = array();
-    foreach ($xml->languages->language as $language) {
-        $aLanguagesSupported[] = (string) $language;
-    }
+    // Only import the languages that the file and the survey have in common
+    $aLanguagesSupported = array_values(array_intersect($importlanguages, $oSurvey->allLanguages));
 
     $importedQuestions = array();
 
@@ -742,14 +756,17 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
 
         // now translate any links
         if (!isset($xml->question_l10ns->rows->row)) {
-            // TODO: Should this depend on $options['translinkfields']?
-            $insertdata['question'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['question']);
-            $insertdata['help'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['help']);
-            // @todo Should only be executed based on dbversion of the file, otherwise this and possible in new format could be imported at the same time
-            $oQuestionL10n = new QuestionL10n();
-            $oQuestionL10n->question = $insertdata['question'];
-            $oQuestionL10n->help = $insertdata['help'];
-            $oQuestionL10n->language = $insertdata['language'];
+            if (in_array($insertdata['language'] ?? null, $aLanguagesSupported)) {
+                if ($options['translinkfields']) {
+                    $insertdata['question'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['question']);
+                    $insertdata['help'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['help']);
+                }
+                // @todo Should only be executed based on dbversion of the file, otherwise this and possible in new format could be imported at the same time
+                $oQuestionL10n = new QuestionL10n();
+                $oQuestionL10n->question = $insertdata['question'];
+                $oQuestionL10n->help = $insertdata['help'];
+                $oQuestionL10n->language = $insertdata['language'];
+            }
             unset($insertdata['question']);
             unset($insertdata['help']);
             unset($insertdata['language']);
@@ -875,7 +892,7 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
                 unset($insertdata['question']);
                 unset($insertdata['help']);
                 unset($insertdata['language']);
-            } elseif (isset($insertdata['question'])) {
+            } elseif (isset($insertdata['question']) && in_array($insertdata['language'] ?? null, $aLanguagesSupported)) {
                 $oQuestionL10n = new QuestionL10n();
                 $oQuestionL10n->question = $insertdata['question'];
                 $oQuestionL10n->help = $insertdata['help'];
@@ -978,13 +995,19 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
             }
             unset($insertdata['id']);
             // now translate any links
-            // TODO: Should this depend on $options['translinkfields']?
-            $insertdata['question'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['question']);
-            $insertdata['help'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['help']);
+            if ($options['translinkfields']) {
+                $insertdata['question'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['question']);
+                if (isset($insertdata['help'])) {
+                    $insertdata['help'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['help']);
+                }
+            }
             if (isset($aQIDReplacements[$insertdata['qid']])) {
                 $insertdata['qid'] = $aQIDReplacements[$insertdata['qid']];
             } else {
                 continue; //Skip invalid question ID
+            }
+            if (!in_array($insertdata['language'] ?? null, $aLanguagesSupported)) {
+                continue; // Skip languages not used by the survey
             }
             $oQuestionL10n = new QuestionL10n();
             $oQuestionL10n->setAttributes($insertdata, false);
@@ -1086,6 +1109,10 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
                 continue;
             }
 
+            if (!in_array($insertdata['language'] ?? null, $aLanguagesSupported)) {
+                continue; // Skip languages not used by the survey
+            }
+
             $insertdata['answer'] = fixText(convertLegacyInsertans($insertdata['answer'] ?? "", $allImportedQuestions, $newOldQidMapping), $allImportedQuestions, $oldNewFieldRoots);
 
             $oAnswerL10n = new AnswerL10n();
@@ -1107,9 +1134,11 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
 
     // Import questionattributes --------------------------------------------------------------
     if (isset($xml->question_attributes)) {
-        $aAllAttributes = questionHelper::getAttributesDefinitions();
+        // Only needed to copy the translatable attributes of files older than DB version 156 to each language
+        $aAllAttributes = $iDBVersion < 156 ? QuestionAttribute::getAllAttributesSettings() : [];
         /** @var array<string,mixed> List of "answer order" related attributes */
         $answerOrderAttributes = [];
+        importQuestionThemeAttributes($xml, $aQIDReplacements, $aLanguagesSupported);
         foreach ($xml->question_attributes->rows->row as $row) {
             $insertdata = array();
             foreach ($row as $key => $value) {
@@ -1118,18 +1147,18 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
             unset($insertdata['qaid']);
             if (isset($aQIDReplacements[$insertdata['qid']])) {
                 $insertdata['qid'] = $aQIDReplacements[(int) $insertdata['qid']]; // remap the parent_qid
+            } else {
+                // Attribute of a question that is not part of this import: skip it, it must not be set on an existing question
+                continue;
             }
 
-            // Question theme was previously stored as a question attribute ('question_template'), but now it
-            // is a normal attribute of the Question model. So we must check if the imported question has the
-            // 'question_template' attribute and use it for overriding 'question_theme_name' instead of saving
-            // as QuestionAttribute.
+            // Skip translated attributes in languages not used by the survey
+            if (!empty($insertdata['language']) && !in_array($insertdata['language'], $aLanguagesSupported)) {
+                continue;
+            }
+
+            // The question theme was already set by importQuestionThemeAttributes()
             if ($insertdata['attribute'] == 'question_template') {
-                $oQuestion = Question::model()->findByPk($insertdata['qid']);
-                if (!empty($oQuestion)) {
-                    $oQuestion->question_theme_name = $insertdata['value'];
-                    $oQuestion->save();
-                }
                 continue;
             }
 
@@ -1150,7 +1179,7 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
                 isset($aAllAttributes[$insertdata['attribute']]['i18n']) &&
                 $aAllAttributes[$insertdata['attribute']]['i18n']
             ) {
-                foreach ($importlanguages as $sLanguage) {
+                foreach ($aLanguagesSupported as $sLanguage) {
                     $insertdata['language'] = $sLanguage;
                     $attributes = new QuestionAttribute();
                     foreach ($insertdata as $k => $v) {
@@ -1190,6 +1219,8 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
         App()->db->createCommand()->insert('{{question_attributes}}', $insertdata);
         $results['question_attributes']++;
     }
+
+    convertLegacyMapQuestions($importedQuestions);
 
     // Import defaultvalues ------------------------------------------------------
     importDefaultValues($xml, $aLanguagesSupported, $aQIDReplacements, $results, $allImportedQuestions, $newOldQidMapping, $oldNewFieldRoots);
@@ -1429,23 +1460,41 @@ function importSurveyFile($sFullFilePath, $bTranslateLinksFields, $sNewSurveyNam
                 $aImportResults['error'] = gT("This is not a valid LimeSurvey LSA file.");
                 return $aImportResults;
             }
-            // Step 1 - import the LSS file and activate the survey
+            // Archives of inactive surveys contain no responses file, so the survey is only activated if there is one
+            $bHasResponsesFile = !empty(array_filter($files, fn($filename) => pathinfo((string) $filename, PATHINFO_EXTENSION) == 'lsr'));
+            // Step 1 - import the LSS file and activate the survey if needed
             foreach ($files as $filename) {
                 if (pathinfo((string) $filename, PATHINFO_EXTENSION) == 'lss') {
                     //Import the LSS file
-                    $aImportResults = XMLImportSurvey(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename, null, $sNewSurveyName, null, true, false, $targetSurveyGroup);
-                    if ($aImportResults && $aImportResults['newsid']) {
-                        $SurveyIntegrity = new LimeSurvey\Models\Services\SurveyIntegrity(Survey::model()->findByPk($aImportResults['newsid']));
-                        $SurveyIntegrity->fixSurveyIntegrity();
+                    $aImportResults = XMLImportSurvey(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename, null, $sNewSurveyName, $DestSurveyID, true, false, $targetSurveyGroup);
+                    if (empty($aImportResults['newsid'])) {
+                        break;
                     }
-                    // Activate the survey
-                    Yii::app()->loadHelper("admin.activate");
-                    $survey = Survey::model()->findByPk($aImportResults['newsid']);
-                    $surveyActivator = new SurveyActivator($survey);
-                    $surveyActivator->activate();
+                    $SurveyIntegrity = new LimeSurvey\Models\Services\SurveyIntegrity(Survey::model()->findByPk($aImportResults['newsid']));
+                    $SurveyIntegrity->fixSurveyIntegrity();
+                    if ($bHasResponsesFile) {
+                        // Activate the survey
+                        Yii::app()->loadHelper("admin.activate");
+                        $survey = Survey::model()->findByPk($aImportResults['newsid']);
+                        $surveyActivator = new SurveyActivator($survey);
+                        $surveyActivator->activate();
+                    }
                     unlink(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename);
                     break;
                 }
+            }
+            if (empty($aImportResults['newsid'])) {
+                // No survey structure could be imported (missing or invalid LSS file): remove the extracted files and stop here
+                foreach ($files as $filename) {
+                    $extractedFilePath = Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename;
+                    if (is_file($extractedFilePath)) {
+                        unlink($extractedFilePath);
+                    }
+                }
+                if (empty($aImportResults['error'])) {
+                    $aImportResults['error'] = gT("This is not a valid LimeSurvey LSA file.");
+                }
+                return $aImportResults;
             }
 
             // Step 2 - import the responses file
@@ -1519,12 +1568,12 @@ function createTableFromPattern($table, $pattern, $columns = [], $where = [])
         $where = [];
     }
     $whereClause = "";
-    $criterias = [];
+    $criteria = [];
     if (count($where)) {
         foreach ($where as $field => $value) {
-            $criterias[] = Yii::app()->db->quoteColumnName($field) . " = " . Yii::app()->db->quoteValue($value);
+            $criteria[] = Yii::app()->db->quoteColumnName($field) . " = " . Yii::app()->db->quoteValue($value);
         }
-        $whereClause = " WHERE " . implode(" AND ", $criterias);
+        $whereClause = " WHERE " . implode(" AND ", $criteria);
     }
     if (count($columns)) {
         foreach ($columns as $index => $column) {
@@ -1633,15 +1682,18 @@ function polyfillSUBSTRING_INDEX($driver)
 }
 
 /**
- * Generates a temporary table creation script
+ * Generates a temporary table creation script that lists the columns of a response table
+ * together with the question ID of each question column (NULL for other columns)
  *
- * @param string $source
- * @param string $destination
- * @param int $sid
+ * @param string $source Response table name, including the table prefix
+ * @param string $destination Temporary table name
+ * @param int $sid Survey ID
  * @return string
  */
 function generateTemporaryTableCreate(string $source, string $destination, int $sid)
 {
+    // Question columns start with Q and the question ID. The digit check keeps other columns like quota_exit out,
+    // as they also start with Q in case-insensitive collations.
     switch (Yii::app()->db->getDriverName()) {
         case 'mysqli':
         case 'mysql':
@@ -1650,7 +1702,7 @@ function generateTemporaryTableCreate(string $source, string $destination, int $
             SELECT *
             FROM (
                 SELECT CASE
-                           WHEN SUBSTRING(temp.COLUMN_NAME, 1, 1) = 'Q' THEN SUBSTRING(SUBSTRING_INDEX(temp.COLUMN_NAME, '_', 1), 2)
+                           WHEN SUBSTRING(temp.COLUMN_NAME, 1, 1) = 'Q' AND SUBSTRING(temp.COLUMN_NAME, 2, 1) BETWEEN '0' AND '9' THEN SUBSTRING(SUBSTRING_INDEX(temp.COLUMN_NAME, '_', 1), 2)
                        END AS qid,
                        temp.COLUMN_NAME
                 FROM information_schema.columns temp
@@ -1666,7 +1718,7 @@ function generateTemporaryTableCreate(string $source, string $destination, int $
             SELECT *
             FROM (
                 SELECT CASE
-                           WHEN SUBSTRING(temp.COLUMN_NAME, 1, 1) = 'Q' THEN SUBSTRING(SUBSTRING_INDEX(temp.COLUMN_NAME, '_', 1), 2)
+                           WHEN SUBSTRING(temp.COLUMN_NAME, 1, 1) = 'Q' AND SUBSTRING(temp.COLUMN_NAME, 2, 1) BETWEEN '0' AND '9' THEN SUBSTRING(SUBSTRING_INDEX(temp.COLUMN_NAME, '_', 1), 2)
                        END AS qid,
                        temp.COLUMN_NAME
                 FROM information_schema.columns temp
@@ -1683,7 +1735,7 @@ function generateTemporaryTableCreate(string $source, string $destination, int $
             INTO {$destination}
             FROM (
                 SELECT CASE
-                           WHEN SUBSTRING(temp.COLUMN_NAME, 1, 1) = 'Q' THEN SUBSTRING(dbo.SUBSTRING_INDEX(temp.COLUMN_NAME, '_', 1), 2, 3000)
+                           WHEN SUBSTRING(temp.COLUMN_NAME, 1, 1) = 'Q' AND SUBSTRING(temp.COLUMN_NAME, 2, 1) BETWEEN '0' AND '9' THEN SUBSTRING(dbo.SUBSTRING_INDEX(temp.COLUMN_NAME, '_', 1), 2, 3000)
                        END AS qid,
                        temp.COLUMN_NAME
                 FROM information_schema.columns temp
@@ -1792,7 +1844,111 @@ function getUnchangedColumns($sid, $sTimestamp, $qTimestamp)
         $results['new_c'][] = $rawResult['new_c'];
     }
     Yii::app()->db->createCommand(implode("\n\n", generateTemporaryTableDrops($destinationTables, $sid)))->execute();
+    $recreatedSubquestionColumns = getRecreatedSubquestionColumns(
+        (int) $sid,
+        $sourceTables[1],
+        Yii::app()->db->tablePrefix . "old_questions_" . $sid . "_" . $qTimestamp
+    );
+    foreach ($recreatedSubquestionColumns as $oldColumn => $newColumn) {
+        $results['old_c'][] = $oldColumn;
+        $results['new_c'][] = $newColumn;
+    }
     return $results;
+}
+
+/**
+ * Maps the archived response columns of subquestions that were deleted and re-created with the same code
+ * to the response columns of the re-created subquestions. Response column names contain the subquestion ID,
+ * so a re-created subquestion gets a different column name although its code did not change.
+ * A subquestion is only mapped if its main question still exists with the same type and the same scale
+ * has a new subquestion with the same code. Question archives made before the subquestion codes were
+ * archived can't be mapped.
+ *
+ * @param int $sid Survey ID
+ * @param string $archivedResponseTable Archived response table name, including the table prefix
+ * @param string $archivedQuestionTable Archived questions table name, including the table prefix
+ * @return array<string,string> Response column names of the survey indexed by archived response column name
+ * @throws CException If a database query fails
+ */
+function getRecreatedSubquestionColumns(int $sid, string $archivedResponseTable, string $archivedQuestionTable): array
+{
+    $db = Yii::app()->db;
+    $archivedQuestionSchema = $db->schema->getTable($archivedQuestionTable, true);
+    $archivedResponseSchema = $db->schema->getTable($archivedResponseTable, true);
+    $responseSchema = $db->schema->getTable("{{responses_{$sid}}}", true);
+    if (
+        !$archivedQuestionSchema
+        || !$archivedResponseSchema
+        || !$responseSchema
+        || !$archivedQuestionSchema->getColumn('title')
+        || !$archivedQuestionSchema->getColumn('scale_id')
+    ) {
+        return [];
+    }
+    $oldQuestions = $db->createCommand()
+        ->select('qid, parent_qid, type, title, scale_id')
+        ->from($archivedQuestionTable)
+        ->queryAll();
+    $newQuestions = $db->createCommand()
+        ->select('qid, parent_qid, type, title, scale_id')
+        ->from('{{questions}}')
+        ->where('sid = :sid', [':sid' => $sid])
+        ->queryAll();
+    $oldQids = [];
+    $oldTypes = [];
+    $oldSubquestionKeys = [];
+    foreach ($oldQuestions as $question) {
+        $oldQids[(int) $question['qid']] = true;
+        if (empty($question['parent_qid'])) {
+            $oldTypes[(int) $question['qid']] = $question['type'];
+        } else {
+            $oldSubquestionKeys[(int) $question['qid']] = $question['parent_qid'] . '_' . $question['scale_id'] . '_' . $question['title'];
+        }
+    }
+    $newQids = [];
+    $newTypes = [];
+    $newSubquestionQids = [];
+    foreach ($newQuestions as $question) {
+        $newQids[(int) $question['qid']] = true;
+        if (empty($question['parent_qid'])) {
+            $newTypes[(int) $question['qid']] = $question['type'];
+        } else {
+            $newSubquestionQids[$question['parent_qid'] . '_' . $question['scale_id'] . '_' . $question['title']] = (int) $question['qid'];
+        }
+    }
+    // Pair deleted subquestions with subquestions created after the archive was made
+    $subquestionQids = [];
+    foreach ($oldSubquestionKeys as $oldQid => $key) {
+        if (!isset($newQids[$oldQid]) && isset($newSubquestionQids[$key]) && !isset($oldQids[$newSubquestionQids[$key]])) {
+            $subquestionQids[$oldQid] = $newSubquestionQids[$key];
+        }
+    }
+    if (empty($subquestionQids)) {
+        return [];
+    }
+    $archivedColumns = array_flip($archivedResponseSchema->getColumnNames());
+    $targetColumns = array_flip($responseSchema->getColumnNames());
+    $columns = [];
+    foreach (array_keys($archivedColumns) as $column) {
+        if (isset($targetColumns[$column]) || !preg_match('/^Q(\d+)_S\d/', (string) $column, $matches)) {
+            continue;
+        }
+        $parentQid = (int) $matches[1];
+        if (!isset($oldTypes[$parentQid], $newTypes[$parentQid]) || $oldTypes[$parentQid] !== $newTypes[$parentQid]) {
+            continue;
+        }
+        $newColumn = preg_replace_callback(
+            '/_S(\d+)/',
+            function ($subquestionMatches) use ($subquestionQids) {
+                return '_S' . ($subquestionQids[(int) $subquestionMatches[1]] ?? $subquestionMatches[1]);
+            },
+            (string) $column
+        );
+        if ($newColumn !== $column && isset($targetColumns[$newColumn]) && !isset($archivedColumns[$newColumn])) {
+            $columns[$column] = $newColumn;
+        }
+    }
+    return $columns;
 }
 
 /**
@@ -1830,88 +1986,30 @@ function generateTemporaryTableDrops(array $tables, int $sid)
 }
 
 /**
- * Finds the newest archive table from each kind
+ * Finds the archive tables of a survey for each kind of archived table
  *
  * @param int $sid
- * @return array all rows of the query result. Each array element is an array representing a row.
- * An empty array is returned if the query results in nothing.
+ * @return array<string,string> Comma separated archive table names (including the table prefix), sorted by name
+ * and indexed by kind (responses, tokens, timings, questions). Kinds without an archive table are left out.
  * @throws CException execution failed
  */
 function getDeactivatedArchives($sid)
 {
     $sid = intval($sid);
-    $command = "";
-    switch (Yii::app()->db->getDriverName()) {
-        case 'mysqli':
-        case 'mysql':
-            $command = "
-        SELECT n, GROUP_CONCAT(TABLE_NAME) AS table_name
-        FROM
-        (SELECT n, TABLE_NAME
-        FROM information_schema.tables
-        JOIN (
-            SELECT 'responses' AS n
-            UNION
-            SELECT 'tokens' AS n
-            UNION
-            SELECT 'timings' AS n
-            UNION
-            SELECT 'questions' AS n
-        ) t
-        ON TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE CONCAT('%', n, '%') AND TABLE_NAME LIKE '%old%' AND TABLE_NAME LIKE '%{$sid}%' AND
-        ((n <> 'responses') OR (TABLE_NAME NOT LIKE '%timings%'))
-        ORDER BY TABLE_NAME) t
-        GROUP BY n;
-        ";
-            break;
-        case 'pgsql':
-            $command = "
-        SELECT n, array_to_string(array_agg(TABLE_NAME), ',') AS table_name
-        FROM
-        (SELECT n, TABLE_NAME
-        FROM information_schema.tables
-        JOIN (
-            SELECT 'responses' AS n
-            UNION
-            SELECT 'tokens' AS n
-            UNION
-            SELECT 'timings' AS n
-            UNION
-            SELECT 'questions' AS n
-        ) t
-        ON TABLE_CATALOG = current_database() AND TABLE_NAME LIKE CONCAT('%', n, '%') AND TABLE_NAME LIKE '%old%' AND TABLE_NAME LIKE '%{$sid}%' AND
-        ((n <> 'responses') OR (TABLE_NAME NOT LIKE '%timings%'))
-        ORDER BY TABLE_NAME) t
-        GROUP BY n;
-            ";
-            break;
-        case 'mssql':
-        case 'sqlsrv':
-            $command = "
-		SELECT n, STRING_AGG(TABLE_NAME, ',') AS table_name
-        FROM
-        (SELECT n, TABLE_NAME
-        FROM information_schema.tables
-        JOIN (
-            SELECT 'responses' AS n
-            UNION
-            SELECT 'tokens' AS n
-            UNION
-            SELECT 'timings' AS n
-            UNION
-            SELECT 'questions' AS n
-        ) t
-        ON TABLE_CATALOG = db_name() AND TABLE_NAME LIKE CONCAT('%', n, '%') AND TABLE_NAME LIKE '%old%' AND TABLE_NAME LIKE '%{$sid}%' AND
-        ((n <> 'responses') OR (TABLE_NAME NOT LIKE '%timings%'))
-        ) t
-        GROUP BY n;
-        ";
-            break;
+    Yii::app()->loadHelper('database');
+    // The LIKE pattern only narrows the list down, the survey ID must match exactly
+    $tableNames = Yii::app()->db->createCommand(dbSelectTablesLike("{{old_%_{$sid}_%}}"))->queryColumn();
+    $pattern = '/^' . preg_quote((string) Yii::app()->db->tablePrefix, '/') . "old_(responses|tokens|timings|questions)_{$sid}_\\d+$/";
+    $archives = [];
+    foreach ($tableNames as $tableName) {
+        if (preg_match($pattern, (string) $tableName, $matches)) {
+            $archives[$matches[1]][] = $tableName;
+        }
     }
-    $rawResults = Yii::app()->db->createCommand($command)->queryAll();
     $results = [];
-    foreach ($rawResults as $rawResult) {
-        $results[$rawResult['n']] = $rawResult["table_name"];
+    foreach ($archives as $kind => $kindTableNames) {
+        sort($kindTableNames);
+        $results[$kind] = implode(',', $kindTableNames);
     }
     return $results;
 }
@@ -1941,14 +2039,14 @@ function copyFromOneTableToTheOther($source, $destination, $preserveIDs = false)
         from information_schema.columns a
         join information_schema.columns b
         on {$filter} and
-          a.TABLE_NAME = '" . $destination . "' and
-          b.TABLE_NAME = '" . $source . "' and
+          a.TABLE_NAME = :destination and
+          b.TABLE_NAME = :source and
           a.COLUMN_NAME = b.COLUMN_NAME
     ";
     if (!$preserveIDs) {
         $command .= " where a.COLUMN_NAME not in ('id', 'tid')";
     }
-    $rawResults = Yii::app()->db->createCommand($command)->queryAll();
+    $rawResults = Yii::app()->db->createCommand($command)->queryAll(true, [':destination' => $destination, ':source' => $source]);
     $columns = [];
     foreach ($rawResults as $rawResult) {
         $columns[] = Yii::app()->db->quoteColumnName($rawResult['cname']);
@@ -1960,8 +2058,8 @@ function copyFromOneTableToTheOther($source, $destination, $preserveIDs = false)
         $oldResponsesTable = str_replace('_timings', '_responses', $source);
         $command = "
             SELECT t1.id as rid, t2.id as tid
-            FROM {$oldResponsesTable} t1
-            LEFT JOIN {$source} t2
+            FROM " . Yii::app()->db->quoteTableName($oldResponsesTable) . " t1
+            LEFT JOIN " . Yii::app()->db->quoteTableName($source) . " t2
             ON t1.id = t2.id
             order by t1.id
         ";
@@ -2010,9 +2108,9 @@ function recoverSurveyResponses(int $surveyId, string $archivedResponseTableName
     $targetSchema = SurveyDynamic::model($surveyId)->getTableSchema();
     $encryptedAttributes = Response::getEncryptedAttributes($surveyId);
     if ((App()->db->tablePrefix) && (strpos($archivedResponseTableName, App()->db->tablePrefix) === 0)) {
-        $tbl_name = str_replace('old_responses', 'old_tokens', substr($archivedResponseTableName, strlen(App()->db->tablePrefix)));
+        $tbl_name = substr($archivedResponseTableName, strlen(App()->db->tablePrefix));
     } else {
-        $tbl_name = str_replace('old_responses', 'old_tokens', $archivedResponseTableName);
+        $tbl_name = $archivedResponseTableName;
     }
     $archivedTableSettings = ArchivedTableSettings::model()->findByAttributes(['tbl_name' => $tbl_name, 'tbl_type' => 'response']);
     $archivedEncryptedAttributes = [];
@@ -2024,6 +2122,7 @@ function recoverSurveyResponses(int $surveyId, string $archivedResponseTableName
     $tableName = "{{responses_$surveyId}}";
     $importedResponses = 0;
     $batchData = [];
+    $batchModels = [];
     $survey = Survey::model()->findByPk($surveyId);
     $rankingMap = [];
     foreach ($survey->questions as $q) {
@@ -2110,15 +2209,13 @@ function recoverSurveyResponses(int $surveyId, string $archivedResponseTableName
             $dataRow[$additionalField] = $archivedResponse->{$additionalField};
         }
 
-        $beforeDataEntryImport = new PluginEvent('beforeDataEntryImport');
-        $beforeDataEntryImport->set('iSurveyID', $surveyId);
-        $beforeDataEntryImport->set('oModel', $targetResponse);
-        App()->getPluginManager()->dispatchEvent($beforeDataEntryImport);
-
         if ($targetResponse->validate()) {
             $batchData[] = $dataRow;
+            // The inserted values are the data row: Hand them to plugins with the model
+            $targetResponse->setAttributes($dataRow, false);
+            $batchModels[] = $targetResponse;
         }
-        if (count($batchData) % 500 === 0) {
+        if (count($batchData) === 500) {
             if ($preserveIDs) {
                 switchMSSQLIdentityInsert("responses_$surveyId", true);
             }
@@ -2128,7 +2225,9 @@ function recoverSurveyResponses(int $surveyId, string $archivedResponseTableName
             if ($preserveIDs) {
                 switchMSSQLIdentityInsert("responses_$surveyId", false);
             }
+            dispatchDataEntryImportEvents($surveyId, $batchModels);
             $batchData = [];
+            $batchModels = [];
         }
 
         unset($targetResponse);
@@ -2144,8 +2243,28 @@ function recoverSurveyResponses(int $surveyId, string $archivedResponseTableName
         if ($preserveIDs) {
             switchMSSQLIdentityInsert("responses_$surveyId", false);
         }
+        dispatchDataEntryImportEvents($surveyId, $batchModels);
     }
     return $importedResponses;
+}
+
+/**
+ * Dispatches the beforeDataEntryImport event for each imported response
+ *
+ * Like the other response imports, the event is dispatched after the response was written.
+ *
+ * @param int $surveyId survey ID
+ * @param PluginDynamic[] $models the imported responses
+ * @return void
+ */
+function dispatchDataEntryImportEvents(int $surveyId, array $models)
+{
+    foreach ($models as $model) {
+        $beforeDataEntryImport = new PluginEvent('beforeDataEntryImport');
+        $beforeDataEntryImport->set('iSurveyID', $surveyId);
+        $beforeDataEntryImport->set('oModel', $model);
+        App()->getPluginManager()->dispatchEvent($beforeDataEntryImport);
+    }
 }
 
 
@@ -2221,6 +2340,8 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
     $results['theme_options_differences'] = array();
     $results['access_mode'] = SurveyAccessModeService::$ACCESS_TYPE_OPEN;
     $sTemplateName = '';
+    // Collect notices about expressions the XSS filter disables during this import (see below)
+    LSYii_Validators::clearDisabledExpressionNotices();
 
     /** @var bool Indicates if the email templates have attachments with untranslated URLs or not */
     $hasOldAttachments = false;
@@ -2293,6 +2414,9 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
 
         if (isset($insertdata['tokenlength']) && $insertdata['tokenlength'] > Token::MAX_LENGTH) {
             $insertdata['tokenlength'] = Token::MAX_LENGTH;
+        }
+        if (isset($insertdata['tokenlength']) && !in_array((int) $insertdata['tokenlength'], Survey::getValidTokenLengths())) {
+            $insertdata['tokenlength'] = Token::DEFAULT_LENGTH;
         }
 
         // Fix survey group when not copying
@@ -2541,6 +2665,9 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
                 if (!in_array($insertdata['language'] ?? null, $aLanguagesSupported)) {
                     continue;
                 }
+                if (!isset($insertdata['description'])) {
+                    $insertdata['description'] = '';
+                }
                 // now translate any links
                 if ($bTranslateInsertansTags) {
                     $insertdata['group_name'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['group_name']);
@@ -2562,8 +2689,9 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
             }
             if (!isset($aGIDReplacements[$oldgid])) {
                 $questionGroup = new QuestionGroup();
-                $questionGroup->attributes = $insertdata;
                 $questionGroup->sid = $iNewSID;
+                unset($insertdata['sid']);
+                $questionGroup->attributes = $insertdata;
                 if (!$questionGroup->save()) {
                     throw new Exception(gT("Error") . ": Failed to insert data [3]<br /> " . json_encode($questionGroup->getErrors()));
                 }
@@ -2600,10 +2728,11 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
                 continue; //Skip invalid group ID
             }
             // now translate any links
-            // TODO: Should this depend on $bTranslateLinksFields?
-            $insertdata['group_name'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['group_name']);
-            if (isset($insertdata['description'])) {
-                $insertdata['description'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['description']);
+            if ($bTranslateInsertansTags) {
+                $insertdata['group_name'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['group_name']);
+                if (isset($insertdata['description'])) {
+                    $insertdata['description'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['description']);
+                }
             }
             // #14646: fix utf8 encoding issue
             if (!mb_detect_encoding($insertdata['group_name'], 'UTF-8', true)) {
@@ -3099,9 +3228,11 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
 
     // Import questionattributes -------------------------------------------------
     if (isset($xml->question_attributes)) {
-        $aAllAttributes = questionHelper::getAttributesDefinitions();
+        // Only needed to copy the translatable attributes of files older than DB version 156 to each language
+        $aAllAttributes = $iDBVersion < 156 ? QuestionAttribute::getAllAttributesSettings() : [];
         /** @var array<integer,array<string,mixed>> List of "answer order" related attributes, grouped by qid */
         $answerOrderAttributes = [];
+        importQuestionThemeAttributes($xml, $aQIDReplacements);
         foreach ($xml->question_attributes->rows->row as $row) {
             $insertdata = array();
             foreach ($row as $key => $value) {
@@ -3128,16 +3259,13 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
 
             $insertdata['qid'] = $aQIDReplacements[(int) $insertdata['qid']]; // remap the qid
 
-            // Question theme was previously stored as a question attribute ('question_template'), but now it
-            // is a normal attribute of the Question model. So we must check if the imported question has the
-            // 'question_template' attribute and use it for overriding 'question_theme_name' instead of saving
-            // as QuestionAttribute.
+            // Skip translated attributes in languages not used by the survey
+            if (!empty($insertdata['language']) && !in_array($insertdata['language'], $aLanguagesSupported)) {
+                continue;
+            }
+
+            // The question theme was already set by importQuestionThemeAttributes()
             if ($insertdata['attribute'] == 'question_template') {
-                $oQuestion = Question::model()->findByPk($insertdata['qid']);
-                if (!empty($oQuestion)) {
-                    $oQuestion->question_theme_name = $insertdata['value'];
-                    $oQuestion->save();
-                }
                 continue;
             }
 
@@ -3198,6 +3326,7 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
         }
     }
 
+    convertLegacyMapQuestions($importedQuestions);
 
     // Import defaultvalues ------------------------------------------------------
     importDefaultValues($xml, $aLanguagesSupported, $aQIDReplacements, $results, $allImportedQuestions, $newOldQidMapping, $oldNewFieldRoots);
@@ -3341,14 +3470,13 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
 
             $insertdata['sid'] = $iNewSID; // remap the survey ID
             // now translate any links
+            $insertdata['message'] = $insertdata['message'] ?? "";
+            if ($bTranslateInsertansTags) {
+                $insertdata['message'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['message']);
+            }
             $insertdata['message'] = fixText(
                 convertLegacyInsertans(
-                    translateLinks(
-                        'survey',
-                        $iOldSID,
-                        $iNewSID,
-                        $insertdata['message'] ?? ""
-                    ),
+                    $insertdata['message'],
                     $allImportedQuestions,
                     $newOldQidMapping
                 ),
@@ -3395,6 +3523,7 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
 
     // Import quota_members ------------------------------------------------------
     if (isset($xml->quota_members)) {
+        $skippedQuotaMembers = 0;
         foreach ($xml->quota_members->rows->row as $row) {
             $quotaMember = new QuotaMember();
             $insertdata = array();
@@ -3404,11 +3533,14 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
             if (!isset($insertdata['quota_id']) || (int)$insertdata['quota_id'] < 1) {
                 continue;
             }
+            // Skip quota rules left over from deleted quotas or questions in the source survey
+            if (!isset($aQuotaReplacements[(int) $insertdata['quota_id']]) || !isset($aQIDReplacements[(int) ($insertdata['qid'] ?? 0)])) {
+                $skippedQuotaMembers++;
+                continue;
+            }
             $insertdata['sid'] = $iNewSID; // remap the survey ID
             $insertdata['qid'] = $aQIDReplacements[(int) $insertdata['qid']]; // remap the qid
-            if (isset($insertdata['quota_id'])) {
-                $insertdata['quota_id'] = $aQuotaReplacements[(int) $insertdata['quota_id']]; // remap the qid
-            }
+            $insertdata['quota_id'] = $aQuotaReplacements[(int) $insertdata['quota_id']]; // remap the quota id
             unset($insertdata['id']);
             // now translate any links
             $quotaMember->setAttributes($insertdata, false);
@@ -3428,6 +3560,12 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
             }
             $results['quotamembers']++;
         }
+        if ($skippedQuotaMembers > 0) {
+            $results['importwarnings'][] = sprintf(
+                gT("Quota rules not imported because their quota or question is missing in the survey file: %s"),
+                $skippedQuotaMembers
+            );
+        }
     }
 
     // Batch process INSERTANS conversions to minimize database writes
@@ -3441,23 +3579,23 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
             foreach ($row as $key => $value) {
                 $insertdata[(string) $key] = (string) $value;
             }
-            if (!isset($insertdata['quotals_quota_id']) || (int)$insertdata['quotals_quota_id'] < 1) {
+            // Skip language settings of quotas that are missing in the survey file
+            if (!isset($insertdata['quotals_quota_id']) || !isset($aQuotaReplacements[(int) $insertdata['quotals_quota_id']])) {
                 continue;
             }
-            $insertdata['quotals_quota_id'] = $aQuotaReplacements[(int) $insertdata['quotals_quota_id']]; // remap the qid
+            $insertdata['quotals_quota_id'] = $aQuotaReplacements[(int) $insertdata['quotals_quota_id']]; // remap the quota id
             unset($insertdata['quotals_id']);
             $quotaLanguagesSetting = new QuotaLanguageSetting('import');
             $quotaLanguagesSetting->setAttributes($insertdata, false);
 
             foreach (['quotals_urldescrip', 'quotals_url'] as $field) {
+                $fieldValue = $insertdata[$field] ?? "";
+                if ($bTranslateInsertansTags) {
+                    $fieldValue = translateLinks('survey', $iOldSID, $iNewSID, $fieldValue);
+                }
                 $quotaLanguagesSetting[$field] = fixText(
                     convertLegacyInsertans(
-                        translateLinks(
-                            'survey',
-                            $iOldSID,
-                            $iNewSID,
-                            $insertdata[$field] ?? ""
-                        ),
+                        $fieldValue,
                         $allImportedQuestions,
                         $newOldQidMapping
                     ),
@@ -3602,8 +3740,6 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
         }
     }
 
-    // Set survey rights
-    Permission::model()->giveAllSurveyPermissions(Yii::app()->session['loginID'], $iNewSID);
     $aOldNewFieldmap = reverseTranslateFieldNames($iOldSID, $iNewSID, $aGIDReplacements, $aQIDReplacements);
     $results['FieldReMap'] = $aOldNewFieldmap;
     LimeExpressionManager::SetSurveyId($iNewSID);
@@ -3615,7 +3751,39 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
     }
     LimeExpressionManager::RevertUpgradeConditionsToRelevance($iNewSID);
     LimeExpressionManager::UpgradeConditionsToRelevance($iNewSID);
+    // Warn if the XSS filter disabled expressions in imported texts (unsafe for a filtered user, e.g. entity decoding)
+    if (!empty(LSYii_Validators::getDisabledExpressionNotices())) {
+        array_unshift($results['importwarnings'], "<span class='warningtitle'>" . gT('Attention: Some expressions in the imported texts were disabled because they could produce unsafe output.') . '</span>');
+    }
     return $results;
+}
+
+/**
+ * Question theme was previously stored as a question attribute ('question_template'), but now it is a normal
+ * attribute of the Question model. Sets the theme of the imported questions from these rows before the other
+ * attribute rows are imported, as they are sanitized according to the attribute definitions of the theme.
+ *
+ * @param SimpleXMLElement $xml the imported survey, group or question
+ * @param array<integer,integer> $aQIDReplacements new question ids, by old question id
+ * @param string[]|null $aLanguagesSupported if set, rows in other languages are skipped like the other attribute rows
+ * @return void
+ */
+function importQuestionThemeAttributes(SimpleXMLElement $xml, array $aQIDReplacements, ?array $aLanguagesSupported = null)
+{
+    foreach ($xml->question_attributes->rows->row as $row) {
+        if ((string) $row->attribute !== 'question_template' || !isset($aQIDReplacements[(int) $row->qid])) {
+            continue;
+        }
+        $sLanguage = (string) $row->language;
+        if ($aLanguagesSupported !== null && $sLanguage !== '' && !in_array($sLanguage, $aLanguagesSupported)) {
+            continue;
+        }
+        $oQuestion = Question::model()->findByPk($aQIDReplacements[(int) $row->qid]);
+        if (!empty($oQuestion)) {
+            $oQuestion->question_theme_name = (string) $row->value;
+            $oQuestion->save();
+        }
+    }
 }
 
 /**
@@ -3753,9 +3921,7 @@ function XMLImportResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
 
     $oXMLReader = new XMLReader();
     $oXMLReader->open($sFullFilePath);
-    if (\PHP_VERSION_ID < 80000) {
-        libxml_disable_entity_loader(true);
-    }
+ 
     $rankings = [];
     foreach ($survey->questions as $q) {
         if ((!$q->parent_qid) && ($q->type === Question::QT_R_RANKING)) {
@@ -3788,73 +3954,76 @@ function XMLImportResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
                                 $sFieldname = $aFieldReMap[$sFieldname];
                             }
                             $resolvedFieldname = $sFieldname;
-                            if (!$oXMLReader->isEmptyElement) {
+                            // An empty element is an empty string, a NULL value has no element at all
+                            $bEmptyElement = $oXMLReader->isEmptyElement;
+                            $sValue = '';
+                            if (!$bEmptyElement) {
                                 $oXMLReader->read();
-                                if (in_array($sFieldname, $DestinationFields)) {
-                                    // some old response tables contain invalid column names due to old bugs
-                                    $aInsertData[$sFieldname] = $oXMLReader->value;
-                                } else {
-                                    if (strpos($sFieldname, 'Q') !== 0) {
-                                        if (!$qidMetadata) {
-                                            $rawQuestions = Question::model()->findAll("sid = :sid", [":sid" => $iSurveyID]);
-                                            foreach ($rawQuestions as $rawQuestion) {
-                                                if (!isset($qidMetadata[$rawQuestion->gid])) {
-                                                    $qidMetadata[$rawQuestion->gid] = [];
-                                                }
-                                                $qid = ($rawQuestion->parent_qid ? $rawQuestion->parent_qid : $rawQuestion->qid);
-                                                if (!isset($qidMetadata[$rawQuestion->gid][$qid])) {
-                                                    $qidMetadata[$rawQuestion->gid][$qid] = [];
-                                                }
-                                                $qidMetadata[$rawQuestion->gid][$qid][] = $rawQuestion;
+                                $sValue = $oXMLReader->value;
+                            }
+                            if (in_array($sFieldname, $DestinationFields)) {
+                                // some old response tables contain invalid column names due to old bugs
+                                $aInsertData[$sFieldname] = $sValue;
+                            } else {
+                                // Old SGQA field names (SIDXGIDXQID...) from archives created before LimeSurvey 7
+                                if (preg_match('/^\d+X\d+X/', $sFieldname)) {
+                                    if (!$qidMetadata) {
+                                        $rawQuestions = Question::model()->findAll("sid = :sid", [":sid" => $iSurveyID]);
+                                        foreach ($rawQuestions as $rawQuestion) {
+                                            if (!isset($qidMetadata[$rawQuestion->gid])) {
+                                                $qidMetadata[$rawQuestion->gid] = [];
                                             }
-                                        }
-                                        $fieldnameParts = explode("X", $sFieldname);
-                                        $oldGid = $fieldnameParts[1];
-                                        $newSid = $iSurveyID;
-                                        $newGid = substr($aFieldReMap["G" . $oldGid], 1);
-                                        array_shift($fieldnameParts);
-                                        array_shift($fieldnameParts);
-                                        $fieldnameEnd = implode("X", $fieldnameParts);
-                                        $endIndex = 0;
-                                        while (($endIndex < strlen($fieldnameEnd)) && (is_numeric($fieldnameEnd[$endIndex]))) {
-                                            if (!isset($aFieldReMap["Q" . substr($fieldnameEnd, 0, $endIndex + 1)])) {
-                                                $endIndex++;
-                                                continue;
+                                            $qid = ($rawQuestion->parent_qid ? $rawQuestion->parent_qid : $rawQuestion->qid);
+                                            if (!isset($qidMetadata[$rawQuestion->gid][$qid])) {
+                                                $qidMetadata[$rawQuestion->gid][$qid] = [];
                                             }
-                                            $qidCandidate = substr($aFieldReMap["Q" . substr($fieldnameEnd, 0, $endIndex + 1)], 1);
-                                            $oldFieldName =
-                                                $newSid .
-                                                "X" .
-                                                $newGid .
-                                                "X" .
-                                                $qidCandidate;
-                                            if (strlen($fieldnameEnd) > $endIndex + 1) {
-                                                $oldFieldName .= substr($fieldnameEnd, $endIndex + 1);
-                                            }
-                                            if (!isset($qidMetadata[$newGid][$qidCandidate])) {
-                                                $endIndex++;
-                                                continue;
-                                            }
-                                            $resolvedFieldname = getFieldName("{{responses_" . $newSid . "}}", $oldFieldName, $qidMetadata[$newGid][$qidCandidate], $newSid, $newGid);
-                                            $aInsertData[$resolvedFieldname] = $oXMLReader->value;
-                                            $endIndex++;
+                                            $qidMetadata[$rawQuestion->gid][$qid][] = $rawQuestion;
                                         }
                                     }
+                                    $fieldnameParts = explode("X", $sFieldname);
+                                    $oldGid = $fieldnameParts[1];
+                                    $newSid = $iSurveyID;
+                                    $newGid = substr($aFieldReMap["G" . $oldGid], 1);
+                                    array_shift($fieldnameParts);
+                                    array_shift($fieldnameParts);
+                                    $fieldnameEnd = implode("X", $fieldnameParts);
+                                    $endIndex = 0;
+                                    while (($endIndex < strlen($fieldnameEnd)) && (is_numeric($fieldnameEnd[$endIndex]))) {
+                                        if (!isset($aFieldReMap["Q" . substr($fieldnameEnd, 0, $endIndex + 1)])) {
+                                            $endIndex++;
+                                            continue;
+                                        }
+                                        $qidCandidate = substr($aFieldReMap["Q" . substr($fieldnameEnd, 0, $endIndex + 1)], 1);
+                                        $oldFieldName =
+                                            $newSid .
+                                            "X" .
+                                            $newGid .
+                                            "X" .
+                                            $qidCandidate;
+                                        if (strlen($fieldnameEnd) > $endIndex + 1) {
+                                            $oldFieldName .= substr($fieldnameEnd, $endIndex + 1);
+                                        }
+                                        if (!isset($qidMetadata[$newGid][$qidCandidate])) {
+                                            $endIndex++;
+                                            continue;
+                                        }
+                                        $resolvedFieldname = getFieldName("{{responses_" . $newSid . "}}", $oldFieldName, $qidMetadata[$newGid][$qidCandidate], $newSid, $newGid);
+                                        $aInsertData[$resolvedFieldname] = $sValue;
+                                        $endIndex++;
+                                    }
                                 }
+                            }
+                            if (!$bEmptyElement) {
                                 $root = explode("_", $resolvedFieldname)[0];
                                 if (in_array($root, $rankings)) {
                                     if (!isset($aInsertData[$root])) {
                                         $aInsertData[$root] = [];
                                     }
                                     if (!is_string($aInsertData[$root])) {
-                                        $aInsertData[$root][] = $oXMLReader->value;
+                                        $aInsertData[$root][] = $sValue;
                                     }
                                 }
                                 $oXMLReader->read();
-                            } else {
-                                if (in_array($sFieldname, $DestinationFields)) {
-                                    $aInsertData[$sFieldname] = '';
-                                }
                             }
                         }
                         foreach ($rankings as $ranking) {
@@ -4331,7 +4500,7 @@ function TSVImportSurvey($sFullFilePath)
     $questions = array();
     $attributes = array();
     $seenAttributes = array();
-    $aAllAttributes = questionHelper::getAttributesDefinitions();
+    $aAllAttributes = QuestionAttribute::getAllAttributesSettings();
     $subquestions = array();
     $defaultvalues = array();
     $answers = array();
@@ -4397,6 +4566,8 @@ function TSVImportSurvey($sFullFilePath)
 
     /* Keep track of id for group */
     $groupIds = [];
+    /* Group id in the file => group id used for the import */
+    $fileGroupIds = [];
     /* Keep track of id for question (can come from tsv and can be broken : issue #17980 */
     $questionsIds = [];
     $rownumber = 1;
@@ -4444,6 +4615,10 @@ function TSVImportSurvey($sFullFilePath)
                     } else {
                         $gidNew += 1;
                         $gid = $gidNew;
+                    }
+                    // Group assessments reference the group id from the file in their related_id column
+                    if (!empty($row['id']) && !isset($fileGroupIds[$row['id']])) {
+                        $fileGroupIds[$row['id']] = $gid;
                     }
                     $group['gid'] = $gid;
                     $groupIds[] = $gid;
@@ -4569,7 +4744,8 @@ function TSVImportSurvey($sFullFilePath)
             case 'SQ':
                 $sqname = ($row['name'] ?? 'SQ' . $sqseq);
                 $sqid = '';
-                if ($qtype == Question::QT_O_LIST_WITH_COMMENT || $qtype == Question::QT_VERTICAL_FILE_UPLOAD) {;   // these are fake rows to show naming of comment and filecount fields
+                if ($qtype == Question::QT_O_LIST_WITH_COMMENT || $qtype == Question::QT_VERTICAL_FILE_UPLOAD) {
+                    ;   // these are fake rows to show naming of comment and filecount fields
                 } elseif ($sqname == 'other' && $lastother == "Y") {
                     // If last question have other to Y : it's not a real SQ row
                     if ($qtype == Question::QT_EXCLAMATION_LIST_DROPDOWN || $qtype == Question::QT_L_LIST) {
@@ -4652,7 +4828,14 @@ function TSVImportSurvey($sFullFilePath)
                 $assessment = array();
                 $assessment['sid'] = $iNewSID;
                 $assessment['scope'] = $row['type/scale'] ?? '';
-                $assessment['gid'] = $gid;
+                if ($assessment['scope'] !== 'G') {
+                    $assessment['gid'] = 0;
+                } elseif (isset($row['related_id']) && isset($fileGroupIds[$row['related_id']])) {
+                    $assessment['gid'] = $fileGroupIds[$row['related_id']];
+                } else {
+                    // No group id in the file: Use the group of the previous group row
+                    $assessment['gid'] = $gid;
+                }
                 $assessment['name'] = $row['name'] ?? '';
                 $assessment['minimum'] = $row['min_num_value'] ?? '';
                 $assessment['maximum'] = $row['max_num_value'] ?? '';
@@ -4873,8 +5056,12 @@ function createXMLfromData($aData = array())
  * Also imports defaultvalue_l10ns.
  *
  * @param SimpleXMLElement $xml
- * @param array $aLanguagesSupported
+ * @param string[] $aLanguagesSupported Languages to import, translations in any other language are skipped
+ * @param array<int,int> $aQIDReplacements Map of old question IDs to new question IDs
  * @param array &$results
+ * @param Question[] $allImportedQuestions Imported questions and subquestions, indexed by new question ID
+ * @param array<int,int> $newOldQidMapping Map of new question IDs to old question IDs
+ * @param array<string,string> $oldNewFieldRoots Map of old field name roots to new field name roots
  * @return void
  */
 function importDefaultValues(SimpleXMLElement $xml, $aLanguagesSupported, $aQIDReplacements, array &$results, $allImportedQuestions = [], $newOldQidMapping = [], $oldNewFieldRoots = [])
@@ -4956,6 +5143,9 @@ function importDefaultValues(SimpleXMLElement $xml, $aLanguagesSupported, $aQIDR
             $insertdata = array();
             foreach ($row as $key => $value) {
                 $insertdata[(string) $key] = (string) $value;
+            }
+            if (!in_array($insertdata['language'] ?? null, $aLanguagesSupported)) {
+                continue; // Skip languages not used by the survey
             }
             $insertdata['dvid'] = $aDvidReplacements[$insertdata['dvid']];
             unset($insertdata['id']);
@@ -5138,6 +5328,10 @@ function processPendingInsertansUpdates(&$pendingInsertansUpdates, $allImportedQ
 
 /**
  * Fixes old fieldname references
+ *
+ * Field roots that don't occur in the text are skipped, because collecting the
+ * matching questions for every root would make large survey imports very slow.
+ *
  * @param mixed $convertedValue the input
  * @param mixed $allImportedQuestions the cached questions
  * @param mixed $oldNewFieldRoot the old and new fieldname mappings in the old format
@@ -5149,6 +5343,10 @@ function fixText($convertedValue, $allImportedQuestions, $oldNewFieldRoot)
         return $convertedValue;
     }
     foreach ($oldNewFieldRoot as $old => $new) {
+        // Nothing to replace for this root: Skip the expensive question lookup below
+        if (strpos($convertedValue, (string) $old) === false && strpos($convertedValue, (string) $new) === false) {
+            continue;
+        }
         $parts = explode("X", $new);
         $sid = $parts[0];
         $gid = $parts[1];
@@ -5424,4 +5622,51 @@ function convertRankingSubquestionType(array &$insertdata, array $importedQuesti
     ) {
         $insertdata['type'] = Question::QT_R_RANKING;
     }
+}
+
+/**
+ * Convert imported legacy map questions (Short text with a map service enabled) to the Map question type.
+ * Mirrors the Update_719 database migration.
+ *
+ * @param Question[] $importedQuestions Imported parent questions keyed by new qid (updated in place)
+ * @return int[] The converted question ids
+ */
+function convertLegacyMapQuestions(array $importedQuestions): array
+{
+    if (empty($importedQuestions)) {
+        return [];
+    }
+    $mapQuestionIds = App()->db->createCommand()
+        ->select('q.qid')
+        ->from('{{questions}} q')
+        ->join('{{question_attributes}} qa', 'qa.qid = q.qid')
+        ->where(['in', 'q.qid', array_map('intval', array_keys($importedQuestions))])
+        ->andWhere('q.parent_qid = 0')
+        ->andWhere('q.type = :type', [':type' => Question::QT_S_SHORT_FREE_TEXT])
+        // Questions on a custom Short Text theme stay untouched to keep their theme views and settings.
+        ->andWhere("q.question_theme_name IS NULL OR q.question_theme_name IN ('', 'core', 'shortfreetext', 'browserdetect')")
+        ->andWhere('qa.attribute = :attribute', [':attribute' => 'location_mapservice'])
+        ->andWhere("qa.value IN ('1', '100')")
+        // Short Text rendered a textarea, not a map, when display_rows was set.
+        ->andWhere("NOT EXISTS (SELECT 1 FROM {{question_attributes}} dr WHERE dr.qid = q.qid AND dr.attribute = 'display_rows' AND dr.value <> '')")
+        ->group('q.qid')
+        ->queryColumn();
+
+    if (empty($mapQuestionIds)) {
+        return [];
+    }
+
+    $criteria = new CDbCriteria();
+    $criteria->addInCondition('qid', $mapQuestionIds);
+    Question::model()->updateAll(
+        ['type' => Question::QT_J_MAP, 'question_theme_name' => 'map'],
+        $criteria
+    );
+    foreach ($mapQuestionIds as $qid) {
+        if (isset($importedQuestions[$qid])) {
+            $importedQuestions[$qid]->type = Question::QT_J_MAP;
+            $importedQuestions[$qid]->question_theme_name = 'map';
+        }
+    }
+    return array_map('intval', $mapQuestionIds);
 }

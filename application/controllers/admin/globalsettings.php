@@ -253,7 +253,9 @@ class GlobalSettings extends SurveyCommonAction
     }
 
     /**
-     * Save Settings
+     * Saves the global settings that were submitted with the global settings form, then redirects
+     *
+     * @return void
      */
     private function saveSettings()
     {
@@ -306,7 +308,13 @@ class GlobalSettings extends SurveyCommonAction
         SettingGlobal::setSetting('defaultthemeteeditormode', sanitize_paranoid_string(Yii::app()->getRequest()->getPost('defaultthemeteeditormode', 'default')));
         SettingGlobal::setSetting('javascriptdebugbcknd', sanitize_paranoid_string(Yii::app()->getRequest()->getPost('javascriptdebugbcknd', false)));
         SettingGlobal::setSetting('javascriptdebugfrntnd', sanitize_paranoid_string(Yii::app()->getRequest()->getPost('javascriptdebugfrntnd', false)));
-        SettingGlobal::setSetting('maintenancemode', sanitize_paranoid_string(Yii::app()->getRequest()->getPost('maintenancemode', 'off')));
+        // "hard-cli" would lock the administrator out, it can only be set from the command line (console.php setMaintenanceMode)
+        $maintenanceMode = Yii::app()->getRequest()->getPost('maintenancemode', SettingGlobal::MAINTENANCE_MODE_OFF);
+        $allowedMaintenanceModes = [SettingGlobal::MAINTENANCE_MODE_OFF, SettingGlobal::MAINTENANCE_MODE_SOFT, SettingGlobal::MAINTENANCE_MODE_HARD];
+        if (!in_array($maintenanceMode, $allowedMaintenanceModes, true)) {
+            $maintenanceMode = SettingGlobal::MAINTENANCE_MODE_OFF;
+        }
+        SettingGlobal::setSetting('maintenancemode', $maintenanceMode);
         SettingGlobal::setSetting('defaultBreadcrumbMode', sanitize_paranoid_string(Yii::app()->getRequest()->getPost('defaultBreadcrumbMode', 'short')));
 
         //security: for failed login attempts by user/admin
@@ -362,6 +370,14 @@ class GlobalSettings extends SurveyCommonAction
         // we set the admin theme
         $sAdmintheme = sanitize_paranoid_string(Yii::app()->getRequest()->getPost('admintheme'));
         SettingGlobal::setSetting('admintheme', $sAdmintheme);
+        $allowPersonalAdminTheme = Yii::app()->getRequest()->getPost('allowpersonaladmintheme');
+        if ($allowPersonalAdminTheme !== null) {
+            SettingGlobal::setSetting('allowpersonaladmintheme', $allowPersonalAdminTheme ? '1' : '0');
+        }
+        $defaultAppearanceMode = Yii::app()->getRequest()->getPost('defaultappearancemode');
+        if (in_array($defaultAppearanceMode, AdminTheme::APPEARANCE_MODES, true)) {
+            SettingGlobal::setSetting('defaultappearancemode', $defaultAppearanceMode);
+        }
 
         $emailMethod = strip_tags(Yii::app()->getRequest()->getPost('emailmethod', ''));
         $emailPlugin = strip_tags(Yii::app()->getRequest()->getPost('emailplugin', ''));
@@ -555,7 +571,13 @@ class GlobalSettings extends SurveyCommonAction
     }
 
     /**
-     * Update global survey settings
+     * Show and update global survey settings
+     *
+     * Note: Viewing needs the global settings read permission (checked in the constructor),
+     * saving needs the global settings update permission.
+     *
+     * @return void
+     * @throws CHttpException
      */
     public function surveySettings()
     {
@@ -567,6 +589,9 @@ class GlobalSettings extends SurveyCommonAction
         $sPartial = Yii::app()->request->getParam('partial', '_generaloptions_panel');
 
         if (!empty($_POST)) {
+            if (!Permission::model()->hasGlobalPermission('settings', 'update')) {
+                throw new CHttpException(403, gT("You do not have permission to access this page."));
+            }
             $oSurveyGroupSetting->attributes = $_POST;
             $oSurveyGroupSetting->gsid = 0;
             $oSurveyGroupSetting->usecaptcha = Survey::saveTranscribeCaptchaOptions();
@@ -639,8 +664,8 @@ class GlobalSettings extends SurveyCommonAction
      */
     public function surveysettingmenues()
     {
-        $menues = Surveymenu::model()->getMenuesForGlobalSettings();
-        Yii::app()->getController()->renderPartial('super/_renderJson', ['data' => $menues[0]]);
+        $menus = Surveymenu::model()->getMenuesForGlobalSettings();
+        Yii::app()->getController()->renderPartial('super/_renderJson', ['data' => $menus[0]]);
     }
 
     /**
@@ -652,33 +677,42 @@ class GlobalSettings extends SurveyCommonAction
 
         //Use the current user details for the default administrator name and email
         $user = User::model()->findByPk(Yii::app()->session['loginID']);
-        $sTo = $user->full_name . " <" . $user->email . ">";
-        $sFrom = Yii::app()->getConfig("siteadminname") . " <" . Yii::app()->getConfig("siteadminemail") . ">";
         $sSubject = sprintf(gT('Test email from %s'), $sSiteName);
 
         $body   = array();
         $body[] = sprintf(gT('This is a test email from %s'), $sSiteName);
         $body   = implode("\n", $body);
 
-        $this->sendEmailAndShowResult($body, $sSubject, $sTo, $sFrom);
+        $this->sendEmailAndShowResult(
+            $body,
+            $sSubject,
+            $user->email,
+            $user->full_name,
+            Yii::app()->getConfig("siteadminemail"),
+            Yii::app()->getConfig("siteadminname")
+        );
     }
 
     /**
      * Send Email and show result
+     * Name and email are passed separately, so names containing '<' or '>' don't need to be parsed
      * @param string $body
      * @param string $sSubject
-     * @param string $sTo
-     * @param string $sFrom
+     * @param string $sToEmail recipient email address
+     * @param string $sToName recipient name
+     * @param string $sFromEmail sender email address
+     * @param string $sFromName sender name
+     * @return void
      */
-    private function sendEmailAndShowResult($body, $sSubject, $sTo, $sFrom)
+    private function sendEmailAndShowResult($body, $sSubject, $sToEmail, $sToName, $sFromEmail, $sFromName)
     {
         $mailer = new \LimeMailer();
         $mailer->emailType = 'settings_test';
         $mailer->rawBody = $body;
         $mailer->rawSubject = $sSubject;
         $mailer->SMTPDebug = 2;
-        $mailer->setTo($sTo);
-        $mailer->setFrom($sFrom);
+        $mailer->setTo($sToEmail, (string) $sToName);
+        $mailer->setFrom($sFromEmail, (string) $sFromName);
 
         $success = $mailer->sendMessage();
 
@@ -716,13 +750,22 @@ class GlobalSettings extends SurveyCommonAction
     }
 
     /**
-     * Resets (deletes) failed login attempts for participants
+     * Resets (deletes) the failed login attempts of all participants, from every IP address
+     *
+     * Note: Needs the global settings update permission and a POST request.
      *
      * @return void
+     * @throws CHttpException
      */
     public function resetFailedLoginParticipants()
     {
-        FailedLoginAttempt::model()->deleteAttempts(FailedLoginAttempt::TYPE_TOKEN);
+        if (!Permission::model()->hasGlobalPermission('settings', 'update')) {
+            throw new CHttpException(403, gT("You do not have permission to access this page."));
+        }
+        if (!Yii::app()->getRequest()->isPostRequest) {
+            throw new CHttpException(405, gT("Invalid action"));
+        }
+        FailedLoginAttempt::model()->deleteAllAttempts(FailedLoginAttempt::TYPE_TOKEN);
         Yii::app()->setFlashMessage(gT("Failed login attempts of participants have been reset."), 'success');
         $this->getController()->redirect(array("admin/globalsettings"));
     }

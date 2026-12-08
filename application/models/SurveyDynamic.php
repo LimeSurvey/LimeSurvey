@@ -35,6 +35,9 @@ class SurveyDynamic extends LSActiveRecord
     /** @var  boolean $bHaveToken */
     protected $bHaveToken;
 
+    /** @var TokenDynamic|null The participant of this response once it was decrypted, see getDecryptedParticipant() */
+    private $decryptedParticipant;
+
     /**
      * @inheritdoc
      * @return SurveyDynamic
@@ -58,6 +61,8 @@ class SurveyDynamic extends LSActiveRecord
 
         //We need to refresh if we changed sid
         if ($refresh === true) {
+            // The model is shared by all surveys: Forget whether the previous survey had a participant table
+            $model->bHaveToken = null;
             $model->refreshMetaData();
         }
 
@@ -107,12 +112,23 @@ class SurveyDynamic extends LSActiveRecord
     }
 
     /**
+     * @inheritdoc
+     * Also stores the multiple choice Other tick that goes with the Other text
+     */
+    public function encryptSave($runValidation = true, $attributes = null)
+    {
+        $attributes = Survey::setOtherCheckedFromText($this, $attributes);
+        return parent::encryptSave($runValidation, $attributes);
+    }
+
+    /**
      * Insert records from $data array
+     * Still used in em_manager_helper when create response in _UpdateValuesInDatabase function (2026-04-20)
      *
      * @access public
-     * @param array $data
-     * @return int|boolean
      * @deprecated Use setAttributes() and encryptSave()
+     * @param array $data
+     * @return integer|false
      */
     public function insertRecords($data)
     {
@@ -123,9 +139,11 @@ class SurveyDynamic extends LSActiveRecord
             $v = $v == null ? null : str_replace($search, '', (string) $v);
             $record->$k = $v;
         }
-
-        $res = $record->encryptSave();
-        return $res ? $record->id : $res;
+        if ($record->encryptSave()) {
+            return $record->id;
+        }
+        /* If error : return false */
+        return false;
     }
 
     /**
@@ -393,12 +411,12 @@ class SurveyDynamic extends LSActiveRecord
         $oFieldMap = json_decode(base64_decode($base64jsonFieldMap));
         $value     = $this->$colName;
 
-        $sFullValue = viewHelper::flatten(getExtendedAnswer(self::$sid, $oFieldMap->fieldname, $value, $sLanguage));
+        $sFullValue = viewHelper::responseValueToText(getExtendedAnswer(self::$sid, $oFieldMap->fieldname, $value, $sLanguage), $value);
         if (strlen((string) $sFullValue) > 50) {
-            $sElipsizedValue = ellipsize($sFullValue, $this->ellipsize_question_value);
-            $sValue          = '<span data-bs-toggle="tooltip" data-bs-placement="left" title="' . quoteText($sFullValue) . '">' . $sElipsizedValue . '</span>';
+            $sElipsizedValue = ellipsize($sFullValue, $this->ellipsize_question_value, 1, '…', false);
+            $sValue          = '<span data-bs-toggle="tooltip" data-bs-placement="left" title="' . quoteText($sFullValue) . '">' . CHtml::encode($sElipsizedValue) . '</span>';
         } else {
-            $sValue          = $sFullValue;
+            $sValue          = CHtml::encode($sFullValue);
         }
 
         // Upload question
@@ -589,42 +607,56 @@ class SurveyDynamic extends LSActiveRecord
 
 
     /**
-     * @return string
+     * Returns the participant of this response, decrypted.
+     * A participant must not be decrypted twice, so this is done only once,
+     * whichever participant column of the responses list is shown first.
+     *
+     * @return TokenDynamic|null Null if the response has no participant
+     */
+    private function getDecryptedParticipant()
+    {
+        $participant = $this->tokens;
+        if (!is_object($participant)) {
+            return null;
+        }
+        if ($participant !== $this->decryptedParticipant) {
+            $participant->decrypt();
+            $this->decryptedParticipant = $participant;
+        }
+        return $participant;
+    }
+
+    /**
+     * Returns the first name of the participant, for the responses list
+     *
+     * @return string|null Null if the response has no participant
      */
     public function getFirstNameForGrid()
     {
-        // decrypt token information ( if needed )
-        $tokens = $this->tokens;
-        if (is_object($tokens)) {
-            if (!empty($tokens)) {
-                $tokens->decrypt();
-            }
-            return $tokens->firstname;
-        }
+        $participant = $this->getDecryptedParticipant();
+        return $participant === null ? null : $participant->firstname;
     }
 
     /**
-     * @return string
+     * Returns the last name of the participant, for the responses list
+     *
+     * @return string|null Null if the response has no participant
      */
     public function getLastNameForGrid()
     {
-        // Last name is already decrypted in getFirstNameForGrid method, if we do it again it would try to decrypt it again ( and fail )
-        $tokens = $this->tokens;
-        if (is_object($tokens)) {
-            return $tokens->lastname;
-        }
+        $participant = $this->getDecryptedParticipant();
+        return $participant === null ? null : $participant->lastname;
     }
 
     /**
-     * @return string
+     * Returns the email address of the participant, for the responses list
+     *
+     * @return string|null Null if the response has no participant
      */
     public function getEmailForGrid()
     {
-        // decrypt token information ( if needed )
-        $tokens = $this->tokens;
-        if (is_object($tokens)) {
-            return $tokens->email;
-        }
+        $participant = $this->getDecryptedParticipant();
+        return $participant === null ? null : $participant->email;
     }
 
     /**
@@ -691,7 +723,7 @@ class SurveyDynamic extends LSActiveRecord
         );
 
         // Join the survey participant list and filter tokens if needed
-        if ($this->bHaveToken && $this->survey->anonymized != 'Y') {
+        if ($this->getbHaveToken() && $this->survey->anonymized != 'Y') {
             $this->joinWithToken($criteria, $sort);
         }
 
@@ -700,6 +732,7 @@ class SurveyDynamic extends LSActiveRecord
         $criteria->compare('t.id', empty($this->id) ? null : $this->id, false);
         $criteria->compare('t.submitdate', $this->submitdate, true);
         $criteria->compare('t.startlanguage', $this->startlanguage, true);
+        $criteria->compare('t.seed', $this->seed, true);
 
         // Completed filters
         if ($this->completed_filter == "Y") {
@@ -727,6 +760,50 @@ class SurveyDynamic extends LSActiveRecord
             ),
         ));
         return $dataProvider;
+    }
+
+    /**
+     * Returns the ids of all responses matching the filters of the responses grid,
+     * as used by "Select all" massive actions.
+     *
+     * @param int $surveyId
+     * @param string $filterQuery Serialized filter inputs of the responses grid
+     * @param array $excludedIds Response ids deselected by the user
+     * @param int|null $limit Maximum number of responses (lowest ids first), null for no limit
+     * @return array
+     */
+    public static function getIdsByGridFilter(int $surveyId, string $filterQuery, array $excludedIds = [], ?int $limit = null): array
+    {
+        $model = self::model($surveyId);
+        $model->bEncryption = true;
+
+        parse_str($filterQuery, $parsedFilterQuery);
+        $filters = $parsedFilterQuery['SurveyDynamic'] ?? null;
+        $filters = is_array($filters) ? $filters : [];
+        $model->setAttributes($filters, false);
+        // These filters are no table columns, so setAttributes() skips them
+        foreach (['completed_filter', 'firstname_filter', 'lastname_filter', 'email_filter'] as $filterName) {
+            $model->$filterName = $filters[$filterName] ?? null;
+        }
+
+        $criteria = $model->search()->criteria;
+        $criteria->select = 't.id';
+        if ($limit !== null) {
+            $criteria->order = 't.id ASC';
+            $criteria->limit = $limit;
+        }
+
+        $responseIds = $model->getCommandBuilder()
+            ->createFindCommand($model->tableSchema, $criteria)
+            ->queryColumn();
+        if (empty($excludedIds)) {
+            return $responseIds;
+        }
+
+        $excludedIds = array_flip(array_map('strval', $excludedIds));
+        return array_values(array_filter($responseIds, function ($responseId) use ($excludedIds) {
+            return !isset($excludedIds[(string) $responseId]);
+        }));
     }
 
     /**
@@ -809,7 +886,7 @@ class SurveyDynamic extends LSActiveRecord
      * @param Question $oQuestion The question (or subquestion) to build data for
      * @param SurveyDynamic $oResponses The response row the answers are read from
      * @param boolean $bHonorConditions Whether relevance/conditions should be honored; if false, relevance is not checked
-     * @param boolean $subquestion Whether $oQuestion is a subquestion of another question
+     * @param boolean $subquestion Whether $oQuestion is a subquestion of another question; when true, its own (array_filter) relevance is checked instead of only its parent's
      * @param boolean $getCommentOnly If should only returns the "comments" or "other" response.
      * @param string|null $sLanguage Language to use; defaults to the survey's language when null
      * @return array|false Question display data, or false if the question must be hidden
@@ -819,8 +896,21 @@ class SurveyDynamic extends LSActiveRecord
 
         $attributes = QuestionAttribute::model()->getQuestionAttributes($oQuestion->qid);
 
+        $fieldname = $oQuestion->basicFieldName;
+        //If question is of any Array-Type  or a subquestion
         if (
-            !(LimeExpressionManager::QuestionIsRelevant($oQuestion->qid) && $bHonorConditions == true)
+            in_array($oQuestion->type, ["F", "A", "B", "E", "C", "H", "Q", "K", "M", "P", ";",":","1"])
+            || ($oQuestion->type == 'T' && $oQuestion->parent_qid != 0)
+        ) {
+            $fieldname .= "_S{$oQuestion->qid}";
+        }
+
+        $isRelevant = $subquestion
+            ? LimeExpressionManager::SubQuestionOrQuestionIsRelevant($fieldname, $oQuestion->qid)
+            : LimeExpressionManager::QuestionIsRelevant($oQuestion->qid);
+
+        if (
+            ($bHonorConditions && !$isRelevant)
             || (is_array($attributes) && $attributes['hidden'] == 1)
         ) {
             return false;
@@ -860,6 +950,9 @@ class SurveyDynamic extends LSActiveRecord
                 }
 
                 $subQuestionArray = $this->getQuestionArray($oSubquestion, $oResponses, $bHonorConditions, true, false, $sLanguage);
+                if ($subQuestionArray === false) {
+                    continue;
+                }
                 if ($oQuestion->type == "P") {
                     $subQuestionArray['comment'] = $this->getQuestionArray($oSubquestion, $oResponses, $bHonorConditions, true, true, $sLanguage);
                 }
@@ -890,16 +983,6 @@ class SurveyDynamic extends LSActiveRecord
                 }
             }
         }
-
-        $fieldname = $oQuestion->basicFieldName;
-        //If question is of any Array-Type  or a subquestion
-        if (
-            in_array($oQuestion->type, ["F", "A", "B", "E", "C", "H", "Q", "K", "M", "P", ";",":","1"])
-            || ($oQuestion->type == 'T' && $oQuestion->parent_qid != 0)
-        ) {
-            $fieldname .= "_S{$oQuestion->qid}";
-        }
-
 
         if ($getCommentOnly) {
             $fieldname .= '_Ccomment';
@@ -1023,7 +1106,7 @@ class SurveyDynamic extends LSActiveRecord
             foreach ($oScaleXSubquestions as $oScaleSubquestion) {
                 $tempFieldname = $fieldname . '_S' . $oScaleSubquestion->qid;
                 $aQuestionAttributes['answervalues'][$oScaleSubquestion->title] = $oResponses[$tempFieldname] ?? null;
-                /* Isue with language, need #15907 fixed */
+                /* Issue with language, need #15907 fixed */
                 $aQuestionAttributes['answervalueslabels'][$oScaleSubquestion->title] = $oScaleSubquestion->questionl10ns[$sLanguage]->question ?? null;
             }
         }
@@ -1059,6 +1142,14 @@ class SurveyDynamic extends LSActiveRecord
         }
     }
 
+    /**
+     * Builds the grouped question/answer data for a response, used to render the print-answers page
+     *
+     * @param integer $sSRID Response ID
+     * @param string $sLanguage Language to use for group and question texts
+     * @param boolean $bHonorConditions Whether to skip groups and questions that are not relevant; if false, all are included
+     * @return array Group data keyed by group ID, each holding its questions in 'answerArray'
+     */
     public function getPrintAnswersArray($sSRID, $sLanguage, $bHonorConditions = false)
     {
 
@@ -1071,7 +1162,7 @@ class SurveyDynamic extends LSActiveRecord
         $oGroupList = $oSurvey->groups;
 
         foreach ($oGroupList as $oGroup) {
-            if (!(LimeExpressionManager::GroupIsRelevant($oGroup->gid) && $bHonorConditions == true)) {
+            if ($bHonorConditions && !LimeExpressionManager::GroupIsRelevant($oGroup->gid)) {
                 continue;
             }
 

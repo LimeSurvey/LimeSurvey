@@ -33,7 +33,7 @@ echo ' <!-- Survey page, started in SurveyCommonAction::renderWrappedTemplate() 
     <div id="vue-apps-main-container" '
 . 'class="ls-flex-row align-items-flex-begin align-content-flex-end col-12 pb-6" '
 . '>';
-    //Rendered through /admin/super/sidemenu
+    //Rendered through /layouts/sidemenu
     $layoutHelper->renderSurveySidemenu($aData);
     echo '<div '
     . 'class="ls-flex-column align-items-flex-start align-content-flex-start col-11 ls-flex-item transition-animate-width main-content-container" '
@@ -47,7 +47,7 @@ echo ' <!-- Survey page, started in SurveyCommonAction::renderWrappedTemplate() 
             $this->organizequestionbar($aData);
 
             echo '<div id="in_survey_common" '
-            . 'class="container-fluid ls-flex-column col-12"'
+            . 'class="container-fluid ls-flex-column col-12" role="main"'
             . '>';
 
                 //Rendered through /admin/update/_update_notification

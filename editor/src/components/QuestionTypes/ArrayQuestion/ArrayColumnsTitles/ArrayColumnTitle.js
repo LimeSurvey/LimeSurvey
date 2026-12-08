@@ -1,10 +1,10 @@
 import classNames from 'classnames'
-import { useParams } from 'react-router-dom'
 import { ContentEditor } from 'components'
 import { CloseCircleFillIcon, DragIcon } from 'components/icons'
 import { hasTempId, STATES } from 'helpers'
-import { useAppState, useSurvey } from 'hooks'
+import { useAppState, useToggleQuestionCodes } from 'hooks'
 import { SubquestionCodeInput } from '../../subquestionCodeComponents'
+import { AssessmentValueInput } from '../../AssessmentValueInput'
 
 export const ArrayColumnTitle = ({
   isFocused,
@@ -15,19 +15,21 @@ export const ArrayColumnTitle = ({
   index,
   title,
   handleUpdateL10ns,
-  placeholder = 'Answer option',
+  placeholder,
   itemsKey,
   isNoAnswer = false,
   code,
   handleChildCodeUpdate,
+  showAssessmentValue = false,
+  assessmentValue,
+  assessmentScaleNumber,
+  handleAssessmentValueUpdate = () => {},
   qid = '',
   isTitleFocused,
   id,
 }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
-  const { surveyId } = useParams()
-  const { survey } = useSurvey(surveyId)
-  const showQNumCode = survey.showQNumCode
+  const { areCodesVisible } = useToggleQuestionCodes()
 
   return (
     <div>
@@ -63,27 +65,36 @@ export const ArrayColumnTitle = ({
         <div
           style={{
             minHeight: highestHeight,
-            paddingLeft:
-              isFocused && showQNumCode?.showNumber ? '40px' : dragIconSize,
-            paddingRight:
-              isFocused && showQNumCode?.showNumber ? '40px' : dragIconSize,
-            marginTop:
-              isNoAnswer && isFocused && showQNumCode?.showNumber ? '28px' : 0,
+            paddingLeft: isFocused && areCodesVisible ? '40px' : dragIconSize,
+            paddingRight: isFocused && areCodesVisible ? '40px' : dragIconSize,
+            marginTop: isNoAnswer && isFocused && areCodesVisible ? '28px' : 0,
           }}
         >
-          {isFocused && showQNumCode?.showNumber && !isNoAnswer && (
-            <SubquestionCodeInput
-              isColumnTitle={true}
-              isSurveyActive={isSurveyActive}
-              onChange={(e) => handleChildCodeUpdate(e.target.value, index)}
-              code={code}
-            />
+          {!isNoAnswer && (
+            <div className="array-answer-metadata">
+              {isFocused && areCodesVisible && (
+                <SubquestionCodeInput
+                  isColumnTitle={true}
+                  isSurveyActive={isSurveyActive}
+                  onChange={(e) => handleChildCodeUpdate(e.target.value, index)}
+                  code={code}
+                />
+              )}
+              {showAssessmentValue && (
+                <AssessmentValueInput
+                  assessmentValue={assessmentValue}
+                  answerCode={code}
+                  scaleNumber={assessmentScaleNumber}
+                  onChange={(e) => handleAssessmentValueUpdate(e.target.value)}
+                />
+              )}
+            </div>
           )}
           <ContentEditor
             className={classNames(
-              'text-start choice array-answer-content-editor'
+              'text-center choice array-answer-content-editor'
             )}
-            placeholder={placeholder}
+            placeholder={placeholder ?? t('Answer option')}
             value={title}
             update={(value) => handleUpdateL10ns(value, index)}
             disabled={isNoAnswer}

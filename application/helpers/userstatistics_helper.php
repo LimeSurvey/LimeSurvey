@@ -12,264 +12,7 @@
 * See COPYRIGHT.php for copyright notices and details.
 */
 
-
-/**
- *
- *  Generate a chart for a question
- *  @param int $iQuestionID      ID of the question
- *  @param int $iSurveyID        ID of the survey
- *  @param mixed $type           Type of the chart to be created - null produces bar chart, any other value produces pie chart
- *  @param array $lbl            An array containing the labels for the chart items
- *  @param mixed $gdata          An array containing the percentages for the chart items
- *  @param mixed $grawdata       An array containing the raw count for the chart items
- *  @param pCache $cache          An object containing [Hashkey] and [CacheFolder]
- *  @param mixed $sLanguageCode  Language Code
- *  @param string $sQuestionType The question type
- *  @return                false|string
- */
-function createChart($iQuestionID, $iSurveyID, $type, $lbl, $gdata, $grawdata, $cache, $sLanguageCode, $sQuestionType)
-{
-    /* This is a lazy solution to bug #6389. A better solution would be to find out how
-    the "T" gets passed to this function from the statistics.js file in the first place! */
-    if (substr($iSurveyID, 0, 1) == "T") {
-        $iSurveyID = substr($iSurveyID, 1);
-    }
-    static $bErrorGenerate = false;
-
-    if ($bErrorGenerate) {
-        return false;
-    }
-    $rootdir = Yii::app()->getConfig("rootdir");
-    $homedir = Yii::app()->getConfig("homedir");
-    $admintheme = Yii::app()->getConfig("admintheme");
-    $chartfontfile = Yii::app()->getConfig("chartfontfile");
-    $chartfontsize = Yii::app()->getConfig("chartfontsize");
-    $alternatechartfontfile = Yii::app()->getConfig("alternatechartfontfile");
-    $cachefilename = "";
-
-    /* Set the fonts for the chart */
-    if ($chartfontfile == 'auto') {
-        // Tested with ar,be,el,fa,hu,he,is,lt,mt,sr, and en (english)
-        // Not working for hi, si, zh, th, ko, ja : see $config['alternatechartfontfile'] to add some specific language font
-        $chartfontfile = 'DejaVuSans.ttf';
-        if (array_key_exists($sLanguageCode, $alternatechartfontfile)) {
-            $neededfontfile = $alternatechartfontfile[$sLanguageCode];
-            if (is_file($rootdir . "/assets/fonts/" . $neededfontfile)) {
-                $chartfontfile = $neededfontfile;
-            } else {
-                Yii::app()->setFlashMessage(sprintf(gT('The fonts file %s was not found in <limesurvey root folder>/fonts directory. Please, see the txt file for your language in fonts directory to generate the charts.'), $neededfontfile), 'error');
-                $bErrorGenerate = true; // Don't do a graph again.
-                return false;
-            }
-        }
-    }
-    if (count($lbl) > 72) {
-        $DataSet = array(1 => array(1 => 1));
-        if ($cache->IsInCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet) && Yii::app()->getConfig('debug') < 2) {
-            $cachefilename = basename((string) $cache->GetFileFromCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet));
-        } else {
-            $graph = new pChart(690, 200);
-            $graph->loadColorPalette(Yii::app()->getConfig('styledir') . DIRECTORY_SEPARATOR . $admintheme . DIRECTORY_SEPARATOR . 'images/limesurvey.pal');
-            $graph->setFontProperties($rootdir . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'fonts' . DIRECTORY_SEPARATOR . $chartfontfile, $chartfontsize);
-            $graph->setFontProperties($rootdir . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'fonts' . DIRECTORY_SEPARATOR . $chartfontfile, $chartfontsize);
-            $graph->drawTitle(0, 0, gT('Sorry, but this question has too many answer options to be shown properly in a graph.', 'unescaped'), 30, 30, 30, 690, 200);
-            $cache->WriteToCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet, $graph);
-            $cachefilename = basename((string) $cache->GetFileFromCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet));
-            unset($graph);
-        }
-        return  $cachefilename;
-    }
-    if (array_sum($gdata) == 0) {
-        $DataSet = array(1 => array(1 => 1));
-        if ($cache->IsInCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet) && Yii::app()->getConfig('debug') < 2) {
-            $cachefilename = basename((string) $cache->GetFileFromCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet));
-        } else {
-            $graph = new pChart(690, 200);
-            $graph->loadColorPalette(Yii::app()->getConfig('styledir') . DIRECTORY_SEPARATOR . $admintheme . DIRECTORY_SEPARATOR . 'images/limesurvey.pal');
-            $graph->setFontProperties($rootdir . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'fonts' . DIRECTORY_SEPARATOR . $chartfontfile, $chartfontsize);
-            $graph->setFontProperties($rootdir . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'fonts' . DIRECTORY_SEPARATOR . $chartfontfile, $chartfontsize);
-            $graph->drawTitle(0, 0, gT('Sorry, but this question has no responses yet so a graph cannot be shown.', 'unescaped'), 30, 30, 30, 690, 200);
-            $cache->WriteToCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet, $graph);
-            $cachefilename = basename((string) $cache->GetFileFromCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet));
-            unset($graph);
-        }
-        return  $cachefilename;
-    }
-
-    if (array_sum($gdata) > 0) {
-//Make sure that the percentages add up to more than 0
-        $i = 0;
-        foreach ($gdata as $data) {
-            if ($data != 0) {
-                $i++;
-            }
-        }
-
-        /* Totatllines is the number of entries to show in the key and we need to reduce the font
-        and increase the size of the chart if there are lots of them (ie more than 15) */
-        $totallines = $i;
-        if ($totallines > 15) {
-            $gheight = 320 + (6.7 * ($totallines - 15));
-        } else {
-            $gheight = 320;
-        }
-
-        if (!$type) {
-// Bar chart
-            $DataSet = new pData();
-            $counter = 0;
-            $maxyvalue = 0;
-            foreach ($grawdata as $datapoint) {
-                $DataSet->AddPoint(array($datapoint), "Serie" . $counter);
-                $DataSet->AddSerie("Serie" . $counter);
-
-                $counter++;
-                if ($datapoint > $maxyvalue) {
-                    $maxyvalue = $datapoint;
-                }
-            }
-
-
-
-            if ($sLanguageCode == 'ar') {
-                $Arabic = new \ArPHP\I18N\Arabic('Glyphs');
-                foreach ($lbl as $kkey => $kval) {
-                    if (preg_match("^[A-Za-z]^", $kkey)) {
-//auto detect if english
-                        $lblout[] = $kkey . ' (' . $kval . ')';
-                    } else {
-                        $lblout[] = $Arabic->utf8Glyphs($kkey . ' )' . $kval . '(');
-                    }
-                }
-            } elseif (getLanguageRTL($sLanguageCode)) {
-                foreach ($lbl as $kkey => $kval) {
-                    $lblout[] = UTF8Strrev($kkey . ' )' . $kval . '(');
-                }
-            } else {
-                foreach ($lbl as $kkey => $kval) {
-                    $lblout[] = $kkey . ' (' . $kval . ')';
-                }
-            }
-
-            $counter = 0;
-            foreach ($lblout as $sLabelName) {
-                $DataSet->SetSerieName(html_entity_decode($sLabelName, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401, 'UTF-8'), "Serie" . $counter);
-                $counter++;
-            }
-
-            if ($cache->IsInCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet->GetData()) && Yii::app()->getConfig('debug') < 2) {
-                $cachefilename = basename((string) $cache->GetFileFromCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet->GetData()));
-            } else {
-                $graph = new pChart(1, 1);
-                $graph->setFontProperties($rootdir . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'fonts' . DIRECTORY_SEPARATOR . $chartfontfile, $chartfontsize);
-                $legendsize = $graph->getLegendBoxSize($DataSet->GetDataDescription());
-
-                if ($legendsize[1] < 320) {
-                    $gheight = 420;
-                } else {
-                    $gheight = $legendsize[1] + 100;
-                }
-                $graph = new pChart(690 + $legendsize[0], $gheight);
-                $graph->drawFilledRectangle(0, 0, 690 + $legendsize[0], $gheight, 254, 254, 254, false);
-                $graph->loadColorPalette(Yii::app()->getConfig('styledir') . DIRECTORY_SEPARATOR . $admintheme . DIRECTORY_SEPARATOR . 'images/limesurvey.pal');
-
-                $graph->setFontProperties($rootdir . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'fonts' . DIRECTORY_SEPARATOR . $chartfontfile, $chartfontsize);
-                $graph->setGraphArea(50, 30, 500, $gheight - 60);
-                $graph->drawFilledRoundedRectangle(7, 7, 523 + $legendsize[0], $gheight - 7, 5, 254, 255, 254);
-                $graph->drawRoundedRectangle(5, 5, 525 + $legendsize[0], $gheight - 5, 5, 230, 230, 230);
-                $graph->drawGraphArea(254, 254, 254, true);
-                $graph->drawScale($DataSet->GetData(), $DataSet->GetDataDescription(), SCALE_START0, 150, 150, 150, true, 90, 0, true, 5, false);
-                $graph->drawGrid(4, true, 230, 230, 230, 50);
-                // Draw the 0 line
-                $graph->setFontProperties($rootdir . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'fonts' . DIRECTORY_SEPARATOR . $chartfontfile, $chartfontsize);
-                $graph->drawTreshold(0, 143, 55, 72, true, true);
-
-                // Draw the bar graph
-                $graph->drawBarGraph($DataSet->GetData(), $DataSet->GetDataDescription(), false);
-                //$Test->setLabel($DataSet->GetData(),$DataSet->GetDataDescription(),"Serie4","1","Important point!");
-                // Finish the graph
-                $graph->setFontProperties($rootdir . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'fonts' . DIRECTORY_SEPARATOR . $chartfontfile, $chartfontsize);
-                $graph->drawLegend(510, 30, $DataSet->GetDataDescription(), 250, 250, 250);
-
-                $cache->WriteToCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet->GetData(), $graph);
-                $cachefilename = basename((string) $cache->GetFileFromCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet->GetData()));
-                unset($graph);
-            }
-        }    //end if (bar chart)
-
-        //Pie Chart
-        else {
-            // this block is to remove the items with value == 0
-            // and an inelegant way to remove comments from List with Comments questions
-            $i = 0;
-            $j = 0;
-            $labelTmp = array();
-            while (isset($gdata[$i])) {
-                $aHelperArray = array_keys($lbl);
-                if ($gdata[$i] == 0 || ($sQuestionType == Question::QT_O_LIST_WITH_COMMENT && substr($aHelperArray[$i], 0, strlen(gT("Comments"))) == gT("Comments"))) {
-                    array_splice($gdata, $i, 1);
-                } else {
-                    $i++;
-                    $labelTmp = $labelTmp + array_slice($lbl, $j, 1, true); // Preserve numeric keys for the labels!
-                }
-                $j++;
-            }
-            $lbl = $labelTmp;
-
-            if ($sLanguageCode == 'ar') {
-                $Arabic = new \ArPHP\I18N\Arabic('Glyphs');
-
-                foreach ($lbl as $kkey => $kval) {
-                    if (preg_match("^[A-Za-z]^", $kkey)) {
-//auto detect if english
-                        $lblout[] = $kkey . ' (' . $kval . ')';
-                    } else {
-                        $lblout[] = $Arabic->utf8Glyphs($kkey . ' )' . $kval . '(');
-                    }
-                }
-            } elseif (getLanguageRTL($sLanguageCode)) {
-                foreach ($lbl as $kkey => $kval) {
-                    $lblout[] = UTF8Strrev(html_entity_decode($kkey, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401, 'UTF-8') . ' )' . $kval . '(');
-                }
-            } else {
-                foreach ($lbl as $kkey => $kval) {
-                    $lblout[] = html_entity_decode($kkey, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401, 'UTF-8') . ' (' . $kval . ')';
-                }
-            }
-
-
-            //create new 3D pie chart
-            $DataSet = new pData();
-            $DataSet->AddPoint($gdata, "Serie1");
-            $DataSet->AddPoint($lblout, "Serie2");
-            $DataSet->AddAllSeries();
-            $DataSet->SetAbsciseLabelSerie("Serie2");
-
-            if ($cache->IsInCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet->GetData()) && Yii::app()->getConfig('debug') < 2) {
-                $cachefilename = basename((string) $cache->GetFileFromCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet->GetData()));
-            } else {
-                $gheight = ceil($gheight);
-                $graph = new pChart(690, $gheight);
-                $graph->drawFilledRectangle(0, 0, 690, $gheight, 254, 254, 254, false);
-                $graph->loadColorPalette($homedir . '/assets/styles/' . $admintheme . '/images/limesurvey.pal');
-                $graph->drawFilledRoundedRectangle(7, 7, 687, $gheight - 3, 5, 254, 255, 254);
-                $graph->drawRoundedRectangle(5, 5, 689, $gheight - 1, 5, 230, 230, 230);
-
-                // Draw the pie chart
-                $graph->setFontProperties($rootdir . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'fonts' . DIRECTORY_SEPARATOR . $chartfontfile, $chartfontsize);
-                $graph->drawPieGraph($DataSet->GetData(), $DataSet->GetDataDescription(), 225, round($gheight / 2), 170, PIE_PERCENTAGE, true, 50, 20, 5);
-                $graph->setFontProperties($rootdir . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'fonts' . DIRECTORY_SEPARATOR . $chartfontfile, $chartfontsize);
-                $graph->drawPieLegend(430, 12, $DataSet->GetData(), $DataSet->GetDataDescription(), 250, 250, 250);
-                $cache->WriteToCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet->GetData(), $graph);
-                $cachefilename = basename((string) $cache->GetFileFromCache("graph" . $iSurveyID . $sLanguageCode . $iQuestionID, $DataSet->GetData()));
-                unset($graph);
-            }
-        }    //end else -> pie charts
-    }
-
-    return $cachefilename;
-}
-
+Yii::import('application.helpers.statisticschart_helper', true);
 
 /**
 * Return data to populate a Google Map
@@ -286,257 +29,12 @@ function getQuestionMapData($sField, $qsid)
 
     //loop through question data
     foreach ($aresult as $arow) {
-        $alocation = explode(";", (string) $arow->$sField);
-        if (count($alocation) >= 2) {
-            $d[] = "{$alocation[0]} {$alocation[1]}";
+        $location = explode(";", (string) $arow->$sField);
+        if (count($location) >= 2) {
+            $d[] = "{$location[0]} {$location[1]}";
         }
     }
     return $d;
-}
-
-/** Builds the list of addon SQL select statements
- *   that builds the query result set
- *
- *   @param array    $allfields   An array containing the names of the fields/answers we want to display in the statistics summary
- *   @param integer  $surveyid
- *   @param string   $language    The language to use
- *
- *   @return array $selects array of individual select statements that can be added/appended to
- *                          the 'where' portion of a SQL statement to restrict the result set
- *                          ie: array("`FIELDNAME`='Y'", "`FIELDNAME2`='Hello'");
- *
- */
-function buildSelects($allfields, $surveyid, $language)
-{
-
-    //Create required variables
-    $selects = array();
-    $aQuestionMap = array();
-    $survey = Survey::model()->findByPk($surveyid);
-
-    $fieldmap = createFieldMap($survey, "full", false, false, $language);
-    foreach ($fieldmap as $field) {
-        if (isset($field['qid']) && $field['qid'] != '') {
-                    $aQuestionMap[] = 'Q' . $field['qid'];
-        }
-    }
-
-    // Security (bug #20648): the response table columns are the only identifiers
-    // that may be used in the filter query. Every POST key is validated against
-    // this list before being passed to quoteColumnName(), which does not escape
-    // identifier quoting characters and is not injection-safe on its own.
-    $validColumns = array();
-    $responseSchema = SurveyDynamic::model($surveyid)->getTableSchema();
-    if ($responseSchema !== null) {
-        foreach ($responseSchema->getColumnNames() as $columnName) {
-            $validColumns[strtolower($columnName)] = $columnName;
-        }
-    }
-
-    // Quotes a response-table column for a filter condition and rejects any
-    // identifier that is not a real column, so quoteColumnName() (which does not
-    // escape identifier quotes) cannot be abused for SQL injection (bug #20648).
-    $quoteColumn = function ($column) use ($validColumns) {
-        $key = strtolower((string) $column);
-        if (!isset($validColumns[$key])) {
-            throw new InvalidArgumentException('Statistics filter references an unknown column.');
-        }
-        return Yii::app()->db->quoteColumnName($validColumns[$key]);
-    };
-
-    // creates array of post variable names
-    for (reset($_POST); $key = key($_POST); next($_POST)) {
-        $postvars[] = $key;
-    }
-
-    /*
-    * Iterate through postvars to create "nice" data for SQL later.
-    *
-    * Remember there might be some filters applied which have to be put into an SQL statement
-    *
-    * This foreach iterates through the name ($key) of each post value and builds a SELECT
-    * statement out of it. It returns an array called $selects[] which will have a select query
-    * for each filter chosen. ie: $select[0]="`74X71X428EXP` ='Y'";
-    *
-    * This array is used later to build the overall query used to limit the number of responses
-    *
-    */
-    if (isset($postvars)) {
-        foreach ($postvars as $pv) {
-            // Reset per iteration so a value from a previous key cannot leak in.
-            $firstletter = '';
-            //Only do this if there is actually a value for the $pv
-
-            if (
-                in_array($pv, $allfields) || in_array(substr($pv, 1), $aQuestionMap) || in_array($pv, $aQuestionMap)
-                || (
-                (
-                    $pv[0] == 'D' || $pv[0] == 'N' || $pv[0] == 'K'
-                )
-                && (in_array(substr($pv, 1, strlen($pv) - 2), $aQuestionMap) || in_array(substr($pv, 1, strlen($pv) - 3), $aQuestionMap) || in_array(substr($pv, 1, strlen($pv) - 5), $aQuestionMap))
-                )
-            ) {
-                    $firstletter = substr($pv, 0, 1);
-            }
-                /*
-                * these question types WON'T be handled here:
-                * M = Multiple choice
-                * T - Long free text
-                * Q - Multiple short text
-                * D - Date
-                * N - Numerical input
-                * | - File Upload
-                * K - Multiple numerical input
-                */
-            try {
-            if (
-                $pv != "sid" && $pv != "display" && $firstletter != "M" && $firstletter != "P" && $firstletter != "T" &&
-                    $firstletter != "Q" && $firstletter != "D" && $firstletter != "N" && $firstletter != "K" && $firstletter != "|" &&
-                    $pv != "summary" && substr($pv, 0, 2) != "id" && substr($pv, 0, 9) != "datestamp"
-            ) {
-                //pull out just the fieldnames
-                //put together some SQL here
-                $thisquestion = $quoteColumn($pv) . " IN (";
-
-                $db = Yii::app()->db;
-                foreach ($_POST[$pv] as $condition) {
-                    $thisquestion .= "{$db->quoteValue($condition)}, ";
-                }
-
-                $thisquestion = substr($thisquestion, 0, -2)
-                . ")";
-
-                //we collect all the to be selected data in this array
-                $selects[] = $thisquestion;
-            }
-
-                //M - Multiple choice
-                //P - Multiple choice with comments
-            elseif ($firstletter == "M" || $firstletter == "P") {
-                $mselects = array();
-                //create a list out of the $pv array
-                $qid = ($pv[1] === 'Q') ? substr($pv, 2) : $pv;
-
-                $aresult = Question::model()->findAll(array('order' => 'question_order', 'condition' => 'parent_qid=:parent_qid AND scale_id=0', 'params' => array(":parent_qid" => $qid)));
-                foreach ($aresult as $arow) {
-                    // only add condition if answer has been chosen
-                    if (in_array($arow['title'], $_POST[$pv])) {
-                        $mselects[] = $quoteColumn(substr($pv, 1, strlen($pv)) . "_S" . $arow['qid']) . " = 'Y'";
-                    }
-                }
-                /* If there are mutliple conditions generated from this multiple choice question, join them using the boolean "OR" */
-                if ($mselects) {
-                    $thismulti = implode(" OR ", $mselects);
-                    $selects[] = "($thismulti)";
-                    unset($mselects);
-                }
-            }
-
-                //N - Numerical input
-                //K - Multiple numerical input
-            elseif ($firstletter == "N" || $firstletter == "K") {
-                //value greater than
-                if (substr($pv, strlen($pv) - 1, 1) == "G" && $_POST[$pv] != "") {
-                    $selects[] = $quoteColumn(substr($pv, 1, -1)) . " > " . sanitize_int($_POST[$pv]);
-                }
-
-                //value less than
-                if (substr($pv, strlen($pv) - 1, 1) == "L" && $_POST[$pv] != "") {
-                    $selects[] = $quoteColumn(substr($pv, 1, -1)) . " < " . sanitize_int($_POST[$pv]);
-                }
-            }
-
-                //| - File Upload Question Type
-            elseif ($firstletter == "|") {
-                // no. of files greater than
-                if (substr($pv, strlen($pv) - 1, 1) == "G" && $_POST[$pv] != "") {
-                                            $selects[] = $quoteColumn(substr($pv, 1, -1) . "_Cfilecount") . " > " . sanitize_int($_POST[$pv]);
-                }
-
-                // no. of files less than
-                if (substr($pv, strlen($pv) - 1, 1) == "L" && $_POST[$pv] != "") {
-                                            $selects[] = $quoteColumn(substr($pv, 1, -1) . "_Cfilecount") . " < " . sanitize_int($_POST[$pv]);
-                }
-            }
-
-                //"id" is a built in field, the unique database id key of each response row
-            elseif (substr($pv, 0, 2) == "id") {
-                if (substr($pv, strlen($pv) - 1, 1) == "G" && $_POST[$pv] != "") {
-                    $selects[] = $quoteColumn(substr($pv, 0, -1)) . " > " . sanitize_int($_POST[$pv]);
-                }
-                if (substr($pv, strlen($pv) - 1, 1) == "L" && $_POST[$pv] != "") {
-                    $selects[] = $quoteColumn(substr($pv, 0, -1)) . " < " . sanitize_int($_POST[$pv]);
-                }
-            }
-
-                //T - Long free text
-                //Q - Multiple short text
-            elseif (($firstletter == "T" || $firstletter == "Q") && $_POST[$pv] != "") {
-                $selectSubs = array();
-                $postValue = is_array($_POST[$pv]) ? implode(' OR ', $_POST[$pv]) : (string) $_POST[$pv];
-                //We intepret and * and % as wildcard matches, and use ' OR ' and , as the separators
-                $pvParts = explode(",", str_replace('*', '%', str_replace(' OR ', ',', $postValue)));
-                $columnName = ($pv[1] === 'Q') ? substr($pv, 1) : $pv;
-                if (is_array($pvParts) and count($pvParts)) {
-                    foreach ($pvParts as $pvPart) {
-                        $selectSubs[] = $quoteColumn($columnName) . " LIKE " . App()->db->quoteValue($pvPart);
-                    }
-                    if (count($selectSubs)) {
-                        $selects[] = ' (' . implode(' OR ', $selectSubs) . ') ';
-                    }
-                }
-            }
-
-                //D - Date
-            elseif ($firstletter == "D" && $_POST[$pv] != "") {
-                //Date equals
-                if (substr($pv, -2) == "eq") {
-                    $selects[] = $quoteColumn(substr($pv, 1, strlen($pv) - 3)) . " = " . App()->db->quoteValue($_POST[$pv]);
-                } else {
-                    //date less than
-                    if (substr($pv, -4) == "less") {
-                        $selects[] = $quoteColumn(substr($pv, 1, strlen($pv) - 5)) . " >= " . App()->db->quoteValue($_POST[$pv]);
-                    }
-
-                    //date greater than
-                    if (substr($pv, -4) == "more") {
-                        $selects[] = $quoteColumn(substr($pv, 1, strlen($pv) - 5)) . " <= " . App()->db->quoteValue($_POST[$pv]);
-                    }
-                }
-            }
-
-                //check for datestamp of given answer
-            elseif (substr($pv, 0, 9) == "datestamp") {
-                //timestamp equals
-                $formatdata = getDateFormatData(Yii::app()->session['dateformat']);
-                if (substr($pv, -1, 1) == "E" && !empty($_POST[$pv])) {
-                    $datetimeobj = new Date_Time_Converter($_POST[$pv], $formatdata['phpdate'] . ' H:i');
-                    $sDateValue = $datetimeobj->convert("Y-m-d");
-
-                    $selects[] = Yii::app()->db->quoteColumnName('datestamp') . " >= " . App()->db->quoteValue($sDateValue . " 00:00:00") . " and " . Yii::app()->db->quoteColumnName('datestamp') . " <= " . App()->db->quoteValue($sDateValue . " 23:59:59");
-                } else {
-                    //timestamp less than
-                    if (substr($pv, -1, 1) == "L" && !empty($_POST[$pv])) {
-                        $datetimeobj = new Date_Time_Converter($_POST[$pv], $formatdata['phpdate'] . ' H:i');
-                        $sDateValue = $datetimeobj->convert("Y-m-d H:i:s");
-                        $selects[] = Yii::app()->db->quoteColumnName('datestamp') . " < " . App()->db->quoteValue($sDateValue);
-                    }
-
-                    //timestamp greater than
-                    if (substr($pv, -1, 1) == "G" && !empty($_POST[$pv])) {
-                        $datetimeobj = new Date_Time_Converter($_POST[$pv], $formatdata['phpdate'] . ' H:i');
-                        $sDateValue = $datetimeobj->convert("Y-m-d H:i:s");
-                        $selects[] = Yii::app()->db->quoteColumnName('datestamp') . " > " . App()->db->quoteValue($sDateValue);
-                    }
-                }
-            }
-            } catch (InvalidArgumentException $e) {
-                // bug #20648: ignore filters that reference a column outside the response table.
-            }
-        }
-    }    //end foreach -> loop through filter options to create SQL
-
-    return $selects;
 }
 
 /**
@@ -586,6 +84,23 @@ class userstatistics_helper
     protected $xlsRow = 0;
 
     /**
+     * Returns the completion filter for public statistics, taken from the
+     * filterout_incomplete_answers setting only. The request and the session
+     * value used by the admin statistics are ignored on purpose, so visitors
+     * and logged-in administrators always see the same public statistics.
+     *
+     * @return string One of 'all', 'complete' or 'incomplete'
+     */
+    public static function completionFilterState()
+    {
+        $filterState = Yii::app()->getConfig('filterout_incomplete_answers');
+        if (in_array($filterState, ['all', 'complete', 'incomplete'], true)) {
+            return $filterState;
+        }
+        return 'all';
+    }
+
+    /**
      * Builds an array containing information about this particular question/answer combination
      *
      * @param string $rt The code passed from the statistics form listing the field/answer (SGQA) combination to be displayed
@@ -627,7 +142,7 @@ class userstatistics_helper
         //M - Multiple choice, therefore multiple fields - one for each answer
         if ($firstletter == "M" || $firstletter == "P") {
             //get SGQ data
-            $qqid = substr($rt, 2);
+            $qqid = (int) substr($rt, 2);
 
             //select details for this question
             $nresult = Question::model()->with('questionl10ns')->find('language=:language AND parent_qid=0 AND t.qid=:qid', array(':language' => $language, ':qid' => $qqid));
@@ -642,21 +157,27 @@ class userstatistics_helper
                 'condition' => 'language=:language AND parent_qid=:qid AND scale_id=0',
                 'params'    => array(':language' => $language, ':qid' => $qqid)
             ));
+            // Security (mantis #20744): $rt comes from the request, so only keep columns that
+            // exist in this survey's response table before they are used in any query.
+            $validColumns = SurveyDynamic::model($surveyid)->getTableSchema()->getColumnNames();
             foreach ($result as $row) {
                 $mfield = substr($rt, 1) . "_S" . $row['qid'];
+                if (!in_array($mfield, $validColumns, true)) {
+                    continue;
+                }
                 $alist[] = array($row->title, flattenText($row->questionl10ns[$language]->question), $mfield);
             }
 
             //Add the "other" answer if it exists
-            if ($qother == "Y") {
+            if ($qother == "Y" && in_array(substr($rt, 1) . "_Cother", $validColumns, true)) {
                 $mfield = substr($rt, 1) . "_Cother";
                 $alist[] = array(gT("Other"), gT("Other"), $mfield);
             }
-        } //S - Short free text and T - Long free text
-        elseif ($firstletter == "T" || $firstletter == "S") {
+        } elseif ($firstletter == "T" || $firstletter == "S" || $firstletter == "J") {
+            //S - Short free text and T - Long free text
             //Short and long text
-            //search for key
-            $fld = $rt;
+            //search for key, $rt starts with the "T" of the statistics convention (e.g. "TQ29460")
+            $fld = substr($rt, 1);
             if (array_key_exists($fld, $fieldmap)) {
                 $fielddata = $fieldmap[$fld];
 
@@ -665,7 +186,7 @@ class userstatistics_helper
                 $qtitle = $nresult->title;
                 $qtype = $nresult->type;
                 $qquestion = flattenText($nresult->questionl10ns[$language]->question);
-                $mfield = $rt;
+                $mfield = $fld;
 
                 //Text questions either have an answer, or they don't. There's no other way of quantising the results.
                 // So, instead of building an array of predefined answers like we do with lists & other types,
@@ -677,8 +198,8 @@ class userstatistics_helper
                     $qqid = $fielddata['qid']; // setting $qqid variable to parent qid enables graph for Array Text to be shown
                 }
             }
-        } //Q - Multiple short text
-        elseif ($sQuestionType == Question::QT_Q_MULTIPLE_SHORT_TEXT) {
+        } elseif ($sQuestionType == Question::QT_Q_MULTIPLE_SHORT_TEXT) {
+            //Q - Multiple short text
             //Build an array of legitimate qid's for testing later
             $aQuestionInfo = $fieldmap[substr($rt, strcspn($rt, '0123456789') - 1)];
             $qqid = $aQuestionInfo['qid'];
@@ -712,8 +233,8 @@ class userstatistics_helper
             // This question type then can provide a % of the question answered in the summary.
             $alist[] = array("Answer", gT("Answer"), $mfield);
             $alist[] = array("NoAnswer", gT("No answer"), $mfield);
-        } // Ranking OPTION
-        elseif ($firstletter == "R") {
+        } elseif ($firstletter == "R") {
+            // Ranking OPTION
             $fieldmapKey = substr($rt, 1);
             if (!isset($fieldmap[$fieldmapKey])) {
                 return array("alist" => $alist, "qtitle" => $qtitle, "qquestion" => $qquestion, "qtype" => $qtype, "statisticsoutput" => $statisticsoutput, "parentqid" => $qqid);
@@ -744,13 +265,21 @@ class userstatistics_helper
         } else {
             if ($firstletter == "|") {
                 // File Upload
-                //get SGQ data
-                $qqid = substr(explode("_", $rt)[0], 1);
 
-                $nresult = Question::model()->find('language=:language AND parent_qid=0 AND qid=:qid', array(':language' => $language, ':qid' => intval($qqid)));
-                $qtitle = $nresult->title;
-                $qtype = $nresult->type;
-                $qquestion = flattenText($nresult->question);
+                // Security (mantis #20755): $rt comes from the request, so only accept the column of a
+                // file upload question of this survey before it is used in any query.
+                $fieldname = substr($rt, 1);
+                if (
+                    !isset($fieldmap[$fieldname], $fieldmap[$fieldname . '_Cfilecount'])
+                    || $fieldmap[$fieldname]['type'] !== Question::QT_VERTICAL_FILE_UPLOAD
+                ) {
+                    return [];
+                }
+                $fielddata = $fieldmap[$fieldname];
+                $qqid = $fielddata['qid'];
+                $qtitle = flattenText($fielddata['title']);
+                $qtype = $fielddata['type'];
+                $qquestion = flattenText($fielddata['question']);
                 /*
                 4)      Average size of file per respondent
                 5)      Average no. of files
@@ -762,20 +291,32 @@ class userstatistics_helper
                 10)     min file size
                 */
 
+                // Only include the responses that match the selected filters
+                $conditions = array();
+                if (self::completionFilterState() === "incomplete") {
+                    $conditions[] = "submitdate is null";
+                } elseif (self::completionFilterState() === "complete") {
+                    $conditions[] = "submitdate is not null";
+                }
+                //$sql was set somewhere before
+                if (!empty($sql)) {
+                    $conditions[] = $sql;
+                }
+                $where = $conditions ? " WHERE " . implode(" AND ", $conditions) : "";
+
                 // 1) Total number of files uploaded
                 // 2)      Number of respondents who uploaded at least one file (with the inverse being the number of respondents who didn t upload any)
-                $fieldname = substr($rt, 1, strlen($rt));
-                $query = "SELECT SUM(" . Yii::app()->db->quoteColumnName($fieldname . '_Cfilecount') . ") as sum, AVG(" . Yii::app()->db->quoteColumnName($fieldname . '_Cfilecount') . ") as avg FROM {{responses_$surveyid}}";
+                $query = "SELECT SUM(" . Yii::app()->db->quoteColumnName($fieldname . '_Cfilecount') . ") as sum, AVG(" . Yii::app()->db->quoteColumnName($fieldname . '_Cfilecount') . ") as avg FROM {{responses_$surveyid}}" . $where;
                 $result = Yii::app()->db->createCommand($query)->query();
 
                 $showem = array();
 
                 foreach ($result->readAll() as $row) {
-                    $showem[] = array(gT("Total number of files"), $row['sum']);
-                    $showem[] = array(gT("Average no. of files per respondent"), $row['avg']);
+                    $showem[] = array(gT("Total number of files"), $row['sum'] ?? 0);
+                    $showem[] = array(gT("Average no. of files per respondent"), $row['avg'] ?? 0);
                 }
 
-                $query = "SELECT " . Yii::app()->db->quoteColumnName($fieldname) . " as json FROM {{responses_$surveyid}}";
+                $query = "SELECT " . Yii::app()->db->quoteColumnName($fieldname) . " as json FROM {{responses_$surveyid}}" . $where;
                 $result = Yii::app()->db->createCommand($query)->query();
 
                 $responsecount = 0;
@@ -786,15 +327,15 @@ class userstatistics_helper
                     $json = $row['json'];
                     $phparray = json_decode((string) $json);
 
-                    foreach ($phparray as $metadata) {
-                        $size += (int)$metadata->size;
+                    foreach ((array) $phparray as $metadata) {
+                        $size += (int) ($metadata->size ?? 0);
                         $filecount++;
                     }
                     $responsecount++;
                 }
                 $showem[] = array(gT("Total size of files"), $size . " KB");
-                $showem[] = array(gT("Average file size"), $size / $filecount . " KB");
-                $showem[] = array(gT("Average size per respondent"), $size / $responsecount . " KB");
+                $showem[] = array(gT("Average file size"), ($filecount ? $size / $filecount : 0) . " KB");
+                $showem[] = array(gT("Average size per respondent"), ($responsecount ? $size / $responsecount : 0) . " KB");
 
                 /*              $query="SELECT title, question FROM {{questions}} WHERE parent_qid='$qqid' AND language='{$language}' ORDER BY question_order";
                 $result=db_execute_num($query) or safeDie("Couldn't get list of subquestions for multitype<br />$query<br />");
@@ -823,12 +364,26 @@ class userstatistics_helper
                         $this->xlsRow++;
                         $this->sheet->write($this->xlsRow, 0, gT("Calculation"));
                         $this->sheet->write($this->xlsRow, 1, gT("Result"));
+                        foreach ($showem as $shw) {
+                            $this->xlsRow++;
+                            $this->sheet->write($this->xlsRow, 0, html_entity_decode($shw[0], ENT_QUOTES, 'UTF-8'));
+                            $this->sheet->write($this->xlsRow, 1, html_entity_decode((string) $shw[1], ENT_QUOTES, 'UTF-8'));
+                        }
                         break;
 
                     case 'pdf':
                         $headPDF = array();
                         $headPDF[] = array(gT("Calculation"), gT("Result"));
-
+                        $tablePDF = array();
+                        foreach ($showem as $shw) {
+                            $tablePDF[] = array(html_entity_decode($shw[0], ENT_QUOTES, 'UTF-8'), html_entity_decode((string) $shw[1], ENT_QUOTES, 'UTF-8'));
+                        }
+                        $pdfTitle = sprintf(gT("Summary for %s"), html_entity_decode((string) $qtitle, ENT_QUOTES, 'UTF-8'));
+                        $titleDesc = html_entity_decode($qquestion, ENT_QUOTES, 'UTF-8');
+                        $this->pdf->AddPage('P', 'A4');
+                        $this->pdf->Bookmark($this->pdf->delete_html($qquestion), 1, 0);
+                        $this->pdf->titleintopdf($pdfTitle, $titleDesc);
+                        $this->pdf->headTable($headPDF, $tablePDF);
                         break;
 
                     case 'html':
@@ -840,21 +395,21 @@ class userstatistics_helper
                             . gT("Calculation") . "</strong></th>\n"
                             . "\t\t<th width='50%' class='text-end'><strong>"
                             . gT("Result") . "</strong></th>\n"
-                            . "\t</tr></thead>\n";
+                            . "\t</tr></thead>\n"
+                            . "<tbody>\n";
 
                         foreach ($showem as $res) {
                             $statisticsoutput .= "<tr><td>" . $res[0] . "</td><td>" . $res[1] . "</td></tr>";
                         }
+                        $statisticsoutput .= "</tbody></table>\n";
                         break;
 
                     default:
                         break;
                 }
-            }
-
-            //N = Numerical input
-            //K = Multiple numerical input
-            elseif ($firstletter == "N" || $firstletter == "K") {
+            } elseif ($firstletter == "N" || $firstletter == "K") {
+                //N = Numerical input
+                //K = Multiple numerical input
                 //NUMERICAL TYPE
                 //Zero handling
                 if (!isset($excludezeros)) {
@@ -931,8 +486,8 @@ class userstatistics_helper
                     if ($sDatabaseType == 'mssql' || $sDatabaseType == 'sqlsrv' || $sDatabaseType == 'dblib') {
                         //standard deviation
                         $query = "SELECT STDEVP(" . Yii::app()->db->quoteColumnName($fieldname) . "*1) as stdev";
-                    } //other databases (MySQL, Postgres)
-                    else {
+                    } else {
+                        //other databases (MySQL, Postgres)
                         //standard deviation
                         $query = "SELECT STDDEV(" . Yii::app()->db->quoteColumnName($fieldname) . ") as stdev";
                     }
@@ -958,8 +513,8 @@ class userstatistics_helper
                             //NO ZERO VALUES
                             $query .= " AND (" . Yii::app()->db->quoteColumnName($fieldname) . " <> 0)";
                         }
-                    } //other databases (MySQL, Postgres)
-                    else {
+                    } else {
+                        //other databases (MySQL, Postgres)
                         //no NULL/empty values please
                         $query .= " FROM {{responses_$surveyid}} WHERE " . Yii::app()->db->quoteColumnName($fieldname) . " IS NOT NULL";
                         if (!$excludezeros) {
@@ -969,9 +524,9 @@ class userstatistics_helper
                     }
 
                     //filter incomplete answers if set
-                    if (incompleteAnsFilterState() == "incomplete") {
+                    if (self::completionFilterState() == "incomplete") {
                         $query .= " AND submitdate is null";
-                    } elseif (incompleteAnsFilterState() == "complete") {
+                    } elseif (self::completionFilterState() == "complete") {
                         $query .= " AND submitdate is not null";
                     }
 
@@ -1118,10 +673,9 @@ class userstatistics_helper
                         unset($showem);
                     }
                 }    //end else -> check last character, greater/less/equals don't need special treatment
-            }    //end else-if -> multiple numerical types
-
-            //is there some "id", "datestamp" or "D" within the type?
-            elseif (substr($rt, 0, 2) == "id" || substr($rt, 0, 9) == "datestamp" || ($firstletter == "D")) {
+                //end else-if -> multiple numerical types
+            } elseif (substr($rt, 0, 2) == "id" || substr($rt, 0, 9) == "datestamp" || ($firstletter == "D")) {
+                //is there some "id", "datestamp" or "D" within the type?
                 /*
                 * DON'T show anything for date questions
                 * because there aren't any statistics implemented yet!
@@ -1129,9 +683,12 @@ class userstatistics_helper
                 * See bug report #2539 and
                 * feature request #2620
                 */
-            } // NICE SIMPLE SINGLE OPTION ANSWERS
-            else {
+            } else {
+                // NICE SIMPLE SINGLE OPTION ANSWERS
                 //search for key
+                if (!isset($fieldmap[$rt])) {
+                    return [];
+                }
                 $fielddata = $fieldmap[$rt];
                 //get SGQA IDs
                 $qqid = $fielddata['qid'];
@@ -1342,15 +899,15 @@ class userstatistics_helper
                             if (trim((string) $aQuestionAttributes['dualscale_headerA'][$language]) != '') {
                                 //output
                                 $labelheader = "[" . $aQuestionAttributes['dualscale_headerA'][$language] . "]";
-                            } //no header
-                            else {
+                            } else {
+                                //no header
                                 $labelheader = '';
                             }
 
                             //output
                             $labelno = sprintf(gT('Label %s'), '1');
-                        } //label 2
-                        else {
+                        } else {
+                            //label 2
                             //get label 2
                             $fquery = "SELECT * FROM {{answers}} a JOIN {{answer_l10ns}} l ON a.aid = l.aid  WHERE a.qid='{$qqid}' AND a.scale_id=1 AND l.language='{$language}' ORDER BY a.sortorder, a.code";
 
@@ -1358,8 +915,8 @@ class userstatistics_helper
                             if (trim((string) $aQuestionAttributes['dualscale_headerB'][$language]) != '') {
                                 //output
                                 $labelheader = "[" . $aQuestionAttributes['dualscale_headerB'][$language] . "]";
-                            } //no header
-                            else {
+                            } else {
+                                //no header
                                 $labelheader = '';
                             }
 
@@ -1446,7 +1003,7 @@ class userstatistics_helper
         $sColumnName = null;
         // Initialize $qqid from $outputs['parentqid'] (set by buildOutputList).
         $qqid = $outputs['parentqid'] ?? "";
-        // $TotalIncomplete is set later when noncompleted filter is NOT active; default to 0.
+        // $TotalIncomplete is set later for questions other than multiple choice; default to 0.
         $TotalIncomplete = 0;
         if ($usegraph == 1) {
             //for creating graphs we need some more scripts which are included here
@@ -1505,9 +1062,9 @@ class userstatistics_helper
 
         //check filter option
         $criteria = new CDbCriteria();
-        if (incompleteAnsFilterState() == "incomplete") {
+        if (self::completionFilterState() == "incomplete") {
             $criteria->addCondition("submitdate is null");
-        } elseif (incompleteAnsFilterState() == "complete") {
+        } elseif (self::completionFilterState() == "complete") {
             $criteria->addCondition("submitdate is not null");
         }
 
@@ -1534,32 +1091,32 @@ class userstatistics_helper
                         // just count the number of 'other' values - that way with failing Javascript the statistics don't get messed up
                         /* This query selects a count of responses where "other" has been selected */
                         foreach ($oResponses as $oResponse) {
-                            $sResponseColumn = $this->getFieldNameFromRawName($al[2], $digitIndex);
-                            $column = substr((string) $sResponseColumn, 0, strlen((string) $sResponseColumn) - 5);
-                            if ($column == '-oth-' && !empty($oResponse->$sResponseColumn)) {
+                            if ($oResponse->$rt === '-oth-') {
                                 $row += 1;
                             }
                         }
                     } else {
                         //get data - select a count of responses where no answer is provided
+                        $sResponseColumn = $this->getFieldNameFromRawName($al[2], $digitIndex);
+                        // Multiple choice Other can be ticked without text when the response table stores the tick
+                        $oSurvey = Survey::model()->findByPk($surveyid);
+                        $sCheckedColumn = $oSurvey ? $oSurvey->getOtherCheckedColumn($sResponseColumn) : null;
                         foreach ($oResponses as $oResponse) {
-                            $sResponseColumn = $this->getFieldNameFromRawName($al[2], $digitIndex);
-                            if ($oResponse->$sResponseColumn != '') {
+                            $bChecked = $sCheckedColumn !== null && $oResponse->$sCheckedColumn === 'Y';
+                            if ($oResponse->$sResponseColumn != '' || $bChecked) {
                                 $row += 1;
                             }
                         }
                     }
-                }
-
-                /*
-                * text questions:
-                *
-                * U = Huge free text
-                * T = long free text
-                * S = Short free text
-                * Q = Multiple short text
-                */
-                elseif ($outputs['qtype'] == Question::QT_U_HUGE_FREE_TEXT || $outputs['qtype'] == Question::QT_T_LONG_FREE_TEXT || $outputs['qtype'] == Question::QT_S_SHORT_FREE_TEXT || $outputs['qtype'] == Question::QT_Q_MULTIPLE_SHORT_TEXT || $outputs['qtype'] == Question::QT_SEMICOLON_ARRAY_TEXT) {
+                } elseif ($outputs['qtype'] == Question::QT_U_HUGE_FREE_TEXT || $outputs['qtype'] == Question::QT_T_LONG_FREE_TEXT || $outputs['qtype'] == Question::QT_S_SHORT_FREE_TEXT || $outputs['qtype'] == Question::QT_J_MAP || $outputs['qtype'] == Question::QT_Q_MULTIPLE_SHORT_TEXT || $outputs['qtype'] == Question::QT_SEMICOLON_ARRAY_TEXT) {
+                    /*
+                    * text questions:
+                    *
+                    * U = Huge free text
+                    * T = long free text
+                    * S = Short free text
+                    * Q = Multiple short text
+                    */
                     $sDatabaseType = Yii::app()->db->getDriverName();
                     $digitIndex = strcspn($al[2] ?? '', '0123456789');
 
@@ -1571,12 +1128,11 @@ class userstatistics_helper
                                 $row += 1;
                             }
                         }
-                    }
-                    //"no answer" handling
-                    elseif ($al[0] == "NoAnswer") {
+                    } elseif ($al[0] == "NoAnswer") {
+                        //"no answer" handling
                         foreach ($oResponses as $oResponse) {
                             $sResponseColumn = $this->getFieldNameFromRawName($al[2], $digitIndex);
-                            if ($oResponse->$sResponseColumn == '') {
+                            if ($oResponse->$sResponseColumn === '') {
                                 $row += 1;
                             }
                         }
@@ -1603,8 +1159,10 @@ class userstatistics_helper
                                 }
                             } else {
                                 $rankingArray = json_decode((string) $raw, true);
-                                if (is_array($rankingArray) && isset($rankingArray[$rank - 1])
-                                    && (string) $rankingArray[$rank - 1] === (string) $al[0]) {
+                                if (
+                                    is_array($rankingArray) && isset($rankingArray[$rank - 1])
+                                    && (string) $rankingArray[$rank - 1] === (string) $al[0]
+                                ) {
                                     $row += 1;
                                 }
                             }
@@ -1615,9 +1173,8 @@ class userstatistics_helper
                         }
                     }
                 }
-            }    //end if -> alist set
-
-            else {
+                //end if -> alist set
+            } else {
                 if ($al[0] != "") {
                     //get more data
                     foreach ($oResponses as $oResponse) {
@@ -1638,7 +1195,7 @@ class userstatistics_helper
                     //  ==> value is NULL
                     foreach ($oResponses as $oResponse) {
                         $sResponseColumn = $rt;
-                        if ($oResponse->$sResponseColumn == '' || $oResponse->$sResponseColumn == ' ') {
+                        if ($oResponse->$sResponseColumn === '' || $oResponse->$sResponseColumn === ' ') {
                             $row += 1;
                         }
                     }
@@ -1654,11 +1211,9 @@ class userstatistics_helper
             //"no answer" handling
             if ($al[0] === "") {
                 $fname = gT("No answer");
-            }
-
-            //"other" handling
-            //"Answer" means that we show an option to list answer to "other" text field
-            elseif (($al[0] === gT("Other") || $al[0] === "Answer" || ($outputs['qtype'] === Question::QT_O_LIST_WITH_COMMENT && $al[0] === gT("Comments")) || $outputs['qtype'] === Question::QT_P_MULTIPLE_CHOICE_WITH_COMMENTS) && count($al) > 2) {
+            } elseif (($al[0] === gT("Other") || $al[0] === "Answer" || ($outputs['qtype'] === Question::QT_O_LIST_WITH_COMMENT && $al[0] === gT("Comments")) || $outputs['qtype'] === Question::QT_P_MULTIPLE_CHOICE_WITH_COMMENTS) && count($al) > 2) {
+                //"other" handling
+                //"Answer" means that we show an option to list answer to "other" text field
                 if ($outputs['qtype'] == "P") {
                     $sColumnName = $al[2] . "comment";
                 } else {
@@ -1696,17 +1251,15 @@ class userstatistics_helper
                         $tableXLS[] = array($row2['id'], $row2['value']);
                     }
                 }
-            }
-
-            /*
-            * text questions:
-            *
-            * U = Huge free text
-            * T = long free text
-            * S = Short free text
-            * Q = Multiple short text
-            */
-            elseif ($outputs['qtype'] == Question::QT_S_SHORT_FREE_TEXT || $outputs['qtype'] == Question::QT_U_HUGE_FREE_TEXT || $outputs['qtype'] == Question::QT_T_LONG_FREE_TEXT || $outputs['qtype'] == Question::QT_Q_MULTIPLE_SHORT_TEXT) {
+            } elseif ($outputs['qtype'] == Question::QT_S_SHORT_FREE_TEXT || $outputs['qtype'] == Question::QT_J_MAP || $outputs['qtype'] == Question::QT_U_HUGE_FREE_TEXT || $outputs['qtype'] == Question::QT_T_LONG_FREE_TEXT || $outputs['qtype'] == Question::QT_Q_MULTIPLE_SHORT_TEXT) {
+                /*
+                * text questions:
+                *
+                * U = Huge free text
+                * T = long free text
+                * S = Short free text
+                * Q = Multiple short text
+                */
                 $headPDF = array();
                 $headPDF[] = array(gT("Answer"), gT("Count"), gT("Percentage"));
 
@@ -1738,11 +1291,8 @@ class userstatistics_helper
                         $tablePDF2[] = array($row2['id'], $row2['value']);
                     }
                 }
-            }
-
-
-            //check if aggregated results should be shown
-            elseif (Yii::app()->getConfig('showaggregateddata') == 1) {
+            } elseif (Yii::app()->getConfig('showaggregateddata') == 1) {
+                //check if aggregated results should be shown
                 if (!isset($showheadline) || $showheadline != false) {
                     if ($outputs['qtype'] == Question::QT_5_POINT_CHOICE || $outputs['qtype'] == Question::QT_A_ARRAY_5_POINT) {
                         switch ($outputType) {
@@ -1808,10 +1358,9 @@ class userstatistics_helper
 
                 //text for answer column is always needed
                 $fname = "$al[1] ($al[0])";
-            }    //end if -> show aggregated data
-
-            //handling what's left
-            else {
+                //end if -> show aggregated data
+            } else {
+                //handling what's left
                 if (!isset($showheadline) || $showheadline != false) {
                     switch ($outputType) {
                         case 'xls':
@@ -1849,9 +1398,8 @@ class userstatistics_helper
             if ($results > 0) {
                 //calculate percentage
                 $gdata[] = ($row / $results) * 100;
-            }
-            //no results
-            else {
+            } else {
+                //no results
                 //no data!
                 $gdata[] = "N/A";
             }
@@ -1883,73 +1431,45 @@ class userstatistics_helper
         }    //end foreach -> loop through answer data
 
         //no filtering of incomplete answers and NO multiple option questions
-        //if ((incompleteAnsFilterState() != "complete") and ($outputs['qtype'] != "M") and ($outputs['qtype'] != "P"))
+        //if ((self::completionFilterState() != "complete") and ($outputs['qtype'] != "M") and ($outputs['qtype'] != "P"))
         //error_log("TIBO ".print_r($showaggregated_indice_table,true));
         if (($outputs['qtype'] != Question::QT_M_MULTIPLE_CHOICE) and ($outputs['qtype'] != Question::QT_P_MULTIPLE_CHOICE_WITH_COMMENTS)) {
-            //is the checkbox "Don't consider NON completed responses (only works when Filter incomplete answers is Disable)" checked?
-            //if (isset($_POST[''noncompleted']) and ($_POST['noncompleted'] == "on") && (isset(Yii::app()->getConfig('showaggregateddata')) && Yii::app()->getConfig('showaggregateddata') == 0))
-            // TIBO: TODO WE MUST SKIP THE FOLLOWING SECTION FOR TYPE A and 5 when
-            // showaggreagated data is set and set to 1
-            if (isset($_POST['noncompleted']) and ($_POST['noncompleted'] == "on")) {
-                //counter
-                $i = 0;
+            // The public statistics always count the not completed or not displayed answers,
+            // the request cannot change this (bug #20936).
+            //calculate total number of incompleted records
+            $TotalIncomplete = max(($results - $TotalCompleted), 0); // don't show negative number
 
-                while (isset($gdata[$i])) {
-                    if (isset($showaggregated_indice_table[$i]) && $showaggregated_indice_table[$i] == "aggregated") {
-                        // do nothing, we don't rewrite aggregated results
-                        // or at least I don't know how !!! (lemeur)
-                    } else {
-                        //we want to have some "real" data here
-                        if ($gdata[$i] != "N/A") {
-                            //calculate percentage
-                            $gdata[$i] = ($grawdata[$i] / $TotalCompleted) * 100;
-                        }
-                    }
+            //output
+            if ((self::completionFilterState() != "complete")) {
+                $fname = gT("Not completed or not displayed");
+            } else {
+                $fname = gT("Not displayed");
+            }
 
-                    //increase counter
-                    $i++;
-                }    //end while (data available)
-            }    //end if -> noncompleted checked
-
-            //noncompleted is NOT checked
-            else {
-                //calculate total number of incompleted records
-                $TotalIncomplete = max(($results - $TotalCompleted), 0); // don't show negative number
-
-                //output
-                if ((incompleteAnsFilterState() != "complete")) {
-                    $fname = gT("Not completed or not displayed");
-                } else {
-                    $fname = gT("Not displayed");
-                }
-
-                //we need some data
-                if ($results > 0) {
-                    //calculate percentage
-                    $gdata[] = ($TotalIncomplete / $results) * 100;
-                }
-
+            //we need some data
+            if ($results > 0) {
+                //calculate percentage
+                $gdata[] = ($TotalIncomplete / $results) * 100;
+            } else {
                 //no data :(
-                else {
-                    $gdata[] = "N/A";
-                }
+                $gdata[] = "N/A";
+            }
 
-                //put data of incompleted records into array
-                $grawdata[] = $TotalIncomplete;
+            //put data of incompleted records into array
+            $grawdata[] = $TotalIncomplete;
 
-                //put question title ("Not completed") into array
-                $label[] = $fname;
+            //put question title ("Not completed") into array
+            $label[] = $fname;
 
-                //put the code ("Not completed") into the array
-                $justcode[] = $fname;
+            //put the code ("Not completed") into the array
+            $justcode[] = $fname;
 
-                //edit labels and put them into another array
-                if ((incompleteAnsFilterState() != "complete")) {
-                    $lbl[gT("Not completed or not displayed")] = $TotalIncomplete;
-                } else {
-                    $lbl[gT("Not displayed")] = $TotalIncomplete;
-                }
-            }    //end else -> noncompleted NOT checked
+            //edit labels and put them into another array
+            if ((self::completionFilterState() != "complete")) {
+                $lbl[gT("Not completed or not displayed")] = $TotalIncomplete;
+            } else {
+                $lbl[gT("Not displayed")] = $TotalIncomplete;
+            }
         }
 
         // For multiple choice question type, we have to check non completed with ALL sub question set to NULL
@@ -1958,49 +1478,31 @@ class userstatistics_helper
             foreach ($outputs['alist'] as $al) {
                 $criteria->addCondition(Yii::app()->db->quoteColumnName($al[2]) . " IS NULL");
             }
-            if (incompleteAnsFilterState() == "incomplete") {
+            if (self::completionFilterState() == "incomplete") {
                 $criteria->addCondition("submitdate IS NULL");
-            } elseif (incompleteAnsFilterState() == "complete") {
+            } elseif (self::completionFilterState() == "complete") {
                 $criteria->addCondition("submitdate IS NOT NULL");
             }
             $multiNotDisplayed = SurveyDynamic::model($surveyid)->count($criteria);
-            if (isset($_POST['noncompleted']) and ($_POST['noncompleted'] == "on")) {
-                //counter
-                $i = 0;
-                while (isset($gdata[$i])) {
-                    //we want to have some "real" data here
-                    if ($gdata[$i] != "N/A") {
-                        //calculate percentage
-                        if ($results > $multiNotDisplayed) {
-                            $gdata[$i] = ($grawdata[$i] / ($results - $multiNotDisplayed)) * 100;
-                        } else {
-                            $gdata[$i] = "N/A";
-                        }
-                    }
-                    $i++;
+            // Add a line with not displayed %
+            if ($multiNotDisplayed > 0) {
+                if ((self::completionFilterState() != "complete")) {
+                    $fname = gT("Not completed or not displayed");
+                } else {
+                    $fname = gT("Not displayed");
                 }
-            } else {
-                // Add a line with not displayed %
-                if ($multiNotDisplayed > 0) {
-                    if ((incompleteAnsFilterState() != "complete")) {
-                        $fname = gT("Not completed or not displayed");
-                    } else {
-                        $fname = gT("Not displayed");
-                    }
-                    $label[] = $fname;
-                    $lbl[$fname] = $multiNotDisplayed;
-                    //we need some data
-                    if ($results > 0) {
-                        //calculate percentage
-                        $gdata[] = ($multiNotDisplayed / $results) * 100;
-                    }
+                $label[] = $fname;
+                $lbl[$fname] = $multiNotDisplayed;
+                //we need some data
+                if ($results > 0) {
+                    //calculate percentage
+                    $gdata[] = ($multiNotDisplayed / $results) * 100;
+                } else {
                     //no data :(
-                    else {
-                        $gdata[] = "N/A";
-                    }
-                    //put data of incompleted records into array
-                    $grawdata[] = $multiNotDisplayed;
+                    $gdata[] = "N/A";
                 }
+                //put data of incompleted records into array
+                $grawdata[] = $multiNotDisplayed;
             }
         }
 
@@ -2067,10 +1569,10 @@ class userstatistics_helper
                         $statisticsoutput .= sprintf("%01.2f", $gdata[$i]) . "%";
                         $gdata[$i] = 0;
 
-                        //check if we have to adjust ouput due to Yii::app()->getConfig('showaggregateddata') setting
+                        //check if we have to adjust output due to Yii::app()->getConfig('showaggregateddata') setting
                         if (Yii::app()->getConfig('showaggregateddata') == 1 && ($outputs['qtype'] == "5" || $outputs['qtype'] == "A")) {
                             $statisticsoutput .= "\t\t</td>";
-                        } elseif ($outputs['qtype'] == Question::QT_S_SHORT_FREE_TEXT || $outputs['qtype'] == Question::QT_U_HUGE_FREE_TEXT || $outputs['qtype'] == Question::QT_T_LONG_FREE_TEXT || $outputs['qtype'] == Question::QT_Q_MULTIPLE_SHORT_TEXT) {
+                        } elseif ($outputs['qtype'] == Question::QT_S_SHORT_FREE_TEXT || $outputs['qtype'] == Question::QT_J_MAP || $outputs['qtype'] == Question::QT_U_HUGE_FREE_TEXT || $outputs['qtype'] == Question::QT_T_LONG_FREE_TEXT || $outputs['qtype'] == Question::QT_Q_MULTIPLE_SHORT_TEXT) {
                             $statisticsoutput .= "</td>\n\t";
                         }
                         $statisticsoutput .= "</tr>\n"; //Close the row
@@ -2081,17 +1583,15 @@ class userstatistics_helper
                     default:
                         break;
                 }
-            }
-
-            //data available
-            else {
+            } else {
+                //data available
                 //check if data should be aggregated
                 if (Yii::app()->getConfig('showaggregateddata') == 1 && ($outputs['qtype'] == Question::QT_5_POINT_CHOICE || $outputs['qtype'] == Question::QT_A_ARRAY_5_POINT)) {
                     //mark that we have done something special here
                     $aggregated = true;
 
                     // $grawdata[5] = "No answer" count (6th alist entry for QT_5_POINT_CHOICE: choices 1-5 + No answer).
-                    // $TotalIncomplete = "Not completed/Not displayed" count (appended separately, 0 when noncompleted filter is active).
+                    // $TotalIncomplete = "Not completed/Not displayed" count (appended separately).
                     // Both are excluded from the denominator when calculating answered-only percentages.
                     $noAnswerCount = $grawdata[5] ?? 0;
 
@@ -2236,10 +1736,9 @@ class userstatistics_helper
                                 break;
                         }
                     }
-                }    //end if -> show aggregated data
-
-                //don't show aggregated data
-                else {
+                    //end if -> show aggregated data
+                } else {
+                    //don't show aggregated data
                     switch ($outputType) {
                         case 'xls':
                             $label[$i] = flattenText($label[$i]);
@@ -2312,7 +1811,7 @@ class userstatistics_helper
                     /*
                     * four steps to calculate the standard deviation
                     * 1 = calculate difference between item and arithmetic mean and multiply with the number of elements
-                    * 2 = create sqaure value of difference
+                    * 2 = create square value of difference
                     * 3 = sum up square values
                     * 4 = multiply result with 1 / (number of items)
                     * 5 = get root
@@ -2448,7 +1947,12 @@ class userstatistics_helper
 
             if ($bShowGraph == true) {
                 $qqid = explode("_", substr($rt, 1))[0];
-                $cachefilename = createChart($qqid, $qsid, $bShowPieChart, $lbl, $gdata, $grawdata, $MyCache, $sLanguage, $outputs['qtype']);
+                $iChartType = (int) ($aattr['statistics_graphtype'] ?? 0);
+                // Pie, polar area and doughnut charts make no sense for multiple choice questions
+                if (!$bAllowPieChart && in_array($iChartType, array(1, 4, 5))) {
+                    $iChartType = 0;
+                }
+                $cachefilename = createChart($qqid, $qsid, $iChartType, $lbl, $gdata, $grawdata, $MyCache, $sLanguage, $outputs['qtype']);
                 if ($cachefilename) {
                     // Add the image only if constructed
 
@@ -2490,7 +1994,7 @@ class userstatistics_helper
 
         //close table/output
         if ($outputType == 'html') {
-            // show this block only when we show graphs and are not in the public statics controller
+            // show this block only when we show graphs and are not in the public statistics controller
             // this is because the links don't work from that controller
             if ($usegraph == 1 && get_class(Yii::app()->getController()) !== 'StatisticsUserController') {
                 $sImgUrl = Yii::app()->getConfig('adminimageurl');
@@ -2511,24 +2015,22 @@ class userstatistics_helper
     }
 
     /**
-     * Generates statistics
+     * Generates the public statistics of all responses, without any filter
      *
-     * @param int $surveyid The survey ID
-     * @param mixed $allfields
-     * @param mixed $q2show
-     * @param integer $usegraph
+     * @param int $surveyid The survey ID, checked by the caller (public statistics enabled)
+     * @param array $allfields Field names of the questions shown in the public statistics (not used anymore, kept for compatibility)
+     * @param array|string $q2show Field names to show (array or "+"-separated string), or 'all' for every question of the survey
+     * @param integer $usegraph 1 to show graphs, 0 otherwise
      * @param string $outputType Optional - Can be xls, html or pdf - Defaults to pdf
      * @param string $pdfOutput Sets the target for the PDF output: DD=File download , F=Save file to local disk
+     * @param string|null $sLanguageCode Language of the output, null for the survey base language
      * @param boolean $browse  Show browse buttons
-     * @return string|null
+     * @return string|null The HTML output, the file name of a saved xls or pdf file, the pdf content, or null
      */
     public function generate_statistics($surveyid, $allfields, $q2show = 'all', $usegraph = 0, $outputType = 'pdf', $pdfOutput = 'I', $sLanguageCode = null, $browse = true)
     {
-        if (!isset($surveyid)) {
-            $surveyid = (int) returnGlobal('sid');
-        } else {
-            $surveyid = (int) $surveyid;
-        }
+        // The survey comes from the caller only, never from the request (bug #20936).
+        $surveyid = (int) $surveyid;
 
         $survey = Survey::model()->findByPk($surveyid);
 
@@ -2588,7 +2090,7 @@ class userstatistics_helper
                     $myField = "Q" . $myField;
                 }
                 // textfields get special treatment
-                if ($field['type'] == Question::QT_S_SHORT_FREE_TEXT || $field['type'] == Question::QT_T_LONG_FREE_TEXT || $field['type'] == Question::QT_U_HUGE_FREE_TEXT) {
+                if ($field['type'] == Question::QT_S_SHORT_FREE_TEXT || $field['type'] == Question::QT_J_MAP || $field['type'] == Question::QT_T_LONG_FREE_TEXT || $field['type'] == Question::QT_U_HUGE_FREE_TEXT) {
                     $myField = "T" . $myField;
                 }
                 //statistics for Date questions are not implemented yet.
@@ -2637,18 +2139,9 @@ class userstatistics_helper
                 //$allfields[]=$myField;
             }
         } else {
-            // This gets all the 'to be shown questions' from the POST and puts these into an array
-            if (!is_array($q2show)) {
-                $summary = returnGlobal('summary');
-            } else {
-                $summary = $q2show;
-            }
-
-            //print_r($_POST);
-            //if $summary isn't an array we create one
-            if (isset($summary) && !is_array($summary)) {
-                $summary = explode("+", (string) $summary);
-            }
+            // The questions to show come from the caller only, never from the request (bug #20936).
+            // A string is a list of field names separated by "+".
+            $summary = is_array($q2show) ? $q2show : explode("+", (string) $q2show);
         }
 
         /**
@@ -2712,36 +2205,21 @@ class userstatistics_helper
         /**
          * Start generating
          */
-        $selects = buildSelects($allfields, $surveyid, $language);
-
         //count number of answers
         $query = "SELECT count(*) FROM {{responses_$surveyid}}";
 
         //if incompleted answers should be filtert submitdate has to be not null
-        if (incompleteAnsFilterState() == "incomplete") {
+        if (self::completionFilterState() == "incomplete") {
             $query .= " WHERE submitdate is null";
-        } elseif (incompleteAnsFilterState() == "complete") {
+        } elseif (self::completionFilterState() == "complete") {
             $query .= " WHERE submitdate is not null";
         }
         $total = Yii::app()->db->createCommand($query)->queryScalar();
 
-        //are there any filters that have to be taken care of?
-        if (isset($selects) && $selects) {
-            //Save the filters to session for use in browsing text & other features (statistics.php function listcolumn())
-            Yii::app()->session['statistics_selects_' . $surveyid] = $selects;
-            //filter incomplete answers?
-            if (incompleteAnsFilterState() == "complete" || incompleteAnsFilterState() == "incomplete") {
-                $query .= " AND ";
-            } else {
-                $query .= " WHERE ";
-            }
-
-            //add filter criteria to SQL
-            $query .= implode(" AND ", $selects);
-        }
-
-        //get me some data Scotty
-        $results = Yii::app()->db->createCommand($query)->queryScalar();
+        // Security (bug #20936): the public statistics have no filter form and never
+        // apply request filters, otherwise a visitor could filter on non-public
+        // questions or response fields and read individual answers from the counts.
+        $results = $total;
 
         if ($total) {
             $percent = sprintf("%01.2f", ($results / $total) * 100);
@@ -2793,10 +2271,10 @@ class userstatistics_helper
                 }
                 $sOutputHTML .= "<tr><td>&nbsp</td></tr>";
                 if ($outputType == 'html' && $browse === true && Permission::model()->hasSurveyPermission($surveyid, 'responses', 'read')) {
-                    //add a buttons to browse results
+                    //add a buttons to browse results, without statistics filter as none is applied here (bug #20936)
                     $sOutputHTML .= "<tr><td clospan='2' style='text-align:center'>";
-                    $sOutputHTML .= CHtml::link(gT("Browse"), ["responses/browse", 'surveyId' => $surveyid, 'statfilter' => 1], array('class' => 'button btn-link'));
-                    $sOutputHTML .= CHtml::link(gT("Export"), ["admin/export", "sa" => 'exportresults', 'surveyid' => $surveyid, 'statfilter' => 1], array('class' => 'button btn-link'));
+                    $sOutputHTML .= CHtml::link(gT("Browse"), ["responses/browse", 'surveyId' => $surveyid], array('class' => 'button btn-link'));
+                    $sOutputHTML .= CHtml::link(gT("Export"), ["admin/export", "sa" => 'exportresults', 'surveyid' => $surveyid], array('class' => 'button btn-link'));
                     $sOutputHTML .= "</td></tr>";
                 }
                 $sOutputHTML .= "</table></div>\n";
@@ -2806,16 +2284,8 @@ class userstatistics_helper
                 break;
         }
 
-        //put everything from $selects array into a string connected by AND
-        //This string ($sql) can then be passed on to other functions so you can
-        //browse these results
-        if (isset($selects) && $selects) {
-            $sql = implode(" AND ", $selects);
-        }
-
-        if (!isset($sql) || !$sql) {
-            $sql = null;
-        }
+        // No filter is applied to the public statistics (bug #20936).
+        $sql = null;
 
         /* Show Summary results
         * The $summary array contains each fieldname that we want to display statistics for
@@ -2832,7 +2302,7 @@ class userstatistics_helper
             foreach ($runthrough as $rt) {
                 //Step 1: Get information about this response field (SGQA) for the summary
                 $outputs = $this->buildOutputList($rt, $language, $surveyid, $outputType, $sql, $sLanguageCode);
-                $sOutputHTML .= $outputs['statisticsoutput'];
+                $sOutputHTML .= $outputs['statisticsoutput'] ?? '';
                 //2. Collect and Display results #######################################################################
                 if (isset($outputs['alist']) && $outputs['alist']) {
                     //Make sure there really is an answerlist, and if so:
@@ -2934,9 +2404,9 @@ class userstatistics_helper
             }
 
             //filtering enabled?
-            if (incompleteAnsFilterState() == "incomplete") {
+            if (self::completionFilterState() == "incomplete") {
                 $query .= " AND submitdate is null";
-            } elseif (incompleteAnsFilterState() == "complete") {
+            } elseif (self::completionFilterState() == "complete") {
                 $query .= " AND submitdate is not null";
             }
 
@@ -2993,10 +2463,24 @@ class userstatistics_helper
     }
 
     /**
-     *  Returns a simple list of values in a particular column, that meet the requirements of the SQL
+     * Returns a simple list of the non-empty values in a particular column, without any statistics filter
+     *
+     * @param int    $surveyid   Survey ID
+     * @param string $column     Response table column to list
+     * @param string $sortby     Response table column to sort by (optional)
+     * @param string $sortmethod Sort direction, ASC or DESC (optional)
+     * @param string $sorttype   N for numerical sorting (optional)
+     * @return array[] List of ['id' => response ID, 'value' => column value]
+     * @throws InvalidArgumentException if $column or $sortby is not a response table column
      */
-    function _listcolumn($surveyid, $column, $sortby = "", $sortmethod = "", $sorttype = "")
+    public function _listcolumn($surveyid, $column, $sortby = "", $sortmethod = "", $sorttype = "")
     {
+        // Security (mantis #20741): quoteColumnName() does not escape identifier quoting
+        // characters, so only real response table columns may be passed to it.
+        $validColumns = SurveyDynamic::model($surveyid)->getTableSchema()->getColumnNames();
+        if (!in_array($column, $validColumns, true) || ($sortby != '' && !in_array($sortby, $validColumns, true))) {
+            throw new InvalidArgumentException('Statistics column listing references an unknown column.');
+        }
         $search['condition'] = Yii::app()->db->quoteColumnName($column) . " != ''";
         $sDBDriverName = Yii::app()->db->getDriverName();
         if ($sDBDriverName == 'sqlsrv' || $sDBDriverName == 'mssql' || $sDBDriverName == 'dblib') {
@@ -3004,18 +2488,14 @@ class userstatistics_helper
         }
 
         //filter incomplete answers if set
-        if (incompleteAnsFilterState() == "incomplete") {
+        if (self::completionFilterState() == "incomplete") {
             $search['condition'] .= " AND submitdate is null";
-        } elseif (incompleteAnsFilterState() == "complete") {
+        } elseif (self::completionFilterState() == "complete") {
             $search['condition'] .= " AND submitdate is not null";
         }
 
-        //Look for any selects/filters set in the original statistics query, and apply them to the column listing
-        if (isset(Yii::app()->session['statistics_selects_' . $surveyid]) && is_array(Yii::app()->session['statistics_selects_' . $surveyid])) {
-            foreach (Yii::app()->session['statistics_selects_' . $surveyid] as $sql) {
-                $search['condition'] .= " AND $sql";
-            }
-        }
+        // The public statistics never apply filters (bug #20936), so the filters the
+        // admin statistics store in the session are not used here either.
 
         if ($sortby != '') {
             if ($sDBDriverName == 'sqlsrv' || $sDBDriverName == 'mssql' || $sDBDriverName == 'dblib') {
@@ -3027,6 +2507,11 @@ class userstatistics_helper
             if ($sorttype == 'N') {
                 $sortby = "($sortby * 1)";
             } //Converts text sorting into numerical sorting
+            // Avoid bad sortmethod parameter (mantis #20145)
+            $sortmethod = strtoupper($sortmethod);
+            if ($sortmethod && !in_array($sortmethod, ['ASC', 'DESC'])) {
+                $sortmethod = "";
+            }
             $search['order'] = $sortby . ' ' . $sortmethod;
         }
         $results = SurveyDynamic::model($surveyid)->findAll($search);

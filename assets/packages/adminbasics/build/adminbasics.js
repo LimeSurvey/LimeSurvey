@@ -474,8 +474,8 @@
 	}
 	var inspectSource = sharedStore.inspectSource;
 
-	var WeakMap$3 = global_1.WeakMap;
-	var weakMapBasicDetection = isCallable(WeakMap$3) && /native code/.test(String(WeakMap$3));
+	var WeakMap$4 = global_1.WeakMap;
+	var weakMapBasicDetection = isCallable(WeakMap$4) && /native code/.test(String(WeakMap$4));
 
 	var keys$1 = shared('keys');
 	var sharedKey = function (key) {
@@ -486,7 +486,7 @@
 
 	var OBJECT_ALREADY_INITIALIZED = 'Object already initialized';
 	var TypeError$1 = global_1.TypeError;
-	var WeakMap$2 = global_1.WeakMap;
+	var WeakMap$3 = global_1.WeakMap;
 	var set$1, get, has;
 	var enforce = function (it) {
 	  return has(it) ? get(it) : set$1(it, {});
@@ -501,7 +501,7 @@
 	  };
 	};
 	if (weakMapBasicDetection || sharedStore.state) {
-	  var store$2 = sharedStore.state || (sharedStore.state = new WeakMap$2());
+	  var store$2 = sharedStore.state || (sharedStore.state = new WeakMap$3());
 	  /* eslint-disable no-self-assign -- prototype methods protection */
 	  store$2.get = store$2.get;
 	  store$2.has = store$2.has;
@@ -2277,7 +2277,7 @@
 	var $Object$1 = Object;
 	var $TypeError$8 = TypeError;
 	var Map$4 = getBuiltIn('Map');
-	var WeakMap$1 = getBuiltIn('WeakMap');
+	var WeakMap$2 = getBuiltIn('WeakMap');
 	var Node = function () {
 	  // keys
 	  this.object = null;
@@ -2290,7 +2290,7 @@
 	  return this[key] || (this[key] = initializer());
 	};
 	Node.prototype.next = function (i, it, IS_OBJECT) {
-	  var store = IS_OBJECT ? this.objectsByIndex[i] || (this.objectsByIndex[i] = new WeakMap$1()) : this.primitives || (this.primitives = new Map$4());
+	  var store = IS_OBJECT ? this.objectsByIndex[i] || (this.objectsByIndex[i] = new WeakMap$2()) : this.primitives || (this.primitives = new Map$4());
 	  var entry = store.get(it);
 	  if (!entry) store.set(it, entry = new Node());
 	  return entry;
@@ -3417,10 +3417,10 @@
 	// TODO: in core-js@4, move /modules/ dependencies to public entries for better optimization by tools like `preset-env`
 
 	var Map$3 = getBuiltIn('Map');
-	var WeakMap = getBuiltIn('WeakMap');
+	var WeakMap$1 = getBuiltIn('WeakMap');
 	var push$2 = functionUncurryThis([].push);
 	var metadata = shared('metadata');
-	var store$1 = metadata.store || (metadata.store = new WeakMap());
+	var store$1 = metadata.store || (metadata.store = new WeakMap$1());
 	var getOrCreateMetadataMap$1 = function (target, targetKey, create) {
 	  var targetMetadata = store$1.get(target);
 	  if (!targetMetadata) {
@@ -14235,7 +14235,7 @@
 	    this.log(args);
 	  }
 	}
-	const adminCoreLSConsole = new ConsoleShim('AdminCore', window.debugState ? window.debugState.backend : false); //!window.debugState.backend);
+	const adminCoreLSConsole = new ConsoleShim('AdminCore', !(window.debugState && window.debugState.backend));
 
 	/**
 	 * Neccessary methods for the confirmation modal
@@ -14369,6 +14369,13 @@
 	 * Define global setters for LimeSurvey
 	 * Also bootstrapping methods and window bound methods are set here
 	 */
+
+	/**
+	 * Delay in milliseconds before a tooltip is shown on hover or focus, so tooltips
+	 * don't pop up while the pointer only passes over an element.
+	 * A data-bs-delay attribute on the element takes precedence.
+	 */
+	const TOOLTIP_SHOW_DELAY = 500;
 	const globalWindowMethods = {
 	  // TODO: It seems below two functions are not used and can be deleted. Please confirm.
 	  renderBootstrapSwitch: () => {
@@ -14378,32 +14385,68 @@
 	    adminCoreLSConsole.warn('LS.unrenderBootstrapSwitch is deprecated.');
 	  },
 	  // ==================================================================================
-	  validatefilename: (form, strmessage) => {
-	    if (form.the_file.value == "") {
-	      $('#pleaseselectfile-popup').modal();
-	      form.the_file.focus();
-	      return false;
+	  /**
+	   * Checks that a file was chosen in the "the_file" input of an import form.
+	   * If not, the message is shown at the file input by the browser's form validation,
+	   * which works on every page and inside modals without extra markup.
+	   *
+	   * @param {HTMLFormElement} form The import form, it must contain a file input named "the_file"
+	   * @param {string} message The translated message to show when no file was chosen
+	   * @return {boolean} True if a file was chosen
+	   */
+	  validatefilename: (form, message) => {
+	    const fileInput = form.the_file;
+	    if (fileInput.value !== "") {
+	      fileInput.setCustomValidity('');
+	      return true;
 	    }
-	    return true;
+	    if (message) {
+	      fileInput.setCustomValidity(message);
+	      // The custom message makes the input invalid: Remove it as soon as a file is chosen
+	      fileInput.addEventListener('change', () => fileInput.setCustomValidity(''), {
+	        once: true
+	      });
+	    }
+	    fileInput.focus();
+	    fileInput.reportValidity();
+	    return false;
 	  },
 	  doToolTip: () => {
-	    // Dispose existing Bootstrap Tooltip instances on trigger elements
+	    // A trigger whose tooltip is currently shown (or fading in/out) points to it via aria-describedby
+	    const getVisibleTip = el => {
+	      const tipId = el.getAttribute('aria-describedby');
+	      const tip = tipId ? document.getElementById(tipId) : null;
+	      return tip && tip.classList.contains('tooltip') ? tip : null;
+	    };
+	    const liveTips = new Set();
+
+	    // Set as default: also used by tooltips created elsewhere
+	    bootstrap.Tooltip.Default.delay = {
+	      show: TOOLTIP_SHOW_DELAY,
+	      hide: 0
+	    };
 	    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
-	      var instance = bootstrap.Tooltip.getInstance(el);
+	      const instance = bootstrap.Tooltip.getInstance(el);
 	      if (instance) {
+	        // Bootstrap 5.1 does not cancel a running fade transition on dispose, its callback
+	        // then crashes on the disposed instance (this._config is null) - so keep visible ones
+	        const visibleTip = getVisibleTip(el);
+	        if (visibleTip) {
+	          liveTips.add(visibleTip);
+	          return;
+	        }
 	        try {
 	          instance.dispose();
 	        } catch (e) {}
 	      }
-	    });
-	    // Remove any orphaned tooltip popups left in the DOM
-	    document.querySelectorAll('.tooltip.bs-tooltip-auto, .tooltip.bs-tooltip-top, .tooltip.bs-tooltip-bottom, .tooltip.bs-tooltip-start, .tooltip.bs-tooltip-end, .tooltip.show').forEach(function (el) {
-	      el.remove();
+	      new bootstrap.Tooltip(el);
 	    });
 
-	    // Reinit all tooltips
-	    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (tooltipTriggerEl) {
-	      new bootstrap.Tooltip(tooltipTriggerEl);
+	    // Remove any orphaned tooltip popups left in the DOM
+	    document.querySelectorAll('.tooltip.bs-tooltip-auto, .tooltip.bs-tooltip-top, .tooltip.bs-tooltip-bottom, .tooltip.bs-tooltip-start, .tooltip.bs-tooltip-end, .tooltip.show').forEach(function (el) {
+	      if (!liveTips.has(el)) {
+	        el.remove();
+	      }
 	    });
 	  },
 	  doSelect2: () => {
@@ -14758,10 +14801,36 @@
 	  return $.ajax(options);
 	};
 
+	/**
+	* Show the "logged out" modal when an ajax call fails because the user is logged out.
+	* The admin controllers answer such calls with HTTP 401 and the
+	* JsonOutputNotLoggedIn JSON (containing the modal content).
+	* Bound only once per page load.
+	* @return {void}
+	*/
+	const bindNotLoggedInHandler = () => {
+	  if (window.LS && LS._notLoggedInHandlerBound) {
+	    return;
+	  }
+	  LS._notLoggedInHandlerBound = true;
+	  $(document).ajaxError((event, jqXHR) => {
+	    if (jqXHR.status !== 401 || !jqXHR.responseJSON || jqXHR.responseJSON.loggedIn !== false) {
+	      return;
+	    }
+	    $('#ls-loading').hide();
+	    // Several calls can fail at once: Show the modal only once
+	    if ($('#ajax-helper-modal').hasClass('show')) {
+	      return;
+	    }
+	    onSuccess$1(jqXHR.responseJSON);
+	  });
+	};
+
 	var AjaxHelper = /*#__PURE__*/Object.freeze({
 		__proto__: null,
 		ajax: ajax,
-		onSuccess: onSuccess$1
+		onSuccess: onSuccess$1,
+		bindNotLoggedInHandler: bindNotLoggedInHandler
 	});
 
 	/**
@@ -17405,11 +17474,134 @@
 	};
 
 	/**
+	 * Keep a Bootstrap 5 tooltip open while the pointer is on it (WCAG 1.4.13 Content on Hover or Focus).
+	 *
+	 * Bootstrap hides a hover tooltip as soon as the pointer leaves its trigger, so the pointer
+	 * can not move onto the tooltip. Here a hide is delayed a moment and cancelled while the pointer
+	 * is on the trigger or on the tooltip, or while the trigger is active again (e.g. focused).
+	 * A hide with data-ls-tooltip-hide="true" on the trigger (Escape, see dismissTooltipsOnEscapePress)
+	 * is not delayed.
+	 *
+	 * Safe to call multiple times — the listeners are only attached once per page load.
+	 */
+	const HIDE_DELAY = 150;
+
+	/**
+	 * Hide a tooltip right away, bypassing the delayed hide below.
+	 * @param {HTMLElement} trigger - The element the tooltip belongs to.
+	 * @param {Object} tooltip - The Bootstrap tooltip instance of the trigger.
+	 * @returns {void}
+	 */
+	const hideTooltipNow = (trigger, tooltip) => {
+	  trigger.dataset.lsTooltipHide = 'true';
+	  try {
+	    tooltip.hide();
+	  } finally {
+	    delete trigger.dataset.lsTooltipHide;
+	  }
+	};
+
+	/**
+	 * Attach the listeners that delay the hiding of tooltips.
+	 * @returns {void}
+	 */
+	const keepTooltipsHoverable = () => {
+	  if (window.LS && LS._tooltipHoverableBound) {
+	    return;
+	  }
+	  LS._tooltipHoverableBound = true;
+
+	  // One pending hide per trigger, so repeated hide events don't start parallel checks
+	  const pendingHides = new WeakMap();
+
+	  /**
+	   * Stop the pending hide of a trigger: Clear its timer and remove its mouseleave listeners.
+	   * @param {HTMLElement} trigger - The element the tooltip belongs to.
+	   * @returns {void}
+	   */
+	  const cancelPendingHide = trigger => {
+	    const pending = pendingHides.get(trigger);
+	    if (!pending) {
+	      return;
+	    }
+	    clearTimeout(pending.timer);
+	    pending.trigger.removeEventListener('mouseleave', pending.onLeave);
+	    pending.tip.removeEventListener('mouseleave', pending.onLeave);
+	    pendingHides.delete(trigger);
+	  };
+
+	  /**
+	   * Start the delayed hide of a tooltip, which checks again after every mouseleave
+	   * of the trigger or the tooltip until neither is hovered.
+	   * @param {HTMLElement} trigger - The element the tooltip belongs to.
+	   * @param {Object} tooltip - The Bootstrap tooltip instance of the trigger.
+	   * @param {HTMLElement} tip - The tooltip element.
+	   * @returns {void}
+	   */
+	  const startPendingHide = (trigger, tooltip, tip) => {
+	    const pending = {
+	      trigger: trigger,
+	      tip: tip,
+	      timer: null,
+	      onLeave: null
+	    };
+	    const hideUnlessHovered = function () {
+	      pending.timer = null;
+	      if (!tip.isConnected || bootstrap.Tooltip.getInstance(trigger) !== tooltip) {
+	        cancelPendingHide(trigger);
+	        return;
+	      }
+	      if (trigger.matches(':hover') || tip.matches(':hover')) {
+	        // Wait for the mouseleave listeners
+	        return;
+	      }
+	      cancelPendingHide(trigger);
+	      const isActiveAgain = typeof tooltip._isWithActiveTrigger === 'function' ? tooltip._isWithActiveTrigger() : trigger.matches(':focus');
+	      if (isActiveAgain) {
+	        // E.g. focused during the delay: Bootstrap hides it again when that ends
+	        return;
+	      }
+	      hideTooltipNow(trigger, tooltip);
+	    };
+	    pending.onLeave = function () {
+	      clearTimeout(pending.timer);
+	      pending.timer = setTimeout(hideUnlessHovered, HIDE_DELAY);
+	    };
+	    trigger.addEventListener('mouseleave', pending.onLeave);
+	    tip.addEventListener('mouseleave', pending.onLeave);
+	    pendingHides.set(trigger, pending);
+	    pending.timer = setTimeout(hideUnlessHovered, HIDE_DELAY);
+	  };
+	  document.addEventListener('hide.bs.tooltip', function (e) {
+	    const trigger = e.target;
+	    if (trigger.dataset.lsTooltipHide === 'true' || typeof bootstrap === 'undefined' || !bootstrap.Tooltip) {
+	      return;
+	    }
+	    const tooltip = bootstrap.Tooltip.getInstance(trigger);
+	    const tip = tooltip ? tooltip.getTipElement() : null;
+	    if (!tip || !tip.isConnected) {
+	      return;
+	    }
+	    e.preventDefault();
+	    if (!pendingHides.has(trigger)) {
+	      startPendingHide(trigger, tooltip, tip);
+	    }
+	  });
+
+	  // A tooltip hidden some other way needs no pending hide anymore
+	  document.addEventListener('hidden.bs.tooltip', function (e) {
+	    cancelPendingHide(e.target);
+	  });
+	};
+
+	/**
 	 * Dismiss all visible Bootstrap 5 tooltips when the user presses Escape.
 	 *
 	 * Safe to call multiple times — a guard flag on the window object ensures
 	 * the keydown listener is only attached once per page load, regardless of
 	 * how many modules or scripts call this function.
+	 *
+	 * @returns {void}
 	 */
 	const dismissTooltipsOnEscapePress = () => {
 	  if (window.LS && LS._tooltipEscapeDismissBound) {
@@ -17426,9 +17618,171 @@
 	    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
 	      var t = bootstrap.Tooltip.getInstance(el);
 	      if (t) {
-	        t.hide();
+	        // Bypass the delayed hide of keepTooltipsHoverable: Escape hides at once
+	        hideTooltipNow(el, t);
 	      }
 	    });
+	  });
+	};
+
+	/**
+	 * Return the keyboard focus to the element that opened a Bootstrap 5 modal once it is closed
+	 * (WCAG 2.4.3 Focus Order).
+	 *
+	 * Bootstrap only does this for modals opened through data-bs-toggle with a visible trigger.
+	 * When the modal was opened by a script, or from an item of a dropdown menu that is closed now,
+	 * the focus was lost. In that case the focus goes back to the trigger, or to the toggle of
+	 * its dropdown menu when the trigger itself is hidden.
+	 *
+	 * Safe to call multiple times — the listeners are only attached once per page load.
+	 */
+	const isVisible = element => !!element && element.isConnected && !!(element.offsetWidth || element.offsetHeight || element.getClientRects().length) && getComputedStyle(element).visibility !== 'hidden';
+
+	/**
+	 * The toggle of the dropdown menu the hidden trigger belongs to, if any.
+	 *
+	 * @param {HTMLElement} trigger
+	 * @return {HTMLElement|null}
+	 */
+	const getDropdownToggle = trigger => {
+	  // LimeSurvey action dropdowns can render their menu away from the toggle, linked by an id
+	  const menu = trigger.closest('[data-for-ls-dropdown-toggle-id]');
+	  if (menu) {
+	    const id = menu.getAttribute('data-for-ls-dropdown-toggle-id');
+	    const toggle = document.querySelector('[data-ls-dropdown-toggle-id="' + CSS.escape(id) + '"]');
+	    if (toggle) {
+	      return toggle;
+	    }
+	  }
+	  const dropdown = trigger.closest('.dropdown, .dropup, .dropstart, .dropend, .btn-group');
+	  return dropdown ? dropdown.querySelector('[data-bs-toggle="dropdown"]') : null;
+	};
+	const restoreFocusAfterModal = () => {
+	  if (window.LS && LS._restoreFocusAfterModalBound) {
+	    return;
+	  }
+	  LS._restoreFocusAfterModalBound = true;
+	  const triggers = new WeakMap();
+	  document.addEventListener('show.bs.modal', function (e) {
+	    const trigger = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : document.activeElement;
+	    if (trigger && trigger !== document.body && !e.target.contains(trigger)) {
+	      triggers.set(e.target, trigger);
+	    }
+	  });
+	  document.addEventListener('hidden.bs.modal', function (e) {
+	    const trigger = triggers.get(e.target);
+	    triggers.delete(e.target);
+	    if (!trigger) {
+	      return;
+	    }
+	    // Bootstrap or the page already put the focus on a visible element outside the modal
+	    const active = document.activeElement;
+	    if (active && active !== document.body && !e.target.contains(active) && isVisible(active)) {
+	      return;
+	    }
+	    const target = isVisible(trigger) ? trigger : getDropdownToggle(trigger);
+	    if (target && isVisible(target)) {
+	      target.focus();
+	    }
+	  });
+	};
+
+	/**
+	 * "Skip to main content" link of the admin pages (WCAG 2.4.1 Bypass Blocks).
+	 *
+	 * The link targets #in_survey_common_action, but the main content container depends on the layout
+	 * (e.g. #in_survey_common or #pjax-content inside a survey). Move the focus to the first one found.
+	 *
+	 * Safe to call multiple times — the listener is only attached once per page load.
+	 */
+	const MAIN_CONTENT_SELECTORS = ['#in_survey_common_action', '#in_survey_common', '#pjax-content', 'main', '[role="main"]'];
+	const skipToMainContent = () => {
+	  if (window.LS && LS._skipToMainContentBound) {
+	    return;
+	  }
+	  LS._skipToMainContentBound = true;
+	  document.addEventListener('click', function (e) {
+	    const link = e.target.closest ? e.target.closest('.ls-skip-link') : null;
+	    if (!link) {
+	      return;
+	    }
+	    const target = MAIN_CONTENT_SELECTORS.map(selector => document.querySelector(selector)).find(element => element !== null);
+	    if (!target) {
+	      return;
+	    }
+	    e.preventDefault();
+	    if (!target.hasAttribute('tabindex')) {
+	      target.setAttribute('tabindex', '-1');
+	    }
+	    target.focus();
+	  });
+	};
+
+	/**
+	 * Links of the admin pages that are announced as buttons (role="button") must react to Space like
+	 * buttons do (WCAG 2.1.1 Keyboard). Enter already works on links.
+	 *
+	 * Safe to call multiple times — the listener is only attached once per page load.
+	 */
+	const BUTTON_LINK_SELECTORS = ['#notification-li .admin-notification-link', '#notification-clear-all > a', '#feature-preview-button', '#admin-menu-user-button',
+	// Icons of the dashboard box form
+	'.option-icon-link'].join(', ');
+
+	/**
+	 * Lets Space activate the admin links that are announced as buttons.
+	 *
+	 * @return {void}
+	 */
+	const spaceActivatesButtonLinks = () => {
+	  if (window.LS && LS._spaceActivatesButtonLinksBound) {
+	    return;
+	  }
+	  LS._spaceActivatesButtonLinksBound = true;
+	  $(document).on('keydown', BUTTON_LINK_SELECTORS, function (e) {
+	    if (e.key === ' ') {
+	      e.preventDefault();
+	      this.click();
+	    }
+	  });
+	};
+
+	/**
+	 * Announces the loading overlay (#ls-loading) to screen readers (WCAG 4.1.3 Status Messages).
+	 *
+	 * The overlay is a status region with a static, visually hidden "Loading..." text that is only
+	 * shown and hidden ($('#ls-loading').show()). Showing an unchanged live region is not announced
+	 * reliably, so its text is set again every time the overlay becomes visible.
+	 *
+	 * Safe to call multiple times — the observer is only attached once per overlay element.
+	 */
+	const announceLoading = () => {
+	  const loading = document.getElementById('ls-loading');
+	  if (!loading || loading.dataset.announceLoadingBound === '1' || typeof MutationObserver === 'undefined') {
+	    return;
+	  }
+	  const textElement = loading.querySelector('.visually-hidden');
+	  if (!textElement) {
+	    return;
+	  }
+	  loading.dataset.announceLoadingBound = '1';
+	  const text = textElement.textContent;
+	  let wasVisible = window.getComputedStyle(loading).display !== 'none';
+	  // Pending restore of the text: A newer appearance of the overlay replaces it, so that one gets the full delay
+	  let restoreTimeout = null;
+	  new MutationObserver(() => {
+	    const isVisible = window.getComputedStyle(loading).display !== 'none';
+	    if (isVisible && !wasVisible) {
+	      window.clearTimeout(restoreTimeout);
+	      textElement.textContent = '';
+	      restoreTimeout = window.setTimeout(() => {
+	        restoreTimeout = null;
+	        textElement.textContent = text;
+	      }, 100);
+	    }
+	    wasVisible = isVisible;
+	  }).observe(loading, {
+	    attributes: true,
+	    attributeFilter: ['style', 'class']
 	  });
 	};
 
@@ -17611,12 +17965,20 @@
 	    closeButton = $(closeButtonHTML),
 	    confirmButton = $(confirmButtonHTML);
 	  let modalObject = null;
+
+	  // Every link gets its own modal: Unique ids for the title and the text that name the dialog
+	  window.LS = window.LS || {};
+	  LS._confirmDeleteModalCount = (LS._confirmDeleteModalCount || 0) + 1;
+	  const titleId = 'confirm-delete-modal-title-' + LS._confirmDeleteModalCount,
+	    textId = 'confirm-delete-modal-text-' + LS._confirmDeleteModalCount,
+	    nameId = 'confirm-delete-modal-name-' + LS._confirmDeleteModalCount;
 	  const combineModal = () => {
 	      const thisContent = contentBlock.clone();
 	      thisContent.append(bodyBlock.clone());
 	      if (confirmTitle !== '') {
 	        const thisHeader = headerBlock.clone();
 	        headlineBlock.text(confirmTitle);
+	        headlineBlock.attr('id', titleId);
 	        thisHeader.append(headlineBlock);
 	        thisHeader.append(closeIcon.clone());
 	        thisContent.prepend(thisHeader);
@@ -17626,6 +17988,15 @@
 	      thisFooter.append(confirmButton.clone());
 	      thisContent.append(thisFooter);
 	      modalObject = outerBlock.clone();
+	      // Accessible name of the dialog: The title, or the confirmation question when there is no title.
+	      // The question gets its own hidden naming element outside the body, since AJAX responses replace the body.
+	      // It keeps the markup, so text alternatives like image alt texts stay part of the name.
+	      if (confirmTitle !== '') {
+	        modalObject.attr('aria-labelledby', titleId).attr('aria-describedby', textId);
+	      } else {
+	        thisContent.append($('<div hidden></div>').attr('id', nameId));
+	        modalObject.attr('aria-labelledby', nameId);
+	      }
 	      modalObject.append(innerBlock.clone().append(thisContent));
 	    },
 	    addForm = function () {
@@ -17643,7 +18014,10 @@
 	      }
 	      formObject.append($("<input type='hidden'>").attr("name", LS.data.csrfTokenName).attr("value", LS.data.csrfToken));
 	      modalObject.find('.modal-body').append(formObject);
-	      modalObject.find('.modal-body').append('<p>' + confirmText + '</p>');
+	      modalObject.find('.modal-body').append($('<p></p>').attr('id', textId).html(confirmText));
+	      // Filled on show, like the body: The markup isn't rendered before the dialog opens
+	      // Without ids: The copy must not duplicate ids of the question in the body
+	      modalObject.find('#' + nameId).html(confirmText).find('[id]').removeAttr('id');
 	      if (showTextArea !== '') {
 	        modalObject.find('form').append('<textarea id="modalTextArea" name="modalTextArea" class="form-control mb-3"></textarea>');
 	      }
@@ -17904,13 +18278,23 @@
 	      }
 
 	      // Load sea_green css again after iframe is fully loaded
+	      // Prefix with the base URL so this also works when LimeSurvey is installed in a subdirectory
+	      const baseUrl = (LS.data.baseUrl || "").replace(/\/$/, "");
 	      handleAppendCssLink({
 	        header: fileManagerIframe.contentWindow.document.head,
-	        linkUrl: "/themes/admin/Sea_Green/css/sea_green.css"
+	        linkUrl: baseUrl + "/themes/admin/Sea_Green/css/sea_green.css"
 	      });
+	      // Dark mode of the admin pages (data-bs-theme, set by AdminTheme::registerAppearanceMode()):
+	      // The dark colours of Sea Green on top
+	      if (document.documentElement.getAttribute("data-bs-theme") === "dark") {
+	        handleAppendCssLink({
+	          header: fileManagerIframe.contentWindow.document.head,
+	          linkUrl: baseUrl + "/themes/admin/Sea_Green/css/sea_green_dark.css"
+	        });
+	      }
 	      handleAppendCssLink({
 	        header: fileManagerIframe.contentWindow.document.head,
-	        linkUrl: "/assets/fonts/font-src/remix/remixicon.css"
+	        linkUrl: baseUrl + "/assets/fonts/font-src/remix/remixicon.css"
 	      });
 	    });
 	  }
@@ -18014,9 +18398,10 @@
 	     * Fetch notification as JSON and show modal
 	     * @param {object} that The notification link
 	     * @param {url} URL to fetch notification as JSON
+	     * @param {boolean} alreadyRead If the notification was already marked as read before showing
 	     * @return
 	     */
-	    __showNotificationModal = (that, url) => {
+	    __showNotificationModal = (that, url, alreadyRead = false) => {
 	      adminCoreLSConsole.log('showNotificationModal');
 	      $.ajax({
 	        url: url,
@@ -18058,7 +18443,8 @@
 	          // Restore focus after __updateNotificationWidget() has completed (or failed).
 	          // Use .always() so focus is restored even if the read-url or widget-refresh
 	          // requests reject.
-	          __notificationIsRead(that).always(() => {
+	          const readRequest = alreadyRead ? $.Deferred().resolve().promise() : __notificationIsRead(that);
+	          readRequest.always(() => {
 	            if (pendingHref) {
 	              window.location.href = pendingHref;
 	            } else {
@@ -18086,10 +18472,12 @@
 	        const status = $(that).data('status');
 
 	        // Important 2 = nag only once (used e.g. for redirect).
+	        // Mark as read before showing: the message may redirect on its own
+	        // (e.g. survey template import), so the modal is never closed.
 	        if (importance == 2 && status == 'new') {
-	          __showNotificationModal(that, url);
-	          // __notificationIsRead is called by the hidden.bs.modal handler
-	          // registered inside __showNotificationModal; no second call needed.
+	          __notificationIsRead(that).always(() => {
+	            __showNotificationModal(that, url, true);
+	          });
 	          adminCoreLSConsole.log('stoploop');
 	          return false; // Stop loop
 	        }
@@ -18345,6 +18733,8 @@
 	      appendToLoad(fileManagerStyle);
 	      appendToLoad(panelClickable);
 	      appendToLoad(window.LS.doToolTip);
+	      // Content loaded by AJAX (e.g. grid updates) may bring new tooltips
+	      appendToLoad(window.LS.doToolTip, 'ajaxComplete');
 	      appendToLoad(panelsAnimation, null, null, 200);
 	      appendToLoad(notificationSystem.initNotification);
 	      appendToLoad(activateSubSubMenues);
@@ -18353,6 +18743,12 @@
 	      appendToLoad(focusStatusMessage, 'pjax:scriptcomplete ready ajaxStop');
 	      appendToLoad(tabsControl, 'pjax:scriptcomplete ready ajaxStop');
 	      dismissTooltipsOnEscapePress();
+	      keepTooltipsHoverable();
+	      restoreFocusAfterModal();
+	      skipToMainContent();
+	      spaceActivatesButtonLinks();
+	      appendToLoad(announceLoading);
+	      bindNotLoggedInHandler();
 	    },
 	    appendToLoad = (fn, event, root, delay) => {
 	      event = event || 'pjax:scriptcomplete ready';

@@ -9,12 +9,13 @@ use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\MultiSelectCo
 use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\NullConditionHandler;
 use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\RangeConditionHandler;
 use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\DateRangeConditionHandler;
+use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\GreaterThanConditionHandler;
+use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\NotEmptyConditionHandler;
 
 class FilterPatcher
 {
     private array $handlers = [];
     private array $filtersRequiredKeys = ['key', 'filterMethod', 'value'];
-    private array $sortAllowedKeys = ['id', 'submitDate'];
 
     public function __construct()
     {
@@ -22,14 +23,17 @@ class FilterPatcher
     }
 
     /**
-     * @param array $filterParams
-     * @param \LSDbCriteria $criteria
-     * @param \CSort $sort
+     * Add the requested filters to the criteria and set the default order (newest first).
+     *
+     * @param array $filterParams Request params, of which "filters" is used
+     * @param \LSDbCriteria $criteria Criteria the filter conditions are merged into
+     * @param \CSort $sort Sort that gets the default order
      * @param array $dataMap Static attribute map of the response transformer.
      * @param array $validColumns Real response columns (system + nested
      *   question/subquestion columns) used to validate filter keys. When empty
      *   no validation is performed, preserving the previous behaviour.
      * @param-out \CSort $sort
+     * @return void
      */
     public function apply(
         array $filterParams,
@@ -38,24 +42,19 @@ class FilterPatcher
         array $dataMap = array(),
         array $validColumns = array()
     ): void {
+        // The response list sorts with ResponseSort, which replaces this order
         $sort->defaultOrder = "id DESC";
-        if (!empty($filterParams['sort'])) {
-            $sortParams = array_intersect_key($filterParams['sort'], array_flip($this->sortAllowedKeys));
-            foreach ($sortParams as $column => $order) {
-                $op = (new SortingHandler());
-                $key = $this->findMapKeyByValue($column, $dataMap);
-                if ($op->canHandle($order)) {
-                    $sort = $op->execute($key, $order);
-                }
-            }
-        }   
         /*
          * http://ls-ce/rest/v1/survey-responses/132241?
          * filters[0][key]=132241X130X2110& filters[0][filterMethod]='contain'& filters[0][value]='Lorem'
          */
         if (!empty($filterParams['filters'])) {
             foreach ($filterParams['filters'] as $filterParam) {
-                if (!empty(array_diff_key(array_flip($this->filtersRequiredKeys), $filterParam))) {
+                if (
+                    !is_array($filterParam)
+                    || !empty(array_diff_key(array_flip($this->filtersRequiredKeys), $filterParam))
+                    || !is_string($filterParam['filterMethod'])
+                ) {
                     continue;
                 }
                 $key = is_string($filterParam['key'])
@@ -91,6 +90,44 @@ class FilterPatcher
         }
     }
 
+    /**
+     * Strict check for callers that must not silently skip filters (e.g. exports).
+     *
+     * @param array $filters
+     * @param array $dataMap
+     * @param array $validColumns
+     * @throws \InvalidArgumentException
+     */
+    public function validate(array $filters, array $dataMap, array $validColumns): void
+    {
+        foreach ($filters as $filter) {
+            if (
+                !is_array($filter)
+                || !empty(array_diff_key(array_flip($this->filtersRequiredKeys), $filter))
+                || !is_string($filter['key'])
+                || !is_string($filter['filterMethod'])
+            ) {
+                throw new \InvalidArgumentException('Invalid filters specified');
+            }
+
+            $supported = false;
+            foreach ($this->handlers as $handler) {
+                $supported = $supported || (new $handler())->canHandle($filter['filterMethod']);
+            }
+            if (!$supported) {
+                throw new \InvalidArgumentException('Invalid filter method specified');
+            }
+
+            $key = $this->findMapKeyByValue($filter['key'], $dataMap);
+            if ($key === 'completed') {
+                $key = 'submitdate';
+            }
+            if (empty($validColumns) || !$this->isAllowedKey($key, $dataMap, $validColumns)) {
+                throw new \InvalidArgumentException('Invalid filter key specified');
+            }
+        }
+    }
+
     public function registerHandlers(): void
     {
         $this->addHandler(EqualConditionHandler::class);
@@ -98,6 +135,8 @@ class FilterPatcher
         $this->addHandler(RangeConditionHandler::class);
         $this->addHandler(DateRangeConditionHandler::class);
         $this->addHandler(MultiSelectConditionHandler::class);
+        $this->addHandler(GreaterThanConditionHandler::class);
+        $this->addHandler(NotEmptyConditionHandler::class);
     }
 
     public function addHandler(string $handler): void

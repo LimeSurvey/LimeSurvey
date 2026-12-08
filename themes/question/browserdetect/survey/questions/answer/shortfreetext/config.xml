@@ -44,7 +44,6 @@
             <filename>css/browserdetect.css</filename>
         </css>
         <js>
-            <filename>scripts/bowser.min.js</filename>
             <filename>scripts/proxydetect.js</filename>
             <filename>scripts/browserdetect.js</filename>
         </js>
@@ -62,7 +61,111 @@
             </options>
             <default>no</default>
             <help>Show also the platform information of the participant</help>
-            <caption>Show Platform information: </caption>
+            <caption>Show platform information:</caption>
+        </attribute>
+        <!--
+            Short text settings without use for the browser detection, or breaking it: the answer is set by a script.
+            An attribute with an empty inputtype removes the inherited one.
+        -->
+        <attribute>
+            <name>prefix</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>suffix</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>placeholder</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>text_input_width</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>input_size</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>display_rows</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>maximum_chars</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>numbers_only</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_action</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_disable_next</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_disable_prev</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_countdown_message</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_timer_style</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_message_delay</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_message</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_message_style</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_warning</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_warning_display_time</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_warning_message</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_warning_style</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_warning_2</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_warning_2_display_time</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_warning_2_message</name>
+            <inputtype></inputtype>
+        </attribute>
+        <attribute>
+            <name>time_limit_warning_2_style</name>
+            <inputtype></inputtype>
         </attribute>
     </attributes>
 

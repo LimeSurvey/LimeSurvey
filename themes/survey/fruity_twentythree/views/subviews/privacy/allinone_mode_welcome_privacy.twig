@@ -18,9 +18,15 @@
     When survey is in All In One mode, if welcome or privacy message are activated, they must be shown on the page.
 #}
 {% if aSurveyInfo.format == 'A' %}
-    {% if not aSurveyInfo.showwelcome is defined or not aSurveyInfo.showwelcome != 'N' %}
-        {{ include('./subviews/messages/welcome.twig') }}
+    {% if aSurveyInfo.showwelcome is not defined or aSurveyInfo.showwelcome != 'N' %}
+        {# welcome.twig also renders the privacy message, so the welcome image (if set) wraps it too #}
+        {% set welcomeHtml %}{{ include('./subviews/messages/welcome.twig') }}{% endset %}
+        {{ welcomeHtml }}
+        {# A theme's own welcome.twig may not render the privacy message: without it, the data policy can't be accepted and the survey can't be submitted #}
+        {% if '<!-- Privacy message -->' not in welcomeHtml %}
+            {{ include('./subviews/privacy/privacy.twig') }}
+        {% endif %}
+    {% else %}
+        {{ include('./subviews/privacy/privacy.twig') }}
     {% endif %}
-
-    {{ include('./subviews/privacy/privacy.twig') }}
 {% endif %}

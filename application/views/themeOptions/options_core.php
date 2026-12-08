@@ -6,7 +6,7 @@ $dropdown_options['font'] = ($bInherit ? '<option value="inherit">' . gT("Inheri
     "Inherited value:"
 ) . ' ' . (isset($oParentOptions['font']) ? $oParentOptions['font'] : '') . ']</option>' : '');
 
-/** @var string The html for image file dropdown options */
+/** @var string The html for the options of the image file dropdowns */
 $imageOptions = '';
 $optgroup = '';
 foreach ($aTemplateConfiguration['imageFileList'] as $image) {
@@ -15,80 +15,37 @@ foreach ($aTemplateConfiguration['imageFileList'] as $image) {
         if ($optgroup != '') {
             $imageOptions .= '</optgroup>';
         }
-        $imageOptions .= '<optgroup label="' . $image['group'] . '">';
+        $imageOptions .= '<optgroup label="' . CHtml::encode($image['group']) . '">';
         $optgroup = $image['group'];
     }
-    $imageOptions .= '<option data-lightbox-src="' . $image['preview'] . '" value="' . $image['filepath'] . '">' . $image['filename'] . '</option>';
+    $imageOptions .= '<option data-lightbox-src="' . CHtml::encode($image['preview']) . '" value="' . CHtml::encode($image['filepath']) . '">' . CHtml::encode($image['filename']) . '</option>';
+}
+if ($optgroup != '') {
+    $imageOptions .= '</optgroup>';
 }
 
-// Add extra info needed for theme options of type "imagefile" (preview path and filename)
+// The inherited value of an image file option is the option value (e.g. "image::theme::files/logo.png"),
+// the path relative to the root folder (e.g. "themes/survey/vanilla/files/logo.png")
+// or the path relative to the theme folder (e.g. "./files/logo.png")
+$imagesByRootPath = array_column($aTemplateConfiguration['imageFileList'], null, 'filepathOptions');
 foreach ($aOptionAttributes['optionAttributes'] as $attributeName => &$attribute) {
-    if ($attribute['type'] == 'imagefile') {
-        if (!isset($oParentOptions[$attributeName])) {
-            continue;
-        }
-        if (isset($aTemplateConfiguration['imageFileList'][$oParentOptions[$attributeName]])) {
-            $image = $aTemplateConfiguration['imageFileList'][$oParentOptions[$attributeName]];
-            $attribute['preview'] = $image['preview'];
-            $attribute['filename'] = $image['filename'];
-        } else {
-            $attribute['preview'] = '';
-            $attribute['filename'] = '';
-        }
+    if ($attribute['type'] !== 'imagefile') {
+        continue;
+    }
+    $attribute['inheritpreview'] = '';
+    $parentValue = $oParentOptions[$attributeName] ?? null;
+    if (!is_string($parentValue)) {
+        continue;
+    }
+    if (strpos($parentValue, './') === 0) {
+        $parentValue = 'image::theme::' . substr($parentValue, 2);
+    }
+    $parentImage = $aTemplateConfiguration['imageFileList'][$parentValue] ?? $imagesByRootPath[$parentValue] ?? null;
+    if ($parentImage !== null) {
+        $attribute['inheritpreview'] = $parentImage['preview'];
     }
 }
 unset($attribute);
-
-/**
- * @todo: Convert backgroundimagefile and brandlogofile to 'imagefile' type
- */
-// background file
-$backgroundImageFile = '';
-$backgroundfileInheritPreview = '';
-$optgroup = '';
-foreach ($aTemplateConfiguration['imageFileList'] as $image) {
-    if ($image['group'] != $optgroup) {
-        if ($optgroup != '') {
-            $backgroundImageFile .= '</optgroup>';
-        }
-        $backgroundImageFile .= '<optgroup label="' . $image['group'] . '">';
-        $optgroup = $image['group'];
-    }
-
-    $backgroundImageFile .= '</optgroup>';
-
-    if (isset($oParentOptions['backgroundimagefile']) && ($oParentOptions['backgroundimagefile'] == $image['filepath'] || $oParentOptions['backgroundimagefile'] == $image['filepathOptions'])) {
-        $backgroundfileInheritPreview = $image['preview'];
-        $backgroundfileInheritFilename = $image['filename'];
-    }
-
-    $backgroundImageFile .= '<option data-lightbox-src="' . $image['preview'] . '" value="' . $image['filepath'] . '">' . $image['filename'] . '</option>';
-}
-
-$aOptionAttributes['optionAttributes']['backgroundimagefile']['dropdownoptions'] = $backgroundImageFile;
-
-// brand logo file
-$brandlogo = '';
-$logofileInheritPreview = '';
-$optgroup = '';
-foreach ($aTemplateConfiguration['imageFileList'] as $image) {
-    if ($image['group'] != $optgroup) {
-        if ($optgroup != '') {
-            $brandlogo .= '</optgroup>';
-        }
-        $brandlogo .= '<optgroup label="' . $image['group'] . '">';
-        $optgroup = $image['group'];
-    }
-
-    $brandlogo .= '</optgroup>';
-
-    if (isset($oParentOptions['brandlogofile']) && ($oParentOptions['brandlogofile'] == $image['filepath'] || $oParentOptions['brandlogofile'] == $image['filepathOptions'])) {
-        $logofileInheritPreview = $image['preview'];
-    }
-
-    $brandlogo .= '<option data-lightbox-src="' . $image['preview'] . '" value="' . $image['filepath'] . '">' . $image['filename'] . '</option>';
-}
-$aOptionAttributes['optionAttributes']['brandlogofile']['dropdownoptions'] = $brandlogo;
 ?>
 
 <?php foreach ($aOptionAttributes['categories'] as $key => $category) : ?>
@@ -201,9 +158,11 @@ $aOptionAttributes['optionAttributes']['brandlogofile']['dropdownoptions'] = $br
                                 <!-- colorpicker type -->
                                 <div class="input-group">
                                     <div class="input-group-text style__colorpicker">
-                                        <input type="color" name="<?= $attributeKey ?>_picker" data-value="<?= $sParentOption ?>" class="selector__colorpicker-inherit-value"/>
+                                        <input type="color" name="<?= $attributeKey ?>_picker" data-value="<?= CHtml::encode($sParentOption) ?>" class="selector__colorpicker-inherit-value"/>
                                     </div>
-                                    <input id="<?= $attributeKey ?>" type="text" name="<?= $attributeKey ?>" data-inheritvalue="<?= $sParentOption ?>" value="inherit"
+                                    <?php // An inherited color is shown as an empty field with a placeholder, see themeoptions-core.js ?>
+                                    <input id="<?= $attributeKey ?>" type="text" name="<?= $attributeKey ?>" data-inheritvalue="<?= CHtml::encode($sParentOption) ?>" value=""
+                                           <?= $bInherit ? 'placeholder="' . gT("Inherit") . ' [' . gT("Inherited value:") . ' ' . CHtml::encode($sParentOption) . ']"' : '' ?>
                                            class="selector_option_value_field selector__color-picker form-control simple_edit_options_<?= $attributeKey ?>"/>
                                     <?php if ($bInherit && isset($sParentOption)) : ?>
                                         <div class="input-group-text">
@@ -244,24 +203,10 @@ $aOptionAttributes['optionAttributes']['brandlogofile']['dropdownoptions'] = $br
                                 <!-- dropdown type -->
                                 <div class="col-12">
                                     <select class="<?= $classValue ?>" <?= $parentDataAttribute ?>
-                                            data-inheritvalue="<?= ($attributeKey === 'font' && isset($sPackagesToLoad) ? htmlspecialchars($sPackagesToLoad) : $sParentOption) ?>"
+                                            data-inheritvalue="<?= ($attributeKey === 'font' && isset($sPackagesToLoad) ? htmlspecialchars($sPackagesToLoad) : CHtml::encode($sParentOption)) ?>"
                                             id="simple_edit_options_<?= $attributeKey ?>" name="<?= $attributeKey ?>">
                                         <?php if ($bInherit) : ?>
-                                            <?php
-                                            $dataAttributes = '';
-                                            $lightboxSrc = '';
-                                            $inheritedValue = isset($sParentOption) ? $sParentOption : '';
-                                            if ($attributeKey === 'backgroundimagefile' && !empty($backgroundfileInheritPreview)) {
-                                                $lightboxSrc = $backgroundfileInheritPreview;
-                                            } elseif ($attributeKey === 'brandlogofile' && !empty($logofileInheritPreview)) {
-                                                $lightboxSrc = $logofileInheritPreview;
-                                            }
-                                            if ($category === 'Images') {
-                                                $dataAttributes = 'data-lightbox-src="' . $lightboxSrc . '"';
-                                            }
-                                            ?>
-
-                                            <option <?= $dataAttributes ?> value="inherit"><?= gT("Inherit") ?>[<?= gT("Inherited value:") ?> <?= $inheritedValue ?>]</option>
+                                            <option value="inherit"><?= gT("Inherit") ?> [<?= gT("Inherited value:") ?> <?= CHtml::encode($attribute['inheritedvaluelabel'] ?? $sParentOption) ?>]</option>
                                         <?php endif; ?>
                                         <?php // dropdown options from config.xml file ?>
                                         <?= $aOptionAttributes['optionAttributes'][$attributeKey]['dropdownoptions'] ?>
@@ -277,20 +222,14 @@ $aOptionAttributes['optionAttributes']['brandlogofile']['dropdownoptions'] = $br
                                 <!-- imagefile type -->
                                 <div class="col-12">
                                     <?php // Fields linked to a parent option (Yes/No switch) need a class and data-parent attribute ?>
-                                    <select class="form-select selector_option_value_field selector_option_value_field selector_image_selector"
+                                    <select class="form-select selector_option_value_field selector_image_selector<?= $hasParent ? ' selector_radio_childfield' : '' ?>"
                                             <?= $parentDataAttribute ?>
-                                            data-inheritvalue="<?= $sParentOption ?>"
+                                            data-inheritvalue="<?= CHtml::encode($sParentOption) ?>"
                                             id="simple_edit_options_<?= $attributeKey ?>"
                                             name="<?= $attributeKey ?>">
                                         <?php if ($bInherit) : ?>
-                                            <?php
-                                            if (isset($attribute['preview'])) {
-                                                $inheritedValue = $attribute['preview'];
-                                            } else {
-                                                $inheritedValue = isset($sParentOption) ? $sParentOption : '';
-                                            }
-                                            ?>
-                                            <option value="inherit"><?= gT("Inherit") ?>[<?= gT("Inherited value:") ?> <?= $inheritedValue ?>]</option>
+                                            <?php // An inherited value that matches no listed image gets no preview, so it is not marked as a missing image ?>
+                                            <option <?= $attribute['inheritpreview'] !== '' ? 'data-lightbox-src="' . CHtml::encode($attribute['inheritpreview']) . '"' : '' ?> value="inherit"><?= gT("Inherit") ?> [<?= gT("Inherited value:") ?> <?= CHtml::encode($sParentOption) ?>]</option>
                                         <?php endif; ?>
                                         <?php // Dropdown options for image files ?>
                                         <?= $imageOptions ?>
@@ -302,7 +241,7 @@ $aOptionAttributes['optionAttributes']['brandlogofile']['dropdownoptions'] = $br
                                     <select class="selector_option_value_field form-select simple_edit_options_checkicon" <?= $parentDataAttribute ?>
                                             id="simple_edit_options_<?= $attributeKey ?>" name="<?= $attributeKey ?>">
                                         <?php if ($bInherit) : ?>
-                                            <option value="inherit"><?= gT("Inherit") ?>[<?= gT("Inherited value:") ?> <?= ($sParentOption ?? '') ?>]</option>
+                                            <option value="inherit"><?= gT("Inherit") ?> [<?= gT("Inherited value:") ?> <?= CHtml::encode($sParentOption ?? '') ?>]</option>
                                         <?php endif; ?>
                                         <?php // dropdown options from config.xml file ?>
                                         <?= $aOptionAttributes['optionAttributes'][$attributeKey]['dropdownoptions'] ?>
@@ -310,13 +249,13 @@ $aOptionAttributes['optionAttributes']['brandlogofile']['dropdownoptions'] = $br
                                     <div class="input-group-text selector__<?= $attributeKey ?>-preview">
                                         (
                                         <?php if ($attribute['library'] === 'remixicon') : ?>
-                                            <i class="ri-" data-inheritvalue="<?= $sParentOption ?>">
-                                                &#x<?= $sParentOption ?>
+                                            <i class="ri-" data-inheritvalue="<?= CHtml::encode($sParentOption ?? '') ?>">
+                                                &#x<?= CHtml::encode($sParentOption ?? '') ?>
                                             </i>
                                         <?php else : ?>
-                                            <i class="fa" data-inheritvalue="<?= $sParentOption ?>"
+                                            <i class="fa" data-inheritvalue="<?= CHtml::encode($sParentOption ?? '') ?>"
                                                style=" background-color: #328637; color: white; width: 16px; height: 16px;  padding: 3px; font-size: 11px; ">
-                                                &#x<?= $sParentOption ?>
+                                                &#x<?= CHtml::encode($sParentOption ?? '') ?>
                                             </i>
                                         <?php endif; ?>
                                         )
@@ -345,12 +284,12 @@ $aOptionAttributes['optionAttributes']['brandlogofile']['dropdownoptions'] = $br
                                 <div class="col-12">
                                     <input type="text" class="form-control selector-numerical-input selector_text_option_value_field selector_radio_childfield"
                                            <?= $parentDataAttribute ?> id="simple_edit_options_<?= $attributeKey ?>" name="<?= $attributeKey ?>"
-                                           title="<?= gT("Inherited value:") ?> <?= $sParentOption ?>"/>
+                                           title="<?= gT("Inherited value:") ?> <?= CHtml::encode($sParentOption) ?>"/>
                                 </div>
                             <?php endif; ?>
                         </div>
-                        <?php if ($attribute['type'] === 'imagefile' || ($category == 'Images' && $attribute['type'] == 'dropdown')) : ?>
-                            <!-- imagefile, dropdown type -->
+                        <?php if ($attribute['type'] === 'imagefile' || ($category === 'Images' && $attribute['type'] === 'dropdown')) : ?>
+                            <!-- imagefile type and dropdowns of the Images category -->
                             <div class="col-2">
                                 <label class="form-label">&nbsp;</label>
                                 <div class="col-12">
@@ -371,13 +310,17 @@ $aOptionAttributes['optionAttributes']['brandlogofile']['dropdownoptions'] = $br
                         <div class="row ls-space margin bottom-15">
                             <div class="col-4">
                                 <label>
-                                    <?php printf(gT("Upload an image (maximum size: %d MB):"), getMaximumFileUploadSize() / 1024 / 1024); ?>
+                                    <?php if (isFileUploadSizeLimited()) {
+                                        printf(gT("Upload an image (maximum size: %d MB):"), getMaximumFileUploadSize() / 1024 / 1024);
+                                    } else {
+                                        eT("Upload an image:");
+                                    } ?>
                                 </label>
                             </div>
                             <div class="col-8">
                                 <span id="fileselector_frontend">
                                     <label class="btn btn-outline-secondary" for="upload_image_frontend" role="button" tabindex="0">
-                                    <input class="d-none" id="upload_image_frontend" name="upload_image_frontend" type="file">
+                                    <input class="d-none" id="upload_image_frontend" name="upload_image_frontend" type="file" accept="<?= CHtml::encode(getFileInputAcceptValue(App()->getConfig('allowedthemeimageformats'))) ?>">
                                         <i class="ri-upload-fill ls-space margin right-10"></i>
                                         <?php eT("Upload"); ?>
                                     </label>

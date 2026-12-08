@@ -40,49 +40,48 @@ if ($bShowInherited) {
     $formatSelectOptions['I'] = $oSurveyOptions->format . " ᴵ";
 }
 ?>
-<?php if ($action == 'editsurveysettings'): ?>
-<?php
-$sConfirmLanguageScript = "
-        $(document).on('submit','#globalsetting',function(){
-        if(!ConfirmLanguageChange('" . gT("All questions, answers, etc for removed languages will be lost. Are you sure?", "js") . "')){
-            return false;
-        }
-        });
-
-        function ConfirmLanguageChange(confirmtxt) {
-
-            if ($('#oldlanguages').val().trim()=='') {
-                mylangs= [];
-            } else {
-                mylangs=$('#oldlanguages').val().split(' ');
+<?php if ($action == 'editsurveysettings') : ?>
+    <?php
+    $sConfirmLanguageScript = "
+            $(document).on('submit','#globalsetting',function(){
+            if(!ConfirmLanguageChange('" . gT("All questions, answers, etc for removed languages will be lost. Are you sure?", "js") . "')){
+                return false;
             }
+            });
 
-            if (checkSelect2Languages(mylangs)) {
-                return true;
-            } else {
-                return confirm(confirmtxt);
-            }
-        }
+            function ConfirmLanguageChange(confirmtxt) {
 
-        function checkSelect2Languages(mylangs) {
-            newLanguages=$('#additional_languages').val();
-            for (x = 0; x < mylangs.length; x++) {
-                if ($.inArray(mylangs[x],newLanguages)==-1) {
-                    return false;
+                if ($('#oldlanguages').val().trim()=='') {
+                    mylangs= [];
+                } else {
+                    mylangs=$('#oldlanguages').val().split(' ');
+                }
+
+                if (checkSelect2Languages(mylangs)) {
+                    return true;
+                } else {
+                    return confirm(confirmtxt);
                 }
             }
-            return true;
-        }
-    ";
-Yii::app()->getClientScript()->registerScript("GeneralOption-confirm-language", $sConfirmLanguageScript, LSYii_ClientScript::POS_POSTSCRIPT);
-// var_dump($owner);
-?>
+
+            function checkSelect2Languages(mylangs) {
+                newLanguages=$('#additional_languages').val();
+                for (x = 0; x < mylangs.length; x++) {
+                    if ($.inArray(mylangs[x],newLanguages)==-1) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        ";
+    Yii::app()->getClientScript()->registerScript("GeneralOption-confirm-language", $sConfirmLanguageScript, LSYii_ClientScript::POS_POSTSCRIPT);
+    ?>
 
 <!-- Container -->
 <div class="row">
     <div class="col-lg-6 col-12">
         <?php if ($bShowAllOptions === true) { ?>
-            <?php if (!$oSurvey->isNewRecord): ?>
+            <?php if (!$oSurvey->isNewRecord) : ?>
                 <!-- Survey Languages -->
                 <div class="mb-3">
                     <label id="additional_languages_label" class=" form-label" for='additional_languages'><?php eT("Survey languages:"); ?></label>
@@ -90,7 +89,8 @@ Yii::app()->getClientScript()->registerScript("GeneralOption-confirm-language", 
                         <?php
                         $aAllLanguages = getLanguageDataRestricted(false, 'short');
 
-                        Yii::app()->getController()->widget('ext.admin.survey.LanguagesWidget.LanguagesWidget',
+                        Yii::app()->getController()->widget(
+                            'ext.admin.survey.LanguagesWidget.LanguagesWidget',
                             array(
                                 'asDropDownList' => true,
                                 'htmlOptions' => array('multiple' => 'multiple', 'style' => "width: 100%", 'class' => 'form-select', 'aria-labelledby' => 'additional_languages_label'),
@@ -112,7 +112,8 @@ Yii::app()->getClientScript()->registerScript("GeneralOption-confirm-language", 
                 <div class="mb-3">
                     <label id="language_label" class=" form-label" for="language"><?php eT("Base language:"); ?></label>
                     <div class="">
-                        <?php $this->widget('yiiwheels.widgets.select2.WhSelect2',
+                        <?php $this->widget(
+                            'yiiwheels.widgets.select2.WhSelect2',
                             array(
                                 'asDropDownList' => true,
                                 'htmlOptions' => array('id' => 'language', 'style' => "width: 100%", 'aria-labelledby' => 'language_label'),
@@ -127,12 +128,14 @@ Yii::app()->getClientScript()->registerScript("GeneralOption-confirm-language", 
             <?php endif; ?>
         <?php } ?>
         <!-- Survey owner -->
-        <?php
-        if (isset($oSurvey->owner_id) && Yii::app()->session['loginID'] == $oSurvey->owner_id || Permission::model()->hasGlobalPermission('superadmin', 'read')):?>
+        <?php $canChangeOwner = isset($oSurvey->owner_id) && Yii::app()->session['loginID'] == $oSurvey->owner_id || Permission::model()->hasGlobalPermission('superadmin', 'read'); ?>
+        <?php if ($canChangeOwner) : ?>
             <div class="mb-3">
                 <label id="owner_id_label" class="form-label" for="owner_id"><?php eT("Survey owner:"); ?></label>
-                <div class=""><?php
-                    Yii::app()->getController()->widget('yiiwheels.widgets.select2.WhSelect2',
+                <div class="">
+                    <?php
+                    Yii::app()->getController()->widget(
+                        'yiiwheels.widgets.select2.WhSelect2',
                         array(
                             'asDropDownList' => true,
                             'htmlOptions' => array(
@@ -157,19 +160,19 @@ Yii::app()->getClientScript()->registerScript("GeneralOption-confirm-language", 
             <?php $admin = $oSurvey->admin; ?>
             <div class="row">
                 <div class="col-12 col-lg-8 content-right">
-                    <label class=" form-label" for='admin'><?php eT("Administrator:"); ?></label>
+                    <label id="admin-label" class=" form-label" for='admin'><?php eT("Administrator:"); ?></label>
                     <input class="form-control inherit-edit <?php echo($bShowInherited && $admin === 'inherit' ? 'd-none' : 'd-block'); ?>" type='text' size='50' id='admin' name='admin'
                            value="<?php echo htmlspecialchars((string) $admin); ?>" data-inherit-value="inherit" data-saved-value="<?php echo htmlspecialchars((string) $admin); ?>"/>
                     <input class="form-control inherit-readonly <?php echo($bShowInherited && $admin === 'inherit' ? 'd-block' : 'd-none'); ?>" type='text' size='50'
                            value="<?php echo htmlspecialchars((string) $oSurveyOptions->admin); ?>" readonly/>
                 </div>
                 <div class="col-12 col-lg-4 content-right <?php echo($bShowInherited ? 'd-block' : 'd-none'); ?>">
-                    <label class=" form-label content-center col-12" for='admin'><?php eT("Inherit:"); ?></label>
+                    <label id="adminbutton-label" class="form-label content-center col-12"><?php eT("Inherit:"); ?></label>
                     <?php $this->widget('ext.ButtonGroupWidget.ButtonGroupWidget', [
                         'name'          => 'adminbutton',
+                        'ariaLabelledBy' => 'admin-label adminbutton-label',
                         'checkedOption' => ($bShowInherited && $admin === 'inherit' ? 'Y' : 'N'),
                         'selectOptions' => $optionsOnOff,
-                        'ariaLabel'    => gT('Inherit:'),
                         'htmlOptions'   => [
                             'class' => 'text-option-inherit'
                         ]
@@ -184,19 +187,19 @@ Yii::app()->getClientScript()->registerScript("GeneralOption-confirm-language", 
             <?php $adminemail = $oSurvey->adminemail; ?>
             <div class="row">
                 <div class="col-12 col-lg-8 content-right">
-                    <label class=" form-label" for='adminemail'><?php eT("Administrator email address:"); ?></label>
+                    <label id="adminemail-label" class=" form-label" for='adminemail'><?php eT("Administrator email address:"); ?></label>
                     <input class="form-control inherit-edit <?php echo($bShowInherited && $adminemail === 'inherit' ? 'd-none' : 'd-block'); ?>" type='<?php echo ($bShowInherited) ? 'text' : 'email'; ?>'
                            size='50' id='adminemail' name='adminemail' value="<?php echo htmlspecialchars((string) $adminemail); ?>" data-inherit-value="inherit" data-saved-value="<?php echo htmlspecialchars((string) $adminemail); ?>"/>
                     <input class="form-control inherit-readonly <?php echo($bShowInherited && $adminemail === 'inherit' ? 'd-block' : 'd-none'); ?>" type='text' size='50'
                            value="<?php echo htmlspecialchars((string) $oSurveyOptions->adminemail); ?>" readonly/>
                 </div>
                 <div class="col-12 col-lg-4 content-right <?php echo($bShowInherited ? 'd-block' : 'd-none'); ?>">
-                    <label class=" form-label content-center col-12" for='adminemail'><?php eT("Inherit:"); ?></label>
+                    <label id="adminemailbutton-label" class="form-label content-center col-12"><?php eT("Inherit:"); ?></label>
                     <?php $this->widget('ext.ButtonGroupWidget.ButtonGroupWidget', [
                         'name'          => 'adminemailbutton',
+                        'ariaLabelledBy' => 'adminemail-label adminemailbutton-label',
                         'checkedOption' => ($bShowInherited && $adminemail === 'inherit' ? 'Y' : 'N'),
                         'selectOptions' => $optionsOnOff,
-                        'ariaLabel'    => gT('Inherit:'),
                         'htmlOptions'   => [
                             'class' => 'text-option-inherit'
                         ]
@@ -211,7 +214,7 @@ Yii::app()->getClientScript()->registerScript("GeneralOption-confirm-language", 
             <?php $bounce_email = $oSurvey->bounce_email; ?>
             <div class="row">
                 <div class="col-12 col-lg-8 content-right">
-                    <label class=" form-label" for='bounce_email'><?php eT("Bounce email address:"); ?></label>
+                    <label id="bounce_email-label" class=" form-label" for='bounce_email'><?php eT("Bounce email address:"); ?></label>
                     <input class="form-control inherit-edit <?php echo($bShowInherited && $bounce_email === 'inherit' ? 'd-none' : 'd-block'); ?>"
                            type='<?php echo ($bShowInherited) ? 'text' : 'email'; ?>' size='50' id='bounce_email' name='bounce_email' value="<?php echo htmlspecialchars((string) $bounce_email); ?>"
                            data-inherit-value="inherit" data-saved-value="<?php echo htmlspecialchars((string) $bounce_email); ?>"/>
@@ -219,12 +222,12 @@ Yii::app()->getClientScript()->registerScript("GeneralOption-confirm-language", 
                            value="<?php echo htmlspecialchars((string) $oSurveyOptions->bounce_email); ?>" readonly/>
                 </div>
                 <div class="col-12 col-lg-4 content-right <?php echo($bShowInherited ? 'd-block' : 'd-none'); ?>">
-                    <label class=" form-label content-center col-12" for='bounce_email'><?php eT("Inherit:"); ?></label>
+                    <label id="bounce_emailbutton-label" class="form-label content-center col-12"><?php eT("Inherit:"); ?></label>
                     <?php $this->widget('ext.ButtonGroupWidget.ButtonGroupWidget', [
                         'name'          => 'bounce_emailbutton',
+                        'ariaLabelledBy' => 'bounce_email-label bounce_emailbutton-label',
                         'checkedOption' => ($bShowInherited && $bounce_email === 'inherit' ? 'Y' : 'N'),
                         'selectOptions' => $optionsOnOff,
-                        'ariaLabel'    => gT('Inherit:'),
                         'htmlOptions'   => [
                             'class' => 'text-option-inherit '
                         ]
@@ -232,8 +235,7 @@ Yii::app()->getClientScript()->registerScript("GeneralOption-confirm-language", 
                 </div>
             </div>
         </div>
-
-            <?php else: ?>
+<?php else : ?>
             <!-- End URL -->
             <div class="mb-3">
                 <label class=" form-label" for='url'><?php eT("End URL:"); ?></label>
@@ -289,7 +291,7 @@ Yii::app()->getClientScript()->registerScript("GeneralOption-confirm-language", 
                     <input type='email' size='50' class="form-control" id='bounce_email' name='bounce_email' value='<?php echo $owner['bounce_email']; ?>'/>
                 </div>
             </div>
-        <?php endif; ?>
+<?php endif; ?>
     </div>
     <div class="col-lg-6 col-12">
 
@@ -298,7 +300,8 @@ Yii::app()->getClientScript()->registerScript("GeneralOption-confirm-language", 
             <div class="mb-3">
                 <label id="gsid_label" class=" form-label" for='gsid'><?php eT("Group:"); ?></label>
                 <div class="">
-                    <?php $this->widget('yiiwheels.widgets.select2.WhSelect2',
+                    <?php $this->widget(
+                        'yiiwheels.widgets.select2.WhSelect2',
                         array(
                             'asDropDownList' => true,
                             'htmlOptions' => array('style' => "width: 100%", 'aria-labelledby' => 'gsid_label'),
@@ -314,16 +317,25 @@ Yii::app()->getClientScript()->registerScript("GeneralOption-confirm-language", 
 
         <!-- Format -->
         <div class="mb-3">
-            <label class=" form-label" for='format'><?php eT("Format:"); ?></label>
+            <label id="format-label" class="form-label"><?php eT("Format:"); ?></label>
             <div>
                 <?php $this->widget('ext.ButtonGroupWidget.ButtonGroupWidget', [
                     'name'          => 'format',
+                    'ariaLabelledBy' => 'format-label',
                     'checkedOption'         => $oSurvey->format,
                     'selectOptions' => $formatSelectOptions,
-                    'ariaLabel'    => gT('Format:'),
                 ]); ?>
             </div>
         </div>
+        <!-- Internal title: survey-only, visible only when question codes are shown (resolved through inheritance) -->
+        <?php if ($bShowAllOptions === true && $oSurvey instanceof Survey && $oSurvey->getShowsQuestionCodes()) { ?>
+            <div class="mb-3" >
+                <label id="internal_title_label" class="form-label" for='code'><?php eT("Internal title:"); ?></label>
+                <div class="">
+                    <input type='text' size='30' maxlength='128' class="form-control" id='code' name='code' value='<?php echo htmlspecialchars((string) $oSurvey->code); ?>'/>
+                </div>
+            </div>
+        <?php } ?>
         <!-- Theme -->
         <div class="mb-3" >
             <label id="template_label" class="form-label" for='template'><?php eT("Theme:"); ?></label>
@@ -338,7 +350,7 @@ Yii::app()->getClientScript()->registerScript("GeneralOption-confirm-language", 
                     <?php
                     foreach ($aTemplateList as $templateEntry) {
                         $templateName = $templateEntry['name'];
-                    ?>
+                        ?>
                             <option value='<?php echo CHtml::encode($templateName); ?>'
                                 <?php if ($oSurvey->template && htmlspecialchars((string) $templateName) === $themeConf->template_name && $oSurvey->template !== 'inherit') { ?>
                                     selected='selected'

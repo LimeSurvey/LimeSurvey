@@ -79,7 +79,7 @@ class Plugin extends LSActiveRecord
         // TODO: Works on all SQL systems?
         $sql = "UPDATE {{plugins}} SET load_error = 1, load_error_message = :error_message WHERE id = :id";
         $params = [
-            ':error_message' => $error['message'] . ' ' . $error['file'],
+            ':error_message' => self::getLoadErrorMessage($error),
             ':id' => $this->id
         ];
         $rowNumber = \Yii::app()->db->createCommand($sql)->bindValues($params)->execute();
@@ -461,12 +461,38 @@ class Plugin extends LSActiveRecord
     }
 
     /**
-     * @param Plugin|null $plugin
+     * Builds the load error message that is saved and shown in the plugin manager.
+     * Server paths are shown relative to the LimeSurvey root folder (or the upload
+     * folder), so the full server path is not exposed in the admin interface.
+     *
+     * @param array $error Array with 'message' and 'file' keys (as get from error_get_last).
+     * @return string
+     */
+    public static function getLoadErrorMessage(array $error)
+    {
+        $message = trim($error['message'] . ' ' . $error['file']);
+        return str_replace(
+            [
+                App()->getConfig('uploaddir') . DIRECTORY_SEPARATOR,
+                App()->getConfig('rootdir') . DIRECTORY_SEPARATOR
+            ],
+            [
+                'upload' . DIRECTORY_SEPARATOR,
+                ''
+            ],
+            $message
+        );
+    }
+
+    /**
+     * Marks an installed plugin as faulty, unless debug mode is set.
+     *
+     * @param Plugin $plugin The installed plugin
      * @param string $pluginName
      * @param array $error Array with 'message' and 'file' keys (as get from error_get_last).
      * @return int Rows affected, always 0 for debug >=2
      */
-    public static function handlePluginLoadError($plugin, $pluginName, array $error)
+    public static function handlePluginLoadError(Plugin $plugin, $pluginName, array $error)
     {
         if (App()->getConfig('debug') >= 2) {
             return 0;
@@ -475,28 +501,17 @@ class Plugin extends LSActiveRecord
     }
 
     /**
-     * @param Plugin|null $plugin
+     * Marks an installed plugin as faulty. Plugins that are not installed are never saved,
+     * they are just reported as faulty when scanning the plugin folders.
+     *
+     * @param Plugin $plugin The installed plugin
      * @param string $pluginName
      * @param array $error Array with 'message' and 'file' keys (as get from error_get_last).
      * @return int Rows affected
      */
-    public static function setPluginLoadError($plugin, $pluginName, array $error)
+    public static function setPluginLoadError(Plugin $plugin, $pluginName, array $error)
     {
-        if ($plugin) {
-            $result = $plugin->setLoadError($error);
-        } else {
-            $result = Yii::app()->db->createCommand()
-                ->insert(
-                    '{{plugins}}',
-                    [
-                        'name' => $pluginName,
-                        'active' => 0,
-                        'load_error' => 1,
-                        'load_error_message' => addslashes($error['message'] . ' ' . $error['file'])
-                    ]
-                );
-        }
-        return $result;
+        return $plugin->setLoadError($error);
     }
 
     /**
@@ -515,13 +530,14 @@ class Plugin extends LSActiveRecord
      * Get installation folder of this plugin.
      * Installation folder is different for core and
      * user plugins.
-     * @return string
-     * @throws Exception
+     *
+     * @return string Absolute path to the plugin folder
+     * @throws Exception if the plugin type is unknown or empty, or its alias has no folder
      */
     protected function getDir()
     {
         $pluginManager = App()->getPluginManager();
-        $alias = $pluginManager->pluginDirs[$this->plugin_type];
+        $alias = $pluginManager->pluginDirs[(string) $this->plugin_type] ?? null;
 
         if (empty($alias)) {
             throw new \Exception('Unknown plugin type: ' . json_encode($this->plugin_type));

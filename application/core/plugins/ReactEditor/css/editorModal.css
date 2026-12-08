@@ -38,7 +38,9 @@
 }
 
 #activate_editor .hint-text-box .hint-text {
-  color: #6e748c; /* $g-700 */
+  /* The colours of the admin theme (--ls-*, see _sea_green_base.scss) follow the appearance mode,
+     the fallbacks are the colours of the light mode */
+  color: var(--ls-muted-text-color, #6e748c); /* $g-700 */
 }
 
 /* same size for both buttons within the toggle switch */
@@ -71,7 +73,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #1e1e1e;
+  color: var(--ls-text-color, #1e1e1e);
   text-align: center;
   font-size: 24px;
   font-style: normal;
@@ -105,12 +107,12 @@
   align-items: center;
   justify-content: center;
   width: 32px;
-  height: 32px;
+  height: 24px;
   border: none;
-  background: transparent;
-  border-radius: 50%;
-  color: #6e748c;
-  font-size: 1.25rem;
+  background: var(--ls-surface-bg, white);
+  border-radius: 4px;
+  color: var(--ls-text-color, var(--bs-gray-900));
+  font-size: 1.5rem;
   cursor: pointer;
   transition:
     background 150ms ease,
@@ -119,8 +121,7 @@
 }
 
 .editor-slider-arrow:hover {
-  background: #f0f0f5;
-  color: #2c3055;
+  color: var(--ls-muted-text-color, var(--bs-gray-700));
 }
 
 .editor-slider-arrow.invisible {
@@ -129,9 +130,12 @@
 }
 
 .editor-slider-dots {
+  padding: 8px 12px;
+  background-color: var(--ls-surface-bg, white);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  border-radius: 4px;
 }
 
 .editor-slider-dot {
@@ -139,7 +143,7 @@
   height: 8px;
   border-radius: 50%;
   border: none;
-  background: #fff;
+  background: var(--bs-gray-600);
   padding: 0;
   cursor: pointer;
   transition:
@@ -148,7 +152,7 @@
 }
 
 .editor-slider-dot--active {
-  background: #333641;
+  background: var(--bs-dark);
   transform: scale(1.25);
 }
 
@@ -157,7 +161,7 @@
 }
 
 .editor-slider-description {
-  color: #1e1e1e;
+  color: var(--ls-text-color, #1e1e1e);
   font-size: 16px;
   font-style: normal;
   font-weight: 400;
@@ -167,12 +171,25 @@
 }
 
 .editor-slider-footer {
-  background-color: #eeeff7;
+  background-color: var(--ls-page-bg, #eeeff7);
   display: flex;
   align-items: center;
   justify-content: end;
   padding: 12px 0;
   border-top: 1px solid #e8e9ef;
+}
+
+/* Dark mode: The grey backgrounds of the light mode, as dark greys of the dark mode of Sea Green */
+[data-bs-theme="dark"] #activate_editor .hint-text-box {
+  background-color: #272a33; /* $g-200 */
+}
+
+[data-bs-theme="dark"] .editor-slider-column {
+  background-color: #32353f; /* $g-300 */
+}
+
+[data-bs-theme="dark"] .editor-slider-footer {
+  border-top-color: #434756; /* $g-400 */
 }
 
 #switch-new-editor-btn {

@@ -100,14 +100,17 @@ class InstallerController extends CController
     /**
      * Installer::checkInstallation()
      *
-     * Based on existence of 'sample_installer_file.txt' file, check if
-     * installation should proceed further or not.
+     * Based on existence of the config.php file, check if installation should
+     * proceed further or not. If LimeSurvey is already installed, redirect to
+     * the administration with a warning message.
      * @return void
      */
     private function checkInstallation()
     {
         if (file_exists(APPPATH . 'config/config.php')) {
-            throw new CHttpException(500, 'Installation has been done already. Installer disabled.');
+            App()->loadHelper('common');
+            App()->setFlashMessage(gT('LimeSurvey is already installed. The installer has been disabled.'), 'warning');
+            $this->redirect(array('/admin'));
         }
     }
 
@@ -176,13 +179,16 @@ class InstallerController extends CController
     }
 
     /**
-     * display the license file as IIS for example
-     * does not display it via the server.
+     * Outputs the LimeSurvey license file as plain text.
+     * Needed because some webservers (IIS for example) do not serve the file directly.
+     *
+     * @return void
      */
     public function stepViewLicense()
     {
         header('Content-Type: text/plain; charset=UTF-8');
-        readfile(dirname((string) BASEPATH) . '/LICENSE');
+        // APPPATH is the application folder: the license file is in its parent, the LimeSurvey root folder
+        readfile(dirname((string) APPPATH) . '/LICENSE');
         exit;
     }
 

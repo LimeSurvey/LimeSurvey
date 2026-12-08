@@ -19,12 +19,16 @@
             <div id="upload-form-container">
 
               <!-- Form browselabelresources -->
-              <?php echo CHtml::form(Yii::app()->baseUrl . '/assets/packages/kcfinder/browse.php?language=' . sTranslateLangCode2CK(App()->language), 'get', array('id' => 'browselabelresources','class' => 'form30','name' => 'browselabelresources','target' => '_blank')); ?>
+              <?php
+                // Dark mode of the admin pages (data-bs-theme, set by AdminTheme::registerAppearanceMode()): The file manager gets its dark theme
+                $setFileManagerTheme = "this.elements.theme.value = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'default';";
+                echo CHtml::form(Yii::app()->baseUrl . '/assets/packages/kcfinder/browse.php?language=' . sTranslateLangCode2CK(App()->language), 'get', array('id' => 'browselabelresources','class' => 'form30','name' => 'browselabelresources','target' => '_blank', 'onsubmit' => $setFileManagerTheme));
+                ?>
 
                   <!-- Browse uploaded resources -->
                     <div class="row mb-2">
                         <div class="col-8 offset-2">
-                            <?php echo CHtml::dropDownList('type', 'files', array('files' => gT('Files', 'unescaped'), 'flash' => gT('Flash', 'unescaped'), 'images' => gT('Images', 'unescaped')), array('class' => 'form-select')); ?>
+                            <?php echo CHtml::dropDownList('type', 'files', array('files' => gT('Files', 'unescaped'), 'images' => gT('Images', 'unescaped')), array('class' => 'form-select')); ?>
                         </div>
                     </div>
                 <div class="row mb-2">
@@ -42,6 +46,7 @@
                     </div>
                 </div>
                 <input type='hidden' name='lid' value='<?php echo $lid; ?>' />
+                <input type='hidden' name='theme' value='default' />
                 <?php
                 echo CHtml::endForm();
                 ?>
@@ -73,7 +78,7 @@
                     <div class="row">
                         <!-- Select ZIP file -->
                         <div class="col-8 offset-2 mb-3">
-                            <input id='the_file' name="the_file" class="form-control" type="file"/>
+                            <input id='the_file' name="the_file" class="form-control" type="file" accept=".zip" required/>
                         </div>
                     </div>
                     <div class="row">

@@ -1,67 +1,96 @@
-import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { memo, useState } from 'react'
 import classNames from 'classnames'
 
-import { useFocused } from 'hooks'
 import { SideBarRow } from 'components/SideBar/SideBarRow'
-import { MeatballMenu } from 'components/MeatballMenu/MeatballMenu'
 import { QuestionListIcon } from 'components/icons'
 
 import { SurveyLogicModal } from './SurveyLogicModal'
 
-export const RowQuestion = ({
+/**
+ * Structure row of a question. Memoized, so it only renders again when its own
+ * props change: Not on every pointer move of a drag, and not for changes to
+ * other questions, the focus or the URL. That needs props that keep their
+ * identity, so the handlers get the question and its index as arguments
+ * instead of being created for each row.
+ */
+export const RowQuestion = memo(function RowQuestion({
   question,
   language,
-  provided,
-  duplicateQuestion,
-  deleteQuestion,
-  groupIndex,
+  surveyId,
+  dragHandleProps,
   questionIndex,
-  snapshot,
-  focused,
-}) => {
-  const { setFocused } = useFocused()
-  const { surveyId } = useParams()
+  isDragging = false,
+  isFocused = false,
+  isSurveyActive,
+  areCodesVisible = false,
+  /* (question, questionIndex) */
+  onSelect,
+  /* (question, questionIndex) */
+  duplicateQuestion,
+  /* (questionIndex) */
+  deleteQuestion,
+  toggleQuestionCodes,
+}) {
   const [showLogicModal, setShowLogicModal] = useState(false)
-
-  const handleDuplicate = () => {
-    duplicateQuestion()
-  }
 
   return (
     <div
-      className={classNames('question-body-content ', {
-        'focus-element': snapshot.isDragging,
+      className={classNames({
+        'focus-element': isDragging,
         'opacity-25': question.attributes?.hide_question?.value,
-        'focus-bg-purple': focused.qid === question.qid,
-        'text-white': focused.qid === question.qid,
       })}
     >
       <SideBarRow
         titlePlaceholder={t("What's your question?")}
-        provided={provided}
+        provided={{ dragHandleProps }}
+        menuToggleId="meatball-menu-button"
         title={question.l10ns[language]?.question}
-        meatballButton={
-          <MeatballMenu
-            deleteText={t('Delete question')}
-            duplicateText={t('Duplicate question')}
-            handleDelete={deleteQuestion}
-            handleDuplicate={handleDuplicate}
-            additionalItems={[
-              {
-                label: t('Check Logic'),
-                testId: 'show-logic-button',
-                onClick: () => setShowLogicModal(true),
-              },
-            ]}
-          />
-        }
+        isFocused={isFocused}
+        menuItems={[
+          {
+            type: 'header',
+            label: t('Question actions'),
+          },
+          {
+            type: 'item',
+            label: t('Duplicate question'),
+            icon: 'ri-file-copy-2-line',
+            onClick: () => duplicateQuestion(question, questionIndex),
+            testId: 'duplicate-button',
+            disabled: { state: isSurveyActive },
+          },
+          {
+            type: 'item',
+            label: t('Delete question'),
+            icon: 'ri-delete-bin-fill',
+            onClick: () => deleteQuestion(questionIndex),
+            className: 'text-danger',
+            testId: 'delete-button',
+            disabled: { state: isSurveyActive },
+          },
+          { type: 'divider' },
+          {
+            type: 'item',
+            label: t('Check logic'),
+            onClick: () => setShowLogicModal(true),
+            testId: 'show-logic-button',
+            hideIconSpace: true,
+          },
+          {
+            type: 'item',
+            // The label and icon show the action, not the current state
+            label: areCodesVisible
+              ? t('Hide question codes')
+              : t('Show question codes'),
+            onClick: toggleQuestionCodes,
+            testId: 'toggle-question-codes-button',
+            trailingIcon: areCodesVisible ? 'ri-eye-off-line' : 'ri-eye-line',
+          },
+        ]}
         icon={<QuestionListIcon />}
         code={question.title}
         testId={`sidebar-row-question`}
-        onRowClick={() =>
-          setFocused({ ...question }, groupIndex, questionIndex)
-        }
+        onRowClick={() => onSelect(question, questionIndex)}
       />
       <SurveyLogicModal
         show={showLogicModal}
@@ -72,4 +101,4 @@ export const RowQuestion = ({
       />
     </div>
   )
-}
+})

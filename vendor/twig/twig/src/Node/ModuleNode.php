@@ -73,6 +73,8 @@ final class ModuleNode extends Node implements CoercesChildrenToStringInterface
         parent::__construct($nodes, [
             'index' => null,
             'embedded_templates' => $embeddedTemplates,
+            'strategy' => false,
+            'escaper' => false,
         ], 1);
 
         // populate the template name of all node children
@@ -121,6 +123,8 @@ final class ModuleNode extends Node implements CoercesChildrenToStringInterface
 
         $this->compileIsTraitable($compiler);
 
+        $this->compileGetDefaultEscapeStrategy($compiler);
+
         $this->compileDebugInfo($compiler);
 
         $this->compileGetSourceContext($compiler);
@@ -138,6 +142,14 @@ final class ModuleNode extends Node implements CoercesChildrenToStringInterface
         $compiler
             ->write("protected function doGetParent(array \$context): bool|string|Template|TemplateWrapper\n", "{\n")
             ->indent()
+        ;
+
+        if (!$parent instanceof ConstantExpression) {
+            // a dynamic parent can call macros, directly or from an arrow function
+            $compiler->write("\$macros = \$this->macros;\n");
+        }
+
+        $compiler
             ->addDebugInfo($parent)
             ->write('return ')
         ;
@@ -198,8 +210,14 @@ final class ModuleNode extends Node implements CoercesChildrenToStringInterface
             ->write("/**\n")
             ->write(" * @var array<string, MacroNamespace>\n")
             ->write(" */\n")
-            ->write("private array \$macros = [];\n\n")
+            ->write("private array \$macros = [];\n")
         ;
+
+        if ($this->getAttribute('escaper')) {
+            $compiler->write("private \\Twig\\Runtime\\EscaperRuntime \$escaper;\n");
+        }
+
+        $compiler->raw("\n");
     }
 
     protected function compileConstructor(Compiler $compiler): void
@@ -211,6 +229,10 @@ final class ModuleNode extends Node implements CoercesChildrenToStringInterface
             ->write("parent::__construct(\$env);\n\n")
             ->write("\$this->source = \$this->getSourceContext();\n\n")
         ;
+
+        if ($this->getAttribute('escaper')) {
+            $compiler->write("\$this->escaper = \$env->getRuntime('Twig\\Runtime\\EscaperRuntime');\n\n");
+        }
 
         // parent
         if (!$this->hasNode('parent')) {
@@ -376,7 +398,7 @@ final class ModuleNode extends Node implements CoercesChildrenToStringInterface
         $compiler->subcompile($this->getNode('display_end'));
 
         if (!$this->hasNode('parent')) {
-            $compiler->write("yield from [];\n");
+            $compiler->write("return; yield;\n");
         }
 
         $compiler
@@ -462,6 +484,26 @@ final class ModuleNode extends Node implements CoercesChildrenToStringInterface
         ;
     }
 
+    protected function compileGetDefaultEscapeStrategy(Compiler $compiler): void
+    {
+        if (false === $strategy = $this->getAttribute('strategy')) {
+            return;
+        }
+
+        $compiler
+            ->write("/**\n")
+            ->write(" * @codeCoverageIgnore\n")
+            ->write(" */\n")
+            ->write("public function getDefaultEscapeStrategy(): string|false\n", "{\n")
+            ->indent()
+            ->write('return ')
+            ->repr($strategy)
+            ->raw(";\n")
+            ->outdent()
+            ->write("}\n\n")
+        ;
+    }
+
     protected function compileDebugInfo(Compiler $compiler): void
     {
         $compiler
@@ -478,15 +520,26 @@ final class ModuleNode extends Node implements CoercesChildrenToStringInterface
 
     protected function compileGetSourceContext(Compiler $compiler): void
     {
+        // outside debug mode, the loader resolves the path when needed so that the compiled code does not depend on where the project is
+        $lazyPath = !$compiler->getEnvironment()->isDebug() && '' !== $this->getSourceContext()->getPath();
+
         $compiler
             ->write("public function getSourceContext(): Source\n", "{\n")
             ->indent()
-            ->write('return new Source(')
+            ->write($lazyPath ? 'return Source::createWithLazyPath(' : 'return new Source(')
             ->string($compiler->getEnvironment()->isDebug() ? $this->getSourceContext()->getCode() : '')
             ->raw(', ')
             ->string($this->getSourceContext()->getName())
             ->raw(', ')
-            ->string($this->getSourceContext()->getPath())
+        ;
+
+        if ($lazyPath) {
+            $compiler->raw('$this->getSourcePath(...)');
+        } else {
+            $compiler->string($this->getSourceContext()->getPath());
+        }
+
+        $compiler
             ->raw(");\n")
             ->outdent()
             ->write("}\n")

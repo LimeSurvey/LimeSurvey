@@ -41,6 +41,20 @@
 class TemplateConfiguration extends TemplateConfig
 {
     /**
+     * Configuration attributes whose complete value can be inherited.
+     * Options are handled separately because each option can inherit independently.
+     */
+    private const INHERITABLE_RENDERING_ATTRIBUTES = [
+        'files_css',
+        'files_js',
+        'files_print_css',
+        'cssframework_name',
+        'cssframework_css',
+        'cssframework_js',
+        'packages_to_load',
+    ];
+
+    /**
      * @var TemplateConfiguration $oParentTemplate The parent template name
      * A template configuration, in the database, can inherit from another one.
      * This used to manage the different configuration levels for a very same template: global, survey group, survey
@@ -744,47 +758,51 @@ class TemplateConfiguration extends TemplateConfig
         ];
 
 
-        $dropdownItems[] = [
-            'title'            => gT('Extend'),
-            'url'              => $sExtendUrl,
-            'linkId'           => 'extendthis_' . $this->id,
-            'linkClass'        => 'selector--ConfirmModal ',
-            'iconClass'        => 'ri-file-copy-line text-success',
-            'enabledCondition' => App()->getController()->action->id !== "surveysgroups",
-            'linkAttributes'   => [
-                'title'            => sprintf(gT('Type in the new name to extend %s'), $templateName),
-                'data-button-no'   => gT('Cancel'),
-                'data-button-yes'  => gT('Extend'),
-                'data-text'        => gT('Please type in the new theme name above.'),
-                'data-post'        => json_encode([
-                    "copydir" => $templateName,
-                    "action"  => "templatecopy",
-                    "newname" => [ "value" => "extends_" . $templateName,
-                                    "type" => "text",
-                                    "class" => "form-control col-md-12" ]
-                    ]),
-            ]
-        ];
+        if (Permission::model()->hasGlobalPermission('templates', 'create')) {
+            $dropdownItems[] = [
+                'title'            => gT('Extend'),
+                'url'              => $sExtendUrl,
+                'linkId'           => 'extendthis_' . $this->id,
+                'linkClass'        => 'selector--ConfirmModal ',
+                'iconClass'        => 'ri-file-copy-line text-success',
+                'enabledCondition' => App()->getController()->action->id !== "surveysgroups",
+                'linkAttributes'   => [
+                    'title'            => sprintf(gT('Type in the new name to extend %s'), $templateName),
+                    'data-button-no'   => gT('Cancel'),
+                    'data-button-yes'  => gT('Extend'),
+                    'data-text'        => gT('Please type in the new theme name above.'),
+                    'data-post'        => json_encode([
+                        "copydir" => $templateName,
+                        "action"  => "templatecopy",
+                        "newname" => [ "value" => "extends_" . $templateName,
+                                        "type" => "text",
+                                        "class" => "form-control col-md-12" ]
+                        ]),
+                ]
+            ];
+        }
 
 
-        $dropdownItems[] = [
-            'title'            => gT('Uninstall'),
-            'url'              => $sUninstallUrl,
-            'linkId'           => 'remove_fromdb_link_' . $this->id,
-            'linkClass'        => 'selector--ConfirmModal ',
-            'iconClass'        => 'ri-delete-bin-fill text-danger',
-            'enabledCondition' => App()->getController()->action->id !== "surveysgroups" &&
-                                    $templateName != App()->getConfig('defaulttheme'),
-            'linkAttributes'   => [
-                'title'            => gT('Uninstall this theme'),
-                'data-button-no'   => gT('Cancel'),
-                'data-button-yes'  => gT('Uninstall'),
-                'data-text'        => gT('This will reset all the specific configurations of this theme.')
-                                         . '<br>' . gT('Do you want to continue?'),
-                'data-post'        => json_encode([ "templatename" => $templateName ]),
-                'data-button-type' => "btn-danger"
-            ]
-        ];
+        if (Permission::model()->hasGlobalPermission('templates', 'delete')) {
+            $dropdownItems[] = [
+                'title'            => gT('Uninstall'),
+                'url'              => $sUninstallUrl,
+                'linkId'           => 'remove_fromdb_link_' . $this->id,
+                'linkClass'        => 'selector--ConfirmModal ',
+                'iconClass'        => 'ri-delete-bin-fill text-danger',
+                'enabledCondition' => App()->getController()->action->id !== "surveysgroups" &&
+                                        $templateName != App()->getConfig('defaulttheme'),
+                'linkAttributes'   => [
+                    'title'            => gT('Uninstall this theme'),
+                    'data-button-no'   => gT('Cancel'),
+                    'data-button-yes'  => gT('Uninstall'),
+                    'data-text'        => gT('This will reset all the specific configurations of this theme.')
+                                             . '<br>' . gT('Do you want to continue?'),
+                    'data-post'        => json_encode([ "templatename" => $templateName ]),
+                    'data-button-type' => "btn-danger"
+                ]
+            ];
+        }
 
         $dropdownItems[] = [
             'title'            => gT('Reset'),
@@ -861,9 +879,16 @@ class TemplateConfiguration extends TemplateConfig
     public function addOptionFromXMLToLiveTheme()
     {
         if ($this->options != 'inherit') {
-            $oOptions = get_object_vars(json_decode($this->options));
+            $decodedOptions = json_decode((string) $this->options);
+            if (!is_object($decodedOptions)) {
+                return;
+            }
+            $oOptions = get_object_vars($decodedOptions);
             $oTemplateConfigurationModel = new TemplateManifest();
-            $oTemplateConfigurationModel->setBasics();
+            $oTemplateConfigurationModel->setBasics($this->template_name);
+            if (!isset($oTemplateConfigurationModel->config->options)) {
+                return;
+            }
             $oXmlOptions = get_object_vars($oTemplateConfigurationModel->config->options);
 
             // compare template options to options from the XML and add if missing
@@ -1104,8 +1129,10 @@ class TemplateConfiguration extends TemplateConfig
 
         $renderArray = array('templateConfiguration' => $oTemplate->getOptionPageAttributes());
 
-        $oTemplate->setToInherit();
-        $oTemplate->setOptions();
+        // setToInherit() must not change the shared prepared instance used by the caller
+        $oInheritedTemplate = clone $oTemplate;
+        $oInheritedTemplate->setToInherit();
+        $oInheritedTemplate->setOptions();
 
         $oOptions = (array) $oSimpleInheritanceTemplate->oOptions;
 
@@ -1114,8 +1141,8 @@ class TemplateConfiguration extends TemplateConfig
         $renderArray['oParentOptions'] = array_merge(
             ($oOptions),
             array(
-                'packages_to_load' =>  $oTemplate->packages_to_load,
-                'files_css' => $oTemplate->files_css
+                'packages_to_load' =>  $oInheritedTemplate->packages_to_load,
+                'files_css' => $oInheritedTemplate->files_css
             )
         );
 
@@ -1329,6 +1356,39 @@ class TemplateConfiguration extends TemplateConfig
     }
 
     /**
+     * Resolve complete-field inheritance into the prepared model attributes.
+     *
+     * Database-backed configuration objects retain the literal "inherit" value until
+     * rendering is prepared. Once prepared, consumers such as getAttributes() and
+     * serializers must see the same resolved values as regular property access.
+     *
+     * @return void
+     */
+    protected function resolveInheritedRenderingAttributes()
+    {
+        foreach (self::INHERITABLE_RENDERING_ATTRIBUTES as $attribute) {
+            $configuration = $this;
+            $value = $configuration->getAttribute($attribute);
+            $visited = [spl_object_id($configuration) => true];
+
+            while ($value === 'inherit') {
+                $parent = $configuration->getParentConfiguration();
+                $parentId = spl_object_id($parent);
+
+                if ($parent === $configuration || isset($visited[$parentId])) {
+                    break;
+                }
+
+                $visited[$parentId] = true;
+                $configuration = $parent;
+                $value = $configuration->getAttribute($attribute);
+            }
+
+            $this->setAttribute($attribute, $value);
+        }
+    }
+
+    /**
      * @todo document me
      * @return void
      */
@@ -1492,11 +1552,8 @@ class TemplateConfiguration extends TemplateConfig
             //check for surveygroup id if a survey is given
             if ($this->sid != null) {
                 $oSurvey = Survey::model()->findByPk($this->sid);
-                // set template name from real inherited value
-                $sTemplateName = !empty($oSurvey->oOptions->template) ?
-                    $oSurvey->oOptions->template :
-                    $this->template->name;
-                $oParentTemplate = Template::getTemplateConfiguration($sTemplateName, null, $oSurvey->gsid);
+                // Inherit from the survey group configuration of this same theme, which may differ from the survey theme (e.g. set by a plugin)
+                $oParentTemplate = Template::getTemplateConfiguration($this->template_name, null, $oSurvey->gsid);
                 if (is_a($oParentTemplate, 'TemplateConfiguration')) {
                     $this->oParentTemplate = $oParentTemplate;
                     $this->oParentTemplate->bUseMagicInherit = $this->bUseMagicInherit;
@@ -1679,18 +1736,12 @@ class TemplateConfiguration extends TemplateConfig
      */
     public function sanitizeImagePathsOnJson($attribute, $params)
     {
-        $excludedOptions = [
-            'cssframework'
-        ];
         // Validates all options of the theme. Not only classic ones which are expected to hold a path,
         // as other options may hold a path as well (eg. custom theme options)
         $decodedOptions = json_decode((string) $this->$attribute, true);
         if (is_array($decodedOptions)) {
             Yii::import('application.helpers.SurveyThemeHelper');
-            foreach ($decodedOptions as $option => &$value) {
-                if (in_array($option, $excludedOptions)) {
-                    continue;
-                }
+            foreach ($decodedOptions as &$value) {
                 $value = SurveyThemeHelper::sanitizePathInOption($value, $this->template_name, $this->sid);
             }
             $this->$attribute = json_encode($decodedOptions);
@@ -1739,7 +1790,7 @@ class TemplateConfiguration extends TemplateConfig
                     $previewUrl = Template::getTemplateURL($this->template->name) . $sTemplateFileFolder . '/preview.png';
                     $this->sPreviewImgTag = '<img src="' .
                         $previewUrl .
-                        '" alt="template preview" height="200" class="img-thumbnail p-0 rounded-0" />';
+                        '" alt="' . CHtml::encode(sprintf(gT('%s template preview', 'unescaped'), $this->template->title)) . '" height="200" class="img-thumbnail p-0 rounded-0" />';
                 }
             } else {
                 $this->sPreviewImgTag = '<em>' . gT('No preview available') . '</em>';
@@ -1773,6 +1824,7 @@ class TemplateConfiguration extends TemplateConfig
         }
 
         $this->setBasics($sTemplateName, $iSurveyId, $bUseMagicInherit);
+        $this->resolveInheritedRenderingAttributes();
         $this->setMotherTemplates(); // Recursive mother templates configuration
         $this->setThisTemplate(); // Set the main config values of this template
         $this->createTemplatePackage($this); // Create an asset package ready to be loaded
@@ -1817,6 +1869,10 @@ class TemplateConfiguration extends TemplateConfig
         $aCssFiles  = array_merge($aCssFiles, $aTCssFiles);
         $aJsFiles   = array_merge($aJsFiles, $aTJsFiles);
 
+        //For fruity_twentythree surveytheme we completely replace the variation theme css file:
+        // Before changeMotherConfiguration(), so a variation of a mother template is looked up with its rtl name too
+        $aCssFiles = $this->replaceVariationFilesWithRtl($aCssFiles);
+
         // Remove/Replace mother template files
         if (
             App()->getConfig('force_xmlsettings_for_survey_rendering') ||
@@ -1826,9 +1882,6 @@ class TemplateConfiguration extends TemplateConfig
               $aCssFiles = $this->changeMotherConfiguration('css', $aCssFiles);
               $aJsFiles  = $this->changeMotherConfiguration('js', $aJsFiles);
         }
-
-        //For fruity_twentythree surveytheme we completely replace the variation theme css file:
-        $aCssFiles = $this->replaceVariationFilesWithRtl($aCssFiles);
 
         $this->sPackageName = 'survey-template-' . $this->sTemplateName;
         $sTemplateurl       = $oTemplate->getTemplateURL();
@@ -1860,7 +1913,11 @@ class TemplateConfiguration extends TemplateConfig
             foreach ($cssFiles as $index => $cssFile) {
                 if (strpos($cssFile, 'css/variations/theme_') !== false) {
                     $cssFileSplitArray = explode('.', $cssFile);
-                    $cssFiles[$index] =  $cssFileSplitArray[0] . '-rtl.css';
+                    $rtlCssFile = $cssFileSplitArray[0] . '-rtl.css';
+                    // Keep the ltr file if neither this theme nor a mother theme has an rtl version
+                    if (file_exists($this->path . $rtlCssFile) || $this->getTemplateForAsset($rtlCssFile, $this)) {
+                        $cssFiles[$index] = $rtlCssFile;
+                    }
                 }
             }
         }

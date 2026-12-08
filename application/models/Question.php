@@ -13,7 +13,7 @@
 *
 */
 
-use LimeSurvey\Helpers\questionHelper;
+use LimeSurvey\Models\Services\SurveyDetailService;
 
 /**
  * Class Question
@@ -50,50 +50,51 @@ use LimeSurvey\Helpers\questionHelper;
  */
 class Question extends LSActiveRecord
 {
-    const QT_1_ARRAY_DUAL = '1'; // Array Dual scale
-    const QT_5_POINT_CHOICE = '5';
-    const QT_A_ARRAY_5_POINT = 'A'; // Array of 5 point choice questions
-    const QT_B_ARRAY_10_CHOICE_QUESTIONS = 'B'; // Array of 10 point choice questions
-    const QT_C_ARRAY_YES_UNCERTAIN_NO = 'C'; // ARRAY OF YES\No\gT("Uncertain") QUESTIONS
-    const QT_D_DATE = 'D';
-    const QT_E_ARRAY_INC_SAME_DEC = 'E';
-    const QT_F_ARRAY = 'F';
-    const QT_G_GENDER = 'G';
-    const QT_H_ARRAY_COLUMN = 'H';
-    const QT_I_LANGUAGE = 'I';
-    const QT_K_MULTIPLE_NUMERICAL = 'K';
-    const QT_L_LIST = 'L';
-    const QT_M_MULTIPLE_CHOICE = 'M';
-    const QT_N_NUMERICAL = 'N';
-    const QT_O_LIST_WITH_COMMENT = 'O';
-    const QT_P_MULTIPLE_CHOICE_WITH_COMMENTS = 'P';
-    const QT_Q_MULTIPLE_SHORT_TEXT = 'Q';
-    const QT_R_RANKING = 'R';
-    const QT_S_SHORT_FREE_TEXT = 'S';
-    const QT_T_LONG_FREE_TEXT = 'T';
-    const QT_U_HUGE_FREE_TEXT = 'U';
-    const QT_X_TEXT_DISPLAY = 'X';
-    const QT_Y_YES_NO_RADIO = 'Y';
-    const QT_EXCLAMATION_LIST_DROPDOWN = '!';
-    const QT_VERTICAL_FILE_UPLOAD = '|';
-    const QT_ASTERISK_EQUATION = '*';
-    const QT_COLON_ARRAY_NUMBERS = ':';
-    const QT_SEMICOLON_ARRAY_TEXT = ';';
+    public const QT_1_ARRAY_DUAL = '1'; // Array Dual scale
+    public const QT_5_POINT_CHOICE = '5';
+    public const QT_A_ARRAY_5_POINT = 'A'; // Array of 5 point choice questions
+    public const QT_B_ARRAY_10_CHOICE_QUESTIONS = 'B'; // Array of 10 point choice questions
+    public const QT_C_ARRAY_YES_UNCERTAIN_NO = 'C'; // ARRAY OF YES\No\gT("Uncertain") QUESTIONS
+    public const QT_D_DATE = 'D';
+    public const QT_E_ARRAY_INC_SAME_DEC = 'E';
+    public const QT_F_ARRAY = 'F';
+    public const QT_G_GENDER = 'G';
+    public const QT_H_ARRAY_COLUMN = 'H';
+    public const QT_I_LANGUAGE = 'I';
+    public const QT_J_MAP = 'J';
+    public const QT_K_MULTIPLE_NUMERICAL = 'K';
+    public const QT_L_LIST = 'L';
+    public const QT_M_MULTIPLE_CHOICE = 'M';
+    public const QT_N_NUMERICAL = 'N';
+    public const QT_O_LIST_WITH_COMMENT = 'O';
+    public const QT_P_MULTIPLE_CHOICE_WITH_COMMENTS = 'P';
+    public const QT_Q_MULTIPLE_SHORT_TEXT = 'Q';
+    public const QT_R_RANKING = 'R';
+    public const QT_S_SHORT_FREE_TEXT = 'S';
+    public const QT_T_LONG_FREE_TEXT = 'T';
+    public const QT_U_HUGE_FREE_TEXT = 'U';
+    public const QT_X_TEXT_DISPLAY = 'X';
+    public const QT_Y_YES_NO_RADIO = 'Y';
+    public const QT_EXCLAMATION_LIST_DROPDOWN = '!';
+    public const QT_VERTICAL_FILE_UPLOAD = '|';
+    public const QT_ASTERISK_EQUATION = '*';
+    public const QT_COLON_ARRAY_NUMBERS = ':';
+    public const QT_SEMICOLON_ARRAY_TEXT = ';';
 
-    const ORDER_TYPES_SUBQUESTION = [
+    public const ORDER_TYPES_SUBQUESTION = [
         self::QT_M_MULTIPLE_CHOICE,
         self::QT_P_MULTIPLE_CHOICE_WITH_COMMENTS,
         self::QT_R_RANKING,
     ];
-    const ORDER_TYPES_ANSWER = [
+    public const ORDER_TYPES_ANSWER = [
         self::QT_L_LIST,
         self::QT_EXCLAMATION_LIST_DROPDOWN,
         self::QT_O_LIST_WITH_COMMENT
     ];
 
-    const START_SORTING_VALUE = 1; //this is the start value for question_order
+    public const START_SORTING_VALUE = 1; //this is the start value for question_order
 
-    const DEFAULT_QUESTION_THEME = 'core';  // The question theme name to use when no theme is specified
+    public const DEFAULT_QUESTION_THEME = 'core';  // The question theme name to use when no theme is specified
 
     /** @var string $group_name Stock the active group_name for questions list filtering */
     public $group_name;
@@ -105,6 +106,15 @@ class Question extends LSActiveRecord
 
     /** @var QuestionTheme cached question theme*/
     private $relatedQuestionTheme;
+
+    /** @var string|null The "Other" setting as loaded or last saved, see validateOtherNotUsedInConditions() */
+    private $savedOther;
+
+    /** @var string|null The type as loaded or last saved, see validateOtherNotUsedInConditions() */
+    private $savedType;
+
+    /** @var string[] The codes of the questions whose conditions use "Other", see validateOtherNotUsedInConditions() */
+    private $otherConditionQuestionCodes = [];
 
     /**
      * @inheritdoc
@@ -176,7 +186,7 @@ class Question extends LSActiveRecord
             array('title', 'required', 'on' => 'update, insert, saveall', 'message' => gT('The question code is mandatory.', 'unescaped')),
             array('title', 'length', 'min' => 1, 'max' => 20, 'on' => 'update, insert, saveall'),
             array('qid,sid,gid,parent_qid', 'numerical', 'integerOnly' => true),
-            array('qid', 'unique','message' => sprintf(gT("Question id (qid) : '%s' is already in use."), $this->qid)),// Still needed ?
+            array('qid', 'unique', 'message' => sprintf(gT("Question id (qid) : '%s' is already in use."), $this->qid)), // Still needed ?
             array('other', 'in', 'range' => array('Y', 'N'), 'allowEmpty' => true),
             array('mandatory', 'in', 'range' => array('Y', 'S', 'N'), 'allowEmpty' => true),
             array('encrypted', 'in', 'range' => array('Y', 'N'), 'allowEmpty' => true),
@@ -197,23 +207,28 @@ class Question extends LSActiveRecord
             }
             return 'N';
         });
+        /* After the filter: "Other" can't be switched off while conditions use it */
+        $aRules[] = array('other', 'validateOtherNotUsedInConditions');
         /* Don't save empty or 'core' question theme name */
-        $aRules[] = ['question_theme_name', 'filter', 'filter' =>  [$this, 'questionThemeNameValidator'] ];
+        $aRules[] = ['question_theme_name', 'filter', 'filter' =>  [$this, 'questionThemeNameValidator']];
         /* Specific rules to avoid collapse with column name in database */
         if ($this->parent_qid) {
             /* Subquestion specific rules */
             /* unicity of title by scale */
-            $aRules[] = array('title', 'unique', 'caseSensitive' => false,
+            $aRules[] = array(
+                'title',
+                'unique',
+                'caseSensitive' => false,
                 'criteria' => array(
                     'condition' => 'sid=:sid AND parent_qid=:parent_qid and scale_id=:scale_id',
                     'params' => array(
                         ':sid' => $this->sid,
                         ':parent_qid' => $this->parent_qid,
                         ':scale_id' => $this->scale_id
-                        )
-                    ),
-                    'message' => gT('Subquestion codes must be unique.'),
-                    'except' => 'saveall'
+                    )
+                ),
+                'message' => gT('Subquestion codes must be unique.'),
+                'except' => 'saveall'
             );
             /* Disallow other title if question allow other */
             $oParentQuestion = Question::model()->findByPk(array("qid" => $this->parent_qid));
@@ -238,7 +253,7 @@ class Question extends LSActiveRecord
                 $aRules[] = array('other', 'compare', 'compareValue' => 'Y', 'operator' => '!=', 'message' => sprintf(gT("'%s' can not be used if the 'Other' option for this question is activated."), 'other'));
             }
         }
-        if ($this->survey->isActive) {
+        if (!empty($this->survey) && $this->survey->isActive) {
             $aRules = array_merge($aRules, $this->rulesForActiveSurvey());
         }
         /* When question exist and are already set with title, allow keep bad title */
@@ -257,40 +272,66 @@ class Question extends LSActiveRecord
          **/
         if (empty($this->parent_qid)) {
             /* Unicity for ExpressionManager */
-            $aRules[] = array('title', 'unique', 'caseSensitive' => true,
+            $aRules[] = array(
+                'title',
+                'unique',
+                'caseSensitive' => true,
                 'criteria' => array(
                     'condition' => 'sid=:sid AND parent_qid=0',
                     'params' => array(
                         ':sid' => $this->sid
-                        )
-                    ),
+                    )
+                ),
                 'message' => gT('Question codes must be unique.'),
                 'except' => 'archiveimport'
             );
             /* ExpressionManager basic rule */
-            $aRules[] = array('title', 'match', 'pattern' => '/^[a-z,A-Z][[:alnum:]]*$/',
+            $aRules[] = array(
+                'title',
+                'match',
+                'pattern' => '/^[a-z,A-Z][[:alnum:]]*$/',
                 'message' => gT('Question codes must start with a letter and may only contain alphanumeric characters.'),
                 'except' => 'archiveimport'
             );
             /* ExpressionManager reserved word (partial) */
-            $aRules[] = array('title', 'in', 'not' => true,
+            $aRules[] = array(
+                'title',
+                'in',
+                'not' => true,
                 'range' => array(
-                    'LANG','SID', // Global var
-                    'SAVEDID','TOKEN', // current survey related var
-                    'QID','GID','SGQ', // current question related var
-                    'self','that','this', // EM reserved variables
+                    'LANG',
+                    'SID', // Global var
+                    'SAVEDID',
+                    'TOKEN', // current survey related var
+                    'QID',
+                    'GID',
+                    'SGQ', // current question related var
+                    'self',
+                    'that',
+                    'this', // EM reserved variables
+                    /* Standard replacement fields (getStandardsReplacementFields): They take precedence over question codes in ExpressionManager */
+                    'ACTIVE','ADMINEMAIL','ADMINNAME','DATESTAMP','EXPIRY',
+                    'MOVENEXTBUTTON','MOVEPREVBUTTON','NAVIGATOR','NUMBEROFGROUPS','NUMBEROFQUESTIONS',
+                    'PERCENTCOMPLETE','PRIVACYHEADING','PRIVACYMESSAGE','SURVEYCONTACT','SURVEYDESCRIPTION',
+                    'SURVEYFORMAT','SURVEYLANGUAGE','SURVEYNAME','SURVEYRESOURCESURL','TEMPLATEURL',
+                    'URL','WELCOME',
                 ),
                 'message' => sprintf(gT("Code: '%s' is a reserved word."), $this->title), // Usage of {attribute} need attributeLabels, {value} never exist in message
                 'except' => 'archiveimport'
             );
         } else {
             $aRules[] = array(
-                'title', 'compare', 'compareValue' => 'time', 'operator' => '!=',
+                'title',
+                'compare',
+                'compareValue' => 'time',
+                'operator' => '!=',
                 'message' => gT("'time' is a reserved word and can not be used for a subquestion."),
                 'except' => 'archiveimport'
             );
             $aRules[] = array(
-                'title', 'match', 'pattern' => '/^[a-zA-z0-9]*$/',
+                'title',
+                'match',
+                'pattern' => '/^[a-zA-Z0-9]*$/',
                 'message' => gT('Subquestion codes may only contain alphanumeric characters.'),
                 'except' => 'archiveimport'
             );
@@ -335,19 +376,32 @@ class Question extends LSActiveRecord
 
 
     /**
-     * Fix sort order for questions in a group
-     * All questions in the group will be assigned a sequential question order,
-     * starting in the specified value
+     * Fix sort order for questions in a group (or, for a given parent question and
+     * scale, its subquestions). All matching questions will be assigned a sequential
+     * question order, starting at the specified value, ordered by their current
+     * question_order and using the question code (title) as a tiebreaker for
+     * questions that currently share the same question_order.
+     *
      * @param int $gid
-     * @param int $startingOrder   the starting question order.
+     * @param int $startingOrder the starting question order.
+     * @param int $parentQid 0 for top-level questions, or a question's qid to
+     *            reorder its subquestions instead.
+     * @param int|null $scaleId restrict to this scale_id; null to not filter by it,
+     *            matching this method's original (top-level questions only) behavior.
      */
-    public function updateQuestionOrder($gid, $startingOrder = 1)
+    public function updateQuestionOrder($gid, $startingOrder = 1, $parentQid = 0, $scaleId = null)
     {
+        $criteria = array(':gid' => $gid, ':parent_qid' => $parentQid);
+        $condition = 'gid=:gid AND parent_qid=:parent_qid';
+        if ($scaleId !== null) {
+            $condition .= ' AND scale_id=:scale_id';
+            $criteria[':scale_id'] = $scaleId;
+        }
+
         $data = Yii::app()->db->createCommand()->select('qid')
-            ->where(array('and', 'gid=:gid', 'parent_qid=0'))
+            ->where($condition, $criteria)
             ->order('question_order, title ASC')
             ->from('{{questions}}')
-            ->bindParam(':gid', $gid, PDO::PARAM_INT)
             ->query();
 
         $position = intval($startingOrder);
@@ -396,6 +450,70 @@ class Question extends LSActiveRecord
 //    }
 
     /**
+     * Decodes the stored value of a ranking question (a JSON array of ranked
+     * subquestion codes, rank 1 first) into a list of code strings, or null if
+     * it isn't one.
+     *
+     * Integer codes are accepted and returned as strings. Anything else that is
+     * not a non-empty JSON array of strings or integers (invalid JSON, an
+     * object, an empty array, or floats, booleans, nulls, nested arrays or
+     * objects as elements) returns null, so it never reaches ranking or
+     * subquestion-title resolution.
+     *
+     * @param mixed $rawValue The raw ranking column value
+     * @return string[]|null
+     */
+    public static function decodeRankedCodes($rawValue)
+    {
+        if (!is_string($rawValue) || $rawValue === '') {
+            return null;
+        }
+        // Not decoded as associative arrays, so a JSON object stays a stdClass and is rejected below.
+        $decoded = json_decode($rawValue);
+        if (!is_array($decoded) || $decoded === []) {
+            return null;
+        }
+        foreach ($decoded as $index => $code) {
+            if (is_int($code)) {
+                $decoded[$index] = (string) $code;
+            } elseif (!is_string($code)) {
+                return null;
+            }
+        }
+        return $decoded;
+    }
+
+    /**
+     * Returns the item texts of all ranking questions of a survey in one
+     * language, as [ranking question qid][item code] => item text.
+     *
+     * Ranking items are subquestions; exports use this to resolve ranked codes
+     * to their texts the same way as answer options.
+     *
+     * @param int $surveyId
+     * @param string $language
+     * @return array<int, array<string, string>>
+     */
+    public static function getRankingItemTexts($surveyId, $language)
+    {
+        $rows = Yii::app()->db->createCommand()
+            ->select('sq.parent_qid, sq.title, l10n.question')
+            ->from('{{questions}} sq')
+            ->join('{{questions}} q', 'q.qid = sq.parent_qid')
+            ->join('{{question_l10ns}} l10n', 'l10n.qid = sq.qid')
+            ->where(
+                'q.sid = :sid AND q.type = :type AND l10n.language = :language',
+                [':sid' => (int) $surveyId, ':type' => self::QT_R_RANKING, ':language' => $language]
+            )
+            ->queryAll();
+        $texts = [];
+        foreach ($rows as $row) {
+            $texts[(int) $row['parent_qid']][$row['title']] = $row['question'];
+        }
+        return $texts;
+    }
+
+    /**
      * Return the key=>value answer for a given $qid
      *
      * @staticvar array $questionCache
@@ -411,9 +529,9 @@ class Question extends LSActiveRecord
 
         if (
             array_key_exists($parent_qid, $questionCache)
-                && array_key_exists($title, $questionCache[$parent_qid])
-                && array_key_exists($sLanguage, $questionCache[$parent_qid][$title])
-                && array_key_exists($iScaleID, $questionCache[$parent_qid][$title][$sLanguage])
+            && array_key_exists($title, $questionCache[$parent_qid])
+            && array_key_exists($sLanguage, $questionCache[$parent_qid][$title])
+            && array_key_exists($iScaleID, $questionCache[$parent_qid][$title][$sLanguage])
         ) {
             // We have a hit :)
             return $questionCache[$parent_qid][$title][$sLanguage][$iScaleID];
@@ -432,9 +550,10 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * Delete a bunch of questions in one go
+     * Delete a bunch of questions in one go, including their subquestions, answers, default values
+     * and the texts (l10ns) of all of them
      *
-     * @param mixed $questionsIds
+     * @param int|int[] $questionsIds
      * @return void
      */
     public static function deleteAllById($questionsIds)
@@ -442,6 +561,30 @@ class Question extends LSActiveRecord
         if (!is_array($questionsIds)) {
             $questionsIds = array($questionsIds);
         }
+        $db = Yii::app()->db;
+
+        // The texts are deleted first, the subqueries need the questions, answers and default values they belong to
+        $subquestionIdsSql = $db->createCommand()
+            ->select('qid')
+            ->from(Question::model()->tableName())
+            ->where(array('in', 'parent_qid', $questionsIds))
+            ->getText();
+        $answerIdsSql = $db->createCommand()
+            ->select('aid')
+            ->from(Answer::model()->tableName())
+            ->where(array('in', 'qid', $questionsIds))
+            ->getText();
+        $defaultValueIdsSql = $db->createCommand()
+            ->select('dvid')
+            ->from(DefaultValue::model()->tableName())
+            ->where(array('in', 'qid', $questionsIds))
+            ->getText();
+        $db->createCommand()->delete(
+            QuestionL10n::model()->tableName(),
+            array('or', array('in', 'qid', $questionsIds), "qid IN ($subquestionIdsSql)")
+        );
+        $db->createCommand()->delete(AnswerL10n::model()->tableName(), "aid IN ($answerIdsSql)");
+        $db->createCommand()->delete(DefaultValueL10n::model()->tableName(), "dvid IN ($defaultValueIdsSql)");
 
         Yii::app()->db->createCommand()->delete(Condition::model()->tableName(), array('in', 'qid', $questionsIds));
         Yii::app()->db->createCommand()->delete(QuestionAttribute::model()->tableName(), array('in', 'qid', $questionsIds));
@@ -450,6 +593,7 @@ class Question extends LSActiveRecord
         Yii::app()->db->createCommand()->delete(Question::model()->tableName(), array('in', 'qid', $questionsIds));
         Yii::app()->db->createCommand()->delete(DefaultValue::model()->tableName(), array('in', 'qid', $questionsIds));
         Yii::app()->db->createCommand()->delete(QuotaMember::model()->tableName(), array('in', 'qid', $questionsIds));
+        SurveyURLParameter::removeTargetQuestions($questionsIds);
     }
 
     /**
@@ -467,6 +611,7 @@ class Question extends LSActiveRecord
         QuestionL10n::model()->deleteAll($qidsCriteria);
         QuotaMember::model()->deleteAll($qidsCriteria);
         Condition::model()->deleteAll($qidsCriteria);
+        SurveyURLParameter::removeTargetQuestions($ids);
 
         // delete defaultvalues and defaultvalueL10ns
         $oDefaultValues = DefaultValue::model()->findAll((new CDbCriteria())->addInCondition('qid', $ids));
@@ -480,6 +625,9 @@ class Question extends LSActiveRecord
 
         if (parent::delete()) {
             Question::model()->updateQuestionOrder($this->gid);
+            if (!empty($this->sid)) {
+                (new SurveyDetailService())->touchSurveyLastModified((int) $this->sid);
+            }
             return true;
         }
         return false;
@@ -608,6 +756,8 @@ class Question extends LSActiveRecord
                 return 'array-flexible-column';
             case Question::QT_I_LANGUAGE:
                 return 'language';
+            case Question::QT_J_MAP:
+                return 'map';
             case Question::QT_K_MULTIPLE_NUMERICAL:
                 return 'numeric-multi';
             case Question::QT_L_LIST:
@@ -802,6 +952,7 @@ class Question extends LSActiveRecord
         if (is_numeric(substr($sNewTitle, 0, 1))) {
             $sNewTitle = 'q' . $sNewTitle;
         }
+        $this->title = $sNewTitle;
         /* Maybe there are another question with same title try to fix it 10 times */
         $attempts = 0;
         while (!$this->validate(array('title'))) {
@@ -993,28 +1144,146 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * Make sure we don't save a new question group
-     * while the survey is active.
+     * Make sure we don't save a new question
+     * or change the question type while the survey is active.
      *
-     * @return bool
+     * @return bool Whether the question may be saved
      */
     protected function beforeSave()
     {
         if (parent::beforeSave()) {
             /* No update when surey activated */
-            $surveyIsActive = Survey::model()->findByPk($this->sid)->active !== 'N';
+            $survey = Survey::model()->findByPk($this->sid);
+            $surveyIsActive = !empty($survey) && $survey->active !== 'N';
+            if ($surveyIsActive && $this->getIsNewRecord()) {
+                return false;
+            }
             if ($surveyIsActive) {
                 //don't override questiontype when survey is active, set it back to what it was...
                 $oActualValue = Question::model()->findByPk(array("qid" => $this->qid));
-                $this->type = $oActualValue->type;
-            }
-            if ($surveyIsActive && $this->getIsNewRecord()) {
-                return false;
+                if (!empty($oActualValue) && $this->type !== $oActualValue->type) {
+                    $this->type = $oActualValue->type;
+                    // The theme was validated for the refused type: Keep it only if it fits the stored type, else the stored theme
+                    $themeName = $this->question_theme_name;
+                    if ($this->questionThemeNameValidator() !== $themeName) {
+                        $this->question_theme_name = $oActualValue->question_theme_name;
+                    }
+                }
             }
             return true;
         } else {
             return false;
         }
+    }
+
+    /**
+     * Update the survey's lastmodified timestamp after the question was saved,
+     * remember its saved "Other" setting and type for the next validation,
+     * and forget its attribute values kept for this request (type and theme decide which attributes it has).
+     *
+     * @return void
+     */
+    protected function afterSave()
+    {
+        parent::afterSave();
+        $this->savedOther = $this->other;
+        $this->savedType = $this->type;
+        QuestionAttribute::clearRequestCache($this->qid);
+        if (!empty($this->sid)) {
+            (new SurveyDetailService())->touchSurveyLastModified((int) $this->sid);
+        }
+    }
+
+    /**
+     * Remembers the loaded "Other" setting and type, so the validation knows
+     * when "Other" is switched off.
+     *
+     * @return void
+     */
+    protected function afterFind()
+    {
+        parent::afterFind();
+        $this->savedOther = $this->other;
+        $this->savedType = $this->type;
+    }
+
+    /**
+     * Validates that "Other" isn't switched off while conditions of other
+     * questions use it, whoever saves the question (editors, mass action,
+     * RemoteControl). A type change that deletes these conditions does so
+     * before the save, see QuestionService::removeAnswersAndDependentConditions().
+     *
+     * @param string $attribute The validated attribute, "other"
+     * @return void
+     */
+    public function validateOtherNotUsedInConditions($attribute)
+    {
+        $this->otherConditionQuestionCodes = [];
+        if ($this->getIsNewRecord() || $this->parent_qid || $this->savedOther !== 'Y' || $this->other === 'Y') {
+            return;
+        }
+        [$where, $queryParams] = self::getOtherConditionsCriteria((int) $this->qid, (int) $this->sid, (string) $this->savedType);
+        // Runs only when "Other" is switched off: One query for all dependent questions
+        $questionCodes = Yii::app()->db->createCommand()
+            ->selectDistinct('q.title')
+            ->from('{{conditions}} c')
+            ->join('{{questions}} q', 'q.qid = c.qid')
+            ->where($where, $queryParams)
+            ->order('q.title')
+            ->queryColumn();
+        if (!empty($questionCodes)) {
+            $this->otherConditionQuestionCodes = $questionCodes;
+            // Plain text: The editors show it as text, the classic save without Ajax encodes it for its HTML flash message
+            $this->addError($attribute, sprintf(
+                gT('"Other" is used in conditions of: %s. Remove them first.', 'unescaped'),
+                implode(', ', $questionCodes)
+            ));
+        }
+    }
+
+    /**
+     * Returns the codes of the questions whose conditions use "Other", if the
+     * last validation refused to switch "Other" off.
+     *
+     * @return string[] The question codes, empty if "Other" wasn't refused
+     */
+    public function getOtherConditionQuestionCodes(): array
+    {
+        return $this->otherConditionQuestionCodes;
+    }
+
+    /**
+     * Returns the criteria of the conditions on the "Other" option of a question:
+     * On its "Other" text field, on its "Other" answer option, or comparing to
+     * its "Other" text field. The conditions are "c", joined with their
+     * questions as "q": The survey limits the search to its questions.
+     *
+     * @param int $questionId The question with the "Other" option
+     * @param int $surveyId The survey of the question
+     * @param string $type The type of the question: Only a type with answer options has the "Other" answer option (-oth-),
+     *                     for other types -oth- can be a typed value
+     * @return array{0: string, 1: array<string, int|string>} The where clause and its parameters
+     */
+    public static function getOtherConditionsCriteria(int $questionId, int $surveyId, string $type): array
+    {
+        $questionType = QuestionType::findOne($type);
+        $hasOtherAnswer = !empty($questionType?->other) && $questionType->answerscales > 0;
+        $otherFieldname = "Q{$questionId}_Cother";
+        $params = [
+            ':sid' => $surveyId,
+            ':qid' => $questionId,
+            ':otherfield' => $otherFieldname,
+            ':otherreference' => "@{$otherFieldname}@",
+        ];
+        $onQuestion = 'c.cfieldname = :otherfield';
+        if ($hasOtherAnswer) {
+            $onQuestion .= ' OR c.value = :otheranswer';
+            $params[':otheranswer'] = '-oth-';
+        }
+        return [
+            "q.sid = :sid AND ((c.cqid = :qid AND ({$onQuestion})) OR c.value = :otherreference)",
+            $params,
+        ];
     }
 
     /**
@@ -1104,6 +1373,14 @@ class Question extends LSActiveRecord
         return $result;
     }
 
+    /**
+     * Returns the renderer object for this question type (or theme).
+     *
+     * @param array $aFieldArray Question field array
+     * @param string|null $type Question type code, defaults to the type of this question
+     * @return QuestionBaseRenderer
+     * @throws InvalidArgumentException If the question type is unknown
+     */
     public function getRenderererObject($aFieldArray, $type = null)
     {
         $type = $type ?? $this->type;
@@ -1184,6 +1461,9 @@ class Question extends LSActiveRecord
             case Question::QT_S_SHORT_FREE_TEXT:
                 $oRenderer = new RenderShortFreeText($aFieldArray);
                 break;
+            case Question::QT_J_MAP:
+                $oRenderer = new RenderMap($aFieldArray);
+                break;
             case Question::QT_Y_YES_NO_RADIO:
                 $oRenderer = new RenderYesNoRadio($aFieldArray);
                 break;
@@ -1204,6 +1484,12 @@ class Question extends LSActiveRecord
         return $oRenderer;
     }
 
+    /**
+     * Returns the data set object for this question type (or theme).
+     *
+     * @param string|null $type Question type code, defaults to the type of this question
+     * @return QuestionBaseDataSet
+     */
     public function getDataSetObject($type = null)
     {
         $type = $type ?? $this->type;
@@ -1260,6 +1546,8 @@ class Question extends LSActiveRecord
                 return new DataSetNumerical($this->qid);
             case Question::QT_S_SHORT_FREE_TEXT:
                 return new DataSetShortFreeText($this->qid);
+            case Question::QT_J_MAP:
+                return new DataSetMap($this->qid);
             case Question::QT_Y_YES_NO_RADIO:
                 return new DataSetYesNoRadio($this->qid);
             case Question::QT_COLON_ARRAY_NUMBERS:
@@ -1303,7 +1591,7 @@ class Question extends LSActiveRecord
         $criteriaHighestOrderNumber = new CDbCriteria();
         $criteriaHighestOrderNumber->condition = 't.gid=:gid';
         $criteriaHighestOrderNumber->addCondition("parent_qid=0"); //no subquestions here ...
-        $criteriaHighestOrderNumber->addCondition('t.question_order=0');//find only those which has to be set
+        $criteriaHighestOrderNumber->addCondition('t.question_order=0'); //find only those which has to be set
         $criteriaHighestOrderNumber->params = ['gid' => $questionGroupId];
         $criteriaHighestOrderNumber->order = 't.qid ASC';
 
@@ -1346,23 +1634,23 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * Increases all question_order numbers for questions belonging to the group by +1
+     * Increases the question_order numbers of the (parent) questions belonging to the group by +1
+     *
+     * Subquestions are not touched, their order is relative to their parent question.
      *
      * @param int $questionGroupId
-     * @param integer|null $after questionorder
+     * @param integer|null $after Only questions with a question_order greater than or equal to this value are moved, all of them if empty
+     * @return void
      */
     public static function increaseAllOrderNumbersForGroup($questionGroupId, $after = null)
     {
-        $criteria = new CDbCriteria();
-        $criteria->compare("gid", $questionGroupId);
+        $condition = 'gid = :gid AND parent_qid = 0';
+        $params = [':gid' => $questionGroupId];
         if ($after) {
-            $criteria->compare("question_order", ">=" . $after);
+            $condition .= ' AND question_order >= :after';
+            $params[':after'] = (int) $after;
         }
-        $questionsInGroup = Question::model()->findAll($criteria);
-        foreach ($questionsInGroup as $question) {
-            $question->question_order = $question->question_order + 1;
-            $question->save();
-        }
+        Question::model()->updateCounters(['question_order' => 1], $condition, $params);
     }
 
     /**
@@ -1436,6 +1724,8 @@ class Question extends LSActiveRecord
 
     /**
      * Used by question create form.
+     * The code is the user's subquestion prefix followed by a zero-padded number (e.g. SQ001),
+     * or just "1" if the prefix is empty, so purely numeric codes have no leading zeros.
      *
      * @return Question
      */
@@ -1443,13 +1733,16 @@ class Question extends LSActiveRecord
     {
         $question = new Question();
         $question->qid = 0;
-        $question->title = (SettingsUser::getUserSettingValue('subquestionprefix', App()->user->id) ?? 'SQ') . '001';
+        $prefix = SettingsUser::getUserSettingValue('subquestionprefix', App()->user->id) ?? 'SQ';
+        $question->title = $prefix === '' ? '1' : $prefix . '001';
         $question->relevance = 1;
         return $question;
     }
 
     /**
      * Used by question create form.
+     * The code is the user's answer option prefix followed by a zero-padded number (e.g. AO01),
+     * or just "1" if the prefix is empty, so purely numeric codes have no leading zeros.
      *
      * @return Answer
      */
@@ -1459,7 +1752,8 @@ class Question extends LSActiveRecord
         // TODO: Assuming no collision.
         $answer->aid = 'new' . rand(1, 100000);
         $answer->sortorder = 0;
-        $answer->code = (SettingsUser::getUserSettingValue('answeroptionprefix', App()->user->id) ?? 'AO') . '01';
+        $prefix = SettingsUser::getUserSettingValue('answeroptionprefix', App()->user->id) ?? 'AO';
+        $answer->code = $prefix === '' ? '1' : $prefix . '01';
 
         $l10n = [];
         foreach ($this->survey->allLanguages as $language) {

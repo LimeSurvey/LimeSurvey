@@ -16,9 +16,9 @@ use TemplateConfiguration;
 class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
 {
     /**
-     * All these values are inherited values. For inherted values the output has to be different.
+     * All these values are inherited values. For inherited values the output has to be different.
      */
-    const AFFECTED_INHERITED_SETTINGS = [
+    public const AFFECTED_INHERITED_SETTINGS = [
         'admin', 'adminemail', 'alloweditaftercompletion', 'allowprev', 'allowsave', 'allowregister','anonymized',
         'assessments', 'autoredirect', 'bounce_email', 'datestamp', 'emailnotificationto', 'emailresponseto',
         'format', 'googleanalyticsapikey', 'htmlemail', 'ipaddr', 'ipanonymize', 'listpublic', 'navigationdelay',
@@ -82,13 +82,11 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
     }
 
     /**
-     * Transform
+     * Transforms a survey with its groups, questions and settings for the editor.
      *
-     * Returns an array of entity references indexed by the specified key.
-     *
-     * @param ?mixed $data
-     * @param ?mixed $options
-     * @return ?mixed
+     * @param ?mixed $data The survey model, anything else returns null
+     * @param ?mixed $options The transformer options
+     * @return ?mixed The transformed survey, null if $data is no survey
      * @throws \LimeSurvey\Api\Transformer\TransformerException
      * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      */
@@ -107,6 +105,7 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
         $survey['isEditorCompatible'] = $data->getIsEditorCompatible();
         $survey['languages'] = $data->allLanguages;
         $survey['hasTokens'] = $data->hasTokensTable;
+        $survey['hasResponsesTable'] = (bool) $data->hasResponsesTable;
         $survey['previewLink'] = App()->createUrl(
             "survey/index",
             array(
@@ -126,6 +125,7 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
         );
         $survey['questionTypeDefaultAttributeValues'] = $this->questionService
             ->getDefaultAttributeValuesByQuestionType();
+        $survey['answerOptionLayouts'] = $this->questionService->getAnswerOptionLayouts();
 
         // transformAll() can apply required entity sort so we must retain the sort order going forward
         // - We use a lookup array later to access entities without needing to know their position in the collection
@@ -168,7 +168,10 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
             $this->transformQuestions(
                 $questionLookup,
                 $questionGroupModel->questions,
-                $options
+                $options,
+                $this->surveyCondition->getScenariosAndConditionsOfQuestions(
+                    array_map(static fn($questionModel) => (int) $questionModel->qid, $questionGroupModel->questions)
+                )
             );
         }
         $survey['hasSurveyUpdatePermission'] = $data->hasPermission(
@@ -207,6 +210,8 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
 
         $survey['attributeDescriptions'] = $data->getDecodedAttributedescriptions();
 
+        $survey['participantEncryptedAttributes'] = $data->getAllEncryptedAttributes($data->sid, 'TokenDynamic');
+
         $survey['themesettings'] = [];
         $survey['templatePreview'] = '';
         $this->transformThemeSettings($survey['themesettings'], $survey['templatePreview'], $data);
@@ -217,18 +222,21 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
     /**
      * Transform Questions
      *
-     * Returns an array of entity references indexed by the specified key.
+     * Adds the related data of the questions to their transformed entities.
      *
-     * @param array $questionLookup
-     * @param array $questions
-     * @param ?array $options
+     * @param array $questionLookup The transformed questions indexed by question ID, see createCollectionLookup()
+     * @param \Question[] $questions The question models
+     * @param ?array $options The transformer options
+     * @param array<int, array> $scenariosOfQuestions The scenarios of the questions indexed by question ID, see
+     * SurveyCondition::getScenariosAndConditionsOfQuestions(): Subquestions have none
      * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      * @return void
      */
     private function transformQuestions(
         $questionLookup,
         $questions,
-        $options = []
+        $options = [],
+        array $scenariosOfQuestions = []
     ) {
         foreach ($questions as $questionModel) {
             // questions from the model relation may be different than from the transformed data
@@ -249,9 +257,12 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
                 ),
                 $options
             );
-            $question['scenarios'] = $this->surveyCondition->getScenariosAndConditionsOfQuestion($questionModel->qid);
+            $question['scenarios'] = $scenariosOfQuestions[(int) $questionModel->qid] ?? [];
 
             $question['conditiontext'] = $this->surveyCondition->getConditionText($questionModel);
+
+            $question['showAssessmentValue'] = $questionModel->survey->isAssessments
+                && $questionModel->getAllowAnswerOptions();
 
             if ($questionModel->subquestions) {
                 $question['subquestions'] = $this->transformerQuestion->transformAll(

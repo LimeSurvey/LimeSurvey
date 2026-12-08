@@ -571,6 +571,10 @@ function populateDatabase($oDB)
             }
             $oDB->createCommand()->insert("{{surveymenu}}", $surveyMenuRow);
         }
+        // The default menus have fixed ids, so the PostgreSQL sequence must be moved past them
+        if ($oDB->getDriverName() === 'pgsql') {
+            $oDB->createCommand("SELECT setval(pg_get_serial_sequence('{{surveymenu}}', 'id'), (SELECT MAX(id) FROM {{surveymenu}}))")->execute();
+        }
 
         // Surveymenu entries
 
@@ -683,6 +687,8 @@ function populateDatabase($oDB)
             'tokenencryptionoptions' => "text NULL",
             'access_mode' => "string(1) DEFAULT 'O'",
             'lastmodified' => 'datetime NOT NULL',
+            'code' => 'string(128) NULL',
+            'welcome_image' => 'mediumtext NULL'
         ), $options);
 
         $oDB->createCommand()->addPrimaryKey('{{surveys_pk}}', '{{surveys}}', 'sid');

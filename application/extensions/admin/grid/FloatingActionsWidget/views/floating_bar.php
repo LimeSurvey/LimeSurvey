@@ -14,7 +14,7 @@ $selectAllUrl = $this->selectAllUrl ? CHtml::encode($this->selectAllUrl) : '';
     class="floating-actions-bar"
     data-grid-id="<?= $gridId ?>"
     data-pk="<?= $pk ?>"
-    <?php if ($selectAllUrl): ?>data-select-all-url="<?= $selectAllUrl ?>"<?php endif; ?>
+    <?= $selectAllUrl ? 'data-select-all-url="' . $selectAllUrl . '"' : '' ?>
     role="toolbar"
     aria-label="<?= gT('Actions for selected items') ?>"
 >
@@ -24,7 +24,7 @@ $selectAllUrl = $this->selectAllUrl ? CHtml::encode($this->selectAllUrl) : '';
     </span>
     <div class="floating-actions-separator" role="separator" aria-hidden="true"></div>
 
-    <?php if ($selectAllUrl): ?>
+    <?php if ($selectAllUrl || $this->lsSelectAllEnabled) : ?>
         <!-- Separator before "Select all" -->
         <!-- Select all button -->
         <button
@@ -43,11 +43,9 @@ $selectAllUrl = $this->selectAllUrl ? CHtml::encode($this->selectAllUrl) : '';
         <?php endif; ?>
 
         <?php if ($action['type'] === 'separator') : ?>
-
             <div class="floating-actions-separator" role="separator" aria-hidden="true"></div>
 
         <?php elseif ($action['type'] === 'action') : ?>
-
             <button
                 type="button"
                 class="floating-actions-btn<?= !empty($action['btnClass']) ? ' ' . CHtml::encode($action['btnClass']) : '' ?>"
@@ -65,11 +63,10 @@ $selectAllUrl = $this->selectAllUrl ? CHtml::encode($this->selectAllUrl) : '';
                 <?php endif; ?>
             >
                 <i class="<?= CHtml::encode($action['iconClasses'] ?? '') ?>"></i>
-                <?= CHtml::encode($action['text'] ?? '') ?>
+                <?= $this->encodeLabel($action['text'] ?? '') ?>
             </button>
 
         <?php elseif ($action['type'] === 'dropdown' && !empty($action['items'])) : ?>
-
             <div class="dropdown">
                 <button
                     type="button"
@@ -81,12 +78,12 @@ $selectAllUrl = $this->selectAllUrl ? CHtml::encode($this->selectAllUrl) : '';
                     <?php if ($iconClasses !== '') : ?>
                         <i class="<?= CHtml::encode($iconClasses) ?>"></i>
                     <?php endif; ?>
-                    <?= CHtml::encode($action['text'] ?? '') ?>
+                    <?= $this->encodeLabel($action['text'] ?? '') ?>
                 </button>
                 <ul class="dropdown-menu">
                     <?php foreach ($action['items'] as $subKey => $subAction) : ?>
                         <?php if (($subAction['type'] ?? '') === 'dropdown-header') : ?>
-                            <li><h6 class="dropdown-header"><?= CHtml::encode($subAction['text'] ?? '') ?></h6></li>
+                            <li><h6 class="dropdown-header"><?= $this->encodeLabel($subAction['text'] ?? '') ?></h6></li>
                         <?php elseif (($subAction['type'] ?? '') === 'separator') : ?>
                             <li><hr class="dropdown-divider"></li>
                         <?php else : ?>
@@ -101,15 +98,15 @@ $selectAllUrl = $this->selectAllUrl ? CHtml::encode($this->selectAllUrl) : '';
                                        data-modal-id="<?= $this->getModalId('d' . $key . '_' . $subKey, $subAction['action']) ?>"
                                    <?php endif; ?>
                                    <?php if (isset($subAction['aLinkSpecificDatas'])) : ?>
-                                       <?php foreach ($subAction['aLinkSpecificDatas'] as $dataName => $dataValue) : ?>
+                                        <?php foreach ($subAction['aLinkSpecificDatas'] as $dataName => $dataValue) : ?>
                                            data-<?= CHtml::encode($dataName) ?>="<?= CHtml::encode($dataValue) ?>"
-                                       <?php endforeach; ?>
+                                        <?php endforeach; ?>
                                    <?php endif; ?>
                                 >
                                     <?php if (!empty($subAction['iconClasses'])) : ?>
                                         <i class="<?= CHtml::encode($subAction['iconClasses']) ?>"></i>
                                     <?php endif; ?>
-                                    <?= CHtml::encode($subAction['text'] ?? '') ?>
+                                    <?= $this->encodeLabel($subAction['text'] ?? '') ?>
                                 </a>
                             </li>
                         <?php endif; ?>

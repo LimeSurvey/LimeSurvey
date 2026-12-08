@@ -15,7 +15,7 @@
  * @property string $status status in which this entry is default 'SEND FAILED'
  * @property string $updated datetime when it was last updated
  * @property Survey $survey the surveyobject related to the entry
- * @property string $resend_vars json encoded values needed to resend the email [message_type,Subject,uniqueid,boundary[1],boundary[2],boundary[3],MIMEBody]
+ * @property string $resend_vars json encoded values needed to resend the email, see LimeMailer::getResendEmailVars()
  *
  * @psalm-suppress InvalidScalarArgument
  */

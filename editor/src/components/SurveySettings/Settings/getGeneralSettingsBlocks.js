@@ -52,15 +52,17 @@ export const getGeneralSettingsBlocks = () => ({
           },
         },
         selectOptions: (globalStates) => {
+          const siteSettings = globalStates[STATES.SITE_SETTINGS] || {}
+          const restrictedLanguages = siteSettings.languages || {}
           const allLanguages =
             globalStates[STATES.ALL_AVAILABLE_LANGUAGES] || {}
           const userLang = globalStates[STATES.USER_DETAIL]?.lang
           const languages = allLanguages[userLang] || {}
 
-          return Object.keys(languages).map((key) => {
+          return Object.keys(restrictedLanguages).map((key) => {
             return {
               value: key,
-              label: languages
+              label: languages[key]
                 ? languages[key].description
                 : t('No data available'),
             }
@@ -73,7 +75,7 @@ export const getGeneralSettingsBlocks = () => ({
 
           // Removing the base language from the list of additional languages if it exists to avoid duplication.
           // And sort alphabetically.
-          additonalLanguages = additonalLanguages
+          additonalLanguages = (additonalLanguages || '')
             .replace(language, '')
             .trim()
             .split(' ')
@@ -133,7 +135,7 @@ export const getGeneralSettingsBlocks = () => ({
           const { survey } = globalStates[STATES.SURVEY]
 
           const surveyLanguages = survey.language
-            .concat(` ${survey.additionalLanguages}`)
+            .concat(` ${survey.additionalLanguages ?? ''}`)
             .trim()
             .split(' ')
 

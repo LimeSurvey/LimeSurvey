@@ -24,11 +24,13 @@
 !.eslintignore
 !.npmrc
 !/.github
+!.codespellrc
 
 # upload directory : whole except the index.html and readme.txt
 /upload/*.*
 /upload/uploadsave/**/*.*
 !/upload/index.html
+!/upload/.htaccess
 /upload/admintheme/**/*
 !/upload/admintheme/index.html
 /upload/labels/**/*.*
@@ -52,6 +54,7 @@
 !/upload/themes/question/readme.txt
 /upload/plugins/*
 !/upload/plugins/index.html
+!/upload/plugins/.htaccess
 /upload/global/*.*
 /upload/global/**/*.*
 !/upload/global/index.html
@@ -97,6 +100,8 @@ node_modules/**/src
 !/node_modules/jspdf/
 !/node_modules/jszip/
 !/node_modules/nestedSortable/
+!/node_modules/jquery/
+/node_modules/jquery/*
 !/node_modules/jquery/dist/
 !/node_modules/jquery-ui-dist/
 !/node_modules/jquery.actual/
@@ -136,6 +141,11 @@ node_modules/**/src
 /node_modules/chart.js/*
 !/node_modules/chart.js/dist/
 !/node_modules/chart.js/LICENSE.md
+
+!/node_modules/bowser/
+/node_modules/bowser/*
+!/node_modules/bowser/es5.js
+!/node_modules/bowser/LICENSE
 
 # build dependencies of the asset sub-packages
 assets/packages/**/node_modules/

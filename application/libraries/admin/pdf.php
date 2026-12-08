@@ -24,6 +24,8 @@ if (!defined('K_PATH_CACHE')) {
 # include TCPDF
 require(APPPATH . 'config/tcpdf' . EXT);
 
+Yii::import('application.helpers.pdfHelper');
+
 /**
 * page format
 */
@@ -135,7 +137,7 @@ require(APPPATH . 'config/tcpdf' . EXT);
 (!defined('HEAD_MAGNIFICATION')) ? (define('HEAD_MAGNIFICATION', 1.1)) : ''; // never used in TCPDF 6.
 
 /**
-* height of cell repect font height
+* height of cell respect font height
 */
 (!defined('K_CELL_HEIGHT_RATIO')) ? (define('K_CELL_HEIGHT_RATIO', $tcpdf['cell_height_ratio'] ?? 1.25)) : '';
 
@@ -509,6 +511,41 @@ class pdf extends TCPDF
     }
 
     /**
+     * Loads a font, without the bold and italic styles the font can not print in the language of the PDF.
+     *
+     * Every font selection of TCPDF goes through this method, including the fonts of HTML content.
+     *
+     * @see TCPDF::AddFont()
+     * @see pdfHelper::removeUnsupportedFontStyles()
+     * @param string $family Font family, an empty string keeps the current family
+     * @param string $style Font style: Empty for regular, or any combination of B, I, U, D and O
+     * @param string $fontfile The font definition file, by default built from the family and style
+     * @param mixed $subset Whether to embed only a subset of the font
+     * @return array|false The font data, or false in case of error
+     */
+    public function AddFont($family, $style = '', $fontfile = '', $subset = 'default')
+    {
+        if (empty($fontfile)) {
+            $style = pdfHelper::removeUnsupportedFontStyles(
+                $this->getDocumentLanguage(),
+                empty($family) ? $this->FontFamily : $family,
+                $style
+            );
+        }
+        return parent::AddFont($family, $style, $fontfile, $subset);
+    }
+
+    /**
+     * Returns the language code of the PDF, as set with setLanguageArray().
+     *
+     * @return string|null The language code, null if no language was set
+     */
+    protected function getDocumentLanguage()
+    {
+        return $this->l['a_meta_language'] ?? null;
+    }
+
+    /**
      *
      *
      * @param string $text
@@ -768,11 +805,11 @@ class pdf extends TCPDF
         $margins = $this->getMargins();
         $deadSpace = $margins['left'] + $margins['right'];
         $fullWidth = ($this->GetLineWidth() * 1000) - $deadSpace;
-        $faktor = $fullWidth / array_sum($width);
+        $factor = $fullWidth / array_sum($width);
 
         $arraySize = sizeof($width);
         for ($i = 0; $i < $arraySize; $i++) {
-            $maxlength[$i] = $faktor * $width[$i];
+            $maxlength[$i] = $factor * $width[$i];
         }
         return $maxlength;
     }

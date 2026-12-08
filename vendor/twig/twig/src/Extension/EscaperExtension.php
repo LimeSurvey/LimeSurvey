@@ -14,6 +14,7 @@ namespace Twig\Extension;
 use Twig\Environment;
 use Twig\FileExtensionEscapingStrategy;
 use Twig\Node\Expression\ConstantExpression;
+use Twig\Node\Expression\Filter\EscapeFilter;
 use Twig\Node\Expression\Filter\RawFilter;
 use Twig\Node\Node;
 use Twig\NodeVisitor\EscaperNodeVisitor;
@@ -23,10 +24,14 @@ use Twig\TwigFilter;
 
 final class EscaperExtension extends AbstractExtension
 {
+    private const MAX_RESOLVED_DEFAULT_STRATEGIES = 1000;
+
     private $environment;
     private $escapers = [];
     private $escaper;
     private $defaultStrategy;
+    /** @var array<string, mixed> */
+    private array $resolvedDefaultStrategies = [];
 
     /**
      * @param string|false|callable $defaultStrategy An escaping strategy
@@ -51,8 +56,8 @@ final class EscaperExtension extends AbstractExtension
     public function getFilters(): array
     {
         return [
-            new TwigFilter('escape', [EscaperRuntime::class, 'escape'], ['is_safe_callback' => [self::class, 'escapeFilterIsSafe']]),
-            new TwigFilter('e', [EscaperRuntime::class, 'escape'], ['is_safe_callback' => [self::class, 'escapeFilterIsSafe']]),
+            new TwigFilter('escape', [EscaperRuntime::class, 'escape'], ['is_safe_callback' => [self::class, 'escapeFilterIsSafe'], 'node_class' => EscapeFilter::class]),
+            new TwigFilter('e', [EscaperRuntime::class, 'escape'], ['is_safe_callback' => [self::class, 'escapeFilterIsSafe'], 'node_class' => EscapeFilter::class]),
             new TwigFilter('raw', null, ['is_safe' => ['all'], 'node_class' => RawFilter::class]),
         ];
     }
@@ -104,6 +109,7 @@ final class EscaperExtension extends AbstractExtension
         }
 
         $this->defaultStrategy = $defaultStrategy;
+        $this->resolvedDefaultStrategies = [];
     }
 
     /**
@@ -115,13 +121,22 @@ final class EscaperExtension extends AbstractExtension
      */
     public function getDefaultStrategy(string $name)
     {
+        if (\array_key_exists($name, $this->resolvedDefaultStrategies)) {
+            return $this->resolvedDefaultStrategies[$name];
+        }
+
+        if (\count($this->resolvedDefaultStrategies) >= self::MAX_RESOLVED_DEFAULT_STRATEGIES) {
+            // array_shift() would renumber the keys of numeric template names
+            unset($this->resolvedDefaultStrategies[array_key_first($this->resolvedDefaultStrategies)]);
+        }
+
         // disable string callables to avoid calling a function named html or js,
         // or any other upcoming escaping strategy
         if (!\is_string($this->defaultStrategy) && false !== $this->defaultStrategy) {
-            return \call_user_func($this->defaultStrategy, $name);
+            return $this->resolvedDefaultStrategies[$name] = \call_user_func($this->defaultStrategy, $name);
         }
 
-        return $this->defaultStrategy;
+        return $this->resolvedDefaultStrategies[$name] = $this->defaultStrategy;
     }
 
     /**

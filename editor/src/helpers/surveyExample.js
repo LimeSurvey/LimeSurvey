@@ -51,11 +51,11 @@ export const surveyExample = {
   showProgress: null,
   questionIndex: -1,
   navigationDelay: -1,
-  noKeyboard: null,
   allowedItAfterCompletion: null,
   googleAnalyticsStyle: 0,
   googleAnalyticsApiKey: null,
   showSurveyPolicyNotice: 0,
+  code: null,
   languageSettings: {
     en: {
       sid: 596477,

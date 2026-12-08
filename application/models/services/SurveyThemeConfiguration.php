@@ -143,14 +143,13 @@ class SurveyThemeConfiguration
                 continue;
             }
 
-            // Process replacement for cssframework and font files references
             if ($key === 'cssframework' || $key === 'font') {
-                $oldFileValue = $this->getOptionAttributeDataValue($surveyId, $props['templateName'], $oPreviousOptions->$key, $key);
-                $newFileValue = $this->getOptionAttributeDataValue($surveyId, $props['templateName'], $value, $key);
-
                 $attributeKey = ($key === 'cssframework') ? 'files_css' : 'packages_to_load';
-                $attributeInherited = $model->__get($attributeKey);
-                $attributes[$attributeKey] = str_replace($oldFileValue, $newFileValue, $attributeInherited);
+                $currentFiles = (string)$model->__get($attributeKey);
+                $files = $this->getFilesForOption($surveyId, $props['templateName'], $key, $value, $currentFiles);
+                if ($files !== null) {
+                    $attributes[$attributeKey] = $files;
+                }
             }
 
             $oPreviousOptions->$key = $value;
@@ -207,9 +206,22 @@ class SurveyThemeConfiguration
         } else {
             $customThemeOptionsPage = $preparedThemeConfigurationModel->getOptionPage();
         }
+        $parentOptions = [];
         if ($preparedThemeConfigurationModel->oParentTemplate !== null) {
             $parentTheme = $preparedThemeConfigurationModel->oParentTemplate;
             $preparedParentTheme = $parentTheme->prepareTemplateRendering();
+            $parentOptions = (array)($preparedParentTheme->oOptions ?? []);
+            // Some themes (e.g. bootswatch) only set their default variation as css file, not as option
+            if (empty($parentOptions['cssframework'])) {
+                $parentVariation = $this->getVariationFromCssFiles(
+                    $preparedParentTheme,
+                    $themeCategoriesAndOptions['optionAttributes']['cssframework']['dropdownoptions'] ?? ''
+                );
+                if ($parentVariation !== '') {
+                    $parentOptions['cssframework'] = $parentVariation;
+                }
+            }
+            $this->addInheritedValueLabels($themeCategoriesAndOptions, $parentOptions);
         }
         /** TODO: most of the options in this array should be renamed to better reflect what they actually contain,
          *  TODO: but it would break backwards compatibility with custom themes, unless we modify strings inside twig through a query
@@ -219,7 +231,7 @@ class SurveyThemeConfiguration
             // which would use the magic getter to resolve 'inherit' based values
             'model'                  => $themeConfiguration,
             'templateOptionPage'     => $customThemeOptionsPage,
-            'oParentOptions'         => (array)($preparedParentTheme->oOptions ?? []),
+            'oParentOptions'         => $parentOptions,
             'optionCssFiles'         => $preparedThemeConfigurationModel->files_css,
             'optionCssFramework'     => $preparedThemeConfigurationModel->cssframework_css,
             'aTemplateConfiguration' => $themeConfigurationAttributesAndFiles,
@@ -252,8 +264,9 @@ class SurveyThemeConfiguration
      /**
      * Returns the theme option attributes with custom format for react
      *
-     * @param array $themeData
-     * @return array
+     * @param array $themeData The theme options page data: option attributes (aOptionAttributes), the theme
+     *                         configuration with its image file list (aTemplateConfiguration) and the parent options (oParentOptions)
+     * @return array The options listed in optionsOrderReact, indexed by option name, with their current and parent values
      */
     public function getSurveyThemeOptionsAttributes($themeData): array
     {
@@ -285,7 +298,12 @@ class SurveyThemeConfiguration
             if ($key === 'cornerradius' && empty($attributesCompleteData[$key]['parentValue'])) {
                 $attributesCompleteData[$key]['parentValue'] = self::DEFAULT_CORNER_RADIUS;
             }
-            if (
+            if ($attributesCompleteData[$key]['type'] === 'imagefile') {
+                // The editor shows image file options as a dropdown of the theme images with an upload button
+                $attributesCompleteData[$key]['type'] = 'dropdown';
+                $attributesCompleteData[$key]['dropdownoptions'] = $imageDefaultDropDown;
+                $attributesCompleteData[$key]['hasFileUpload'] = true;
+            } elseif (
                 $attributesCompleteData[$key]['type'] === 'dropdown'
                 // "checkicon" is of type "icon" but has dropdown options
                 || !empty($attributesCompleteData[$key]['dropdownoptions'])
@@ -294,11 +312,6 @@ class SurveyThemeConfiguration
                 if (empty($attributesCompleteData[$key]['dropdownoptions'])) {
                     $attributesCompleteData[$key]['dropdownoptions'] = $imageDefaultDropDown;
                 }
-            }
-
-            // TODO: incorporate this option type into the theme properly
-            if (in_array($key, ['brandlogofile', 'backgroundimagefile'])) {
-                $attributesCompleteData[$key]['hasFileUpload'] = true;
             }
 
             // TODO: AT-1896 - force temporary theme color to be of icon type for the API
@@ -324,17 +337,7 @@ class SurveyThemeConfiguration
             return $options;
         }
 
-        $dom = new \DOMDocument();
-        $html = '<select>' . $optionsHtml . '</select>';
-
-        // Suppress errors for invalid HTML
-        libxml_use_internal_errors(true);
-        @$dom->loadHTML($html, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
-        libxml_clear_errors();
-
-        $optionElements = $dom->getElementsByTagName('option');
-
-        foreach ($optionElements as $option) {
+        foreach ($this->getDropdownOptionElements($optionsHtml) as $option) {
             $value = $option->getAttribute('value');
 
             $label = $option->textContent;
@@ -350,42 +353,188 @@ class SurveyThemeConfiguration
         return $options;
     }
 
-     /**
-     * Gets the specific data value for an option based on its value
+    /**
+     * Parses an HTML dropdown options string into option elements
      *
-     * @param integer $iSurveyId The survey ID
-     * @param string $sTemplateName The template name
-     * @param string $optionValue The value of the option to find
-     * @param string $optionType The type of option ('font' || 'cssframework')
-     * @return string
+     * @param string $optionsHtml string containing option tags
+     * @return \DOMNodeList<\DOMElement> the option elements
      */
-    protected function getOptionAttributeDataValue($iSurveyId = 0, $sTemplateName = null, $optionValue = '', $optionType = ''): string
+    private function getDropdownOptionElements(string $optionsHtml): \DOMNodeList
     {
-        $lowercasedValue = strtolower($optionValue);
-        $oTemplate = Template::model()->getInstance($sTemplateName, $iSurveyId);
+        $dom = new \DOMDocument();
+        $html = '<select>' . $optionsHtml . '</select>';
 
-        $aOptionAttributes = TemplateManifest::getOptionAttributes($oTemplate->path);
+        // Suppress errors for invalid HTML
+        libxml_use_internal_errors(true);
+        @$dom->loadHTML($html, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
 
-        if (!isset($aOptionAttributes['optionAttributes'][$optionType]['dropdownoptions'])) {
+        return $dom->getElementsByTagName('option');
+    }
+
+    /**
+     * Finds the variation (value of the "cssframework" option) a theme uses by looking at its css files.
+     * Needed for themes that set their default variation only as css file, e.g. bootswatch through cssframework_css.
+     *
+     * @param TemplateConfiguration $theme the prepared theme configuration
+     * @param string $optionsHtml dropdown options of the "cssframework" option
+     * @return string the option value of the variation, or an empty string if none is found
+     */
+    private function getVariationFromCssFiles(TemplateConfiguration $theme, string $optionsHtml): string
+    {
+        if (empty($optionsHtml)) {
             return '';
         }
-
-        $optionsHtml = $aOptionAttributes['optionAttributes'][$optionType]['dropdownoptions'];
-
-        $attributeName = ($optionType === 'font') ? 'data-font-package' : 'data-value';
-
-        $dom = new \DOMDocument();
-        @$dom->loadHTML('<select>' . $optionsHtml . '</select>');
-
-        $options = $dom->getElementsByTagName('option');
-
-        foreach ($options as $option) {
-            $lowercasedAttributeValue = strtolower($option->getAttribute('value'));
-            if ($lowercasedAttributeValue === $lowercasedValue) {
-                return $option->getAttribute($attributeName);
+        // Map of css file => option value. The css file is either the option value or its data-value attribute.
+        $variations = [];
+        foreach ($this->getDropdownOptionElements($optionsHtml) as $option) {
+            foreach ([$option->getAttribute('value'), $option->getAttribute('data-value')] as $cssFile) {
+                if ($cssFile !== '') {
+                    $variations[$cssFile] = $option->getAttribute('value');
+                }
             }
         }
 
-        return '';
+        // Framework files are loaded first, so a variation in files_css wins
+        $cssFiles = [];
+        $frameworkCss = json_decode((string)$theme->cssframework_css, true);
+        if (is_array($frameworkCss) && !empty($frameworkCss['replace'])) {
+            foreach ((array)$frameworkCss['replace'] as $replacement) {
+                // Replacements are pairs of [original file, replacement file]
+                $cssFiles[] = is_array($replacement) ? end($replacement) : $replacement;
+            }
+        }
+        $filesCss = json_decode((string)$theme->files_css, true);
+        if (is_array($filesCss)) {
+            foreach (['add', 'replace'] as $action) {
+                $cssFiles = array_merge($cssFiles, (array)($filesCss[$action] ?? []));
+            }
+        }
+
+        $variation = '';
+        foreach ($cssFiles as $cssFile) {
+            if (is_string($cssFile) && isset($variations[$cssFile])) {
+                $variation = $variations[$cssFile];
+            }
+        }
+        return $variation;
+    }
+
+    /**
+     * Adds the label of the inherited value to the dropdown option attributes as "inheritedvaluelabel",
+     * so the inherited value can be shown with the same text as in the dropdown (e.g. "Flatly" instead of a css file)
+     *
+     * @param array $themeCategoriesAndOptions option attributes as returned by TemplateManifest::getOptionAttributes()
+     * @param array $parentOptions the option values of the parent theme configuration
+     * @return void
+     */
+    private function addInheritedValueLabels(array &$themeCategoriesAndOptions, array $parentOptions): void
+    {
+        foreach ($themeCategoriesAndOptions['optionAttributes'] ?? [] as $key => $attribute) {
+            if (
+                ($attribute['type'] ?? '') !== 'dropdown'
+                || empty($attribute['dropdownoptions'])
+                || !isset($parentOptions[$key])
+                || !is_string($parentOptions[$key])
+            ) {
+                continue;
+            }
+            foreach ($this->extractDropdownOptions($attribute['dropdownoptions']) as $option) {
+                // Option values are not always stored with the same case, see getOptionAttributeDataValue()
+                if (strtolower($option['value']) === strtolower($parentOptions[$key])) {
+                    $themeCategoriesAndOptions['optionAttributes'][$key]['inheritedvaluelabel'] = $option['label'];
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
+     * Returns the files_css (cssframework) or packages_to_load (font) value for a selected option,
+     * the same way as the theme options form (themeoptions-core.js) does.
+     *
+     * @param int $surveyId
+     * @param string|null $templateName
+     * @param string $optionType 'cssframework' or 'font'
+     * @param string $optionValue the selected option
+     * @param string $currentFiles the current (inherited) files_css or packages_to_load value
+     * @return string|null null if the option is unknown
+     */
+    protected function getFilesForOption(
+        $surveyId,
+        $templateName,
+        string $optionType,
+        $optionValue,
+        string $currentFiles
+    ): ?string {
+        if ($optionValue === 'inherit') {
+            return 'inherit';
+        }
+        $option = $this->findDropdownOption($surveyId, $templateName, $optionType, (string)$optionValue);
+        if ($option === null) {
+            return null;
+        }
+
+        if ($optionType === 'font') {
+            $pattern = '/^font-/';
+            $newFile = 'font-' . $option->getAttribute('data-font-package');
+            $mode = 'add';
+        } else {
+            $pattern = '#^css/variations/#';
+            $newFile = $option->getAttribute('data-value') ?: $option->getAttribute('value');
+            $mode = $option->getAttribute('data-mode') === 'replace' ? 'replace' : 'add';
+        }
+
+        $files = json_decode($currentFiles, true);
+        $files = is_array($files) ? $files : [];
+        foreach ($files as $action => $fileList) {
+            if (is_array($fileList)) {
+                $files[$action] = array_values(array_filter($fileList, function ($file) use ($pattern) {
+                    return is_string($file) && $file !== '' && !preg_match($pattern, $file);
+                }));
+                // TemplateConfiguration::getFilesTo() reads index 0 of every list
+                if (empty($files[$action])) {
+                    unset($files[$action]);
+                }
+            }
+        }
+        if ($mode === 'replace') {
+            $files['replace'][] = $newFile;
+        } else {
+            $files['add'] = array_merge([$newFile], $files['add'] ?? []);
+        }
+        return json_encode($files, JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Finds a dropdown option of the theme by its value (case-insensitive)
+     *
+     * @param int $surveyId
+     * @param string|null $templateName
+     * @param string $optionType 'cssframework' or 'font'
+     * @param string $optionValue
+     * @return \DOMElement|null
+     */
+    protected function findDropdownOption(
+        $surveyId,
+        $templateName,
+        string $optionType,
+        string $optionValue
+    ): ?\DOMElement {
+        $template = Template::model()->getInstance($templateName, $surveyId);
+        $optionAttributes = TemplateManifest::getOptionAttributes($template->path);
+        $optionsHtml = $optionAttributes['optionAttributes'][$optionType]['dropdownoptions'] ?? null;
+        if ($optionsHtml === null) {
+            return null;
+        }
+
+        $dom = new \DOMDocument();
+        @$dom->loadHTML('<select>' . $optionsHtml . '</select>');
+        foreach ($dom->getElementsByTagName('option') as $option) {
+            if (strtolower($option->getAttribute('value')) === strtolower($optionValue)) {
+                return $option;
+            }
+        }
+        return null;
     }
 }

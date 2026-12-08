@@ -36,8 +36,8 @@ class LSYii_ClientScript extends CClientScript
      * The script is rendered at the end of the body section.
      * only for scripts not script files
      */
-    const POS_POSTSCRIPT = 5;
-    const POS_PREBEGIN = 6;
+    public const POS_POSTSCRIPT = 5;
+    public const POS_PREBEGIN = 6;
     /**
      * Packages that must never be published through the asset manager.
      * These packages reference sibling packages using runtime-relative paths
@@ -107,10 +107,54 @@ class LSYii_ClientScript extends CClientScript
         }
     }
 
+    /**
+     * Removes a script block that was registered with registerScript()
+     *
+     * @param string $id ID of the script block
+     * @param int|null $position The position the script block was registered at, null for every position
+     * @return void
+     */
+    public function unregisterScript($id, $position = null)
+    {
+        foreach (array_keys($this->scripts) as $scriptPosition) {
+            if ($position === null || $position === $scriptPosition) {
+                unset($this->scripts[$scriptPosition][$id]);
+            }
+        }
+    }
+
+    /**
+     * Removes a meta tag that was registered with an ID, see registerMetaTag()
+     *
+     * @param string $id ID of the meta tag
+     * @return void
+     */
+    public function unregisterMetaTag($id)
+    {
+        unset($this->metaTags[$id]);
+    }
+
+    /**
+     * Remove a script file, whatever position it was registered at.
+     * If the file was published through the asset manager (see registerScriptFile), the published URL is removed too.
+     *
+     * @param string $sName URL of the script file, as given to registerScriptFile
+     * @return void
+     */
     public function unregisterScriptFile($sName)
     {
-        if (!empty($this->scriptFiles[0]["$sName"])) {
-            unset($this->scriptFiles[0]["$sName"]);
+        $aUrls = [(string) $sName];
+        $aUrlDatas = $this->analyzeUrl($sName);
+        if ($aUrlDatas['toPublish']) {
+            $sPublishedUrl = App()->assetManager->getPublishedUrl($aUrlDatas['sPathToFile']);
+            if ($sPublishedUrl) {
+                $aUrls[] = $sPublishedUrl;
+            }
+        }
+        foreach (array_keys($this->scriptFiles) as $position) {
+            foreach ($aUrls as $sUrl) {
+                unset($this->scriptFiles[$position][$sUrl]);
+            }
         }
     }
 
@@ -155,18 +199,18 @@ class LSYii_ClientScript extends CClientScript
 
 
     /**
-     * Remove a file from a given package
+     * Remove a file from a given package (all its entries, a file can be added more than once)
      *
-     * @var $sPackageName   string  name of the package
-     * @var $sType          string  css/js
-     * @var $sFileName      string name of the file to remove
+     * @param string $sPackageName name of the package
+     * @param string $sType        css/js
+     * @param string $sFileName    name of the file to remove
+     * @return void
      */
     public function removeFileFromPackage($sPackageName, $sType, $sFileName)
     {
         if (!empty(Yii::app()->clientScript->packages[$sPackageName])) {
             if (!empty(Yii::app()->clientScript->packages[$sPackageName][$sType])) {
-                $key = array_search($sFileName, Yii::app()->clientScript->packages[$sPackageName][$sType]);
-                if ($key !== false) {
+                foreach (array_keys(Yii::app()->clientScript->packages[$sPackageName][$sType], $sFileName) as $key) {
                     unset(Yii::app()->clientScript->packages[$sPackageName][$sType][$key]);
                 }
             }
@@ -378,6 +422,8 @@ class LSYii_ClientScript extends CClientScript
 
     /**
      * Renders the specified core javascript library.
+     *
+     * @return void
      */
     public function renderCoreScripts()
     {
@@ -401,8 +447,10 @@ class LSYii_ClientScript extends CClientScript
                 }
             }
             if (!empty($package['css'])) {
+                // A package can limit its CSS files to a media type or media query with "cssMedia"
+                $cssMedia = isset($package['cssMedia']) && is_string($package['cssMedia']) ? $package['cssMedia'] : '';
                 foreach ($package['css'] as $css) {
-                                    $cssFiles[$baseUrl . '/' . $css] = '';
+                    $cssFiles[$baseUrl . '/' . $css] = $cssMedia;
                 }
             }
         }

@@ -2,18 +2,33 @@ import { format } from 'util'
 import { getQuestionTypeInfo } from 'components/QuestionTypes'
 import {
   dayJsHelper,
+  QT_1_ARRAY_DUAL,
   QT_5_POINT_CHOICE,
+  QT_A_ARRAY_5_POINT,
+  QT_B_ARRAY_10_CHOICE_QUESTIONS,
+  QT_C_ARRAY_YES_UNCERTAIN_NO,
+  QT_COLON_ARRAY_NUMBERS,
+  QT_D_DATE,
+  QT_E_ARRAY_INC_SAME_DEC,
   QT_EXCLAMATION_LIST_DROPDOWN,
+  QT_F_ARRAY,
   QT_G_GENDER,
+  QT_H_ARRAY_COLUMN,
   QT_I_LANGUAGE,
+  QT_J_MAP,
+  QT_K_MULTIPLE_NUMERICAL,
   QT_L_LIST,
   QT_M_MULTIPLE_CHOICE,
+  QT_N_NUMERICAL,
   QT_O_LIST_WITH_COMMENT,
   QT_P_MULTIPLE_CHOICE_WITH_COMMENTS,
   QT_Q_MULTIPLE_SHORT_TEXT,
+  QT_R_RANKING,
   QT_S_SHORT_FREE_TEXT,
+  QT_SEMICOLON_ARRAY_TEXT,
   QT_T_LONG_FREE_TEXT,
   QT_U_HUGE_FREE_TEXT,
+  QT_VERTICAL_FILE_UPLOAD,
   QT_Y_YES_NO_RADIO,
 } from 'helpers'
 
@@ -43,6 +58,12 @@ export const COLORS = [
 
 export const BAR_MAX_SIZE = 120
 
+export const BAR_SCROLL_THRESHOLD = 20
+export const BAR_MIN_CATEGORY_WIDTH = 48
+
+export const getBarChartMinWidth = (count) =>
+  count > BAR_SCROLL_THRESHOLD ? count * BAR_MIN_CATEGORY_WIDTH : undefined
+
 export const MAX_LABEL_LENGTH = 18
 
 export const NON_ANSWER_KEYS = ['comment', 'other']
@@ -63,7 +84,7 @@ export const TEXT_QUESTION_TYPES = [
   QT_S_SHORT_FREE_TEXT,
   QT_T_LONG_FREE_TEXT,
   QT_U_HUGE_FREE_TEXT,
-  QT_Q_MULTIPLE_SHORT_TEXT,
+  QT_J_MAP,
 ]
 
 // Whether charts display raw response counts or percentages.
@@ -80,7 +101,89 @@ export const statisticsGraphs = {
   LINE: 3,
   POLAR_AREA: 4,
   DOUGHNUT_CHART: 5,
+  STACKED_BAR: 6,
+  GROUPED_BAR: 7,
+  TABLE: 8,
+  COMMENTS: 9,
+  GRID: 10,
+  // Date/time questions only; not offered in the "Show in statistics" setting.
+  CALENDAR: 11,
 }
+
+const ARRAY_POINT_CHOICE_TYPES = [
+  QT_A_ARRAY_5_POINT,
+  QT_B_ARRAY_10_CHOICE_QUESTIONS,
+  QT_C_ARRAY_YES_UNCERTAIN_NO,
+  QT_E_ARRAY_INC_SAME_DEC,
+  QT_F_ARRAY,
+  QT_H_ARRAY_COLUMN,
+]
+
+// Types whose statistics card has a Table view (free texts get a Grid instead).
+const TABLE_QUESTION_TYPES = [
+  ...CHOICE_QUESTION_TYPES,
+  ...ARRAY_POINT_CHOICE_TYPES,
+  QT_1_ARRAY_DUAL,
+  QT_COLON_ARRAY_NUMBERS,
+  QT_SEMICOLON_ARRAY_TEXT,
+  QT_R_RANKING,
+  QT_N_NUMERICAL,
+  QT_K_MULTIPLE_NUMERICAL,
+  QT_VERTICAL_FILE_UPLOAD,
+  QT_D_DATE,
+]
+
+// Types whose statistics card has a Grid view (one row per response).
+const GRID_QUESTION_TYPES = [
+  QT_S_SHORT_FREE_TEXT,
+  QT_T_LONG_FREE_TEXT,
+  QT_U_HUGE_FREE_TEXT,
+  QT_N_NUMERICAL,
+  QT_K_MULTIPLE_NUMERICAL,
+  QT_Q_MULTIPLE_SHORT_TEXT,
+  QT_J_MAP,
+]
+
+const getChartsForType = (type) => {
+  if (type === QT_R_RANKING) {
+    return [statisticsGraphs.BAR_CHART]
+  }
+  if (CHOICE_QUESTION_TYPES.includes(type)) {
+    return [
+      statisticsGraphs.BAR_CHART,
+      statisticsGraphs.PIE_CHART,
+      statisticsGraphs.RADAR,
+      statisticsGraphs.LINE,
+      statisticsGraphs.POLAR_AREA,
+      statisticsGraphs.DOUGHNUT_CHART,
+    ]
+  }
+  if (TEXT_QUESTION_TYPES.includes(type)) {
+    return [statisticsGraphs.BAR_CHART, statisticsGraphs.PIE_CHART]
+  }
+  if (ARRAY_POINT_CHOICE_TYPES.includes(type)) {
+    return [statisticsGraphs.STACKED_BAR, statisticsGraphs.GROUPED_BAR]
+  }
+  if (type === QT_1_ARRAY_DUAL) {
+    return [statisticsGraphs.STACKED_BAR, statisticsGraphs.DOUGHNUT_CHART]
+  }
+  if (type === QT_COLON_ARRAY_NUMBERS) {
+    return [statisticsGraphs.GROUPED_BAR]
+  }
+  if (type === QT_D_DATE) {
+    return [statisticsGraphs.CALENDAR]
+  }
+  return []
+}
+
+// Views the statistics can open for a question type (statistics_graphtype
+// values); types without a statistics card get an empty list.
+export const getStatisticsGraphsForType = (type) => [
+  ...getChartsForType(type),
+  ...(GRID_QUESTION_TYPES.includes(type) ? [statisticsGraphs.GRID] : []),
+  ...(TABLE_QUESTION_TYPES.includes(type) ? [statisticsGraphs.TABLE] : []),
+  ...(isCommentQuestionType(type) ? [statisticsGraphs.COMMENTS] : []),
+]
 
 // The registry's type/theme strings are static (only `title` is translated),
 // so derive the lookup sets once on first use instead of rebuilding and
@@ -141,6 +244,22 @@ export const getUnionSegments = (data = []) => {
 export const shouldRenderImage = (isImage, item) =>
   isImage && item?.key !== 'NoAnswer' && !NON_ANSWER_KEYS.includes(item?.key)
 
+export const LABEL_CHAR_WIDTH = 6
+
+export const getCategoryAxisWidth = (
+  data = [],
+  { isImage = false, maxWidth, imageWidth = 0, gap = 0 }
+) => {
+  const textLengths = data
+    .filter((item) => !shouldRenderImage(isImage, item))
+    .map((item) => String(item?.title ?? '').length)
+  const textWidth = textLengths.length
+    ? Math.min(maxWidth, Math.max(...textLengths) * LABEL_CHAR_WIDTH + gap)
+    : 0
+  const hasImages = textLengths.length < data.length
+  return isImage && hasImages ? Math.max(textWidth, imageWidth) : textWidth
+}
+
 export const getLabelInterval = (count) => {
   if (count > 20) return 2
   if (count > 10) return 1
@@ -154,21 +273,8 @@ export const truncateLabel = (value) => {
     : text
 }
 
-// 1 -> "1st", 2 -> "2nd", 3 -> "3rd", 11 -> "11th", ...
-export const ordinal = (n) => {
-  const rem100 = n % 100
-  if (rem100 >= 11 && rem100 <= 13) return `${n}th`
-  switch (n % 10) {
-    case 1:
-      return `${n}st`
-    case 2:
-      return `${n}nd`
-    case 3:
-      return `${n}rd`
-    default:
-      return `${n}th`
-  }
-}
+// 1 ->  translated "Rank 1"
+export const rankLabel = (position) => format(t('Rank %s'), position)
 
 export const formatMetricValue = (value, valueType) =>
   valueType === VALUE_TYPE.PERCENTAGE
@@ -256,13 +362,14 @@ export const TruncatedTick = ({
   isImage = false,
   item = null,
   imageWidth = BAR_MAX_SIZE,
+  imageOffset = { x: -imageWidth / 2, y: 4 },
 }) => {
   const value = payload?.value ?? ''
 
   if (shouldRenderImage(isImage, item) && value) {
     const hasCenter = Number.isFinite(cx) && Number.isFinite(cy)
-    let boxX = -imageWidth / 2
-    let boxY = 4
+    let boxX = imageOffset.x
+    let boxY = imageOffset.y
     if (hasCenter) {
       const dirX = x - cx
       const dirY = y - cy
@@ -324,32 +431,57 @@ export const TooltipShell = ({ children }) => (
   </div>
 )
 
+const formatParticipants = (count) =>
+  count === 1
+    ? format(t('%s participant selected this option'), count)
+    : format(t('%s participants selected this option'), count)
+
 export const TooltipMetricLines = ({ count, percentage }) => (
   <>
-    <div>
-      {count === 1
-        ? format(t('%s participant selected this option'), count)
-        : format(t('%s participants selected this option'), count)}
-    </div>
+    <div>{formatParticipants(count)}</div>
     <div>
       {t('Percentage')}: {percentage}%
     </div>
   </>
 )
 
+export const isOtherItem = (item) =>
+  item?.key === 'other' && Array.isArray(item?.otherAnswers)
+
+export const hasOtherAnswers = (item) => isOtherItem(item) && item.value > 0
+
+export const OtherAnswersHint = () => (
+  <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+    <i className="ri-eye-line" />
+    <span>{t('Click to view all "other" answers')}</span>
+  </div>
+)
+
+export const NoOtherAnswersHint = () => (
+  <div style={{ marginTop: 8 }}>{t('No "other" answers to display')}</div>
+)
+
 export const CustomTooltip = ({
   active,
   payload,
   showCommentsHint = false,
+  showOtherHint = false,
 }) => {
   if (!active || !payload?.length) return null
 
   const count = payload[0].payload.value
   const percentage = payload[0].payload.percentage
+  const isOther = showOtherHint && isOtherItem(payload[0].payload)
   return (
     <TooltipShell>
       <TooltipMetricLines count={count} percentage={percentage} />
-      {showCommentsHint && (
+      {isOther &&
+        (hasOtherAnswers(payload[0].payload) ? (
+          <OtherAnswersHint />
+        ) : (
+          <NoOtherAnswersHint />
+        ))}
+      {showCommentsHint && !isOther && (
         <div
           style={{
             marginTop: 8,
@@ -364,6 +496,57 @@ export const CustomTooltip = ({
         </div>
       )}
     </TooltipShell>
+  )
+}
+
+/**
+ * Makes one bar or pie slice reachable with Tab, since Recharts 2.1.9 has no
+ * keyboard support. The label reads like the tooltip; Enter and Space do
+ * what a click does. Wraps the shape Recharts would draw (`children`).
+ *
+ * @param item        The data item of the bar or slice
+ * @param onViewOther Toggles the "other" answers list (only on the "other" item)
+ * @param onActivate  What a click on any other item does, if anything
+ */
+export const FocusableChartItem = ({
+  item,
+  onViewOther,
+  isOtherOpen = false,
+  otherListId,
+  onActivate,
+  children,
+}) => {
+  const isOther = !!onViewOther && isOtherItem(item)
+  const opensList = isOther && hasOtherAnswers(item)
+  const action = isOther ? (opensList ? onViewOther : null) : onActivate
+  const label = [
+    item?.title,
+    formatParticipants(item?.value ?? 0),
+    `${t('Percentage')}: ${item?.percentage ?? 0}%`,
+    isOther && !opensList ? t('No "other" answers to display') : null,
+  ]
+    .filter(Boolean)
+    .join(', ')
+
+  const handleKeyDown = (event) => {
+    if (action && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault()
+      action()
+    }
+  }
+
+  return (
+    <g
+      className="responses-statistics-chart-item"
+      tabIndex={item?.value > 0 ? 0 : undefined}
+      role={action ? 'button' : 'img'}
+      aria-label={label}
+      aria-expanded={opensList ? isOtherOpen : undefined}
+      aria-controls={opensList && isOtherOpen ? otherListId : undefined}
+      onKeyDown={handleKeyDown}
+    >
+      {children}
+    </g>
   )
 }
 
