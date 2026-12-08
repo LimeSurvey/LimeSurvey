@@ -3,6 +3,11 @@
 namespace LimeSurvey\Models\Services\SurveyStatistics\Charts\Questions\Processors;
 
 use CDbConnection;
+use Exception;
+use LSActiveRecord;
+use PDO;
+use LimeSurvey\Models\Services\ResponseFilters\ResolvedFilter;
+use LimeSurvey\Models\Services\ResponseFilters\ResponseFilterSqlBuilder;
 use LimeSurvey\Models\Services\SurveyStatistics\StatisticsResponseFilters;
 use SurveyDynamic;
 
@@ -24,6 +29,8 @@ final class ResponseAggregateBatch
     public const MAX_EXPRESSIONS_PER_QUERY = 1500;
 
     private const MAX_MEDIANS_PER_QUERY = 100;
+
+    private const MAX_DAY_COUNTS_PER_QUERY = 50;
 
     private const KIND_VALUE = 'value';
     private const KIND_JSON_ELEMENT = 'jsonElement';
@@ -48,6 +55,11 @@ final class ResponseAggregateBatch
     /** @var StatisticsResponseFilters|null */
     private $filters;
 
+    /** @var ResolvedFilter[] The filter the user built in the modal, resolved. */
+    private array $resolvedFilters;
+
+    private ResponseFilterSqlBuilder $filterSqlBuilder;
+
     /** @var array<string, array{kind: string, field: string, value: string, numeric?: bool}> alias => request */
     private array $requests = [];
 
@@ -59,18 +71,37 @@ final class ResponseAggregateBatch
      */
     private array $medianRequests = [];
 
+    /**
+     * Per-day counts need a GROUP BY, so like medians they run as separate
+     * grouped queries after the main pass.
+     *
+     * @var array<string, string> alias => field
+     */
+    private array $dayCountRequests = [];
+
     /** @var array<string, string> dedup key => alias */
     private array $aliasIndex = [];
 
-    /** @var array<string, int|float> alias => count, or fractional sum for KIND_SUM */
+    /**
+     * @var array<string, int|float|array<string, int>> alias => count, fractional
+     * sum for KIND_SUM, or a 'Y-m-d' => count map for countByDay()
+     */
     private array $results = [];
 
     private bool $executed = false;
 
-    public function __construct(int $surveyId, ?StatisticsResponseFilters $filters = null)
-    {
+    /**
+     * @param ResolvedFilter[] $resolvedFilters
+     */
+    public function __construct(
+        int $surveyId,
+        ?StatisticsResponseFilters $filters = null,
+        array $resolvedFilters = []
+    ) {
         $this->surveyId = $surveyId;
         $this->filters = $filters;
+        $this->resolvedFilters = $resolvedFilters;
+        $this->filterSqlBuilder = new ResponseFilterSqlBuilder($surveyId);
     }
 
     /**
@@ -167,6 +198,26 @@ final class ResponseAggregateBatch
     }
 
     /**
+     * Register a count of answers per calendar day of a date column.
+     *
+     * @param string $field The response column
+     * @return string Alias to read the result with, as [day => count]
+     */
+    public function countByDay(string $field): string
+    {
+        $key = 'day' . "\x1F" . $field;
+        if (isset($this->aliasIndex[$key])) {
+            return $this->aliasIndex[$key];
+        }
+
+        $alias = 'd' . count($this->dayCountRequests);
+        $this->aliasIndex[$key] = $alias;
+        $this->dayCountRequests[$alias] = $field;
+
+        return $alias;
+    }
+
+    /**
      * Total row count (with the response filters applied).
      */
     public function countTotal(): string
@@ -206,7 +257,7 @@ final class ResponseAggregateBatch
 
         $db = $this->getDb();
         $table = $db->quoteTableName('{{responses_' . $this->surveyId . '}}');
-        $where = $this->buildWhere();
+        [$where, $whereParams] = $this->buildWhere();
 
         foreach (array_chunk($this->requests, self::MAX_EXPRESSIONS_PER_QUERY, true) as $chunk) {
             $selects = [];
@@ -216,7 +267,7 @@ final class ResponseAggregateBatch
             }
 
             $sql = 'SELECT ' . implode(', ', $selects) . ' FROM ' . $table . $where;
-            $row = $db->createCommand($sql)->queryRow() ?: [];
+            $row = $db->createCommand($sql)->queryRow(true, $whereParams) ?: [];
 
             foreach (array_keys($chunk) as $alias) {
                 $value = $row[$alias] ?? 0;
@@ -227,8 +278,68 @@ final class ResponseAggregateBatch
         }
 
         $this->executeMedians($db, $table);
+        $this->executeDayCounts($db, $table);
 
         $this->executed = true;
+    }
+
+    /**
+     * Per-day counts via one GROUP BY sub-select per field
+     *
+     * @param CDbConnection $db
+     * @param string $table The quoted response table
+     */
+    private function executeDayCounts(CDbConnection $db, string $table): void
+    {
+        $selects = [];
+        $params = [];
+        foreach ($this->dayCountRequests as $alias => $field) {
+            $this->results[$alias] = [];
+            [$filterWhere, $filterParams] = $this->buildWhere();
+            $col = $db->quoteColumnName($field);
+            $where = $filterWhere === '' ? " WHERE $col IS NOT NULL" : "$filterWhere AND $col IS NOT NULL";
+            $selects[] = 'SELECT ' . $db->quoteValue($alias) . ' AS ' . $db->quoteColumnName('alias')
+                . ", CAST($col AS DATE) AS " . $db->quoteColumnName('day')
+                . ', COUNT(*) AS ' . $db->quoteColumnName('total')
+                . " FROM $table$where GROUP BY CAST($col AS DATE)";
+            $params[] = $filterParams;
+        }
+
+        foreach (array_chunk($selects, self::MAX_DAY_COUNTS_PER_QUERY, true) as $chunk) {
+            $chunkParams = [];
+            foreach (array_keys($chunk) as $index) {
+                $chunkParams += $params[$index];
+            }
+
+            $rows = $db->createCommand(implode(' UNION ALL ', $chunk))->queryAll(true, $chunkParams);
+            foreach ($rows as $row) {
+                $day = substr((string)$row['day'], 0, 10);
+                // Skips MySQL zero dates and anything else that is no real day.
+                if (!$this->isValidDay($day)) {
+                    continue;
+                }
+                $this->results[$row['alias']][$day] = (int)$row['total'];
+            }
+        }
+
+        foreach (array_keys($this->dayCountRequests) as $alias) {
+            ksort($this->results[$alias]);
+        }
+    }
+
+    /**
+     * Whether a day string from the database is a real 'Y-m-d' date.
+     *
+     * @param string $day
+     * @return bool
+     */
+    private function isValidDay(string $day): bool
+    {
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $day, $parts) !== 1) {
+            return false;
+        }
+
+        return checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1]);
     }
 
     /**
@@ -241,17 +352,25 @@ final class ResponseAggregateBatch
     private function executeMedians(CDbConnection $db, string $table): void
     {
         $selects = [];
+        $params = [];
         foreach ($this->medianRequests as $alias => $request) {
             $count = (int)($this->results[$request['countAlias']] ?? 0);
             if ($count > 0) {
-                $selects[] = $this->buildMedianSelect($db, $table, $request, $count, $alias);
+                [$select, $selectParams] = $this->buildMedianSelect($db, $table, $request, $count, $alias);
+                $selects[] = $select;
+                $params[] = $selectParams;
             } else {
                 $this->results[$alias] = 0;
             }
         }
 
-        foreach (array_chunk($selects, self::MAX_MEDIANS_PER_QUERY) as $chunk) {
-            $rows = $db->createCommand(implode(' UNION ALL ', $chunk))->queryAll();
+        foreach (array_chunk($selects, self::MAX_MEDIANS_PER_QUERY, true) as $chunk) {
+            $chunkParams = [];
+            foreach (array_keys($chunk) as $index) {
+                $chunkParams += $params[$index];
+            }
+
+            $rows = $db->createCommand(implode(' UNION ALL ', $chunk))->queryAll(true, $chunkParams);
             foreach ($rows as $row) {
                 $value = $row['median'] ?? 0;
                 $this->results[$row['alias']] = is_numeric($value) ? $value + 0 : 0;
@@ -259,11 +378,14 @@ final class ResponseAggregateBatch
         }
     }
 
-    private function buildMedianSelect(CDbConnection $db, string $table, array $request, int $count, string $alias): string
+    /**
+     * @return array{0: string, 1: array<string,mixed>}
+     */
+    private function buildMedianSelect(CDbConnection $db, string $table, array $request, int $count, string $alias): array
     {
         $col = $db->quoteColumnName($request['field']);
         $isNumericCell = $this->numericCellCheck($db, $request['field'], !empty($request['numeric']));
-        $where = $this->buildWhere();
+        [$where, $whereParams] = $this->buildWhere();
         $where = $where === '' ? " WHERE $isNumericCell" : "$where AND $isNumericCell";
 
         $skip = intdiv($count - 1, 2);
@@ -277,9 +399,73 @@ final class ResponseAggregateBatch
             $skip
         );
 
-        return 'SELECT ' . $db->quoteValue($alias) . ' AS ' . $db->quoteColumnName('alias')
-            . ', AVG(v) AS ' . $db->quoteColumnName('median')
-            . ' FROM (' . $inner . ') median_values';
+        return [
+            'SELECT ' . $db->quoteValue($alias) . ' AS ' . $db->quoteColumnName('alias')
+                . ', AVG(v) AS ' . $db->quoteColumnName('median')
+                . ' FROM (' . $inner . ') median_values',
+            $whereParams,
+        ];
+    }
+
+    /**
+     * Distinct non-empty values of a text column with how often each occurs,
+     * most frequent first (e.g. the free-text "other" answers).
+     *
+     * @return array<int, array{text: string, count: int}>
+     */
+    public function groupedValueCounts(string $field, bool $encrypted = false): array
+    {
+        $db = $this->getDb();
+        $table = $db->quoteTableName('{{responses_' . $this->surveyId . '}}');
+        $col = $db->quoteColumnName($field);
+        $nonEmpty = $this->nonEmptyCheck($db, $field, false);
+        [$where, $whereParams] = $this->buildWhere();
+        $where = $where === '' ? " WHERE $nonEmpty" : "$where AND $nonEmpty";
+
+        $reader = $db->createCommand(
+            "SELECT $col FROM $table$where ORDER BY " . $db->quoteColumnName('id')
+        )->query($whereParams);
+        $reader->setFetchMode(PDO::FETCH_COLUMN, 0);
+
+        $groups = [];
+        foreach ($reader as $value) {
+            $text = trim($encrypted ? $this->decryptOrKeep((string)$value) : (string)$value);
+            if ($text === '') {
+                continue;
+            }
+            $key = mb_strtolower($text);
+            if (isset($groups[$key])) {
+                $groups[$key]['count']++;
+            } else {
+                $groups[$key] = ['text' => $text, 'count' => 1];
+            }
+        }
+
+        $rows = array_values($groups);
+        usort(
+            $rows,
+            static fn(array $a, array $b): int => [$b['count'], $a['text']] <=> [$a['count'], $b['text']]
+        );
+
+        return $rows;
+    }
+
+    /**
+     * A cell that can't be decrypted (e.g. saved before encryption was turned
+     * on, or with an older key) keeps its stored value, like
+     * LSActiveRecord::decryptSingleOld(), instead of failing the statistics.
+     */
+    private function decryptOrKeep(string $value): string
+    {
+        // decryptSingle() treats "0" as empty; ciphertext is never "0".
+        if ($value === '0') {
+            return $value;
+        }
+        try {
+            return LSActiveRecord::decryptSingle($value);
+        } catch (Exception $e) {
+            return $value;
+        }
     }
 
     public function isExecuted(): bool
@@ -289,13 +475,92 @@ final class ResponseAggregateBatch
 
     /**
      * Resolved value for a previously registered alias (0 before execute()).
-     * Counts are integers; KIND_SUM aggregates may be fractional.
+     * Counts are integers; KIND_SUM aggregates may be fractional; countByDay()
+     * resolves to a 'Y-m-d' => count map.
      *
-     * @return int|float
+     * @return int|float|array<string, int>
      */
     public function value(string $alias)
     {
         return $this->results[$alias] ?? 0;
+    }
+
+    /**
+     * Every distinct stored value of a column with its count, ordered by
+     * value, with the same response filters as the aggregates. A day range
+     * keeps only the values on those days, so only they are read.
+     *
+     * @param string $field The response column, a datetime column
+     * @param string|null $fromDay First day to include, 'Y-m-d'
+     * @param string|null $toDay Last day to include, 'Y-m-d'
+     * @return array<string, int> stored value => count
+     */
+    public function groupedValues(string $field, ?string $fromDay = null, ?string $toDay = null): array
+    {
+        $db = $this->getDb();
+        $table = $db->quoteTableName('{{responses_' . $this->surveyId . '}}');
+        $col = $db->quoteColumnName($field);
+        [$where, $params] = $this->buildWhere();
+        $conditions = ["$col IS NOT NULL"];
+        if ($fromDay !== null) {
+            $conditions[] = "$col >= :dayFrom";
+            $params[':dayFrom'] = $fromDay . ' 00:00:00';
+        }
+        if ($toDay !== null) {
+            $conditions[] = "$col < :dayTo";
+            $params[':dayTo'] = (new \DateTimeImmutable($toDay))->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
+        }
+        $condition = implode(' AND ', $conditions);
+        $where = $where === '' ? " WHERE $condition" : "$where AND $condition";
+
+        $rows = $db->createCommand(
+            "SELECT $col AS " . $db->quoteColumnName('value')
+            . ', COUNT(*) AS ' . $db->quoteColumnName('total')
+            . " FROM $table$where GROUP BY $col ORDER BY $col"
+        )->queryAll(true, $params);
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[(string)$row['value']] = (int)$row['total'];
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Every non-empty stored value of a column, one at a time, with the same
+     * response filters as the aggregates. Read in chunks, so a large table
+     * isn't loaded at once.
+     *
+     * @param string $field The response column
+     * @param int $chunkSize Rows read per query
+     * @return \Generator<int, string>
+     */
+    public function eachValue(string $field, int $chunkSize = 1000): \Generator
+    {
+        $db = $this->getDb();
+        $table = $db->quoteTableName('{{responses_' . $this->surveyId . '}}');
+        $col = $db->quoteColumnName($field);
+        $id = $db->quoteColumnName('id');
+        [$where, $params] = $this->buildWhere();
+        $condition = "$col IS NOT NULL AND $col <> '' AND $id > :lastResponseId";
+        $where = $where === '' ? " WHERE $condition" : "$where AND $condition";
+
+        $sql = $db->getCommandBuilder()->applyLimit(
+            "SELECT $id AS " . $db->quoteColumnName('id') . ", $col AS " . $db->quoteColumnName('value')
+            . " FROM $table$where ORDER BY $id",
+            $chunkSize,
+            0
+        );
+
+        $lastId = 0;
+        do {
+            $rows = $db->createCommand($sql)->queryAll(true, $params + [':lastResponseId' => $lastId]);
+            foreach ($rows as $row) {
+                yield (string)$row['value'];
+            }
+            $lastId = $rows ? (int)end($rows)['id'] : $lastId;
+        } while (count($rows) === $chunkSize);
     }
 
     private function register(string $kind, string $field, string $value, bool $numeric = false): string
@@ -449,10 +714,36 @@ final class ResponseAggregateBatch
         return "($col IS NOT NULL AND $col <> '' AND $test)";
     }
 
-    private function buildWhere(): string
+    /**
+     * The two filter params combine with AND: each is already a self-contained
+     * condition, and the legacy one keeps its meaning.
+     *
+     * @return array{0: string, 1: array<string,mixed>} Clause, and the values
+     *     the caller has to bind.
+     */
+    private function buildWhere(): array
+    {
+        $conditions = $this->legacyConditions();
+        $params = [];
+
+        $resolved = $this->filterSqlBuilder->build($this->resolvedFilters);
+        if ($resolved['condition'] !== '') {
+            $conditions[] = '(' . $resolved['condition'] . ')';
+            $params = $resolved['params'];
+        }
+
+        return [$conditions ? (' WHERE ' . implode(' AND ', $conditions)) : '', $params];
+    }
+
+    /**
+     * The statistics sidebar's own filters, which inline their values.
+     *
+     * @return string[]
+     */
+    private function legacyConditions(): array
     {
         if ($this->filters === null) {
-            return '';
+            return [];
         }
 
         $filters = $this->filters->getFilters();
@@ -474,7 +765,7 @@ final class ResponseAggregateBatch
             $conditions = array_merge($conditions, $this->buildSearchConditions($filters['search']));
         }
 
-        return $conditions ? (' WHERE ' . implode(' AND ', $conditions)) : '';
+        return $conditions;
     }
 
     /**

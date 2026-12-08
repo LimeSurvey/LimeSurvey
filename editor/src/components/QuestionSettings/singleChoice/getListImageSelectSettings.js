@@ -32,6 +32,8 @@ const generalSettings = () => {
   ]
 }
 
+// No fix width, fix height, crop or resize and keep aspect ratio: Each
+// option's image is set in the image editor instead.
 const displaySettings = () => {
   const displayAttributes = getDisplayAttributes()
   return [
@@ -43,6 +45,8 @@ const displaySettings = () => {
     displayAttributes.HIDE_TIP,
     displayAttributes.ALWAYS_HIDE_THIS_QUESTION,
     displayAttributes.CSS_CLASSES,
+    displayAttributes.HORIZONTAL_SCROLL,
+    displayAttributes.DISPLAY_COLUMNS,
   ]
 }
 

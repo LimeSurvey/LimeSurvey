@@ -26,6 +26,10 @@ class RenderFivePointChoice extends QuestionBaseRenderer
         return '/survey/questions/answer/5pointchoice/answer';
     }
 
+    /**
+     * Get the rows of the 5 point choice, with a "No answer" row if the question isn't (soft) mandatory.
+     * @return array The data of each row for the row template
+     */
     public function getRows()
     {
         $aRows = [];
@@ -41,8 +45,8 @@ class RenderFivePointChoice extends QuestionBaseRenderer
                 );
         }
 
-        if ($this->oQuestion->mandatory != "Y" && SHOW_NO_ANSWER == 1) {
-            // Add "No Answer" option if question is not mandatory
+        if ($this->oQuestion->mandatory != "Y" && $this->oQuestion->mandatory != "S" && SHOW_NO_ANSWER == 1) {
+            // Add "No Answer" option if question is not (soft) mandatory
             $aRows[] = array(
                 'name'                   => $this->sSGQA,
                 'value'                  => "",
@@ -50,7 +54,7 @@ class RenderFivePointChoice extends QuestionBaseRenderer
                 'labelText'              => gT('No answer'),
                 'itemExtraClass'         => 'noanswer-item',
                 'checkedState'           => (
-                    PRESELECT_NO_ANSWER && !$this->mSessionValue
+                    $this->isNoAnswerPreselected() && !$this->mSessionValue
                 ) ? ' CHECKED ' : '',
                 'checkconditionFunction' => $this->checkconditionFunction,
             );

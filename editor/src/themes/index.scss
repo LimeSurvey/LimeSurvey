@@ -45,8 +45,7 @@
 @import 'bootstrap/scss/offcanvas';
 @import 'bootstrap/scss/placeholders';
 @import 'bootstrap/scss/helpers';
-@import 'react-date-range/dist/styles.css';
-@import 'react-date-range/dist/theme/default.css';
+@import '@daypicker/react/style.css';
 
 @import 'leaflet/dist/leaflet.css';
 
@@ -67,6 +66,7 @@
 @import 'buttons/btn-groupWithSVG.scss';
 @import 'buttons/button-question.scss';
 @import 'card/card.scss';
+@import 'imageWrapper/ImageWrapper.scss';
 @import 'contenteditor/content-editor.scss';
 @import 'codemirror/code-mirror.scss';
 @import 'date-picker/date-picker.scss';
@@ -90,15 +90,19 @@
 @import 'sidebar/LeftSideBar.scss';
 @import 'survey/Survey.scss';
 @import 'survey/SurveyHeader.scss';
+@import 'survey/SurveyPrivacyPolicy.scss';
 @import 'survey/SurveyFooter.scss';
 @import 'surveysettings/SurveySettings.scss';
 @import 'surveystructure/SurveyStructure.scss';
+@import 'structureItem/structureItem.scss';
 @import 'topbar/TopBar.scss';
 @import 'EditableImage/EditableImage.scss';
+@import 'ImageEditor/ImageEditor.scss';
 @import 'meatball-menu/meatball-menu.scss';
 @import 'publish-settings/publish-settings.scss';
 @import 'general-settings/general-settings.scss';
 @import 'multiple-choice-question/multiple-choice-question.scss';
+@import 'single-choice-buttons/single-choice-buttons.scss';
 @import 'yes-no-question/yes-no-question.scss';
 @import 'ranking-advanced/ranking-advanced.scss';
 @import 'checkboxRadio/CheckboxRadio.scss';
@@ -112,6 +116,7 @@
 @import 'themeOptions/themeOptionsIconSelect.scss';
 @import 'color-picker/color-picker.scss';
 @import 'survey-access-mode/survey-access-mode';
+@import 'modals/modal.scss';
 @import 'modals/overview-modal.scss';
 @import 'modals/confirm-modal.scss';
 @import 'modals/component-modal.scss';
@@ -142,5 +147,7 @@
 @import '../components/UIComponents/SearchInput/SearchInput.scss';
 @import '../components/UIComponents/Collapsible/Collapsible.scss';
 
+// Dark mode: The colours as CSS variables, and rules that only exist in the dark mode
+@import 'dark-mode';
 // Last to load - overrides for other styles when survey is active
 @import 'disabled-state';

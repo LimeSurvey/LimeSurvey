@@ -24,6 +24,8 @@
  */
 class QuestionTemplate extends CFormModel
 {
+    use TwigSandboxIteratorTrait;
+
     // Main variables
     /** @var Question $oQuestion The current question */
     public $oQuestion;
@@ -265,6 +267,7 @@ class QuestionTemplate extends CFormModel
     /**
      * Load and parse the question template XML configuration.
      * Sets template paths, engine flags (JS/CSS/package loading), and custom attributes.
+     * Attributes the theme only removes from the question type (empty inputtype) are not custom attributes.
      * @return void
      */
     public function setConfig()
@@ -295,6 +298,10 @@ class QuestionTemplate extends CFormModel
                 if ($this->bHasCustomAttributes) {
                     $this->aCustomAttributes = array();
                     foreach ($this->oConfig->attributes->attribute as $oCustomAttribute) {
+                        // An attribute with an empty inputtype only removes the inherited attribute: it has no value to load
+                        if (isset($oCustomAttribute->inputtype) && trim((string) $oCustomAttribute->inputtype) === '') {
+                            continue;
+                        }
                         $attribute_name = (string) $oCustomAttribute->name;
                         if (isset($oCustomAttribute->i18n) && strval($oCustomAttribute->i18n)) {
                             $sLang = App()->language;
@@ -303,7 +310,10 @@ class QuestionTemplate extends CFormModel
                             $oAttributeValue = QuestionAttribute::model()->find("qid=:qid and attribute=:custom_attribute", array('qid' => $oQuestion->qid, 'custom_attribute' => $attribute_name));
                         }
                         if (is_object($oAttributeValue)) {
-                            $this->aCustomAttributes[$attribute_name] = $oAttributeValue->value;
+                            $this->aCustomAttributes[$attribute_name] = QuestionAttribute::sanitizeValue(
+                                $oAttributeValue->value,
+                                self::getCustomAttributeDefinition($oCustomAttribute)
+                            );
                         } else {
                             $this->aCustomAttributes[$attribute_name] = (string) $oCustomAttribute->default;
                         }
@@ -392,6 +402,35 @@ class QuestionTemplate extends CFormModel
     }
 
     /**
+     * Returns the definition of a custom attribute from the theme configuration, as needed by
+     * QuestionAttribute::sanitizeValue()
+     * @param SimpleXMLElement $oCustomAttribute the attribute node of the theme configuration
+     * @return array{inputtype: string, options: array<string,string>, default: string, expression: string}
+     */
+    private static function getCustomAttributeDefinition($oCustomAttribute)
+    {
+        $options = [];
+        if (isset($oCustomAttribute->options->option)) {
+            foreach ($oCustomAttribute->options->option as $oOption) {
+                $options[(string) $oOption->value] = (string) $oOption->text;
+            }
+        } elseif (isset($oCustomAttribute->options)) {
+            // Short format: <options><value>Label</value></options>
+            foreach ($oCustomAttribute->options->children() as $oOption) {
+                if ($oOption->getName() !== 'comment') {
+                    $options[$oOption->getName()] = (string) $oOption;
+                }
+            }
+        }
+        return [
+            'inputtype' => (string) $oCustomAttribute->inputtype,
+            'options' => $options,
+            'default' => (string) $oCustomAttribute->default,
+            'expression' => (string) $oCustomAttribute->expression,
+        ];
+    }
+
+    /**
      * Called from admin, to generate the template list for a given question type
      * Reads the installed question themes from the database on purpose: Themes that are
      * only present in the file system are not installed and must not be selectable.
@@ -459,6 +498,7 @@ class QuestionTemplate extends CFormModel
             "G" => 'gender',
             "H" => 'arrays/column',
             "I" => 'language',
+            "J" => 'map',
             "K" => 'multiplenumeric',
             "L" => 'listradio',
             "M" => 'multiplechoice',
