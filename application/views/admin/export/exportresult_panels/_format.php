@@ -14,8 +14,14 @@
                     <?php if (!empty($info['label'])) : ?>
                         <div class="col-4">
                             <div class="form-check form-check-inline">
+                                <?php
+                                // Re-enable what the previously chosen format disabled, then run the script of this format
+                                $onClick = "document.querySelectorAll('#resultexport input:disabled').forEach(function (input) { input.disabled = false; });"
+                                    . ($info['onclick'] ?? '');
+                                ?>
                                 <input class="form-check-input" type="radio" name="type" id="<?= $key; ?>"
-                                       value="<?= $key; ?>" <?= $info['label'] == $defaultexport ? 'checked' : '' ?>>
+                                       value="<?= $key; ?>" <?= $info['label'] == $defaultexport ? 'checked' : '' ?>
+                                       onclick="<?= CHtml::encode($onClick) ?>">
                                 <label class="form-check-label" for="<?= $key ?>">
                                     <?php echo $info['label']; ?>
                                 </label>

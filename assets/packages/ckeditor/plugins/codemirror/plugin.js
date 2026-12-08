@@ -420,7 +420,7 @@
                                             id: "searchCode",
                                             label: "",
                                             title: lang.searchCode,
-                                            'class': "searchCodeButton cke_button_icon",
+                                            'class': "searchCodeButton",
                                             onClick: function () {
                                                 CodeMirror.commands.find(window["codemirror_" + editor.id]);
                                             }
