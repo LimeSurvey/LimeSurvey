@@ -21404,14 +21404,14 @@ input[type=checkbox]:focus-visible {
   outline: none;
 }
 input[type=checkbox]:focus-visible:after {
-  border-color: #8250F6;
+  border-color: #C9B8FF;
 }
 input[type=checkbox]:checked:after {
   background-color: #E9EAF0;
   border-color: #E9EAF0;
 }
 input[type=checkbox]:focus-visible:after {
-  box-shadow: 0 0 0 2px #1B1C22, 0 0 0 4px #8250F6;
+  box-shadow: 0 0 0 2px #111217, 0 0 0 4px #C9B8FF;
   outline: 2px solid transparent;
   outline-offset: 2px;
 }
@@ -21481,14 +21481,14 @@ input[type=checkbox]:focus-visible:after {
   outline: none;
 }
 .checkbox input[type=checkbox]:focus-visible:after {
-  border-color: #8250F6;
+  border-color: #C9B8FF;
 }
 .checkbox input[type=checkbox]:checked:after {
   background-color: #E9EAF0;
   border-color: #E9EAF0;
 }
 .checkbox input[type=checkbox]:focus-visible:after {
-  box-shadow: 0 0 0 2px #1B1C22, 0 0 0 4px #8250F6;
+  box-shadow: 0 0 0 2px #111217, 0 0 0 4px #C9B8FF;
   outline: 2px solid transparent;
   outline-offset: 2px;
 }
@@ -21558,14 +21558,14 @@ input[type=checkbox]:focus-visible:after {
   outline: none;
 }
 .checkbox-inline input[type=checkbox]:focus-visible:after {
-  border-color: #8250F6;
+  border-color: #C9B8FF;
 }
 .checkbox-inline input[type=checkbox]:checked:after {
   background-color: #E9EAF0;
   border-color: #E9EAF0;
 }
 .checkbox-inline input[type=checkbox]:focus-visible:after {
-  box-shadow: 0 0 0 2px #1B1C22, 0 0 0 4px #8250F6;
+  box-shadow: 0 0 0 2px #111217, 0 0 0 4px #C9B8FF;
   outline: 2px solid transparent;
   outline-offset: 2px;
 }

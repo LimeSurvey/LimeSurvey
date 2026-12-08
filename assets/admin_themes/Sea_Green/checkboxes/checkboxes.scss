@@ -76,7 +76,7 @@ $checkbox-selectors: 'input[type="checkbox"]', '.checkbox input[type="checkbox"]
             outline: none;
 
             &:after {
-                border-color: $grape;
+                border-color: $checkbox-focus-color;
             }
         }
 
@@ -90,7 +90,7 @@ $checkbox-selectors: 'input[type="checkbox"]', '.checkbox input[type="checkbox"]
         // The transparent outline is drawn in forced-colors mode, where box-shadow is removed
         // The inner ring has the colour of the surface, like the checkmark, so it is a gap and not a white halo in the dark mode
         &:focus-visible:after {
-            box-shadow: 0 0 0 2px $surface-bg, 0 0 0 4px $grape;
+            box-shadow: 0 0 0 2px $checkbox-focus-ring-inner, 0 0 0 4px $checkbox-focus-color;
             outline: 2px solid transparent;
             outline-offset: 2px;
         }
