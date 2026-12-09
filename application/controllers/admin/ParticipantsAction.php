@@ -3176,10 +3176,23 @@ class ParticipantsAction extends SurveyCommonAction
             Participant::model()->getTableSchema()->getColumnNames()
         ));
         foreach ($oParticipants as $oParticipant) {
+            try {
+                $oParticipant->decrypt();
+            } catch (SodiumException $e) {
+                /* A core value can not be decrypted : kept as it is, logged and counted in the failures */
+                $failed++;
+                Yii::log(
+                    sprintf('reencryptParticipantData: participant %s has a value that can not be decrypted, kept as it is', $oParticipant->participant_id),
+                    CLogger::LEVEL_ERROR,
+                    'application.controllers.admin.ParticipantsAction'
+                );
+                $lastParticipantId = $oParticipant->participant_id;
+                App()->user->setState($stateId, $lastParticipantId);
+                continue;
+            }
             /* Participant and its attributes in one step : all or nothing */
             $transaction = App()->db->getCurrentTransaction() ? null : App()->db->beginTransaction();
             try {
-                $oParticipant->decrypt();
                 if (!empty($encryptedColumns) && !$oParticipant->encryptSave(false, $encryptedColumns)) {
                     if ($transaction) {
                         $transaction->rollback();
