@@ -1,5 +1,6 @@
 <div class="row">
-  <div class="col-6 offset-3 text-center mt-4">
+  <?php // Full width on small screens / high zoom, so the file field and its "No file chosen" text are not cut off ?>
+  <div class="col-12 col-lg-6 offset-lg-3 text-center mt-4">
     <div id="accordion">
       <div class="card card-primary" id="up_resmgmt">
 
@@ -22,12 +23,13 @@
               <?php
                 // Dark mode of the admin pages (data-bs-theme, set by AdminTheme::registerAppearanceMode()): The file manager gets its dark theme
                 $setFileManagerTheme = "this.elements.theme.value = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'default';";
-                echo CHtml::form(Yii::app()->baseUrl . '/assets/packages/kcfinder/browse.php?language=' . sTranslateLangCode2CK(App()->language), 'get', array('id' => 'browselabelresources','class' => 'form30','name' => 'browselabelresources','target' => '_blank', 'onsubmit' => $setFileManagerTheme));
+                echo CHtml::form(Yii::app()->baseUrl . '/assets/packages/kcfinder/browse.php?language=' . sTranslateLangCode2CK(App()->language), 'get', array('id' => 'browselabelresources','class' => 'form30','target' => '_blank', 'onsubmit' => $setFileManagerTheme));
                 ?>
 
                   <!-- Browse uploaded resources -->
                     <div class="row mb-2">
-                        <div class="col-8 offset-2">
+                        <div class="col-12 col-md-8 offset-md-2">
+                            <label class="visually-hidden" for="type"><?php eT("Resource type"); ?></label>
                             <?php echo CHtml::dropDownList('type', 'files', array('files' => gT('Files', 'unescaped'), 'images' => gT('Images', 'unescaped')), array('class' => 'form-select')); ?>
                         </div>
                     </div>
@@ -59,7 +61,6 @@
                     array(
                         'id' => 'importlabelresources',
                         'class' => 'form30',
-                        'name' => 'importlabelresources',
                         'enctype' => 'multipart/form-data',
                         'onsubmit' => 'return window.LS.validatefilename(this, "' . gT(
                             'Please select a file to import!',
@@ -77,7 +78,7 @@
                     </div>
                     <div class="row">
                         <!-- Select ZIP file -->
-                        <div class="col-8 offset-2 mb-3">
+                        <div class="col-12 col-md-8 offset-md-2 mb-3">
                             <input id='the_file' name="the_file" class="form-control" type="file" accept=".zip" required/>
                         </div>
                     </div>
@@ -99,7 +100,6 @@
                         </div>
                     </div>
                 </div>
-            </div>
               <input type='hidden' name='lid' value='<?php
                 echo $lid; ?>'/>
               <input type='hidden' name='action' value='importlabelresources'/>

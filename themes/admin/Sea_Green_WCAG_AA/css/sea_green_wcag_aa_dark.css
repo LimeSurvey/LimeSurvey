@@ -19487,6 +19487,17 @@ input[type=file]::file-selector-button {
   font-weight: 500;
 }
 
+@media (max-width: 575.98px) {
+  input[type=file]:not(.upload-input) {
+    height: auto;
+  }
+  input[type=file]::file-selector-button {
+    position: static;
+    display: block;
+    transform: none;
+    margin-bottom: 9px;
+  }
+}
 input:where(.form-control:not(.form-control-sm, .form-control-lg, .input-group-sm > *, .input-group-lg > *)),
 select:where(.form-select, .form-control):where(:not([multiple], [size]:not([size="1"]), .form-select-sm, .form-select-lg, .input-group-sm > *, .input-group-lg > *)),
 input[type=number],
@@ -19657,6 +19668,21 @@ input[type=datetime-local] {
   border: 0;
 }
 
+@media (max-width: 575.98px) {
+  #up_resmgmt {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+  #up_resmgmt .card-body,
+  #up_resmgmt .container {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  #up_resmgmt .btn {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
 .welcome #lime-logo {
   animation: fadein 1s;
 }
@@ -20561,6 +20587,12 @@ table [class^=ri-], table [class*=" ri-"] {
   border-radius: 0;
 }
 
+.label-move-handle:focus-visible {
+  outline: 2px solid #C9B8FF;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .pagination {
   margin: 0;
 }
@@ -21427,11 +21459,16 @@ input[type=checkbox]:focus-visible {
   outline: none;
 }
 input[type=checkbox]:focus-visible:after {
-  border-color: #8250F6;
+  border-color: #C9B8FF;
 }
 input[type=checkbox]:checked:after {
   background-color: #E9EAF0;
   border-color: #E9EAF0;
+}
+input[type=checkbox]:focus-visible:after {
+  box-shadow: 0 0 0 2px #111217, 0 0 0 4px #C9B8FF;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
 .checkbox input[type=checkbox] {
@@ -21499,11 +21536,16 @@ input[type=checkbox]:checked:after {
   outline: none;
 }
 .checkbox input[type=checkbox]:focus-visible:after {
-  border-color: #8250F6;
+  border-color: #C9B8FF;
 }
 .checkbox input[type=checkbox]:checked:after {
   background-color: #E9EAF0;
   border-color: #E9EAF0;
+}
+.checkbox input[type=checkbox]:focus-visible:after {
+  box-shadow: 0 0 0 2px #111217, 0 0 0 4px #C9B8FF;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
 .checkbox-inline input[type=checkbox] {
@@ -21571,11 +21613,16 @@ input[type=checkbox]:checked:after {
   outline: none;
 }
 .checkbox-inline input[type=checkbox]:focus-visible:after {
-  border-color: #8250F6;
+  border-color: #C9B8FF;
 }
 .checkbox-inline input[type=checkbox]:checked:after {
   background-color: #E9EAF0;
   border-color: #E9EAF0;
+}
+.checkbox-inline input[type=checkbox]:focus-visible:after {
+  box-shadow: 0 0 0 2px #111217, 0 0 0 4px #C9B8FF;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
 .form-check-input:focus {
@@ -21682,6 +21729,21 @@ input[type=checkbox]:checked:after {
   outline: 2px solid #C9B8FF !important;
   outline-offset: 2px !important;
   box-shadow: 0 0 0 2px #111217 !important;
+}
+
+input[type=checkbox]:focus-visible:not(.organize-columns-item input) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.checkbox input[type=checkbox]:focus-visible:not(.organize-columns-item input) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.checkbox-inline input[type=checkbox]:focus-visible:not(.organize-columns-item input) {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .select2-container .select2-selection:has(.select2-search--inline .select2-search__field:focus-visible) {

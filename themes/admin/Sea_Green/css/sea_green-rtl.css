@@ -19463,6 +19463,17 @@ input[type=file]::file-selector-button {
   font-weight: 500;
 }
 
+@media (max-width: 575.98px) {
+  input[type=file]:not(.upload-input) {
+    height: auto;
+  }
+  input[type=file]::file-selector-button {
+    position: static;
+    display: block;
+    transform: none;
+    margin-bottom: 9px;
+  }
+}
 input:where(.form-control:not(.form-control-sm, .form-control-lg, .input-group-sm > *, .input-group-lg > *)),
 select:where(.form-select, .form-control):where(:not([multiple], [size]:not([size="1"]), .form-select-sm, .form-select-lg, .input-group-sm > *, .input-group-lg > *)),
 input[type=number],
@@ -19633,6 +19644,21 @@ input[type=datetime-local] {
   border: 0;
 }
 
+@media (max-width: 575.98px) {
+  #up_resmgmt {
+    padding-right: 0.5rem;
+    padding-left: 0.5rem;
+  }
+  #up_resmgmt .card-body,
+  #up_resmgmt .container {
+    padding-right: 0;
+    padding-left: 0;
+  }
+  #up_resmgmt .btn {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
 .welcome #lime-logo {
   animation: fadein 1s;
 }
@@ -20537,6 +20563,12 @@ table [class^=ri-], table [class*=" ri-"] {
   border-radius: 0;
 }
 
+.label-move-handle:focus-visible {
+  outline: 2px solid #8146F6;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .pagination {
   margin: 0;
 }
@@ -21409,6 +21441,11 @@ input[type=checkbox]:checked:after {
   background-color: #1E1E1E;
   border-color: #1E1E1E;
 }
+input[type=checkbox]:focus-visible:after {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8146F6;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
 
 .checkbox input[type=checkbox] {
   position: relative;
@@ -21481,6 +21518,11 @@ input[type=checkbox]:checked:after {
   background-color: #1E1E1E;
   border-color: #1E1E1E;
 }
+.checkbox input[type=checkbox]:focus-visible:after {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8146F6;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
 
 .checkbox-inline input[type=checkbox] {
   position: relative;
@@ -21552,6 +21594,11 @@ input[type=checkbox]:checked:after {
 .checkbox-inline input[type=checkbox]:checked:after {
   background-color: #1E1E1E;
   border-color: #1E1E1E;
+}
+.checkbox-inline input[type=checkbox]:focus-visible:after {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #8146F6;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
 .form-check-input:focus {
