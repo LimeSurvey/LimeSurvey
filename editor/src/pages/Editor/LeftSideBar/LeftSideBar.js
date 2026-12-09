@@ -33,6 +33,9 @@ export const LeftSideBar = ({
   const [hasSurveyUpdatePermission] = useAppState(
     STATES.HAS_SURVEY_UPDATE_PERMISSION
   )
+  // For translation options with their own permissions, e.g. the cloud's
+  // translation files
+  const [permissions] = useAppState(STATES.USER_PERMISSIONS)
 
   const menuEntries = useMemo(() => {
     const menuKeys = Object.keys(surveyMenus)
@@ -104,7 +107,11 @@ export const LeftSideBar = ({
       [panels.presentation?.panel]: presentationOptions(surveyId, menuEntries),
       [panels.settings?.panel]: settingsOptions(surveyId, menuEntries),
       [panels.menu?.panel]: menuOptions(surveyId, menuEntries, survey.active),
-      [panels.translations?.panel]: translationsPanelOptions(surveyId, survey),
+      [panels.translations?.panel]: translationsPanelOptions(
+        surveyId,
+        survey,
+        permissions?.effective
+      ),
     }
   }, [
     page,
@@ -114,6 +121,7 @@ export const LeftSideBar = ({
     survey.active,
     hasParticipantsAccessPermission,
     hasSurveyUpdatePermission,
+    permissions,
   ])
 
   const panelComponents = {

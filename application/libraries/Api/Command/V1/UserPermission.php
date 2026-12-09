@@ -109,6 +109,8 @@ class UserPermission implements CommandInterface
             // Keeping the archived responses on activation restores them
             'responsesCreate' => $can('responses', 'create'),
             'surveyActivation' => $can('surveyactivation', 'update'),
+            // Importing texts into the survey, e.g. translation files
+            'surveyContentImport' => $can('surveycontent', 'import'),
             'surveyExport' => $can('surveycontent', 'export'),
             'surveyArchiveExport' => $can('surveycontent', 'export')
                 && $can('responses', 'export')

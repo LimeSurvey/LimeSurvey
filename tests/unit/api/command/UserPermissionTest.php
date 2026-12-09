@@ -72,6 +72,22 @@ class UserPermissionTest extends TestBaseClass
     }
 
     /**
+     * Importing texts into the survey, e.g. translation files, needs the
+     * survey content import permission.
+     *
+     * @return void
+     */
+    public function testSurveyContentImportGivesSurveyContentImport(): void
+    {
+        $this->assertTrue(
+            $this->getEffectivePermissions(['surveycontent' => ['read', 'import']])['surveyContentImport']
+        );
+        $this->assertFalse(
+            $this->getEffectivePermissions(['surveycontent' => ['read', 'update']])['surveyContentImport']
+        );
+    }
+
+    /**
      * The survey archive needs the response export permission, and the
      * participant export permission when the survey has a participant table.
      *
