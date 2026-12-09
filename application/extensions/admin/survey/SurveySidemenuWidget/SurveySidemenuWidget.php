@@ -1,6 +1,6 @@
 <?php
 
-include 'SideMenuActiveItemMapper.php';
+require_once __DIR__ . '/SideMenuActiveItemMapper.php';
 
 class SurveySidemenuWidget extends WhSelect2
 {
