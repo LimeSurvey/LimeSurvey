@@ -97,7 +97,6 @@ class Update700RankingCompactionTest extends TestBaseClass
     {
         $update = new Update_700(\Yii::app()->db, []);
         $method = new \ReflectionMethod($update, 'compactRankingColumns');
-        $method->setAccessible(true);
         $method->invoke($update, $this->table, $this->rankColumns, $this->validTitles, $encrypted);
     }
 
@@ -110,7 +109,7 @@ class Update700RankingCompactionTest extends TestBaseClass
     private function insertRow(array $values): int
     {
         \Yii::app()->db->createCommand()->insert($this->table, array_combine($this->rankColumns, $values));
-        return (int) \Yii::app()->db->getLastInsertID();
+        return (int) getLastInsertID($this->table);
     }
 
     /**

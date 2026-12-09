@@ -173,7 +173,7 @@ class EncryptedRankingUpdateTest extends TestBaseClass
                 self::$table,
                 array_merge(['startlanguage' => 'fr'], array_combine($rankColumns, $values))
             );
-            $ids[$key] = (int) $db->getLastInsertID();
+            $ids[$key] = (int) getLastInsertID(self::$table);
         }
         return $ids;
     }
@@ -201,8 +201,9 @@ class EncryptedRankingUpdateTest extends TestBaseClass
         \Yii::app()->db->createCommand()->update(
             '{{questions}}',
             ['encrypted' => $encrypted],
-            'qid = :qid OR parent_qid = :qid',
-            [':qid' => self::$qid]
+            // MSSQL doesn't allow the same named parameter twice
+            'qid = :qid OR parent_qid = :parentqid',
+            [':qid' => self::$qid, ':parentqid' => self::$qid]
         );
     }
 
