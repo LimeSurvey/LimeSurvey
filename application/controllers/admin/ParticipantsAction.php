@@ -3369,7 +3369,20 @@ class ParticipantsAction extends SurveyCommonAction
         }
         $oParticipants = Participant::model()->invaliduplicatefinder()->findAll($criteria);
         foreach ($oParticipants as $oParticipant) {
-            $oParticipant->decrypt();
+            try {
+                $oParticipant->decrypt();
+            } catch (SodiumException $e) {
+                /* A core value can not be decrypted : kept as it is, logged and counted in the failures */
+                $failed++;
+                Yii::log(
+                    sprintf('recalculateDuplicateFinder: participant %s has a value that can not be decrypted, kept as it is', $oParticipant->participant_id),
+                    CLogger::LEVEL_ERROR,
+                    'application.controllers.admin.ParticipantsAction'
+                );
+                $lastParticipantId = $oParticipant->participant_id;
+                App()->user->setState($stateId, $lastParticipantId);
+                continue;
+            }
             /* Save only duplicatefinder : other columns changed meanwhile are kept */
             if ($oParticipant->encryptSave(false, ['duplicatefinder'])) {
                 $processed++;
