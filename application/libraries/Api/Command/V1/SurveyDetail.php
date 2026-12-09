@@ -117,7 +117,12 @@ class SurveyDetail implements CommandInterface
         );
 
         if ($this->lastLoaded && $surveyModel->lastmodified) {
-            $dt = \DateTime::createFromFormat('Y-m-d H:i:s', $surveyModel->lastmodified, new \DateTimeZone('UTC'));
+            // Without the milliseconds, which MSSQL adds
+            $dt = \DateTime::createFromFormat(
+                'Y-m-d H:i:s',
+                substr((string) $surveyModel->lastmodified, 0, 19),
+                new \DateTimeZone('UTC')
+            );
             if ($dt && $this->lastLoaded >= $dt->getTimestamp()) {
                 return $this->responseFactory->makeSuccess([
                     'survey' => 'not changed',
