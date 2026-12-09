@@ -88,8 +88,6 @@ class SurveyActivate
             $survey->setOptions();
         }
 
-        // Restored responses keep the order of subquestions their participants have seen
-        $this->surveyActivator->addMissingRandomSalts = empty($params['restore']);
         $result = $this->surveyActivator->setSurvey($survey)->activate();
         if (!empty($result['error'])) {
             return $result;
@@ -112,6 +110,8 @@ class SurveyActivate
      * Restore archived responses and any archived participants into the survey.
      * Archived timings are copied only when the survey's savetimings setting is
      * 'Y' and its timings table exists.
+     * The questions get the random salts back that they had when the archive was made,
+     * so the restored responses keep their order of subquestions.
      *
      * @param int $surveyId
      * @param int|null $timestamp Archive suffix in YmdHis format, not Unix time.
@@ -136,6 +136,7 @@ class SurveyActivate
             $sTimestamp = $sParts[count($sParts) - 1];
             $dynamicColumns = getUnchangedColumns($surveyId, $sTimestamp, $qTimestamp);
             recoverSurveyResponses($surveyId, $archives["responses"], $preserveIDs, $dynamicColumns);
+            \Question::restoreRandomSaltsFromArchive($surveyId, $archives['questions']);
             //If it's not open access mode, then we import the surveys from the archive if they exist
             if (isset($archives["tokens"])) {
                 $tokenTable = $this->app->db->tablePrefix . "tokens_" . $surveyId;

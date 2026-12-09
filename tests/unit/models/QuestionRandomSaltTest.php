@@ -4,6 +4,7 @@ namespace ls\tests;
 
 use LimeSurvey\Datavalueobjects\CopyQuestionValues;
 use LimeSurvey\Models\Services\CopyQuestion;
+use LimeSurvey\Models\Services\SurveyDeactivate;
 use Question;
 
 /**
@@ -208,28 +209,76 @@ class QuestionRandomSaltTest extends TestBaseClass
     }
 
     /**
-     * Questions without a salt keep none when the survey is activated with its archived responses restored.
+     * Restoring archived responses takes the salts back to the ones the responses were answered with,
+     * also when the survey was activated first and the responses are restored in a second step
+     * (as "Keep existing responses" of the editor does).
      *
+     * @dataProvider restoredResponsesProvider
+     * @param bool $hasSalts Whether the questions had salts when the responses were collected
+     * @param bool $isOldArchive Whether the archive was made before the salt existed
      * @return void
      */
-    public function testActivationWithRestoredResponsesAddsNoRandomSalts()
+    public function testRestoredResponsesGetTheirRandomSaltsBack(bool $hasSalts, bool $isOldArchive)
     {
         $result = \importSurveyFile(self::$surveysFolder . '/limesurvey_survey_425647_subquestion_relevance_edit.lss', false);
         $this->assertEmpty($result['error'] ?? null);
-        $importedSurveyId = (int) $result['newsid'];
+        $surveyId = (int) $result['newsid'];
         \Survey::model()->resetCache();
-        \Yii::app()->db->createCommand()->update('{{questions}}', ['random_salt' => null], 'sid = :sid', [':sid' => $importedSurveyId]);
+        $db = \Yii::app()->db;
+        if (!$hasSalts) {
+            $db->createCommand()->update('{{questions}}', ['random_salt' => null], 'sid = :sid', [':sid' => $surveyId]);
+        }
+        $saltsOfResponses = $this->getRandomSaltsByCode($surveyId);
 
+        // Collect a response, without changing the salts by the activation
+        $activator = new \SurveyActivator(\Survey::model()->findByPk($surveyId));
+        $activator->addMissingRandomSalts = false;
+        $this->assertSame('OK', $activator->activate()['status'] ?? null);
+        $db->schema->refresh();
+        $db->createCommand()->insert('{{responses_' . $surveyId . '}}', ['startlanguage' => 'en', 'seed' => '123456']);
+
+        $this->deactivateSurvey($surveyId);
+        $questionsSnapshot = getDeactivatedArchives($surveyId)['questions'];
+        if ($isOldArchive) {
+            $db->createCommand()->dropColumn($questionsSnapshot, 'random_salt');
+        }
+
+        // Activate first, restore in a second step
         $surveyActivate = \LimeSurvey\DI::getContainer()->get(\LimeSurvey\Models\Services\SurveyActivate::class);
-        $activation = $surveyActivate->activate($importedSurveyId, ['restore' => true], true);
-        \Yii::app()->db->schema->refresh();
-        \Survey::model()->resetCache();
-        $salts = $this->getRandomSaltsByCode($importedSurveyId);
-        $this->assertTrue($this->deleteSurvey($importedSurveyId));
+        $activation = $surveyActivate->activate($surveyId, [], true);
+        $db->schema->refresh();
+        $saltsAfterActivation = $this->getRandomSaltsByCode($surveyId);
+        $isRestored = $surveyActivate->restoreData($surveyId);
+        $saltsAfterRestore = $this->getRandomSaltsByCode($surveyId);
+        $restoredResponses = (int) $db->createCommand('SELECT COUNT(*) FROM {{responses_' . $surveyId . '}}')->queryScalar();
+
+        foreach (explode(',', implode(',', getDeactivatedArchives($surveyId))) as $archiveTable) {
+            $db->createCommand()->dropTable($archiveTable);
+        }
+        $db->schema->refresh();
+        $this->assertTrue($this->deleteSurvey($surveyId));
 
         $this->assertSame('OK', $activation['status'] ?? null);
-        $this->assertNotEmpty($salts);
-        $this->assertSame([], array_filter($salts));
+        $this->assertNotEmpty($saltsOfResponses);
+        // The activation alone starts from scratch: Every question has a salt
+        $this->assertCount(count($saltsOfResponses), array_filter($saltsAfterActivation));
+        $this->assertTrue($isRestored);
+        $this->assertSame(1, $restoredResponses);
+        $this->assertSame($saltsOfResponses, $saltsAfterRestore);
+    }
+
+    /**
+     * The cases of testRestoredResponsesGetTheirRandomSaltsBack()
+     *
+     * @return array<string,bool[]> Whether the questions had salts and whether the archive is from before the salt existed
+     */
+    public static function restoredResponsesProvider(): array
+    {
+        return [
+            'responses of questions without salts' => [false, false],
+            'archive from before the salt existed' => [false, true],
+            'responses of questions with salts' => [true, false],
+        ];
     }
 
     /**
@@ -309,6 +358,34 @@ class QuestionRandomSaltTest extends TestBaseClass
         $question->random_salt = $randomSalt;
         $this->assertTrue($question->save(), json_encode($question->getErrors()));
         return $question;
+    }
+
+    /**
+     * Deactivates a survey, which archives its responses and takes a snapshot of its questions.
+     *
+     * @param int $surveyId The survey ID
+     * @return void
+     */
+    private function deactivateSurvey(int $surveyId): void
+    {
+        \Yii::app()->session['loginID'] = 1;
+        \Survey::model()->resetCache();
+        $survey = \Survey::model()->findByPk($surveyId);
+        $surveyDeactivate = new SurveyDeactivate(
+            $survey,
+            \Permission::model(),
+            new \SurveyDeactivator($survey),
+            App(),
+            \SurveyLink::model(),
+            \SavedControl::model()
+        );
+        $surveyDeactivate->setArchivedResponseSettings(\ArchivedTableSettings::model());
+        $surveyDeactivate->setArchivedTimingsSettings(\ArchivedTableSettings::model());
+        $surveyDeactivate->setArchivedTokenSettings(\ArchivedTableSettings::model());
+        $surveyDeactivate->deactivate($surveyId, ['ok' => true], true);
+        \Yii::app()->db->schema->refresh();
+        \Survey::model()->resetCache();
+        $this->assertSame('N', \Survey::model()->findByPk($surveyId)->active);
     }
 
     /**

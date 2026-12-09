@@ -1197,7 +1197,8 @@ class Question extends LSActiveRecord
      * A question saved before the salt existed has none and keeps the old order, the same for all questions
      * of the survey with as many subquestions. So does a question without a salt that is imported from a
      * survey archive (scenario "archiveimport"), as its responses can come with it. Such questions get their
-     * salt when the survey is activated without restoring responses, see addMissingRandomSalts().
+     * salt when the survey is activated, see addMissingRandomSalts(), and lose it again when responses from
+     * before are restored, see restoreRandomSaltsFromArchive().
      *
      * @return void
      */
@@ -1221,8 +1222,9 @@ class Question extends LSActiveRecord
     /**
      * Gives a random salt to the questions of a survey that have none, see prepareRandomSalt().
      *
-     * Only to be called while the survey has no responses and gets none restored, as the salt changes the
-     * order of the subquestions.
+     * Only to be called while the survey has no responses, as the salt changes the order of the subquestions.
+     * When archived responses are restored afterwards, restoreRandomSaltsFromArchive() takes the salts back
+     * to what these responses were answered with.
      * It is one query for the whole survey.
      *
      * @param int $surveyId The survey ID
@@ -1250,6 +1252,37 @@ class Question extends LSActiveRecord
         }
         return $db->createCommand(
             "UPDATE {{questions}} SET random_salt = $randomSalt WHERE sid = :sid AND parent_qid = 0 AND random_salt IS NULL"
+        )->execute([':sid' => $surveyId]);
+    }
+
+    /**
+     * Sets the random salts of a survey's questions back to the ones in the questions snapshot of a response
+     * archive (old_questions_<sid>_<date>), see prepareRandomSalt().
+     *
+     * To be called when the responses of that archive are restored: Their participants keep the order of
+     * subquestions they have seen. A snapshot made before the salt existed has no salt column, its questions
+     * get an empty salt, the old order. Questions that are not in the snapshot keep their salt.
+     * It is one query for the whole survey.
+     *
+     * @param int $surveyId The survey ID
+     * @param string $archiveTable The name of the questions snapshot table, including the table prefix
+     * @return int The number of questions that are in the snapshot
+     */
+    public static function restoreRandomSaltsFromArchive(int $surveyId, string $archiveTable): int
+    {
+        $db = App()->db;
+        $archiveSchema = $db->schema->getTable($archiveTable, true);
+        if ($archiveSchema === null || !self::model()->hasAttribute('random_salt')) {
+            return 0;
+        }
+        $archive = $db->quoteTableName($archiveTable);
+        $archivedQuestion = "FROM $archive WHERE $archive.qid = {{questions}}.qid";
+        $archivedSalt = isset($archiveSchema->columns['random_salt'])
+            ? "(SELECT $archive.random_salt $archivedQuestion)"
+            : 'NULL';
+        return $db->createCommand(
+            "UPDATE {{questions}} SET random_salt = $archivedSalt
+            WHERE sid = :sid AND parent_qid = 0 AND EXISTS (SELECT 1 $archivedQuestion)"
         )->execute([':sid' => $surveyId]);
     }
 

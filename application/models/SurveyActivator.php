@@ -28,8 +28,8 @@ class SurveyActivator
 
     /**
      * @var boolean Whether questions without a random salt get one, see Question::addMissingRandomSalts().
-     *              To be switched off when responses are restored or imported after the activation:
-     *              The salt would change the order of the subquestions for these responses.
+     *              To be switched off when the responses of a survey archive file are imported after the
+     *              activation: The salt would change the order of the subquestions for these responses.
      */
     public $addMissingRandomSalts = true;
 
