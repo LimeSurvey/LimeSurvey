@@ -58,17 +58,21 @@ class LabelSetDeleteTest extends TestBaseClass
     }
 
     /**
-     * Deleting a label set keeps the uploaded files of the other label sets.
+     * Deleting a label set keeps the other label sets with their labels, translations and uploaded files.
      *
      * @return void
      */
-    public function testDeleteLabelSetKeepsUploadFoldersOfOtherLabelSets()
+    public function testDeleteLabelSetKeepsOtherLabelSets()
     {
         $deletedLid = $this->createLabelSetWithUploadedFile('Delete me');
         $keptLid = $this->createLabelSetWithUploadedFile('Keep me');
+        $keptLabel = \Label::model()->findByAttributes(['lid' => $keptLid]);
 
         $this->assertTrue(\LabelSet::model()->deleteLabelSet($deletedLid));
 
+        $this->assertNotNull(\LabelSet::model()->findByPk($keptLid));
+        $this->assertNotNull(\Label::model()->findByPk($keptLabel->id));
+        $this->assertSame('Keep me', \LabelL10n::model()->findByAttributes(['label_id' => $keptLabel->id])->title);
         $this->assertFileExists($this->getUploadFolder($keptLid) . '/images/image.png');
         $this->assertFileExists(App()->getConfig('uploaddir') . '/labels/index.html');
     }
