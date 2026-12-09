@@ -12,7 +12,7 @@
  * @copyright 2012 - 2020 Marcus Bointon
  * @copyright 2010 - 2012 Jim Jagielski
  * @copyright 2004 - 2009 Andy Prevost
- * @license http://www.gnu.org/copyleft/lesser.html GNU Lesser General Public License
+ * @license https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html GNU Lesser General Public License
  * @note This program is distributed in the hope that it will be useful - WITHOUT
  * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
  * FITNESS FOR A PARTICULAR PURPOSE.
@@ -36,7 +36,7 @@ namespace PHPMailer\PHPMailer;
  * Aliases for League Provider Classes
  * Make sure you have added these to your composer.json and run `composer install`
  * Plenty to choose from here:
- * @see http://oauth2-client.thephpleague.com/providers/thirdparty/
+ * @see https://oauth2-client.thephpleague.com/providers/thirdparty/
  */
 //@see https://github.com/thephpleague/oauth2-google
 use League\OAuth2\Client\Provider\Google;
@@ -44,8 +44,8 @@ use League\OAuth2\Client\Provider\Google;
 use Hayageek\OAuth2\Client\Provider\Yahoo;
 //@see https://github.com/stevenmaguire/oauth2-microsoft
 use Stevenmaguire\OAuth2\Client\Provider\Microsoft;
-//@see https://github.com/greew/oauth2-azure-provider
-use Greew\OAuth2\Client\Provider\Azure;
+//@see https://packagist.org/packages/ipwsystems/oauth2-entraid-provider
+use IpwSystems\OAuth2\Client\Provider\EntraID;
 
 if (!isset($_GET['code']) && !isset($_POST['provider'])) {
     ?>
@@ -60,7 +60,7 @@ if (!isset($_GET['code']) && !isset($_POST['provider'])) {
     <input type="radio" name="provider" value="Microsoft" id="providerMicrosoft">
     <label for="providerMicrosoft">Microsoft</label><br>
     <input type="radio" name="provider" value="Azure" id="providerAzure">
-    <label for="providerAzure">Azure</label><br>
+    <label for="providerAzure">Azure / EntraID</label><br>
     <h1>Enter id and secret</h1>
     <p>These details are obtained by setting up an app in your provider's developer console.
     </p>
@@ -142,7 +142,7 @@ switch ($providerName) {
     case 'Azure':
         $params['tenantId'] = $tenantId;
 
-        $provider = new Azure($params);
+        $provider = new EntraID($params);
         $options = [
             'scope' => [
                 'https://outlook.office.com/SMTP.Send',
@@ -160,15 +160,24 @@ if (!isset($_GET['code'])) {
     //If we don't have an authorization code then get one
     $authUrl = $provider->getAuthorizationUrl($options);
     $_SESSION['oauth2state'] = $provider->getState();
+    //Providers that use PKCE need the code verifier again when the code is redeemed
+    //getPkceCode() needs league/oauth2-client 2.7.0 or later
+    $_SESSION['oauth2pkce'] = method_exists($provider, 'getPkceCode') ? $provider->getPkceCode() : null;
     header('Location: ' . $authUrl);
     exit;
     //Check given state against previously stored one to mitigate CSRF attack
 } elseif (empty($_GET['state']) || ($_GET['state'] !== $_SESSION['oauth2state'])) {
     unset($_SESSION['oauth2state']);
+    unset($_SESSION['oauth2pkce']);
     unset($_SESSION['provider']);
     exit('Invalid state');
 } else {
     unset($_SESSION['provider']);
+    //Restore the PKCE code verifier before redeeming the code (no effect for providers without PKCE)
+    if (method_exists($provider, 'setPkceCode')) {
+        $provider->setPkceCode(isset($_SESSION['oauth2pkce']) ? $_SESSION['oauth2pkce'] : null);
+    }
+    unset($_SESSION['oauth2pkce']);
     //Try to get an access token (using the authorization code grant)
     $token = $provider->getAccessToken(
         'authorization_code',
@@ -178,5 +187,5 @@ if (!isset($_GET['code'])) {
     );
     //Use this to interact with an API on the users behalf
     //Use this to get a new access token if the old one expires
-    echo 'Refresh Token: ', $token->getRefreshToken();
+    echo 'Refresh Token: ', htmlspecialchars($token->getRefreshToken(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401);
 }
