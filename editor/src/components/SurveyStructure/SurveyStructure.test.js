@@ -165,6 +165,113 @@ describe('SurveyStructure', () => {
     await dropItem('question', 'g0', 2, 0)
   })
 
+  describe('Expand and collapse all groups', () => {
+    const getToggleAllButton = () =>
+      screen.findByTestId('btn-toggle-all-groups')
+
+    const getGroupTogglers = () =>
+      getGroupRows().map((row) =>
+        within(row).getByTestId('sidebar-row-toggler-button')
+      )
+
+    const expectAllGroupsExpanded = (isExpanded) =>
+      waitFor(() =>
+        getGroupTogglers().forEach((toggler) =>
+          expect(toggler).toHaveAttribute('aria-expanded', String(isExpanded))
+        )
+      )
+
+    test('expands every group, then collapses every group', async () => {
+      await renderWithProviders(<SurveyStructure />)
+      const toggleAll = await getToggleAllButton()
+      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all')
+
+      await userEvent.click(toggleAll)
+      await expectAllGroupsExpanded(true)
+      expect(toggleAll).toHaveAttribute('aria-label', 'Collapse all')
+
+      await userEvent.click(toggleAll)
+      await expectAllGroupsExpanded(false)
+      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all')
+    })
+
+    test('expands the rest when only some groups are open', async () => {
+      await renderWithProviders(<SurveyStructure />)
+      const toggleAll = await getToggleAllButton()
+      await userEvent.click(toggleAll)
+      await userEvent.click(toggleAll)
+
+      await userEvent.click(getGroupTogglers()[0])
+      expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'true')
+      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all')
+
+      await userEvent.click(toggleAll)
+      await expectAllGroupsExpanded(true)
+    })
+
+    test('collapses the group of the focused question too, and focusing opens it again', async () => {
+      await renderWithProviders(<SurveyStructure />)
+      const toggleAll = await getToggleAllButton()
+      await userEvent.click(toggleAll)
+      await expectAllGroupsExpanded(true)
+      await userEvent.click(
+        within(
+          document.querySelector('[data-rfd-droppable-id="g0"]')
+        ).getAllByTestId('sidebar-row-question')[0]
+      )
+
+      await userEvent.click(toggleAll)
+      await expectAllGroupsExpanded(false)
+
+      await userEvent.click(
+        within(getGroupRows()[1]).getByText(
+          Survey.questionGroups[1].l10ns.en.groupName
+        )
+      )
+      await waitFor(() =>
+        expect(getGroupTogglers()[1]).toHaveAttribute('aria-expanded', 'true')
+      )
+      expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    test('keeps a new focused group open when a refresh drops its appKey', async () => {
+      await renderWithProviders(<SurveyStructure />)
+      const originalSurvey = queryClient.getQueryData([STATES.SURVEY])
+      const setFirstGroupAppKey = (appKey) =>
+        act(async () => {
+          queryClient.setQueryData([STATES.SURVEY], ({ survey }) => ({
+            survey: {
+              ...survey,
+              questionGroups: survey.questionGroups.map(
+                (questionGroup, index) =>
+                  index === 0 ? { ...questionGroup, appKey } : questionGroup
+              ),
+            },
+          }))
+          await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+
+      await setFirstGroupAppKey('new-group')
+      await userEvent.click(
+        within(getGroupRows()[0]).getByText(
+          Survey.questionGroups[0].l10ns.en.groupName
+        )
+      )
+      await waitFor(() =>
+        expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'true')
+      )
+
+      await setFirstGroupAppKey(undefined)
+      await waitFor(() =>
+        expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'true')
+      )
+
+      await act(async () => {
+        queryClient.setQueryData([STATES.SURVEY], originalSurvey)
+      })
+    })
+  })
+
   describe('Dropping does not move the focus to the dragged item', () => {
     const getFocusState = () =>
       queryClient.getQueryData([STATES.FOCUSED_ENTITY])

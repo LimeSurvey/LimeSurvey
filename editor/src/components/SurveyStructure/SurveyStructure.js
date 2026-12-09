@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DragDropContext, Draggable, Droppable } from '@hello-pangea/dnd'
 import classNames from 'classnames'
 import { cloneDeep } from 'lodash'
@@ -38,6 +38,7 @@ import {
 import { SideBarHeader } from 'components/SideBar'
 import { CloseIcon } from 'components/icons'
 import { ConfirmModal } from 'components/Modals'
+import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 
 import { getQuestionTypeInfo } from '../QuestionTypes'
 import { RowPinned } from './RowPinned'
@@ -72,6 +73,46 @@ export const SurveyStructure = () => {
     questionGroup: null,
     index: null,
   })
+  const [openGroups, setOpenGroups] = useState({})
+
+  const getGroupOpenKey = (questionGroup) =>
+    questionGroup.appKey || questionGroup.gid
+
+  const areAllGroupsExpanded =
+    questionGroups.length > 0 &&
+    questionGroups.every(
+      (questionGroup) => !!openGroups[getGroupOpenKey(questionGroup)]
+    )
+
+  const openedForFocusRef = useRef(null)
+
+  useEffect(() => {
+    const focusedGroup = questionGroups.find(
+      (questionGroup) => questionGroup.gid === focused?.gid
+    )
+    if (!focusedGroup) return
+
+    const groupOpenKey = getGroupOpenKey(focusedGroup)
+    const focusKey = `${groupOpenKey}-${focused?.qid}`
+    if (openedForFocusRef.current === focusKey) return
+
+    openedForFocusRef.current = focusKey
+    setOpenGroups((previousState) => ({
+      ...previousState,
+      [groupOpenKey]: true,
+    }))
+  }, [focused?.gid, focused?.qid, questionGroups])
+
+  const handleToggleAllGroups = () => {
+    const shouldExpandAll = !areAllGroupsExpanded
+
+    setOpenGroups(
+      questionGroups.reduce((acc, questionGroup) => {
+        acc[getGroupOpenKey(questionGroup)] = shouldExpandAll
+        return acc
+      }, {})
+    )
+  }
 
   const handleUpdate = (questionGroups) => {
     // Only the groups: spreading this render's `survey` would write its older
@@ -429,6 +470,12 @@ export const SurveyStructure = () => {
     scrollToElement(`question-group-${questionGroup.gid}`)
     setFocused({ ...questionGroup }, index)
   })
+  const handleGroupToggle = useEventCallback((questionGroup, isOpen) => {
+    setOpenGroups((previousState) => ({
+      ...previousState,
+      [getGroupOpenKey(questionGroup)]: isOpen,
+    }))
+  })
 
   return (
     <div
@@ -452,14 +499,43 @@ export const SurveyStructure = () => {
         <div id="survey-menu" className="survey-menu">
           <SideBarHeader className="primary">
             {t('Structure')}
-            <Button
-              variant="link"
-              className="p-0 btn-close-lime"
-              data-testid="btn-close-structure"
-              onClick={handleClose}
-            >
-              <CloseIcon className="text-black fill-current" />
-            </Button>
+            <div className="d-flex align-items-center gap-2">
+              {questionGroups.length > 0 && (
+                <TooltipContainer
+                  tip={
+                    areAllGroupsExpanded ? t('Collapse all') : t('Expand all')
+                  }
+                  placement="bottom"
+                >
+                  <Button
+                    variant="link"
+                    className="p-0 text-black"
+                    data-testid="btn-toggle-all-groups"
+                    aria-label={
+                      areAllGroupsExpanded ? t('Collapse all') : t('Expand all')
+                    }
+                    onClick={handleToggleAllGroups}
+                  >
+                    <i
+                      className={classNames(
+                        'fs-5 lh-1',
+                        areAllGroupsExpanded
+                          ? 'ri-collapse-vertical-line'
+                          : 'ri-expand-vertical-line'
+                      )}
+                    />
+                  </Button>
+                </TooltipContainer>
+              )}
+              <Button
+                variant="link"
+                className="p-0 btn-close-lime"
+                data-testid="btn-close-structure"
+                onClick={handleClose}
+              >
+                <CloseIcon className="text-black fill-current" />
+              </Button>
+            </div>
           </SideBarHeader>
           <RowPinned
             testId="survey-structure-header"
@@ -498,7 +574,9 @@ export const SurveyStructure = () => {
                     // Keyed by the group, not its position: A reorder moves
                     // the existing rows instead of rebuilding them.
                     const groupKey = `questionGroupStructure-${questionGroup.appKey || questionGroup.gid}`
-                    const isGroupOpen = focused?.gid === questionGroup.gid
+                    const isGroupFocused =
+                      focused?.gid === questionGroup.gid &&
+                      focused?.qid === undefined
 
                     return (
                       <Draggable
@@ -524,10 +602,11 @@ export const SurveyStructure = () => {
                               surveyId={surveyId}
                               dragHandleProps={provided.dragHandleProps}
                               groupIndex={index}
-                              isOpen={isGroupOpen}
-                              isFocused={
-                                isGroupOpen && focused?.qid === undefined
+                              isOpen={
+                                !!openGroups[getGroupOpenKey(questionGroup)]
                               }
+                              onToggle={handleGroupToggle}
+                              isFocused={isGroupFocused}
                               isSurveyActive={isSurveyActive}
                               update={handleGroupUpdate}
                               duplicateGroup={handleGroupDuplicate}
