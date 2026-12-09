@@ -686,8 +686,9 @@ div.yes-no .btn-group label {
     padding-bottom:0;
   }
 
-  .ls-answers > tbody > tr > td.radio-item ,
-  .ls-answers > tbody > tr > td.checkbox-item{
+  /* Only for wrapped tables: not when the "Wrap tables" theme option is "Off" */
+  :where(body:not(.no-tables-off)) .ls-answers > tbody > tr > td.radio-item ,
+  :where(body:not(.no-tables-off)) .ls-answers > tbody > tr > td.checkbox-item{
     min-height:44px; /*minimal height for touching with finger */
     padding-top:10px;
     padding-left:28px;

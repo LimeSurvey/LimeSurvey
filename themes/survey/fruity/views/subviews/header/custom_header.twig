@@ -16,9 +16,10 @@
 #}
 
 {# Have no-more-tables activated on every screen size or completely off #}
+{# Configurations created before the option existed do not have it: they get the default "Small screens" #}
 {% if (aSurveyInfo.options.notables == "2" ) %}
     {{ registerTemplateCssFile('./css/noTablesGeneral.css') }}
-{% elseif (aSurveyInfo.options.notables == "1" ) %}
+{% elseif (aSurveyInfo.options.notables != "0" ) %}
     {{ registerTemplateCssFile('./css/noTablesOnMobile.css') }}
 {% endif %}
 
