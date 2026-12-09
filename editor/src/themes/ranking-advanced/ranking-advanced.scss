@@ -27,6 +27,11 @@
       min-width: 0;
     }
 
+    .subquestion-relevance-container {
+      flex: 0 1 200px;
+      min-width: 120px;
+    }
+
     .ranking-advanced-subquestion-editor {
       flex-grow: 1;
       min-width: min(200px, 100%);

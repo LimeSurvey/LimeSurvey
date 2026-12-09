@@ -164,6 +164,7 @@ export const RankingAdvancedQuestionSubquestions = ({
                       </div>
                       {isFocused && isRelevanceVisible && (
                         <SubquestionRelevanceInput
+                          className="ms-auto"
                           questionId={qid}
                           code={subquestion.title}
                           label={L10ns({
