@@ -56,7 +56,8 @@ export const ExpressionScriptInputBox = ({
   /**
    * Applies the script, e.g. from the expression popup.
    * @param {string} newExpressionScript The new condition script.
-   * @returns {boolean} Whether the script was applied.
+   * @returns {boolean} False when the change was refused, so the popup stays
+   *   open with the draft.
    */
   const handleApply = (newExpressionScript) => {
     return handleConditionScriptUpdate(

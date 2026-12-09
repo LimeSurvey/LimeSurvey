@@ -85,7 +85,9 @@ export const useSurveyArchive = (sid) => {
     enabled: isLookupEnabled,
     retry: false,
     staleTime: Infinity,
-    cacheTime: Infinity,
+    // Kept also while nothing shows it: The buffer checks the restore
+    // permissions against it
+    gcTime: Infinity,
   })
 
   const { surveyArchives, hasArchivedParticipants } = useMemo(

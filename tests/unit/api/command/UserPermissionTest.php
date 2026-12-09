@@ -72,6 +72,41 @@ class UserPermissionTest extends TestBaseClass
     }
 
     /**
+     * Each survey permission is sent by action, as resolved: The editor shows
+     * pages without a classic menu entry by them.
+     *
+     * @return void
+     */
+    public function testSurveyPermissionsAreSentByAction(): void
+    {
+        $permissions = $this->getEffectivePermissions([
+            'surveysettings' => ['read'],
+            'surveylocale' => ['read', 'update'],
+        ])['surveyPermissions'];
+
+        $this->assertTrue($permissions['surveysettings']['read']);
+        $this->assertFalse($permissions['surveysettings']['update']);
+        $this->assertTrue($permissions['surveylocale']['update']);
+        $this->assertFalse($permissions['surveysecurity']['read']);
+        $this->assertFalse($permissions['translations']['read']);
+    }
+
+    /**
+     * Actions a survey permission doesn't have are sent as not granted.
+     *
+     * @return void
+     */
+    public function testUnavailableActionsAreNotGranted(): void
+    {
+        // Survey settings have no create action
+        $permissions = $this->getEffectivePermissions([
+            'surveysettings' => ['create', 'read'],
+        ])['surveyPermissions'];
+
+        $this->assertFalse($permissions['surveysettings']['create']);
+    }
+
+    /**
      * Importing texts into the survey, e.g. translation files, needs the
      * survey content import permission.
      *

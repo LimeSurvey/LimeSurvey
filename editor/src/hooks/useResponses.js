@@ -6,9 +6,7 @@ import { ResponseService } from 'services'
 import { queryClient } from 'queryClient'
 
 import useAuth from './useAuth'
-
-const isApiError = (payload) =>
-  typeof payload === 'object' && payload !== null && 'httpStatus' in payload
+import { isApiError } from 'helpers/network/axiosErrorHandler'
 
 /**
  * Fetch survey responses for the requested page, filter, and sorting, refetching

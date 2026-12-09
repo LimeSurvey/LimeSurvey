@@ -64,6 +64,13 @@ export const TopBarActions = ({
     return currentPath.startsWith(cleanURL)
   }
 
+  const toolsMenuItems = getSurveyToolsMenuItems({
+    surveyId: survey.sid,
+    isSurveyActive,
+    effective: permissions?.effective,
+    onImport: () => setShowImportSurveyModal(true),
+  })
+
   const dropdownMenuItems = [
     {
       type: 'header',
@@ -130,19 +137,19 @@ export const TopBarActions = ({
       onClick: toggleQuestionCodes,
       checked: areCodesVisible,
     },
-    {
-      type: 'divider',
-    },
-    {
-      type: 'header',
-      label: t('Tools'),
-    },
-    ...getSurveyToolsMenuItems({
-      surveyId: survey.sid,
-      isSurveyActive,
-      effective: permissions?.effective,
-      onImport: () => setShowImportSurveyModal(true),
-    }),
+    // Without any tool the user may use, the Tools heading isn't shown
+    ...(toolsMenuItems.length > 0
+      ? [
+          {
+            type: 'divider',
+          },
+          {
+            type: 'header',
+            label: t('Tools'),
+          },
+          ...toolsMenuItems,
+        ]
+      : []),
     {
       type: 'divider',
     },

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 
 import { STATES } from 'helpers'
@@ -23,10 +23,28 @@ import { LeftSideBar } from './LeftSideBar/LeftSideBar'
 import { i18nInstance } from '../../i18nInit'
 import { I18Provider } from '../../providers'
 import { RightSideBar } from './RightSideBar/RightSideBar'
+import {
+  canSeeEditorContent,
+  getSurveyMenuEntries,
+} from 'helpers/surveyPagePermissions'
 
 const Layout = () => {
-  const { surveyId, panel } = useParams()
-  const { survey = {} } = useSurvey(surveyId)
+  const { surveyId, panel, menu } = useParams()
+  const { survey = {}, surveyMenus } = useSurvey(surveyId)
+  const [permissions] = useAppState(STATES.USER_PERMISSIONS)
+  const menuEntries = useMemo(
+    () => getSurveyMenuEntries(surveyMenus),
+    [surveyMenus]
+  )
+  // Each page needs the permission the classic editor checks for it, also
+  // when opened by its address
+  const canSee = (layout) =>
+    canSeeEditorContent(layout, menu, menuEntries, permissions?.effective)
+  const noPermission = (
+    <h1 className="text-center mt-5">
+      {t(`You don't have permission to access this page.`)}
+    </h1>
+  )
   const auth = useAuth()
   const { unFocus } = useFocused()
 
@@ -50,6 +68,10 @@ const Layout = () => {
   const ref = useElementClick(handleClickInside, false)
 
   const mainSurveyComponent = () => {
+    if (!canSee(LAYOUT_TYPES.Survey)) {
+      return noPermission
+    }
+
     return (
       <I18Provider
         language={activeLanguage}
@@ -81,10 +103,17 @@ const Layout = () => {
 
     switch (layout) {
       case LAYOUT_TYPES.Settings:
-        return <SurveySettings id={surveyId} />
+        return canSee(LAYOUT_TYPES.Settings) ? (
+          <SurveySettings id={surveyId} />
+        ) : (
+          noPermission
+        )
       case LAYOUT_TYPES.Survey:
         return mainSurveyComponent()
       case LAYOUT_TYPES.Translations:
+        if (!canSee(LAYOUT_TYPES.Translations)) {
+          return noPermission
+        }
         return (
           <PluginSlot
             slotName={PLUGIN_SLOTS.TRANSLATIONS_PANEL}

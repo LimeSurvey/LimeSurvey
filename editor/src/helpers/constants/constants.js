@@ -92,14 +92,14 @@ export const STATES = {
   QUESTION_THEME_ATTRIBUTES: 'question_theme_attributes',
 }
 
-// The app states set from the effective permissions of the permissions
-// endpoint. HAS_SURVEY_UPDATE_PERMISSION is the survey content update right,
-// which most of the editor (questions, groups, conditions) needs.
 // Query key of whether the survey had a participant table before a queued
 // access mode switch, by survey: Restored when the switch is taken back
 export const QUEUED_ACCESS_MODE_SWITCH_HAS_TOKENS_KEY =
   'accessModeQueuedSwitchHasTokens'
 
+// The app states set from the effective permissions of the permissions
+// endpoint. HAS_SURVEY_UPDATE_PERMISSION is the survey content update right,
+// which most of the editor (questions, groups, conditions) needs.
 export const EFFECTIVE_PERMISSION_STATES = {
   surveyContentUpdate: STATES.HAS_SURVEY_UPDATE_PERMISSION,
   surveyContentCreate: STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION,

@@ -1,10 +1,11 @@
 import { getSiteUrl } from './getSiteUrl'
+import { hasSurveyPermission } from './surveyPagePermissions'
 
 /**
  * Returns the Export and Import entries of the editor's tools menu that the
  * user may use. Entries are hidden without the permission the server checks;
  * the survey archive stays disabled on inactive surveys, which isn't about
- * permissions.
+ * permissions. Without any export, the Export menu is hidden.
  * @param {Object} options The menu options.
  * @param {number} options.surveyId The survey's id.
  * @param {boolean} options.isSurveyActive Whether the survey is active.
@@ -51,8 +52,8 @@ export const getSurveyToolsMenuItems = ({
       label: t('Printable survey (.html)'),
       url: exportUrl('exportprintables'),
     },
-    // Needs read permission only, which every editor user has
-    {
+    // As the classic printable survey page
+    hasSurveyPermission(effective, 'surveycontent', 'read') && {
       type: 'item',
       label: t('Printable survey'),
       url: getSiteUrl(`/admin/printablesurvey/sa/index/surveyid/${surveyId}`),
@@ -60,7 +61,7 @@ export const getSurveyToolsMenuItems = ({
   ].filter(Boolean)
 
   return [
-    {
+    exportItems.length > 0 && {
       type: 'submenu',
       label: t('Export'),
       submenu: exportItems,

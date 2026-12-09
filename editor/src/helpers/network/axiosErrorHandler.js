@@ -97,3 +97,12 @@ export const handleAxiosError = (error, options = {}) => {
 
   return normalizedError
 }
+
+/**
+ * Returns whether a request's result is the error handleAxiosError() returned
+ * instead of the data, e.g. after a refused or failed request.
+ * @param {*} payload The request's result.
+ * @returns {boolean} Whether it is an error.
+ */
+export const isApiError = (payload) =>
+  typeof payload === 'object' && payload !== null && 'httpStatus' in payload

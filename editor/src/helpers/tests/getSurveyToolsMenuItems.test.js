@@ -41,6 +41,24 @@ describe('getSurveyToolsMenuItems', () => {
     expect(getExportLabels(items)).toEqual(['Printable survey'])
   })
 
+  // As the classic printable survey page, which needs the survey content
+  // read permission
+  test('hides the printable survey without the survey content read permission', () => {
+    const items = getItems({
+      surveyPermissions: { surveysettings: { read: true } },
+    })
+
+    expect(getLabels(items)).toEqual([])
+  })
+
+  test('offers the printable survey with the survey content read permission', () => {
+    const items = getItems({
+      surveyPermissions: { surveycontent: { read: true } },
+    })
+
+    expect(getExportLabels(items)).toEqual(['Printable survey'])
+  })
+
   test('hides the survey archive without the archive export permission', () => {
     const items = getItems({ surveyExport: true })
 

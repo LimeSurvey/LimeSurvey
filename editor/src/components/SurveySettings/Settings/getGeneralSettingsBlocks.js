@@ -4,6 +4,76 @@ import { getFormatOptions } from 'helpers/options'
 
 import { Theme } from '../GeneralSettings/Theme'
 
+// The lists of all owners, survey groups and themes come only with the survey
+// settings read permission. Without them, e.g. for a user who may only read
+// the survey, the page shows the survey's own owner, group and theme, as the
+// classic survey overview does.
+
+/**
+ * Returns the owners to choose from: All users, or only the survey's owner.
+ * @param {Object} survey The survey.
+ * @returns {Object[]} The options, each with its value and label.
+ */
+export const getOwnerOptions = (survey) => {
+  if (survey?.ownersList) {
+    return survey.ownersList.map((owner) => ({
+      value: parseInt(owner.value),
+      label: owner.label,
+    }))
+  }
+  const owner = survey?.owner
+  if (!owner?.uid) {
+    return []
+  }
+  return [
+    {
+      value: parseInt(owner.uid),
+      label: owner.name + (owner.fullName ? ' - ' + owner.fullName : ''),
+    },
+  ]
+}
+
+/**
+ * Returns the survey groups to choose from: All, or only the survey's group.
+ * @param {Object} survey The survey.
+ * @returns {Object[]} The options, each with its value and label.
+ */
+export const getSurveyGroupOptions = (survey) => {
+  if (survey?.groupsList) {
+    return Object.keys(survey.groupsList).map((key) => ({
+      label: survey.groupsList[parseInt(key)],
+      value: parseInt(key),
+    }))
+  }
+  const group = survey?.surveyGroup
+  if (!group?.gsid) {
+    return []
+  }
+  return [{ label: group.title || group.name, value: parseInt(group.gsid) }]
+}
+
+/**
+ * Returns the themes to choose from: The available ones, or only the
+ * survey's theme.
+ * @param {Object} survey The survey.
+ * @returns {Object[]} The options, each with its value, label and preview.
+ */
+export const getThemeOptions = (survey) => {
+  if (survey?.availableThemes) {
+    return survey.availableThemes
+  }
+  if (!survey?.template) {
+    return []
+  }
+  return [
+    {
+      value: survey.template,
+      label: survey.template,
+      preview: survey.templatePreview,
+    },
+  ]
+}
+
 export const getGeneralSettingsBlocks = () => ({
   GENERAL: {
     title: t('General'),
@@ -171,10 +241,7 @@ export const getGeneralSettingsBlocks = () => ({
         selectOptions: (globalStates) => {
           const { survey } = globalStates[STATES.SURVEY]
 
-          return survey?.ownersList?.map((owners) => ({
-            value: parseInt(owners.value),
-            label: owners.label,
-          }))
+          return getOwnerOptions(survey)
         },
       },
       ADMIN: {
@@ -223,10 +290,7 @@ export const getGeneralSettingsBlocks = () => ({
         selectOptions: (globalStates) => {
           const { survey } = globalStates[STATES.SURVEY]
 
-          return Object.keys(survey?.groupsList)?.map((key) => ({
-            label: survey?.groupsList[parseInt(key)],
-            value: parseInt(key),
-          }))
+          return getSurveyGroupOptions(survey)
         },
       },
       FORMAT: {
@@ -277,7 +341,7 @@ export const getGeneralSettingsBlocks = () => ({
         },
         selectOptions: (globalStates) => {
           const { survey } = globalStates[STATES.SURVEY]
-          const availableThemes = survey?.availableThemes || []
+          const availableThemes = getThemeOptions(survey)
 
           return process.env.REACT_APP_DEV_MODE
             ? [

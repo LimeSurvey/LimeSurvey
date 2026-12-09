@@ -6,6 +6,7 @@ import surveyData from 'helpers/data/survey-detail.json'
 
 import { queryClient } from 'queryClient'
 import { OperationsBuffer, STATES, SURVEY_NOT_MODIFIED } from 'helpers'
+import { isApiError } from 'helpers/network/axiosErrorHandler'
 
 import {
   useAppState,
@@ -236,8 +237,10 @@ export const useSurvey = (id) => {
       sid,
       signal
     )
-    if (!fieldnames) {
-      return
+    // E.g. refused without a permission that shows the questions: The
+    // error isn't a map of field names
+    if (!fieldnames || isApiError(fieldnames)) {
+      return {}
     }
 
     return fieldnames

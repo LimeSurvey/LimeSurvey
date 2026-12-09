@@ -202,6 +202,79 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
       ).toBeTruthy()
     })
 
+    it('should load the permissions again when a failed switch is saved later', async () => {
+      const mockUnsubscribe = jest.fn()
+      mockSubscribeToOperationFinish.mockReturnValue(mockUnsubscribe)
+      queryClient.setQueryData(['appState', 'permissions_reload_request'], null)
+      renderComponent({
+        survey: { ...mockSurvey, access_mode: ACCESS_MODES.OPEN_TO_ALL },
+        currentSurveyAccessMode: ACCESS_MODES.OPEN_TO_ALL,
+      })
+
+      fireEvent.click(screen.getByText(t('Anyone with link')))
+      fireEvent.click(await screen.findByText(t('Link with access code')))
+      await waitFor(() =>
+        expect(mockSubscribeToOperationFinish).toHaveBeenCalled()
+      )
+      const subscription = mockSubscribeToOperationFinish.mock.calls[0][0]
+      // Kept after a failed save: The switch is sent again
+      expect(subscription.once).toBe(false)
+
+      // The save failed, and the switch stays queued, marked as an error
+      queryClient.setQueryData(
+        [STATES.BUFFER],
+        [
+          {
+            id: mockSurvey.sid,
+            op: 'update',
+            entity: 'accessMode',
+            props: { accessMode: ACCESS_MODES.CLOSED },
+            error: true,
+          },
+        ]
+      )
+      act(() => subscription.onError({}))
+      expect(mockUnsubscribe).not.toHaveBeenCalled()
+      expect(
+        queryClient.getQueryData(['appState', 'permissions_reload_request'])
+      ).toBeFalsy()
+
+      // Sent again and saved
+      queryClient.setQueryData([STATES.BUFFER], [])
+      act(() => subscription.callback())
+      expect(mockUnsubscribe).toHaveBeenCalledTimes(1)
+      expect(
+        queryClient.getQueryData(['appState', 'permissions_reload_request'])
+      ).toBeTruthy()
+    })
+
+    it('should stop waiting for a switch the server refused', async () => {
+      const mockUnsubscribe = jest.fn()
+      mockSubscribeToOperationFinish.mockReturnValue(mockUnsubscribe)
+      renderComponent({
+        survey: { ...mockSurvey, access_mode: ACCESS_MODES.OPEN_TO_ALL },
+        currentSurveyAccessMode: ACCESS_MODES.OPEN_TO_ALL,
+      })
+
+      fireEvent.click(screen.getByText(t('Anyone with link')))
+      fireEvent.click(await screen.findByText(t('Link with access code')))
+      await waitFor(() =>
+        expect(mockSubscribeToOperationFinish).toHaveBeenCalled()
+      )
+
+      // Refused: Dropped from the queue, so it won't be sent again
+      queryClient.setQueryData([STATES.BUFFER], [])
+      act(() => mockSubscribeToOperationFinish.mock.calls[0][0].onError({}))
+
+      expect(mockUnsubscribe).toHaveBeenCalledTimes(1)
+      expect(
+        queryClient.getQueryData([
+          'accessModeQueuedSwitchHasTokens',
+          mockSurvey.sid,
+        ])
+      ).toBeUndefined()
+    })
+
     it('should change to open access mode when selected', async () => {
       renderComponent({
         survey: {

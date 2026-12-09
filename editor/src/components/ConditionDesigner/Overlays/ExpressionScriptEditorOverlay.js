@@ -78,7 +78,8 @@ export const ExpressionScriptEditorOverlay = ({
         },
       })
     } else if (onApply(cleanContent)) {
-      // Refused, e.g. without the permission: The draft stays open
+      // Applied, or nothing to apply. A refused change, e.g. without the
+      // permission, keeps the draft open.
       SwalAlert.close()
     }
   }

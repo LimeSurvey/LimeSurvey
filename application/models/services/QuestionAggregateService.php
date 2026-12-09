@@ -44,9 +44,11 @@ class QuestionAggregateService
     }
 
     /**
-     * Based on QuestionAdministrationController::actionSaveQuestionData()
+     * Saves a new or existing question with its texts, attributes,
+     * subquestions and answer options. Needs the survey content update
+     * permission. Based on QuestionAdministrationController::actionSaveQuestionData()
      *
-     * @param int $surveyId
+     * @param int $surveyId The ID of the survey the question belongs to.
      * @param array {
      *  sid: int,
      *  ?question: array{
@@ -104,8 +106,8 @@ class QuestionAggregateService
      *      },
      *      ...<array-key, mixed>
      *  }
-     * } $input
-     * @return Question
+     * } $input The question data, see the shape above.
+     * @return Question The saved question.
      * @throws NotFoundException
      * @throws PermissionDeniedException
      * @throws PersistErrorException

@@ -64,7 +64,8 @@ class UserPermission implements CommandInterface
      * responses, export) by the permission the server checks for it.
      *
      * @param int $surveyId The survey to resolve the permissions for.
-     * @return array<string, bool> The permission flags, by name.
+     * @return array<string, mixed> The permission flags, by name, and under
+     *     surveyPermissions each survey permission by action.
      */
     private function getEffectiveSurveyPermissions(int $surveyId): array
     {
@@ -116,7 +117,30 @@ class UserPermission implements CommandInterface
                 && $can('responses', 'export')
                 && (!$this->surveyHasTokensTable($surveyId) || $can('tokens', 'export')),
             'surveyCreate' => $this->permission->hasGlobalPermission('surveys', 'create'),
+            // For pages without a classic menu entry, e.g. the quick translations
+            'surveyPermissions' => $this->getSurveyPermissionsByAction($can),
         ];
+    }
+
+    /**
+     * Resolves each survey permission by action, e.g. translations read, so
+     * the editor can show pages without a classic menu entry by the
+     * permission the classic editor checks for them.
+     *
+     * @param callable(string, string): bool $can Resolves a survey permission.
+     * @return array<string, array<string, bool>> The actions of each survey
+     *     permission; actions a permission doesn't have are not granted.
+     */
+    private function getSurveyPermissionsByAction(callable $can): array
+    {
+        $actions = ['create', 'read', 'update', 'delete', 'import', 'export'];
+        $permissions = [];
+        foreach (Permission::getSurveyBasePermissions() as $name => $data) {
+            foreach ($actions as $action) {
+                $permissions[$name][$action] = !empty($data[$action]) && $can($name, $action);
+            }
+        }
+        return $permissions;
     }
 
     /**

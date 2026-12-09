@@ -63,7 +63,7 @@ class OpHandlerImport implements OpHandlerInterface
      *         }
      *     ]
      * @param \LimeSurvey\ObjectPatch\Op\OpInterface $op The restore operation.
-     * @return void
+     * @return void Nothing: The archives are restored into the survey's tables.
      * @throws PermissionDeniedException If the user may not restore the archives.
      */
     public function handle(OpInterface $op)
@@ -74,9 +74,10 @@ class OpHandlerImport implements OpHandlerInterface
         // the validation, e.g. by an access mode switch, isn't restored unchecked
         $archives = getDeactivatedArchives($sid);
         $this->surveyActivate->checkRestorePermission($sid, $archives);
+        $timestamp = $op->getProps()['timestamp'] ?? null;
         $this->surveyActivate->restoreData(
             $sid,
-            $op->getProps()['timestamp'] ? intval($op->getProps()['timestamp']) : null,
+            $timestamp ? intval($timestamp) : null,
             ($op->getProps()['preserveIDs'] ?? false) == "true",
             $archives
         );

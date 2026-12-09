@@ -125,14 +125,21 @@ class SurveymenuEntries extends LSActiveRecord
     /**
      * Checks whether the current user has the permission required by this menu entry.
      * A global permission is checked globally, any other one on the given survey.
-     * Entries without a permission are always allowed.
+     * Entries without a permission are always allowed. The theme options entry
+     * also accepts the global theme update permission, as its page does.
      *
      * @param int|null $iSurveyId Survey to check a survey permission on; without it, survey permissions are not checked
-     * @return bool
+     * @return bool Whether the current user may see the entry.
      */
     public function userHasPermission($iSurveyId = null)
     {
         if (empty($this->permission) || empty($this->permission_grade)) {
+            return true;
+        }
+        if (
+            $this->name === 'theme_options'
+            && Permission::model()->hasGlobalPermission('templates', 'update')
+        ) {
             return true;
         }
         if (array_key_exists($this->permission, Permission::getGlobalBasePermissions())) {

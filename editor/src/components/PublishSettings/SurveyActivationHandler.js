@@ -121,12 +121,15 @@ const SurveyActivationHandler = forwardRef(
           operationProps.activate = true
           break
         case SURVEY_STATUS_SWITCH_TYPES.KEEP_RESPONSES: {
-          const archiveTimestamp = selectedArchiveTableRef.current
-            ? selectedArchiveTableRef.current.timestamp
-            : offeredArchivesRef.current[0].timestamp
+          const archiveTimestamp =
+            selectedArchiveTableRef.current?.timestamp ??
+            offeredArchivesRef.current[0]?.timestamp
           operationProps.activate = true
           operationProps.restore = true
-          operationProps.timestamp = +archiveTimestamp
+          // Without a known archive, the server restores the newest one
+          if (archiveTimestamp !== undefined) {
+            operationProps.timestamp = +archiveTimestamp
+          }
           break
         }
       }

@@ -7,6 +7,7 @@ import {
   Entities,
   getTooltipMessages,
   Operations,
+  OperationsBuffer,
   QUEUED_ACCESS_MODE_SWITCH_HAS_TOKENS_KEY,
   STATES,
 } from 'helpers'
@@ -148,8 +149,19 @@ export const SurveyAccessModeSelector = ({
       })
     } else {
       queryClient.setQueryData(hasTokensBeforeQueuedSwitchKey, hasTokensBefore)
+      // The switch is done with: Saved, or dropped from the save queue
+      const finishQueuedSwitch = () => {
+        unsubscribeQueuedReloadRef.current?.()
+        unsubscribeQueuedReloadRef.current = null
+        // It can't be taken back anymore
+        queryClient.removeQueries({
+          queryKey: hasTokensBeforeQueuedSwitchKey,
+          exact: true,
+        })
+      }
       // Switching creates or deletes the participant table, which changes
-      // e.g. whether the user may export the survey archive
+      // e.g. whether the user may export the survey archive. Not only once: A
+      // failed save keeps the switch queued and sends it again later.
       unsubscribeQueuedReloadRef.current = subscribeToOperationFinish({
         entity: Entities.accessMode,
         operation: Operations.update,
@@ -157,14 +169,20 @@ export const SurveyAccessModeSelector = ({
         // Only this switch: Not e.g. a switch back that was sent already
         match: (operation) =>
           operation.props?.accessMode === newAccessMode.value,
+        once: false,
         callback: () => {
-          unsubscribeQueuedReloadRef.current = null
-          // Saved: It can't be taken back anymore
-          queryClient.removeQueries({
-            queryKey: hasTokensBeforeQueuedSwitchKey,
-            exact: true,
-          })
+          finishQueuedSwitch()
           setPermissionsReloadRequest(Date.now())
+        },
+        // The queue is updated before: Wait for the next save while the
+        // switch is still queued, e.g. not when the server refused it
+        onError: () => {
+          const isStillQueued = !!new OperationsBuffer(
+            queryClient.getQueryData([STATES.BUFFER])
+          ).getOperation(survey.sid, Operations.update, Entities.accessMode)
+          if (!isStillQueued) {
+            finishQueuedSwitch()
+          }
         },
       })
     }
