@@ -3544,7 +3544,7 @@ class Tokens extends SurveyCommonAction
         foreach ($aTokenTableFields as $sKey => $aField) {
             $sLabel = $aField['description'];
             if ($sLabel != $sKey) {
-                $sLabel = sprintf(gT('%s (%s)'), $sLabel, $sKey);
+                $sLabel = sprintf(gT('%s - %s'), $sLabel, $sKey);
             }
             $aFieldLabels[$sKey] = $sLabel;
         }
