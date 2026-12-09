@@ -133,16 +133,21 @@ class SideMenuActiveItemMapper extends WhSelect2
     }
 
     /**
-     * Normalizes a URL by removing index.php and trailing slashes.
+     * Normalizes a URL by removing the installation directory, index.php and trailing slashes.
      *
-     * This method standardizes URLs for comparison by removing the "/index.php"
-     * segment and any trailing slashes, ensuring consistent URL matching.
+     * This method standardizes URLs for comparison by removing the leading installation
+     * directory (e.g. "/limesurvey"), the "/index.php" segment and any trailing slashes,
+     * so the sub-item patterns also match on installations in a subdirectory.
      *
      * @param string $url The URL to normalize.
-     * @return string The normalized URL without "/index.php" and trailing slashes.
+     * @return string The normalized URL, starting with the route
      */
     private function normalizeUrl($url)
     {
+        $baseUrl = App()->request->getBaseUrl();
+        if ($baseUrl !== '' && strpos($url, $baseUrl . '/') === 0) {
+            $url = substr($url, strlen($baseUrl));
+        }
         $normalizedUrl = str_replace("/index.php", "", $url);
         return rtrim($normalizedUrl, '/');
     }

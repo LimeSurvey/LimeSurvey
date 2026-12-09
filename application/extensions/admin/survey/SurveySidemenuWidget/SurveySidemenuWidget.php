@@ -1,6 +1,6 @@
 <?php
 
-include 'SideMenuActiveItemMapper.php';
+require_once __DIR__ . '/SideMenuActiveItemMapper.php';
 
 class SurveySidemenuWidget extends WhSelect2
 {
@@ -21,6 +21,8 @@ class SurveySidemenuWidget extends WhSelect2
     public $sid;
     public $sideMenu;
     public $activePanel;
+    /** @var string ID of the panel the current page belongs to, empty if none */
+    public $currentPanel;
     public $allLanguages;
     public $surveyEntry;
     /**
@@ -44,31 +46,46 @@ class SurveySidemenuWidget extends WhSelect2
 
         $this->sideMenu = $this->getSideMenu();
         $this->highlightActiveMenuItem();
+        $this->currentPanel = $this->getCurrentPanel();
         $this->activePanel = $this->getActivePanel();
         $this->allLanguages = Survey::model()->findByPk($this->sid)->allLanguages;
     }
 
     /**
-     * Gets the active panel.
+     * Gets the panel the current page belongs to.
      *
-     * @return string ID of the panel
+     * @return string ID of the panel, empty if no panel entry matches the current page
      */
-    public function getActivePanel()
+    public function getCurrentPanel()
     {
         // Checked by controller: The path also contains the parameters if the URL is path formatted (e.g. after saving)
         $controllerId = App()->getController()->id;
         if ($controllerId == 'quickTranslation') {
             return 'survey-quick-translation';
-        } elseif ($controllerId == 'surveyPermissions') {
+        }
+        if ($controllerId == 'surveyPermissions') {
             return 'survey-permissions-panel';
-        } else {
-            foreach ($this->sideMenu as $k => $menu) {
-                foreach ($menu as $menuItem) {
-                    if (isset($menuItem['selected'])) {
-                        return "survey-$k-panel";
-                    }
+        }
+        foreach ($this->sideMenu as $k => $menu) {
+            foreach ($menu as $menuItem) {
+                if (isset($menuItem['selected'])) {
+                    return "survey-$k-panel";
                 }
             }
+        }
+        return '';
+    }
+
+    /**
+     * Gets the panel that is open when the page loads.
+     *
+     * @return string ID of the panel: The panel of the current page, else the first panel the user has entries in
+     */
+    public function getActivePanel()
+    {
+        $currentPanel = $this->getCurrentPanel();
+        if ($currentPanel !== '') {
+            return $currentPanel;
         }
         // Fall back to the first panel the user has entries in
         foreach (['settings', 'menu', 'presentation'] as $panel) {
@@ -226,6 +243,23 @@ class SurveySidemenuWidget extends WhSelect2
             }
         }
         return null;
+    }
+
+    /**
+     * Gets the onclick script of a panel icon.
+     * The icon of the panel the current page belongs to only toggles the panel (sidemenu.js),
+     * the other icons load the given URL.
+     *
+     * @param string $panelId ID of the panel the icon opens
+     * @param string $url URL the icon leads to
+     * @return string Script for the onclick attribute, empty for the panel of the current page
+     */
+    public function getPanelIconOnClick($panelId, $url)
+    {
+        if ($panelId === $this->currentPanel) {
+            return '';
+        }
+        return "window.location='" . $url . "'";
     }
 
     /**
