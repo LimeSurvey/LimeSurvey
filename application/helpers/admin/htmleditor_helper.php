@@ -17,6 +17,14 @@ if (!defined('BASEPATH')) {
        */
     //include_once("login_check.php");
     //Security Checked: POST/GET/SESSION/DB/returnGlobal
+/**
+ * Configures the KCFinder file manager session for the current FileManagerContext.
+ *
+ * Enables uploads only if the user may update the content of the survey (or label set)
+ * the context points to, and limits the file manager to that survey's (or label set's) upload folder.
+ *
+ * @return void
+ */
 function initKcfinder()
 {
     Yii::app()->session['KCFINDER'] = array();
@@ -48,7 +56,7 @@ function initKcfinder()
                 preg_match('/^edit:emailsettings/', Yii::app()->session['FileManagerContext']) != 0
         ) {
             $contextarray = explode(':', Yii::app()->session['FileManagerContext'], 3);
-            $surveyid = $contextarray[2];
+            $surveyid = (int) $contextarray[2];
 
             if (Permission::model()->hasSurveyPermission($surveyid, 'surveycontent', 'update')) {
                 if (Yii::app()->getConfig('uniq_upload_dir')) {
