@@ -29,7 +29,7 @@ class RankingResumeTest extends TestBaseClass
         parent::setUpBeforeClass();
         \Yii::app()->loadHelper('common');
         \Yii::app()->loadHelper('frontend');
-        self::importSurvey(self::$surveysFolder . '/limesurvey_survey_15385_ranking_array_filter.lss');
+        self::importSurvey(self::$surveysFolder . '/limesurvey_survey_15385_ranking_array_filter.lss', 1, 920943);
         self::$testHelper->activateSurvey(self::$surveyId);
         self::$rankingQuestion = \Question::model()->findByAttributes(['sid' => self::$surveyId, 'parent_qid' => 0, 'type' => \Question::QT_R_RANKING]);
         self::$filterQuestion = \Question::model()->findByAttributes(['sid' => self::$surveyId, 'parent_qid' => 0, 'type' => \Question::QT_M_MULTIPLE_CHOICE]);
