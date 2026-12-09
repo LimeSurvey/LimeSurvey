@@ -1086,7 +1086,7 @@ class OpHandlerQuestionCondition implements OpHandlerInterface
             foreach ($this->permissionMap as $permission => $value) {
                 $sid = ($question->sid ?? 0);
                 if (!\Permission::model()->hasSurveyPermission($sid, 'surveycontent', $permission)) {
-                    throw new \Exception("Missing {$permission} permission from {$question->sid}");
+                    throw new \Exception("Missing {$permission} permission from {$sid}");
                 }
             }
         }

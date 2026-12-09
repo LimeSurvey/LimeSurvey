@@ -137,6 +137,26 @@ class OpHandlerQuestionConditionPermissionTest extends TestBaseClass
     }
 
     /**
+     * A change of a question that no longer exists, e.g. deleted while its
+     * conditions were open, is refused with the permission error, not a PHP
+     * warning about the missing question.
+     *
+     * @return void
+     */
+    public function testAChangeOfAMissingQuestionIsRefused(): void
+    {
+        $missingQid = (int)\Question::model()->getDbConnection()
+            ->createCommand('SELECT MAX(qid) FROM {{questions}}')->queryScalar() + 1000;
+        $handler = DI::getContainer()->make(OpHandlerQuestionCondition::class);
+        \Yii::app()->session['loginID'] = self::$userId;
+
+        $this->expectExceptionMessage('Missing update permission from 0');
+        $handler->validateOperation(
+            $this->conditionOp($missingQid, ['action' => 'conditionScript', 'script' => '1'])
+        );
+    }
+
+    /**
      * Returns the id of a question of the test survey.
      *
      * @return int The question's id.
