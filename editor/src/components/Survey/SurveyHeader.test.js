@@ -137,3 +137,37 @@ describe('SurveyHeader welcome screen settings', () => {
     }
   )
 })
+
+describe('SurveyHeader turned off', () => {
+  const renderHeader = (showWelcome) =>
+    renderWithProviders(
+      // The wrapper passes its own survey to the component it wraps directly
+      <div>
+        <SurveyHeader
+          update={() => {}}
+          survey={{ ...surveyData.survey, showWelcome }}
+          allLanguages={{
+            en: { description: 'English', nativedescription: 'English' },
+          }}
+          activeLanguage="en"
+        />
+      </div>
+    )
+
+  // Turned off, it's shown like the questions: Readable, and without the
+  // disabled class (which also blocks clicks) editable for users who may
+  // change it
+  test.each([false, true])(
+    'Should not fade the welcome screen when show welcome is %s',
+    async (showWelcome) => {
+      await renderHeader(showWelcome)
+
+      expect(screen.getByTestId('survey-header-section')).not.toHaveClass(
+        'inactive-section-header'
+      )
+      expect(
+        document.querySelector('.survey-header-container')
+      ).not.toHaveClass('disabled')
+    }
+  )
+})

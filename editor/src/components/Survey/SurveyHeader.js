@@ -184,8 +184,9 @@ export const SurveyHeader = ({
         <Section
           onClick={handleOnClick}
           testId="survey-header-section"
+          // Turned off, the welcome screen isn't faded: Like the questions, its
+          // texts stay readable, and editable for users who may change them
           className={classNames('survey-header', {
-            'inactive-section-header': !showWelcome,
             'cursor-not-allowed': !canOpenWelcomeSettings,
           })}
         >
@@ -215,7 +216,6 @@ export const SurveyHeader = ({
                 className={classNames(
                   'w-100 hover-element survey-header-container',
                   {
-                    'disabled': !showWelcome,
                     'focus-element':
                       focused?.info?.theme ===
                       getQuestionTypeInfo().WELCOME_SCREEN.theme,
