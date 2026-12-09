@@ -39,7 +39,7 @@
             <div class="card-body">
                 <?php echo Chtml::form(['admin/participants/sa/recalculateDuplicateFinder']) ?>
                 <?php if ($currentDuplicateFinderInvalidParticipantId !== '') : ?>
-                    <p><?= gT("Recalculates the duplicate index for all participants using the current duplicate detection settings. You can resume the operation from the last participant processed during the current session or restart the operation from the beginning.") ?></p>
+                    <p><?= gT("Recalculates the duplicate index of the participants whose index does not match the current duplicate detection settings. You can resume the operation from the last participant processed during the current session or restart the operation from the beginning.") ?></p>
                     <?= 
                     Chtml::htmlButton(
                         sprintf(gT("Continue from last position, still %s to fix"), $currentDuplicateFinderInvalidStillToProcess),
@@ -50,7 +50,7 @@
                         [ 'name' => 'rencrypt', 'value' => 'reset', 'type' => 'submit', 'class' => 'btn btn-secondary']
                     ) ?>
                 <?php else : ?>
-                    <p><?= gT("Recalculates the duplicate index for all participants using the current duplicate detection settings. You may need to click the button several times to complete the operation.") ?></p>
+                    <p><?= gT("Recalculates the duplicate index of the participants whose index does not match the current duplicate detection settings. You may need to click the button several times to complete the operation.") ?></p>
                     <?= Chtml::htmlButton(
                         gT("Start"),
                         [ 'name' => 'rencrypt', 'value' => 'reset', 'type' => 'submit', 'class' => 'btn btn-primary']
