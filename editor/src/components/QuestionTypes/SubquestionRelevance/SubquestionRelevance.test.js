@@ -177,6 +177,9 @@ describe('SubquestionRelevanceHeader', () => {
     ).toHaveAttribute('href', RELEVANCE_HELP_URL)
     expect(helpButton()).toHaveClass('active')
     expect(helpButton()).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByRole('dialog', { name: 'Relevance equation' })
+    ).toBeInTheDocument()
     await waitFor(() =>
       expect(document.activeElement).toHaveClass(
         'subquestion-relevance-help-content'

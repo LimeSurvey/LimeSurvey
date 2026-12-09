@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import classNames from 'classnames'
 import { Overlay, Popover } from 'react-bootstrap'
 
@@ -7,10 +7,13 @@ import { CloseIcon, ExternalLinkIcon } from 'components/icons'
 export const RELEVANCE_HELP_URL =
   'https://www.limesurvey.org/manual/ExpressionScript_examples#Relevance'
 
+const RELEVANCE_EXAMPLE = 'Q1_SQ001 == "Y"'
+
 export const SubquestionRelevanceHeader = ({ className = '' }) => {
   const [isHelpOpen, setIsHelpOpen] = useState(false)
   const target = useRef(null)
   const content = useRef(null)
+  const titleId = useId()
 
   const [exampleBefore, exampleAfter = ''] = t('Example: %s').split('%s')
   const [filterBefore, filterTerm = '', filterAfter = ''] = t(
@@ -45,7 +48,11 @@ export const SubquestionRelevanceHeader = ({ className = '' }) => {
         onHide={(e) => closeHelp(e?.type === 'keyup')}
         onEntered={() => content.current?.focus()}
       >
-        <Popover className="subquestion-relevance-help">
+        <Popover
+          className="subquestion-relevance-help"
+          role="dialog"
+          aria-labelledby={titleId}
+        >
           <Popover.Body className="d-flex">
             <i
               className="ri-information-fill subquestion-relevance-help-icon"
@@ -56,7 +63,7 @@ export const SubquestionRelevanceHeader = ({ className = '' }) => {
               tabIndex={-1}
               className="subquestion-relevance-help-content"
             >
-              <p className="subquestion-relevance-help-title">
+              <p id={titleId} className="subquestion-relevance-help-title">
                 {t('Relevance equation')}
               </p>
               <p>
@@ -68,7 +75,7 @@ export const SubquestionRelevanceHeader = ({ className = '' }) => {
               <p className="mb-0">
                 {exampleBefore}
                 <code className="subquestion-relevance-help-example">
-                  Q1_SQ001 == "Y"
+                  {RELEVANCE_EXAMPLE}
                 </code>
                 {exampleAfter}
               </p>
