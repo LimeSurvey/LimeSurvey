@@ -6,6 +6,7 @@ import { STATES } from 'helpers'
 import { getTooltipMessages } from 'helpers/options'
 
 import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
+import { SettingLabel, useSettingLabelIds } from '../SettingLabel/SettingLabel'
 
 export const Input = ({
   value = null,
@@ -35,6 +36,7 @@ export const Input = ({
   inputClass = '',
   labelClass = '',
   labelTooltip = '',
+  helpText = '',
   showClassWhenValue = false,
   update = () => {},
   activeDisabled = false,
@@ -45,6 +47,8 @@ export const Input = ({
   focus,
   maxLength,
 }) => {
+  const settingIds = useSettingLabelIds(helpText || labelTooltip)
+  const inputId = id || settingIds.fieldId
   const inputRef = inputRefProp ? inputRefProp : useRef(null)
   const [hasSurveyUpdatePermission] = useAppState(
     STATES.HAS_SURVEY_UPDATE_PERMISSION
@@ -111,17 +115,20 @@ export const Input = ({
           <span className="qe-input-icon-left">{leftIcons}</span>
         )}
         {labelText && (
-          <TooltipContainer tip={labelTooltip} showTip={!!labelTooltip}>
-            <Form.Label className={`ui-label ${labelClass}`}>
-              {labelText}
-            </Form.Label>
-          </TooltipContainer>
+          <SettingLabel
+            labelText={labelText}
+            helpText={helpText || labelTooltip}
+            className={`ui-label ${labelClass}`}
+            htmlFor={inputId}
+            helpId={settingIds.helpId}
+          />
         )}
         <TooltipContainer tip={toolTip} showTip={inputDisabled}>
           <Form.Control
             pattern="[A-Z0-9]+"
             disabled={inputDisabled}
-            id={id}
+            id={inputId}
+            aria-describedby={settingIds.describedBy}
             ref={inputRef}
             data-testid={dataTestId}
             placeholder={placeholder}

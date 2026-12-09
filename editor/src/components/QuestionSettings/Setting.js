@@ -2,8 +2,13 @@ import React from 'react'
 import { useParams } from 'react-router-dom'
 import { STATES, isTempId, isTrue } from 'helpers'
 import { getTooltipMessages } from 'helpers/options'
-import { useAppState, useExpressionScriptValidation } from 'hooks'
-import { SettingsWrapper } from 'components/UIComponents'
+import {
+  useAppState,
+  useExpressionScriptValidation,
+  useQuestionTypes,
+} from 'hooks'
+import { DateLimitInput, SettingsWrapper } from 'components/UIComponents'
+import { getQuestionThemesOfType } from 'components/QuestionTypeSelector'
 
 import { TooltipContainer } from '../TooltipContainer/TooltipContainer'
 
@@ -29,6 +34,7 @@ export const Setting = ({
     surveyId,
     question?.qid
   )
+  const { categories, questionTypes } = useQuestionTypes()
   const isDependsOnSatisfied = (dependsOn, dependsOnValue) => {
     if (!dependsOn) {
       return true
@@ -300,7 +306,6 @@ export const Setting = ({
         )
 
         const ATTRIBUTES_DISABLED_WHEN_ACTIVE = [
-          'questionThemeName',
           'encrypted',
           'attributes.save_as_default',
           'defaultAttributeValuesActions',
@@ -313,9 +318,16 @@ export const Setting = ({
           isAttributeUnset(attribute.attributePath, attribute.languageBased) &&
           getImpliedValue(attribute.attributePath) === undefined
 
+        // An active survey keeps the question type: Its theme can only be changed if it has others
+        const isThemeLockedWhenActive =
+          attribute.attributePath === 'questionThemeName' &&
+          getQuestionThemesOfType(question?.type, categories, questionTypes)
+            .length < 2
+
         const isDisabledWhenActive =
           ATTRIBUTES_DISABLED_WHEN_ACTIVE.includes(attribute.attributePath) ||
-          attribute.disableWhenActive
+          attribute.disableWhenActive ||
+          isThemeLockedWhenActive
 
         const isDisabledByActiveSurvey = isDisabledWhenActive && isSurveyActive
 
@@ -334,7 +346,8 @@ export const Setting = ({
         const attributeProps = {
           ...attribute.props,
           ...(options ? { options } : {}),
-          ...(attribute.attributePath === 'attributes.equation'
+          ...(attribute.attributePath === 'attributes.equation' ||
+          attribute.component === DateLimitInput
             ? { validateExpression }
             : {}),
           ...(attribute.action

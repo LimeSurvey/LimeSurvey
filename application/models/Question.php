@@ -1084,10 +1084,10 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * Make sure we don't save a new question group
-     * while the survey is active.
+     * Make sure we don't save a new question
+     * or change the question type while the survey is active.
      *
-     * @return bool
+     * @return bool Whether the question may be saved
      */
     protected function beforeSave()
     {
@@ -1101,8 +1101,13 @@ class Question extends LSActiveRecord
             if ($surveyIsActive) {
                 //don't override questiontype when survey is active, set it back to what it was...
                 $oActualValue = Question::model()->findByPk(array("qid" => $this->qid));
-                if (!empty($oActualValue)) {
+                if (!empty($oActualValue) && $this->type !== $oActualValue->type) {
                     $this->type = $oActualValue->type;
+                    // The theme was validated for the refused type: Keep it only if it fits the stored type, else the stored theme
+                    $themeName = $this->question_theme_name;
+                    if ($this->questionThemeNameValidator() !== $themeName) {
+                        $this->question_theme_name = $oActualValue->question_theme_name;
+                    }
                 }
             }
             return true;

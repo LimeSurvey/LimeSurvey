@@ -267,6 +267,7 @@ class QuestionTemplate extends CFormModel
     /**
      * Load and parse the question template XML configuration.
      * Sets template paths, engine flags (JS/CSS/package loading), and custom attributes.
+     * Attributes the theme only removes from the question type (empty inputtype) are not custom attributes.
      * @return void
      */
     public function setConfig()
@@ -297,6 +298,10 @@ class QuestionTemplate extends CFormModel
                 if ($this->bHasCustomAttributes) {
                     $this->aCustomAttributes = array();
                     foreach ($this->oConfig->attributes->attribute as $oCustomAttribute) {
+                        // An attribute with an empty inputtype only removes the inherited attribute: it has no value to load
+                        if (isset($oCustomAttribute->inputtype) && trim((string) $oCustomAttribute->inputtype) === '') {
+                            continue;
+                        }
                         $attribute_name = (string) $oCustomAttribute->name;
                         if (isset($oCustomAttribute->i18n) && strval($oCustomAttribute->i18n)) {
                             $sLang = App()->language;

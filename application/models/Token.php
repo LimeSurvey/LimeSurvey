@@ -137,13 +137,31 @@ abstract class Token extends Dynamic
         $linkedTokenIds = $this->findLinkedTokenIds($attributes, $condition, $params);
         $result = parent::deleteAllByAttributes($attributes, $condition, $params);
         if ($result && !empty($linkedTokenIds)) {
-            // Participants that were not deleted keep their survey link
-            $deletedTokenIds = array_diff($linkedTokenIds, $this->findLinkedTokenIds($attributes, $condition, $params));
-            foreach (array_chunk($deletedTokenIds, 1000) as $tokenIds) {
-                SurveyLink::model()->deleteAllByAttributes(array('token_id' => $tokenIds, 'survey_id' => $this->dynamicId));
+            // Participants that were not deleted keep their survey link. This is checked by ID, not by the condition:
+            // A participant changed meanwhile (e.g. by a plugin or another request) may not match it any more.
+            foreach (array_chunk($linkedTokenIds, 1000) as $tokenIds) {
+                $deletedTokenIds = array_values(array_diff($tokenIds, $this->findExistingTokenIds($tokenIds)));
+                if (!empty($deletedTokenIds)) {
+                    SurveyLink::model()->deleteAllByAttributes(array('token_id' => $deletedTokenIds, 'survey_id' => $this->dynamicId));
+                }
             }
         }
         return $result;
+    }
+
+    /**
+     * Returns which of the given participants still exist
+     *
+     * @param array $tokenIds Participant IDs (tid)
+     * @return array The IDs of the participants that exist
+     */
+    private function findExistingTokenIds(array $tokenIds)
+    {
+        return $this->getDbConnection()->createCommand()
+            ->select('tid')
+            ->from($this->tableName())
+            ->where(array('in', 'tid', $tokenIds))
+            ->queryColumn();
     }
 
     /**

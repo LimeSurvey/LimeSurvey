@@ -91,3 +91,16 @@ export const getQuestionItemsList = (categories = [], questionTypes = {}) => {
     }
   })
 }
+
+/**
+ * Returns the selectable themes of a question type, e.g. to tell whether the theme of a question
+ * in an active survey can still be changed.
+ * @param {string} type The question type, e.g. 'L'
+ * @param {{name: string, title: string, icon: string}[]} categories Categories from useQuestionTypes
+ * @param {Object<string, Object>} questionTypes Question types from useQuestionTypes, keyed by theme name
+ * @returns {{value: string, label: string, theme: string}[]} The items of the question type selector with this type
+ */
+export const getQuestionThemesOfType = (type, categories, questionTypes) =>
+  getQuestionItemsList(categories, questionTypes)
+    .flatMap((group) => group.items)
+    .filter((item) => item.value === type)

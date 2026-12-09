@@ -13,7 +13,7 @@
         name="Q{QID}"
         id="answerQ{QID}A1"
         
-        aria-labelledby="ls-question-text-Q{QID} answer-label-Q{QID}A1"
+        aria-labelledby="answer-label-Q{QID}A1"
         onclick="if (document.getElementById('answerQ{QID}othertext') != null) document.getElementById('answerQ{QID}othertext').value='';checkconditions(this.value, this.name, this.type)"
      />
     <label id="answer-label-Q{QID}A1" for="answerQ{QID}A1" class="control-label radio-label">
@@ -30,7 +30,7 @@
         name="Q{QID}"
         id="answerQ{QID}A2"
         
-        aria-labelledby="ls-question-text-Q{QID} answer-label-Q{QID}A2"
+        aria-labelledby="answer-label-Q{QID}A2"
         onclick="if (document.getElementById('answerQ{QID}othertext') != null) document.getElementById('answerQ{QID}othertext').value='';checkconditions(this.value, this.name, this.type)"
      />
     <label id="answer-label-Q{QID}A2" for="answerQ{QID}A2" class="control-label radio-label">
@@ -49,8 +49,8 @@
             name="Q{QID}"
             id="SOTHQ{QID}"
             
-            aria-labelledby="ls-question-text-Q{QID} label-id-Q{QID}"
-            />
+                            aria-labelledby="label-id-Q{QID}"
+                        />
 
             <label for="SOTHQ{QID}" class="control-label label-radio" id="label-id-Q{QID}">Other:</label>
         </div>
@@ -109,7 +109,7 @@
     id="answerQ{QID}"
     value=""
     
-    aria-labelledby="ls-question-text-Q{QID} answer-label-Q{QID}-noanswer"
+    aria-labelledby="answer-label-Q{QID}-noanswer"
     onclick="if (document.getElementById('answerQ{QID}othertext') != null) document.getElementById('answerQ{QID}othertext').value='';checkconditions(this.value, this.name, this.type)"
     />
     <label id="answer-label-Q{QID}-noanswer" for="answerQ{QID}" class="control-label radio-label">
