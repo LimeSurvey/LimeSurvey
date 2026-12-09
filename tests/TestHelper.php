@@ -170,6 +170,8 @@ class TestHelper extends TestCase
         $db->schema->getTables();
         $db->schema->refresh();
         $db->active = true;
+        // An earlier test can have used the same survey ID: forget the columns of its response table
+        \Response::model($surveyId)->refreshMetaData();
         $this->assertEmpty(
             $result['tableWarnings'],
             'Survey activation produced table warnings: ' . print_r($result['tableWarnings'], true)
