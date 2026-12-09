@@ -679,6 +679,9 @@ class CopySurvey
     /**
      * Copies the conditions of a survey.
      *
+     * Each condition stays in its scenario. A condition on a participant attribute has no source question
+     * (cqid 0) and no IDs in its field name ("{TOKEN:ATTRIBUTE_1}"), so both are copied unchanged.
+     *
      * @param array $mappingQuestionIds
      * @param array $mappingGroupIds
      * @param int $destinationSurveyId
@@ -701,14 +704,25 @@ class CopySurvey
 
         $cntConditions = 0;
         foreach ($conditionRows as $conditionRow) {
+            $sourceQuestionId = (int) $conditionRow['cqid'];
+            $isParticipantAttribute = ($sourceQuestionId === 0);
+            if (
+                !isset($mappingQuestionIds[$conditionRow['qid']])
+                || (!$isParticipantAttribute && !isset($mappingQuestionIds[$sourceQuestionId]))
+            ) {
+                // the question of the condition or the question it is based on was not copied
+                continue;
+            }
             $condition = new Condition();
-            $condition->attributes = $conditionRow;
             $condition->qid = $mappingQuestionIds[$conditionRow['qid']];
-            $condition->cqid = $mappingQuestionIds[$conditionRow['cqid']];
+            $condition->cqid = $isParticipantAttribute ? 0 : $mappingQuestionIds[$sourceQuestionId];
+            $condition->scenario = (int) $conditionRow['scenario'];
             //rebuild the cfieldname --> "$iSurveyID . "X" . $iGroupID . "X" . $iQuestionID"
             $cfieldname = (string) $conditionRow['cfieldname'];
             $qPos = strpos($cfieldname, 'Q');
-            if (($qPos === false) || ($qPos > 1)) {
+            if ($isParticipantAttribute) {
+                $condition->cfieldname = $cfieldname;
+            } elseif (($qPos === false) || ($qPos > 1)) {
                 list(, $oldGroupId, $oldQuestionId) = explode("X", $cfieldname, 3);
                 //the $oldQuestionId contains the question id from the old question id
                 //and could in addition contain a subquestion code or answer option code
