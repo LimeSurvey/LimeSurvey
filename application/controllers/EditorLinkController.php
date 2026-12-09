@@ -18,7 +18,7 @@ use LimeSurvey\Api\Authentication\AuthenticationTokenSimple;
 
 class EditorLinkController extends LSYii_Controller
 {
-    const REACT_APP_BASE_PATH = '/editor/#/';
+    public const REACT_APP_BASE_PATH = '/editor/#/';
 
     /**
      * Create react auth key cookie and redirect.
@@ -47,6 +47,10 @@ class EditorLinkController extends LSYii_Controller
     /**
      * Create and set react auth token to cookie.
      *
+     * The cookie also carries the entry script name, see getScriptName(), the URL of the theme tokens
+     * (the colours as CSS variables) of the user's admin theme and the appearance mode (light, dark or system),
+     * so the editor uses the same colours.
+     *
      * @return void
      */
     private function setAuthenticationInitCookie()
@@ -65,16 +69,38 @@ class EditorLinkController extends LSYii_Controller
         /** @var \LSYii_Application */
         $app = \App();
 
-        $cookieDataJson = json_encode(
-            $authTokenSimple->getTokenData(
-                $session,
-                $app->user->getId()
-            )
+        $cookieData = $authTokenSimple->getTokenData(
+            $session,
+            $app->user->getId()
         );
+        $cookieData['scriptName'] = $this->getScriptName();
+        $cookieData['adminThemeTokens'] = AdminTheme::getThemeTokensUrl();
+        $cookieData['appearanceMode'] = AdminTheme::getUserThemeAppearanceMode();
+
+        $cookieDataJson = json_encode($cookieData);
 
         $cookie = new CHttpCookie($cookieName, $cookieDataJson);
         $cookie->expire = time() + 10;
 
         App()->request->cookies[$cookieName] = $cookie;
+    }
+
+    /**
+     * Returns the entry script name the editor has to put into its URLs.
+     *
+     * The editor is a static page, so it cannot know whether the URL manager
+     * is configured to show the script name. Without the script name, the
+     * URLs of the editor (REST API, links to the administration) only work
+     * if the web server rewrites them to the entry script.
+     *
+     * @return string The script name (e.g. "index.php"), or an empty string if "showScriptName" is disabled
+     */
+    private function getScriptName()
+    {
+        if (!App()->getUrlManager()->showScriptName) {
+            return '';
+        }
+
+        return basename(App()->request->getScriptUrl());
     }
 }

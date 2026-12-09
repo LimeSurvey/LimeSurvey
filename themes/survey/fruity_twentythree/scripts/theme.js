@@ -230,14 +230,35 @@ var ThemeScripts = exports.ThemeScripts = function ThemeScripts() {
         $('[data-target=\'#navbar\']').remove();
       }
 
-      // Scroll to first error - After user close modal -
+      // Scroll to first error and move the keyboard focus to it - After user close modal -
       if ($('.input-error').length > 0 || $('.ls-em-error').length > 0) {
         $('#bootstrap-alert-box-modal').on('hidden.bs.modal', function () {
           var $firstError = $('.input-error').length > 0 ? $('.input-error').first() : $('.ls-em-error').first();
+          /* No error element: nothing to scroll to or focus */
+          if (!$firstError.length) {
+            return;
+          }
           var $pixToScroll = $firstError.offset().top - 100;
           $('html, body').animate({
             scrollTop: $pixToScroll + 'px'
           }, 'fast');
+
+          /* Only one text field or select in the answers: focus it, else (radio, checkbox, array…) focus the question text (W3C: tabindex="-1" on a static element). Radio and checkbox can be hidden by CSS: they are shown when not inside .ls-irrelevant */
+          var $question = $firstError.closest('.question-container');
+          var $answers = $question.find('.ls-answers');
+          var $inputs = $answers.find(':input:visible').not('button, :radio, :checkbox, [type="button"], [type="submit"], [type="reset"]');
+          var $choices = $answers.find(':radio, :checkbox').filter(function () {
+            return !$(this).closest('.ls-irrelevant').length;
+          });
+          var $focusTarget = $inputs.length === 1 && $choices.length === 0 ? $inputs : $question.find('[id^="ls-question-text-"]').first();
+          if (!$focusTarget.is(':input')) {
+            $focusTarget.attr('tabindex', '-1');
+          }
+          if ($focusTarget.length) {
+            $focusTarget.get(0).focus({
+              preventScroll: true
+            });
+          }
         });
       }
       $('.language-changer').each(function () {
@@ -410,8 +431,38 @@ var TemplateCoreClass = exports.TemplateCoreClass = function TemplateCoreClass()
         text = startPopups.join("");
       }
       if (text) {
-        $("#bootstrap-alert-box-modal .modal-header .modal-title").text(title || "");
-        $("#bootstrap-alert-box-modal .modal-body").html(text);
+        var $modal = $("#bootstrap-alert-box-modal");
+        var $title = $modal.find(".modal-header .modal-title");
+        var $body = $modal.find(".modal-body");
+        $title.text(title || "");
+        $body.html(text);
+        /* Without a title, the message gives the dialog its name for screen readers */
+        if ($body.attr('id')) {
+          if (title && $title.attr('id')) {
+            $modal.attr({
+              'aria-labelledby': $title.attr('id'),
+              'aria-describedby': $body.attr('id')
+            });
+          } else {
+            $modal.attr('aria-labelledby', $body.attr('id')).removeAttr('aria-describedby');
+          }
+        }
+        /* Move keyboard focus to the message when the dialog opens (tabindex comes from aSurveyInfo.attr.modalbody, added here for themes not using it) */
+        if (!$body.is('[tabindex]')) {
+          $body.attr('tabindex', '-1');
+        }
+        $modal.one('shown.bs.modal', function () {
+          $body.trigger('focus');
+        });
+        /* Bracket the dialog with two invisible, focusable nodes while it is open, as in the W3C modal dialog example
+         * (https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/dialog/): focus never leaves the document,
+         * the Bootstrap focus trap sends it back to the first or last element of the dialog */
+        var $preNode = $('<div tabindex="0"></div>').insertBefore($modal);
+        var $postNode = $('<div tabindex="0"></div>').insertAfter($modal);
+        $modal.one('hidden.bs.modal', function () {
+          $preNode.remove();
+          $postNode.remove();
+        });
         var modal = new bootstrap.Modal(document.getElementById('bootstrap-alert-box-modal'), {});
         modal.show();
       }
@@ -452,6 +503,11 @@ var TemplateCoreClass = exports.TemplateCoreClass = function TemplateCoreClass()
      * @see assets/survey_themes/fruity_twentythree/core/old_template_core_pre.js:triggerEmClassChange
      */
     triggerEmClassChangeTemplate: function triggerEmClassChangeTemplate() {
+      /* The first ExpressionScript run (checkconditions in survey_runtime.js, same ready event) happens before the participant answered anything */
+      var initialRun = true;
+      setTimeout(function () {
+        initialRun = false;
+      }, 0);
       $('.ls-em-tip').each(function () {
         $(this).on('classChangeError', function () {
           /* If user choose hide-tip : leave it */
@@ -460,8 +516,11 @@ var TemplateCoreClass = exports.TemplateCoreClass = function TemplateCoreClass()
             parent.removeClass('hide-tip', 1);
             parent.addClass('tip-was-hidden', 1);
           }
-          var questionContainer = $(this).parents('div.question-container');
-          questionContainer.addClass('input-error'); /* No difference between error after submit and error before submit : think (Shnoulle) it's better to have a difference */
+          /* Don't flag untouched questions on page load: After a failed submit the server already sets input-error */
+          if (!initialRun) {
+            var questionContainer = $(this).parents('div.question-container');
+            questionContainer.addClass('input-error');
+          }
           $(this).find('span.fa-exclamation-circle').removeClass('d-none');
         });
         $(this).on('classChangeGood', function () {
@@ -472,8 +531,14 @@ var TemplateCoreClass = exports.TemplateCoreClass = function TemplateCoreClass()
           if (parent.hasClass('tip-was-hidden') && parent.find('.ls-em-tip.ls-em-error').not(this).length === 0) {
             parent.removeClass('tip-was-hidden').addClass('hide-tip');
           }
-          var questionContainer = $(this).parents('div.question-container');
-          questionContainer.removeClass('input-error'); /* Not working with mandatory question ... */
+          /* Keep input-error set by the server after a failed submit until the participant changes something */
+          if (!initialRun) {
+            var questionContainer = $(this).parents('div.question-container');
+            /* Only once no other tip of the question is still in error: This tip's own ls-em-error is removed after this handler */
+            if (questionContainer.find('.ls-em-tip.ls-em-error').not(this).length === 0) {
+              questionContainer.removeClass('input-error'); /* Not working with mandatory question ... */
+            }
+          }
           $(this).find('span.fa-exclamation-circle').addClass('d-none');
         });
       });
@@ -1103,15 +1168,26 @@ var NavbarScripts = exports.NavbarScripts = function NavbarScripts() {
   var initNavbarEvents = function initNavbarEvents() {
     // Submenu that is currently shown, so the focus can return to its opener on "Back"
     var openedSubmenuId = null;
-    $(document).on('click', '[data-navtargetid]', function (event) {
-      event.preventDefault();
+    $(document).on('click', '[data-navtargetid]', function () {
       openedSubmenuId = $(this).data('navtargetid');
       replaceContent(getContentByElementId('main-dropdown'), 'back-content');
       //replace menu content with submenu content
       replaceContent(getContentByElementId(openedSubmenuId), 'main-dropdown');
       focusMenuItem('.back-link');
     });
+    // Submenu openers that are still links with role="button" (not native buttons): no navigation to href="#"
+    $(document).on('click', 'a[data-navtargetid]', function (event) {
+      event.preventDefault();
+    });
+    // and browsers only activate links with Enter, so Space has to open them like a button
+    $(document).on('keydown', 'a[data-navtargetid]', function (event) {
+      if (event.key === ' ') {
+        event.preventDefault();
+        $(this).trigger('click');
+      }
+    });
     $(document).on('click', '.back-link', function (event) {
+      // Customized themes can still have a link with href="#": no navigation
       event.preventDefault();
       // switch menu content back to original content (this currently works only with one level nested elements)
       replaceContent(getContentByElementId('back-content'), 'main-dropdown');
@@ -1190,7 +1266,7 @@ exports["default"] = void 0;
  *
  * Pointer path: uses mousedown to capture pre-click checked state, then a
  * native capture click listener (so stopPropagation in inline onclick handlers
- * such as cancelBubbleThis cannot block it). The actual deselect is deferred
+ * of custom themes cannot block it). The actual deselect is deferred
  * via setTimeout so our checkconditions('') wins over any inline checkconditions
  * call with the previous value.
  *
@@ -1284,7 +1360,7 @@ var DeselectSinglechoiceScripts = function () {
     }, true); // capture phase
 
     // Pointer: native capture listener fires top-down before stopPropagation()
-    // in inline onclick handlers (e.g. cancelBubbleThis in image-select questions).
+    // in inline onclick handlers (e.g. in custom themes).
     document.addEventListener('click', function (e) {
       var radio = e.target;
       if (radio.tagName !== 'INPUT' || radio.type !== 'radio') {

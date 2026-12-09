@@ -1,39 +1,50 @@
-import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { memo, useState } from 'react'
 
 import { SideBarRow } from 'components/SideBar/SideBarRow'
 import { RowQuestionsList } from './RowQuestionsList'
 import { ClipBoardIcon } from 'components/icons'
-import { LANGUAGE_CODES } from 'helpers'
-import { useFocused } from 'hooks'
+import { getQuestionGroupMenuItems, LANGUAGE_CODES, STATES } from 'helpers'
+import { useAppState } from 'hooks'
 
 import { SurveyLogicModal } from './SurveyLogicModal'
 
-export const RowQuestionGroup = ({
+const noop = () => {}
+
+/**
+ * Structure row of a question group with its question list. Memoized, so it
+ * only renders again when its own props change: Not on every pointer move of
+ * a drag, and not for changes to other groups, the focus or the URL. That
+ * needs props that keep their identity, so the handlers get the group and its
+ * index as arguments instead of being created for each row.
+ */
+export const RowQuestionGroup = memo(function RowQuestionGroup({
   questionGroup: { l10ns = {}, questions = [], gid },
   questionGroup = {},
   language,
-  update,
-  provided,
-  duplicateGroup,
-  deleteGroup,
+  surveyId,
+  dragHandleProps,
   groupIndex,
-  onTitleClick = () => {},
+  /* The focus is on the group or one of its questions */
+  isOpen = false,
+  /* The focus is on the group itself */
+  isFocused = false,
   isSurveyActive,
-}) => {
-  const { setFocused, focused } = useFocused()
-  const { surveyId } = useParams()
+  /* (updatedGroup, groupIndex) */
+  update = noop,
+  /* (questionGroup, groupIndex) */
+  duplicateGroup = noop,
+  /* (questionGroup, groupIndex) */
+  deleteGroup = noop,
+  /* (questionGroup, groupIndex) */
+  onTitleClick = noop,
+}) {
   const [showLogicModal, setShowLogicModal] = useState(false)
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
+
   const handleQuestionsUpdate = (questions) => {
-    update({ ...questionGroup, questions })
-  }
-
-  const handleDuplicate = () => {
-    duplicateGroup()
-  }
-
-  const handleDelete = () => {
-    deleteGroup()
+    update({ ...questionGroup, questions }, groupIndex)
   }
 
   const languageTitle = l10ns[language]?.groupName
@@ -45,47 +56,25 @@ export const RowQuestionGroup = ({
       ? englishLanguageTitle
       : ''
 
-  const isQuestionGroupFocused = focused?.gid === gid
-  const shouldHighlightQuestionGroup =
-    focused?.gid === gid && focused?.qid === undefined
-
   return (
     <>
       <SideBarRow
-        onTitleClick={() => {
-          setFocused(questionGroup, groupIndex, undefined, false)
-          onTitleClick()
-        }}
+        onTitleClick={() => onTitleClick(questionGroup, groupIndex)}
         testId={`survey-structure-question-group`}
         title={title}
         titlePlaceholder={t('What is your question group about?')}
-        provided={provided}
+        provided={{ dragHandleProps }}
         icon={<ClipBoardIcon />}
         isQuestionGroup={true}
         menuId="group-meatball-menu"
         menuToggleId="meatball-menu-button"
         menuItems={[
-          {
-            type: 'header',
-            label: t('Group actions'),
-          },
-          {
-            type: 'item',
-            label: t('Duplicate group'),
-            icon: 'ri-file-copy-line',
-            onClick: handleDuplicate,
-            testId: 'duplicate-button',
-            disabled: { state: isSurveyActive },
-          },
-          {
-            type: 'item',
-            label: t('Delete group'),
-            icon: 'ri-delete-bin-line',
-            onClick: handleDelete,
-            className: 'text-danger',
-            testId: 'delete-button',
-            disabled: { state: isSurveyActive },
-          },
+          ...getQuestionGroupMenuItems({
+            onDuplicate: () => duplicateGroup(questionGroup, groupIndex),
+            onDelete: () => deleteGroup(questionGroup, groupIndex),
+            isSurveyActive,
+            hasSurveyUpdatePermission,
+          }),
           {
             type: 'item',
             label: t('Check logic'),
@@ -93,8 +82,8 @@ export const RowQuestionGroup = ({
             testId: 'show-logic-button',
           },
         ]}
-        isOpen={isQuestionGroupFocused}
-        isFocused={shouldHighlightQuestionGroup}
+        isOpen={isOpen}
+        isFocused={isFocused}
       >
         <RowQuestionsList
           questions={questions}
@@ -112,4 +101,4 @@ export const RowQuestionGroup = ({
       />
     </>
   )
-}
+})

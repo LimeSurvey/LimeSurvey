@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import classNames from 'classnames'
 import {
   Entities,
   getStringPartsUsingSeperator,
@@ -24,6 +25,10 @@ import { getCommentedCheckboxOptions } from 'helpers/options'
 import { MultipleChoiceNumericalSubquestion } from '../MultipleChoice/MultipleChoiceNumericalSubquestion'
 import { cloneDeep } from 'lodash'
 import { singleChoiceThemes } from '../singleChoiceThemes'
+import {
+  getImageOptionForImage,
+  getImageOptionLanguageMaps,
+} from '../imageOptionSettings'
 
 const dropdownThemeComponents = [
   getQuestionTypeInfo().SINGLE_CHOICE_DROPDOWN.theme,
@@ -32,6 +37,15 @@ const dropdownThemeComponents = [
 ]
 
 const commentedCheckboxOptions = getCommentedCheckboxOptions()
+
+const BUTTONS_PER_ROW = {
+  'col-md-12': 1,
+  'col-md-6': 2,
+  'col-md-4': 3,
+  'col-md-3': 4,
+  'col-md-2': 6,
+  'col-md-1': 12,
+}
 
 const OTHER_POSITIONS = {
   BEGINNING: 'beginning',
@@ -73,6 +87,20 @@ const insertOtherByPosition = (
 }
 
 // todo: add input fields for multiple numerical/texts
+/**
+ * View mode of the choice question types, also used to answer the question in
+ * the preview: The options as radio buttons, checkboxes, buttons, dropdown or
+ * images, with "Other" and the comment fields where the theme has them.
+ *
+ * @param {Object} question the question
+ * @param {string} language the active language
+ * @param {Object[]} _children the answers or subquestions
+ * @param {Function} onValueChange called with the new value and its response key
+ * @param {Object[]} values the current response values
+ * @param {boolean} participantMode whether the question is answered by a participant
+ * @param {Object} surveySettings the survey settings
+ * @returns {JSX.Element} the options in view mode
+ */
 export const OptionQuestionViewMode = ({
   question: { questionThemeName, qid, gid, attributes, mandatory, other } = {},
   language,
@@ -84,6 +112,8 @@ export const OptionQuestionViewMode = ({
 }) => {
   const valueInfo = values?.[0] || {}
   const [selectedIndex, setSelectedIndex] = useState(-1)
+  // Index of the single choice option the user clicked last, its value may arrive later with a stale aid
+  const pendingIndexRef = useRef(-1)
   const {
     commented_checkbox,
     slider_layout,
@@ -91,6 +121,7 @@ export const OptionQuestionViewMode = ({
     other_replace_text,
     other_position,
     other_position_code,
+    max_buttons_row,
   } = attributes || {}
   const isDropdownTheme = useMemo(
     () => dropdownThemeComponents.includes(questionThemeName),
@@ -100,6 +131,38 @@ export const OptionQuestionViewMode = ({
     () => singleChoiceThemes.includes(questionThemeName),
     [questionThemeName]
   )
+
+  // Parsed once per change, not for each option on every render.
+  const imageOptionMaps = useMemo(
+    () => getImageOptionLanguageMaps(attributes, language),
+    [attributes, language]
+  )
+
+  /**
+   * Returns the image settings props of an option for ImageChoice: The image
+   * as set up in the image editor, unless the settings were saved for another
+   * image of the option. The code is the alt text of an image without one.
+   *
+   * @param {Object} child the answer or subquestion
+   * @returns {{code: string, imageSettings: Object|null,
+   *   imageAltText: string}} the props
+   */
+  const getImageOptionViewProps = (child) => {
+    const code = child[childrenInfo.codeKey]
+    const { settings, altText } = getImageOptionForImage(
+      imageOptionMaps,
+      code,
+      L10ns({ prop: childrenInfo.titleKey, language, l10ns: child.l10ns })
+    )
+    return { code, imageSettings: settings, imageAltText: altText }
+  }
+
+  const isButtonsTheme = [
+    getQuestionTypeInfo().SINGLE_CHOICE_BUTTONS.theme,
+    getQuestionTypeInfo().MULTIPLE_CHOICE_BUTTONS.theme,
+  ].includes(questionThemeName)
+  const buttonsPerRow =
+    isButtonsTheme && BUTTONS_PER_ROW[getAttributeValue(max_buttons_row)]
 
   const isSingleChoiceWithComments = useMemo(() => {
     return (
@@ -310,12 +373,46 @@ export const OptionQuestionViewMode = ({
         setSelectedIndex(matchedIndex)
       }
     } else {
-      children.map((child, index) => {
-        if (child[childrenInfo.idKey] === valueInfo?.aid) {
-          matched = true
-          setSelectedIndex(index)
-        }
-      })
+      // Single choice: match the answer code first, since locally edited values
+      // only carry the new code (aid is stale until the response is refreshed).
+      // Fall back to aid so "Other" still selects after its value is replaced by the typed text.
+      let matchedIndex = -1
+      const pendingChild = children[pendingIndexRef.current]
+
+      // The locally clicked option wins if the value matches it (also covers "No answer", whose code is empty)
+      if (
+        isSingleChoiceTheme &&
+        pendingChild &&
+        valueInfo?.value !== undefined &&
+        valueInfo?.value !== null &&
+        String(pendingChild[childrenInfo.codeKey]) === String(valueInfo.value)
+      ) {
+        matchedIndex = pendingIndexRef.current
+      }
+
+      // Skip it for stored "Other" responses, their value is the typed text and may collide with a code
+      if (
+        matchedIndex === -1 &&
+        isSingleChoiceTheme &&
+        valueInfo?.aid !== OTHER_CODE &&
+        valueInfo?.value
+      ) {
+        matchedIndex = children.findIndex(
+          (child) =>
+            !child.isNoAnswer && child[childrenInfo.codeKey] == valueInfo.value
+        )
+      }
+
+      if (matchedIndex === -1) {
+        matchedIndex = children.findIndex(
+          (child) => child[childrenInfo.idKey] === valueInfo?.aid
+        )
+      }
+
+      if (matchedIndex !== -1) {
+        matched = true
+        setSelectedIndex(matchedIndex)
+      }
     }
 
     if (!matched) {
@@ -375,211 +472,250 @@ export const OptionQuestionViewMode = ({
     return null
   }
 
+  const renderOtherInput = (otherText) => (
+    <>
+      <Input
+        onClick={(e) => {
+          e.stopPropagation()
+        }}
+        placeholder={st('Enter your answer here.')}
+        rows={1}
+        maxLength={Infinity}
+        className="comment-input"
+        dataTestId="other-option-input"
+        type="textarea"
+        value={otherText?.value}
+        update={(newValue) => onValueChange(newValue, otherText?.key)}
+      />
+      {otherSuffix && <span className="other-suffix">{otherSuffix}</span>}
+    </>
+  )
+
   return (
-    <div
-      className={`children-parent${
-        isMultipleShortTexts ? ' multiple-short-texts' : ''
-      }`}
-    >
-      {children?.map((child, index) => {
-        const ChildUiComponentToRender =
-          child.isOther && UiComponentToRender === ImageChoice
-            ? FormCheck
-            : UiComponentToRender
+    <>
+      <div
+        className={classNames('children-parent', {
+          'multiple-short-texts': isMultipleShortTexts,
+          'single-choice-buttons': isButtonsTheme,
+          'fixed-columns': buttonsPerRow,
+        })}
+        style={
+          buttonsPerRow ? { '--buttons-per-row': buttonsPerRow } : undefined
+        }
+      >
+        {children?.map((child, index) => {
+          const ChildUiComponentToRender =
+            child.isOther && UiComponentToRender === ImageChoice
+              ? FormCheck
+              : UiComponentToRender
 
-        const value = isSingleChoiceTheme
-          ? childrenValuesInOrder[0]
-          : childrenValuesInOrder[index]
+          const value = isSingleChoiceTheme
+            ? childrenValuesInOrder[0]
+            : childrenValuesInOrder[index]
+          const isOtherWithTick =
+            !isSingleChoiceTheme && child.isOther && value?.otherChecked
+          const toggleOther = (checked) => {
+            onValueChange(checked ? 'Y' : '', value.otherChecked.key)
+            if (!checked && value.otherText?.key) {
+              onValueChange('', value.otherText.key)
+            }
+          }
 
-        return (
-          <div
-            className={'child'}
-            data-testid="child-option"
-            key={`view-mode-child-${index}-${child[childrenInfo.idKey]}`}
-          >
-            <ChildUiComponentToRender
-              value={
-                ChildUiComponentToRender.name === selectName
-                  ? child.options[selectedIndex]?.value
-                  : getChildTitle(child.l10ns)
-              }
-              defaultValue={
-                ChildUiComponentToRender.name === selectName
-                  ? child.options[selectedIndex]?.value
-                  : getChildTitle(child.l10ns)
-              }
-              text={getChildTitle(child.l10ns)}
-              variant="outline-success"
-              update={(newValue) => {
-                onValueChange(
-                  isSingleChoiceTheme &&
-                    ChildUiComponentToRender.name !== selectName
-                    ? child[childrenInfo.codeKey]
-                    : newValue,
-                  value?.key
-                )
-              }}
-              onClick={() => {
-                setSelectedIndex(index)
-                onValueChange(
-                  isSingleChoiceTheme
-                    ? child[childrenInfo.codeKey]
-                    : getChildTitle(child.l10ns),
-                  value?.key
-                )
-              }}
-              className="child-ui-component"
-              label={
-                child.isOther && otherLabel ? (
-                  <ContentEditor
-                    placeholder=""
-                    className="choice"
-                    value={getChildTitle(child.l10ns)}
-                    disabled={true}
-                  />
-                ) : !child.isOther ? (
-                  <ContentEditor
-                    placeholder={
-                      isSingleChoiceTheme ? 'Answer option' : 'Subquestion'
-                    }
-                    className="choice"
-                    value={getChildTitle(child.l10ns)}
-                    disabled={true}
-                  />
-                ) : (
-                  <span />
-                )
-              }
-              key={`uicomponent-${qid}-${index}-questionmode`}
-              index={index}
-              type={isSingleChoiceTheme ? 'radio' : 'checkbox'}
-              inputType={isSingleChoiceTheme ? 'radio' : 'checkbox'}
-              isFocused={false}
-              idPrefix={isSingleChoiceTheme ? 'a' : 'q'}
-              id={child[childrenInfo.idKey]}
-              hasReset={false}
-              options={child.options}
-              checked={isSingleChoiceTheme ? selectedIndex === index : null}
-              defaultChecked={!isSingleChoiceTheme && value?.checked}
-              groupName={`${gid}X${qid}`}
-              active={
-                isSingleChoiceTheme
-                  ? selectedIndex === index
-                  : (value?.checked ?? false)
-              }
-              disabled={ChildUiComponentToRender.name === contentEditorName}
-              isNoAnswer={child.isNoAnswer}
-            />
-            {isMultipleShortTexts && (
-              <Input
-                onClick={(e) => {
-                  e.stopPropagation()
-                }}
-                value={value?.value}
-                placeholder={st('Enter your answer here.')}
-                maxLength={Infinity}
-                className="w-100 d-block comment-input"
-                dataTestId="multiple-choice-comment-input"
-                update={(newValue) => onValueChange(newValue, value?.key)}
-              />
-            )}
-            {isMultipleChoiceNumerical && (
-              <div className="ms-auto">
-                <MultipleChoiceNumericalSubquestion
-                  onChange={(newValue) => onValueChange(newValue, value?.key)}
-                  hasSliderLayout={hasSliderLayout}
-                  attributes={attributes}
-                  child={child}
-                  childrenInfo={childrenInfo}
-                  language={language}
-                  valueInfo={value}
-                  participantMode={participantMode}
-                />
-              </div>
-            )}
-            {child.isOther && (
-              <Input
-                onClick={(e) => {
-                  e.stopPropagation()
-                }}
-                placeholder={st('Enter your answer here.')}
-                rows={1}
-                maxLength={Infinity}
-                className="comment-input"
-                dataTestId="other-option-input"
-                type="textarea"
+          return (
+            <div
+              className={'child'}
+              data-testid="child-option"
+              key={`view-mode-child-${index}-${child[childrenInfo.idKey]}`}
+            >
+              <ChildUiComponentToRender
                 value={
-                  isSingleChoiceTheme
-                    ? valueInfo?.otherText?.value
-                    : value?.otherText?.value
+                  ChildUiComponentToRender.name === selectName
+                    ? child.options[selectedIndex]?.value
+                    : getChildTitle(child.l10ns)
                 }
-                update={(newValue) =>
+                defaultValue={
+                  ChildUiComponentToRender.name === selectName
+                    ? child.options[selectedIndex]?.value
+                    : getChildTitle(child.l10ns)
+                }
+                text={getChildTitle(child.l10ns)}
+                variant="outline-success"
+                update={(newValue) => {
+                  if (isSingleChoiceTheme) {
+                    pendingIndexRef.current = index
+                  }
+                  if (isOtherWithTick) {
+                    toggleOther(newValue)
+                    return
+                  }
                   onValueChange(
-                    newValue,
+                    isSingleChoiceTheme &&
+                      ChildUiComponentToRender.name !== selectName
+                      ? child[childrenInfo.codeKey]
+                      : newValue,
+                    value?.key
+                  )
+                }}
+                onClick={() => {
+                  if (isSingleChoiceTheme) {
+                    pendingIndexRef.current = index
+                  }
+                  setSelectedIndex(index)
+                  if (isOtherWithTick) {
+                    toggleOther(!value.checked)
+                    return
+                  }
+                  onValueChange(
                     isSingleChoiceTheme
-                      ? valueInfo?.otherText?.key
-                      : value?.otherText?.key
+                      ? child[childrenInfo.codeKey]
+                      : getChildTitle(child.l10ns),
+                    value?.key
+                  )
+                }}
+                className="child-ui-component"
+                label={
+                  child.isOther && otherLabel ? (
+                    <ContentEditor
+                      placeholder=""
+                      className="choice"
+                      value={getChildTitle(child.l10ns)}
+                      disabled={true}
+                    />
+                  ) : !child.isOther ? (
+                    <ContentEditor
+                      placeholder={
+                        isSingleChoiceTheme
+                          ? t('Answer option')
+                          : t('Subquestion')
+                      }
+                      className="choice"
+                      value={getChildTitle(child.l10ns)}
+                      disabled={true}
+                    />
+                  ) : (
+                    <span />
                   )
                 }
+                key={`uicomponent-${qid}-${index}-questionmode`}
+                index={index}
+                type={isSingleChoiceTheme ? 'radio' : 'checkbox'}
+                inputType={isSingleChoiceTheme ? 'radio' : 'checkbox'}
+                isFocused={false}
+                idPrefix={isSingleChoiceTheme ? 'a' : 'q'}
+                id={child[childrenInfo.idKey]}
+                hasReset={false}
+                options={child.options}
+                checked={isSingleChoiceTheme ? selectedIndex === index : null}
+                defaultChecked={!isSingleChoiceTheme && value?.checked}
+                groupName={`${gid}X${qid}`}
+                active={
+                  isSingleChoiceTheme
+                    ? selectedIndex === index
+                    : (value?.checked ?? false)
+                }
+                disabled={ChildUiComponentToRender.name === contentEditorName}
+                isNoAnswer={child.isNoAnswer}
+                {...(ChildUiComponentToRender === ImageChoice
+                  ? getImageOptionViewProps(child)
+                  : {})}
               />
-            )}
-            {child.isOther && otherSuffix && (
-              <span className="other-suffix">{otherSuffix}</span>
-            )}
-            {isDropdownTheme &&
-              supportsOther &&
-              child.options?.[selectedIndex]?.value === OTHER_CODE && (
+              {isMultipleShortTexts && (
                 <Input
                   onClick={(e) => {
                     e.stopPropagation()
                   }}
+                  value={value?.value}
+                  placeholder={st('Enter your answer here.')}
+                  maxLength={Infinity}
+                  className="w-100 d-block comment-input"
+                  dataTestId="multiple-choice-comment-input"
+                  update={(newValue) => onValueChange(newValue, value?.key)}
+                />
+              )}
+              {isMultipleChoiceNumerical && (
+                <div className="ms-auto">
+                  <MultipleChoiceNumericalSubquestion
+                    onChange={(newValue) => onValueChange(newValue, value?.key)}
+                    hasSliderLayout={hasSliderLayout}
+                    attributes={attributes}
+                    child={child}
+                    childrenInfo={childrenInfo}
+                    language={language}
+                    valueInfo={value}
+                    participantMode={participantMode}
+                  />
+                </div>
+              )}
+              {child.isOther &&
+                !isButtonsTheme &&
+                renderOtherInput(
+                  isSingleChoiceTheme ? valueInfo?.otherText : value?.otherText
+                )}
+              {isDropdownTheme &&
+                supportsOther &&
+                child.options?.[selectedIndex]?.value === OTHER_CODE && (
+                  <Input
+                    onClick={(e) => {
+                      e.stopPropagation()
+                    }}
+                    placeholder={st('Enter your answer here.')}
+                    rows={1}
+                    maxLength={Infinity}
+                    className="comment-input"
+                    dataTestId="other-option-input"
+                    type="textarea"
+                    value={valueInfo?.otherText?.value}
+                    update={(newValue) =>
+                      onValueChange(newValue, valueInfo?.otherText?.key)
+                    }
+                  />
+                )}
+              {shouldShowInput && (
+                <Input
+                  onClick={(e) => {
+                    e.stopPropagation()
+                  }}
+                  value={value?.comment?.value}
                   placeholder={st('Enter your answer here.')}
                   rows={1}
                   maxLength={Infinity}
-                  className="comment-input"
-                  dataTestId="other-option-input"
+                  className="w-100 d-block comment-input"
+                  dataTestId="multiple-choice-comment-input"
                   type="textarea"
-                  value={valueInfo?.otherText?.value}
                   update={(newValue) =>
-                    onValueChange(newValue, valueInfo?.otherText?.key)
+                    onValueChange(newValue, value?.comment?.key)
                   }
                 />
               )}
-            {shouldShowInput && (
-              <Input
-                onClick={(e) => {
-                  e.stopPropagation()
-                }}
-                value={value?.comment?.value}
-                placeholder={st('Enter your answer here.')}
-                rows={1}
-                maxLength={Infinity}
-                className="w-100 d-block comment-input"
-                dataTestId="multiple-choice-comment-input"
-                type="textarea"
-                update={(newValue) =>
-                  onValueChange(newValue, value?.comment?.key)
-                }
-              />
-            )}
+            </div>
+          )
+        })}
+        {isSingleChoiceWithComments && (
+          <div className="flex-1 w-50">
+            <Input
+              onClick={(e) => {
+                e.stopPropagation()
+              }}
+              value={valueInfo?.comment?.value}
+              update={(value) => onValueChange(value, valueInfo?.comment?.key)}
+              placeholder={st('Enter your comment here.')}
+              rows={1}
+              maxLength={Infinity}
+              dataTestId="multiple-choice-comment-input"
+            />
           </div>
-        )
-      })}
-      {isSingleChoiceWithComments && (
-        <div className="flex-1 w-50">
-          <Input
-            onClick={(e) => {
-              e.stopPropagation()
-            }}
-            value={valueInfo?.comment?.value}
-            update={(value) => onValueChange(value, valueInfo?.comment?.key)}
-            placeholder={st('Enter your comment here.')}
-            rows={1}
-            maxLength={Infinity}
-            dataTestId="multiple-choice-comment-input"
-          />
+        )}
+      </div>
+      {isButtonsTheme && supportsOther && (
+        <div className="single-choice-buttons-other">
+          {renderOtherInput(
+            isSingleChoiceTheme
+              ? valueInfo?.otherText
+              : childrenValuesInOrder[children.findIndex((c) => c.isOther)]
+                  ?.otherText
+          )}
         </div>
       )}
-    </div>
+    </>
   )
 }

@@ -12,7 +12,7 @@
 .form-control {
   padding: 9px 12px;
   position: relative;
-  background: $white;
+  background: $surface-bg;
   border: 2px solid $g-700;
   font-size: $font-size-sm;
   line-height: $line-height-16;
@@ -95,7 +95,7 @@ textarea.form-control {
   &:checked {
     &[type='checkbox'] {
       background-color: transparent;
-      color: $active-green;
+      color: $active-green-text;
       font-family: 'remixicon';
       border-radius: 1px;
       outline: solid 2px $active-green;
@@ -118,4 +118,36 @@ textarea.form-control {
 
 .ui-label {
   @include label-s-sidebar;
+}
+
+.setting-label {
+  display: flex;
+  // Not centred: the label keeps its bottom margin, which would push the icon down
+  align-items: flex-start;
+  gap: 4px;
+
+  // Wrapper of the tooltip trigger
+  > span {
+    display: inline-flex;
+  }
+}
+
+.setting-label-help-icon {
+  display: inline-flex;
+  align-items: center;
+  height: $line-height-16;
+  border: 0;
+  padding: 0;
+  color: $g-750;
+  background-color: transparent;
+
+  i {
+    font-size: $font-size-base;
+    line-height: 1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $grape;
+    outline-offset: 2px;
+  }
 }

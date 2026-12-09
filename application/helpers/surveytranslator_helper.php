@@ -68,7 +68,7 @@ function getDateFormatData($iDateFormat = 0, $sLanguageCode = 'en')
  * Returns the languages supported by LimeSurvey and their locale metadata.
  *
  * @param boolean $bOrderByNative If true, order the returned array by native language name instead of by (English) description
- * @param string $sLanguageCode Cache key for the language active when the descriptions are translated
+ * @param string|null $sLanguageCode Cache key for the language active when the descriptions are translated
  * @return array Array keyed by language code. Entries include descriptions, writing direction, and date and number formats;
  *               optional metadata includes CLDR and Moment.js locales and 'fdow' (0 = Sunday through 6 = Saturday)
  */
@@ -77,6 +77,8 @@ function getLanguageData($bOrderByNative = false, $sLanguageCode = 'en')
 
     static $result = array();
 
+    // Callers pass the session language, which can be unset
+    $sLanguageCode = (string) $sLanguageCode;
     if (isset($result[$sLanguageCode][$bOrderByNative])) {
         return $result[$sLanguageCode][$bOrderByNative];
     }
@@ -1497,14 +1499,18 @@ function getLanguageRTL($sLanguageCode)
  * to an unrelated approximate locale, which would misrepresent the actual
  * content language if used for the HTML lang attribute.
  *
- * @param string $sLanguageCode
- * @return string
+ * @param string $sLanguageCode LimeSurvey language code
+ * @param array|null $aLanguage Data of this language as returned by getLanguageData(), if already loaded; loaded otherwise
+ * @return string The BCP 47 tag, or the language code itself if it is already valid
  */
-function getHtmlLangAttributeValue($sLanguageCode)
+function getHtmlLangAttributeValue($sLanguageCode, $aLanguage = null)
 {
-    $aLanguageData = getLanguageData(false, $sLanguageCode);
-    if (!empty($aLanguageData[$sLanguageCode]['bcp47'])) {
-        return $aLanguageData[$sLanguageCode]['bcp47'];
+    if ($aLanguage === null) {
+        $aLanguageData = getLanguageData(false, $sLanguageCode);
+        $aLanguage = $aLanguageData[$sLanguageCode] ?? array();
+    }
+    if (!empty($aLanguage['bcp47'])) {
+        return $aLanguage['bcp47'];
     }
     return (string) $sLanguageCode;
 }

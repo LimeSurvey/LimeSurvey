@@ -5,12 +5,14 @@ namespace LimeSurvey\Models\Services\SurveyStatistics\Charts\Questions;
 use CDbCommand;
 use Exception;
 use InvalidArgumentException;
+use LimeSurvey\Models\Services\ResponseFilters\ResolvedFilter;
 use LimeSurvey\Models\Services\SurveyStatistics\Charts\StatisticsChartDTO;
 use LimeSurvey\Models\Services\SurveyStatistics\Charts\StatisticsChartInterface;
 use LimeSurvey\Models\Services\SurveyStatistics\StatisticsResponseFilters;
 use LimeSurvey\Models\Services\SurveyStatistics\Charts\Questions\Processors\{
     ArrayNumbersProcessor,
     ArrayTextProcessor,
+    DateProcessor,
     FileUploadProcessor,
     MultipleChoiceProcessor,
     MultipleNumericalProcessor,
@@ -39,6 +41,9 @@ class QuestionStatistics implements StatisticsChartInterface
 
     private $filters = null;
 
+    /** @var ResolvedFilter[] The filter the user built in the modal, resolved */
+    private array $resolvedFilters = [];
+
     /** @var int Zero-based page index, used when a page size is set */
     private int $page = 0;
 
@@ -55,7 +60,8 @@ class QuestionStatistics implements StatisticsChartInterface
     private ?\Survey $survey = null;
 
     /**
-     * Registers the processor factories per question type.
+     * Registers the processor factories per question type, including placeholders
+     * for multiple short text questions whose responses are fetched by the client.
      */
     public function __construct()
     {
@@ -68,14 +74,14 @@ class QuestionStatistics implements StatisticsChartInterface
             Question::QT_S_SHORT_FREE_TEXT => fn() => new TextProcessor(),
             Question::QT_J_MAP => fn() => new TextProcessor(),
             Question::QT_U_HUGE_FREE_TEXT => fn() => new TextProcessor(),
-            Question::QT_Q_MULTIPLE_SHORT_TEXT => fn() => new MultipleChoiceProcessor(),
+            Question::QT_Q_MULTIPLE_SHORT_TEXT => fn() => new ArrayTextProcessor(),
             Question::QT_R_RANKING => fn() => new RankingProcessor(),
             Question::QT_1_ARRAY_DUAL => fn() => new DualScaleProcessor(),
+            Question::QT_D_DATE => fn() => new DateProcessor(),
 
             // No statistics for these types of questions
             Question::QT_K_MULTIPLE_NUMERICAL => fn() => new MultipleNumericalProcessor(),
             Question::QT_ASTERISK_EQUATION => fn() => null,
-            Question::QT_D_DATE => fn() => null,
             Question::QT_VERTICAL_FILE_UPLOAD => fn() => new FileUploadProcessor(),
             Question::QT_SEMICOLON_ARRAY_TEXT => fn() => new ArrayTextProcessor(),
             Question::QT_X_TEXT_DISPLAY => fn() => null,
@@ -113,10 +119,10 @@ class QuestionStatistics implements StatisticsChartInterface
         $surveyQuestions = $survey['questions'];
         $this->questionFields = $this->buildQuestionFields();
 
-        $batch = new ResponseAggregateBatch($surveyId, $this->filters);
+        $batch = new ResponseAggregateBatch($surveyId, $this->filters, $this->resolvedFilters);
 
         // Pair each chart-producing question with its processor; types without
-        // a processor (equations, dates, text display, ...) produce no chart
+        // a processor (equations, text display, ...) produce no chart
         // and never occupy a page slot.
         $eligible = [];
         foreach ($surveyQuestions as $question) {
@@ -153,6 +159,14 @@ class QuestionStatistics implements StatisticsChartInterface
     public function setFilters(StatisticsResponseFilters $filters): void
     {
         $this->filters = $filters;
+    }
+
+    /**
+     * @param ResolvedFilter[] $filters
+     */
+    public function setResolvedFilters(array $filters): void
+    {
+        $this->resolvedFilters = $filters;
     }
 
     public function setSurveyModel(\Survey $survey): void
@@ -253,7 +267,7 @@ class QuestionStatistics implements StatisticsChartInterface
     /**
      * Materialize a chart plan: resolve every deferred value against the
      * executed batch and compute the total.
-     * 
+     *
      * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      */
     private function resolvePlan(array $plan, array $question): StatisticsChartDTO
@@ -272,6 +286,9 @@ class QuestionStatistics implements StatisticsChartInterface
                         $item['ranks'][$i]['value'] = (int)$rankRow['value']();
                     }
                 }
+            }
+            if (isset($item['otherAnswers']) && is_callable($item['otherAnswers'])) {
+                $item['otherAnswers'] = $item['otherAnswers']();
             }
             // Deferred stats block (numerical input); dropped when null.
             if (isset($item['stats']) && is_callable($item['stats'])) {
@@ -346,7 +363,10 @@ class QuestionStatistics implements StatisticsChartInterface
     }
 
     /**
-     * @param StatisticsChartDTO|StatisticsChartDTO[] $output
+     * Reduce the question metadata of the chart DTOs to the fields the client needs.
+     *
+     * @param StatisticsChartDTO|StatisticsChartDTO[] $output One chart DTO or a list of them, modified in place
+     * @return void
      */
     private function trimMeta($output): void
     {
@@ -365,8 +385,8 @@ class QuestionStatistics implements StatisticsChartInterface
                 'gid' => $question['gid'] ?? null,
                 'code' => $question['title'] ?? null,
                 'type' => $question['type'] ?? null,
-                // Human-readable question type description (e.g. "List (Radio)").
-                'typeLabel' => QuestionType::modelsAttributes($this->language)[$question['type']]['description'] ?? $question['type'] ?? null,
+                // Human-readable question type description (e.g. "List (Radio)"), in the interface language: Null makes gT() use the app language, the default empty string returns English.
+                'typeLabel' => QuestionType::modelsAttributes(null)[$question['type']]['description'] ?? $question['type'] ?? null,
                 // Theme code (e.g. "image_select-listradio") used to resolve the
                 // specific theme display name and image handling on the client.
                 'themeName' => $question['question_theme_name'] ?? null,
@@ -378,18 +398,57 @@ class QuestionStatistics implements StatisticsChartInterface
                 // statistics_graphtype question setting; '' = best chart for the type.
                 'chartType' => $question['attributes']['statistics_graphtype'] ?? '',
             ];
+            $meta['question']['mapService'] = $this->getMapService($question);
             // Dual-scale column headers by scale id, same source and defaults
             // as the chart's per-scale titles (DualScaleProcessor).
             if (($question['type'] ?? null) === Question::QT_1_ARRAY_DUAL) {
                 $meta['question']['scaleHeaders'] = [
-                    flattenText($question['attributes']['dualscale_headerA'] ?? 'Scale A', false, true),
-                    flattenText($question['attributes']['dualscale_headerB'] ?? 'Scale B', false, true),
+                    flattenText($question['attributes']['dualscale_headerA'] ?? gT('Scale A', 'unescaped'), false, true),
+                    flattenText($question['attributes']['dualscale_headerB'] ?? gT('Scale B', 'unescaped'), false, true),
                 ];
+            }
+            // Date/time: whether answers carry a date (Calendar view, Date
+            // column) and a time (Time columns, time breakdown), and whether
+            // the calendar needs decrypting first.
+            if (($question['type'] ?? null) === Question::QT_D_DATE) {
+                $meta['question']['hasDate'] = DateProcessor::hasDate($question);
+                $meta['question']['hasTime'] = DateProcessor::hasTime($question);
+                $meta['question']['encrypted'] = DateProcessor::isEncrypted($question);
             }
             $dto->setMeta($meta);
         }
     }
 
+    /**
+     * Map answers are stored as "lat;lng". The Map type (J) and old Short text
+     * questions with a map service are maps; Browser Detection is not, and
+     * neither is a Short text shown as a textarea (display_rows set), same as
+     * the Update_720 migration.
+     *
+     * @return int 0 = not a map, 1 = Google, 100 = OpenStreetMap
+     */
+    private function getMapService(array $question): int
+    {
+        $attributes = $question['attributes'] ?? [];
+        $mapService = (int) ($attributes['location_mapservice'] ?? 0);
+        if (($question['type'] ?? null) === Question::QT_J_MAP) {
+            return $mapService === 1 ? 1 : 100;
+        }
+        $isBrowserDetection = ($question['question_theme_name'] ?? '') === 'browserdetect';
+        $isTextarea = ($attributes['display_rows'] ?? '') !== '';
+        if (($question['type'] ?? null) === Question::QT_S_SHORT_FREE_TEXT && !$isBrowserDetection && !$isTextarea) {
+            // Only 1 and 100 render a map, any other value is a plain text input
+            return in_array($mapService, [1, 100], true) ? $mapService : 0;
+        }
+        return 0;
+    }
+
+    /**
+     * Builds the query that loads the survey's questions with their texts,
+     * answers and attributes in the statistics language.
+     *
+     * @return CDbCommand The command with its parameters bound, ready to run
+     */
     private function buildBaseQuery(): CDbCommand
     {
         $select = [
@@ -403,6 +462,7 @@ class QuestionStatistics implements StatisticsChartInterface
             'q.question_order',
             'q.other',
             'q.question_theme_name',
+            'q.encrypted',
             'ql.question as question_text',
             'ql.help as help_text',
             'a.aid',
@@ -424,7 +484,7 @@ class QuestionStatistics implements StatisticsChartInterface
             ->leftJoin('{{groups}} g', 'q.gid = g.gid')
             ->leftJoin('{{question_l10ns}} ql', 'q.qid = ql.qid AND ql.language = :language')
             ->leftJoin('{{answers}} a', 'q.qid = a.qid')
-            ->leftJoin('{{answer_l10ns}} al', 'a.aid = al.aid AND al.language = :language')
+            ->leftJoin('{{answer_l10ns}} al', 'a.aid = al.aid AND al.language = :answerlanguage')
             ->leftJoin('{{question_attributes}} qa', 'q.qid = qa.qid')
             ->where('q.sid = :sid')
             ->order('q.parent_qid ASC, g.group_order ASC, q.scale_id ASC, q.question_order ASC, q.title ASC, a.sortorder ASC, a.code ASC');
@@ -432,6 +492,7 @@ class QuestionStatistics implements StatisticsChartInterface
         $command->params = [
             ':sid' => $this->surveyId,
             ':language' => $this->language,
+            ':answerlanguage' => $this->language,
         ];
 
         return $command;
@@ -459,6 +520,7 @@ class QuestionStatistics implements StatisticsChartInterface
                         'help' => flattenText($row['help_text'], false, true),
                         'other' => $row['other'],
                         'question_theme_name' => $row['question_theme_name'],
+                        'encrypted' => $row['encrypted'],
                         'subQuestions' => [],
                         'attributes' => [],
                     ];

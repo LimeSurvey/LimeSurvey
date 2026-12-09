@@ -5,7 +5,7 @@ import {
   getLogicAttributes,
   getDisplayAttributes,
   getGeneralAttributes,
-  getTimerAttributes,
+  getOtherAttributes,
 } from '../attributes'
 
 /**
@@ -43,8 +43,7 @@ const displaySettings = () => {
     displayAttributes.ALWAYS_HIDE_THIS_QUESTION,
     displayAttributes.CSS_CLASSES,
     displayAttributes.SHOW_PLATFORM_INFORMATION,
-    displayAttributes.PAGE_BREAK_IN_PRINTABLE_VIEW,
-    displayAttributes.PLACEHOLDER_ANSWER,
+    getOtherAttributes().INSERT_PAGE_BREAK_IN_PRINTABLE_VIEW,
   ]
 }
 
@@ -69,8 +68,12 @@ const statisticsSettings = () => {
   ]
 }
 
+/**
+ * The answer is set by a script: browser detection questions have no timer settings.
+ * @returns {Object[]} Empty list.
+ */
 const timerSettings = () => {
-  return Object.values(getTimerAttributes())
+  return []
 }
 
 const themeOptionsSettings = () => {

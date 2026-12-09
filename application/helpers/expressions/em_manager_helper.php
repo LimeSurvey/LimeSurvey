@@ -23,8 +23,9 @@
  * @author Denis Chenu <http://sondages.pro>
  */
 
-use LimeSurvey\Helpers\questionHelper;
+use LimeSurvey\Models\Services\ExpressionManagerSessionState;
 use LimeSurvey\Models\Services\Quotas;
+use LimeSurvey\Models\Services\SurveySessionState;
 
 Yii::import('application.helpers.expressions.em_core_helper', true);
 // TODO: Fix autoloading of warnings.
@@ -34,6 +35,7 @@ Yii::import('application.helpers.expressions.warnings.EMWarningInvalidComparison
 Yii::import('application.helpers.expressions.warnings.EMWarningPlusOperator', true);
 Yii::import('application.helpers.expressions.warnings.EMWarningAssignment', true);
 Yii::import('application.helpers.expressions.warnings.EMWarningLaterQuestion', true);
+Yii::import('application.helpers.expressions.warnings.EMWarningAnonymizedParticipantAttribute', true);
 Yii::import('application.helpers.expressions.warnings.EMWarningHTMLBaker', true);
 Yii::app()->loadHelper('database');
 Yii::app()->loadHelper('frontend');
@@ -49,10 +51,30 @@ define('LEM_PRETTY_PRINT_ALL_SYNTAX', 32);
 class LimeExpressionManager
 {
     /**
+     * Single choice question types with a "No answer" radio: A condition on "No answer" requires that radio to be
+     * checked on the same page, since "No answer" isn't always preselected. In a dropdown (list dropdown, or list with
+     * comment shown as a dropdown), the empty "Please choose..." still means "No answer".
+     * @var string[]
+     */
+    const NO_ANSWER_OPTION_TYPES = [
+        Question::QT_L_LIST,
+        Question::QT_O_LIST_WITH_COMMENT,
+        Question::QT_G_GENDER,
+        Question::QT_Y_YES_NO_RADIO,
+        Question::QT_5_POINT_CHOICE,
+    ];
+
+    /**
      * LimeExpressionManager is a singleton.  $instance is its storage location.
      * @var LimeExpressionManager
      */
     private static $instance;
+    /**
+     * Language of the page the posted answers come from, when the survey language changes in the current request.
+     * Static so that it is not saved with the singleton in the session and is only used for the current request.
+     * @var string|null
+     */
+    private static $postedLanguage = null;
     /**
      * Implements the recursive descent parser that processes expressions
      * @var ExpressionManager
@@ -222,6 +244,14 @@ class LimeExpressionManager
      */
     private $qid2code;
     /**
+     * Mapping of the Other SGQA of a multiple choice question to the column storing its tick.
+     * Only for questions whose response table has that column. It is not an expression variable.
+     *
+     * @example ['Q150_Cother'] = 'Q150_Cotherchecked'
+     * @var array
+     */
+    private $other2otherChecked = [];
+    /**
      * array of mappings of JavaScript Variable names to Question number (qid)
      *
      * @example ['java38612X13X161other'] = '161'
@@ -255,8 +285,8 @@ class LimeExpressionManager
      * JavaScript array of mappings of canonical JavaScript variable name to key attributes.
      * These fragments are used to create the JavaScript varNameAttr array.
      *
-     * @example ['java38612X11X147'] = "'java38612X11X147':{ 'jsName':'java38612X11X147','jsName_on':'java38612X11X147','sgqa':'38612X11X147','qid':147,'gid':11,'type':'G','default':'','rowdivid':'','onlynum':'','gseq':1,'answers':{ 'M':'Male','F':'Female'}}"
-     * @example ['java26626X37X705sq1#1'] = "'java26626X37X705sq1#1':{ 'jsName':'java26626X37X705sq1#1','jsName_on':'java26626X37X705sq1#1','sgqa':'26626X37X705sq1#1','qid':705,'gid':37,'type':'1','default':'','rowdivid':'26626X37X705sq1','onlynum':'','gseq':1,'answers':{ '0~1':'1|Low','0~2':'2|Medium','0~3':'3|High','1~1':'1|Never','1~2':'2|Sometimes','1~3':'3|Always'}}"
+     * @example ['java38612X11X147'] = "'java38612X11X147':{ 'jsName':'java38612X11X147','jsName_on':'java38612X11X147','sgqa':'38612X11X147','qid':147,'gid':11,'type':'G','default':"",'rowdivid':'','onlynum':'','gseq':1,'answers':{ 'M':'Male','F':'Female'}}"
+     * @example ['java26626X37X705sq1#1'] = "'java26626X37X705sq1#1':{ 'jsName':'java26626X37X705sq1#1','jsName_on':'java26626X37X705sq1#1','sgqa':'26626X37X705sq1#1','qid':705,'gid':37,'type':'1','default':"",'rowdivid':'26626X37X705sq1','onlynum':'','gseq':1,'answers':{ '0~1':'1|Low','0~2':'2|Medium','0~3':'3|High','1~1':'1|Never','1~2':'2|Sometimes','1~3':'3|Always'}}"
      *
      * @var array
      */
@@ -665,7 +695,9 @@ class LimeExpressionManager
      */
     private $numQuestions = 0;
     /**
-     * String identifier for the active session
+     * Key of the participant survey session ('responses_<sid>'). No longer used
+     * (see sessionState()); kept for compatibility with instances serialized into
+     * the session.
      * @var string
      */
     private $sessid;
@@ -700,8 +732,9 @@ class LimeExpressionManager
         self::$instance =& $this;
         $this->em = new ExpressionManager();
         $this->em->ExpressionManagerStartEvent();
-        if (!isset($_SESSION['LEMlang'])) {
-            $_SESSION['LEMlang'] = 'en';    // so that there is a default
+        $emSessionState = self::emSessionState();
+        if (!$emSessionState->hasLanguage()) {
+            $emSessionState->setLanguage('en');    // so that there is a default
         }
     }
 
@@ -712,20 +745,24 @@ class LimeExpressionManager
     public static function &singleton()
     {
         $now = microtime(true);
-        if (isset($_SESSION['LEMdirtyFlag'])) {
+        $emSessionState = self::emSessionState();
+        if ($emSessionState->isDirty()) {
             $c = __CLASS__;
             self::$instance = new $c();
-            unset($_SESSION['LEMdirtyFlag']);
+            $emSessionState->clearDirty();
+            // The cached instance is outdated too: Without this, the next request would restore it if this one does not save the new instance
+            $emSessionState->clearSerializedInstance();
         } elseif (!isset(self::$instance)) {
-            if (isset($_SESSION['LEMsingleton'])) {
-                $restored = @unserialize($_SESSION['LEMsingleton'], ['allowed_classes' => [LimeExpressionManager::class, ExpressionManager::class]]);
-                /* $_SESSION['LEMsingleton'] can be not empty but unserialize return false */
+            $serializedInstance = $emSessionState->getSerializedInstance();
+            if ($serializedInstance !== null) {
+                $restored = @unserialize($serializedInstance, ['allowed_classes' => [LimeExpressionManager::class, ExpressionManager::class]]);
+                /* The stored instance can be not empty but unserialize return false */
                 /* You need to check if it's OK */
                 if (!($restored instanceof self) || !($restored->em instanceof ExpressionManager)) {
-                    if (!empty($_SESSION['LEMsid'])) {
-                        killSurveySession($_SESSION['LEMsid']);
+                    if (!empty($emSessionState->getSurveyId())) {
+                        killSurveySession($emSessionState->getSurveyId());
                     }
-                    unset($_SESSION['LEMsingleton']);
+                    $emSessionState->clearSerializedInstance();
                     throw new CHttpException(400, gT("We are sorry but your session has expired.", 'unescaped'));
                 }
                 self::$instance = $restored;
@@ -753,6 +790,30 @@ class LimeExpressionManager
     }
 
     /**
+     * Returns the runtime state of the current survey in the participant session.
+     * Not kept in a property: this object is serialized into the session and
+     * only restored with a restricted list of allowed classes.
+     *
+     * @return SurveySessionState
+     */
+    private function sessionState(): SurveySessionState
+    {
+        return SurveySessionState::forSurvey((int) $this->sid);
+    }
+
+    /**
+     * Returns the ExpressionManager state kept in the PHP session (survey ID,
+     * language, serialized instance and refresh flags).
+     * Not kept in a property, for the same reason as sessionState().
+     *
+     * @return ExpressionManagerSessionState
+     */
+    private static function emSessionState(): ExpressionManagerSessionState
+    {
+        return ExpressionManagerSessionState::current();
+    }
+
+    /**
      * Set the previewmode
      * @param string|false $previewmode 'question', 'group', false
      * @return void
@@ -769,13 +830,14 @@ class LimeExpressionManager
      */
     public static function SetDirtyFlag()
     {
-        $_SESSION['LEMdirtyFlag'] = true;// For fieldmap and other. question help {HELP} is taken from fieldmap
-        $_SESSION['LEMforceRefresh'] = true;// For Expression manager string
+        $emSessionState = self::emSessionState();
+        $emSessionState->markDirty();// For fieldmap and other. question help {HELP} is taken from fieldmap
+        $emSessionState->requestForceRefresh();// For Expression manager string
         /* Bug #09589 : update a survey don't reset actual test => Force reloading of survey */
         $iSessionSurveyId = self::getLEMsurveyId();
-        if ($aSessionSurvey = Yii::app()->session["responses_{$iSessionSurveyId}"]) {
-            $aSessionSurvey['LEMtokenResume'] = true;
-            Yii::app()->session["responses_{$iSessionSurveyId}"] = $aSessionSurvey;
+        $sessionState = SurveySessionState::forSurvey((int) $iSessionSurveyId);
+        if ($sessionState->toArray()) {
+            $sessionState->setTokenResume();
         }
     }
 
@@ -783,15 +845,17 @@ class LimeExpressionManager
      * Set the SurveyId - really checks whether the survey you're about
      * to work with is new, and if so, clears the LEM cache
      * @param integer|null $sid
+     * @return void
      */
     public static function SetSurveyId($sid = null)
     {
         if (!is_null($sid)) {
-            if (isset($_SESSION['LEMsid']) && $sid != $_SESSION['LEMsid']) {
+            $emSessionState = self::emSessionState();
+            if ($emSessionState->hasSurveyId() && $sid != $emSessionState->getSurveyId()) {
                 // then trying to use a new survey - so clear the LEM cache
                 self::SetDirtyFlag();
             }
-            $_SESSION['LEMsid'] = $sid;
+            $emSessionState->setSurveyId((int) $sid);
         }
     }
 
@@ -805,23 +869,42 @@ class LimeExpressionManager
         if (is_null($lang)) {
             return; // should never happen
         }
-        if (!isset($_SESSION['LEMlang'])) {
-            $_SESSION['LEMlang'] = $lang;
-        }
-        if ($_SESSION['LEMlang'] != $lang) {
+        $emSessionState = self::emSessionState();
+        if ($emSessionState->hasLanguage() && $emSessionState->getLanguage() != $lang) {
             // then changing languages, so clear cache
             self::SetDirtyFlag();
         }
-        $_SESSION['LEMlang'] = $lang;
+        $emSessionState->setLanguage($lang);
     }
 
     /**
      * Get the current public language
-     * @return string;
+     * @return string|null Null if no language is set yet
      */
     public static function getEMlanguage()
     {
-        return Yii::app()->session['LEMlang'];
+        return self::emSessionState()->getLanguage();
+    }
+
+    /**
+     * Set the language of the page the posted answers come from.
+     * Must be called when the survey language changes in the current request, since dates in POST
+     * are still in the date format of the previous language.
+     * @param string|null $lang Language code, null when the posted answers are in the current language
+     * @return void
+     */
+    public static function setPostedLanguage($lang)
+    {
+        self::$postedLanguage = $lang;
+    }
+
+    /**
+     * Get the language of the page the posted answers come from
+     * @return string
+     */
+    public static function getPostedLanguage()
+    {
+        return self::$postedLanguage ?? self::emSessionState()->getLanguage();
     }
 
     /**
@@ -898,7 +981,7 @@ class LimeExpressionManager
     {
         $LEM =& LimeExpressionManager::singleton();
         $LEM->SetSurveyId($iSurveyId); // This update session only if needed
-        if (!in_array(Yii::app()->session['LEMlang'], Survey::model()->findByPk($iSurveyId)->getAllLanguages())) {
+        if (!in_array(self::emSessionState()->getLanguage(), Survey::model()->findByPk($iSurveyId)->getAllLanguages())) {
             $LEM->SetEMLanguage(Survey::model()->findByPk($iSurveyId)->language);// Reset language only if needed
         }
         $LEM->setVariableAndTokenMappingsForExpressionManager($iSurveyId);
@@ -974,6 +1057,7 @@ class LimeExpressionManager
             }
 
             // fix fieldnames
+            $noAnswerVariable = null;
             if ($row['type'] == '' && preg_match('/^{.+}$/', (string) $row['cfieldname'])) {
                 $fieldname = (string)substr((string) $row['cfieldname'], 1, -1);    // {TOKEN:xxxx}
                 $subqid = $fieldname;
@@ -1011,6 +1095,9 @@ class LimeExpressionManager
                 $fieldname = $row['cfieldname'] . '.NAOK';
                 $subqid = $fieldname;
                 $value = $row['value'];
+                if (in_array($row['type'], self::NO_ANSWER_OPTION_TYPES, true)) {
+                    $noAnswerVariable = $row['cfieldname'];
+                }
             }
             if ($_subqid != -1 && $_subqid != $subqid) {
                 $relAndList[] = '(' . implode(' or ', $relOrList) . ')';
@@ -1035,7 +1122,10 @@ class LimeExpressionManager
             } else {
                 // Condition uses ' ' to mean not answered, but internally it is really stored as ''.  Fix this
                 if ($value === '" "' || $value == '""') {
-                    if ($row['method'] == '==') {
+                    if ($row['method'] == '==' && $noAnswerVariable !== null) {
+                        // Only an explicit "No answer" counts on the same page, not an untouched question
+                        $relOrList[] = "is_noanswer(" . $fieldname . ", " . $noAnswerVariable . ".sgqa)";
+                    } elseif ($row['method'] == '==') {
                         $relOrList[] = "is_empty(" . $fieldname . ")";
                     } elseif ($row['method'] == '!=') {
                         $relOrList[] = "!is_empty(" . $fieldname . ")";
@@ -1121,8 +1211,10 @@ class LimeExpressionManager
      * Process all question attributes that apply to EM
      * (1) subquestion-level relevance:  e.g. array_filter, array_filter_exclude, relevance equations entered in SQ-mask
      * (2) Validations: e.g. min/max number of answers; min/max/eq sum of answers
-     * @param integer|null $onlyThisQseq - only process these attributes for the specified question
-     * @return void
+     * The equations are stored in $this->subQrelInfo, $this->qid2validationEqn and $this->qid2exclusiveAuto.
+     *
+     * @param integer|null $onlyThisQseq Only process the attributes of the question with this sequence number, all questions if null
+     * @return void Nothing, the equations are stored in the class properties
      */
     public function _CreateSubQLevelRelevanceAndValidationEqns($onlyThisQseq = null)
     {
@@ -1240,15 +1332,11 @@ class LimeExpressionManager
                                     if (!isset($this->q2subqInfo[$fqid])) {
                                         continue;
                                     }
-                                    if ($this->q2subqInfo[$fqid]['type'] == Question::QT_R_RANKING) {
-                                        $rankables = [];
-                                        foreach ($this->qans[$fqid] as $k => $v) {
-                                            $rankable = explode('~', (string) $k);
-                                            $rankables[] = '_' . $rankable[1];
-                                        }
-                                        if (array_search($sq['sqsuffix'], $rankables) === false) {
-                                            continue;
-                                        }
+                                    if (
+                                        $this->q2subqInfo[$fqid]['type'] == Question::QT_R_RANKING
+                                        && !in_array($sq['sqsuffix'], $this->getRankingItemSuffixes($fqid), true)
+                                    ) {
+                                        continue;
                                     }
                                     $fsqs = [];
                                     foreach ($this->q2subqInfo[$fqid]['subqs'] as $fsq) {
@@ -1278,15 +1366,11 @@ class LimeExpressionManager
                                     if (!isset($this->q2subqInfo[$fqid])) {
                                         continue;
                                     }
-                                    if ($this->q2subqInfo[$fqid]['type'] == Question::QT_R_RANKING) {
-                                        $rankables = [];
-                                        foreach ($this->qans[$fqid] as $k => $v) {
-                                            $rankable = explode('~', (string) $k);
-                                            $rankables[] = '_' . $rankable[1];
-                                        }
-                                        if (array_search($sq['sqsuffix'], $rankables) === false) {
-                                            continue;
-                                        }
+                                    if (
+                                        $this->q2subqInfo[$fqid]['type'] == Question::QT_R_RANKING
+                                        && !in_array($sq['sqsuffix'], $this->getRankingItemSuffixes($fqid), true)
+                                    ) {
+                                        continue;
                                     }
                                     $fsqs = [];
                                     foreach ($this->q2subqInfo[$fqid]['subqs'] as $fsq) {
@@ -1398,7 +1482,8 @@ class LimeExpressionManager
                             break;
                     }
 
-                    if (isset($this->knownVars[$rowdivid]['SQrelevance']) && $this->knownVars[$rowdivid]['SQrelevance'] != '') {
+                    // Single-field types like Yes/No have no row ID
+                    if ($rowdivid !== null && isset($this->knownVars[$rowdivid]['SQrelevance']) && $this->knownVars[$rowdivid]['SQrelevance'] != '') {
                         $subQrels[] = [
                             'qtype'    => $type,
                             'type'     => 'SQ_relevance',
@@ -1824,7 +1909,7 @@ class LimeExpressionManager
                             continue;
                         }
                         $exclusiveOptionSGQA = $this->qcode2sgqa[$qinfo['rootVarName'] . '_' . $exclusive_option] ?? '';
-                        if ($exclusiveOptionSGQA === ''){
+                        if ($exclusiveOptionSGQA === '') {
                             continue;
                         }
                         $subqs = $qinfo['subqs'];
@@ -2056,7 +2141,7 @@ class LimeExpressionManager
                 }
             }
             // Fix min_num_value_n and max_num_value_n for multinumeric with slider: see bug #7798
-            if ($type == Question::QT_K_MULTIPLE_NUMERICAL && isset($qattr['slider_min']) && (!isset($qattr['min_num_value_n']) || trim((string) $qattr['min_num_value_n']) == '')) {
+            if ($type == Question::QT_K_MULTIPLE_NUMERICAL && isset($qattr['slider_layout']) && $qattr['slider_layout'] == '1' && isset($qattr['slider_min']) && (!isset($qattr['min_num_value_n']) || trim((string) $qattr['min_num_value_n']) == '')) {
                 $qattr['min_num_value_n'] = $qattr['slider_min'];
             }
             // min_num_value_n
@@ -2116,7 +2201,7 @@ class LimeExpressionManager
             }
 
             // Fix min_num_value_n and max_num_value_n for multinumeric with slider: see bug #7798
-            if ($type == Question::QT_K_MULTIPLE_NUMERICAL && isset($qattr['slider_max']) && (!isset($qattr['max_num_value_n']) || trim((string) $qattr['max_num_value_n']) == '')) {
+            if ($type == Question::QT_K_MULTIPLE_NUMERICAL && isset($qattr['slider_layout']) && $qattr['slider_layout'] == '1' && isset($qattr['slider_max']) && (!isset($qattr['max_num_value_n']) || trim((string) $qattr['max_num_value_n']) == '')) {
                 $qattr['max_num_value_n'] = $qattr['slider_max'];
             }
             // max_num_value_n
@@ -2609,7 +2694,8 @@ class LimeExpressionManager
             // other_numbers_only
             // Validation:= is_numeric(sqN).
             if (isset($qattr['other_numbers_only']) && trim((string) $qattr['other_numbers_only']) == '1') {
-                $other_numbers_only = 1;
+                // The tip only applies while "Other" is on
+                $other_numbers_only = ($this->questionSeq2relevance[$qinfo['qseq']]['other'] == 'Y') ? 1 : '';
                 $eqn = '';
                 if ($this->questionSeq2relevance[$qinfo['qseq']]['other'] == 'Y') {
                     $sgqa = $qinfo['sgqa'];
@@ -3017,7 +3103,7 @@ class LimeExpressionManager
             if ($date_min != '' || $date_max != '') {
                 //Get date format of current question and convert date in help text accordingly
                 $LEM =& LimeExpressionManager::singleton();
-                $aAttributes = $LEM->getQuestionAttributesForEM($LEM->sid, $questionNum, $_SESSION['LEMlang']);
+                $aAttributes = $LEM->getQuestionAttributesForEM($LEM->sid, $questionNum, self::emSessionState()->getLanguage());
                 $aDateFormatData = getDateFormatDataForQID($aAttributes[$questionNum] ?? [], $LEM->surveyOptions);
                 $_minV = (($date_min == '') ? "''" : "if((strtotime(" . $date_min . ")), date('" . $aDateFormatData['phpdate'] . "', strtotime(" . $date_min . ")),'')");
                 $_maxV = (($date_max == '') ? "''" : "if((strtotime(" . $date_max . ")), date('" . $aDateFormatData['phpdate'] . "', strtotime(" . $date_max . ")),'')");
@@ -3245,6 +3331,23 @@ class LimeExpressionManager
     }
 
     /**
+     * Get the item codes of a ranking question as subquestion suffixes (e.g. '_A1'), to match them with the
+     * subquestions of a question that uses the ranking question as array filter.
+     *
+     * @param int $qid The ranking question id
+     * @return string[] The ranking item (subquestion) codes, each prefixed with '_'
+     */
+    private function getRankingItemSuffixes($qid)
+    {
+        return array_map(
+            function ($subquestion) {
+                return '_' . $subquestion['title'];
+            },
+            getSubQuestions($this->sid, $qid, self::emSessionState()->getLanguage())
+        );
+    }
+
+    /**
      * Collects all antecedent `array_filter` and `array_filter_exclude` roots that precede a given qroot.
      *
      * Recursively traverses dependency links for the provided `$qroot`, adding unique `array_filter` codes to `$aflist`
@@ -3296,8 +3399,9 @@ class LimeExpressionManager
          */
     public function setVariableAndTokenMappingsForExpressionManager($surveyid, $forceRefresh = false, $anonymized = false)
     {
-        if (isset($_SESSION['LEMforceRefresh'])) {
-            unset($_SESSION['LEMforceRefresh']);
+        $emSessionState = self::emSessionState();
+        if ($emSessionState->isForceRefreshRequested()) {
+            $emSessionState->clearForceRefresh();
             $forceRefresh = true;
         } elseif ($forceRefresh === false && !empty($this->knownVars) && ((!$this->sPreviewMode) || ($this->sPreviewMode === 'database') || ($this->sPreviewMode === 'logic'))) {
             return false;   // means that those variables have been cached and no changes needed
@@ -3309,7 +3413,7 @@ class LimeExpressionManager
         $this->em->SetSurveyMode($this->surveyMode);
         $survey = Survey::model()->findByPk($surveyid);
         // TODO - do I need to force refresh, or trust that createFieldMap will cache languages properly?
-        $fieldmap = createFieldMap($survey, $style = 'full', $forceRefresh, false, $_SESSION['LEMlang']);
+        $fieldmap = createFieldMap($survey, $style = 'full', $forceRefresh, false, $emSessionState->getLanguage());
         $this->sid = $surveyid;
         $this->sessid = 'responses_' . $this->sid;
         $this->runtimeTimings[] = [__METHOD__ . '.createFieldMap', (microtime(true) - $now)];
@@ -3324,6 +3428,7 @@ class LimeExpressionManager
         $this->qcode2sgqa = [];
         $this->tempVars = [];
         $this->qid2code = [];    // List of codes for each question - needed to know which to NULL if a question is irrelevant
+        $this->other2otherChecked = [];
         $this->jsVar2qid = [];
         $this->qcode2sgq = [];
         $this->alias2varName = [];
@@ -3393,19 +3498,19 @@ class LimeExpressionManager
             'D' => $this->gT("Decrease"),
         ];
 
-        $this->gseq2info = $this->getGroupInfoForEM($surveyid, $_SESSION['LEMlang']);
+        $this->gseq2info = $this->getGroupInfoForEM($surveyid, $emSessionState->getLanguage());
         foreach ($this->gseq2info as $aGroupInfo) {
             $this->groupId2groupSeq[$aGroupInfo['gid']] = $aGroupInfo['group_order'];
         }
 
-        $qattr = $this->getQuestionAttributesForEM($surveyid, 0, $_SESSION['LEMlang']);
+        $qattr = $this->getQuestionAttributesForEM($surveyid, 0, $emSessionState->getLanguage());
 
         $this->qattr = $qattr;
 
         $this->runtimeTimings[] = [__METHOD__ . ' - question_attributes_model->getQuestionAttributesForEM', (microtime(true) - $now)];
         $now = microtime(true);
 
-        $this->qans = $this->getAnswerSetsForEM($surveyid, $_SESSION['LEMlang']);
+        $this->qans = $this->getAnswerSetsForEM($surveyid, $emSessionState->getLanguage());
 
         $this->runtimeTimings[] = [__METHOD__ . ' - answers_model->getAnswerSetsForEM', (microtime(true) - $now)];
         $now = microtime(true);
@@ -3419,6 +3524,10 @@ class LimeExpressionManager
             }
             $sgqa = $fielddata['fieldname'];
             $type = $fielddata['type'];
+            if (($fielddata['aid'] ?? '') === 'otherchecked') {
+                $this->other2otherChecked["Q{$fielddata['qid']}_Cother"] = $sgqa;
+                continue;
+            }
             $mandatory = $fielddata['mandatory'];
             $groupNum = (isset($fielddata['gid']) ? $fielddata['gid'] : '');
             $aid = (isset($fielddata['aid']) ? $fielddata['aid'] : '');
@@ -3994,8 +4103,8 @@ class LimeExpressionManager
                 //                . "','relevance':'" . (($relevance != '') ? htmlspecialchars(preg_replace('/[[:space:]]/',' ',$relevance),ENT_QUOTES) : 1)
                 //                . "','readWrite':'" . $readWrite
                 //                . "','grelevance':'" . (($grelevance != '') ? htmlspecialchars(preg_replace('/[[:space:]]/',' ',$grelevance),ENT_QUOTES) : 1)
-                . "','default':'" . (is_null($defaultValue) ? '' : json_encode($defaultValue)) // Don't found usage in em_javascript, used in expression ?
-                . "','rowdivid':'" . (is_null($rowdivid) ? '' : $rowdivid)
+                . "','default':" . json_encode($defaultValue ?? '', JSON_HEX_TAG | JSON_HEX_APOS) // Don't found usage in em_javascript, used in expression ?
+                . ",'rowdivid':'" . (is_null($rowdivid) ? '' : $rowdivid)
                 . "','onlynum':'" . ($onlynum ? '1' : '')
                 . "','gseq':" . $groupSeq
                 //                . ",'qseq':" . $questionSeq
@@ -4009,42 +4118,54 @@ class LimeExpressionManager
         }
         $this->q2subqInfo = $q2subqInfo;
         // Now set tokens
-        if ($survey->hasTokensTable && isset($_SESSION[$this->sessid]['token']) && $_SESSION[$this->sessid]['token'] != '') {
+        $sessionToken = $this->sessionState()->getToken();
+        if ($survey->hasTokensTable && $sessionToken !== null && $sessionToken != '') {
             //Gather survey data for tokenised surveys, for use in presenting questions
             $this->knownVars['TOKEN:TOKEN'] = [
-                'code'      => $_SESSION[$this->sessid]['token'],
+                'code'      => $sessionToken,
                 'jsName_on' => '',
                 'jsName'    => '',
                 'readWrite' => 'N',
             ];
             $this->knownVars['TOKEN'] = [
-                'code'      => $_SESSION[$this->sessid]['token'],
+                'code'      => $sessionToken,
                 'jsName_on' => '',
                 'jsName'    => '',
                 'readWrite' => 'N',
             ];
 
-            $token = Token::model($surveyid)->findByToken($_SESSION[$this->sessid]['token']);
+            $token = Token::model($surveyid)->findByToken($sessionToken);
             if ($token) {
                 $token->decrypt();
                 foreach ($token as $key => $val) {
                     $this->knownVars["TOKEN:" . strtoupper((string) $key)] = [
-                        'code'      => $anonymized ? '' : $val,
-                        'jsName_on' => '',
-                        'jsName'    => '',
-                        'readWrite' => 'N',
+                        'code'       => $anonymized ? '' : $val,
+                        'jsName_on'  => '',
+                        'jsName'     => '',
+                        'readWrite'  => 'N',
+                        'anonymized' => $survey->isAnonymized,
                     ];
                 }
             }
         } else {
             // Read list of available tokens from the tokens table so that preview and error checking works correctly
-            $attrs = array_keys(getTokenFieldsAndNames($surveyid));
+            if ($survey->hasTokensTable) {
+                // Same columns as a participant row has in the survey (e.g. participant_id)
+                $attrs = Token::model($surveyid)->tableSchema->columnNames;
+            } else {
+                // Without a table, the attributes come from the survey's saved attribute descriptions
+                $attrs = array_merge(
+                    array_keys(getTokenFieldsAndNames($surveyid)),
+                    array_keys($survey->tokenAttributes ?? [])
+                );
+            }
             $blankVal = [
-                'code'      => '',
-                'type'      => '',
-                'jsName_on' => '',
-                'jsName'    => '',
-                'readWrite' => 'N',
+                'code'       => '',
+                'type'       => '',
+                'jsName_on'  => '',
+                'jsName'     => '',
+                'readWrite'  => 'N',
+                'anonymized' => $survey->isAnonymized,
             ];
             // DON'T set $this->knownVars['TOKEN'] = $blankVal; because optout/optin can need it, then don't replace this from templatereplace
             foreach ($attrs as $key) {
@@ -4140,14 +4261,15 @@ class LimeExpressionManager
             return false;
         }
         $var = $LEM->knownVars[$sgqa];
+        $sessionState = $LEM->sessionState();
         $sqrel = 1;
         if (isset($var['rowdivid']) && $var['rowdivid'] != '') {
-            $sqrel = (isset($_SESSION[$LEM->sessid]['relevanceStatus'][$var['rowdivid']]) ? $_SESSION[$LEM->sessid]['relevanceStatus'][$var['rowdivid']] : 1);
+            $sqrel = $sessionState->getRelevance($var['rowdivid'], 1);
         }
         $qid = $var['qid'];
-        $qrel = (isset($_SESSION[$LEM->sessid]['relevanceStatus'][$qid]) ? $_SESSION[$LEM->sessid]['relevanceStatus'][$qid] : 1);
+        $qrel = $sessionState->getRelevance($qid, 1);
         $gseq = $var['gseq'];
-        $grel = (isset($_SESSION[$LEM->sessid]['relevanceStatus']['G' . $gseq]) ? $_SESSION[$LEM->sessid]['relevanceStatus']['G' . $gseq] : 1);   // group-level relevance based upon grelevance equation
+        $grel = $sessionState->getRelevance('G' . $gseq, 1);   // group-level relevance based upon grelevance equation
         return ($grel && $qrel && $sqrel);
     }
 
@@ -4179,9 +4301,10 @@ class LimeExpressionManager
     public static function QuestionIsRelevant($qid)
     {
         $LEM =& LimeExpressionManager::singleton();
-        $qrel = (isset($_SESSION[$LEM->sessid]['relevanceStatus'][$qid]) ? $_SESSION[$LEM->sessid]['relevanceStatus'][$qid] : 1);
+        $sessionState = $LEM->sessionState();
+        $qrel = $sessionState->getRelevance($qid, 1);
         $gseq = (isset($LEM->questionId2groupSeq[$qid]) ? $LEM->questionId2groupSeq[$qid] : -1);
-        $grel = (isset($_SESSION[$LEM->sessid]['relevanceStatus']['G' . $gseq]) ? $_SESSION[$LEM->sessid]['relevanceStatus']['G' . $gseq] : 1);   // group-level relevance based upon grelevance equation
+        $grel = $sessionState->getRelevance('G' . $gseq, 1);   // group-level relevance based upon grelevance equation
         return ($grel && $qrel);
     }
 
@@ -4207,12 +4330,13 @@ class LimeExpressionManager
     {
         $LEM =& LimeExpressionManager::singleton();
 
+        $sessionState = $LEM->sessionState();
         // We check again if it should really be false...
-        if (isset($_SESSION[$LEM->sessid]['relevanceStatus']['G' . $gseq]) && $_SESSION[$LEM->sessid]['relevanceStatus']['G' . $gseq] == false) {
+        if ($sessionState->hasRelevance('G' . $gseq) && $sessionState->getRelevance('G' . $gseq) == false) {
             $LEM->_ProcessGroupRelevance($gseq);
         }
 
-        $grel = (isset($_SESSION[$LEM->sessid]['relevanceStatus']['G' . $gseq])) ? $_SESSION[$LEM->sessid]['relevanceStatus']['G' . $gseq] : 1;   // group-level relevance based upon grelevance equation
+        $grel = $sessionState->getRelevance('G' . $gseq, 1);   // group-level relevance based upon grelevance equation
         $gshow = (isset($LEM->indexGseq[$gseq]['show'])) ? $LEM->indexGseq[$gseq]['show'] : true;   // default to true?
 
         return !($grel && $gshow);
@@ -4222,7 +4346,7 @@ class LimeExpressionManager
      * Check the relevance status of all questions on or before the current group.
      * This generates needed JavaScript for dynamic relevance, and sets flags about which questions and groups are relevant
      * @param string|null $onlyThisQseq
-     * @param integer|null $GroupSeq
+     * @param integer|null $groupSeq
      * @return void
      */
     public function ProcessAllNeededRelevance($onlyThisQseq = null, $groupSeq = null)
@@ -4251,7 +4375,7 @@ class LimeExpressionManager
                 $rel['type'],
                 $rel['hidden']
             );
-            $_SESSION[$this->sessid]['relevanceStatus'][$qid] = $result;
+            $this->sessionState()->setRelevance($qid, $result);
             if (!isset($grelComputed[$gseq])) {
                 $this->_ProcessGroupRelevance($gseq);
                 $grelComputed[$gseq] = true;
@@ -4487,6 +4611,7 @@ class LimeExpressionManager
             }
             $jsVars = $this->em->GetJSVarsUsed();
             $relevanceVars = implode('|', $this->em->GetJSVarsUsed());
+            $varsUsed = $this->em->GetVarsUsed();
             $isExclusiveJS = '';
             $irrelevantAndExclusiveJS = '';
             // Only need to extract JS, since will already have Vars and error counts from main equation
@@ -4510,6 +4635,7 @@ class LimeExpressionManager
                 'numJsVars'                => count($jsVars),
                 'relevancejs'              => $relevanceJS,
                 'relevanceVars'            => $relevanceVars,
+                'varsUsed'                 => $varsUsed,
                 'rowdivid'                 => $rowdivid,
                 'type'                     => $type,
                 'qtype'                    => $qtype,
@@ -4527,6 +4653,8 @@ class LimeExpressionManager
     }
 
     /**
+     * Evaluates the relevance equation of a group and stores the result in the session.
+     *
      * @param int $groupSeq
      * @return void
      */
@@ -4548,7 +4676,7 @@ class LimeExpressionManager
                 'relevanceVars' => '',
                 'prettyprint'   => '',
             ];
-            $_SESSION[$this->sessid]['relevanceStatus']['G' . $groupSeq] = 1;
+            $this->sessionState()->setRelevance('G' . $groupSeq, 1);
             return;
         }
         $stringToParse = htmlspecialchars_decode((string) $eqn, ENT_QUOTES);
@@ -4570,7 +4698,7 @@ class LimeExpressionManager
             'prettyprint'   => $prettyPrint,
             'hasErrors'     => $hasErrors,
         ];
-        $_SESSION[$this->sessid]['relevanceStatus']['G' . $groupSeq] = $result;
+        $this->sessionState()->setRelevance('G' . $groupSeq, $result);
     }
 
     /**
@@ -4581,6 +4709,30 @@ class LimeExpressionManager
     {
         $LEM =& LimeExpressionManager::singleton();
         return $LEM->em->GetLastPrettyPrintExpression();
+    }
+
+    /**
+     * Hides {PASSTHRU:...} placeholders of an end URL from the Expression Manager syntax check.
+     * At runtime passthruReplace() replaces them before the URL is processed, so they are not expressions.
+     * Each placeholder is swapped for a unique plain-text marker. Pass the pretty-printed result
+     * through strtr() with the returned map to show the original placeholders again.
+     * @param string $url The URL that may contain {PASSTHRU:...} placeholders
+     * @return array{0: string, 1: array<string, string>} The masked URL, and a map of marker => escaped placeholder
+     */
+    public static function maskPassthruPlaceholders($url)
+    {
+        $markers = [];
+        $markerPrefix = 'LSPASSTHRU' . bin2hex(random_bytes(4)) . 'N';
+        $maskedUrl = preg_replace_callback(
+            '/\{PASSTHRU:[^}]*\}/',
+            function ($matches) use (&$markers, $markerPrefix) {
+                $marker = $markerPrefix . count($markers) . 'X';
+                $markers[$marker] = htmlspecialchars($matches[0], ENT_QUOTES, 'UTF-8');
+                return $marker;
+            },
+            (string) $url
+        );
+        return [$maskedUrl, $markers];
     }
 
     /**
@@ -4653,8 +4805,8 @@ class LimeExpressionManager
                         continue;
                     }
                 }
-                $sgq = 'Q' . $kv['qid'];
-                $ext = (string)substr((string) $kv['qcode'], strlen($sgq));
+                // The subquestion part of the variable name, e.g. 'SQ001' of 'Q1_SQ001'
+                $ext = (string)substr((string) $kv['qcode'], strlen((string) $kv['rootVarName']) + 1);
                 if ($sqpatt != '') {
                     if (!preg_match('/' . $sqpatt . '/', $ext)) {
                         continue;
@@ -4700,12 +4852,13 @@ class LimeExpressionManager
         $LEM->initialized = true;
 
         if ($initializeVars) {
+            $emSurveyId = self::emSessionState()->getSurveyId();
             $LEM->em->StartProcessingGroup(
-                isset($_SESSION['LEMsid']) ? $_SESSION['LEMsid'] : null,
+                $emSurveyId,
                 '',
                 true
             );
-            $LEM->setVariableAndTokenMappingsForExpressionManager($_SESSION['LEMsid']);
+            $LEM->setVariableAndTokenMappingsForExpressionManager($emSurveyId);
         }
     }
 
@@ -4729,6 +4882,7 @@ class LimeExpressionManager
         $LEM =& LimeExpressionManager::singleton();
         $LEM->sid = $survey->sid;
         $LEM->sessid = 'responses_' . $survey->sid;
+        $sessionState = $LEM->sessionState();
         $LEM->em->StartProcessingGroup($survey->sid);
         if (is_null($aSurveyOptions)) {
             $aSurveyOptions = [];
@@ -4760,8 +4914,9 @@ class LimeExpressionManager
         $LEM->surveyOptions['tempdir'] = (isset($aSurveyOptions['tempdir']) ? $aSurveyOptions['tempdir'] : '/temp/');
         $LEM->surveyOptions['token'] = (isset($aSurveyOptions['token']) ? $aSurveyOptions['token'] : null);
         $LEM->surveyOptions['savequotaexit'] = (isset($aSurveyOptions['savequotaexit']) ? $aSurveyOptions['savequotaexit'] : false);
+        $LEM->surveyOptions['shownoanswer'] = $survey->isShowNoAnswer;
         $LEM->debugLevel = $debugLevel;
-        $_SESSION[$LEM->sessid]['LEMdebugLevel'] = $debugLevel; // need access to SESSION to decide whether to cache serialized instance of $LEM
+        $sessionState->setDebugLevel((int) $debugLevel); // need access to SESSION to decide whether to cache serialized instance of $LEM
         switch ($surveyMode) {
             case 'survey':
                 $LEM->allOnOnePage = true;
@@ -4785,13 +4940,14 @@ class LimeExpressionManager
         $LEM->indexQseq = [];
         $LEM->qrootVarName2arrayFilter = [];
         // set seed key if it doesn't exist to be able to pass count of startingValues check at next IF
-        if (array_key_exists('startingValues', $_SESSION[$LEM->sessid]) && !array_key_exists('seed', $_SESSION[$LEM->sessid]['startingValues'])) {
-            $_SESSION[$LEM->sessid]['startingValues']['seed'] = '';
+        if ($sessionState->hasStartingValues() && !array_key_exists('seed', $sessionState->getStartingValues())) {
+            $sessionState->setStartingValue('seed', '');
         }
 
-        // NOTE: now that we use a seed, count($_SESSION[$LEM->sessid]['startingValues']) start at 1
-        if (isset($_SESSION[$LEM->sessid]['startingValues']) && is_array($_SESSION[$LEM->sessid]['startingValues']) && count($_SESSION[$LEM->sessid]['startingValues']) > 1) {
-            foreach ($_SESSION[$LEM->sessid]['startingValues'] as $k => $value) {
+        // NOTE: now that we use a seed, the count of starting values starts at 1
+        $startingValues = $sessionState->getStartingValues();
+        if (count($startingValues) > 1) {
+            foreach ($startingValues as $k => $value) {
                 if (isset($LEM->knownVars[$k])) {
                     $knownVar = $LEM->knownVars[$k];
                 } elseif (isset($LEM->qcode2sgqa[$k])) {
@@ -4807,7 +4963,7 @@ class LimeExpressionManager
                     case Question::QT_D_DATE: //DATE
                         if (trim((string) $value) == "") {
                             $value = null;
-                            unset($_SESSION[$LEM->sessid]['startingValues'][$k]);
+                            $sessionState->removeStartingValue($k);
                         } else {
                             // We don't really validate date here, anyone can send anything : forced too
                             $dateformatdatat = getDateFormatData($LEM->surveyOptions['surveyls_dateformat']);
@@ -4819,29 +4975,32 @@ class LimeExpressionManager
                     case Question::QT_K_MULTIPLE_NUMERICAL: //MULTIPLE NUMERICAL QUESTION
                         if (trim((string) $value) == "") {
                             $value = null;
-                            unset($_SESSION[$LEM->sessid]['startingValues'][$k]);
+                            $sessionState->removeStartingValue($k);
                         } else {
                             $value = sanitize_float($value);
                         }
                         break;
                     case Question::QT_VERTICAL_FILE_UPLOAD: //File Upload
                         $value = null;  // can't upload a file via GET
-                        unset($_SESSION[$LEM->sessid]['startingValues'][$k]);
+                        $sessionState->removeStartingValue($k);
                         break;
                 }
                 /* Validate validity of startingValues : do not show error */
                 if (self::checkValidityAnswer($knownVar['type'], $value, $knownVar['sgqa'], $LEM->questionSeq2relevance[$knownVar['qseq']], false)) {
-                    $_SESSION[$LEM->sessid][$knownVar['sgqa']] = $value;
+                    $sessionState->setFieldValue($knownVar['sgqa'], $value);
                     $LEM->updatedValues[$knownVar['sgqa']] = [
                         'type'  => $knownVar['type'],
                         'value' => $value,
                     ];
+                    if (isset($LEM->other2otherChecked[$knownVar['sgqa']]) && (string) $value !== '') {
+                        $LEM->setOtherCheckedValue($knownVar['sgqa'], 'Y', $LEM->updatedValues);
+                    }
                 } else {
-                    unset($_SESSION[$LEM->sessid]['startingValues'][$k]);
+                    $sessionState->removeStartingValue($k);
                 }
             }
             // Don't create the response before the survey is actually started (welcome page, survey policy): Prefilled values are saved on creation
-            if (isset($_SESSION[$LEM->sessid]['srid'])) {
+            if ($sessionState->getResponseId() !== null) {
                 $LEM->_UpdateValuesInDatabase();
             }
         }
@@ -5264,10 +5423,12 @@ class LimeExpressionManager
     private function getStartingValuesToSave()
     {
         $startingValues = [];
-        if (empty($_SESSION[$this->sessid]['startingValues']) || !is_array($_SESSION[$this->sessid]['startingValues'])) {
+        $sessionState = $this->sessionState();
+        $sessionStartingValues = $sessionState->getStartingValues();
+        if (empty($sessionStartingValues)) {
             return $startingValues;
         }
-        foreach (array_keys($_SESSION[$this->sessid]['startingValues']) as $k) {
+        foreach (array_keys($sessionStartingValues) as $k) {
             if (isset($this->knownVars[$k])) {
                 $sgqa = $k;
             } elseif (isset($this->qcode2sgqa[$k])) {
@@ -5275,12 +5436,12 @@ class LimeExpressionManager
             } else {
                 continue;
             }
-            if (!isset($this->knownVars[$sgqa]['jsName']) || !isset($_SESSION[$this->sessid][$sgqa])) {
+            if (!isset($this->knownVars[$sgqa]['jsName']) || !$sessionState->hasFieldValue($sgqa)) {
                 continue;
             }
             $startingValues[$sgqa] = [
                 'type'  => $this->knownVars[$sgqa]['type'],
-                'value' => $_SESSION[$this->sessid][$sgqa],
+                'value' => $sessionState->getFieldValue($sgqa),
             ];
         }
         return $startingValues;
@@ -5301,8 +5462,9 @@ class LimeExpressionManager
             return $message;
         }
 
-        if (!isset($_SESSION[$this->sessid]['srid'])) {// Create the response line, and fill Session with primaryKey
-            $_SESSION[$this->sessid]['datestamp'] = gmdate("Y-m-d H:i:s");
+        $sessionState = $this->sessionState();
+        if ($sessionState->getResponseId() === null) {// Create the response line, and fill Session with primaryKey
+            $sessionState->setDatestamp(gmdate("Y-m-d H:i:s"));
             // Create initial insert row for this record
             $sdata = [
                 "startlanguage" => $this->surveyOptions['startlanguage']
@@ -5311,13 +5473,8 @@ class LimeExpressionManager
                 $sdata['token'] = $this->surveyOptions['token'];
             }
             if ($this->surveyOptions['datestamp'] == true) {
-                $sdata['datestamp'] = $_SESSION[$this->sessid]['datestamp'];
-                $sdata['startdate'] = $_SESSION[$this->sessid]['datestamp'];
-                if($this->surveyOptions['anonymized']){
-                    //all dates should be anonymized
-                    $sdata['datestamp'] = $this->anonymizeDate();
-                    $sdata['startdate'] = $this->anonymizeDate();
-                }
+                $sdata['datestamp'] = $sessionState->getDatestamp();
+                $sdata['startdate'] = $sessionState->getDatestamp();
             }
             if ($this->surveyOptions['ipaddr'] == true) {
                 $sdata['ipaddr'] = getIPAddress();
@@ -5330,15 +5487,15 @@ class LimeExpressionManager
                 }
             }
             if ($this->surveyOptions['refurl'] == true) {
-                if (isset($_SESSION[$this->sessid]['refurl'])) {
-                    $sdata['refurl'] = $_SESSION[$this->sessid]['refurl'];
+                if ($sessionState->getRefUrl() !== null) {
+                    $sdata['refurl'] = $sessionState->getRefUrl();
                 } else {
                     $sdata['refurl'] = getenv("HTTP_REFERER");
                 }
             }
 
-            if (isset($_SESSION[$this->sessid]['startingValues']['seed'])) {
-                $sdata['seed'] = $_SESSION[$this->sessid]['startingValues']['seed'];
+            if ($sessionState->hasStartingValue('seed')) {
+                $sdata['seed'] = $sessionState->getStartingValue('seed');
             }
 
             $sdata = array_filter($sdata);
@@ -5351,7 +5508,7 @@ class LimeExpressionManager
                     throw new Exception("Error, no entry id was returned.", 1);
                 }
                 $srid = $iNewID;
-                $_SESSION[$this->sessid]['srid'] = $iNewID;
+                $sessionState->set('srid', $iNewID);
                 // Prefilled values were not saved before the response was created: Add them, values from the current page take precedence
                 $updatedValues = $updatedValues + $this->getStartingValuesToSave();
             } catch (Exception $e) {
@@ -5394,13 +5551,9 @@ class LimeExpressionManager
             }
             $aResponseAttributes['lastpage'] = $thisstep;
 
-            if ($this->surveyOptions['datestamp'] && isset($_SESSION[$this->sessid]['datestamp'])) {
-                $_SESSION[$this->sessid]['datestamp'] = gmdate("Y-m-d H:i:s");
-                $aResponseAttributes['datestamp'] = $_SESSION[$this->sessid]['datestamp'];
-                if($this->surveyOptions['anonymized']){
-                    //all dates should be anonymized
-                    $aResponseAttributes['datestamp'] = $this->anonymizeDate();
-                }
+            if ($this->surveyOptions['datestamp'] && $sessionState->getDatestamp() !== null) {
+                $sessionState->setDatestamp(gmdate("Y-m-d H:i:s"));
+                $aResponseAttributes['datestamp'] = $sessionState->getDatestamp();
             }
             if ($this->surveyOptions['ipaddr']) {
                 $aResponseAttributes['ipaddr'] = getIPAddress();
@@ -5451,10 +5604,10 @@ class LimeExpressionManager
                 }
             }
 
-            if (isset($_SESSION[$this->sessid]['srid']) && $this->surveyOptions['active']) {
+            if ($sessionState->getResponseId() !== null && $this->surveyOptions['active']) {
                 $survey = Survey::model()->findByPk($this->sid);
                 try {
-                    $oResponse = Response::model($this->sid)->findByPk($_SESSION[$this->sessid]['srid']);
+                    $oResponse = Response::model($this->sid)->findByPk($sessionState->getResponseId());
                 } catch (\Exception $ex) {
                     // The response table no longer exists (survey deactivated/deleted while user had a stale session).
                     // Kill the stale session and redirect to the survey start page for a fresh start.
@@ -5509,8 +5662,16 @@ class LimeExpressionManager
                         $this->throwFatalError();
                     }
                     // Save only needed value, no validation
-                    if (!$oResponse->encryptSave(false, array_keys($aResponseAttributes))) {
-                        $message = submitfailed('', print_r($oResponse->getErrors(), true)); // $response->getErrors() is array[string[]], then can not join
+                    $saveError = '';
+                    try {
+                        $saved = $oResponse->encryptSave(false, array_keys($aResponseAttributes));
+                    } catch (Exception $ex) {
+                        // Database errors are thrown, not returned: Report them like any other failed save
+                        $saved = false;
+                        $saveError = $ex->getMessage();
+                    }
+                    if (!$saved) {
+                        $message = submitfailed($saveError, $oResponse->hasErrors() ? print_r($oResponse->getErrors(), true) : null); // $response->getErrors() is array[string[]], then can not join
                         if (($this->debugLevel & LEM_DEBUG_VALIDATION_SUMMARY) == LEM_DEBUG_VALIDATION_SUMMARY) {
                             $message .= CHTml::errorSummary($oResponse, $this->gT('Error on response update'));  // Add SQL error according to debugLevel
                         }
@@ -5532,14 +5693,14 @@ class LimeExpressionManager
                     $criteria = new CDbCriteria();
                     $criteria->addCondition('srid=:srid');
                     $criteria->addCondition('sid=:sid');
-                    $criteria->params = [':srid' => $_SESSION[$this->sessid]['srid'], ':sid' => $this->sid];
+                    $criteria->params = [':srid' => $sessionState->getResponseId(), ':sid' => $this->sid];
                     $savedControl = SavedControl::model()->find($criteria);
 
                     if ($savedControl) {
                         $savedControl->delete();
                     }
-                } elseif ($this->surveyOptions['allowsave'] && isset($_SESSION[$this->sessid]['scid'])) {
-                    SavedControl::model()->updateByPk($_SESSION[$this->sessid]['scid'], ['saved_thisstep' => $_SESSION[$this->sessid]['step']]);
+                } elseif ($this->surveyOptions['allowsave'] && $sessionState->hasSavedControl()) {
+                    SavedControl::model()->updateByPk($sessionState->getSavedControlId(), ['saved_thisstep' => $sessionState->getStep()]);
                 }
                 // Check Quotas
                 $aQuotas = Quotas::checkCompletedQuota($this->sid, $updatedValues, true);
@@ -5560,7 +5721,7 @@ class LimeExpressionManager
             }
         }
         $this->knownVars["SAVEDID"] = [
-            'code'      => $_SESSION[$this->sessid]['srid'],
+            'code'      => $sessionState->get('srid'),
             'jsName_on' => '',
             'jsName'    => '',
             'readWrite' => 'N',
@@ -5573,7 +5734,8 @@ class LimeExpressionManager
      *
      * @return string
      */
-    private function anonymizeDate() {
+    private function anonymizeDate()
+    {
         return date("Y-m-d H:i:s", mktime(0, 0, 0, 1, 1, 1980));
     }
 
@@ -6269,7 +6431,7 @@ class LimeExpressionManager
      * (a) mandatory - if so, then all relevant subquestions must be answered (e.g. pay attention to array_filter and array_filter_exclude)
      * (b) always-hidden
      * (c) relevance status - including subquestion-level relevance
-     * (d) answered - if $_SESSION[$LEM->sessid][sgqa]=='' or NULL, then it is not answered
+     * (d) answered - if the session value of sgqa is '' or NULL, then it is not answered
      * (e) validity - whether relevant questions pass their validity tests
      * @param integer $questionSeq - the 0-index sequence number for this question
      * @param boolean $force : force validation to true, even if there are error, this allow to save in DB even with error
@@ -6279,6 +6441,7 @@ class LimeExpressionManager
     public function _ValidateQuestion($questionSeq, $force = false)
     {
         $LEM =& $this;
+        $sessionState = $LEM->sessionState();
         $qInfo = $LEM->questionSeq2relevance[$questionSeq];   // this array is by group and question sequence
         // We try to validate this question, then update the maxQuestionSeq, TODO : validate if we can update the maxGroupSeq too.
         if ($questionSeq > $LEM->maxQuestionSeq) {  // max() take a little time more (2/3)
@@ -6304,6 +6467,10 @@ class LimeExpressionManager
         }
         // cache results
         $relevanceEqn = htmlspecialchars_decode((string) $relevanceEqn, ENT_QUOTES);  // TODO is this needed?
+        // is_noanswer() depends on the page of the question, so the same equation can differ between groups
+        if (strpos($relevanceEqn, 'is_noanswer(') !== false) {
+            unset($LEM->ParseResultCache[$relevanceEqn]);
+        }
         if (isset($LEM->ParseResultCache[$relevanceEqn])) {
             $qrel = $LEM->ParseResultCache[$relevanceEqn]['result'];
             if (($LEM->debugLevel & LEM_PRETTY_PRINT_ALL_SYNTAX) == LEM_PRETTY_PRINT_ALL_SYNTAX) {
@@ -6435,10 +6602,10 @@ class LimeExpressionManager
                                 }
                                 if ($sqrel) {
                                     $relevantSQs[] = $sgqa;
-                                    $_SESSION[$LEM->sessid]['relevanceStatus'][$sq['rowdivid']] = true;
+                                    $sessionState->setRelevance($sq['rowdivid'], true);
                                 } else {
                                     $irrelevantSQs[] = $sgqa;
-                                    $_SESSION[$LEM->sessid]['relevanceStatus'][$sq['rowdivid']] = false;
+                                    $sessionState->setRelevance($sq['rowdivid'], false);
                                 }
                             }
                             break;
@@ -6471,10 +6638,10 @@ class LimeExpressionManager
                                 }
                                 if ($sqrel) {
                                     $relevantSQs[] = $sgqa;
-                                    $_SESSION[$LEM->sessid]['relevanceStatus'][$sq['rowdivid']] = true;
+                                    $sessionState->setRelevance($sq['rowdivid'], true);
                                 } else {
                                     $irrelevantSQs[] = $sgqa;
-                                    $_SESSION[$LEM->sessid]['relevanceStatus'][$sq['rowdivid']] = false;
+                                    $sessionState->setRelevance($sq['rowdivid'], false);
                                 }
                             }
                         // no break : next part is for array text and array number too
@@ -6515,10 +6682,10 @@ class LimeExpressionManager
                                 }
                                 if ($sqrel) {
                                     $relevantSQs[] = $sgqa;
-                                    $_SESSION[$LEM->sessid]['relevanceStatus'][$sq['rowdivid']] = true;
+                                    $sessionState->setRelevance($sq['rowdivid'], true);
                                 } else {
                                     $irrelevantSQs[] = $sgqa;
-                                    $_SESSION[$LEM->sessid]['relevanceStatus'][$sq['rowdivid']] = false;
+                                    $sessionState->setRelevance($sq['rowdivid'], false);
                                 }
                             }
                             break;
@@ -6584,7 +6751,7 @@ class LimeExpressionManager
         // check that all mandatories have been fully answered (but don't require answers for subquestions that are irrelevant
         $unansweredSQs = [];   // list of subquestions that weren't answered
         foreach ($relevantSQs as $sgqa) {
-            if (($qInfo['type'] != Question::QT_ASTERISK_EQUATION) && (!isset($_SESSION[$LEM->sessid][$sgqa]) || ($_SESSION[$LEM->sessid][$sgqa] === '' || is_null($_SESSION[$LEM->sessid][$sgqa])))) {
+            if (($qInfo['type'] != Question::QT_ASTERISK_EQUATION) && (!$sessionState->hasFieldValue($sgqa) || $sessionState->getFieldValue($sgqa) === '')) {
                 // then a relevant, visible, mandatory question hasn't been answered
                 // Equations are ignored, since set automatically
                 $unansweredSQs[] = $sgqa;
@@ -6666,10 +6833,9 @@ class LimeExpressionManager
                         //$mandatoryTip .= "\n".sprintf($this->gT("If you choose '%s' please also specify your choice in the accompanying text field."),$othertext);
                         $sMandatoryText = "\n" . sprintf($this->gT("If you choose '%s' please also specify your choice in the accompanying text field."), $othertext);
                         $mandatoryTip .= App()->twigRenderer->renderPartial(
-                            '/survey/questions/question_help/mandatory_tip.twig',
+                            '/survey/questions/question_help/mandatory_tip_other.twig',
                             [
                                 'sMandatoryText' => $sMandatoryText,
-                                'part'           => 'other',
                                 'qInfo'          => $qInfo
                             ]
                         );
@@ -6707,7 +6873,7 @@ class LimeExpressionManager
                     if (isset($qattr['multiflexible_checkbox']) && $qattr['multiflexible_checkbox'] == 1) {
                         // Need to check whether there is at least one checked box per row
                         foreach ($LEM->q2subqInfo[$qid]['subqs'] as $sq) {
-                            if (!isset($_SESSION[$LEM->sessid]['relevanceStatus'][$sq['rowdivid']]) || $_SESSION[$LEM->sessid]['relevanceStatus'][$sq['rowdivid']]) {
+                            if ($sessionState->getRelevance($sq['rowdivid'], true)) {
                                 $rowCount = 0;
                                 $numUnanswered = 0;
                                 foreach ($sgqas as $s) {
@@ -6859,7 +7025,7 @@ class LimeExpressionManager
 
                         // Need to check whether there is at least one checked box per row
                         foreach ($LEM->q2subqInfo[$qid]['subqs'] as $sq) {
-                            if (!isset($_SESSION[$LEM->sessid]['relevanceStatus'][$sq['rowdivid']]) || $_SESSION[$LEM->sessid]['relevanceStatus'][$sq['rowdivid']]) {
+                            if ($sessionState->getRelevance($sq['rowdivid'], true)) {
                                 $rowCount = 0;
                                 $numUnanswered = 0;
                                 foreach ($sgqas as $s) {
@@ -6975,7 +7141,16 @@ class LimeExpressionManager
             }
         }
         $prettyPrintValidTip = $stringToParse;
-        $validTip = $LEM->ProcessString($stringToParse, $qid, null, 1, 1, false, false);
+        $validTip = $LEM->ProcessString(
+            $stringToParse,
+            $qid,
+            ['QID' => $qid, 'GID' => $gid, 'SGQ' => 'Q' . $qid],
+            1,
+            1,
+            false,
+            false
+        );
+        self::updateReplacementFields(['QID' => null, 'GID' => null, 'SGQ' => null]);
         // TODO check for errors?
         if ((($this->debugLevel & LEM_PRETTY_PRINT_ALL_SYNTAX) == LEM_PRETTY_PRINT_ALL_SYNTAX)) {
             $prettyPrintValidTip = $LEM->GetLastPrettyPrintExpression();
@@ -7068,9 +7243,14 @@ class LimeExpressionManager
             // If not relevant, then always NULL it in the database
             $sgqas = explode('|', (string) $LEM->qid2code[$qid]);
             foreach ($sgqas as $sgqa) {
-                $_SESSION[$LEM->sessid][$sgqa] = null;
+                $sessionState->setFieldValue($sgqa, null);
+                // The answer is discarded: Don't show an explicit "No answer" again if the question becomes relevant
+                unset($_SESSION[$LEM->sessid]['noAnswerChosen'][$sgqa]);
                 $updatedValues[$sgqa] = null;
                 $LEM->updatedValues[$sgqa] = null;
+                if (isset($LEM->other2otherChecked[$sgqa])) {
+                    $LEM->setOtherCheckedValue($sgqa, null, $updatedValues);
+                }
             }
         } elseif ($qInfo['type'] == Question::QT_ASTERISK_EQUATION) {
             // Process relevant equations, even if hidden, and write the result to the database
@@ -7096,7 +7276,7 @@ class LimeExpressionManager
                 $result = (is_numeric($result) ? $result : "");
             }
             // Store the result of the Equation in the SESSION
-            $_SESSION[$LEM->sessid][$sgqa] = $result;
+            $sessionState->setFieldValue($sgqa, $result);
             $_update = [
                 'type'  => Question::QT_ASTERISK_EQUATION,
                 'value' => $result,
@@ -7115,20 +7295,20 @@ class LimeExpressionManager
             $allSQs = explode('|', (string) $LEM->qid2code[$qid]);
             foreach ($allSQs as $sgqa) {
                 /* prefilled by URL but deleted by relevance */
-                if (!isset($_SESSION[$LEM->sessid][$sgqa]) && isset($_SESSION[$LEM->sessid]['startingValues'][$sgqa])) {
-                    $startingValue = $_SESSION[$LEM->sessid]['startingValues'][$sgqa];
+                if (!$sessionState->hasFieldValue($sgqa) && $sessionState->hasStartingValue($sgqa)) {
+                    $startingValue = $sessionState->getStartingValue($sgqa);
                     if (self::checkValidityAnswer($qInfo['type'], $startingValue, $sgqa, $qInfo, false)) {
-                        $_SESSION[$LEM->sessid][$sgqa] = $startingValue;
-                        $LEM->updatedValues[$sgqa] = $updatedValues[$sgqa] = ['type' => $qInfo['type'], 'value' => $_SESSION[$LEM->sessid][$sgqa]];
+                        $sessionState->setFieldValue($sgqa, $startingValue);
+                        $LEM->updatedValues[$sgqa] = $updatedValues[$sgqa] = ['type' => $qInfo['type'], 'value' => $startingValue];
                     }
                 }
                 /* Still null, check default value */
-                if (!isset($_SESSION[$LEM->sessid][$sgqa]) && !is_null($LEM->knownVars[$sgqa]['default'])) {
-                    $_SESSION[$LEM->sessid][$sgqa] = ""; // Fill the $_SESSION to don't do it again a second time, but wait to fill with good value
+                if (!$sessionState->hasFieldValue($sgqa) && !is_null($LEM->knownVars[$sgqa]['default'])) {
+                    $sessionState->setFieldValue($sgqa, ""); // Fill the $_SESSION to don't do it again a second time, but wait to fill with good value
                     $defaultValue = $LEM->ProcessString($LEM->knownVars[$sgqa]['default'], $qInfo['qid'], null, 1, 1, false, false, true);
                     if (self::checkValidityAnswer($qInfo['type'], $defaultValue, $sgqa, $qInfo, Permission::model()->hasSurveyPermission($LEM->sid, 'surveycontent', 'update'))) {
-                        $_SESSION[$LEM->sessid][$sgqa] = $defaultValue; // Ok can fill with good value
-                        $LEM->updatedValues[$sgqa] = $updatedValues[$sgqa] = ['type' => $qInfo['type'], 'value' => $_SESSION[$LEM->sessid][$sgqa]];
+                        $sessionState->setFieldValue($sgqa, $defaultValue); // Ok can fill with good value
+                        $LEM->updatedValues[$sgqa] = $updatedValues[$sgqa] = ['type' => $qInfo['type'], 'value' => $defaultValue];
                     }
                     /* cleanup  $LEM->validityString[$sgqa] */
                     $validityString = self::getValidityString($sgqa);
@@ -7153,22 +7333,25 @@ class LimeExpressionManager
         if ($LEM->surveyOptions['deletenonvalues']) {
             foreach ($irrelevantSQs as $sq) {
                 // NULL irrelevant subquestions
-                $_SESSION[$LEM->sessid][$sq] = null;
+                $sessionState->setFieldValue($sq, null);
                 $updatedValues[$sq] = null;
                 $LEM->updatedValues[$sq] = null;
+                if (isset($LEM->other2otherChecked[$sq])) {
+                    $LEM->setOtherCheckedValue($sq, null, $updatedValues);
+                }
             }
         }
         // Regardless of whether relevant or hidden, always set a $_SESSION for quanda_helper, use default value if exist
         // Set this after testing relevance for default value hidden by relevance
         $allSQs = explode('|', (string) $LEM->qid2code[$qid]);
         foreach ($allSQs as $sgqa) {
-            if (!isset($_SESSION[$LEM->sessid][$sgqa])) {
-                if (isset($_SESSION[$LEM->sessid]['startingValues'][$sgqa])) {
-                    $_SESSION[$LEM->sessid][$sgqa] = $_SESSION[$LEM->sessid]['startingValues'][$sgqa];
+            if (!$sessionState->hasFieldValue($sgqa)) {
+                if ($sessionState->hasStartingValue($sgqa)) {
+                    $sessionState->setFieldValue($sgqa, $sessionState->getStartingValue($sgqa));
                 } elseif (!is_null($LEM->knownVars[$sgqa]['default'])) {
-                    $_SESSION[$LEM->sessid][$sgqa] = $LEM->ProcessString($LEM->knownVars[$sgqa]['default'], $qInfo['qid'], null, 1, 1, false, false, true);
+                    $sessionState->setFieldValue($sgqa, $LEM->ProcessString($LEM->knownVars[$sgqa]['default'], $qInfo['qid'], null, 1, 1, false, false, true));
                 } else {
-                    $_SESSION[$LEM->sessid][$sgqa] = null;
+                    $sessionState->setFieldValue($sgqa, null);
                 }
             }
         }
@@ -7233,7 +7416,7 @@ class LimeExpressionManager
             'mandatory'     => isset($qInfo['mandatory']) ? $qInfo['mandatory'] : 'N',
             'valid'         => $qvalid,
         ];
-        $_SESSION[$LEM->sessid]['relevanceStatus'][$qid] = $qrel;
+        $sessionState->setRelevance($qid, $qrel);
         return $qStatus;
     }
 
@@ -7244,6 +7427,66 @@ class LimeExpressionManager
             return $LEM->currentQset[$qid];
         }
         return null;
+    }
+
+    /**
+     * Whether the relevance of a subquestion can not change on the current page:
+     * none of the variables of its relevance equation (array filter, subquestion relevance …) is answered on this page,
+     * so the status computed by the server is final until the next page is loaded.
+     * This is never the case when the whole survey is shown on one page.
+     *
+     * @param int $qid the question id
+     * @param string $rowdivid the row id (field name of the subquestion)
+     * @return boolean
+     */
+    public static function isSubQuestionRelevanceStatic($qid, $rowdivid)
+    {
+        $LEM =& LimeExpressionManager::singleton();
+        if ($LEM->surveyMode == 'survey' || !isset($LEM->subQrelInfo[$qid][$rowdivid])) {
+            return false;
+        }
+        $subQuestionRelevance = $LEM->subQrelInfo[$qid][$rowdivid];
+        if ($subQuestionRelevance['hasErrors']) {
+            return false;
+        }
+        foreach ($subQuestionRelevance['varsUsed'] as $varName) {
+            // Variables not answered in the survey (TOKEN:…, SID …) have no page and can not change
+            if ($LEM->surveyMode == 'question') {
+                $sequence = $LEM->_GetVarAttribute($varName, 'qseq', -1, -1, -1);
+                $onCurrentPage = $sequence !== -1 && (int) $sequence === (int) $LEM->currentQuestionSeq;
+            } else {
+                $sequence = $LEM->_GetVarAttribute($varName, 'gseq', -1, -1, -1);
+                $onCurrentPage = $sequence !== -1 && (int) $sequence === (int) $LEM->currentGroupSeq;
+            }
+            if ($onCurrentPage) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Whether the row of a subquestion is left out of the current page: It is irrelevant and its relevance can not change on the page
+     * @see QuestionBaseRenderer::isRowStaticallyHidden()
+     * @param int $qid the question id
+     * @param string $sgqa the field name of the subquestion
+     * @return boolean
+     */
+    private function isSubQuestionLeftOut($qid, $sgqa)
+    {
+        if (empty($this->subQrelInfo[$qid]) || Yii::app()->getConfig('emcache_cache_qanda')) {
+            return false;
+        }
+        foreach (array_keys($this->subQrelInfo[$qid]) as $rowdivid) {
+            // Array texts and numbers add the column to the row id, dual scale adds the scale
+            if ($sgqa === $rowdivid || strpos($sgqa, $rowdivid . '_') === 0 || strpos($sgqa, $rowdivid . '#') === 0) {
+                $rowRelevance = $this->sessionState()->getRelevance($rowdivid);
+                return $rowRelevance !== null
+                    && !$rowRelevance
+                    && self::isSubQuestionRelevanceStatic($qid, $rowdivid);
+            }
+        }
+        return false;
     }
 
     /**
@@ -7429,7 +7672,7 @@ class LimeExpressionManager
 
         $LEM->initialized = false;    // so detect calls after done
         $LEM->ParseResultCache = []; // don't need to persist it in session
-        $_SESSION['LEMsingleton'] = serialize($LEM);
+        self::emSessionState()->setSerializedInstance(serialize($LEM));
     }
 
     /**
@@ -7477,16 +7720,18 @@ class LimeExpressionManager
         self::resetTempVars();
     }
 
-    /*
-    * Generate JavaScript needed to do dynamic relevance and tailoring
-    * Also create list of variables that need to be declared
-    * @return string|array : line to be added to content Javascript line + hidden input (can't use register script...)
-    */
+    /**
+     * Generate JavaScript needed to do dynamic relevance and tailoring
+     * Also create list of variables that need to be declared
+     * @param bool $bReturnArray Whether to return the JavaScript and the hidden inputs as separate array parts
+     * @return string|array : line to be added to content Javascript line + hidden input (can't use register script...)
+     */
     public static function GetRelevanceAndTailoringJavaScript($bReturnArray = false)
     {
         $aQuestionsWithDependencies = [];
         $now = microtime(true);
         $LEM =& LimeExpressionManager::singleton();
+        $sessionState = $LEM->sessionState();
 
         $jsParts = [];
         $inputParts = [];
@@ -8211,7 +8456,7 @@ class LimeExpressionManager
                             }
                             $undeclaredJsVars[] = $jsVar;
                             $sgqa = $knownVar['sgqa'];
-                            $codeValue = (isset($_SESSION[$LEM->sessid][$sgqa])) ? $_SESSION[$LEM->sessid][$sgqa] : '';
+                            $codeValue = $sessionState->getFieldValue($sgqa, '');
                             $undeclaredVal[$jsVar] = $codeValue;
 
                             if (isset($LEM->jsVar2qid[$jsVar])) {
@@ -8247,7 +8492,7 @@ class LimeExpressionManager
                         $jsVar = $knownVar['jsName'];
                         $undeclaredJsVars[] = $jsVar;
                         $sgqa = $knownVar['sgqa'];
-                        $codeValue = (isset($_SESSION[$LEM->sessid][$sgqa])) ? $_SESSION[$LEM->sessid][$sgqa] : '';
+                        $codeValue = $sessionState->getFieldValue($sgqa, '');
                         $undeclaredVal[$jsVar] = $codeValue;
                     }
                 }
@@ -8267,11 +8512,7 @@ class LimeExpressionManager
             }
         }
         foreach ($qidList as $qid) {
-            if (isset($_SESSION[$LEM->sessid]['relevanceStatus'])) {
-                $relStatus = (isset($_SESSION[$LEM->sessid]['relevanceStatus'][$qid]) ? $_SESSION[$LEM->sessid]['relevanceStatus'][$qid] : 1);
-            } else {
-                $relStatus = 1;
-            }
+            $relStatus = $sessionState->getRelevance($qid, 1);
             $sInput = "<input type='hidden' id='relevance" . $qid . "' name='relevance" . $qid . "' value='" . $relStatus . "'/>\n";
             if ($bReturnArray) {
                 $inputParts[] = $sInput;
@@ -8281,11 +8522,7 @@ class LimeExpressionManager
         }
 
         foreach ($gseqList as $gseq) {
-            if (isset($_SESSION[$LEM->sessid]['relevanceStatus'])) {
-                $relStatus = (isset($_SESSION[$LEM->sessid]['relevanceStatus']['G' . $gseq]) ? $_SESSION[$LEM->sessid]['relevanceStatus']['G' . $gseq] : 1);
-            } else {
-                $relStatus = 1;
-            }
+            $relStatus = $sessionState->getRelevance('G' . $gseq, 1);
             $sInput = "<input type='hidden' id='relevanceG" . $gseq . "' name='relevanceG" . $gseq . "' value='" . $relStatus . "'/>\n";
             if ($bReturnArray) {
                 $inputParts[] = $sInput;
@@ -8389,7 +8626,33 @@ class LimeExpressionManager
     }
 
     /**
+     * Set the given replacement fields while running $callback, then restore the previous state of these fields
+     * @param array $replacementFields 'replacement' => "fixed value"
+     * @param callable $callback
+     * @return mixed the return value of $callback
+     */
+    public static function withReplacementFields(array $replacementFields, callable $callback)
+    {
+        $LEM =& LimeExpressionManager::singleton();
+        $previousTempVars = array_intersect_key($LEM->tempVars, $replacementFields);
+        self::updateReplacementFields($replacementFields);
+        try {
+            return $callback();
+        } finally {
+            foreach (array_keys($replacementFields) as $key) {
+                if (array_key_exists($key, $previousTempVars)) {
+                    $LEM->tempVars[$key] = $previousTempVars[$key];
+                } else {
+                    unset($LEM->tempVars[$key]);
+                }
+            }
+        }
+    }
+
+    /**
      * Unit test strings containing expressions
+     *
+     * @return void
      */
     public static function UnitTestProcessStringContainingExpressions()
     {
@@ -8465,12 +8728,13 @@ var job='{TOKEN:ATTRIBUTE_1}';
 
         $LEM->questionId2questionSeq = [];
         $LEM->questionId2groupSeq = [];
-        $_SESSION[$LEM->sessid]['relevanceStatus'] = [];
+        $sessionState = $LEM->sessionState();
+        $sessionState->setRelevanceStatus([]);
         foreach ($vars as $var) {
             if (isset($var['qseq'])) {
                 $LEM->questionId2questionSeq[$var['qseq']] = $var['qseq'];
                 $LEM->questionId2groupSeq[$var['qseq']] = $var['gseq'];
-                $_SESSION[$LEM->sessid]['relevanceStatus'][$var['qseq']] = 1;
+                $sessionState->setRelevance($var['qseq'], 1);
             }
         }
 
@@ -8791,6 +9055,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
      * @param boolean|null $changeDB - if true, updates parameters and deletes old ones
      * @param int|null $iSurveyID - if set, then only for that survey
      * @param int|null $onlythisqid - if set, then only for this question ID
+     * @return void
      */
     public static function UpgradeQuestionAttributes($changeDB = false, $iSurveyID = null, $onlythisqid = null)
     {
@@ -8809,7 +9074,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         ];
         $reverseAttributeMap = array_flip($attibutemap);
         foreach ($aSurveyIDs as $iSurveyID) {
-            $qattrs = $LEM->getQuestionAttributesForEM($iSurveyID, $onlythisqid, $_SESSION['LEMlang']);
+            $qattrs = $LEM->getQuestionAttributesForEM($iSurveyID, $onlythisqid, self::emSessionState()->getLanguage());
             foreach ($qattrs as $qid => $qattr) {
                 $updates = [];
                 foreach ($attibutemap as $src => $target) {
@@ -8855,8 +9120,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             $lang = '';
         }
         // Fill $lang if possible
-        if (!$lang && isset($_SESSION['LEMlang'])) {
-            $lang = $_SESSION['LEMlang'];
+        if (!$lang && self::emSessionState()->hasLanguage()) {
+            $lang = self::emSessionState()->getLanguage();
         }
 
         // todo: commented out for 13 years
@@ -8963,8 +9228,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     {
         $survey = Survey::model()->findByPk($surveyid);
 
-        if (is_null($sLanguage) && isset($_SESSION['LEMlang'])) {
-            $sLanguage = $_SESSION['LEMlang'];
+        if (is_null($sLanguage) && self::emSessionState()->hasLanguage()) {
+            $sLanguage = self::emSessionState()->getLanguage();
         } elseif (is_null($sLanguage)) {
             $sLanguage = $survey->language;
         }
@@ -8992,11 +9257,12 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             ++$_order;
         }
         // Needed for Randomization group.
-        $groupRemap = (!$this->sPreviewMode && !empty($_SESSION['responses_' . $surveyid]['groupReMap']) && !empty($_SESSION['responses_' . $surveyid]['grouplist']));
+        $sessionState = SurveySessionState::forSurvey((int) $surveyid);
+        $groupRemap = (!$this->sPreviewMode && !empty($sessionState->getGroupReMap()) && !empty($sessionState->getGroupList()));
         if ($groupRemap) {
             $_order = 0;
             $qinfo = [];
-            foreach ($_SESSION['responses_' . $surveyid]['grouplist'] as $info) {
+            foreach ($sessionState->getGroupList() as $info) {
                 $gid[$info['gid']]['group_order'] = $_order;
                 $qinfo[$_order] = $gid[$info['gid']];
                 ++$_order;
@@ -9007,7 +9273,66 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     }
 
     /**
+     * Remember whether the "No answer" radio of a single choice question on the submitted page was left untouched.
+     * An untouched radio group isn't posted at all, while a checked "No answer" radio posts an empty value. A dropdown
+     * always posts its value, so its empty "Please choose..." counts as "No answer".
+     * @param array $qinfo The question info, as in $questionSeq2relevance
+     * @param string $sgqa The field name of the list answer (Q + question ID), without its other or comment field
+     * @return void
+     */
+    private function setNoAnswerUntouched(array $qinfo, $sgqa)
+    {
+        if (!in_array($qinfo['type'], self::NO_ANSWER_OPTION_TYPES, true)) {
+            return;
+        }
+        $hasNoAnswerOption = ($this->surveyOptions['shownoanswer'] ?? true)
+            && $qinfo['mandatory'] != 'Y'
+            && $qinfo['mandatory'] != 'S';
+        if ($hasNoAnswerOption && !isset($_POST[$sgqa])) {
+            $_SESSION[$this->sessid]['noAnswerUntouched'][$sgqa] = true;
+        } else {
+            unset($_SESSION[$this->sessid]['noAnswerUntouched'][$sgqa]);
+        }
+        // Without preselection, the page is shown again with this explicit choice, e.g. after a validation error
+        if ($hasNoAnswerOption && isset($_POST[$sgqa]) && trim((string) $_POST[$sgqa]) === '') {
+            $_SESSION[$this->sessid]['noAnswerChosen'][$sgqa] = true;
+        } else {
+            unset($_SESSION[$this->sessid]['noAnswerChosen'][$sgqa]);
+        }
+    }
+
+    /**
+     * Check whether the respondent explicitly chose "No answer" in a single choice question when its page was last
+     * submitted.
+     * @param string $sgqa The field name of the list answer (Q + question ID)
+     * @return boolean True if "No answer" was chosen
+     */
+    public static function isNoAnswerChosen($sgqa)
+    {
+        $LEM =& LimeExpressionManager::singleton();
+        return !empty($_SESSION[$LEM->sessid]['noAnswerChosen'][$sgqa]);
+    }
+
+    /**
+     * Check whether the "No answer" option of a question was left untouched and the question is on the page of the
+     * expression being processed: The browser then doesn't count the empty value as "No answer" either.
+     * @param string $sgqa The SGQA of the question
+     * @return boolean True if the "No answer" option was left untouched on the same page
+     */
+    public static function isNoAnswerUntouchedOnPage($sgqa)
+    {
+        $LEM =& LimeExpressionManager::singleton();
+        if (empty($_SESSION[$LEM->sessid]['noAnswerUntouched'][$sgqa]) || !isset($LEM->knownVars[$sgqa])) {
+            return false;
+        }
+        $var = $LEM->knownVars[$sgqa];
+        return $LEM->em->isOnCurrentPage($var['gseq'] ?? -1, $var['qseq'] ?? -1);
+    }
+
+    /**
      * Cleanse the $_POSTed data and update $_SESSION variables accordingly
+     *
+     * @return array[] Updated values indexed by field name, each with 'type' and 'value'
      */
     public static function ProcessCurrentResponses()
     {
@@ -9015,6 +9340,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         if (!isset($LEM->currentQset)) {
             return [];
         }
+        $sessionState = $LEM->sessionState();
         $updatedValues = [];
         $radixchange = (($LEM->surveyOptions['radix'] == ',') ? true : false);
         foreach ($LEM->currentQset as $qinfo) {
@@ -9024,27 +9350,30 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             /* Set current relevance using ProcessStepString tested in https://github.com/LimeSurvey/LimeSurvey/commit/9106dfe8afb07b99f14814d3fbcf7550e2b44bb9 */
             $relevant = (isset($_POST['relevance' . $qid]) ? ($_POST['relevance' . $qid] == 1) : false);
             $grelevant = (isset($_POST['relevanceG' . $gseq]) ? ($_POST['relevanceG' . $gseq] == 1) : false);
-            $_SESSION[$LEM->sessid]['relevanceStatus'][$qid] = $relevant;
-            $_SESSION[$LEM->sessid]['relevanceStatus']['G' . $gseq] = $grelevant;
+            $sessionState->setRelevance($qid, $relevant);
+            $sessionState->setRelevance('G' . $gseq, $grelevant);
+            // The list answer itself: Not the other or comment field of the question
+            $LEM->setNoAnswerUntouched($qinfo['info'], 'Q' . $qid);
             // explode subquestions
             foreach (explode('|', (string) $qinfo['sgqa']) as $sq) {
                 $sqrelevant = true;
+                $rowLeftOut = !isset($_POST[$sq]) && $LEM->isSubQuestionLeftOut($qid, $sq);
                 if (isset($LEM->subQrelInfo[$qid][$sq]['rowdivid'])) {
                     $rowdivid = $LEM->subQrelInfo[$qid][$sq]['rowdivid'];
                     if ($rowdivid != '' && isset($_POST['relevance' . $rowdivid])) {
                         $sqrelevant = ($_POST['relevance' . $rowdivid] == 1);
-                        $_SESSION[$LEM->sessid]['relevanceStatus'][$rowdivid] = $sqrelevant;
+                        $sessionState->setRelevance($rowdivid, $sqrelevant);
                     }
                     if ((!$sqrelevant) && (isset($_POST['relevance' . substr(explode("_", $rowdivid)[0], 1)]))) {
                         $sqrelevant = ($_POST['relevance' . substr(explode("_", $rowdivid)[0], 1)] == 1);
-                        $_SESSION[$LEM->sessid]['relevanceStatus'][$rowdivid] = $sqrelevant;
+                        $sessionState->setRelevance($rowdivid, $sqrelevant);
                     }
                 }
                 // Maybe set current relevance to 0 if count($sqrelevant) == 0 (hand have sq) , for 4.X
                 $type = $qinfo['info']['type'];
                 if (($relevant && $grelevant && $sqrelevant) || !$LEM->surveyOptions['deletenonvalues']) {
-                    if ($qinfo['info']['hidden'] && !isset($_POST[$sq])) {
-                        $value = (isset($_SESSION[$LEM->sessid][$sq]) ? $_SESSION[$LEM->sessid][$sq] : '');    // if always hidden, use the default value, if any
+                    if (($qinfo['info']['hidden'] || $rowLeftOut) && !isset($_POST[$sq])) {
+                        $value = $sessionState->getFieldValue($sq, '');    // if always hidden or the row is left out of the page, keep the current value, if any
                     } else {
                         $value = (isset($_POST[$sq]) ? $_POST[$sq] : '');
                     }
@@ -9058,15 +9387,20 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                         case Question::QT_D_DATE: //DATE
                             // Handle Arabic numerals
                             // TODO: Make a wrapper class around date converter, which constructor takes to-lang and from-lang
-                            $lang = $_SESSION['LEMlang'];
+                            // The date was entered in the format of the page language, which differs from the current one after a language change
+                            $lang = self::getPostedLanguage();
                             $value = self::convertNonLatinNumerics($value, $lang);
                             $value = trim($value);
                             if ($value != "" && $value != "INVALID") {
-                                $aAttributes = $LEM->getQuestionAttributesForEM($LEM->sid, $qid, $_SESSION['LEMlang']);
+                                $aAttributes = $LEM->getQuestionAttributesForEM($LEM->sid, $qid, $lang);
                                 if (!isset($aAttributes[$qid])) {
                                     $aAttributes[$qid] = [];
                                 }
-                                $aDateFormatData = getDateFormatDataForQID($aAttributes[$qid], $LEM->surveyOptions);
+                                $aDateFormatData = getDateFormatDataForQID(
+                                    $aAttributes[$qid],
+                                    $lang == self::emSessionState()->getLanguage() ? $LEM->surveyOptions : $LEM->sid,
+                                    $lang
+                                );
                                 $dateTime = DateTime::createFromFormat('!' . $aDateFormatData['phpdate'], trim($value));
                                 if ($dateTime === false) {
                                     $message = sprintf(
@@ -9118,6 +9452,9 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                                         $aFiles[$i]->size = floatval($aFiles[$i]->size);
                                     }
                                     $value = ls_json_encode($aFiles);  // so that EM doesn't try to parse it.
+                                } else {
+                                    // All files removed: '' instead of an empty list so its correctly validated when mandatory
+                                    $value = '';
                                 }
                             }
                             break;
@@ -9127,37 +9464,70 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                         $value = null;
                     }
 
-                    $_SESSION[$LEM->sessid][$sq] = $value;
+                    $sessionState->setFieldValue($sq, $value);
                     $_update = [
                         'type'  => $type,
                         'value' => $value,
                     ];
                     $updatedValues[$sq] = $_update;
                     $LEM->updatedValues[$sq] = $_update;
+                    if (isset($LEM->other2otherChecked[$sq])) {
+                        $otherChecked = (string) $value !== '' || !empty($_POST[$sq . 'cbox']);
+                        $LEM->setOtherCheckedValue($sq, $otherChecked ? 'Y' : '', $updatedValues);
+                    }
                 } else {  // irrelevant, so database will be NULLed separately
                     // Must unset the value, rather than setting to '', so that EM can reuse the default value as needed.
-                    unset($_SESSION[$LEM->sessid][$sq]);
+                    $sessionState->removeFieldValue($sq);
                     $_update = [
                         'type'  => $type,
                         'value' => null,
                     ];
                     $updatedValues[$sq] = $_update;
                     $LEM->updatedValues[$sq] = $_update;
+                    if (isset($LEM->other2otherChecked[$sq])) {
+                        $LEM->setOtherCheckedValue($sq, null, $updatedValues);
+                    }
                 }
             }
         }
         if (isset($_POST['timerquestion'])) {
-            $_SESSION[$LEM->sessid][$_POST['timerquestion']] = sanitize_float($_POST[$_POST['timerquestion']]);
+            $sessionState->setFieldValue($_POST['timerquestion'], sanitize_float($_POST[$_POST['timerquestion']]));
         }
         return $updatedValues;
     }
 
     /**
+     * Set the tick of the Other option, in session and in the values to save
+     * @param string $sq the Other SGQA, a key of $other2otherChecked
+     * @param string|null $value 'Y', '' or null when irrelevant
+     * @param array $updatedValues
+     */
+    private function setOtherCheckedValue($sq, $value, &$updatedValues)
+    {
+        $otherChecked = $this->other2otherChecked[$sq];
+        $_SESSION[$this->sessid][$otherChecked] = $value;
+        $_update = [
+            'type'  => Question::QT_M_MULTIPLE_CHOICE,
+            'value' => $value,
+        ];
+        $updatedValues[$otherChecked] = $_update;
+        $this->updatedValues[$otherChecked] = $_update;
+    }
+
+    /**
+     * Other is ticked but its text is empty. Uses the stored tick when the response table has the column,
+     * else only the current request (the tick is not stored).
      * @param string $sq
      * @return boolean
      */
     public static function isOtherCheckedWithoutValue($sq)
     {
+        $LEM =& LimeExpressionManager::singleton();
+        if (isset($LEM->other2otherChecked[$sq])) {
+            $values = $_SESSION[$LEM->sessid] ?? [];
+            return ($values[$LEM->other2otherChecked[$sq]] ?? '') === 'Y'
+                && (string) ($values[$sq] ?? '') === '';
+        }
         if (empty($_POST[$sq . 'cbox'])) {
             return false;
         }
@@ -9201,8 +9571,14 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     }
 
     /**
+     * Returns an attribute of a variable, or its value when $attr is 'code' or similar.
+     *
+     * @param string $name Variable name, optionally followed by ".attribute"
+     * @param string|null $attr Attribute to return; null to use the one in $name, or 'code'
+     * @param mixed $default Returned when the variable has no such attribute or value
      * @param integer $gseq
      * @param integer $qseq
+     * @return mixed
      */
     private function _GetVarAttribute($name, $attr, $default, $gseq, $qseq)
     {
@@ -9249,7 +9625,9 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                 if (array_key_exists('code', $var) && isset($var['code'])) {
                     return $var['code'];    // for static values like TOKEN
                 } else {
-                    if (isset($_SESSION[$this->sessid][$sgqa])) {
+                    $sessionState = $this->sessionState();
+                    if ($sessionState->hasFieldValue((string) $sgqa)) {
+                        $sessionValue = $sessionState->getFieldValue((string) $sgqa);
                         $type = $var['type'];
                         switch ($type) {
                             case Question::QT_Q_MULTIPLE_SHORT_TEXT: //Multiple short text
@@ -9259,20 +9637,20 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                             case Question::QT_D_DATE: //DATE
                             case Question::QT_T_LONG_FREE_TEXT: //LONG FREE TEXT
                             case Question::QT_U_HUGE_FREE_TEXT: //Huge free text
-                                return self::htmlSpecialCharsUserValue($_SESSION[$this->sessid][$sgqa]);
+                                return self::htmlSpecialCharsUserValue($sessionValue);
                             case Question::QT_EXCLAMATION_LIST_DROPDOWN: //List - dropdown
                             case Question::QT_L_LIST: //LIST drop-down/radio-button list
                             case Question::QT_O_LIST_WITH_COMMENT: //LIST WITH COMMENT drop-down/radio-button list + textarea
                             case Question::QT_M_MULTIPLE_CHOICE: //Multiple choice checkbox
                             case Question::QT_P_MULTIPLE_CHOICE_WITH_COMMENTS: //Multiple choice with comments checkbox + text
                                 if (preg_match('/comment$/', (string) $sgqa) || preg_match('/other$/', (string) $sgqa) || preg_match('/_other$/', (string) $name)) {
-                                    return self::htmlSpecialCharsUserValue($_SESSION[$this->sessid][$sgqa]);
+                                    return self::htmlSpecialCharsUserValue($sessionValue);
                                 } else {
-                                    return $_SESSION[$this->sessid][$sgqa];
+                                    return $sessionValue;
                                 }
                                 // no break
                             default:
-                                return $_SESSION[$this->sessid][$sgqa];
+                                return $sessionValue;
                         }
                     } elseif (isset($var['default']) && !is_null($var['default'])) {
                         return $var['default'];
@@ -9386,7 +9764,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                             break;
                         case Question::QT_D_DATE: //DATE
                             $LEM =& LimeExpressionManager::singleton();
-                            $aAttributes = $LEM->getQuestionAttributesForEM($LEM->sid, $var['qid'], $_SESSION['LEMlang']);
+                            $aAttributes = $LEM->getQuestionAttributesForEM($LEM->sid, $var['qid'], self::emSessionState()->getLanguage());
                             $aDateFormatData = getDateFormatDataForQID($aAttributes[$var['qid']] ?? [], $LEM->surveyOptions);
                             $shown = '';
                             if (strtotime((string) $code) !== false) {
@@ -9446,18 +9824,10 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                 if (isset($args[1]) && $args[1] == 'NAOK') {
                     return 1;
                 }
-                $grel = 1; // Group relevance true by default
-                if (isset($_SESSION[$this->sessid]['relevanceStatus']['G' . $gseq])) {
-                    $grel =  $_SESSION[$this->sessid]['relevanceStatus']['G' . $gseq];
-                }
-                $qrel = 0; // Question relevance false by default since EM creation. Update it must create a major API update
-                if (isset($_SESSION[$this->sessid]['relevanceStatus'][$qid])) {
-                    $qrel =  $_SESSION[$this->sessid]['relevanceStatus'][$qid];
-                }
-                $sqrel = 1; // true by default - only want false if a subquestion is really irrelevant
-                if (isset($_SESSION[$this->sessid]['relevanceStatus'][$rowdivid])) {
-                    $sqrel =  $_SESSION[$this->sessid]['relevanceStatus'][$rowdivid];
-                }
+                $sessionState = $this->sessionState();
+                $grel = $sessionState->getRelevance('G' . $gseq, 1); // Group relevance true by default
+                $qrel = $sessionState->getRelevance($qid, 0); // Question relevance false by default since EM creation. Update it must create a major API update
+                $sqrel = $sessionState->getRelevance($rowdivid, 1); // true by default - only want false if a subquestion is really irrelevant
                 return ($grel && $qrel && $sqrel);
                 // NB: No break needed
             case 'onlynum':
@@ -9491,11 +9861,12 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
      * @param string $op
      * @param string $name
      * @param double $value
-     * @return int
+     * @return mixed The new value of the variable
      */
     public static function SetVariableValue($op, $name, $value)
     {
         $LEM =& LimeExpressionManager::singleton();
+        $sessionState = $LEM->sessionState();
 
         if (isset($LEM->tempVars[$name])) {
             switch ($op) {
@@ -9516,7 +9887,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                     break;
             }
             $_result = $LEM->tempVars[$name]['code'];
-            $_SESSION[$LEM->sessid][$name] = $_result;
+            $sessionState->setFieldValue($name, $_result);
             $LEM->updatedValues[$name] = [
                 'type'  => Question::QT_ASTERISK_EQUATION,
                 'value' => $_result,
@@ -9530,8 +9901,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                     return 0;  // shouldn't happen
                 }
             }
-            if (isset($_SESSION[$LEM->sessid][$name])) {
-                $_result = $_SESSION[$LEM->sessid][$name];
+            if ($sessionState->hasFieldValue($name)) {
+                $_result = $sessionState->getFieldValue($name);
             } else {
                 $_result = (isset($LEM->knownVars[$name]['default']) ? $LEM->knownVars[$name]['default'] : 0);
             }
@@ -9553,7 +9924,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                     $_result -= $value;
                     break;
             }
-            $_SESSION[$LEM->sessid][$name] = $_result;
+            $sessionState->setFieldValue($name, $_result);
             $_type = $LEM->knownVars[$name]['type'];
             $LEM->updatedValues[$name] = [
                 'type'  => $_type,
@@ -9591,10 +9962,12 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         $LEM =& LimeExpressionManager::singleton();
         // We set $LEM->em->resetErrorsAndWarningsOnEachPart = false because, if a string has more than one expression, error information could be lost
         $LEM->em->resetErrorsAndWarningsOnEachPart = false;
-        $aSurveyInfo = getSurveyInfo($sid, $_SESSION['LEMlang']);
-        $aAttributesDefinitions = questionHelper::getAttributesDefinitions();
+        $emLanguage = self::emSessionState()->getLanguage();
+        $aSurveyInfo = getSurveyInfo($sid, $emLanguage);
+        /* @var array[] Attribute definitions by question type and question theme */
+        $attributeDefinitionsByTheme = [];
         /* All final survey string must be shown in survey language #12208 */
-        Yii::app()->setLanguage(Yii::app()->session['LEMlang']);
+        Yii::app()->setLanguage($emLanguage);
         /* @var boolean , did have error */
         $haveErrors = false;
         /* @var integer[] Used at end for count, number of errors by question */
@@ -9637,7 +10010,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         if (is_null($moveResult) || is_null($LEM->currentQset) || count($LEM->currentQset) == 0) {
             return [
                 'errors' => 1,
-                'html'   => sprintf($LEM->gT('Invalid question - probably missing subquestions or language-specific settings for language %s'), $_SESSION['LEMlang'])
+                'html'   => sprintf($LEM->gT('Invalid question - probably missing subquestions or language-specific settings for language %s'), self::emSessionState()->getLanguage())
             ];
         }
 
@@ -9684,8 +10057,9 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             }
             if ($aSurveyInfo['surveyls_url'] != '') {
                 $LEM->em->ResetErrorsAndWarnings();
-                $LEM->ProcessString($aSurveyInfo['surveyls_urldescription'] . " - " . $aSurveyInfo['surveyls_url']);
-                $sPrint = viewHelper::purified($LEM->GetLastPrettyPrintExpression());
+                [$maskedUrl, $passthruMarkers] = self::maskPassthruPlaceholders($aSurveyInfo['surveyls_url']);
+                $LEM->ProcessString($aSurveyInfo['surveyls_urldescription'] . " - " . $maskedUrl);
+                $sPrint = viewHelper::purified(strtr($LEM->GetLastPrettyPrintExpression(), $passthruMarkers));
                 $errClass = "";
                 if ($LEM->em->HasErrors()) {
                     $errClass = 'danger';
@@ -9856,6 +10230,14 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                 $attrs['other'] = $LEM->questionSeq2relevance[$qseq]['other'];
             }
             if (count($attrs) > 0) {
+                $question = $questions[$qid];
+                $definitionsKey = $question->type . '|' . $question->question_theme_name;
+                if (!isset($attributeDefinitionsByTheme[$definitionsKey])) {
+                    $questionAttributeFetcher = new \LimeSurvey\Models\Services\QuestionAttributeFetcher();
+                    $questionAttributeFetcher->setQuestion($question);
+                    $attributeDefinitionsByTheme[$definitionsKey] = $questionAttributeFetcher->fetch();
+                }
+                $attributeDefinitions = $attributeDefinitionsByTheme[$definitionsKey];
                 $attrTable = "<table class='logicfileattributetable'><tr><th>" . $LEM->gT("Question attribute") . "</th><th>" . $LEM->gT("Value") . "</th></tr>\n";
                 $count = 0;
                 foreach ($attrs as $key => $value) {
@@ -9869,11 +10251,11 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                     if ($key == 'relevance') {/* BUt : it's not an attribute ? */
                         continue;
                     }
-                    if (isset($aAttributesDefinitions[$key]['default']) && $value == $aAttributesDefinitions[$key]['default']) {
+                    if (isset($attributeDefinitions[$key]['default']) && $value == $attributeDefinitions[$key]['default']) {
                         continue;
                     }
-                    if (isset($aAttributesDefinitions[$key]['expression']) && $aAttributesDefinitions[$key]['expression'] > 0) {
-                        if ($aAttributesDefinitions[$key]['expression'] > 1) {
+                    if (isset($attributeDefinitions[$key]['expression']) && $attributeDefinitions[$key]['expression'] > 0) {
+                        if ($attributeDefinitions[$key]['expression'] > 1) {
                             $value = '{' . $value . '}';
                         }
                         $LEM->ProcessString($value, $qid, $qReplacement, 1, 1, false, false);
@@ -10023,7 +10405,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                 }
                 ++$i;
                 $subQeqn = '&nbsp;';
-                if (isset($LEM->subQrelInfo[$qid][$rowdivid])) {
+                // Ranking: The rank fields are named after the first ranking items, but the filters with these row ids belong to the items (shown below)
+                if ($q['info']['type'] != Question::QT_R_RANKING && isset($LEM->subQrelInfo[$qid][$rowdivid])) {
                     $sq = $LEM->subQrelInfo[$qid][$rowdivid];
                     $subQeqn = viewHelper::stripTagsEM($sq['prettyPrintEqn']);   // {' . $sq['eqn'] . '}';  // $sq['prettyPrintEqn'];
                     if ($sq['hasErrors']) {
@@ -10062,17 +10445,36 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             }
 
             //////
-            // SHOW ANSWER OPTIONS FOR ENUMERATED LISTS, AND FOR MULTIFLEXI
+            // SHOW ANSWER OPTIONS FOR ENUMERATED LISTS, AND FOR MULTIFLEXI, AND RANKING ITEMS
             //////
             $answerRows = '';
-            if (isset($LEM->qans[$qid]) || isset($LEM->multiflexiAnswers[$qid])) {
-                $_scale = -1;
-                if (isset($LEM->multiflexiAnswers[$qid])) {
-                    $ansList = $LEM->multiflexiAnswers[$qid];
-                } else {
-                    $ansList = $LEM->qans[$qid];
+            $ansList = [];
+            $rankingItemQids = [];
+            if (isset($LEM->multiflexiAnswers[$qid])) {
+                $ansList = $LEM->multiflexiAnswers[$qid];
+            } elseif (isset($LEM->qans[$qid])) {
+                $ansList = $LEM->qans[$qid];
+            } elseif ($q['info']['type'] == Question::QT_R_RANKING) {
+                // The ranking items are subquestions without value: List them like answer options, with their filter
+                foreach (getSubQuestions($sid, $qid, $_SESSION['LEMlang']) as $rankingItem) {
+                    $ansList['0~' . $rankingItem['title']] = '|' . $rankingItem['question'];
+                    $rankingItemQids[$rankingItem['title']] = $rankingItem['qid'];
                 }
-
+            }
+            // List answer options: Their filters are stored under the row ids Q{qid}_S{aid}, which the answer list does not know
+            $listAnswerRowdivids = [];
+            if (
+                ($q['info']['type'] == Question::QT_L_LIST || $q['info']['type'] == Question::QT_EXCLAMATION_LIST_DROPDOWN)
+                && !empty($LEM->q2subqInfo[$qid]['subqs'])
+            ) {
+                foreach ($LEM->q2subqInfo[$qid]['subqs'] as $listSubq) {
+                    if ($listSubq['csuffix'] != '_Cother') {
+                        $listAnswerRowdivids[substr($listSubq['sqsuffix'], 1)] = $listSubq['rowdivid'];
+                    }
+                }
+            }
+            if (!empty($ansList)) {
+                $_scale = -1;
                 foreach ($ansList as $ans => $value) {
                     $ansInfo = explode('~', (string) $ans);
                     $valParts = explode('|', (string) $value);
@@ -10086,8 +10488,13 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
 
                     $subQeqn = '';
                     $rowdivid = $sgqas[0] . $ansInfo[1];
-                    if ($q['info']['type'] == Question::QT_R_RANKING) {
-                        $rowdivid = 'Q' . $qid . $ansInfo[1];
+                    $valueText = '[VALUE: ' . $valInfo[0] . ']';
+                    if (isset($listAnswerRowdivids[$ansInfo[1]])) {
+                        $rowdivid = $listAnswerRowdivids[$ansInfo[1]];
+                    }
+                    if (isset($rankingItemQids[$ansInfo[1]])) {
+                        $rowdivid = 'Q' . $qid . '_S' . $rankingItemQids[$ansInfo[1]];
+                        $valueText = '';
                     }
                     if (isset($LEM->subQrelInfo[$qid][$rowdivid])) {
                         $sq = $LEM->subQrelInfo[$qid][$rowdivid];
@@ -10109,7 +10516,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                     $answerRows .= "<tr class='LEManswer'>"
                         . "<td>A[" . $ansInfo[0] . "]-" . $i++ . "</td>"
                         . "<td><b>" . $ansInfo[1] . "</b></td>"
-                        . "<td>[VALUE: " . $valInfo[0] . "]" . $subQeqn . "</td>"
+                        . "<td>" . $valueText . $subQeqn . "</td>"
                         . "<td>" . $sAnswerText . "</td>"
                         . "</tr>\n";
                 }
@@ -10254,6 +10661,16 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     }
 
     /**
+     * Returns the survey mode the EM singleton was started with
+     * @return string 'survey', 'group' or 'question'
+     */
+    public static function getLEMsurveyMode()
+    {
+        $LEM =& LimeExpressionManager::singleton();
+        return $LEM->surveyMode;
+    }
+
+    /**
      * This function loads the relevant data about tokens for a survey.
      * If specific token is not given it loads empty values, this is used for
      * question previewing and the like.
@@ -10270,8 +10687,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         if (!$survey->hasTokensTable) {
             return;
         }
-        if ($sToken === null && isset($_SESSION[$this->sessid]['token'])) {
-            $sToken = $_SESSION[$this->sessid]['token'];
+        if ($sToken === null) {
+            $sToken = $this->sessionState()->getToken();
         }
 
         $oToken = Token::model($iSurveyId)->findByAttributes(
@@ -10413,9 +10830,10 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             // Only the list answer itself: Not the other or comment field
             $sgqas = ['Q' . $qid];
         }
+        $sessionState = $this->sessionState();
         $values = [];
         foreach ($sgqas as $sgqa) {
-            $values[$sgqa] = $_SESSION[$this->sessid][$sgqa] ?? null;
+            $values[$sgqa] = $sessionState->getFieldValue($sgqa);
         }
         $keptValues = array_values(array_filter(
             $values,
@@ -10431,7 +10849,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             if ($value === $values[$sgqa]) {
                 continue;
             }
-            $_SESSION[$this->sessid][$sgqa] = $value;
+            $sessionState->setFieldValue($sgqa, $value);
             $this->updatedValues[$sgqa] = [
                 'type'  => $qInfo['type'],
                 'value' => $value,
@@ -10739,12 +11157,13 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     /**
      * Kills the survey session and throws an exception with the specified message.
      * @param string $message If empty, a default message is used.
+     * @return void
      * @throws Exception
      */
     private function throwFatalError($message = null)
     {
         if (empty($message)) {
-            $surveyInfo = getSurveyInfo($this->sid, $_SESSION['LEMlang']);
+            $surveyInfo = getSurveyInfo($this->sid, self::emSessionState()->getLanguage());
             if (!empty($surveyInfo['admin'])) {
                 $message = sprintf(
                     $this->gT("Due to a technical problem, your response could not be saved. Please contact the survey administrator %s (%s) about this problem. You will not be able to proceed with this survey."),

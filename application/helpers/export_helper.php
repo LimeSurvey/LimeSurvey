@@ -771,6 +771,8 @@ function SPSSGetQuery($iSurveyID, $limit = null, $offset = null)
  * @param mixed $Query  The table query to build from
  * @param string $tagname  If the XML tag of the resulting question should be named differently than the table name set it here
  * @param string[] $excludes array of columnames not to include in export
+ * @param int $iSurveyID  The survey ID, only needed for the 'responses' and 'tokens' tables
+ * @return void
  */
 function buildXMLFromQuery($xmlwriter, $Query, $tagname = '', $excludes = array(), $iSurveyID = 0)
 {
@@ -787,6 +789,8 @@ function buildXMLFromQuery($xmlwriter, $Query, $tagname = '', $excludes = array(
 
     // Read table in smaller chunks
     $iStart = 0;
+    // The last chunk is empty when the row count is a multiple of the chunk size, so remember the opened table element
+    $isTableOpen = false;
     do {
         $result = array();
         // data need to be converted to model to be able to decrypt responses and tokens
@@ -828,6 +832,7 @@ function buildXMLFromQuery($xmlwriter, $Query, $tagname = '', $excludes = array(
             }
             $xmlwriter->endElement(); // close columns
             $xmlwriter->startElement('rows');
+            $isTableOpen = true;
         }
         foreach ($result as $Row) {
             $xmlwriter->startElement('row');
@@ -858,7 +863,7 @@ function buildXMLFromQuery($xmlwriter, $Query, $tagname = '', $excludes = array(
         }
         $iStart = $iStart + $iChunkSize;
     } while (count($result) == $iChunkSize);
-    if (count($result) > 0) {
+    if ($isTableOpen) {
         $xmlwriter->endElement(); // close rows
         $xmlwriter->endElement(); // close tablename
     }
@@ -988,8 +993,9 @@ function surveyGetXMLStructure($iSurveyID, $xmlwriter, $exclude = array())
 
         //1Quota members
         $query = "SELECT {{quota_members}}.*
-        FROM {{quota_members}}
-        WHERE {{quota_members}}.sid=$iSurveyID";
+        FROM {{quota_members}}, {{quota}}
+        WHERE {{quota}}.id = {{quota_members}}.quota_id
+        AND {{quota_members}}.sid=$iSurveyID";
         buildXMLFromQuery($xmlwriter, $query);
 
         //Quota languagesettings
@@ -1409,8 +1415,8 @@ function quexml_create_multi(&$question, $qid, $varname, $iResponseID, $fieldmap
             //if regular multiple choice question
             quexml_set_default_value($response, $iResponseID, $Row['qid'], $iSurveyID, $fieldmap, false, true);
         } else {
-            //if array multi style question
-            $dvname = substr((string) $varname, stripos((string) $varname, "_") + 1) . "_" . $Row['qid'];
+            //if array multi style question: The response column is Q<qid>_S<row sqid>_S<column sqid>
+            $dvname = substr((string) $varname, stripos((string) $varname, "_") + 1) . "_S" . $Row['qid'];
             quexml_set_default_value($response, $iResponseID, $qid, $iSurveyID, $fieldmap, $dvname);
         }
 
@@ -1675,6 +1681,36 @@ function quexml_create_question($RowQ, $additional = false)
     return $question;
 }
 
+/**
+ * Add the text of text display questions as directives to a queXML question element
+ *
+ * The directives are inserted after the question text, as the queXML schema expects them there.
+ *
+ * @param DOMElement $question The queXML question element
+ * @param string[] $aTextDisplays Question texts of the text display questions
+ * @param string $position Directive position: "before" or "after" the question
+ * @return void
+ */
+function quexml_add_text_displays($question, $aTextDisplays, $position)
+{
+    global $dom;
+
+    $insertBefore = null;
+    foreach ($question->childNodes as $node) {
+        if ($node->nodeName != "text" && $node->nodeName != "specifier") {
+            $insertBefore = $node;
+            break;
+        }
+    }
+    foreach ($aTextDisplays as $sTextDisplay) {
+        $directive = $dom->createElement("directive");
+        $directive->appendChild($dom->createElement("position", $position));
+        $directive->appendChild($dom->createElement("text", QueXMLCleanup($sTextDisplay)));
+        $directive->appendChild($dom->createElement("administration", "self"));
+        $question->insertBefore($directive, $insertBefore);
+    }
+}
+
 
 /**
  * Export quexml survey.
@@ -1810,39 +1846,17 @@ function quexml_export($surveyi, $quexmllan, $iResponseID = false, $EMreplace = 
             $section->setAttribute('hidetitle', 'true');
         }
 
-        //boilerplate questions convert to sectionInfo elements
-        $Rows = App()->db->createCommand()
-            ->select('*')
-            ->from("{{questions}} q")
-            ->join('{{question_l10ns}} ql', 'q.qid=ql.qid')
-            ->where("q.sid=:sid AND q.gid=:gid AND type LIKE 'X' AND ql.language=:language", array(':sid' => $iSurveyID, ':gid' => $gid, ':language' => $quexmllang))
-            ->order('question_order ASC')
-            ->queryAll();
-
-        foreach ($Rows as $RowQ) {
-            // placeholder substitution
-            if ($EMreplace) {
-                $RowQ['question'] = LimeExpressionManager::ProcessStepString($RowQ['question'], $RowQReplacements, 3, true);
-            }
-            $sectionInfo = $dom->createElement("sectionInfo");
-            $position = $dom->createElement("position", "before");
-            $text = $dom->createElement("text", QueXMLCleanup($RowQ['question']));
-            $administration = $dom->createElement("administration", "self");
-            $sectionInfo->appendChild($position);
-            $sectionInfo->appendChild($text);
-            $sectionInfo->appendChild($administration);
-            $section->appendChild($sectionInfo);
-        }
-
         //foreach question
         $Rows = App()->db->createCommand()
             ->select('*')
             ->from("{{questions}} q")
             ->join('{{question_l10ns}} ql', 'q.qid=ql.qid')
-            ->where("q.sid=:sid AND q.gid=:gid AND q.parent_qid=0 AND ql.language=:language AND q.type NOT LIKE 'X'", [':sid' => $iSurveyID, ':gid' => $gid, ':language' => $quexmllang])
+            ->where("q.sid=:sid AND q.gid=:gid AND q.parent_qid=0 AND ql.language=:language", [':sid' => $iSurveyID, ':gid' => $gid, ':language' => $quexmllang])
             ->order('question_order ASC')
             ->queryAll();
 
+        // Text display questions are printed in front of the next question to keep their position
+        $aTextDisplays = [];
         foreach ($Rows as $RowQ) {
             $type = $RowQ['type'];
             $qid = $RowQ['qid'];
@@ -1851,6 +1865,11 @@ function quexml_export($surveyi, $quexmllan, $iResponseID = false, $EMreplace = 
             if ($EMreplace) {
                 $RowQ['question'] = LimeExpressionManager::ProcessStepString($RowQ['question'], $RowQReplacements, 3, true);
             }
+            if ($type == Question::QT_X_TEXT_DISPLAY) {
+                $aTextDisplays[] = $RowQ['question'];
+                continue;
+            }
+            $iFirstQuestionNode = $section->childNodes->length;
             $other = false;
             if ($RowQ['other'] == 'Y') {
                 $other = true;
@@ -1885,7 +1904,7 @@ function quexml_export($surveyi, $quexmllan, $iResponseID = false, $EMreplace = 
                         //multi-flexi array text
 
                         //foreach question where scale_id = 1 this is a textbox
-                        quexml_create_multi($question, $qid, $sgq . "_S" . $SRow['qid'], $iResponseID, $fieldmap, 1, array('f' => 'text', 'len' => quexml_get_lengthth($qid, 'maximum_chars', 10), 'lab' => ''), false, 1, false, $EMreplace);
+                        quexml_create_multi($question, $qid, $sgq . "_S" . $SRow['qid'], $iResponseID, $fieldmap, 1, array('f' => 'text', 'len' => quexml_get_lengthth($qid, 'maximum_chars', 24), 'lab' => ''), false, 1, false, $EMreplace);
                     }
                     $section->appendChild($question);
                 }
@@ -1984,7 +2003,7 @@ function quexml_export($surveyi, $quexmllan, $iResponseID = false, $EMreplace = 
                         break;
                     case "Q": //Multiple short text
                         quexml_create_subQuestions($question, $qid, $sgq, $iResponseID, $fieldmap, false, false, false, $EMreplace);
-                        $response->appendChild(QueXMLCreateFree("text", quexml_get_lengthth($qid, "maximum_chars", "10"), ""));
+                        $response->appendChild(QueXMLCreateFree("text", quexml_get_lengthth($qid, "maximum_chars", "24"), ""));
                         $question->appendChild($response);
                         break;
                     case "K": //MULTIPLE NUMERICAL
@@ -2064,8 +2083,39 @@ function quexml_export($surveyi, $quexmllan, $iResponseID = false, $EMreplace = 
 
                 $section->appendChild($question);
             }
+
+            // An array without subquestions adds no question element: Keep the text for the next one
+            $firstQuestion = $section->childNodes->item($iFirstQuestionNode);
+            if (!empty($aTextDisplays) && $firstQuestion) {
+                quexml_add_text_displays($firstQuestion, $aTextDisplays, "before");
+                $aTextDisplays = [];
+            }
         }
 
+        // Text display questions at the end of a group are printed after the last question
+        if (!empty($aTextDisplays)) {
+            $lastQuestion = null;
+            foreach ($section->childNodes as $node) {
+                if ($node->nodeName == "question") {
+                    $lastQuestion = $node;
+                }
+            }
+            if ($lastQuestion) {
+                quexml_add_text_displays($lastQuestion, $aTextDisplays, "after");
+            } else {
+                // Group without other questions: Print them as section info
+                foreach ($aTextDisplays as $sTextDisplay) {
+                    $sectionInfo = $dom->createElement("sectionInfo");
+                    $position = $dom->createElement("position", "before");
+                    $text = $dom->createElement("text", QueXMLCleanup($sTextDisplay));
+                    $administration = $dom->createElement("administration", "self");
+                    $sectionInfo->appendChild($position);
+                    $sectionInfo->appendChild($text);
+                    $sectionInfo->appendChild($administration);
+                    $section->appendChild($sectionInfo);
+                }
+            }
+        }
 
         $questionnaire->appendChild($section);
     }
@@ -2733,7 +2783,7 @@ function tsvSurveyExport($surveyid)
     $aSurveyLanguages = $survey->getAllLanguages();
 
     // Advanced question attributes : @todo get used question attribute by question in survey ?
-    $aQuestionAttributes = array_keys(\LimeSurvey\Helpers\questionHelper::getAttributesDefinitions());
+    $aQuestionAttributes = array_keys(QuestionAttribute::getAllAttributesSettings());
     sort($aQuestionAttributes);
     $fields = array_merge($aBaseFields, $aQuestionAttributes);
     // Reusing existing XML function to get data for exporting into TSV format

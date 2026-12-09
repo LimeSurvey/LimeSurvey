@@ -17,7 +17,9 @@
  * About Theme Options Path Treatment - Theme Options Path Prefix
  * =========================
  *
- * Path sanitization is applied to all Theme Options ('options' attribute) that match an existing path or a "virtual" path.
+ * Path sanitization is applied to all Theme Options ('options' attribute) that match an existing path
+ * or a "virtual" path, as long as the value is a "virtual" path or has an image file extension.
+ * Other values are left untouched.
  *
  * The paths allowed in Theme Options are restricted to three categories:
  *
@@ -80,6 +82,20 @@ class SurveyThemeHelper
     }
 
     /**
+     * Returns true if $value ends with one of the allowed theme image file extensions
+     * (see the 'allowedthemeimageformats' setting).
+     * It doesn't check if the file exists.
+     *
+     * @param string $value
+     * @return boolean
+     */
+    public static function hasImageExtension($value)
+    {
+        $extension = strtolower(pathinfo($value, PATHINFO_EXTENSION));
+        return in_array($extension, LSYii_ImageValidator::getAllowedExtensions(), true);
+    }
+
+    /**
      * Returns a list of themes found in the $folder, in the form
      * of an array where the key is the theme name, and value is
      * the theme's path.
@@ -110,10 +126,53 @@ class SurveyThemeHelper
         return  $templateList;
     }
 
+    /**
+     * Checks that a name is a theme folder that exists directly in the user or standard survey theme folder.
+     *
+     * @param mixed $templateName the theme name from the request
+     * @return bool true if the name is an existing theme folder, false otherwise
+     */
+    public static function isExistingThemeFolder($templateName)
+    {
+        if (!is_string($templateName) || $templateName === '') {
+            return false;
+        }
+        return array_key_exists($templateName, self::getTemplateInUpload())
+            || array_key_exists($templateName, self::getTemplateInStandard());
+    }
+
+    /**
+     * Checks whether a theme name points to a folder directly inside the user survey theme folder.
+     * Unlike isExistingThemeFolder(), this is not cached, so it also works for folders created during the request.
+     *
+     * @param string $templateName the theme name
+     * @return bool true if the name resolves to a direct subfolder of the user theme folder
+     */
+    public static function isUserThemeSubfolder($templateName)
+    {
+        $templateName = (string) $templateName;
+        if ($templateName === '' || $templateName === '.' || $templateName === '..' || strpbrk($templateName, "/\\\0") !== false) {
+            return false;
+        }
+        $userThemeRootDir = realpath(Yii::app()->getConfig("userthemerootdir"));
+        $templateDir = realpath(Yii::app()->getConfig("userthemerootdir") . DIRECTORY_SEPARATOR . $templateName);
+        return $userThemeRootDir !== false
+            && $templateDir !== false
+            && is_dir($templateDir)
+            && dirname($templateDir) === $userThemeRootDir;
+    }
+
+    /**
+     * Finds the folder of a config.xml nested inside a user theme folder..
+     *
+     * @param string $templateName the theme folder name
+     * @return string|null the folder path with a trailing directory separator, or null if none was found
+     */
     public static function getNestedThemeConfigPath($templateName)
     {
         $directory = Yii::app()->getConfig("userthemerootdir") . DIRECTORY_SEPARATOR . $templateName;
-        $paths = CFileHelper::findFiles($directory, ['level' => 200]);
+        // macOS metadata folders (__MACOSX) are skipped, so their "._config.xml" copies are never used.
+        $paths = CFileHelper::findFiles($directory, ['level' => 200, 'exclude' => ['__MACOSX']]);
         foreach ($paths as $path) {
             if (str_contains($path, 'config.xml')) {
                 return substr($path, 0, strrpos($path, '/') + 1);
@@ -436,6 +495,11 @@ class SurveyThemeHelper
         }
         // If the value starts with 'invalid:', skip it.
         if (stripos($value, 'invalid:', 0) === 0) {
+            return $value;
+        }
+        // Only image paths are handled. Other values (eg. a CSS file path in a custom theme option)
+        // are kept as they are, otherwise they would be turned into an image virtual path.
+        if (!self::isVirtualPath($value) && !self::hasImageExtension($value)) {
             return $value;
         }
         // Validation A - If option value is a path that matches a virtual path, transform the value to the virtual path

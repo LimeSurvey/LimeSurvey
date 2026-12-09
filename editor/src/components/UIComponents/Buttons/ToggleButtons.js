@@ -1,6 +1,6 @@
 import classNames from 'classnames'
-import { useEffect, useState } from 'react'
-import { ToggleButton, ButtonGroup, Form } from 'react-bootstrap'
+import { Fragment, useEffect, useState } from 'react'
+import { ToggleButton, ButtonGroup } from 'react-bootstrap'
 
 import { useAppState } from 'hooks'
 import { STATES } from 'helpers'
@@ -10,7 +10,8 @@ import {
   ONOFF_BOOLEAN,
 } from 'helpers/options'
 import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
-import { useQueryClient } from '@tanstack/react-query'
+
+import { SettingLabel, useSettingLabelIds } from '../SettingLabel/SettingLabel'
 
 const getTwoConditions = () => getOnOffOptions(ONOFF_BOOLEAN)
 
@@ -27,6 +28,7 @@ export const ToggleButtons = ({
   value = '',
   defaultValue,
   labelText,
+  helpText = '',
   onOffToggle = true,
   name,
   height,
@@ -41,33 +43,19 @@ export const ToggleButtons = ({
   disabled,
   overlayMessage,
 }) => {
-  const [canUseAppState, setCanUseAppState] = useState(false)
-
-  useEffect(() => {
-    try {
-      useQueryClient()
-      setCanUseAppState(true)
-    } catch (error) {
-      setCanUseAppState(false)
-    }
-  }, [])
-
   const [options, setOptions] = useState([])
-  const [isSurveyActive] = canUseAppState
-    ? useAppState(STATES.IS_SURVEY_ACTIVE)
-    : [true]
-  const [hasSurveyUpdatePermission] = canUseAppState
-    ? useAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION)
-    : [true]
-
+  const settingIds = useSettingLabelIds(helpText)
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
   const isDisabled =
     disabled ||
-    (isSurveyActive && activeDisabled) ||
+    activeDisabled ||
     (!hasSurveyUpdatePermission && noPermissionDisabled) ||
     noAccessDisabled
   const toolTip = overlayMessage
     ? overlayMessage
-    : isSurveyActive && activeDisabled
+    : activeDisabled
       ? getTooltipMessages().ACTIVE_DISABLED
       : getTooltipMessages().NO_PERMISSION
 
@@ -105,35 +93,50 @@ export const ToggleButtons = ({
           isSecondary,
         })}
       >
-        {labelText && <Form.Label className="ui-label">{labelText}</Form.Label>}
-        <ButtonGroup id={id}>
+        {labelText && (
+          <SettingLabel
+            labelText={labelText}
+            helpText={helpText}
+            id={settingIds.labelId}
+            helpId={settingIds.helpId}
+          />
+        )}
+        <ButtonGroup
+          id={id}
+          aria-labelledby={labelText ? settingIds.labelId : undefined}
+          aria-describedby={settingIds.describedBy}
+        >
           {options.map((option, index) => (
-            <ToggleButton
-              data-testid={`toggleButton-${id}-option-${index}`}
-              key={`toggleButton-${id}-option-${index}`}
-              id={`toggleButton-${id}-option-${index}`}
-              name={name || id || labelText}
-              variant="outline-lime-toggle"
-              value={option.value}
-              checked={isChecked(option)}
-              onClick={() => handleChange(option)}
-              className="toggle-button"
-              disabled={isDisabled || option.disabled}
-              type="radio"
-            >
-              <div
-                style={{ height: height && height }}
-                className={`d-flex gap-2 justify-content-center align-items-center ${optionTextClassName}`}
-              >
-                {option.icon && (
-                  <option.icon
-                    size={24}
-                    color={isChecked(option) ? '#515567' : '#6e748c'} // $g-750 and $g-700
-                  />
-                )}
-                {option.name}
-              </div>
-            </ToggleButton>
+            <Fragment key={`toggleButton-${id}-option-${index}`}>
+              {option.control ?? (
+                <ToggleButton
+                  data-testid={`toggleButton-${id}-option-${index}`}
+                  id={`toggleButton-${id}-option-${index}`}
+                  name={name || id || labelText}
+                  variant="outline-lime-toggle"
+                  value={option.value}
+                  checked={isChecked(option)}
+                  onClick={() => handleChange(option)}
+                  className="toggle-button"
+                  disabled={isDisabled || option.disabled}
+                  type="radio"
+                >
+                  <div
+                    style={{ height: height && height }}
+                    className={`d-flex gap-2 justify-content-center align-items-center ${optionTextClassName}`}
+                  >
+                    {option.icon && (
+                      <option.icon
+                        size={24}
+                        // The text colour of the button, which also follows the admin theme and the dark mode
+                        color="currentColor"
+                      />
+                    )}
+                    {option.name}
+                  </div>
+                </ToggleButton>
+              )}
+            </Fragment>
           ))}
         </ButtonGroup>
       </div>

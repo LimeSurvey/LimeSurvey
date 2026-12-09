@@ -6,7 +6,17 @@
 
 $(document).on('ready pjax:scriptcomplete',function () {
     $('div.array-multi-flexi-text table.show-totals input:enabled').keyup(updatetotals);
-    $('div.array-multi-flexi-text table.show-totals input:enabled').each(updatetotals);
+    // Initial totals: Sum each table once, not once per input
+    $('div.array-multi-flexi-text table.show-totals').each(function () {
+        var inputs = $(this).find('input:enabled');
+        if (!inputs.length) {
+            return;
+        }
+        inputs.each(function () {
+            stripInvalidInput(this);
+        });
+        sumTable(this);
+    });
     $('div.array-multi-flexi-text table.show-totals tr.subquestion-list').on('relevance:on relevance:off', function(){
         sumTable(this);
     });
@@ -20,14 +30,25 @@ $(document).on('ready pjax:scriptcomplete',function () {
 
 function updatetotals(e) {
     console.ls.log(e);
-    var inputValue = $(this).val();
+    if (stripInvalidInput(this)) {
+        sumTable(this);
+    }
+}
+
+/**
+ * Removes the last character of the input value if the value is not a valid number
+ * @param {HTMLInputElement} element
+ * @return {boolean} true if the value was valid
+ */
+function stripInvalidInput(element) {
+    var inputValue = $(element).val();
 
     if (!normalizeValue(inputValue)) {
-        $(this).val(inputValue.substring(0, (inputValue.length - 1)));
-        return;
+        $(element).val(inputValue.substring(0, (inputValue.length - 1)));
+        return false;
     }
 
-    sumTable(this);
+    return true;
 }
 
 function sumTable(element) {
@@ -41,7 +62,7 @@ function sumTable(element) {
         //find the elements in the current row and sum it
         $(this).find('input:enabled:visible').each(function () {
             //sum the values
-            var value = normalizeValue($(this).val());
+            var value = getSumValue($(this).val());
             sum = sum.plus(value);
         });
         //set the value of currents rows sum to the total-combat element in the current row
@@ -63,7 +84,7 @@ function sumTable(element) {
             var sum = new Decimal(0);
             $iRow.each(function () {
                 var item = $($(this).find('td').get((i - 1))).find('input:enabled:visible'),
-                    val = normalizeValue($(item).val());
+                    val = getSumValue($(item).val());
                 //sum the values
                 sum = sum.plus(val);
             });
@@ -81,6 +102,21 @@ function formatValue(sValue) {
     var sRadix = LSvar.sLEMradix;
     sValue = sValue.replace('.', sRadix);
     return sValue;
+}
+
+/**
+ * Get the value to add to the totals
+ * Use the same rule as the numeric check (isLEMnumeric): comma is a number only when the radix is comma (#16878)
+ * An invalid value counts 0 and the answer is kept as typed: the numbers_only validation shows the error
+ * An incomplete value (like -.) counts 0 too: Decimal throws an error on false
+ * @param {string} aValue
+ * @return {Decimal}
+ */
+function getSumValue(aValue) {
+    if (!isLEMnumeric(aValue)) {
+        return new Decimal(0);
+    }
+    return normalizeValue(aValue) || new Decimal(0);
 }
 
 function normalizeValue(aValue) {
