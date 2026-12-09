@@ -20563,6 +20563,12 @@ table [class^=ri-], table [class*=" ri-"] {
   border-radius: 0;
 }
 
+.label-move-handle:focus-visible {
+  outline: 2px solid #C9B8FF;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .pagination {
   margin: 0;
 }
