@@ -1,7 +1,13 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 
 import 'tests/mocks'
-import { renderWithProviders, setSurveyUpdatePermission } from 'tests/testUtils'
+import {
+  renderWithProviders,
+  setAppState,
+  setSurveyUpdatePermission,
+} from 'tests/testUtils'
+import { STATES } from 'helpers'
+import { PermissionArea } from 'providers/PermissionArea'
 
 import { ImageAttributes } from './ImageAttributes'
 
@@ -94,5 +100,74 @@ describe('ImageAttributes', () => {
     screen
       .getAllByRole('radio')
       .forEach((radio) => expect(radio).toBeDisabled())
+  })
+})
+
+// E.g. the welcome image: The settings lock by the survey settings permission,
+// but uploading adds a file to the survey, which needs the survey content
+// permission, as the server checks
+describe('ImageAttributes in the survey settings', () => {
+  afterEach(async () => {
+    await setSurveyUpdatePermission(true)
+    await setAppState(STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION, true)
+  })
+
+  const image = JSON.stringify({
+    image_path: '/upload/image.png',
+    image_alt_text: 'A lime',
+  })
+  const renderInSettings = (value, update = jest.fn()) =>
+    renderWithProviders(
+      <div>
+        <PermissionArea
+          permission={STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION}
+        >
+          <ImageAttributes
+            value={value}
+            update={update}
+            noPermissionDisabled={true}
+          />
+        </PermissionArea>
+      </div>
+    )
+
+  test('Should allow the upload with both permissions', async () => {
+    await renderInSettings()
+
+    expect(getDropZone()).not.toHaveClass('disabled')
+  })
+
+  test('Should hide the empty upload without the survey content permission', async () => {
+    await renderInSettings()
+    await setSurveyUpdatePermission(false)
+
+    expect(screen.queryByTestId('add-image-or-video')).toBeNull()
+  })
+
+  test('Should not offer to replace a set image without the survey content permission', async () => {
+    await renderInSettings(image)
+    await setSurveyUpdatePermission(false)
+
+    expect(screen.queryByRole('button', { name: 'Replace image' })).toBeNull()
+  })
+
+  // Removing and the other image options only change the survey setting
+  test('Should let a set image be removed and changed without the survey content permission', async () => {
+    const update = jest.fn()
+    await renderInSettings(image, update)
+    await setSurveyUpdatePermission(false)
+
+    expect(screen.getByTestId('alt-text')).not.toHaveAttribute('readonly')
+    fireEvent.click(screen.getByRole('button', { name: 'Delete image' }))
+
+    expect(update).toHaveBeenCalled()
+  })
+
+  test('Should lock a set image without the survey settings permission', async () => {
+    await renderInSettings(image)
+    await setAppState(STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION, false)
+
+    expect(screen.queryByRole('button', { name: 'Delete image' })).toBeNull()
+    expect(screen.getByTestId('alt-text')).toHaveAttribute('readonly')
   })
 })

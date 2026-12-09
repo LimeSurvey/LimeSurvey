@@ -9,7 +9,7 @@ import {
   ToggleButtons,
 } from 'components/UIComponents'
 import { DeleteIconFilled, EditIcon } from 'components/icons'
-import { useFileService } from 'hooks'
+import { useAppState, useFileService } from 'hooks'
 import { useFieldLock } from 'hooks/useFieldLock'
 import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 import {
@@ -17,7 +17,7 @@ import {
   getAndGenerateImageStyles,
   getClearedImageObject,
 } from 'helpers/surveyImage'
-import { getYesNoOptions, isTrue } from 'helpers'
+import { getYesNoOptions, isTrue, STATES } from 'helpers'
 import classNames from 'classnames'
 
 // Stable empty object reference so the `value` prop doesn't change identity
@@ -34,7 +34,8 @@ const EMPTY_IMAGE_VALUE = {}
  * @param {boolean} props.isSimpleSettings Whether the image is shown in the simple settings.
  * @param {boolean} props.disabled Whether the image is disabled for another reason.
  * @param {boolean} props.activeDisabled Whether the image is locked because the survey is active.
- * @param {boolean} props.noPermissionDisabled Whether the image is locked without survey update permission.
+ * @param {boolean} props.noPermissionDisabled Whether the image is locked without the permission of its
+ *   area. Uploading also needs the survey content permission, removing doesn't.
  * @param {boolean} props.noAccessDisabled Whether the image is locked because the user has no access to it.
  * @param {string} props.wrapperClass Extra classes for the wrapper.
  * @returns {?JSX.Element} The image attributes, or nothing when the user may not upload and no image is set.
@@ -55,6 +56,13 @@ export const ImageAttributes = ({
     noPermissionDisabled,
     noAccessDisabled,
   })
+  // Uploading adds a file to the survey, which needs the survey content
+  // permission, as the server checks. In the survey settings (the welcome
+  // image), removing and the other options only change the setting.
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
+  const isUploadLocked = noPermissionDisabled && !hasSurveyUpdatePermission
   const charLimit = 125
   const [imageState, setImageState] = useState(() =>
     getImageObjectFromJsonData(value)
@@ -168,7 +176,7 @@ export const ImageAttributes = ({
   }
 
   // Users who may not upload see nothing of an empty image setting
-  if (isPermissionLocked && !previewUrl) {
+  if ((isPermissionLocked || isUploadLocked) && !previewUrl) {
     return null
   }
 
@@ -189,6 +197,7 @@ export const ImageAttributes = ({
             dataTestId="add-image-or-video"
             trashIconEnabled={false}
             disabled={isDisabled}
+            uploadDisabled={isUploadLocked}
             fixedHeight="80px"
           />
         </TooltipContainer>
@@ -201,14 +210,16 @@ export const ImageAttributes = ({
                 className="mt-2 d-flex justify-content-end"
                 data-testid="image-or-video-edit-delete"
               >
-                <Button
-                  className="ms-2 btn-sm-sidebar"
-                  onClick={() => dropzoneRef.current?.open()}
-                  variant="secondary"
-                  aria-label={t('Replace image')}
-                >
-                  <EditIcon className="fill-current" width={16} height={16} />
-                </Button>
+                {!isUploadLocked && (
+                  <Button
+                    className="ms-2 btn-sm-sidebar"
+                    onClick={() => dropzoneRef.current?.open()}
+                    variant="secondary"
+                    aria-label={t('Replace image')}
+                  >
+                    <EditIcon className="fill-current" width={16} height={16} />
+                  </Button>
+                )}
                 <Button
                   onClick={handleDeleteImage}
                   variant="secondary"
