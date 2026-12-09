@@ -76,14 +76,8 @@ class UploaderController extends SurveyController
             viewHelper::disableHtmlLogging();
         }
         if ($sFileGetContentFiltered) {
-            if (substr($sFileGetContentFiltered, 0, 6) == 'futmp_') {
-                $sFileDir = $tempdir . '/upload/';
-            } elseif (substr($sFileGetContentFiltered, 0, 3) == 'fu_') {
-                // Need to validate $_SESSION['srid'], and this file is from this srid !
-                $sFileDir = "{$uploaddir}/surveys/{$surveyid}/files/";
-            } else {
-                throw new CHttpException(400); // See for debug > 1
-            }
+            // Only files this session owns may be read (see resolveOwnedUploadDir)
+            $sFileDir = self::resolveOwnedUploadDir($sFileGetContentFiltered, $sessionState, $tempdir, $uploaddir, $oSurvey, $sLanguage);
             if (is_file($sFileDir . $sFileGetContentFiltered)) {
                 // Validate file before else 500 error by getMimeType
                 $mimeType = LSFileHelper::getMimeType($sFileDir . $sFileGetContentFiltered, null, false);
@@ -97,36 +91,12 @@ class UploaderController extends SurveyController
                 Yii::app()->end();
             }
         } elseif ($bDelete) {
-            if (substr((string) $sFileName, 0, 6) == 'futmp_') {
-                $sFileDir = $tempdir . '/upload/';
-            } elseif (substr((string) $sFileName, 0, 3) == 'fu_') {
-                // Need to validate $_SESSION['srid'], and this file is from this srid !
-                $sFileDir = "{$uploaddir}/surveys/{$surveyid}/files/";
-            } else {
-                throw new CHttpException(400); // See for debug > 1
+            // A saved file may only be deleted from the session's own response (see resolveOwnedUploadDir)
+            $sFileDir = self::resolveOwnedUploadDir($sFileNameFiltered, $sessionState, $tempdir, $uploaddir, $oSurvey, $sLanguage);
+            // Keep the session answer in step with the deletion of a saved file
+            if (substr($sFileNameFiltered, 0, 3) == 'fu_') {
+                $sessionState->removeSavedUploadFile($sFileNameFiltered, self::getUploadFieldNames($oSurvey, $sLanguage));
             }
-            if (isset($_SESSION[$sFieldName])) {
-                // We already have $sFieldName ?
-                $sJSON = $_SESSION[$sFieldName] ?? '';
-                $aFiles = json_decode(stripslashes($sJSON), true) ?? [];
-
-                if (substr((string) $sFileName, 0, 3) == 'fu_') {
-                    $iFileIndex = 0;
-                    $found = false;
-                    foreach ($aFiles as $aFile) {
-                        if ($aFile['filename'] == $sFileName) {
-                            $found = true;
-                            break;
-                        }
-                        $iFileIndex++;
-                    }
-                    if ($found == true) {
-                        unset($aFiles[$iFileIndex]);
-                    }
-                    $_SESSION[$sFieldName] = ls_json_encode($aFiles);
-                }
-            }
-            //var_dump($sFileDir.$sFilename);
             // Return some json to do a beautiful text
             if (@unlink($sFileDir . $sFileNameFiltered)) {
                 echo sprintf(gT('File %s deleted'), CHtml::encode($sOriginalFileName));
@@ -478,6 +448,61 @@ class UploaderController extends SurveyController
         </html>';
         App()->getClientScript()->render($body);
         echo $body;
+    }
+
+    /**
+     * Resolves the directory holding a requested upload file, after checking
+     * that the current session is allowed to access it.
+     *
+     * Saved files (fu_…) must belong to the response loaded in this session, so
+     * one participant can no longer download or delete the files of another even
+     * though the fu_… names are exposed in the response export. Pending files
+     * (futmp_…) carry no such check: their names are never persisted anywhere a
+     * third party can read and are 15 CSPRNG characters, so they cannot be
+     * guessed, brute-forced or obtained by anyone but the uploading session.
+     *
+     * @param string $filename sanitized file name (futmp_… or fu_…)
+     * @param SurveySessionState $sessionState the current survey session
+     * @param string $tempdir the configured temp directory
+     * @param string $uploaddir the configured upload directory
+     * @param Survey $oSurvey the survey the file belongs to
+     * @param string $language the survey language, to build the field map
+     * @return string the directory holding the file, with a trailing slash
+     * @throws CHttpException 400 on an unknown prefix, 403 when the saved file is not owned
+     */
+    private static function resolveOwnedUploadDir($filename, SurveySessionState $sessionState, $tempdir, $uploaddir, $oSurvey, $language)
+    {
+        if (substr((string) $filename, 0, 6) == 'futmp_') {
+            return $tempdir . '/upload/';
+        }
+        if (substr((string) $filename, 0, 3) == 'fu_') {
+            if (!$sessionState->ownsSavedUploadFile($filename, self::getUploadFieldNames($oSurvey, $language))) {
+                throw new CHttpException(403);
+            }
+            return "{$uploaddir}/surveys/{$oSurvey->sid}/files/";
+        }
+        throw new CHttpException(400); // See for debug > 1
+    }
+
+    /**
+     * Returns the response field names of a survey's file upload questions, so a
+     * file's ownership is checked only against genuine upload answers and never
+     * against a free-text answer a participant could craft to look like a file list.
+     *
+     * @param Survey $oSurvey the survey
+     * @param string $language the survey language
+     * @return string[] the field names of the file upload questions
+     */
+    private static function getUploadFieldNames($oSurvey, $language)
+    {
+        $fieldMap = createFieldMap($oSurvey, 'short', false, false, $language);
+        $uploadFieldNames = [];
+        foreach ($fieldMap as $fieldName => $fieldInfo) {
+            if (isset($fieldInfo['type']) && $fieldInfo['type'] === Question::QT_VERTICAL_FILE_UPLOAD) {
+                $uploadFieldNames[] = $fieldName;
+            }
+        }
+        return $uploadFieldNames;
     }
 
     /**

@@ -9431,27 +9431,51 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                                 // if the files have not been saved already,
                                 // move the files from tmp to the files folder
                                 if (!empty($aFiles) && is_array($aFiles)) {
-                                    $iSize = count($aFiles);
+                                    // The saved file names (fu_…) already stored in this response for this question.
+                                    // A posted answer may only keep those, plus files moved from this session's own
+                                    // temp uploads. This stops a participant from claiming another participant's saved
+                                    // file by putting its fu_… name (exposed in the response export) in their answer.
+                                    $previousSavedNames = [];
+                                    $previousFiles = json_decode((string) $sessionState->getFieldValue($sq, ''));
+                                    if (is_array($previousFiles)) {
+                                        foreach ($previousFiles as $previousFile) {
+                                            if (isset($previousFile->filename)) {
+                                                $previousSavedNames[] = $previousFile->filename;
+                                            }
+                                        }
+                                    }
                                     // Move the (unmoved, temp) files from temp to files directory.
                                     $tmp = $LEM->surveyOptions['tempdir'] . 'upload' . DIRECTORY_SEPARATOR;
+                                    $keptFiles = [];
                                     // Check all possible file uploads
-                                    for ($i = 0; $i < $iSize; $i++) {
-                                        $aFiles[$i]->name = sanitize_filename($aFiles[$i]->name, false, false, true);
-                                        $aFiles[$i]->filename = get_absolute_path($aFiles[$i]->filename);
-                                        if (file_exists($tmp . $aFiles[$i]->filename)) {
+                                    foreach ($aFiles as $file) {
+                                        $file->name = sanitize_filename($file->name, false, false, true);
+                                        $file->filename = get_absolute_path($file->filename);
+                                        if (file_exists($tmp . $file->filename)) {
+                                            // A pending file submitted from this session: move it into the response
                                             $sDestinationFileName = 'fu_' . randomChars(15);
                                             if (!is_dir($LEM->surveyOptions['target'])) {
                                                 mkdir($LEM->surveyOptions['target'], 0777, true);
                                             }
-                                            if (!rename($tmp . $aFiles[$i]->filename, $LEM->surveyOptions['target'] . $sDestinationFileName)) {
+                                            if (!rename($tmp . $file->filename, $LEM->surveyOptions['target'] . $sDestinationFileName)) {
                                                 echo "Error moving file to target destination";
                                             }
-                                            $aFiles[$i]->filename = $sDestinationFileName;
+                                            $file->filename = $sDestinationFileName;
+                                        } elseif (!in_array($file->filename, $previousSavedNames, true)) {
+                                            // Neither a pending upload of this session nor already part of this
+                                            // response: a foreign file name was injected into the answer, drop it.
+                                            continue;
                                         }
                                         /* Sanitize size */
-                                        $aFiles[$i]->size = floatval($aFiles[$i]->size);
+                                        $file->size = floatval($file->size);
+                                        $keptFiles[] = $file;
                                     }
-                                    $value = ls_json_encode($aFiles);  // so that EM doesn't try to parse it.
+                                    if (!empty($keptFiles)) {
+                                        $value = ls_json_encode($keptFiles);  // so that EM doesn't try to parse it.
+                                    } else {
+                                        // All files removed or rejected: '' instead of an empty list so its correctly validated when mandatory
+                                        $value = '';
+                                    }
                                 } else {
                                     // All files removed: '' instead of an empty list so its correctly validated when mandatory
                                     $value = '';

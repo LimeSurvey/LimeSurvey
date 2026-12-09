@@ -522,4 +522,47 @@ class SurveySessionStateTest extends TestCase
         $this->assertNull($state->getRefUrl());
         $this->assertFalse($state->hasFieldArray());
     }
+
+    /**
+     * @testdox ownsSavedUploadFile only trusts fu_ names stored in real upload fields
+     */
+    public function testOwnsSavedUploadFileIsScopedToUploadFields()
+    {
+        $state = new SurveySessionState(1);
+        // A genuine upload answer, and a free-text answer crafted to look like a file list
+        $state->setFieldValue('1X2X3', '[{"filename":"fu_own"}]');
+        $state->setFieldValue('1X2X4', '[{"filename":"fu_victim"}]');
+
+        $uploadFields = ['1X2X3'];
+
+        // Own file, stored in an upload field, is accepted
+        $this->assertTrue($state->ownsSavedUploadFile('fu_own', $uploadFields));
+        // A foreign name injected into a non-upload answer must NOT grant ownership (the IDOR bypass)
+        $this->assertFalse($state->ownsSavedUploadFile('fu_victim', $uploadFields));
+        // Unknown name is rejected
+        $this->assertFalse($state->ownsSavedUploadFile('fu_missing', $uploadFields));
+        // Without upload fields nothing is owned
+        $this->assertFalse($state->ownsSavedUploadFile('fu_own', []));
+    }
+
+    /**
+     * @testdox removeSavedUploadFile drops a file only from an upload field and empties to ''
+     */
+    public function testRemoveSavedUploadFileScopedAndEmptiesToString()
+    {
+        $state = new SurveySessionState(1);
+        $state->setFieldValue('1X2X3', '[{"filename":"fu_a"},{"filename":"fu_b"}]');
+        // A free-text answer that happens to name the same file must be left untouched
+        $state->setFieldValue('1X2X4', '[{"filename":"fu_a"}]');
+
+        $uploadFields = ['1X2X3'];
+
+        $state->removeSavedUploadFile('fu_a', $uploadFields);
+        $this->assertSame([['filename' => 'fu_b']], json_decode($state->getFieldValue('1X2X3'), true));
+        $this->assertSame('[{"filename":"fu_a"}]', $state->getFieldValue('1X2X4'));
+
+        // Removing the last file empties the field to '' (matches the submit path, so mandatory still validates as unanswered)
+        $state->removeSavedUploadFile('fu_b', $uploadFields);
+        $this->assertSame('', $state->getFieldValue('1X2X3'));
+    }
 }
