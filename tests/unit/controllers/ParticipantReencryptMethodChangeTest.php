@@ -126,6 +126,8 @@ class ParticipantReencryptMethodChangeTest extends TestBaseClass
     /** An encrypted extra attribute is not a participants column : the core save must not use it. */
     public function testCompleteRunWithEncryptedExtraAttribute(): void
     {
+        /* Only the extra attribute is encrypted, whatever the configuration of the test environment (rolled back in tearDown) */
+        Yii::app()->db->createCommand()->update('{{participant_attribute_names}}', ['encrypted' => 'N'], "core_attribute = 'Y'");
         $attributeName = new ParticipantAttributeName();
         $attributeName->attribute_type = 'TB';
         $attributeName->defaultname = 'reencryptextra';
