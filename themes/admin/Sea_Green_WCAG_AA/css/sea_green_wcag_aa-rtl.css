@@ -21701,17 +21701,17 @@ input[type=checkbox]:focus-visible:after {
   box-shadow: 0 0 0 2px #fff !important;
 }
 
-input[type=checkbox]:focus-visible {
+input[type=checkbox]:focus-visible:not(.organize-columns-item input) {
   outline: none !important;
   box-shadow: none !important;
 }
 
-.checkbox input[type=checkbox]:focus-visible {
+.checkbox input[type=checkbox]:focus-visible:not(.organize-columns-item input) {
   outline: none !important;
   box-shadow: none !important;
 }
 
-.checkbox-inline input[type=checkbox]:focus-visible {
+.checkbox-inline input[type=checkbox]:focus-visible:not(.organize-columns-item input) {
   outline: none !important;
   box-shadow: none !important;
 }
