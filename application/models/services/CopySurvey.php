@@ -142,7 +142,8 @@ class CopySurvey
                 $this->copyConditions(
                     $mappingGroupIdsAndQuestionIds['questionIds'],
                     $mappingGroupIdsAndQuestionIds['questionGroupIds'],
-                    $destinationSurvey->sid
+                    $destinationSurvey->sid,
+                    $mappingGroupIdsAndQuestionIds['subquestionIds'] ?? []
                 );
             } else {
                 $copySurveyResult->setWarnings(gT("Conditions were not copied because question/group mappings are missing."));
@@ -681,14 +682,15 @@ class CopySurvey
      *
      * Each condition stays in its scenario. A condition on a participant attribute has no source question
      * (cqid 0) and no IDs in its field name ("{TOKEN:ATTRIBUTE_1}"), so both are copied unchanged.
+     * A value like "@Q12_S34@" compares with the answer of another question and gets the IDs of the copy.
      *
-     * @param array $mappingQuestionIds
-     * @param array $mappingGroupIds
+     * @param array $mappingQuestionIds source question ID => copied question ID
+     * @param array $mappingGroupIds source group ID => copied group ID
      * @param int $destinationSurveyId
+     * @param array $mappingSubquestionIds source subquestion ID => copied subquestion ID
      * @return int number of conditions copied
-     * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      */
-    private function copyConditions($mappingQuestionIds, $mappingGroupIds, $destinationSurveyId)
+    private function copyConditions($mappingQuestionIds, $mappingGroupIds, $destinationSurveyId, $mappingSubquestionIds = [])
     {
         // find all conditions for the source survey
         // the surveyId is in the attribute "cfieldname"
@@ -700,22 +702,21 @@ class CopySurvey
                 ':sid' => $this->sourceSurvey->sid,
                 ':parent_qid' => 0
             ])
+            ->order('conditions.cid')
             ->queryAll();
 
         $cntConditions = 0;
         foreach ($conditionRows as $conditionRow) {
-            $sourceQuestionId = (int) $conditionRow['cqid'];
-            $isParticipantAttribute = ($sourceQuestionId === 0);
-            if (
-                !isset($mappingQuestionIds[$conditionRow['qid']])
-                || (!$isParticipantAttribute && !isset($mappingQuestionIds[$sourceQuestionId]))
-            ) {
+            $isParticipantAttribute = ((int) $conditionRow['cqid'] === 0);
+            $copiedQuestionId = $mappingQuestionIds[$conditionRow['qid']] ?? null;
+            $copiedSourceQuestionId = $isParticipantAttribute ? 0 : ($mappingQuestionIds[$conditionRow['cqid']] ?? null);
+            if ($copiedQuestionId === null || $copiedSourceQuestionId === null) {
                 // the question of the condition or the question it is based on was not copied
                 continue;
             }
             $condition = new Condition();
-            $condition->qid = $mappingQuestionIds[$conditionRow['qid']];
-            $condition->cqid = $isParticipantAttribute ? 0 : $mappingQuestionIds[$sourceQuestionId];
+            $condition->qid = $copiedQuestionId;
+            $condition->cqid = $copiedSourceQuestionId;
             $condition->scenario = (int) $conditionRow['scenario'];
             //rebuild the cfieldname --> "$iSurveyID . "X" . $iGroupID . "X" . $iQuestionID"
             $cfieldname = (string) $conditionRow['cfieldname'];
@@ -728,43 +729,16 @@ class CopySurvey
                 //and could in addition contain a subquestion code or answer option code
                 //cut out the question id, which is at the beginning of $oldQuestionId
                 $appendSubQuestionOrAnswerOption = substr($oldQuestionId, strlen((string) $conditionRow['cqid']));
-                $addPlusSign = "";
-                if (preg_match("/^\+/", $conditionRow['cfieldname'])) {
-                    $addPlusSign = "+";
-                }
+                $addPlusSign = (strpos($cfieldname, '+') === 0) ? '+' : '';
                 $condition->cfieldname = $addPlusSign . $destinationSurveyId . "X" . $mappingGroupIds[$oldGroupId] .
-                    "X" . $mappingQuestionIds[$conditionRow['cqid']] . $appendSubQuestionOrAnswerOption;
+                    "X" . $copiedSourceQuestionId . $appendSubQuestionOrAnswerOption;
             } else {
-                $parts = explode("_", $cfieldname);
-                for ($index = 0; $index < count($parts); $index++) {
-                    $firstLetter = $parts[$index][0];
-                    if (in_array($firstLetter, ['+', 'Q', 'S', 'R'])) {
-                        if ($firstLetter !== 'R') {
-                            $offset = (($firstLetter === '+') ? 2 : 1);
-                            if (!isset($mappingQuestionIds[substr($parts[$index], $offset)])) {
-                                $oldQuestion = Question::model()->findByPk(substr($parts[$index], $offset));
-                                if (!$oldQuestion) {
-                                    continue;
-                                }
-                                $newQuestion = Question::model()->find("sid = :sid and title = :title", [":sid" => $destinationSurveyId, ":title" => $oldQuestion->title]);
-                                $qid = $newQuestion->qid;
-                            } else {
-                                $qid = $mappingQuestionIds[substr($parts[$index], $offset)];
-                            }
-                            $parts[$index] = substr($parts[$index], 0, $offset) . $qid;
-                        } else {
-                            $oldAnswer = Answer::model()->findByPk(substr($parts[$index], $offset));
-                            if (!isset($mappingQuestionIds[$oldAnswer->qid])) {
-                                continue;
-                            }
-                            $newAnswer = Answer::model()->find("qid = :qid and code = :code", [":qid" => $mappingQuestionIds[$oldAnswer->qid], ":code" => $oldAnswer->code]);
-                            $parts[$index] = substr($parts[$index], 0, $offset) . $newAnswer->aid;
-                        }
-                    }
-                }
-                $condition->cfieldname = implode("_", $parts);
+                $condition->cfieldname = $this->getCopiedFieldName($cfieldname, $mappingQuestionIds, $mappingSubquestionIds);
             }
             $condition->value = $conditionRow['value'];
+            if (preg_match('/^@(Q\d+.*)@$/', (string) $conditionRow['value'], $matches)) {
+                $condition->value = '@' . $this->getCopiedFieldName($matches[1], $mappingQuestionIds, $mappingSubquestionIds) . '@';
+            }
             $condition->method = $conditionRow['method'];
             if ($condition->save()) {
                 $cntConditions++;
@@ -772,6 +746,62 @@ class CopySurvey
         }
 
         return $cntConditions;
+    }
+
+    /**
+     * Replaces the question, subquestion and answer option IDs of a field name by the IDs of the copied survey.
+     *
+     * Handles "Q12", "+Q12_S34", "Q12_S34_S56", "Q12_S34#0" (scale of a dual scale array) and "Q12_R78".
+     * Other parts ("Q12_Cother") and parts whose question or answer option was not copied stay unchanged.
+     *
+     * @param string $fieldName field name in the source survey
+     * @param array $mappingQuestionIds source question ID => copied question ID
+     * @param array $mappingSubquestionIds source subquestion ID => copied subquestion ID
+     * @return string field name in the copied survey
+     */
+    private function getCopiedFieldName($fieldName, $mappingQuestionIds, $mappingSubquestionIds)
+    {
+        $parts = explode('_', $fieldName);
+        foreach ($parts as $index => $part) {
+            // prefix, ID and what follows the ID
+            if (!preg_match('/^(\+Q|[QSR])(\d+)(.*)$/', $part, $matches)) {
+                continue;
+            }
+            list(, $prefix, $sourceId, $rest) = $matches;
+            if ($prefix === 'R') {
+                $copiedId = $this->getCopiedAnswerId((int) $sourceId, $mappingQuestionIds);
+            } else {
+                // question and subquestion IDs come from the same table, so an ID is in one of the mappings only
+                $copiedId = $mappingQuestionIds[$sourceId] ?? $mappingSubquestionIds[$sourceId] ?? null;
+            }
+            if ($copiedId !== null) {
+                $parts[$index] = $prefix . $copiedId . $rest;
+            }
+        }
+
+        return implode('_', $parts);
+    }
+
+    /**
+     * Returns the ID of the copy of an answer option.
+     *
+     * @param int $sourceAnswerId ID of the answer option in the source survey
+     * @param array $mappingQuestionIds source question ID => copied question ID
+     * @return int|null null if the answer option or its question was not copied
+     */
+    private function getCopiedAnswerId($sourceAnswerId, $mappingQuestionIds)
+    {
+        $sourceAnswer = Answer::model()->findByPk($sourceAnswerId);
+        if ($sourceAnswer === null || !isset($mappingQuestionIds[$sourceAnswer->qid])) {
+            return null;
+        }
+        $copiedAnswer = Answer::model()->findByAttributes([
+            'qid' => $mappingQuestionIds[$sourceAnswer->qid],
+            'code' => $sourceAnswer->code,
+            'scale_id' => $sourceAnswer->scale_id,
+        ]);
+
+        return $copiedAnswer === null ? null : (int) $copiedAnswer->aid;
     }
 
     /**

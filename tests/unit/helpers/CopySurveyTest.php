@@ -466,6 +466,148 @@ class CopySurveyTest extends TestBaseClass
     }
 
     /**
+     * Test that a condition on a subquestion points to the copy of that subquestion, also when
+     * other questions of the survey have a subquestion with the same code, and that the scale of a
+     * dual scale array ("#1") is kept.
+     *
+     * @return void
+     * @throws \Exception
+     */
+    public function testCopySurveyMapsConditionToSubquestionOfTheSameQuestion()
+    {
+        $survey = Survey::model()->findByPk(self::$testSurvey->sid);
+        $question = $this->getQuestion($survey->sid, 'G01Q02');
+        $groupId = (int) $question->gid;
+
+        // G01Q03 of the fixture already has a subquestion "SQ001"
+        $multipleChoice = $this->createQuestion($survey->sid, $groupId, 'G01Q04', 'M', 0);
+        $multipleChoiceSubquestion = $this->createQuestion($survey->sid, $groupId, 'SQ001', 'T', (int) $multipleChoice->qid);
+        $dualScale = $this->createQuestion($survey->sid, $groupId, 'G01Q05', '1', 0);
+        $dualScaleSubquestion = $this->createQuestion($survey->sid, $groupId, 'SQ001', 'T', (int) $dualScale->qid);
+        $conditionIds = [
+            $this->createCondition(
+                $question->qid,
+                $multipleChoice->qid,
+                '+Q' . $multipleChoice->qid . '_S' . $multipleChoiceSubquestion->qid,
+                'Y',
+                1
+            ),
+            $this->createCondition(
+                $question->qid,
+                $dualScale->qid,
+                'Q' . $dualScale->qid . '_S' . $dualScaleSubquestion->qid . '#1',
+                'A1',
+                1
+            ),
+        ];
+
+        $copiedSurvey = null;
+        try {
+            $result = $this->copySurvey($survey);
+            $this->assertEquals($result->getErrors(), []);
+
+            $copiedSurvey = $result->getCopiedSurvey();
+            $this->assertNotNull($copiedSurvey);
+
+            $copiedQuestion = $this->getQuestion($copiedSurvey->sid, 'G01Q02');
+            $copiedMultipleChoice = $this->getQuestion($copiedSurvey->sid, 'G01Q04');
+            $copiedDualScale = $this->getQuestion($copiedSurvey->sid, 'G01Q05');
+            $copiedSubquestionIds = [];
+            foreach ([$copiedMultipleChoice, $copiedDualScale] as $copiedParent) {
+                $copiedSubquestion = Question::model()->findByAttributes([
+                    'sid' => $copiedSurvey->sid,
+                    'parent_qid' => $copiedParent->qid,
+                    'title' => 'SQ001',
+                ]);
+                $this->assertNotNull($copiedSubquestion, 'Expected subquestion SQ001 of ' . $copiedParent->title . ' to be copied.');
+                $copiedSubquestionIds[$copiedParent->title] = $copiedSubquestion->qid;
+            }
+
+            $copiedConditions = array_values(array_filter(
+                $this->getConditions($copiedQuestion->qid),
+                function ($condition) use ($copiedMultipleChoice, $copiedDualScale) {
+                    return in_array($condition['cqid'], [(int) $copiedMultipleChoice->qid, (int) $copiedDualScale->qid], true);
+                }
+            ));
+            $this->assertSame(
+                [
+                    [
+                        'cqid' => (int) $copiedMultipleChoice->qid,
+                        'cfieldname' => '+Q' . $copiedMultipleChoice->qid . '_S' . $copiedSubquestionIds['G01Q04'],
+                        'value' => 'Y',
+                        'scenario' => 1,
+                    ],
+                    [
+                        'cqid' => (int) $copiedDualScale->qid,
+                        'cfieldname' => 'Q' . $copiedDualScale->qid . '_S' . $copiedSubquestionIds['G01Q05'] . '#1',
+                        'value' => 'A1',
+                        'scenario' => 1,
+                    ],
+                ],
+                $copiedConditions
+            );
+        } finally {
+            if ($copiedSurvey instanceof Survey) {
+                $copiedSurvey->delete();
+            }
+            Condition::model()->deleteByPk($conditionIds);
+            Question::model()->deleteByPk([
+                $multipleChoiceSubquestion->qid,
+                $multipleChoice->qid,
+                $dualScaleSubquestion->qid,
+                $dualScale->qid,
+            ]);
+        }
+    }
+
+    /**
+     * Test that a condition comparing with the answer of another question ("@Q123@" as value)
+     * compares with the copy of that question.
+     *
+     * @return void
+     * @throws \Exception
+     */
+    public function testCopySurveyMapsQuestionInConditionValue()
+    {
+        $survey = Survey::model()->findByPk(self::$testSurvey->sid);
+        $question = $this->getQuestion($survey->sid, 'G01Q03');
+        $genderQuestion = $this->getQuestion($survey->sid, 'Q00');
+        $listQuestion = $this->getQuestion($survey->sid, 'G01Q02');
+
+        $conditionIds = [
+            $this->createCondition($question->qid, $genderQuestion->qid, 'Q' . $genderQuestion->qid, '@Q' . $listQuestion->qid . '@', 1),
+        ];
+
+        $copiedSurvey = null;
+        try {
+            $result = $this->copySurvey($survey);
+            $this->assertEquals($result->getErrors(), []);
+
+            $copiedSurvey = $result->getCopiedSurvey();
+            $this->assertNotNull($copiedSurvey);
+
+            $copiedQuestion = $this->getQuestion($copiedSurvey->sid, 'G01Q03');
+            $copiedGenderQuestion = $this->getQuestion($copiedSurvey->sid, 'Q00');
+            $copiedListQuestion = $this->getQuestion($copiedSurvey->sid, 'G01Q02');
+
+            $this->assertSame(
+                [[
+                    'cqid' => (int) $copiedGenderQuestion->qid,
+                    'cfieldname' => 'Q' . $copiedGenderQuestion->qid,
+                    'value' => '@Q' . $copiedListQuestion->qid . '@',
+                    'scenario' => 1,
+                ]],
+                $this->getConditions($copiedQuestion->qid)
+            );
+        } finally {
+            if ($copiedSurvey instanceof Survey) {
+                $copiedSurvey->delete();
+            }
+            Condition::model()->deleteByPk($conditionIds);
+        }
+    }
+
+    /**
      * Returns the main question of a survey by its code.
      *
      * @param int $surveyId The survey ID
@@ -476,6 +618,30 @@ class CopySurveyTest extends TestBaseClass
     {
         $question = Question::model()->findByAttributes(['sid' => $surveyId, 'title' => $title, 'parent_qid' => 0]);
         $this->assertNotNull($question, "Expected question {$title} to exist in survey {$surveyId}.");
+
+        return $question;
+    }
+
+    /**
+     * Creates a question or subquestion in the test survey.
+     *
+     * @param int $surveyId The survey ID
+     * @param int $groupId The question group ID
+     * @param string $title The question code
+     * @param string $type The question type
+     * @param int $parentQuestionId The ID of the parent question, 0 for a main question
+     * @return Question
+     */
+    private function createQuestion($surveyId, $groupId, $title, $type, $parentQuestionId)
+    {
+        $question = new Question();
+        $question->sid = $surveyId;
+        $question->gid = $groupId;
+        $question->parent_qid = $parentQuestionId;
+        $question->title = $title;
+        $question->type = $type;
+        $question->question_order = 10;
+        $this->assertTrue($question->save(), 'Expected question ' . $title . ' to be saved: ' . json_encode($question->getErrors()));
 
         return $question;
     }
