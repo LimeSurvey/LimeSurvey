@@ -1889,7 +1889,7 @@ class Participant extends LSActiveRecord
     {
         App()->loadHelper('update.updatedb');
         foreach ($addedAttributeIds as $attributeId) {
-            /* text like other participant attributes : encrypted values are longer than plain ones (hardened : 2 × length + 80) */
+            /* text like other participant attributes : encrypted values are longer than plain ones (hardened : about 4/3 × length + 60) */
             addColumn("{{tokens_$surveyId}}", $attributeId, 'text');
         }
         App()->db->schema->getTable("{{tokens_$surveyId}}", true); // Refresh schema cache just

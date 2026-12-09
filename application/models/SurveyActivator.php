@@ -271,7 +271,7 @@ class SurveyActivator
                 default:
                     $aTableDefinition[$aRow['fieldname']] = (array_key_exists('encrypted', $aRow) && $aRow['encrypted'] == 'Y') ? "text" : (isset($aRow['answertabledefinition']) && !empty($aRow['answertabledefinition']) ? $aRow['answertabledefinition'] : "string(5)");
             }
-            /* Encrypted answers are longer than plain ones (hardened : 2 × length + 80), MySQL text is limited to 65535 bytes */
+            /* Encrypted answers are longer than plain ones (hardened : about 4/3 × length + 60), MySQL text is limited to 65535 bytes */
             if (isset($aTableDefinition[$aRow['fieldname']]) && ($aRow['encrypted'] ?? 'N') === 'Y') {
                 $aTableDefinition[$aRow['fieldname']] = "mediumtext";
             }
