@@ -24,11 +24,17 @@ jest.mock('../ResponsesTable', () => ({
 }))
 
 const mockGetResponsesOverview = jest.fn()
+// Replaces the shared mock of the services: The test wrapper waits for the
+// survey, so it is loaded from the test data, as there
 jest.mock('services', () => {
   const actual = jest.requireActual('services')
+  const surveyData = require('helpers/data/survey-detail.json')
   return {
     ...actual,
     ResponseService: jest.fn(),
+    SurveyService: class MockSurveyService {
+      getSurveyDetail = async () => surveyData
+    },
   }
 })
 
