@@ -3,29 +3,24 @@ import 'tests/mocks'
 import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from 'tests/testUtils'
-import { queryClient } from 'queryClient'
-import { STATES } from 'helpers'
-
 import { SideBarRow } from './SideBarRow'
 
-const setCodesVisible = (isVisible) =>
-  queryClient.setQueryData(
-    ['appState', STATES.SHOW_QUESTION_CODES_IN_EDITOR],
-    isVisible
-  )
+let mockShowCode = true
+jest.mock('hooks/useSurvey', () => ({
+  useSurvey: () => ({
+    survey: {
+      ...require('helpers/data/survey-detail.json').survey,
+      showQNumCode: { showCode: mockShowCode, showNumber: false },
+    },
+    update: () => {},
+  }),
+}))
 
 const menuItems = [{ type: 'item', label: 'Delete', onClick: () => {} }]
 
 describe('SideBarRow', () => {
   beforeEach(() => {
-    setCodesVisible(true)
-  })
-
-  afterEach(() => {
-    queryClient.removeQueries({
-      queryKey: ['appState', STATES.SHOW_QUESTION_CODES_IN_EDITOR],
-      exact: true,
-    })
+    mockShowCode = true
   })
 
   test('shows the question code badge when question codes are enabled', async () => {
@@ -38,7 +33,7 @@ describe('SideBarRow', () => {
   })
 
   test('hides the question code badge when question codes are disabled', async () => {
-    setCodesVisible(false)
+    mockShowCode = false
     await renderWithProviders(
       <SideBarRow title="Q" code="Q006" menuItems={menuItems} />
     )

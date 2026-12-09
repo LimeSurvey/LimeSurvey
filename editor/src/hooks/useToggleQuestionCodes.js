@@ -1,19 +1,31 @@
-import { useCallback } from 'react'
+import { useParams } from 'react-router-dom'
 
-import { STATES } from 'helpers'
+import { createBufferOperation } from 'helpers'
 
-import { useAppState } from './useAppState'
+import { useBuffer } from './useBuffer'
+import { useSurvey } from './useSurvey'
 
-// Shows or hides question codes in the editor view
+/**
+ * Shows or hides question codes, stored in the survey's showQNumCode.showCode.
+ * showNumber is sent unchanged, because the API needs both values.
+ */
 export const useToggleQuestionCodes = () => {
-  const [areCodesVisible = false, setAreCodesVisible] = useAppState(
-    STATES.SHOW_QUESTION_CODES_IN_EDITOR,
-    false
-  )
+  const { surveyId } = useParams()
+  const { survey, update } = useSurvey(surveyId)
+  const { addToBuffer } = useBuffer()
+  const areCodesVisible = !!survey?.showQNumCode?.showCode
+  const isNumberVisible = !!survey?.showQNumCode?.showNumber
 
-  const toggleQuestionCodes = useCallback(() => {
-    setAreCodesVisible(!areCodesVisible)
-  }, [areCodesVisible, setAreCodesVisible])
+  const toggleQuestionCodes = () => {
+    const operationAttr = {
+      showQNumCode: {
+        showCode: !areCodesVisible,
+        showNumber: isNumberVisible,
+      },
+    }
+    update(operationAttr)
+    addToBuffer(createBufferOperation(surveyId).survey().update(operationAttr))
+  }
 
-  return { areCodesVisible: !!areCodesVisible, toggleQuestionCodes }
+  return { areCodesVisible, toggleQuestionCodes }
 }

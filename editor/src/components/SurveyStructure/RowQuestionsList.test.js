@@ -4,12 +4,35 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DragDropContext } from '@hello-pangea/dnd'
 import { renderWithProviders } from 'tests/testUtils'
-import { queryClient } from 'queryClient'
-import { STATES } from 'helpers'
-
 import { RowQuestionsList } from './RowQuestionsList'
 
-const APP_STATE_KEY = ['appState', STATES.SHOW_QUESTION_CODES_IN_EDITOR]
+let mockShowCode = true
+let mockShowNumber = true
+const mockUpdate = jest.fn()
+const mockAddToBuffer = jest.fn()
+jest.mock('hooks/useSurvey', () => ({
+  useSurvey: () => ({
+    survey: {
+      ...require('helpers/data/survey-detail.json').survey,
+      showQNumCode: { showCode: mockShowCode, showNumber: mockShowNumber },
+    },
+    update: mockUpdate,
+  }),
+}))
+jest.mock('hooks/useBuffer', () => ({
+  useBuffer: () => ({ addToBuffer: mockAddToBuffer }),
+}))
+
+const expectToggle = (showQNumCode) => {
+  expect(mockUpdate).toHaveBeenCalledWith({ showQNumCode })
+  expect(mockAddToBuffer).toHaveBeenCalledWith(
+    expect.objectContaining({
+      entity: 'survey',
+      op: 'update',
+      props: { showQNumCode },
+    })
+  )
+}
 
 const questions = [
   { qid: 1, title: 'Q1', l10ns: { en: { question: 'One' } }, answers: [] },
@@ -33,19 +56,22 @@ const openMenuAndToggle = async () => {
 }
 
 describe('RowQuestionsList question codes toggle', () => {
-  afterEach(() => {
-    queryClient.removeQueries({ queryKey: APP_STATE_KEY, exact: true })
+  beforeEach(() => {
+    mockShowCode = true
+    mockShowNumber = true
+    mockUpdate.mockClear()
+    mockAddToBuffer.mockClear()
   })
 
-  test('shows question codes in the editor', async () => {
-    queryClient.setQueryData(APP_STATE_KEY, false)
+  test('hiding codes sends showCode false and keeps showNumber', async () => {
     await openMenuAndToggle()
-    expect(queryClient.getQueryData(APP_STATE_KEY)).toBe(true)
+    expectToggle({ showCode: false, showNumber: true })
   })
 
-  test('hides question codes in the editor', async () => {
-    queryClient.setQueryData(APP_STATE_KEY, true)
+  test('showing codes sends showCode true and keeps showNumber', async () => {
+    mockShowCode = false
+    mockShowNumber = false
     await openMenuAndToggle()
-    expect(queryClient.getQueryData(APP_STATE_KEY)).toBe(false)
+    expectToggle({ showCode: true, showNumber: false })
   })
 })
