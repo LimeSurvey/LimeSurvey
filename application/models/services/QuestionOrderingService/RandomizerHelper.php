@@ -2,6 +2,7 @@
 
 namespace LimeSurvey\Models\Services\QuestionOrderingService;
 
+use ls\mersenne\MersenneTwister;
 use Question;
 use Survey;
 
@@ -45,23 +46,63 @@ class RandomizerHelper
     /**
      * Apply random sorting to subquestions
      *
-     * @param array $groupedSubquestions
-     * @param Question $question
-     * @param null|\Survey $survey
-     * @return array
+     * The order depends on the seed of the response and on the random salt of the question: It stays the same
+     * for a participant, and differs between the questions of a survey.
+     *
+     * @param array $groupedSubquestions The subquestions, grouped by scale ID
+     * @param Question $question The parent question
+     * @param null|\Survey $survey The survey of the question (for testing purposes)
+     * @return array The subquestions in random order, grouped by scale ID
      */
     public function applyRandomSortingToSubquestions(
         array $groupedSubquestions,
         Question $question,
         $survey = null
     ) {
-        $this->initialize($question->sid, $survey);
-
         // Only keep_codes_order pins positions; exclusive options (exclude_all_others) are randomized like any other
         return $this->applyRandomSortingToSubquestionGroups(
             $groupedSubquestions,
-            $this->getKeepCodes($question)
+            $this->getKeepCodes($question),
+            $this->getSubquestionTwister($question, $survey)
         );
+    }
+
+    /**
+     * Returns the random number generator for the order of the subquestions of a question.
+     *
+     * It starts from the seed of the response combined with the random salt of the question. A question
+     * without a salt (see Question::$random_salt) starts from the seed alone, as all questions did before
+     * the salt existed: Such questions share their order when they have the same number of subquestions.
+     *
+     * @param Question $question The parent question
+     * @param null|\Survey $survey The survey of the question (for testing purposes)
+     * @return MersenneTwister The random number generator to shuffle the subquestions with
+     */
+    private function getSubquestionTwister(Question $question, $survey = null): MersenneTwister
+    {
+        $seed = $this->getSeed((int) $question->sid, $survey);
+        // As before the salt existed, the shared twister is started again for every question:
+        // Code that shuffles with it afterwards (\ls\mersenne\shuffle()) can rely on that
+        MersenneTwister::init($seed);
+        $salt = (int) $question->random_salt;
+        if ($salt <= 0) {
+            return MersenneTwister::getInstance();
+        }
+
+        return new MersenneTwister(\ls\mersenne\getSaltedSeed($seed, $salt));
+    }
+
+    /**
+     * Returns the seed of the current response, see \ls\mersenne\getSeed().
+     *
+     * @param int $surveyId The survey ID
+     * @param null|\Survey $survey The survey (for testing purposes)
+     * @return int|string The seed, a number unless a broken seed was stored in the response
+     */
+    protected function getSeed(int $surveyId, $survey = null)
+    {
+        require_once(App()->basePath . '/libraries/MersenneTwister.php');
+        return \ls\mersenne\getSeed($surveyId, $survey);
     }
 
     /**
@@ -156,13 +197,15 @@ class RandomizerHelper
     /**
      * Apply random sorting to grouped subquestions, respecting keep_codes_order.
      *
-     * @param array $groupedSubquestions
-     * @param string[] $keepCodes
-     * @return array
+     * @param array $groupedSubquestions The subquestions, grouped by scale ID
+     * @param string[] $keepCodes The codes of the subquestions that keep their position
+     * @param MersenneTwister $twister The random number generator to shuffle the subquestions with
+     * @return array The subquestions in random order, grouped by scale ID
      */
     private function applyRandomSortingToSubquestionGroups(
         array $groupedSubquestions,
-        array $keepCodes
+        array $keepCodes,
+        MersenneTwister $twister
     ): array {
         foreach ($groupedSubquestions as $scaleId => &$scaleArray) {
             if (empty($scaleArray)) {
@@ -171,7 +214,7 @@ class RandomizerHelper
             }
 
             if (empty($keepCodes)) {
-                $scaleArray = \ls\mersenne\shuffle($scaleArray);
+                $scaleArray = $twister->shuffle($scaleArray);
                 continue;
             }
 
@@ -186,7 +229,7 @@ class RandomizerHelper
             }
 
             if (!empty($floating)) {
-                $floating = \ls\mersenne\shuffle($floating);
+                $floating = $twister->shuffle($floating);
             }
 
             $sortedSubquestions = [];

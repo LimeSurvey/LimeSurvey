@@ -1964,6 +1964,7 @@ class remotecontrol_handle
      * * parent_qid
      * * language
      * * type
+     * * random_salt
      * * question_order in some condition (with dependencies)
      *
      * @access public
@@ -2079,6 +2080,7 @@ class remotecontrol_handle
                 unset($aQuestionData['parent_qid']);
                 unset($aQuestionData['language']);
                 unset($aQuestionData['type']);
+                unset($aQuestionData['random_salt']);
                 // Remove invalid fields
                 $aDestinationFields = array_flip(Question::model()->tableSchema->columnNames);
                 $aQuestionData = array_intersect_key($aQuestionData, $aDestinationFields);

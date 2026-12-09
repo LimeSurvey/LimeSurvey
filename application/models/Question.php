@@ -35,6 +35,7 @@ use LimeSurvey\Models\Services\SurveyDetailService;
  * @property string $relevance Questions relevance equation
  * @property string $modulename
  * @property integer $same_script Whether the same script should be used for all languages
+ * @property integer|null $random_salt Fixed random number that gives the question its own random order of subquestions, see prepareRandomSalt()
  *
  * @property Survey $survey
  * @property QuestionGroup $group
@@ -103,6 +104,12 @@ class Question extends LSActiveRecord
     public $relevance = '';
     /** Default same_script , avoid public break during update **/
     public $same_script = 0;
+
+    /** The highest random salt, the limit of an integer column */
+    public const MAX_RANDOM_SALT = 2147483647;
+
+    /** @var integer|null The random salt, declared so the survey runtime works before the database update added the column */
+    public $random_salt = null;
 
     /** @var QuestionTheme cached question theme*/
     private $relatedQuestionTheme;
@@ -1145,7 +1152,8 @@ class Question extends LSActiveRecord
 
     /**
      * Make sure we don't save a new question
-     * or change the question type while the survey is active.
+     * or change the question type while the survey is active,
+     * and that a new question has its random salt.
      *
      * @return bool Whether the question may be saved
      */
@@ -1170,10 +1178,79 @@ class Question extends LSActiveRecord
                     }
                 }
             }
+            $this->prepareRandomSalt();
             return true;
         } else {
             return false;
         }
+    }
+
+    /**
+     * Sets the random salt of a new question before it is saved.
+     *
+     * The salt is a fixed random number. Combined with the seed of a response it sets the random order of the
+     * subquestions, so every question of a survey gets its own order, and that order stays the same when the
+     * question is renamed or moved, or when the survey is exported and imported again.
+     * - A new question gets a new salt, unless it comes with a valid one (survey import).
+     * - A saved question keeps its salt, whatever is assigned to the model: update() never writes it.
+     * - Subquestions have no salt.
+     * A question saved before the salt existed has none and keeps the old order, the same for all questions
+     * of the survey with as many subquestions. So does a question without a salt that is imported from a
+     * survey archive (scenario "archiveimport"), as its responses can come with it. Such questions get their
+     * salt when the survey is activated without restoring responses, see addMissingRandomSalts().
+     *
+     * @return void
+     */
+    private function prepareRandomSalt()
+    {
+        if (!$this->getIsNewRecord()) {
+            return;
+        }
+        $salt = is_numeric($this->random_salt) ? (int) $this->random_salt : 0;
+        if ($this->parent_qid != 0) {
+            $this->random_salt = null;
+        } elseif ($salt > 0 && $salt <= self::MAX_RANDOM_SALT) {
+            $this->random_salt = $salt;
+        } elseif ($this->getScenario() === 'archiveimport') {
+            $this->random_salt = null;
+        } else {
+            $this->random_salt = random_int(1, self::MAX_RANDOM_SALT);
+        }
+    }
+
+    /**
+     * Gives a random salt to the questions of a survey that have none, see prepareRandomSalt().
+     *
+     * Only to be called while the survey has no responses and gets none restored, as the salt changes the
+     * order of the subquestions.
+     * It is one query for the whole survey.
+     *
+     * @param int $surveyId The survey ID
+     * @return int The number of questions that got a salt
+     */
+    public static function addMissingRandomSalts(int $surveyId): int
+    {
+        // Not there yet when the survey is activated before the database update ran
+        if (!self::model()->hasAttribute('random_salt')) {
+            return 0;
+        }
+        $db = App()->db;
+        // A number from 1 to MAX_RANDOM_SALT, calculated for each row
+        switch ($db->getDriverName()) {
+            case 'dblib':
+            case 'mssql':
+            case 'sqlsrv':
+                $randomSalt = 'ABS(CHECKSUM(NEWID()) % ' . self::MAX_RANDOM_SALT . ') + 1';
+                break;
+            case 'pgsql':
+                $randomSalt = 'CAST(FLOOR(1 + RANDOM() * ' . (self::MAX_RANDOM_SALT - 1) . ') AS integer)';
+                break;
+            default:
+                $randomSalt = 'FLOOR(1 + RAND() * ' . (self::MAX_RANDOM_SALT - 1) . ')';
+        }
+        return $db->createCommand(
+            "UPDATE {{questions}} SET random_salt = $randomSalt WHERE sid = :sid AND parent_qid = 0 AND random_salt IS NULL"
+        )->execute([':sid' => $surveyId]);
     }
 
     /**
@@ -1670,10 +1747,21 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * Override update() method to "clean" subquestions after saving a parent question
+     * Override update() method to "clean" subquestions after saving a parent question.
+     *
+     * The random salt is never written for a saved question: It must not change, and a model that was loaded
+     * before the question got its salt (see addMissingRandomSalts()) must not empty it again.
+     *
+     * @param string[]|null $attributes The names of the attributes to save, null for all attributes
+     * @return bool Whether the question was saved
      */
     public function update($attributes = null)
     {
+        $attributes = array_values(array_diff($attributes ?? $this->attributeNames(), ['random_salt']));
+        if (empty($attributes)) {
+            // Only the random salt was to be saved
+            return true;
+        }
         if (parent::update($attributes)) {
             $this->removeInvalidSubquestions();
             $this->removeInvalidAnswerOptions();

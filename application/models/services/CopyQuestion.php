@@ -108,10 +108,10 @@ class CopyQuestion
     /**
      * Creates a new question copying the values from questionToCopy
      *
-     * @param string $questionCode
-     * @param int $groupId
+     * @param string $questionCode the code of the new question
+     * @param int $groupId the ID of the question group the new question is added to
      * @param \Question $questionToCopy the question that should be copied
-     * @param int $surveyId null if copied to same survey
+     * @param int|null $surveyId null if copied to same survey
      *
      * @return bool true if question could be saved, false otherwise
      */
@@ -127,6 +127,8 @@ class CopyQuestion
         $this->newQuestion->gid = $groupId;
         $this->newQuestion->question_order = $this->copyQuestionValues->getQuestionPositionInGroup();
         $this->newQuestion->qid = null;
+        // The copy gets its own random salt, else its subquestions would have the same random order as the original
+        $this->newQuestion->random_salt = null;
         if ($surveyId != null) {
             $this->newQuestion->sid = $surveyId;
         } else {

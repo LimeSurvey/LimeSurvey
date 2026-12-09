@@ -1,8 +1,10 @@
 <?php
 
 /**
- * @param $oDB DbConnection
+ * Creates the tables of a new LimeSurvey installation and fills them with the default data.
  *
+ * @param DbConnection $oDB The connection to the database to populate
+ * @return void
  * @throws CHttpException
  * @throws CException
  */
@@ -388,6 +390,7 @@ function populateDatabase($oDB)
             'question_theme_name' => "string(150) NULL",
             'modulename' =>  "string(255) NULL",
             'same_script' => "integer NOT NULL DEFAULT '0'",
+            'random_salt' => "integer NULL",
         ), $options);
         $oDB->createCommand()->createIndex('{{idx1_questions}}', '{{questions}}', 'sid', false);
         $oDB->createCommand()->createIndex('{{idx2_questions}}', '{{questions}}', 'gid', false);

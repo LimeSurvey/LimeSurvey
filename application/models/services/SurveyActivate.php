@@ -34,11 +34,14 @@ class SurveyActivate
     }
 
     /**
-     * @param int $surveyId
-     * @param array $params
-     * @param bool $force
-     * @return array
-     * @throws PermissionDeniedException
+     * Activates a survey, and restores its archived responses and participants if asked for.
+     *
+     * @param int $surveyId The survey ID
+     * @param array $params The survey settings to set before the activation (anonymized, datestamp, ...),
+     *                      and "restore" to restore the latest archived responses and participants
+     * @param bool $force Whether to activate without checking the permission of the current user
+     * @return array The result of SurveyActivator::activate(), with "restored" added if a restore was asked for
+     * @throws PermissionDeniedException If the user may not activate the survey
      * @throws CException
      */
     public function activate(int $surveyId, array $params = [], bool $force = false): array
@@ -85,6 +88,8 @@ class SurveyActivate
             $survey->setOptions();
         }
 
+        // Restored responses keep the order of subquestions their participants have seen
+        $this->surveyActivator->addMissingRandomSalts = empty($params['restore']);
         $result = $this->surveyActivator->setSurvey($survey)->activate();
         if (!empty($result['error'])) {
             return $result;

@@ -96,9 +96,9 @@ class AttributesService
     /**
      * Saves the base attributes of questions as they come in
      *
-     * Note: The IDs placing the question in a survey (qid, sid, gid, parent_qid) are never changed.
+     * Note: The IDs placing the question in a survey (qid, sid, gid, parent_qid) and its random salt are never changed.
      *
-     * @param Question $question
+     * @param Question $question The question the attributes are saved for
      * @param array {
      *      ?min_answers: int,
      *      ?max_answers: int,
@@ -114,9 +114,9 @@ class AttributesService
      *          ...<array-key, mixed>
      *      },
      *      ...<array-key, mixed>
-     * } $dataSet
+     * } $dataSet The attribute values keyed by attribute name, translated attributes as arrays keyed by language
      * @return void
-     * @throws PersistErrorException
+     * @throws PersistErrorException If an attribute or the question could not be saved
      * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      */
     public function save($question, $dataSet)
@@ -144,7 +144,7 @@ class AttributesService
             if (
                 !isset($attributeValue) ||
                 // The question must not be moved out of the survey the permission was checked on
-                in_array($attributeKey, ['qid', 'sid', 'gid', 'parent_qid', 'debug', 'tempId']) ||
+                in_array($attributeKey, ['qid', 'sid', 'gid', 'parent_qid', 'random_salt', 'debug', 'tempId']) ||
                 isset($readOnlyAttributes[$attributeKey])
             ) {
                 continue;
