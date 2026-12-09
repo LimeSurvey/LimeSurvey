@@ -27,6 +27,7 @@
 /upload/*.*
 /upload/uploadsave/**/*.*
 !/upload/index.html
+!/upload/.htaccess
 /upload/admintheme/**/*
 !/upload/admintheme/index.html
 /upload/labels/**/*.*
@@ -51,6 +52,7 @@
 !/upload/themes/question/readme.txt
 /upload/plugins/*
 !/upload/plugins/index.html
+!/upload/plugins/.htaccess
 /upload/global/*.*
 /upload/global/**/*.*
 !/upload/global/index.html
