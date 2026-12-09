@@ -1369,7 +1369,8 @@ var DeselectSinglechoiceScripts = function () {
       if (!radio.closest(CONTAINER_SELECTOR)) {
         return;
       }
-      if (radio !== previouslyCheckedRadio) {
+      // A click by script (e.g. core selecting "other" while typing) is not a deselect
+      if (!e.isTrusted || radio !== previouslyCheckedRadio) {
         previouslyCheckedRadio = null;
         return;
       }
@@ -1437,6 +1438,13 @@ var DeselectSinglechoiceOtherScripts = function () {
       var otherTextField = document.getElementById('answer' + name + 'othertext');
       if (otherTextField) {
         otherTextField.value = '';
+      }
+
+      // Standard list-radio: the text input leaves the tab order and gets its hint back (core answer_row_other.twig)
+      var otherTextHintId = 'hint-' + name + '-othertext';
+      if (otherTextField && document.getElementById(otherTextHintId)) {
+        otherTextField.setAttribute('tabindex', '-1');
+        otherTextField.setAttribute('aria-describedby', otherTextHintId);
       }
 
       // Bootstrap buttons: hide the other text container and clear the aux field

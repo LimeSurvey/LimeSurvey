@@ -328,7 +328,7 @@ class ExportSurveyResultsService
         $writer = $this->getExportWriter($exportType);
         $writer->init($surveyQuestions, $metadata);
 
-        $filterCriteria = $this->buildFilterCriteria();
+        $filterCriteria = $this->buildFilterCriteria((int) $surveyId);
         $totalCount = $this->getTotalResponseCount($surveyId, $filterCriteria);
         $model = SurveyDynamic::model($surveyId);
 
@@ -402,9 +402,12 @@ class ExportSurveyResultsService
     /**
      * Builds the filter criteria using the same FilterPatcher the responses list uses.
      *
+     * @param int|null $surveyId The exported survey, so contain filters on
+     *   encrypted columns match the decrypted answers like the responses list.
+     *   Null when unknown: Every column is then searched as stored.
      * @return \LSDbCriteria|null Null when there are no filters
      */
-    public function buildFilterCriteria()
+    public function buildFilterCriteria(?int $surveyId = null)
     {
         $criteria = null;
 
@@ -416,7 +419,9 @@ class ExportSurveyResultsService
                 ['filters' => $this->filters],
                 $criteria,
                 $sort,
-                $dataMap
+                $dataMap,
+                [],
+                $surveyId
             );
         }
 

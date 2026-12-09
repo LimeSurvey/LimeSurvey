@@ -2581,18 +2581,7 @@ class Tokens extends SurveyCommonAction
         $aData['iSurveyId'] = $iSurveyId;
         $aData['thissurvey'] = getSurveyInfo($iSurveyId);
         $aData['surveyid'] = $iSurveyId;
-        $aTokenTableFields = getTokenFieldsAndNames($iSurveyId);
-        unset($aTokenTableFields['sent']);
-        unset($aTokenTableFields['remindersent']);
-        unset($aTokenTableFields['remindercount']);
-        unset($aTokenTableFields['usesleft']);
-        foreach ($aTokenTableFields as $sKey => $sValue) {
-            if ($sValue['description'] != $sKey) {
-                $sValue['description'] .= ' - ' . $sKey;
-            }
-            $aNewTokenTableFields[$sKey] = $sValue['description'];
-        }
-        $aData['aTokenTableFields'] = $aNewTokenTableFields;
+        $aData['aTokenTableFields'] = $this->getImportDuplicateCheckFields($survey);
 
         // Get default character set from global settings
         $thischaracterset = Yii::app()->getConfig('characterset');
@@ -2608,7 +2597,7 @@ class Tokens extends SurveyCommonAction
     /**
      * Outputs a basic example CSV file showing the expected import structure.
      * Works even when the survey participants table does not exist yet.
-     * @param int $iSurveyId
+     * @param int $iSurveyId The survey the example file is for
      * @return void
      */
     public function exampleImportFile($iSurveyId)
@@ -2625,11 +2614,9 @@ class Tokens extends SurveyCommonAction
 
         // Base columns, mirroring the "CSV input format" description shown on the import page.
         $aHeader = array('firstname', 'lastname', 'email', 'emailstatus', 'token', 'language', 'validfrom', 'validuntil', 'usesleft');
-        // Add attribute columns when a participants table already exists.
-        if ($survey->hasTokensTable) {
-            foreach (getAttributeFieldNames($iSurveyId) as $sAttributeField) {
-                $aHeader[] = $sAttributeField;
-            }
+        // Add the attribute columns, including attributes defined before the participants table exists.
+        foreach ($this->getSurveyAttributeFieldNames($survey) as $sAttributeField) {
+            $aHeader[] = $sAttributeField;
         }
 
         $sLanguage = $survey->language;
@@ -3530,8 +3517,48 @@ class Tokens extends SurveyCommonAction
     }
 
     /**
-     * Verifies and creates token table if it didn't exist
-     * @param Survey $survey
+     * Returns the participant fields offered for duplicate checking on the CSV import page.
+     *
+     * Attributes defined before the participant table exists are included, because the
+     * import creates the table with these attribute columns.
+     *
+     * @param Survey $survey The survey the participants are imported into
+     * @return array<string, string> Field labels, keyed by field name
+     */
+    private function getImportDuplicateCheckFields($survey)
+    {
+        $aTokenTableFields = getTokenFieldsAndNames($survey->sid);
+        if (!$survey->hasTokensTable) {
+            $aSavedAttributes = $survey->tokenAttributes;
+            foreach ($this->getSurveyAttributeFieldNames($survey) as $sFieldName) {
+                $sDescription = $aSavedAttributes[$sFieldName]['description'] ?? '';
+                $aTokenTableFields[$sFieldName] = array(
+                    'description' => empty($sDescription) ? $sFieldName : $sDescription,
+                );
+            }
+        }
+        unset($aTokenTableFields['sent']);
+        unset($aTokenTableFields['remindersent']);
+        unset($aTokenTableFields['remindercount']);
+        unset($aTokenTableFields['usesleft']);
+        $aFieldLabels = array();
+        foreach ($aTokenTableFields as $sKey => $aField) {
+            $sLabel = $aField['description'];
+            if ($sLabel != $sKey) {
+                $sLabel = sprintf(gT('%s - %s'), $sLabel, $sKey);
+            }
+            $aFieldLabels[$sKey] = $sLabel;
+        }
+        return $aFieldLabels;
+    }
+
+    /**
+     * Creates the participant table of a survey if it does not exist yet.
+     *
+     * The schema is refreshed afterwards, so the rest of the request sees the new table
+     * and its attribute columns.
+     *
+     * @param Survey $survey The survey that needs a participant table
      * @return void
      */
     protected function verifyAndCreateTokenTable($survey)
@@ -3544,6 +3571,7 @@ class Tokens extends SurveyCommonAction
         $tokenencryptionoptions['enabled'] = 'Y';
         $survey->tokenencryptionoptions = ls_json_encode($tokenencryptionoptions);
         Token::createTable($survey->sid);
+        Yii::app()->db->schema->refresh();
         LimeExpressionManager::setDirtyFlag();
     }
 }
