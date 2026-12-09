@@ -61,6 +61,7 @@ export const Survey = ({ id }) => {
         allLanguages={allLanguages}
       />
       <SurveyBody
+        key={survey.sid}
         language={activeLanguage}
         update={update}
         questionGroups={survey.questionGroups}

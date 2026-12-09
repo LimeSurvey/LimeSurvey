@@ -16,6 +16,9 @@ export const useIsInViewport = (
   onChangeRef.current = onChange
 
   useEffect(() => {
+    const target = ref.current
+    if (!target || typeof IntersectionObserver === 'undefined') return
+
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -31,15 +34,8 @@ export const useIsInViewport = (
       }
     )
 
-    if (ref.current) {
-      observer.observe(ref.current)
-    }
-
-    return () => {
-      if (ref.current) {
-        observer.unobserve(ref.current)
-      }
-    }
+    observer.observe(target)
+    return () => observer.disconnect()
   }, [ref, rootMargin])
 
   return [ref, isInView]

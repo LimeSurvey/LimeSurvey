@@ -18,7 +18,6 @@ export const RowQuestionGroup = ({
   duplicateGroup,
   deleteGroup,
   groupIndex,
-  onTitleClick = () => {},
   isSurveyActive,
 }) => {
   const { setFocused, focused } = useFocused()
@@ -48,10 +47,9 @@ export const RowQuestionGroup = ({
   return (
     <>
       <SideBarRow
-        onTitleClick={() => {
+        onTitleClick={() =>
           setFocused(questionGroup, groupIndex, undefined, false)
-          onTitleClick()
-        }}
+        }
         testId={`survey-structure-question-group`}
         title={title}
         titlePlaceholder={t('What is your question group about?')}

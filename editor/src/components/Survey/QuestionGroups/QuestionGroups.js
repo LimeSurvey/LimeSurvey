@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Button } from 'react-bootstrap'
 import { useParams } from 'react-router-dom'
 
 import {
@@ -18,8 +19,11 @@ import {
   STATES,
 } from 'helpers'
 import { ConfirmModal } from 'components/Modals'
+import { Section } from 'components/Survey/Section'
 
 import { QuestionGroup } from './QuestionGroup'
+
+const GROUP_BATCH_SIZE = 10
 
 export const QuestionGroups = ({
   language,
@@ -44,6 +48,29 @@ export const QuestionGroups = ({
     STATES.HAS_SURVEY_UPDATE_PERMISSION
   )
   const canModifyGroups = !isSurveyActive && hasSurveyUpdatePermission
+
+  const [range, setRange] = useState({ start: 0, end: GROUP_BATCH_SIZE })
+  const groupCount = questionGroups.length
+  const focusedGroupIndex = questionGroups.findIndex(
+    ({ gid }) => gid === focused.gid
+  )
+
+  // Resolve sidebar jumps before rendering so the destination can scroll on mount.
+  let start = Math.min(range.start, Math.max(0, groupCount - GROUP_BATCH_SIZE))
+  let end = Math.min(range.end, groupCount)
+  const isFocusOutsideRange =
+    focusedGroupIndex !== -1 &&
+    (focusedGroupIndex < start || focusedGroupIndex >= end)
+  if (isFocusOutsideRange) {
+    start = Math.max(0, focusedGroupIndex - GROUP_BATCH_SIZE)
+    end = Math.min(groupCount, focusedGroupIndex + GROUP_BATCH_SIZE + 1)
+  }
+
+  useEffect(() => {
+    if (isFocusOutsideRange) {
+      setRange({ start, end })
+    }
+  }, [isFocusOutsideRange, start, end])
 
   const handleUpdate = (index, questionGroup) => {
     update([
@@ -130,8 +157,9 @@ export const QuestionGroups = ({
     setSurveyRefreshRequired(true)
   }
 
-  // Keeps a running count on how many questions we have
-  let previousQuestionsTotal = 0
+  let previousQuestionsTotal = questionGroups
+    .slice(0, start)
+    .reduce((total, group) => total + group.questions.length, 0)
 
   return (
     <div>
@@ -146,7 +174,22 @@ export const QuestionGroups = ({
         confirmButtonText={t('Delete group')}
         id="delete-question-group-modal"
       />
-      {questionGroups.map((questionGroup, index) => {
+      {start > 0 && (
+        <Section className="d-flex justify-content-center my-3">
+          <Button
+            variant="outline-secondary"
+            onClick={() =>
+              setRange({ start: Math.max(0, start - GROUP_BATCH_SIZE), end })
+            }
+          >
+            <span aria-hidden="true">+ </span>
+            {t('Show previous groups')}
+          </Button>
+        </Section>
+      )}
+      {questionGroups.slice(start, end).map((questionGroup, offset) => {
+        const index = start + offset
+        const firstQuestionNumber = previousQuestionsTotal
         previousQuestionsTotal += questionGroup.questions.length
         return (
           <div
@@ -161,14 +204,23 @@ export const QuestionGroups = ({
               }
               groupIndex={index}
               deleteGroup={() => handleGroupDeletion(index)}
-              firstQuestionNumber={
-                previousQuestionsTotal - questionGroup.questions.length
-              }
+              firstQuestionNumber={firstQuestionNumber}
               surveySettings={surveySettings}
             />
           </div>
         )
       })}
+      {end < groupCount && (
+        <Section className="d-flex justify-content-center my-3">
+          <Button
+            variant="outline-secondary"
+            onClick={() => setRange({ start, end: end + GROUP_BATCH_SIZE })}
+          >
+            <span aria-hidden="true">+ </span>
+            {t('Show next groups')}
+          </Button>
+        </Section>
+      )}
     </div>
   )
 }

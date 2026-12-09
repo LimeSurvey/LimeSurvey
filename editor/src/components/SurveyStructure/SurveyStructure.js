@@ -437,12 +437,6 @@ export const SurveyStructure = () => {
                             deleteGroup={() =>
                               handleGroupDeletion(questionGroup, index)
                             }
-                            onTitleClick={() => {
-                              scrollToElement(
-                                `question-group-${questionGroup.gid}`
-                              )
-                              setFocused({ ...questionGroup }, index)
-                            }}
                             groupIndex={index}
                             isSurveyActive={isSurveyActive}
                           />

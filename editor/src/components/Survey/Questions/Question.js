@@ -44,15 +44,23 @@ export const Question = ({
 }) => {
   const questionRef = useRef(null)
   const questionBodyRef = useRef(null)
-  const [, isInView] = useIsInViewport(questionRef)
-  const [virtualHeight, setVirtualHeight] = useState(0)
-
   const { focused = {}, setFocused } = useFocused()
+  const isFocused = focused.qid === question.qid
+  const [, isInView] = useIsInViewport(questionRef, {
+    // Do not mount every question's editor before IntersectionObserver can
+    // identify which questions are near the viewport.
+    initialInView:
+      typeof IntersectionObserver === 'undefined' ||
+      process.env.NODE_ENV === 'test',
+  })
+  const [virtualHeight, setVirtualHeight] = useState(240)
+
   const [hasSurveyUpdatePermission] = useAppState(
     STATES.HAS_SURVEY_UPDATE_PERMISSION
   )
   const { getError } = useErrors()
   const [isTitleFocused, setIsTitleFocused] = useState(false)
+  const showContent = isInView || isFocused || isTitleFocused || isInTestMode
   const questionImageObject = useMemo(
     () => getImageObjectFromJsonData(attributes?.image),
     [attributes?.image]
@@ -88,41 +96,25 @@ export const Question = ({
   const handleOnErrors = (errors) => setHasErrors(errors)
 
   useEffect(() => {
-    const questionIsFocused =
-      focused.type === question.type && question.title === focused.title
-
-    if (!questionIsFocused) {
-      return
+    if (isFocused && questionGroupIsOpen) {
+      return ScrollToElement(questionRef.current, undefined, 'instant')
     }
-
-    if (questionGroupIsOpen) {
-      ScrollToElement(questionRef.current)
-    }
-  }, [focused.qid, question.qid, question.sortOrder])
+  }, [isFocused, question.qid, question.sortOrder, questionGroupIsOpen])
 
   const handleUpdate = (change) => {
     setFocused({ ...question, ...change }, groupIndex, questionIndex, false)
     update({ ...question, ...change })
   }
 
-  if (!question?.qid) {
-    return <></>
-  }
-
-  const isFocused = useMemo(
-    () => focused.qid === question.qid,
-    [focused.qid, question.qid]
-  )
-
   useEffect(() => {
-    if (!isInView) {
-      return
-    }
-
     if (questionBodyRef.current) {
       setVirtualHeight(questionBodyRef.current.clientHeight)
     }
-  }, [])
+  }, [showContent, language])
+
+  if (!question?.qid) {
+    return <></>
+  }
 
   return (
     <TooltipContainer
@@ -148,7 +140,7 @@ export const Question = ({
         )}
         ref={questionRef}
       >
-        {isInView || isInTestMode ? (
+        {showContent ? (
           <QuestionContainer questionImageObject={questionImageObject}>
             <div
               className="question-content w-100"

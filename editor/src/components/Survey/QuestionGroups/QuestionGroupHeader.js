@@ -20,6 +20,7 @@ import { EyeIcon } from 'components/icons'
 import { TestValidation } from './QuestionGroupSchema'
 
 export const QuestionGroupHeader = ({
+  titleRef,
   questionGroup,
   duplicateGroup,
   deleteGroup,
@@ -87,6 +88,7 @@ export const QuestionGroupHeader = ({
             'title d-flex flex-grow-1 align-items-center gap-1'
           )}
           id={`question-group-${questionGroup.gid}`}
+          ref={titleRef}
         >
           <Button
             variant="outline"
