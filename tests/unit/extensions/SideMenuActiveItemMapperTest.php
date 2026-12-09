@@ -122,12 +122,10 @@ class SideMenuActiveItemMapperTest extends TestBaseClass
 
     /**
      * Gets the private property that holds the URI of the current request.
-     * @return \ReflectionProperty Accessible request URI property of CHttpRequest
+     * @return \ReflectionProperty Request URI property of CHttpRequest
      */
     private function requestUriProperty()
     {
-        $property = new \ReflectionProperty(\CHttpRequest::class, '_requestUri');
-        $property->setAccessible(true);
-        return $property;
+        return new \ReflectionProperty(\CHttpRequest::class, '_requestUri');
     }
 }
