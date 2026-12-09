@@ -117,6 +117,27 @@ describe('PermissionsProvider reload', () => {
     expect(getEffectivePermissions().surveyArchiveExport).toBe(false)
   })
 
+  // The survey check tries again: It found the permissions changed
+  test('Should load the permissions again with the next survey check when the reload fails', async () => {
+    mockGetUserPermissions
+      .mockImplementationOnce(respondWith(permissionsWithArchiveExport(false)))
+      .mockImplementationOnce(failWith(new Error('Network error')))
+    await renderProvider()
+    queryClient.setQueryData([STATES.SURVEY_PERMISSIONS_HASH], {
+      596477: 'new',
+    })
+
+    await setAppState(STATES.PERMISSIONS_RELOAD_REQUEST, 4)
+
+    await waitFor(() => expect(mockGetUserPermissions).toHaveBeenCalledTimes(2))
+    await act(() =>
+      mockGetUserPermissions.mock.results[1].value.catch(() => {})
+    )
+    expect(
+      queryClient.getQueryData([STATES.SURVEY_PERMISSIONS_HASH])['596477']
+    ).not.toBe('new')
+  })
+
   test('Should not apply a reload of the previous survey after switching surveys', async () => {
     mockGetUserPermissions
       .mockImplementationOnce(respondWith(permissionsWithArchiveExport(false)))

@@ -105,8 +105,8 @@ class StatisticsOverview implements CommandInterface
                 'dailyActivity' => $dailyActivity,
                 // Latest 10 responses
                 'responses' => $latestResponses['responses'],
-                // The questions of their answers: Users who may only see the
-                // statistics can't load them from the responses list
+                // The questions of their answers, for the overview's table, as
+                // the responses list sends them. Empty without the responses.
                 'surveyQuestions' => $latestResponses['surveyQuestions'],
             ];
         } catch (InvalidArgumentException $exception) {

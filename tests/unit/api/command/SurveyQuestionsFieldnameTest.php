@@ -6,6 +6,7 @@ use LimeSurvey\Api\Command\Request\Request;
 use LimeSurvey\Api\Command\Response\ResponseFactory;
 use LimeSurvey\Api\Command\Response\Status\StatusErrorUnauthorised;
 use LimeSurvey\Api\Command\Response\Status\StatusSuccess;
+use LimeSurvey\Api\Command\V1\SurveyDetail\SurveyDataPermissionFilter;
 use LimeSurvey\Api\Command\V1\SurveyQuestionsFieldname;
 use ls\tests\TestBaseClass;
 use ls\tests\unit\api\command\mixin\AssertResponse;
@@ -31,18 +32,43 @@ class SurveyQuestionsFieldnameTest extends TestBaseClass
     }
 
     /**
-     * Reading the survey is enough to get its field names, as for the survey
-     * details: Before, the command checked a permission that doesn't exist, so
-     * only the survey owner and superadmins got them.
+     * Reading the survey and its content gives its field names, as for the
+     * questions in the survey details: Before, the command checked a
+     * permission that doesn't exist, so only the survey owner and
+     * superadmins got them.
      *
      * @return void
      */
-    public function testSurveyReadGivesTheFieldnames(): void
+    public function testReadingTheSurveyContentGivesTheFieldnames(): void
     {
-        $response = $this->runWithSurveyRead(true);
+        $response = $this->runWith(['survey' => ['read'], 'surveycontent' => ['read']]);
 
         $this->assertResponseStatus($response, new StatusSuccess());
         $this->assertNotEmpty($response->getData());
+    }
+
+    /**
+     * The results pages show the questions too, so their permissions give
+     * the field names as well.
+     *
+     * @return void
+     */
+    public function testAResultsPermissionGivesTheFieldnames(): void
+    {
+        $response = $this->runWith(['survey' => ['read'], 'responses' => ['update']]);
+
+        $this->assertResponseStatus($response, new StatusSuccess());
+    }
+
+    /**
+     * Reading the survey alone isn't enough, as its questions aren't sent
+     * with the survey details then either.
+     *
+     * @return void
+     */
+    public function testReadingOnlyTheSurveyDoesNotGiveTheFieldnames(): void
+    {
+        $this->assertResponseStatus($this->runWith(['survey' => ['read']]), new StatusErrorUnauthorised());
     }
 
     /**
@@ -52,25 +78,30 @@ class SurveyQuestionsFieldnameTest extends TestBaseClass
      */
     public function testWithoutSurveyReadTheFieldnamesAreRefused(): void
     {
-        $this->assertResponseStatus($this->runWithSurveyRead(false), new StatusErrorUnauthorised());
+        $this->assertResponseStatus($this->runWith(['surveycontent' => ['read']]), new StatusErrorUnauthorised());
     }
 
     /**
-     * Runs the command for the test survey with a user who may, or may not, read it.
+     * Runs the command for the test survey with a user who has the given permissions.
      *
-     * @param bool $canReadSurvey Whether the user has the survey read permission.
+     * @param array<string, string[]> $granted The granted actions, by survey permission.
      * @return \LimeSurvey\Api\Command\Response\Response The response of the command.
      */
-    private function runWithSurveyRead(bool $canReadSurvey)
+    private function runWith(array $granted)
     {
         $surveyId = (int) self::$surveyId;
         $permission = Mockery::mock(Permission::class)->makePartial();
         $permission->shouldReceive('hasSurveyPermission')
-            ->andReturnUsing(function ($sid, $name, $crud = 'read') use ($surveyId, $canReadSurvey) {
-                return $canReadSurvey && (int) $sid === $surveyId && $name === 'survey' && $crud === 'read';
+            ->andReturnUsing(function ($sid, $name, $crud = 'read') use ($surveyId, $granted) {
+                return (int) $sid === $surveyId && in_array($crud, $granted[$name] ?? [], true);
             });
 
-        $command = new SurveyQuestionsFieldname(\Yii::app(), $permission, new ResponseFactory());
+        $command = new SurveyQuestionsFieldname(
+            \Yii::app(),
+            $permission,
+            new ResponseFactory(),
+            new SurveyDataPermissionFilter($permission)
+        );
         return $command->run(new Request(['_id' => $surveyId]));
     }
 }

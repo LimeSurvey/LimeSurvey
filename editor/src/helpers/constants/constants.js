@@ -85,6 +85,7 @@ export const STATES = {
   HAS_RESPONSES_DELETE_PERMISSION: 'has_responses_delete_permission',
   HAS_STATISTICS_READ_PERMISSION: 'has_statistics_read_permission',
   SURVEY_REQUEST_UTC_TIMESTAMP: 'survey_request_utc_timestamp',
+  SURVEY_PERMISSIONS_HASH: 'survey_permissions_hash',
   REQUESTED_SURVEY_ID: 'requested_survey_id',
   LOADED_SURVEY_ID: 'loaded_survey_id',
   SURVEY_LOGIC: 'survey_logic',

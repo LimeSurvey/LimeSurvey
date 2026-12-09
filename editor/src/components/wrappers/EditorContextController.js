@@ -94,8 +94,9 @@ export const EditorContextController = ({ children }) => {
       numberOfQuestions += questionGroup.questions.length
     }
 
-    setNumberOfQuestions(numberOfQuestions)
-  }, [survey.questionGroups])
+    // The server sends only the number of the questions the user may not see
+    setNumberOfQuestions(survey.questionCount ?? numberOfQuestions)
+  }, [survey.questionGroups, survey.questionCount])
 
   // New Survey Initialization
   useEffect(() => {

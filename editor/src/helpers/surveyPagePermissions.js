@@ -176,9 +176,19 @@ export const getSurveyPanelTarget = (panelInfo, visibleOptions, surveyId) => {
 }
 
 /**
+ * Returns whether the user may see the welcome and end screens, which the
+ * classic editor shows on its text elements page.
+ * @param {Object} effective The effective permissions from the permissions endpoint.
+ * @returns {boolean} Whether the user may see them.
+ */
+export const canSeeSurveyTexts = (effective) =>
+  hasSurveyPermission(effective, 'surveylocale', 'read')
+
+/**
  * Returns whether the user may see the editor's main content: The questions
- * need the survey content read permission, and a settings or translations
- * page must be visible to the user.
+ * page needs the survey content read permission for the questions, or the
+ * texts read permission for its welcome and end screens, and a settings or
+ * translations page must be visible to the user.
  * @param {string} layout The layout, e.g. survey, settings or translations.
  * @param {?string} menu The opened page's menu name, if any.
  * @param {?Object} menuEntries The survey's menu entries by name, as the
@@ -190,9 +200,11 @@ export const canSeeEditorContent = (layout, menu, menuEntries, effective) => {
   if (layout === 'settings' || layout === 'translations') {
     return !menu || canSeeSurveyPage(menu, menuEntries, effective)
   }
-  return canSeeSurveyPage(
-    SURVEY_MENU_TITLES.listQuestions,
-    menuEntries,
-    effective
+  return (
+    canSeeSurveyPage(
+      SURVEY_MENU_TITLES.listQuestions,
+      menuEntries,
+      effective
+    ) || canSeeSurveyTexts(effective)
   )
 }

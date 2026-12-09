@@ -5,6 +5,8 @@ namespace LimeSurvey\Api\Command\V1;
 use Permission;
 use Survey;
 use LimeSurvey\Api\Command\V1\Transformer\Output\TransformerOutputSurveyDetail;
+use LimeSurvey\Api\Command\V1\SurveyDetail\SurveyDataPermissionFilter;
+use LimeSurvey\Api\Command\V1\SurveyDetail\SurveyPermissionsFingerprint;
 use LimeSurvey\Api\Command\{
     CommandInterface,
     Request\Request,
@@ -24,38 +26,46 @@ class SurveyDetail implements CommandInterface
     protected ResponseFactory $responseFactory;
     protected Permission $permission;
     protected SurveyDetailService $surveyDetailService;
+    protected SurveyDataPermissionFilter $surveyDataPermissionFilter;
+    protected SurveyPermissionsFingerprint $surveyPermissionsFingerprint;
     protected string $lastLoaded;
 
     /**
-     * Constructor
+     * Creates the survey detail command.
      *
-     * @param Survey $survey
-     * @param TransformerOutputSurveyDetail $transformerOutputSurveyDetail
-     * @param ResponseFactory $responseFactory
-     * @param Permission $permission
-     * @param SurveyDetailService $surveyDetailService
+     * @param Survey $survey The survey model used to load the survey.
+     * @param TransformerOutputSurveyDetail $transformerOutputSurveyDetail Transforms the survey for the editor.
+     * @param ResponseFactory $responseFactory Builds the command response.
+     * @param Permission $permission The permission model used for the lookups.
+     * @param SurveyDetailService $surveyDetailService Caches the transformed survey.
+     * @param SurveyDataPermissionFilter $surveyDataPermissionFilter Removes what the user may not see.
+     * @param SurveyPermissionsFingerprint $surveyPermissionsFingerprint Tells the editor when the user's permissions changed.
      */
     public function __construct(
         Survey $survey,
         TransformerOutputSurveyDetail $transformerOutputSurveyDetail,
         ResponseFactory $responseFactory,
         Permission $permission,
-        SurveyDetailService $surveyDetailService
+        SurveyDetailService $surveyDetailService,
+        SurveyDataPermissionFilter $surveyDataPermissionFilter,
+        SurveyPermissionsFingerprint $surveyPermissionsFingerprint
     ) {
         $this->survey = $survey;
         $this->transformerOutputSurveyDetail = $transformerOutputSurveyDetail;
         $this->responseFactory = $responseFactory;
         $this->permission = $permission;
         $this->surveyDetailService = $surveyDetailService;
+        $this->surveyDataPermissionFilter = $surveyDataPermissionFilter;
+        $this->surveyPermissionsFingerprint = $surveyPermissionsFingerprint;
         $this->lastLoaded = '';
     }
 
     /**
-     * Run survey detail command
+     * Returns a survey's data for the editor: Only what the current user may see.
      * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      *
-     * @param Request $request
-     * @return Response
+     * @param Request $request The request, with the survey's ID.
+     * @return Response The response with the survey's data, or an error.
      */
     public function run(Request $request)
     {
@@ -99,10 +109,20 @@ class SurveyDetail implements CommandInterface
             );
         }
 
+        // Sent with every answer, also "not changed": The editor loads the
+        // permissions again only when they changed
+        $permissionsHash = $this->surveyPermissionsFingerprint->get(
+            $surveyModel,
+            (int) \Yii::app()->user->getId()
+        );
+
         if ($this->lastLoaded && $surveyModel->lastmodified) {
             $dt = \DateTime::createFromFormat('Y-m-d H:i:s', $surveyModel->lastmodified, new \DateTimeZone('UTC'));
             if ($dt && $this->lastLoaded >= $dt->getTimestamp()) {
-                return $this->responseFactory->makeSuccess(['survey' => 'not changed']);
+                return $this->responseFactory->makeSuccess([
+                    'survey' => 'not changed',
+                    'permissionsHash' => $permissionsHash,
+                ]);
             }
         }
 
@@ -121,7 +141,14 @@ class SurveyDetail implements CommandInterface
         }
         /* Don't get it from cache */
         $survey['hasResponsesTable'] = (bool) $surveyModel->hasResponsesTable;
+        // The cache is shared by all users of the survey: The parts that depend
+        // on the user are added afterwards, and what they may not see removed
+        $survey = array_merge($survey, $this->transformerOutputSurveyDetail->transformUserData(
+            $surveyModel,
+            $this->permission->hasSurveyPermission((int) $surveyId, 'surveysettings', 'read')
+        ));
+        $survey = $this->surveyDataPermissionFilter->filter($survey, (int) $surveyId);
         return $this->responseFactory
-            ->makeSuccess(['survey' => $survey]);
+            ->makeSuccess(['survey' => $survey, 'permissionsHash' => $permissionsHash]);
     }
 }

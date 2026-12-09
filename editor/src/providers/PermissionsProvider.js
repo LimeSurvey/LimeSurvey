@@ -5,6 +5,7 @@ import { useAppState, useAuth, useCanViewResults, useUserService } from 'hooks'
 import { STATES } from 'helpers'
 import { EFFECTIVE_PERMISSION_STATES } from 'helpers/constants/constants'
 import { queryClient } from 'queryClient'
+import { markSurveyPermissionsHashOutdated } from 'helpers/surveyPermissionsHash'
 
 /**
  * Sets the app states of the effective permissions, all false while none are loaded.
@@ -132,7 +133,8 @@ export const PermissionsProvider = ({ children }) => {
           applyPermissions(request, { global, survey, effective }, surveyId)
         }
       })
-      .catch(() => {})
+      // Tried again with the next survey check, if it found them changed
+      .catch(() => markSurveyPermissionsHashOutdated(surveyId))
 
     // Aborted as well when the load above starts again, e.g. on a survey
     // switch: A late reload would replace the new survey's permissions

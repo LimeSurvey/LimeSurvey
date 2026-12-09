@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useRef, useState } from 'react'
+import React, { useMemo, useEffect, useState } from 'react'
 import { Dropdown } from 'react-bootstrap'
 import classNames from 'classnames'
 
@@ -59,8 +59,6 @@ export const SurveyAccessModeSelector = ({
     { meta: { persist: false } }
   )
   const { subscribeToOperationFinish } = useOperationCallback()
-  // The permission reload of the queued switch: Removed with the switch
-  const unsubscribeQueuedReloadRef = useRef(null)
   // Whether the survey had a participant table before the queued switch: The
   // switch changes it on the screen, and taking it back restores it. Kept in
   // the query cache, not in the component: A language change renders the
@@ -69,6 +67,14 @@ export const SurveyAccessModeSelector = ({
     QUEUED_ACCESS_MODE_SWITCH_HAS_TOKENS_KEY,
     survey.sid,
   ]
+  // The permission reload of the queued switch, removed with the switch. Kept
+  // there as well: Taking the switch back after the sharing overview was
+  // rendered again removes it too.
+  const queuedSwitchReloadKey = [...hasTokensBeforeQueuedSwitchKey, 'reload']
+  const removeQueuedSwitch = () =>
+    [hasTokensBeforeQueuedSwitchKey, queuedSwitchReloadKey].forEach(
+      (queryKey) => queryClient.removeQueries({ queryKey, exact: true })
+    )
   const { operationsBuffer, removeOperationFromBuffer } = useBuffer()
   // A switch that wasn't sent yet: The saved mode is still the other one,
   // and the user may go back to it, which discards the queued switch
@@ -119,8 +125,11 @@ export const SurveyAccessModeSelector = ({
         Entities.accessMode
       )
     if (isCancellingQueuedChange) {
-      unsubscribeQueuedReloadRef.current?.()
-      unsubscribeQueuedReloadRef.current = null
+      queryClient.getQueryData(queuedSwitchReloadKey)?.unsubscribe()
+      queryClient.removeQueries({
+        queryKey: queuedSwitchReloadKey,
+        exact: true,
+      })
     }
     const hasTokensBefore = survey.hasTokens
     const isSwitchShown = handleSurveyAccessModeChange({
@@ -143,26 +152,29 @@ export const SurveyAccessModeSelector = ({
       return
     }
     if (isCancellingQueuedChange) {
-      queryClient.removeQueries({
-        queryKey: hasTokensBeforeQueuedSwitchKey,
-        exact: true,
-      })
+      removeQueuedSwitch()
     } else {
       queryClient.setQueryData(hasTokensBeforeQueuedSwitchKey, hasTokensBefore)
+      // This switch's own subscription: A later switch, e.g. one queued while
+      // this one is being saved, takes over the queued switch's state
+      let unsubscribe = null
       // The switch is done with: Saved, or dropped from the save queue
       const finishQueuedSwitch = () => {
-        unsubscribeQueuedReloadRef.current?.()
-        unsubscribeQueuedReloadRef.current = null
+        unsubscribe?.()
+        // A later switch is still queued: Its state stays
+        if (
+          queryClient.getQueryData(queuedSwitchReloadKey)?.unsubscribe !==
+          unsubscribe
+        ) {
+          return
+        }
         // It can't be taken back anymore
-        queryClient.removeQueries({
-          queryKey: hasTokensBeforeQueuedSwitchKey,
-          exact: true,
-        })
+        removeQueuedSwitch()
       }
       // Switching creates or deletes the participant table, which changes
       // e.g. whether the user may export the survey archive. Not only once: A
       // failed save keeps the switch queued and sends it again later.
-      unsubscribeQueuedReloadRef.current = subscribeToOperationFinish({
+      unsubscribe = subscribeToOperationFinish({
         entity: Entities.accessMode,
         operation: Operations.update,
         id: survey.sid,
@@ -185,6 +197,7 @@ export const SurveyAccessModeSelector = ({
           }
         },
       })
+      queryClient.setQueryData(queuedSwitchReloadKey, { unsubscribe })
     }
 
     setSelectedAccessMode(newAccessMode.key)

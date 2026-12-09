@@ -58,7 +58,7 @@ describe('EditorContextController on the survey route', () => {
     queryClient.clear()
   })
 
-  test('keeps a read-only survey locked after the survey data loaded', async () => {
+  const renderController = () => {
     // Set by the app before the editor loads
     queryClient.setQueryData(['appState', STATES.USER_DETAIL], { lang: 'en' })
 
@@ -82,6 +82,10 @@ describe('EditorContextController on the survey route', () => {
         </MemoryRouter>
       )
     })
+  }
+
+  test('keeps a read-only survey locked after the survey data loaded', async () => {
+    renderController()
 
     const input = await screen.findByTestId('locked-input')
 
@@ -92,5 +96,25 @@ describe('EditorContextController on the survey route', () => {
         STATES.HAS_SURVEY_UPDATE_PERMISSION,
       ])
     ).toBe(false)
+  })
+
+  // The server sends the number instead of the questions the user may not see:
+  // Activating needs it, and the welcome screen shows it
+  test('counts the questions the user may not see from their number', async () => {
+    mockSurvey.questionCount = 3
+    // Set before the survey data arrives, as in the editor
+    queryClient.setQueryData(['appState', STATES.NUMBER_OF_QUESTIONS], 0)
+    try {
+      renderController()
+      await screen.findByTestId('locked-input')
+
+      await waitFor(() =>
+        expect(
+          queryClient.getQueryData(['appState', STATES.NUMBER_OF_QUESTIONS])
+        ).toBe(3)
+      )
+    } finally {
+      delete mockSurvey.questionCount
+    }
   })
 })

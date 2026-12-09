@@ -232,6 +232,33 @@ describe('canSeeEditorContent', () => {
     ).toBe(false)
   })
 
+  // The welcome and end screens are on the questions page: The classic editor
+  // shows them on its text elements page, with the texts read permission
+  test('Should show the questions page with the texts read permission alone', () => {
+    expect(
+      canSeeEditorContent(
+        'survey',
+        undefined,
+        {},
+        effectiveWith({
+          surveycontent: { read: false },
+          surveylocale: { read: true },
+        })
+      )
+    ).toBe(true)
+    expect(
+      canSeeEditorContent(
+        'survey',
+        undefined,
+        {},
+        effectiveWith({
+          surveycontent: { read: false },
+          surveylocale: { read: false },
+        })
+      )
+    ).toBe(false)
+  })
+
   test('Should need the opened settings page to be visible', () => {
     expect(
       canSeeEditorContent('settings', SURVEY_MENU_TITLES.notification, {}, {})

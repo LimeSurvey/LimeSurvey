@@ -248,6 +248,91 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
       ).toBeTruthy()
     })
 
+    it('should keep the subscription of a later switch when an earlier one is saved', async () => {
+      const unsubscribeFirst = jest.fn()
+      const unsubscribeSecond = jest.fn()
+      mockSubscribeToOperationFinish
+        .mockReturnValueOnce(unsubscribeFirst)
+        .mockReturnValueOnce(unsubscribeSecond)
+      queryClient.setQueryData(['appState', 'permissions_reload_request'], null)
+      const survey = { ...mockSurvey, access_mode: ACCESS_MODES.OPEN_TO_ALL }
+      const { rerender } = renderComponent({
+        survey,
+        currentSurveyAccessMode: ACCESS_MODES.OPEN_TO_ALL,
+      })
+
+      // A switch, and a switch back while the first one is being saved
+      fireEvent.click(screen.getByText(t('Anyone with link')))
+      fireEvent.click(await screen.findByText(t('Link with access code')))
+      await waitFor(() =>
+        expect(mockSubscribeToOperationFinish).toHaveBeenCalledTimes(1)
+      )
+      // As the sharing page passes the switched mode on
+      rerender(
+        <QueryClientProvider client={testQueryClient}>
+          <PublicSurveyAlias
+            survey={survey}
+            update={mockUpdate}
+            language={'en'}
+            setLink={mockSetLink}
+            currentSurveyAccessMode={ACCESS_MODES.CLOSED}
+            onSurveyAccessModeChange={mockOnSurveyAccessModeChange}
+            createBufferOperation={mockCreateBufferOperation}
+            addToBuffer={mockAddToBuffer}
+          />
+        </QueryClientProvider>
+      )
+      fireEvent.click(screen.getAllByText(t('Link with access code'))[0])
+      fireEvent.click(await screen.findByText(t('Anyone with link')))
+      await waitFor(() =>
+        expect(mockSubscribeToOperationFinish).toHaveBeenCalledTimes(2)
+      )
+      const [first, second] = mockSubscribeToOperationFinish.mock.calls.map(
+        ([subscription]) => subscription
+      )
+      const hasTokensKey = ['accessModeQueuedSwitchHasTokens', mockSurvey.sid]
+
+      // The first switch is saved: Only its own subscription ends
+      act(() => first.callback())
+      expect(unsubscribeFirst).toHaveBeenCalledTimes(1)
+      expect(unsubscribeSecond).not.toHaveBeenCalled()
+      expect(queryClient.getQueryData(hasTokensKey)).not.toBeUndefined()
+
+      // The second one is saved later, and ends its own
+      act(() => second.callback())
+      expect(unsubscribeSecond).toHaveBeenCalledTimes(1)
+      expect(queryClient.getQueryData(hasTokensKey)).toBeUndefined()
+    })
+
+    // A language change renders the sharing overview again
+    it('should end a switch saved after the selector was rendered again', async () => {
+      const mockUnsubscribe = jest.fn()
+      mockSubscribeToOperationFinish.mockReturnValue(mockUnsubscribe)
+      const props = {
+        survey: { ...mockSurvey, access_mode: ACCESS_MODES.OPEN_TO_ALL },
+        currentSurveyAccessMode: ACCESS_MODES.OPEN_TO_ALL,
+      }
+      const { unmount } = renderComponent(props)
+
+      fireEvent.click(screen.getByText(t('Anyone with link')))
+      fireEvent.click(await screen.findByText(t('Link with access code')))
+      await waitFor(() =>
+        expect(mockSubscribeToOperationFinish).toHaveBeenCalled()
+      )
+      unmount()
+      renderComponent(props)
+
+      act(() => mockSubscribeToOperationFinish.mock.calls[0][0].callback())
+
+      expect(mockUnsubscribe).toHaveBeenCalledTimes(1)
+      expect(
+        queryClient.getQueryData([
+          'accessModeQueuedSwitchHasTokens',
+          mockSurvey.sid,
+        ])
+      ).toBeUndefined()
+    })
+
     it('should stop waiting for a switch the server refused', async () => {
       const mockUnsubscribe = jest.fn()
       mockSubscribeToOperationFinish.mockReturnValue(mockUnsubscribe)
@@ -702,6 +787,9 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
             hasTokens: false,
           })
         )
+        // The discarded switch won't be saved: Its permission reload goes
+        // too, although another selector queued it
+        expect(mockUnsubscribe).toHaveBeenCalledTimes(1)
       })
 
       // Taken back maybe long after queuing: Nothing reads it until then
