@@ -593,6 +593,46 @@ class LimeMailer extends \PHPMailer\PHPMailer\PHPMailer
 
     /**
      * @inheritdoc
+     * Security: msgHTML() embeds any file of the public directory linked without server name.
+     * Only embed image files of the upload and themes directories, other links are left as they are.
+     */
+    public function addEmbeddedImage(
+        $path,
+        $cid,
+        $name = '',
+        $encoding = self::ENCODING_BASE64,
+        $type = '',
+        $disposition = 'inline'
+    ) {
+        $file = realpath($path);
+        if ($file === false || !is_file($file)) {
+            return false;
+        }
+        $isInImageDirectory = false;
+        foreach ([App()->getConfig('uploaddir'), App()->getConfig('publicdir') . DIRECTORY_SEPARATOR . 'themes'] as $directory) {
+            $directory = realpath($directory);
+            if ($directory !== false && strpos($file, $directory . DIRECTORY_SEPARATOR) === 0) {
+                $isInImageDirectory = true;
+                break;
+            }
+        }
+        if (!$isInImageDirectory) {
+            return false;
+        }
+        $allowedExtensions = array_map('trim', explode(',', strtolower(App()->getConfig('allowedresourcesuploads'))));
+        if (!in_array(strtolower(pathinfo($file, PATHINFO_EXTENSION)), $allowedExtensions, true)) {
+            return false;
+        }
+        /* The content decides, not the extension; SVG can contain script */
+        $mimeType = strtolower(strval(CFileHelper::getMimeType($file, null, false)));
+        if (strpos($mimeType, 'image/') !== 0 || strpos($mimeType, 'image/svg') === 0) {
+            return false;
+        }
+        return parent::addEmbeddedImage($file, $cid, $name, $encoding, $type, $disposition);
+    }
+
+    /**
+     * @inheritdoc
      * Disable all sending in demoMode
      */
     public function Send()
