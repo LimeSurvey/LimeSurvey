@@ -5448,9 +5448,10 @@ class LimeExpressionManager
     }
 
     /**
-     * Write values to database.
-     * @param boolean $finished - true if the survey needs to be finalized
-     * @return string
+     * Write the updated values of the current page to the response in the database.
+     *
+     * @param boolean $finished True if the survey needs to be finalized
+     * @return string The error message if the response could not be saved, an empty string otherwise
      */
     private function _UpdateValuesInDatabase($finished = false)
     {
@@ -5640,11 +5641,15 @@ class LimeExpressionManager
                                 foreach ($question->subquestions as $subquestion) {
                                     $key = "Q{$question->qid}_S{$subquestion->qid}";
                                     if (array_key_exists($key, $aResponseAttributes)) {
-                                        if (!in_array($aResponseAttributes[$key], $empty, true)) {
-                                            $rankingToStore[] = $aResponseAttributes[$key];
-                                        }
+                                        $rank = $aResponseAttributes[$key];
                                         unset($aResponseAttributes[$key]);
                                         $toUpdate = true;
+                                    } else {
+                                        // Rank not updated now (e.g. only the ranks hidden by an array filter were cleared): Keep it
+                                        $rank = $sessionState->getFieldValue($key);
+                                    }
+                                    if (!in_array($rank, $empty, true)) {
+                                        $rankingToStore[] = $rank;
                                     }
                                 }
                                 if ($toUpdate) {
