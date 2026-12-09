@@ -234,6 +234,26 @@ describe('SurveyStructure', () => {
       expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'false')
     })
 
+    test('reopens a collapsed group when the focus comes back to it from outside the groups', async () => {
+      await renderWithProviders(<SurveyStructure />)
+      const groupName = Survey.questionGroups[0].l10ns.en.groupName
+
+      await userEvent.click(within(getGroupRows()[0]).getByText(groupName))
+      await waitFor(() =>
+        expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'true')
+      )
+      await userEvent.click(getGroupTogglers()[0])
+      expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'false')
+
+      await userEvent.click(
+        await screen.findByTestId('survey-structure-header')
+      )
+      await userEvent.click(within(getGroupRows()[0]).getByText(groupName))
+      await waitFor(() =>
+        expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'true')
+      )
+    })
+
     test('keeps a new focused group open when a refresh drops its appKey', async () => {
       await renderWithProviders(<SurveyStructure />)
       const originalSurvey = queryClient.getQueryData([STATES.SURVEY])

@@ -90,7 +90,10 @@ export const SurveyStructure = () => {
     const focusedGroup = questionGroups.find(
       (questionGroup) => questionGroup.gid === focused?.gid
     )
-    if (!focusedGroup) return
+    if (!focusedGroup) {
+      openedForFocusRef.current = null
+      return
+    }
 
     const groupOpenKey = getGroupOpenKey(focusedGroup)
     const focusKey = `${groupOpenKey}-${focused?.qid}`
