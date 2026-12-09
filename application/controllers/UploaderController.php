@@ -24,9 +24,9 @@ class UploaderController extends SurveyController
      * Handles file upload question requests: file download, delete and upload (mode=upload),
      * otherwise renders the upload modal content (a fragment for AJAX requests, a full page otherwise).
      *
-     * @param string $actionID
-     * @return void
-     * @throws CHttpException
+     * @param string $actionID the action ID, not used: the request parameters select what to do
+     * @return void the response (file content, JSON or HTML) is sent directly
+     * @throws CHttpException if the session expired, the survey or question is invalid or a parameter is malformed
      */
     public function run($actionID)
     {
@@ -168,7 +168,8 @@ class UploaderController extends SurveyController
             }
             $oQuestion = self::getQuestion($surveyid, $qid);
             $aAttributes = QuestionAttribute::model()->getQuestionAttributes($oQuestion);
-            $maxfilesize = min(intval($aAttributes['max_filesize']), getMaximumFileUploadSize() / 1024);
+            /* Same limit as the upload dialog and the browser check */
+            $maxfilesize = getFileUploadQuestionSizeLimit(intval($aAttributes['max_filesize']));
             if ($maxfilesize <= 0) {
                 $maxfilesize = getMaximumFileUploadSize() / 1024;
             }
@@ -400,6 +401,7 @@ class UploaderController extends SurveyController
                      filenameFld: '" . gT('File name', 'js') . "',
                      errorNoMoreFiles: '" . gT('Sorry, no more files can be uploaded!', 'js') . "',
                      errorOnlyAllowed: '" . gT('Sorry, only %s files can be uploaded for this question!', 'js') . "',
+                     errorFileTooBig: '" . gT('Sorry, this file is too large. Only files up to %s KB are allowed.', 'js') . "',
                      uploading: '" . gT('Uploading', 'js') . "',
                      selectfile: '" . gT('Select file', 'js') . "',
                      errorNeedMore: '" . gT('Please upload %s more file(s).', 'js') . "',
@@ -424,7 +426,15 @@ class UploaderController extends SurveyController
         $qid = (int) Yii::app()->request->getParam('qid');
         $oQuestion = self::getQuestion($surveyid, $qid);
         $qidattributes = QuestionAttribute::model()->getQuestionAttributes($oQuestion);
-        $qidattributes['max_filesize'] = floor(min(intval($qidattributes['max_filesize']), getMaximumFileUploadSize() / 1024));
+        /* A beforeProcessFileUpload plugin may shrink the file or skip the size check on the server,
+         * so the browser then checks only the PHP limits and leaves the question's limit to the server.
+         * This applies as soon as any plugin listens to the event, even one that only logs uploads:
+         * a file above the question's limit is then sent in full and rejected by the server. */
+        $browserUploadSizeLimit = getFileUploadQuestionSizeLimit(
+            App()->getPluginManager()->hasSubscribers('beforeProcessFileUpload') ? 0 : intval($qidattributes['max_filesize'])
+        );
+        /* Shown to the participant: the question's limit, capped like the browser check so both show the same size */
+        $qidattributes['max_filesize'] = getFileUploadQuestionSizeLimit(intval($qidattributes['max_filesize']));
         if ($qidattributes['max_filesize'] <= 0) {
             $qidattributes['max_filesize'] = getMaximumFileUploadSize() / 1024;
         }
@@ -460,6 +470,7 @@ class UploaderController extends SurveyController
                     . "uploadurl : '" . $this->createUrl('/uploader/index/mode/upload/') . "', "
                     . "csrfToken: " . ls_json_encode(Yii::app()->request->csrfToken) . ", " // does not need quotes as json_encode already encodes
                     . "showpopups: '" . Yii::app()->getConfig("showpopups") . "', "
+                    . "maxUploadSize: " . $browserUploadSizeLimit . ", " // in KB, 0 if neither the question nor PHP sets a limit
                     . "uploadLang: " . $sLangScript
                     . "});
             });
