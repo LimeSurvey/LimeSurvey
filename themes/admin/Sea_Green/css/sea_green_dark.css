@@ -19488,7 +19488,7 @@ input[type=file]::file-selector-button {
 }
 
 @media (max-width: 575.98px) {
-  input[type=file] {
+  input[type=file]:not(.upload-input) {
     height: auto;
   }
   input[type=file]::file-selector-button {

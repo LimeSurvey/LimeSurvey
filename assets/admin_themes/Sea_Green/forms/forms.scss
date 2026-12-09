@@ -55,8 +55,9 @@ input[type="file"]::file-selector-button {
 
 // Small screens: The button covered the text of a narrow field ("No file chosen" or the file name was cut off),
 // so it gets its own line above the text
+// The visually hidden input of the survey import drop zone keeps its 1px height, otherwise it moves the drop zone text
 @include media-breakpoint-down(sm) {
-    input[type="file"] {
+    input[type="file"]:not(.upload-input) {
         height : auto;
     }
     input[type="file"]::file-selector-button {
