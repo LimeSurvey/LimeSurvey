@@ -34,7 +34,7 @@ class ResponseDeleteFilesEncryptionTest extends TestBaseClass
         \Response::model(self::$surveyId)->refreshMetaData();
     }
 
-    /** The file information saved after the deletion is encrypted with the hardened method (hexadecimal, not base64). */
+    /** The file information saved after the deletion is encrypted with the hardened method ($H$ prefix, Basic has none). */
     public function testDeletedFileInformationStaysHardened(): void
     {
         $uploadDir = Yii::app()->getConfig('uploaddir') . '/surveys/' . self::$surveyId . '/files/';
@@ -60,7 +60,7 @@ class ResponseDeleteFilesEncryptionTest extends TestBaseClass
             ->from($table)
             ->where('id = :id', [':id' => $responseId])
             ->queryScalar();
-        $this->assertTrue(ctype_xdigit($stored), 'Hardened : hexadecimal, Basic would be base64.');
+        $this->assertStringStartsWith(\LSSodium::HARDENED_PREFIX, $stored, 'Hardened : $H$ prefix, a Basic value has none.');
         $this->assertStringContainsString('(' . gT('deleted') . ')', \LSActiveRecord::decryptSingle($stored, 'H'));
     }
 }

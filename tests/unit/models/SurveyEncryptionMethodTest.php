@@ -117,6 +117,23 @@ class SurveyEncryptionMethodTest extends TestBaseClass
         $this->assertSame('secret', \LSActiveRecord::decryptSingle(\LSActiveRecord::encryptSingle('secret', 'H'), 'B'));
     }
 
+    /**
+     * Hardened : $H$ prefix (not in the base64 alphabet) then base64 of the nonce and the ciphertext, Basic : base64 only.
+     * The former hexadecimal Hardened format (never released) is not read.
+     */
+    public function testHardenedFormatIsPrefixedBase64(): void
+    {
+        $hardened = \LSActiveRecord::encryptSingle('secret', 'H');
+
+        $this->assertStringStartsWith(\LSSodium::HARDENED_PREFIX, $hardened);
+        $this->assertNotFalse(base64_decode(substr($hardened, strlen(\LSSodium::HARDENED_PREFIX)), true));
+        $this->assertStringStartsNotWith(\LSSodium::HARDENED_PREFIX, \LSActiveRecord::encryptSingle('secret', 'B'));
+        $nonce = random_bytes(\ParagonIE_Sodium_Compat::CRYPTO_SECRETBOX_NONCEBYTES);
+        $key = \ParagonIE_Sodium_Compat::hex2bin((string) Yii::app()->getConfig('encryptionsecretboxkey'));
+        $formerHexadecimal = bin2hex($nonce) . bin2hex(\ParagonIE_Sodium_Compat::crypto_secretbox('secret', $nonce, $key));
+        $this->assertFalse(Yii::app()->sodium->decrypt($formerHexadecimal, true));
+    }
+
     /** A value that can not be decrypted with any method throws, or returns false when asked. */
     public function testWrongValueCanNotBeDecrypted(): void
     {

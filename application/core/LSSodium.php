@@ -5,6 +5,9 @@
  */
 class LSSodium
 {
+    /** Prefix of a value encrypted with the Hardened method : not in the base64 alphabet, a Basic value never starts with it */
+    const HARDENED_PREFIX = '$H$';
+
     public $bLibraryExists = false;
     protected $sEncryptionMethod = null;
     protected $sEncryptionNonce = null;
@@ -154,7 +157,7 @@ class LSSodium
                             $nonce,
                             $this->sEncryptionSecretBoxKey
                         );
-                        $sEncrypted = ParagonIE_Sodium_Compat::bin2hex($nonce) . ParagonIE_Sodium_Compat::bin2hex($ciphertext);
+                        $sEncrypted = self::HARDENED_PREFIX . base64_encode($nonce . $ciphertext);
                         break;
                     case 'B':
                     default:
@@ -180,31 +183,16 @@ class LSSodium
     {
         if ($this->bLibraryExists === true) {
             if (!empty($sEncryptedString) && $sEncryptedString !== 'null') {
-                /* Try to decrypt according to sEncryptionMethod */
-                switch ($this->sEncryptionMethod) {
-                    case 'H':
-                        $plaintext = $this->decryptHardened($sEncryptedString);
-                        if ($plaintext !== false) {
-                            return $plaintext;
-                        }
-                        $plaintext = $this->decryptBasic($sEncryptedString);
-                        if ($plaintext !== false) {
-                            return $plaintext;
-                        }
-                        break;
-                    case 'B':
-                    default:
-                        $plaintext = $this->decryptBasic($sEncryptedString);
-                        if ($plaintext !== false) {
-                            return $plaintext;
-                        }
-                        $plaintext = $this->decryptHardened($sEncryptedString);
-                        if ($plaintext !== false) {
-                            return $plaintext;
-                        }
-                        break;
+                /* The prefix tells the method used to encrypt the value, whatever the current sEncryptionMethod */
+                if (strpos((string) $sEncryptedString, self::HARDENED_PREFIX) === 0) {
+                    $plaintext = $this->decryptHardened(substr((string) $sEncryptedString, strlen(self::HARDENED_PREFIX)));
+                } else {
+                    $plaintext = $this->decryptBasic($sEncryptedString);
                 }
-                /* We get here : all solution return false */
+                if ($plaintext !== false) {
+                    return $plaintext;
+                }
+                /* We get here : the value can not be decrypted */
                 if ($bReturnFalseIfError) {
                     return false;
                 }
@@ -217,7 +205,7 @@ class LSSodium
 
     /**
      * Decrypt encrypted string using Hardened method
-     * @param string $sEncryptedString Encrypted string to decrypt
+     * @param string $sEncryptedString Encrypted string to decrypt, without the HARDENED_PREFIX : base64 of the nonce and the ciphertext
      * @return string|false Return decrypted value (string or unserialized object), false if an error occurs (bad password/salt given) or input encryptedString
     */
     private function decryptHardened($sEncryptedString)
@@ -226,16 +214,10 @@ class LSSodium
             ParagonIE_Sodium_Compat::CRYPTO_SECRETBOX_NONCEBYTES +
             ParagonIE_Sodium_Compat::CRYPTO_SECRETBOX_MACBYTES
         );
-        $minLengthChars = $minLengthBytes * 2; // each byte is represented by 2 hexadecimal characters (80 characters for 40 bytes)
-        if (
-            !ctype_xdigit($sEncryptedString)
-            || strlen($sEncryptedString) < $minLengthChars
-            || strlen($sEncryptedString) % 2 !== 0
-        ) {
-            // Avoid broke of ParagonIE_Sodium_Compat::hex2bin
+        $nonceAndCipherText = base64_decode($sEncryptedString, true);
+        if ($nonceAndCipherText === false || strlen($nonceAndCipherText) < $minLengthBytes) {
             return false;
         }
-        $nonceAndCipherText = ParagonIE_Sodium_Compat::hex2bin($sEncryptedString);
         $nonce = substr($nonceAndCipherText, 0, ParagonIE_Sodium_Compat::CRYPTO_SECRETBOX_NONCEBYTES);
         $ciphertext = substr($nonceAndCipherText, ParagonIE_Sodium_Compat::CRYPTO_SECRETBOX_NONCEBYTES);
         return $this->secretboxOpen($ciphertext, $nonce);

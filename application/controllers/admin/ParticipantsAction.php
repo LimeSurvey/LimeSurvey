@@ -3293,7 +3293,7 @@ class ParticipantsAction extends SurveyCommonAction
             if ($attribute['value'] === null || $attribute['value'] === '') {
                 continue;
             }
-            /* The current method, then the other one */
+            /* Basic or Hardened, according to the stored value */
             $plainValue = $sodium->decrypt($attribute['value'], true);
             if ($plainValue === false) {
                 $allDecrypted = false;
