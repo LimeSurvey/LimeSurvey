@@ -107,6 +107,10 @@ class QuestionExplorer {
             createQuestionTooltip = UIHelpers.translate('addGroupFirst');
         }
         var createQuestionGroupTooltip = surveyIsActive ? UIHelpers.translate('deactivateSurvey') : '';
+        // The buttons have a visible label, so the explanation is a plain browser tooltip. The wrapper shows it
+        // on hover (a disabled button gets no pointer events), the button itself exposes it to screen readers.
+        var createQuestionTitle = createQuestionTooltip ? ' title="' + createQuestionTooltip + '"' : '';
+        var createQuestionGroupTitle = createQuestionGroupTooltip ? ' title="' + createQuestionGroupTooltip + '"' : '';
 
         var orderedQuestionGroups = LS.ld.orderBy(
             questiongroups,
@@ -136,14 +140,14 @@ class QuestionExplorer {
             html += '<div class="ls-flex-row wrap align-content-center align-items-center button-sub-bar">';
             html += '<div class="scoped-toolbuttons-left mb-2 d-flex align-items-center">';
 
-            html += '<div class="create-question px-3" data-bs-toggle="tooltip" data-bs-placement="top" title="' + createQuestionTooltip + '">';
-            html += '<a id="adminsidepanel__sidebar--selectorCreateQuestion" href="' + this.createFullQuestionLink(createQuestionLink) + '" class="btn btn-primary pjax ' + createQuestionAllowedClass + '">';
+            html += '<div class="create-question px-3"' + createQuestionTitle + '>';
+            html += '<a id="adminsidepanel__sidebar--selectorCreateQuestion" href="' + this.createFullQuestionLink(createQuestionLink) + '" class="btn btn-primary pjax ' + createQuestionAllowedClass + '"' + createQuestionTitle + '>';
             html += '<i class="ri-add-circle-fill"></i>&nbsp;' + UIHelpers.translate('createQuestion');
             html += '</a>';
             html += '</div>';
 
-            html += '<div data-bs-toggle="tooltip" data-bs-placement="top" title="' + createQuestionGroupTooltip + '">';
-            html += '<a id="adminsidepanel__sidebar--selectorCreateQuestionGroup" href="' + createQuestionGroupLink + '" class="btn btn-secondary pjax ' + createQuestionGroupAllowedClass + '">';
+            html += '<div' + createQuestionGroupTitle + '>';
+            html += '<a id="adminsidepanel__sidebar--selectorCreateQuestionGroup" href="' + createQuestionGroupLink + '" class="btn btn-secondary pjax ' + createQuestionGroupAllowedClass + '"' + createQuestionGroupTitle + '>';
             html += UIHelpers.translate('createPage');
             html += '</a>';
             html += '</div>';
@@ -214,7 +218,8 @@ class QuestionExplorer {
                 try { existing.dispose(); } catch (e) {}
             }
             new bootstrap.Tooltip(el, {
-                placement: 'top',
+                // Beside the entry (Bootstrap mirrors it for RTL), so it does not cover the neighbouring entries
+                placement: 'right',
                 container: 'body',
                 popperConfig: { strategy: 'fixed' }
             });

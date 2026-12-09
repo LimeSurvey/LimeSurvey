@@ -14,6 +14,45 @@ use ls\tests\TestBaseClass;
 class ExpressionManagerCoreTest extends TestBaseClass
 {
     /**
+     * Node script evaluating the JavaScript of an expression in a page.
+     * Arguments: root folder, answers by jsName as JSON (null: the question is hidden), JavaScript of the expression.
+     * Prints true or false.
+     */
+    private const NODE_SCRIPT = <<<'JS'
+        const fs = require('fs'), vm = require('vm');
+        const [root, fields, expression] = process.argv.slice(1);
+        const answers = JSON.parse(fields);
+        const field = {on: () => field, trigger: () => field, val: () => field};
+        const elements = {relevanceG0: {value: 1}};
+        const context = {
+            $: () => field,
+            window: {},
+            document: {getElementById: (id) => id in elements ? elements[id] : null},
+            console: {ls: {log() {}, warn() {}, error() {}}},
+            setTimeout: (callback) => { callback(); return 1; },
+            clearTimeout() {},
+            LSvar: {sLEMradix: '.', bFixNumAuto: 1, bNumRealValue: 0},
+            LEMradix: '.',
+            LEMmode: 'survey',
+            LEMalias2varName: {},
+            LEMvarNameAttr: {}
+        };
+        Object.keys(answers).forEach((jsName, index) => {
+            const code = jsName.substring(4);
+            const qid = String(index + 1);
+            elements[jsName] = {value: answers[jsName] === null ? '' : answers[jsName]};
+            elements['relevance' + qid] = {value: answers[jsName] === null ? 0 : 1};
+            context.LEMalias2varName[code] = jsName;
+            context.LEMvarNameAttr[jsName] = {jsName: jsName, jsName_on: jsName, sgqa: code, qid: qid, type: 'S', default: '', gseq: 0};
+        });
+        vm.createContext(context);
+        ['node_modules/decimal.js/decimal.js', 'assets/packages/expressions/em_javascript.js'].forEach(
+            (file) => vm.runInContext(fs.readFileSync(root + '/' + file, 'utf8'), context)
+        );
+        console.log(vm.runInContext(expression, context) ? 'true' : 'false');
+JS;
+
+    /**
      * Expression evaluation test cases.
      * Each entry: [variable value, expression, expected boolean result]
      * The SGQA variable 563168X136X5376 is registered with the given value before evaluation.
@@ -422,6 +461,225 @@ class ExpressionManagerCoreTest extends TestBaseClass
                 $this->assertSame([], $em->GetErrors());
             }
         );
+    }
+
+    /**
+     * Comparisons with == and != and their result, which must be the same in the browser and on the server.
+     * @return array[] Each entry: answers by question code (null: the question is hidden), expression, expected result
+     */
+    public function equalityProvider(): array
+    {
+        return [
+            // An empty answer is not the answer 0
+            'empty == 0'                    => [['Q1' => ''], 'Q1.NAOK == 0', false],
+            '0 == empty'                    => [['Q1' => ''], '0 == Q1.NAOK', false],
+            'empty eq 0'                    => [['Q1' => ''], 'Q1.NAOK eq 0', false],
+            'empty != 0'                    => [['Q1' => ''], 'Q1.NAOK != 0', true],
+            'empty ne 0'                    => [['Q1' => ''], 'Q1.NAOK ne 0', true],
+            'empty == 0.0'                  => [['Q1' => ''], 'Q1.NAOK == 0.0', false],
+            'empty == 0 without NAOK'       => [['Q1' => ''], 'Q1 == 0', false],
+            'blank == 0'                    => [['Q1' => ' '], 'Q1.NAOK == 0', false],
+            'blank != 0'                    => [['Q1' => ' '], 'Q1.NAOK != 0', true],
+            'empty == answer 0'             => [['Q1' => '', 'Q2' => '0'], 'Q1.NAOK == Q2.NAOK', false],
+            'empty != answer 0'             => [['Q1' => '', 'Q2' => '0'], 'Q1.NAOK != Q2.NAOK', true],
+            'empty texts joined == 0'       => [['Q1' => '', 'Q2' => ''], 'Q1.NAOK + Q2.NAOK == 0', false],
+            'trimmed empty == 0'            => [['Q1' => ''], 'trim(Q1.NAOK) == 0', false],
+            'empty == calculated 0'         => [['Q1' => ''], 'Q1.NAOK == 0 + 0', false],
+            // The answer 0 is not empty
+            'answer 0 == empty text'        => [['Q1' => '0'], 'Q1.NAOK == ""', false],
+            'answer 0 != empty text'        => [['Q1' => '0'], 'Q1.NAOK != ""', true],
+            'answer 0 == blank text'        => [['Q1' => '0'], 'Q1.NAOK == " "', false],
+            'answer 0 == empty answer'      => [['Q1' => '0', 'Q2' => ''], 'Q1.NAOK == Q2.NAOK', false],
+            // Unchanged comparisons
+            'empty == empty text'           => [['Q1' => ''], 'Q1.NAOK == ""', true],
+            'empty != empty text'           => [['Q1' => ''], 'Q1.NAOK != ""', false],
+            'empty == text 0'               => [['Q1' => ''], 'Q1.NAOK == "0"', false],
+            'empty == empty answer'         => [['Q1' => '', 'Q2' => ''], 'Q1.NAOK == Q2.NAOK', true],
+            'answer 0 == 0'                 => [['Q1' => '0'], 'Q1.NAOK == 0', true],
+            'answer 0 != 0'                 => [['Q1' => '0'], 'Q1.NAOK != 0', false],
+            'answer 0 == text 0'            => [['Q1' => '0'], 'Q1.NAOK == "0"', true],
+            'answer 0 == answer 0'          => [['Q1' => '0', 'Q2' => '0'], 'Q1.NAOK == Q2.NAOK', true],
+            'answer 1 == 1'                 => [['Q1' => '1'], 'Q1.NAOK == 1', true],
+            'answer 1 == text 1'            => [['Q1' => '1'], 'Q1.NAOK == "1"', true],
+            'answer 1 == 1.0'               => [['Q1' => '1'], 'Q1.NAOK == 1.0', true],
+            'answer 1 == 0'                 => [['Q1' => '1'], 'Q1.NAOK == 0', false],
+            'text == same text'             => [['Q1' => 'a'], 'Q1.NAOK == "a"', true],
+            'text == 0'                     => [['Q1' => 'a'], 'Q1.NAOK == 0', false],
+            'text != 0'                     => [['Q1' => 'a'], 'Q1.NAOK != 0', true],
+            'sum of empty answers == 0'     => [['Q1' => '', 'Q2' => ''], 'sum(Q1.NAOK, Q2.NAOK) == 0', true],
+            // The answer of a hidden question is empty: it is not the answer 0 either
+            'hidden == 0'                   => [['Q1' => null], 'Q1.NAOK == 0', false],
+            'hidden != 0'                   => [['Q1' => null], 'Q1.NAOK != 0', true],
+            'hidden == empty text'          => [['Q1' => null], 'Q1.NAOK == ""', true],
+            'hidden == answer 0'            => [['Q1' => null, 'Q2' => '0'], 'Q1.NAOK == Q2.NAOK', false],
+            'hidden == empty answer'        => [['Q1' => null, 'Q2' => ''], 'Q1.NAOK == Q2.NAOK', true],
+            'hidden == hidden'              => [['Q1' => null, 'Q2' => null], 'Q1.NAOK == Q2.NAOK', true],
+            'hidden == sum 0'               => [['Q1' => null, 'Q2' => ''], 'Q1.NAOK == sum(Q2.NAOK)', false],
+            'hidden != sum 0'               => [['Q1' => null, 'Q2' => ''], 'Q1.NAOK != sum(Q2.NAOK)', true],
+            'sum 0 == (hidden)'             => [['Q1' => null, 'Q2' => ''], '(sum(Q2.NAOK) == (Q1.NAOK))', false],
+            'hidden == difference 0'        => [['Q1' => null, 'Q2' => '2', 'Q3' => '2'], 'Q1.NAOK == Q2.NAOK - Q3.NAOK', false],
+            'hidden == calculated text'     => [['Q1' => null, 'Q2' => ''], 'Q1.NAOK == trim(Q2.NAOK)', true],
+            'empty == sum 0'                => [['Q1' => '', 'Q2' => ''], 'Q1.NAOK == sum(Q2.NAOK)', false],
+            // Without NAOK a hidden question makes the whole expression false
+            'hidden == 0 without NAOK'      => [['Q1' => null], 'Q1 == 0', false],
+            'hidden != 0 without NAOK'      => [['Q1' => null], 'Q1 != 0', false],
+            'hidden == sum without NAOK'    => [['Q1' => null, 'Q2' => ''], 'Q1 == sum(Q2.NAOK)', false],
+            // The functions comparing their arguments follow the same rules
+            'countif 0'                     => [['Q1' => '', 'Q2' => '0', 'Q3' => null], 'countif(0, Q1.NAOK, Q2.NAOK, Q3.NAOK) == 1', true],
+            'countif empty text'            => [['Q1' => '', 'Q2' => '0', 'Q3' => null], 'countif("", Q1.NAOK, Q2.NAOK, Q3.NAOK) == 2', true],
+            'countif text'                  => [['Q1' => 'a', 'Q2' => '0', 'Q3' => 'a'], 'countif("a", Q1.NAOK, Q2.NAOK, Q3.NAOK) == 2', true],
+            'countifop == 0'                => [['Q1' => '', 'Q2' => '0', 'Q3' => null], 'countifop("==", 0, Q1.NAOK, Q2.NAOK, Q3.NAOK) == 1', true],
+            'countifop != 0'                => [['Q1' => '', 'Q2' => '0', 'Q3' => '1'], 'countifop("!=", 0, Q1.NAOK, Q2.NAOK, Q3.NAOK) == 2', true],
+            'countifop > 0'                 => [['Q1' => '2', 'Q2' => '0', 'Q3' => '1'], 'countifop(">", 0, Q1.NAOK, Q2.NAOK, Q3.NAOK) == 2', true],
+            // The operands are found in longer expressions
+            'or, first part'                => [['Q1' => '', 'Q2' => '0'], 'Q1.NAOK == 0 or Q2.NAOK == 5', false],
+            'or, second part'               => [['Q1' => '', 'Q2' => '5'], 'Q1.NAOK == 0 or Q2.NAOK == 5', true],
+            'and'                           => [['Q1' => '0', 'Q2' => ''], 'Q1.NAOK == 0 and Q2.NAOK == 0', false],
+            'and with !='                   => [['Q1' => '0', 'Q2' => ''], 'Q1.NAOK == 0 and Q2.NAOK != 0', true],
+            'chain, empty'                  => [['Q1' => ''], 'Q1.NAOK == 0 == 1', false],
+            'chain, answer 0'               => [['Q1' => '0'], 'Q1.NAOK == 0 == 1', true],
+            'chain with !=, empty'          => [['Q1' => ''], 'Q1.NAOK == 0 != 1', true],
+            'chain with !=, answer 0'       => [['Q1' => '0'], 'Q1.NAOK == 0 != 1', false],
+            'brackets, empty'               => [['Q1' => '', 'Q2' => '0'], '(Q1.NAOK == 0) == (Q2.NAOK == 0)', false],
+            'brackets, answer 0'            => [['Q1' => '0', 'Q2' => '0'], '(Q1.NAOK == 0) == (Q2.NAOK == 0)', true],
+            'nested brackets'               => [['Q1' => '', 'Q2' => '3'], '((Q1.NAOK == 0) or ((Q2.NAOK + 1) * 2 == 8))', true],
+            'function argument, empty'      => [['Q1' => ''], 'if(Q1.NAOK == 0, 1, 0)', false],
+            'function argument, answer 0'   => [['Q1' => '0'], 'if(Q1.NAOK == 0, 1, 0)', true],
+            'function arguments'            => [['Q1' => '', 'Q2' => '0'], 'sum(Q1.NAOK == 0, Q2.NAOK == 0, Q2.NAOK != 0) == 1', true],
+            'function as operand'           => [['Q1' => '2', 'Q2' => '3'], 'sum(Q1.NAOK, Q2.NAOK) == max(Q1.NAOK, 5)', true],
+            'calculations as operands'      => [['Q1' => '2', 'Q2' => '3'], 'Q1.NAOK * 3 - 1 == Q2.NAOK + 2', true],
+            'relations as operands'         => [['Q1' => '2', 'Q2' => '3'], 'Q1.NAOK < 3 == Q2.NAOK > 5', false],
+            'negated operand'               => [['Q1' => ''], '!Q1.NAOK == 1', true],
+            'negative operand'              => [['Q1' => '5'], '-Q1.NAOK == -5', true],
+        ];
+    }
+
+    /**
+     * A comparison with == or != gives the same result in the browser as on the server: the browser must not show
+     * a question the server treats as hidden. JavaScript alone takes an empty answer as equal to 0, PHP does not.
+     *
+     * @see https://bugs.limesurvey.org/view.php?id=20599
+     * @dataProvider equalityProvider
+     * @param array $answers The answers by question code, null when the question is hidden
+     * @param string $expression The expression to evaluate
+     * @param bool $expected The expected result
+     * @return void
+     */
+    public function testEqualityIsTheSameInBrowserAndOnServer(array $answers, string $expression, bool $expected): void
+    {
+        $vars = [];
+        $fields = [];
+        foreach ($answers as $code => $answer) {
+            $vars[$code] = [
+                'code' => (string) $answer,
+                'jsName' => 'java' . $code,
+                'jsName_on' => 'java' . $code,
+                'readWrite' => 'Y',
+                'type' => 'S',
+            ];
+            if ($answer === null) {
+                // A question of the survey without relevance information in the session: it is hidden
+                $vars[$code] += ['sgqa' => $code, 'qid' => count($vars), 'gseq' => 0];
+            }
+            $fields['java' . $code] = $answer;
+        }
+        $this->withKnownVars(
+            $vars,
+            function () use ($fields, $expression, $expected) {
+                $em = new \ExpressionManager();
+                // As a relevance equation is evaluated
+                $result = $em->ProcessBooleanExpression($expression);
+                $this->assertSame([], array_column($em->GetErrors(), 0));
+                $this->assertSame($expected, $result, 'Result on the server');
+                $js = $em->GetJavaScriptEquivalentOfExpression();
+                $this->assertSame($expected, $this->evaluateInNode($js, $fields), 'Result in the browser of ' . $js);
+            }
+        );
+    }
+
+    /**
+     * Expressions with == and != and their JavaScript.
+     * @return array[] Each entry: expression, the expected JavaScript without whitespace
+     */
+    public function equalityJavaScriptProvider(): array
+    {
+        return [
+            '=='                  => ['Q1.NAOK == 0', "(LEMisEqual(LEMval('Q1.NAOK'),0))"],
+            'eq'                  => ['Q1.NAOK eq 0', "(LEMisEqual(LEMval('Q1.NAOK'),0))"],
+            '!='                  => ['Q1.NAOK != 0', "(!LEMisEqual(LEMval('Q1.NAOK'),0))"],
+            'ne'                  => ['Q1.NAOK ne 0', "(!LEMisEqual(LEMval('Q1.NAOK'),0))"],
+            'and, or'             => [
+                'Q1.NAOK == 0 or Q2.NAOK != 1 and Q1.NAOK == "a"',
+                "(LEMisEqual(LEMval('Q1.NAOK'),0)||!LEMisEqual(LEMval('Q2.NAOK'),1)&&LEMisEqual(LEMval('Q1.NAOK'),\"a\"))"
+            ],
+            'chain'               => ['Q1.NAOK == 0 != 1', "(!LEMisEqual(LEMisEqual(LEMval('Q1.NAOK'),0),1))"],
+            'brackets'            => [
+                '(Q1.NAOK == 0) == (Q2.NAOK != 0)',
+                "(LEMisEqual((LEMisEqual(LEMval('Q1.NAOK'),0)),(!LEMisEqual(LEMval('Q2.NAOK'),0))))"
+            ],
+            'function arguments'  => [
+                'if(Q1.NAOK == 0, Q2.NAOK != 1, 0)',
+                "(LEMif(LEMisEqual(LEMval('Q1.NAOK'),0),!LEMisEqual(LEMval('Q2.NAOK'),1),0))"
+            ],
+            'longer operands'     => [
+                '(Q1.NAOK + 1) * 2 == sum(Q2.NAOK, 3) - 1',
+                "(LEMisEqual((LEMval('Q1.NAOK')+1)*2,LEMsum(LEMval('Q2.NAOK'),3)-1))"
+            ],
+            'relations'           => ['Q1.NAOK < 2 == Q2.NAOK >= 1', "(LEMisEqual(LEMval('Q1.NAOK')<2,LEMval('Q2.NAOK')>=1))"],
+            'unary operators'     => ['!Q1.NAOK == -Q2.NAOK', "(LEMisEqual(!LEMval('Q1.NAOK'),-LEMval('Q2.NAOK')))"],
+            'static function'     => [
+                'staticUpper("a") == "A" and Q1.NAOK != staticUpper(if("b" == "b", "c", "d"))',
+                "(LEMisEqual('A',\"A\")&&!LEMisEqual(LEMval('Q1.NAOK'),'C'))"
+            ],
+            'no equality'         => ['Q1.NAOK >= 0 and Q2.NAOK < 1', "(LEMval('Q1.NAOK')>=0&&LEMval('Q2.NAOK')<1)"],
+        ];
+    }
+
+    /**
+     * The == and != operators are written as a function call around their two operands in the JavaScript of an expression.
+     *
+     * @see https://bugs.limesurvey.org/view.php?id=20599
+     * @dataProvider equalityJavaScriptProvider
+     * @param string $expression The expression to convert
+     * @param string $expectedJs The expected JavaScript without whitespace
+     * @return void
+     */
+    public function testEqualityIsAFunctionCallInJavaScript(string $expression, string $expectedJs): void
+    {
+        $vars = [];
+        foreach (['Q1', 'Q2'] as $code) {
+            $vars[$code] = [
+                'code' => '1',
+                'jsName' => 'java' . $code,
+                'jsName_on' => 'java' . $code,
+                'readWrite' => 'Y',
+                'type' => 'S',
+            ];
+        }
+        $this->withKnownVars(
+            $vars,
+            function () use ($expression, $expectedJs) {
+                $em = new \ExpressionManager();
+                // A function without JavaScript equivalent: its result is a static value in the page
+                $em->RegisterFunctions(['staticUpper' => ['strtoupper', null, '', 'string staticUpper(string)', '', 1]]);
+                $this->assertTrue($em->RDP_Evaluate($expression), implode('; ', array_column($em->GetErrors(), 0)));
+                $this->assertSame($expectedJs, preg_replace('/\s+/', '', $em->GetJavaScriptEquivalentOfExpression()));
+            }
+        );
+    }
+
+    /**
+     * Evaluate the JavaScript of an expression with the survey JavaScript in Node.
+     * @param string $js The JavaScript of the expression
+     * @param array $fields The answers in the page by the jsName of their variable, null when the question is hidden
+     * @return bool Whether the result is true
+     */
+    private function evaluateInNode(string $js, array $fields): bool
+    {
+        $arguments = [self::NODE_SCRIPT, dirname(__DIR__, 3), json_encode($fields), $js];
+        exec('node -e ' . implode(' ', array_map('escapeshellarg', $arguments)) . ' 2>&1', $output, $exitCode);
+        $this->assertSame(0, $exitCode, implode("\n", $output));
+        return json_decode(end($output));
     }
 
     /**
