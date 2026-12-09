@@ -10,6 +10,7 @@ const OUTDATED_HASH = 'outdated'
  * in memory only: A page load loads the permissions anyway. On a change, the
  * survey's request timestamp is dropped: The whole survey is then loaded
  * until an answer is applied, as one loaded while changes are queued isn't.
+ * The question field names are loaded again too, as they depend on them.
  * @param {string|number} surveyId The survey the answer is for.
  * @param {string|undefined} hash The fingerprint of the answer, if any.
  * @returns {boolean} Whether the permissions changed since the last answer.
@@ -37,6 +38,9 @@ export const updateSurveyPermissionsHash = (surveyId, hash) => {
         return others
       }
     )
+    queryClient.invalidateQueries({
+      queryKey: [STATES.SURVEY_QUESTIONS_FIELDNAME],
+    })
   }
   return isChanged
 }

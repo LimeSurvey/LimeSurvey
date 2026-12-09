@@ -47,6 +47,19 @@ describe('updateSurveyPermissionsHash', () => {
     ).toEqual({ 2: 200 })
   })
 
+  // E.g. an empty one, loaded without a permission that shows the questions
+  test('Should load the question field names again when the hash changed', () => {
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries')
+    updateSurveyPermissionsHash('1', 'a')
+    expect(invalidate).not.toHaveBeenCalled()
+
+    updateSurveyPermissionsHash('1', 'b')
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: [STATES.SURVEY_QUESTIONS_FIELDNAME],
+    })
+    invalidate.mockRestore()
+  })
+
   // E.g. when loading the changed permissions failed: Tried again
   test('Should report a change again once the hash is marked outdated', () => {
     updateSurveyPermissionsHash('1', 'a')
@@ -58,6 +71,17 @@ describe('updateSurveyPermissionsHash', () => {
   test('Should not mark a survey without a hash', () => {
     markSurveyPermissionsHashOutdated('1')
     expect(updateSurveyPermissionsHash('1', 'a')).toBe(false)
+  })
+
+  // Nothing observes it: The survey check while idle runs only every few
+  // minutes, longer than queries are kept by default
+  test('Should never garbage collect the hashes', () => {
+    updateSurveyPermissionsHash('1', 'a')
+
+    const query = queryClient
+      .getQueryCache()
+      .find({ queryKey: [STATES.SURVEY_PERMISSIONS_HASH], exact: true })
+    expect(query.gcTime).toBe(Infinity)
   })
 
   test('Should keep the hashes of the surveys apart', () => {

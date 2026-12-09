@@ -333,6 +333,62 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
       ).toBeUndefined()
     })
 
+    // E.g. the permission was taken away meanwhile: Sending it again can't help
+    it('should take back a switch the server refused without the permission', async () => {
+      const mockUnsubscribe = jest.fn()
+      mockSubscribeToOperationFinish.mockReturnValue(mockUnsubscribe)
+      queryClient.setQueryData(['appState', 'permissions_reload_request'], null)
+      const survey = {
+        ...mockSurvey,
+        access_mode: ACCESS_MODES.OPEN_TO_ALL,
+        hasTokens: false,
+      }
+      renderComponent({
+        survey,
+        currentSurveyAccessMode: ACCESS_MODES.OPEN_TO_ALL,
+      })
+
+      fireEvent.click(screen.getByText(t('Anyone with link')))
+      fireEvent.click(await screen.findByText(t('Link with access code')))
+      await waitFor(() =>
+        expect(mockSubscribeToOperationFinish).toHaveBeenCalled()
+      )
+      mockUpdate.mockClear()
+
+      // Kept in the queue, marked as an error, as every failed change
+      const refused = {
+        id: mockSurvey.sid,
+        op: 'update',
+        entity: 'accessMode',
+        props: { accessMode: ACCESS_MODES.CLOSED },
+        error: true,
+      }
+      queryClient.setQueryData([STATES.BUFFER], [refused])
+      act(() =>
+        mockSubscribeToOperationFinish.mock.calls[0][0].onError({
+          ...refused,
+          code: 403,
+        })
+      )
+
+      expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([])
+      expect(mockUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          access_mode: ACCESS_MODES.OPEN_TO_ALL,
+          hasTokens: false,
+        })
+      )
+      expect(mockUnsubscribe).toHaveBeenCalledTimes(1)
+      expect(
+        queryClient.getQueryData(['appState', 'permissions_reload_request'])
+      ).toBeTruthy()
+      await waitFor(() =>
+        expect(screen.getByTestId('access-mode-toggle')).toHaveTextContent(
+          t('Anyone with link')
+        )
+      )
+    })
+
     it('should stop waiting for a switch the server refused', async () => {
       const mockUnsubscribe = jest.fn()
       mockSubscribeToOperationFinish.mockReturnValue(mockUnsubscribe)

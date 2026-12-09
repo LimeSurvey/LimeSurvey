@@ -4,6 +4,7 @@ import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persist
 import {
   EFFECTIVE_PERMISSION_STATES,
   QUEUED_ACCESS_MODE_SWITCH_HAS_TOKENS_KEY,
+  STATES,
 } from 'helpers/constants/constants'
 
 const millisecondsPerDay = 1000 * 60 * 60 * 24
@@ -37,6 +38,12 @@ Object.values(EFFECTIVE_PERMISSION_STATES).forEach((state) =>
 // Likewise the participant table state before a queued access mode switch:
 // Nothing reads it until the switch is taken back, maybe long after
 queryClient.setQueryDefaults([QUEUED_ACCESS_MODE_SWITCH_HAS_TOKENS_KEY], {
+  gcTime: Infinity,
+})
+// And the fingerprint of the permissions from the last survey check: The
+// check while idle runs only every few minutes, and a lost fingerprint
+// would miss a permission change
+queryClient.setQueryDefaults([STATES.SURVEY_PERMISSIONS_HASH], {
   gcTime: Infinity,
 })
 

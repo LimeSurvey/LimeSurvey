@@ -15,9 +15,11 @@ class SurveyPermissionsFingerprint
 {
     /**
      * Returns the fingerprint of the user's permissions on the survey: Their
-     * global permissions, those on the survey and on its survey group, the
-     * permissions of their roles, and who owns the survey and its group. A
-     * few small queries, as the survey check runs every minute.
+     * global permissions, those on the themes, the survey and its survey
+     * group, the permissions of their roles, who owns the survey and its
+     * group, and whether the survey has a participant table, which e.g. the
+     * survey archive export depends on. A few small queries, as the survey
+     * check runs every minute.
      *
      * @param Survey $survey The survey.
      * @param int $userId The user.
@@ -38,7 +40,8 @@ class SurveyPermissionsFingerprint
                     'uid = :uid',
                     [
                         'or',
-                        "entity = 'global'",
+                        // The themes: The ones the user may choose
+                        ['in', 'entity', ['global', 'template']],
                         ['and', "entity = 'survey'", 'entity_id = :sid'],
                         ['and', ['in', 'entity', ['surveysingroup', 'surveysgroups']], 'entity_id = :gsid'],
                     ],
@@ -67,7 +70,12 @@ class SurveyPermissionsFingerprint
             fn($row) => array_map('strval', array_values($row)),
             array_merge($rows, $roleRows)
         );
-        $state[] = [(string) $survey->owner_id, (string) $groupId, (string) $groupOwnerId];
+        $state[] = [
+            (string) $survey->owner_id,
+            (string) $groupId,
+            (string) $groupOwnerId,
+            $survey->hasTokensTable ? '1' : '0',
+        ];
 
         return hash('sha256', json_encode($state));
     }

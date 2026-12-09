@@ -140,6 +140,43 @@ class SurveyPermissionsFingerprintTest extends TestBaseClass
     }
 
     /**
+     * A changed permission on a theme changes the fingerprint: The themes the
+     * user may choose depend on it.
+     *
+     * @return void
+     */
+    public function testAThemePermissionChangeChangesTheFingerprint(): void
+    {
+        $before = $this->fingerprint();
+        $row = new \Permission();
+        $row->setAttributes(['entity' => 'template', 'entity_id' => 0, 'uid' => self::$userId, 'permission' => 'vanilla', 'read_p' => 1], false);
+        $row->save(false);
+        $this->assertNotSame($before, $this->fingerprint());
+        $row->delete();
+        $this->assertSame($before, $this->fingerprint());
+    }
+
+    /**
+     * A new participant table changes the fingerprint: Exporting the survey
+     * archive then also needs the participants export permission.
+     *
+     * @return void
+     */
+    public function testANewParticipantTableChangesTheFingerprint(): void
+    {
+        $before = $this->fingerprint();
+        \Token::createTable(self::$surveyId);
+        \Yii::app()->db->schema->refresh();
+        try {
+            $this->assertNotSame($before, $this->fingerprint());
+        } finally {
+            \Yii::app()->db->createCommand()->dropTable('{{tokens_' . self::$surveyId . '}}');
+            \Yii::app()->db->schema->refresh();
+        }
+        $this->assertSame($before, $this->fingerprint());
+    }
+
+    /**
      * A change of another user's permissions leaves the fingerprint alone.
      *
      * @return void

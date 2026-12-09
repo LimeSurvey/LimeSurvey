@@ -27,6 +27,9 @@ import {
   getSurveyAccessModeOptions,
 } from './surveyAccessModeHandler'
 
+// The server's code for a change the user may not make
+const PERMISSION_DENIED_CODE = 403
+
 export const SurveyAccessModeSelector = ({
   parentName = null,
   survey,
@@ -155,6 +158,9 @@ export const SurveyAccessModeSelector = ({
       removeQueuedSwitch()
     } else {
       queryClient.setQueryData(hasTokensBeforeQueuedSwitchKey, hasTokensBefore)
+      const savedAccessMode = Object.values(surveyAccessModeChangeOptions).find(
+        (option) => option.value === currentSurveyAccessMode
+      )
       // This switch's own subscription: A later switch, e.g. one queued while
       // this one is being saved, takes over the queued switch's state
       let unsubscribe = null
@@ -186,9 +192,29 @@ export const SurveyAccessModeSelector = ({
           finishQueuedSwitch()
           setPermissionsReloadRequest(Date.now())
         },
-        // The queue is updated before: Wait for the next save while the
-        // switch is still queued, e.g. not when the server refused it
-        onError: () => {
+        // Refused without the permission, e.g. taken away meanwhile: Sending
+        // it again can't help, so the saved access mode is shown again, and
+        // the permissions are loaded again
+        onError: (failedOperation) => {
+          if (Number(failedOperation?.code) === PERMISSION_DENIED_CODE) {
+            removeOperationFromBuffer(
+              survey.sid,
+              Operations.update,
+              Entities.accessMode
+            )
+            if (savedAccessMode) {
+              onSurveyAccessModeChange(savedAccessMode.value)
+              setSelectedAccessMode(savedAccessMode.key)
+              survey.access_mode = savedAccessMode.value
+            }
+            survey.hasTokens = hasTokensBefore
+            update({ ...survey })
+            finishQueuedSwitch()
+            setPermissionsReloadRequest(Date.now())
+            return
+          }
+          // The queue is updated before: Wait for the next save while the
+          // switch is still queued, e.g. not when the server dropped it
           const isStillQueued = !!new OperationsBuffer(
             queryClient.getQueryData([STATES.BUFFER])
           ).getOperation(survey.sid, Operations.update, Entities.accessMode)
