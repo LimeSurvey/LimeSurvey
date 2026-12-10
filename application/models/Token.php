@@ -374,7 +374,9 @@ abstract class Token extends Dynamic
     public static function sanitizeAttribute($attribute)
     {
         return strip_tags((string) $attribute);
-    }    /**
+    }
+
+    /**
      * Generates a token for all token objects in this survey.
      * Syntax: Token::model(12345)->generateTokens();
      * @return integer[]
