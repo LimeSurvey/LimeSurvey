@@ -303,8 +303,10 @@ abstract class Token extends Dynamic
     }
 
     /**
-     * Generates a token for this object.
-     * @throws CHttpException
+     * Generates a unique access code for this participant.
+     * @param integer|null $iTokenLength the length of the access code, the survey's access code length if empty
+     * @return void
+     * @throws CHttpException if no unique, non-empty access code could be created
      */
     public function generateToken($iTokenLength = null)
     {
@@ -314,7 +316,8 @@ abstract class Token extends Dynamic
 
         $this->token = $this->generateRandomToken($iTokenLength);
         $counter = 0;
-        while (!$this->validate(array('token'))) {
+        // An empty access code (a plugin returned only characters not allowed) passes validation but is not an access code
+        while ($this->token === '' || !$this->validate(array('token'))) {
             $this->token = $this->generateRandomToken($iTokenLength);
             $counter++;
             // This is extremely unlikely.
@@ -379,8 +382,8 @@ abstract class Token extends Dynamic
     /**
      * Generates a token for all token objects in this survey.
      * Syntax: Token::model(12345)->generateTokens();
-     * @return integer[]
-     * @throws Exception
+     * @return integer[] the number of access codes created and the number of participants without an access code
+     * @throws Exception if not called on the static model
      */
     public function generateTokens()
     {
@@ -409,7 +412,8 @@ abstract class Token extends Dynamic
             $bIsValidToken = false;
             while ($bIsValidToken == false && $invalidtokencount < 50) {
                 $newtoken = $this->generateRandomToken($iTokenLength);
-                if (!isset($existingtokens[$newtoken])) {
+                // An empty access code (a plugin returned only characters not allowed) is not a new access code: try again
+                if ($newtoken !== '' && !isset($existingtokens[$newtoken])) {
                     $existingtokens[$newtoken] = true;
                     $bIsValidToken = true;
                     $invalidtokencount = 0;

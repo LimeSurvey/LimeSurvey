@@ -127,6 +127,48 @@ class TokenTest extends TestBaseClass
     }
 
     /**
+     * An access code made only of characters not allowed by a plugin is empty once sanitized:
+     * it is not saved or counted as a created access code.
+     *
+     * @return void
+     */
+    public function testEmptyGeneratedAccessCodeIsNotUsed()
+    {
+        $token = Token::create(self::$surveyId);
+        $token->setAttributes(['firstname' => 'NoCode']);
+        $this->assertTrue($token->encryptSave(true), 'Saved participant without access code');
+
+        $pluginManager = \Yii::app()->getPluginManager();
+        $listener = new class ($pluginManager, 'emptyTokenListener') extends \PluginBase {
+            /**
+             * Return an access code with only characters that are not allowed.
+             *
+             * @return void
+             */
+            public function afterGenerateToken()
+            {
+                $this->getEvent()->set('token', '!!!');
+            }
+        };
+        $pluginManager->subscribe($listener, 'afterGenerateToken');
+        try {
+            list($created, ) = Token::model(self::$surveyId)->generateTokens();
+            $this->assertSame(0, $created, 'No access code is counted as created');
+            $this->assertSame('', (string) Token::model(self::$surveyId)->findByPk($token->tid)->token, 'The participant still has no access code');
+
+            $single = Token::create(self::$surveyId);
+            try {
+                $single->generateToken();
+                $this->fail('An empty access code is not accepted for a single participant');
+            } catch (\CHttpException $exception) {
+                $this->assertSame(500, $exception->statusCode);
+            }
+        } finally {
+            $pluginManager->unsubscribe($listener, 'afterGenerateToken');
+        }
+    }
+
+    /**
      * Validating only some attributes gives their values as they are saved, the participant import compares these with the saved participants.
      *
      * @return void
