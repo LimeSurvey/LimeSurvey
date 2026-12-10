@@ -712,7 +712,7 @@ class ParticipantAttributeName extends LSActiveRecord
     /**
      * Adds the data for a new attribute
      *
-     * @deprecated 7.14.0 Only used by the deprecated ParticipantsAction::editAttributeInfo(), will be removed in a
+     * @deprecated 7.14.1 Only used by the deprecated ParticipantsAction::editAttributeInfo(), will be removed in a
      *             future version: set the attributes of a new ParticipantAttributeName and save() it
      *
      * @param array $data 'attribute_type', 'defaultname', 'visible', 'encrypted', 'core_attribute' and

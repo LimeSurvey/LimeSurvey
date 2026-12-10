@@ -1982,7 +1982,7 @@ class ParticipantsAction extends SurveyCommonAction
      * Requires global 'participantpanel' 'create', 'update' or 'delete' permission, core attributes can't be edited.
      * Echoes the new attribute id ('add') or a confirmation ('edit'), or a json-encoded error
      *
-     * @deprecated 7.14.0 Not used by core anymore, will be removed in a future version, use editAttributeName()
+     * @deprecated 7.14.1 Not used by core anymore, will be removed in a future version, use editAttributeName()
      *             and deleteSingleAttribute()
      * @return void
      */
@@ -2153,7 +2153,7 @@ class ParticipantsAction extends SurveyCommonAction
      * Requires global 'participantpanel' 'update' permission (existing attribute) or 'create' (new attribute),
      * core attributes can't be edited. Redirects to the attribute list with a flash message.
      *
-     * @deprecated 7.14.0 Not used by core anymore, will be removed in a future version, use editAttributeName()
+     * @deprecated 7.14.1 Not used by core anymore, will be removed in a future version, use editAttributeName()
      * @return void
      */
     public function saveAttribute()
