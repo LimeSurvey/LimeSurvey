@@ -161,4 +161,27 @@ describe('EditorTutorial permissions', () => {
       expect.stringContaining('/presentation/')
     )
   })
+
+  // Without adding a question in the tutorial, the survey may have none
+  test('Should go back from the theme options to a survey without questions', async () => {
+    await startTutorialWith({ ...ALL, create: false })
+    // The test wrapper passes the loaded survey
+    await act(async () => {
+      queryClient.setQueryData([STATES.SURVEY], (loaded) => ({
+        ...loaded,
+        survey: { ...loaded.survey, questionGroups: [] },
+      }))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    mockNavigate.mockClear()
+    const themeOptionsSteps = mockTutorialState.steps.filter(
+      (step) => step.title === 'Theme options'
+    )
+
+    act(() => themeOptionsSteps[1].onPreviousStep())
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      expect.stringContaining('/structure')
+    )
+  })
 })

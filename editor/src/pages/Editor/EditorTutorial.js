@@ -238,9 +238,12 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
       placement: 'left',
       target: `#survey-settings`,
       onPreviousStep: () => {
-        const firstQuestion = survey.questionGroups[0].questions[0]
+        // None if the question steps were skipped on a survey without questions
+        const firstQuestion = survey?.questionGroups?.[0]?.questions?.[0]
         navigate(`/survey/${surveyId}/${getSurveyPanels().structure.panel}`)
-        setFocused(firstQuestion, 0, 0)
+        if (firstQuestion) {
+          setFocused(firstQuestion, 0, 0)
+        }
       },
     },
     {
