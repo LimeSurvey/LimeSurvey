@@ -1,4 +1,5 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
 
 import { STATES, SwalAlert } from 'helpers'
 import { queryClient } from 'queryClient'
@@ -16,6 +17,7 @@ const mockAddToBuffer = jest.fn()
 const mockUpdate = jest.fn()
 let mockSurvey
 let mockFocused
+let mockAppState = {}
 
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual('react-router-dom'),
@@ -26,9 +28,16 @@ jest.mock('react-router-dom', () => ({
 // jest.requireActual('hooks') copies exports that are not defined yet due to
 // circular imports (useAuth imports useAuthService from the barrel)
 jest.mock('hooks/useAppState', () => ({
-  // The user has every survey permission, other states keep their initial value
-  useAppState: (key, initValue) =>
-    key.startsWith('has_survey_') ? [true, jest.fn()] : [initValue, jest.fn()],
+  // A test's own values first; the user has every survey permission, and other
+  // states keep their initial value
+  useAppState: (key, initValue) => {
+    if (key in mockAppState) {
+      return [mockAppState[key], jest.fn()]
+    }
+    return key.startsWith('has_survey_')
+      ? [true, jest.fn()]
+      : [initValue, jest.fn()]
+  },
 }))
 jest.mock('hooks/useSurvey', () => ({
   useSurvey: () => ({ survey: mockSurvey, update: mockUpdate, language: 'en' }),
@@ -91,6 +100,7 @@ const setSurvey = (survey) => {
 describe('QuestionSettings', () => {
   beforeEach(() => {
     mockFocused = { qid: 11 }
+    mockAppState = {}
     jest.clearAllMocks()
   })
 
@@ -123,6 +133,54 @@ describe('QuestionSettings', () => {
     render(<QuestionSettings surveyId="1" />)
 
     expect(mockUseCloseConditionPopups).toHaveBeenLastCalledWith(11, false)
+  })
+
+  describe('Expand and collapse all', () => {
+    const originalT = globalThis.t
+
+    beforeEach(() => {
+      globalThis.t = (key) => key
+    })
+
+    afterEach(() => {
+      globalThis.t = originalT
+    })
+
+    it('expands every advanced section, then collapses them all', async () => {
+      mockAppState = {
+        [STATES.QUESTION_SETTINGS_OPTIONS]: { isAdvanced: true },
+      }
+      mockFocused = { qid: 11, type: 'S', questionThemeName: 'shortfreetext' }
+      setSurvey({ questionGroups: [{ gid: 1, questions: [mockFocused] }] })
+      const { getByTestId, container } = render(
+        <QueryClientProvider client={queryClient}>
+          <QuestionSettings surveyId="1" />
+        </QueryClientProvider>
+      )
+      const getSectionHeaders = () =>
+        container.querySelectorAll('.accordion-header button')
+      const toggleAll = getByTestId('btn-toggle-all-sections')
+      expect(getSectionHeaders().length).toBeGreaterThan(0)
+      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all')
+
+      fireEvent.click(toggleAll)
+
+      await waitFor(() =>
+        getSectionHeaders().forEach((header) =>
+          expect(header).toHaveAttribute('aria-expanded', 'true')
+        )
+      )
+      expect(toggleAll).toHaveAttribute('aria-label', 'Collapse all')
+
+      fireEvent.click(toggleAll)
+
+      await waitFor(() =>
+        getSectionHeaders().forEach((header) =>
+          expect(header).toHaveAttribute('aria-expanded', 'false')
+        )
+      )
+      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all')
+    })
   })
 
   it('closes the overwrite confirmation when the focused question is removed', async () => {

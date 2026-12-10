@@ -24,7 +24,6 @@ export const RowQuestionGroup = memo(function RowQuestionGroup({
   surveyId,
   dragHandleProps,
   groupIndex,
-  /* The focus is on the group or one of its questions */
   isOpen = false,
   /* The focus is on the group itself */
   isFocused = false,
@@ -37,6 +36,8 @@ export const RowQuestionGroup = memo(function RowQuestionGroup({
   deleteGroup = noop,
   /* (questionGroup, groupIndex) */
   onTitleClick = noop,
+  /* (questionGroup, isOpen) */
+  onToggle,
 }) {
   const [showLogicModal, setShowLogicModal] = useState(false)
   const { mayDuplicate, mayDelete } = useQuestionGroupPermissions()
@@ -82,6 +83,9 @@ export const RowQuestionGroup = memo(function RowQuestionGroup({
           },
         ]}
         isOpen={isOpen}
+        onToggle={
+          onToggle && ((nextIsOpen) => onToggle(questionGroup, nextIsOpen))
+        }
         isFocused={isFocused}
       >
         <RowQuestionsList
