@@ -12,7 +12,27 @@ jest.mock('@tinymce/tinymce-react', () => ({
     return null
   },
 }))
-jest.mock('plugins/PluginSlot', () => ({ PluginSlot: () => null }))
+// The content editor's plugin slot, e.g. the cloud's AI menu: Changes the text
+const mockSlotProps = {}
+jest.mock('plugins/PluginSlot', () => ({
+  PluginSlot: (props) => {
+    Object.assign(mockSlotProps, props)
+    return null
+  },
+}))
+// The toolbar's HTML editor: Opened through the ref the toolbar gets
+const mockToolbar = {}
+jest.mock('./toolbarActions', () => ({
+  toolbarActions: (editor, openHtmlEditorRef) => {
+    mockToolbar.openHtmlEditorRef = openHtmlEditorRef
+  },
+}))
+jest.mock('./mceToolbar', () => ({ mceToolbar: () => {} }))
+const mockHtmlPopup = jest.fn()
+jest.mock('helpers', () => ({
+  ...jest.requireActual('helpers'),
+  htmlPopup: (...args) => mockHtmlPopup(...args),
+}))
 
 const renderEditor = (handleOnChange) => {
   render(
@@ -30,6 +50,7 @@ const renderEditor = (handleOnChange) => {
     focus: jest.fn(),
   }
   act(() => mockEditorProps.onInit({}, editor))
+  mockEditorProps.init.setup({ on: () => {} })
   act(() => mockEditorProps.onFocus())
   return editor
 }
@@ -52,5 +73,45 @@ describe('TinyMCE', () => {
 
     expect(handleOnChange).toHaveBeenCalledWith('Typed text')
     expect(editor.setContent).not.toHaveBeenCalled()
+  })
+
+  // E.g. the cloud's AI menu writing generated text
+  test('Shows the saved text again when a change of the plugin slot is refused', () => {
+    const editor = renderEditor(() => false)
+
+    act(() => mockSlotProps.onChange('Generated text'))
+
+    expect(editor.setContent).toHaveBeenCalledWith('Saved text')
+    expect(mockSlotProps.value).toBe('Saved text')
+  })
+
+  test('Shows the saved text again when HTML saved in the HTML editor is refused', async () => {
+    const editor = renderEditor(() => false)
+    const codeMirror = document.createElement('div')
+    codeMirror.id = 'code-mirror'
+    codeMirror.dataset.value = '<p>Edited HTML</p>'
+    document.body.appendChild(codeMirror)
+    mockHtmlPopup.mockResolvedValue({ isConfirmed: true })
+
+    await act(async () => mockToolbar.openHtmlEditorRef.current())
+
+    expect(editor.setContent).toHaveBeenCalledWith('Saved text')
+    codeMirror.remove()
+  })
+
+  test('Keeps HTML saved in the HTML editor when it is accepted', async () => {
+    const handleOnChange = jest.fn()
+    renderEditor(handleOnChange)
+    const codeMirror = document.createElement('div')
+    codeMirror.id = 'code-mirror'
+    codeMirror.dataset.value = '<p>Edited HTML</p>'
+    document.body.appendChild(codeMirror)
+    mockHtmlPopup.mockResolvedValue({ isConfirmed: true })
+
+    await act(async () => mockToolbar.openHtmlEditorRef.current())
+
+    expect(handleOnChange).toHaveBeenCalledWith('<p>Edited HTML</p>')
+    expect(mockEditorProps.initialValue).toBe('<p>Edited HTML</p>')
+    codeMirror.remove()
   })
 })
