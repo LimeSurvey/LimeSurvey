@@ -5,10 +5,12 @@ namespace ls\tests\unit\api\command;
 use LimeSurvey\Api\Command\Request\Request;
 use LimeSurvey\Api\Command\Response\ResponseFactory;
 use LimeSurvey\Api\Command\V1\Transformer\Output\TransformerOutputUserPermissions;
+use LimeSurvey\Api\Command\V1\SurveyDetail\SurveyPermissionsFingerprint;
 use LimeSurvey\Api\Command\V1\UserPermission;
 use ls\tests\TestBaseClass;
 use Mockery;
 use Permission;
+use Survey;
 
 /**
  * Tests for the effective survey permissions returned by the user-permission REST command.
@@ -330,6 +332,45 @@ class UserPermissionTest extends TestBaseClass
     }
 
     /**
+     * The answer carries the fingerprint of the permissions it returns: The
+     * editor compares the survey checks' fingerprints with it, and so notices
+     * a change made before its first survey check.
+     *
+     * @return void
+     */
+    public function testSurveyPermissionsComeWithTheirFingerprint(): void
+    {
+        $survey = new Survey();
+        $survey->sid = 123;
+        $fingerprint = Mockery::mock(SurveyPermissionsFingerprint::class);
+        $fingerprint->shouldReceive('get')
+            ->with($survey, Mockery::type('int'))
+            ->andReturn('fingerprint-of-survey-123');
+
+        $data = $this->runCommand([], [], false, $fingerprint, $survey, ['surveyId' => 123])->getData();
+
+        $this->assertSame('fingerprint-of-survey-123', $data['permissionsHash']);
+    }
+
+    /**
+     * Without a survey, or for a survey that doesn't exist, there is no
+     * fingerprint.
+     *
+     * @return void
+     */
+    public function testNoFingerprintWithoutSurvey(): void
+    {
+        $fingerprint = Mockery::mock(SurveyPermissionsFingerprint::class);
+        $fingerprint->shouldNotReceive('get');
+
+        $withoutSurvey = $this->runCommand([], [], false, $fingerprint, null, [])->getData();
+        $missingSurvey = $this->runCommand([], [], false, $fingerprint, null, ['surveyId' => 123])->getData();
+
+        $this->assertArrayNotHasKey('permissionsHash', $withoutSurvey);
+        $this->assertArrayNotHasKey('permissionsHash', $missingSurvey);
+    }
+
+    /**
      * Runs the command for survey 123 with the given permissions and returns its effective flags.
      *
      * @param array<string, string[]> $granted The granted survey rights per permission, e.g. ['surveycontent' => ['update']].
@@ -339,6 +380,32 @@ class UserPermissionTest extends TestBaseClass
      */
     private function getEffectivePermissions(array $granted, array $global = [], bool $hasTokensTable = false): array
     {
+        $fingerprint = Mockery::mock(SurveyPermissionsFingerprint::class);
+        $fingerprint->shouldReceive('get')->andReturn('fingerprint');
+        $response = $this->runCommand($granted, $global, $hasTokensTable, $fingerprint, new Survey(), ['surveyId' => 123]);
+
+        return $response->getData()['permissions']['effective'];
+    }
+
+    /**
+     * Runs the command with the given permissions.
+     *
+     * @param array<string, string[]> $granted The granted rights on survey 123 per permission.
+     * @param array<string, string[]> $global The granted global rights per permission.
+     * @param bool $hasTokensTable Whether the survey has a participant table.
+     * @param SurveyPermissionsFingerprint $fingerprint Computes the permissions fingerprint.
+     * @param Survey|null $survey The survey the command finds, null if it doesn't exist.
+     * @param array<string, mixed> $requestData The request data, e.g. the surveyId.
+     * @return \LimeSurvey\Api\Command\Response\Response The command's response.
+     */
+    private function runCommand(
+        array $granted,
+        array $global,
+        bool $hasTokensTable,
+        SurveyPermissionsFingerprint $fingerprint,
+        ?Survey $survey,
+        array $requestData
+    ) {
         $permission = Mockery::mock(Permission::class)->makePartial();
         $permission->shouldReceive('getPermissions')->andReturn([]);
         $permission->shouldReceive('hasSurveyPermission')
@@ -355,11 +422,11 @@ class UserPermissionTest extends TestBaseClass
 
         $command = Mockery::mock(
             UserPermission::class,
-            [$permission, $transformer, new ResponseFactory()]
+            [$permission, $transformer, new ResponseFactory(), $fingerprint]
         )->makePartial()->shouldAllowMockingProtectedMethods();
         $command->shouldReceive('surveyHasTokensTable')->andReturn($hasTokensTable);
-        $response = $command->run(new Request(['surveyId' => 123]));
+        $command->shouldReceive('findSurvey')->andReturn($survey);
 
-        return $response->getData()['permissions']['effective'];
+        return $command->run(new Request($requestData));
     }
 }

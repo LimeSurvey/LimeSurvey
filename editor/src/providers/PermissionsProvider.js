@@ -5,7 +5,10 @@ import { useAppState, useAuth, useCanViewResults, useUserService } from 'hooks'
 import { STATES } from 'helpers'
 import { EFFECTIVE_PERMISSION_STATES } from 'helpers/constants/constants'
 import { queryClient } from 'queryClient'
-import { markSurveyPermissionsHashOutdated } from 'helpers/surveyPermissionsHash'
+import {
+  markSurveyPermissionsHashOutdated,
+  rememberLoadedPermissionsHash,
+} from 'helpers/surveyPermissionsHash'
 
 /**
  * Sets the app states of the effective permissions, all false while none are loaded.
@@ -72,13 +75,21 @@ export const PermissionsProvider = ({ children }) => {
    * @param {number} request The number of the request.
    * @param {Object} permissions The global, survey and effective permissions.
    * @param {string} forSurveyId The survey the permissions were loaded for.
+   * @param {string|undefined} permissionsHash The fingerprint of these
+   *   permissions: The survey checks are compared with it.
    * @returns {void}
    */
-  const applyPermissions = (request, permissions, forSurveyId) => {
+  const applyPermissions = (
+    request,
+    permissions,
+    forSurveyId,
+    permissionsHash
+  ) => {
     if (request < appliedRequestRef.current) {
       return
     }
     appliedRequestRef.current = request
+    rememberLoadedPermissionsHash(forSurveyId, permissionsHash)
     // A newer load succeeded: An earlier failure no longer applies
     setError(null)
     setEffectivePermissionStates(permissions.effective)
@@ -93,12 +104,19 @@ export const PermissionsProvider = ({ children }) => {
     setError(null)
     userService
       .getUserPermissions(surveyId, controller.signal)
-      .then(({ permissions: { global, survey, effective } }) => {
-        if (controller.signal.aborted) {
-          return
+      .then(
+        ({ permissions: { global, survey, effective }, permissionsHash }) => {
+          if (controller.signal.aborted) {
+            return
+          }
+          applyPermissions(
+            request,
+            { global, survey, effective },
+            surveyId,
+            permissionsHash
+          )
         }
-        applyPermissions(request, { global, survey, effective }, surveyId)
-      })
+      )
       .catch(() => {
         // A newer request loaded the permissions already
         if (controller.signal.aborted || request < appliedRequestRef.current) {
@@ -128,11 +146,18 @@ export const PermissionsProvider = ({ children }) => {
     const request = ++requestCountRef.current
     userService
       .getUserPermissions(surveyId, controller.signal)
-      .then(({ permissions: { global, survey, effective } }) => {
-        if (!controller.signal.aborted) {
-          applyPermissions(request, { global, survey, effective }, surveyId)
+      .then(
+        ({ permissions: { global, survey, effective }, permissionsHash }) => {
+          if (!controller.signal.aborted) {
+            applyPermissions(
+              request,
+              { global, survey, effective },
+              surveyId,
+              permissionsHash
+            )
+          }
         }
-      })
+      )
       // Tried again with the next survey check, if it found them changed
       .catch(() => markSurveyPermissionsHashOutdated(surveyId))
 

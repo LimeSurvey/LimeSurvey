@@ -8,6 +8,7 @@ use LimeSurvey\Api\Command\{CommandInterface,
     Response\Response,
     Response\ResponseFactory};
 use LimeSurvey\Api\Command\V1\Transformer\Output\TransformerOutputUserPermissions;
+use LimeSurvey\Api\Command\V1\SurveyDetail\SurveyPermissionsFingerprint;
 use LimeSurvey\Api\Command\Mixin\Auth\AuthPermissionTrait;
 
 class UserPermission implements CommandInterface
@@ -17,6 +18,7 @@ class UserPermission implements CommandInterface
     protected Permission $permission;
     protected TransformerOutputUserPermissions $transformOutputUserPermissions;
     protected ResponseFactory $responseFactory;
+    protected SurveyPermissionsFingerprint $surveyPermissionsFingerprint;
 
     /**
      * Creates the user permission command.
@@ -24,22 +26,28 @@ class UserPermission implements CommandInterface
      * @param Permission $permission The permission model used for the lookups.
      * @param TransformerOutputUserPermissions $transformOutputUserPermissions Transforms the permission rows.
      * @param ResponseFactory $responseFactory Builds the command response.
+     * @param SurveyPermissionsFingerprint $surveyPermissionsFingerprint Fingerprints the returned survey permissions.
      */
     public function __construct(
         Permission $permission,
         TransformerOutputUserPermissions $transformOutputUserPermissions,
-        ResponseFactory $responseFactory
+        ResponseFactory $responseFactory,
+        SurveyPermissionsFingerprint $surveyPermissionsFingerprint
     ) {
         $this->permission = $permission;
         $this->transformOutputUserPermissions = $transformOutputUserPermissions;
         $this->responseFactory = $responseFactory;
+        $this->surveyPermissionsFingerprint = $surveyPermissionsFingerprint;
     }
 
     /**
      * Returns the current user's permissions, plus the effective permissions on a survey when a surveyId is given.
+     * With a survey, the answer also carries the fingerprint of these permissions, the same one the survey detail
+     * sends: The editor compares the fingerprints of its survey checks with it, so it also notices a change made
+     * before its first survey check.
      *
      * @param Request $request The request, optionally with a surveyId.
-     * @return Response The success response with the permissions.
+     * @return Response The success response with the permissions, and with a survey their fingerprint.
      */
     public function run(Request $request)
     {
@@ -48,13 +56,30 @@ class UserPermission implements CommandInterface
         $permissions = $this->permission->getPermissions($userId);
         $responseData = $this->transformOutputUserPermissions->transform($permissions);
 
+        $result = [];
         $surveyId = (int) $request->getData('surveyId');
         if ($surveyId > 0) {
+            // Before the permissions: A change in between is then reported by the next survey check
+            $survey = $this->findSurvey($surveyId);
+            if ($survey) {
+                $result['permissionsHash'] = $this->surveyPermissionsFingerprint->get($survey, (int) $userId);
+            }
             $responseData['effective'] = $this->getEffectiveSurveyPermissions($surveyId);
         }
 
         return $this->responseFactory
-            ->makeSuccess(['permissions' => $responseData]);
+            ->makeSuccess(['permissions' => $responseData] + $result);
+    }
+
+    /**
+     * Finds a survey.
+     *
+     * @param int $surveyId The survey to find.
+     * @return \Survey|null The survey, or null if it doesn't exist.
+     */
+    protected function findSurvey(int $surveyId): ?\Survey
+    {
+        return \Survey::model()->findByPk($surveyId);
     }
 
     /**

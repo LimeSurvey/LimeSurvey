@@ -63,3 +63,24 @@ export const markSurveyPermissionsHashOutdated = (surveyId) => {
     [surveyId]: OUTDATED_HASH,
   })
 }
+
+/**
+ * Remembers the fingerprint of the permissions that were loaded for a survey:
+ * The survey checks are compared with it, so a change made between loading
+ * the permissions and the first survey check is noticed too.
+ * @param {string|number} surveyId The survey the permissions are for.
+ * @param {string|undefined} hash The fingerprint of the loaded permissions.
+ * @returns {void}
+ */
+export const rememberLoadedPermissionsHash = (surveyId, hash) => {
+  // e.g. an older server without the fingerprint
+  if (!hash) {
+    return
+  }
+  const hashes =
+    queryClient.getQueryData([STATES.SURVEY_PERMISSIONS_HASH]) || {}
+  queryClient.setQueryData([STATES.SURVEY_PERMISSIONS_HASH], {
+    ...hashes,
+    [surveyId]: hash,
+  })
+}

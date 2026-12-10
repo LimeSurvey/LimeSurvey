@@ -6,6 +6,8 @@ import { renderWithProviders, setAppState } from 'tests/testUtils'
 import { STATES } from 'helpers'
 import { queryClient } from 'queryClient'
 import { useAppState } from 'hooks/useAppState'
+import { updateSurveyPermissionsHash } from 'helpers/surveyPermissionsHash'
+import surveyData from 'helpers/data/survey-detail.json'
 
 import {
   DemoPermissionsProvider,
@@ -98,6 +100,23 @@ describe('PermissionsProvider reload', () => {
     )
     expect(screen.getByText('Editor content')).toBeInTheDocument()
     expect(screen.queryByText('Checking permissions...')).toBeNull()
+  })
+
+  // A change before the first survey check is then noticed by that check
+  test('Should compare the survey checks with the fingerprint of the loaded permissions', async () => {
+    mockGetUserPermissions.mockImplementationOnce(
+      respondWith({
+        ...permissionsWithResults({}),
+        permissionsHash: 'loaded',
+      })
+    )
+    await renderProvider()
+    await waitFor(() => expect(getEffectivePermissions()).toBeTruthy())
+
+    // The first survey check after a change made since the permissions loaded
+    expect(
+      updateSurveyPermissionsHash(`${surveyData.surveyId}`, 'changed')
+    ).toBe(true)
   })
 
   test('Should keep the loaded permissions when the reload fails', async () => {

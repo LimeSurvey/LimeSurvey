@@ -3,6 +3,7 @@ import { STATES } from 'helpers'
 
 import {
   markSurveyPermissionsHashOutdated,
+  rememberLoadedPermissionsHash,
   updateSurveyPermissionsHash,
 } from './surveyPermissionsHash'
 
@@ -93,6 +94,29 @@ describe('updateSurveyPermissionsHash', () => {
   test('Should ignore answers without a hash, e.g. of an older server', () => {
     updateSurveyPermissionsHash('1', 'a')
     expect(updateSurveyPermissionsHash('1', undefined)).toBe(false)
+    expect(updateSurveyPermissionsHash('1', 'a')).toBe(false)
+  })
+
+  // The permissions were loaded before the first survey check: A change in
+  // between is noticed by comparing with the fingerprint they came with
+  test('Should compare with the fingerprint of the loaded permissions', () => {
+    rememberLoadedPermissionsHash('1', 'loaded')
+
+    expect(updateSurveyPermissionsHash('1', 'loaded')).toBe(false)
+    expect(updateSurveyPermissionsHash('1', 'changed')).toBe(true)
+  })
+
+  test('Should replace the hash of a survey check with the loaded permissions one', () => {
+    updateSurveyPermissionsHash('1', 'checked')
+    rememberLoadedPermissionsHash('1', 'loaded')
+
+    expect(updateSurveyPermissionsHash('1', 'checked')).toBe(true)
+  })
+
+  test('Should keep the hash when the loaded permissions came without one', () => {
+    updateSurveyPermissionsHash('1', 'a')
+    rememberLoadedPermissionsHash('1', undefined)
+
     expect(updateSurveyPermissionsHash('1', 'a')).toBe(false)
   })
 })
