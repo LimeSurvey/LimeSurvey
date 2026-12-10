@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 import { useFocused } from 'hooks'
@@ -31,14 +31,42 @@ const questionGroups = Array.from({ length: 50 }, (_, index) => ({
   })),
 }))
 
+const observers = new Map()
+const originalObserver = globalThis.IntersectionObserver
+
+const reachBoundary = (element, isIntersecting = true) => {
+  const observe = observers.get(element)
+  expect(observe).toBeDefined()
+  act(() => observe([{ target: element, isIntersecting }]))
+}
+
 beforeEach(() => {
   useFocused.mockReturnValue({})
   jest.spyOn(globalThis, 't').mockImplementation((message) => message)
+  globalThis.IntersectionObserver = class {
+    constructor(callback) {
+      this.callback = callback
+    }
+
+    observe(element) {
+      observers.set(element, this.callback)
+    }
+
+    unobserve(element) {
+      observers.delete(element)
+    }
+
+    disconnect() {}
+  }
 })
 
-afterEach(() => jest.restoreAllMocks())
+afterEach(() => {
+  globalThis.IntersectionObserver = originalObserver
+  observers.clear()
+  jest.restoreAllMocks()
+})
 
-test('mounts the first ten groups and reveals the next ten on demand', () => {
+test('mounts ten groups and automatically adds the next ten near the bottom', () => {
   render(<QuestionGroups questionGroups={questionGroups} language="en" />, {
     wrapper: MemoryRouter,
   })
@@ -46,7 +74,12 @@ test('mounts the first ten groups and reveals the next ten on demand', () => {
   const firstGroup = screen.getAllByTestId('visible-group')[0]
   expect(screen.getAllByTestId('visible-group')).toHaveLength(10)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Show next groups' }))
+  const boundary =
+    screen.getAllByTestId('visible-group')[9].parentElement.nextElementSibling
+  reachBoundary(boundary, false)
+  expect(screen.getAllByTestId('visible-group')).toHaveLength(10)
+
+  reachBoundary(boundary)
 
   expect(screen.getAllByTestId('visible-group')).toHaveLength(20)
   expect(screen.getAllByTestId('visible-group')[0]).toBe(firstGroup)
@@ -75,10 +108,16 @@ test('jumps to a distant question and edits its group at the original index', ()
   expect(visibleGroups[10]).toHaveTextContent('31 en 301')
   expect(visibleGroups[20]).toHaveTextContent('41 en 401')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Show previous groups' }))
+  jest
+    .spyOn(visibleGroups[0].parentElement, 'getBoundingClientRect')
+    .mockReturnValueOnce({ top: 200 })
+    .mockReturnValueOnce({ top: 2400 })
+  const scrollBy = jest.spyOn(window, 'scrollBy').mockImplementation(() => {})
+  reachBoundary(visibleGroups[0].parentElement.previousElementSibling)
   expect(screen.getAllByTestId('visible-group')[0]).toHaveTextContent(
     '11 en 101'
   )
+  expect(scrollBy).toHaveBeenCalledWith({ top: 2200, behavior: 'instant' })
 
   rerender(renderGroups('de'))
   expect(visibleGroups[10]).toHaveTextContent('31 de 301')

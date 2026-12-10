@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { Button } from 'react-bootstrap'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 
 import {
@@ -19,11 +18,24 @@ import {
   STATES,
 } from 'helpers'
 import { ConfirmModal } from 'components/Modals'
-import { Section } from 'components/Survey/Section'
+import { useIsInViewport } from 'hooks/useInViewport'
 
 import { QuestionGroup } from './QuestionGroup'
 
 const GROUP_BATCH_SIZE = 10
+const GROUP_BATCH_ROOT_MARGIN = '400px 0px'
+
+const QuestionGroupBatchBoundary = ({ onReach }) => {
+  const [ref] = useIsInViewport(null, {
+    initialInView: false,
+    rootMargin: GROUP_BATCH_ROOT_MARGIN,
+    onChange: (isInView) => {
+      if (isInView && ref.current) onReach(ref.current)
+    },
+  })
+
+  return <div ref={ref} aria-hidden="true" style={{ height: 1 }} />
+}
 
 export const QuestionGroups = ({
   language,
@@ -50,14 +62,18 @@ export const QuestionGroups = ({
   const canModifyGroups = !isSurveyActive && hasSurveyUpdatePermission
 
   const [range, setRange] = useState({ start: 0, end: GROUP_BATCH_SIZE })
+  const prependAnchor = useRef(null)
   const groupCount = questionGroups.length
   const focusedGroupIndex = questionGroups.findIndex(
     ({ gid }) => gid === focused.gid
   )
 
   // Resolve sidebar jumps before rendering so the destination can scroll on mount.
-  let start = Math.min(range.start, Math.max(0, groupCount - GROUP_BATCH_SIZE))
-  let end = Math.min(range.end, groupCount)
+  const canObserve = typeof IntersectionObserver !== 'undefined'
+  let start = canObserve
+    ? Math.min(range.start, Math.max(0, groupCount - GROUP_BATCH_SIZE))
+    : 0
+  let end = canObserve ? Math.min(range.end, groupCount) : groupCount
   const isFocusOutsideRange =
     focusedGroupIndex !== -1 &&
     (focusedGroupIndex < start || focusedGroupIndex >= end)
@@ -71,6 +87,30 @@ export const QuestionGroups = ({
       setRange({ start, end })
     }
   }, [isFocusOutsideRange, start, end])
+
+  useLayoutEffect(() => {
+    const anchor = prependAnchor.current
+    prependAnchor.current = null
+    if (anchor?.element.isConnected) {
+      // Keep the first existing group in place when earlier groups are inserted.
+      const offset = anchor.element.getBoundingClientRect().top - anchor.top
+      if (offset) window.scrollBy({ top: offset, behavior: 'instant' })
+    }
+  }, [start])
+
+  const loadPreviousGroups = (boundary) => {
+    const element = boundary?.nextElementSibling
+    if (element) {
+      prependAnchor.current = {
+        element,
+        top: element.getBoundingClientRect().top,
+      }
+    }
+    setRange((current) => ({
+      ...current,
+      start: Math.max(0, start - GROUP_BATCH_SIZE),
+    }))
+  }
 
   const handleUpdate = (index, questionGroup) => {
     update([
@@ -175,17 +215,10 @@ export const QuestionGroups = ({
         id="delete-question-group-modal"
       />
       {start > 0 && (
-        <Section className="d-flex justify-content-center my-3">
-          <Button
-            variant="outline-secondary"
-            onClick={() =>
-              setRange({ start: Math.max(0, start - GROUP_BATCH_SIZE), end })
-            }
-          >
-            <span aria-hidden="true">+ </span>
-            {t('Show previous groups')}
-          </Button>
-        </Section>
+        <QuestionGroupBatchBoundary
+          key={`before-${start}`}
+          onReach={loadPreviousGroups}
+        />
       )}
       {questionGroups.slice(start, end).map((questionGroup, offset) => {
         const index = start + offset
@@ -211,15 +244,15 @@ export const QuestionGroups = ({
         )
       })}
       {end < groupCount && (
-        <Section className="d-flex justify-content-center my-3">
-          <Button
-            variant="outline-secondary"
-            onClick={() => setRange({ start, end: end + GROUP_BATCH_SIZE })}
-          >
-            <span aria-hidden="true">+ </span>
-            {t('Show next groups')}
-          </Button>
-        </Section>
+        <QuestionGroupBatchBoundary
+          key={`after-${end}`}
+          onReach={() =>
+            setRange((current) => ({
+              ...current,
+              end: end + GROUP_BATCH_SIZE,
+            }))
+          }
+        />
       )}
     </div>
   )

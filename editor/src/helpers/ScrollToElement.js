@@ -18,8 +18,6 @@ const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'keydown', 'mousedown']
  * @returns {Function} Stops keeping the element in place.
  */
 const keepElementInPlace = (element, top) => {
-  if (typeof ResizeObserver === 'undefined') return () => {}
-
   let pageHeight = document.body.scrollHeight
   let quietTimeout
 

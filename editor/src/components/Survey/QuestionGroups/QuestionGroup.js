@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import classNames from 'classnames'
 
 import { Section } from 'components/Survey/Section'
@@ -38,16 +38,14 @@ export const QuestionGroup = ({
     }
 
     if (!isQuestionGroupFocused || isFocusingAQuestion) {
-      setHighlightQuestionGroup(false)
       return
     }
 
     setHighlightQuestionGroup(true)
 
-    const timeout = setTimeout(() => {
+    setTimeout(() => {
       setHighlightQuestionGroup(false)
     }, FOCUS_ANIMATION_DURATION_IN_MS)
-    return () => clearTimeout(timeout)
   }, [focused, questionGroup.gid])
 
   useEffect(() => {
@@ -90,8 +88,10 @@ export const QuestionGroup = ({
     }
   }
 
-  const isFocused =
-    focused.gid === questionGroup.gid && questionIndex === undefined
+  const isFocused = useMemo(
+    () => focused.gid === questionGroup.gid && !questionIndex,
+    [questionGroup.gid]
+  )
 
   return (
     <Section

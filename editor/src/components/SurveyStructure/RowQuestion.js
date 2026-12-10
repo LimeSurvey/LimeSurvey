@@ -3,7 +3,6 @@ import { useParams } from 'react-router-dom'
 import classNames from 'classnames'
 
 import { useFocused } from 'hooks'
-import { ScrollToElement } from 'helpers'
 import { SideBarRow } from 'components/SideBar/SideBarRow'
 import { QuestionListIcon } from 'components/icons'
 
@@ -84,12 +83,9 @@ export const RowQuestion = ({
         icon={<QuestionListIcon />}
         code={question.title}
         testId={`sidebar-row-question`}
-        onRowClick={() => {
-          if (focused?.qid === question.qid) {
-            ScrollToElement(document.getElementById(`${question.qid}-question`))
-          }
+        onRowClick={() =>
           setFocused({ ...question }, groupIndex, questionIndex)
-        }}
+        }
       />
       <SurveyLogicModal
         show={showLogicModal}
