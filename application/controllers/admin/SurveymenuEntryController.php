@@ -209,13 +209,13 @@ class SurveymenuEntryController extends SurveyCommonAction
                         $oSurveyMenuEntry->$k = $v;
                     }
 
-                    $bUpdateSuccess = $oSurveyMenuEntry->update();
+                    $bUpdateSuccess = $oSurveyMenuEntry->save();
                     if ($bUpdateSuccess) {
                         $aResults[$iSurveyMenuEntryId]['status']    = true;
                         $aResults[$iSurveyMenuEntryId]['message']   = gT('Updated');
                     } else {
                         $aResults[$iSurveyMenuEntryId]['status']    = false;
-                        $aResults[$iSurveyMenuEntryId]['message']   = $oSurveyMenuEntry->error;
+                        $aResults[$iSurveyMenuEntryId]['message']   = CHtml::errorSummary($oSurveyMenuEntry, '', '');
                     }
                 }
             } else {

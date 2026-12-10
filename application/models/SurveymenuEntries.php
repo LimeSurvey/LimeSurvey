@@ -56,6 +56,8 @@ class SurveymenuEntries extends LSActiveRecord
             array('menu_id, user_id, ordering, changed_by, created_by', 'numerical', 'integerOnly' => true),
             array('menu_icon_type', 'in', 'range' => array_keys($this->getMenuIconTypeOptions()), 'allowEmpty' => true),
             array('title, menu_title, menu_icon,  menu_class, menu_link, action, template, partial, permission, permission_grade, classes, getdatamethod', 'length', 'max' => 255),
+            array('permission', 'in', 'range' => array_keys(Permission::getPermissionList()), 'allowEmpty' => true),
+            array('permission_grade', 'in', 'range' => array_keys(Permission::getPermissionGradeList()), 'allowEmpty' => true),
             array('name', 'unique'),
             array('name, menu_description, language, data, created_at', 'safe'),
             // The following rule is used by search().
