@@ -74,9 +74,18 @@ export const SurveyStructure = () => {
     index: null,
   })
   const [openGroups, setOpenGroups] = useState({})
+  const appKeysByGidRef = useRef({})
+
+  questionGroups.forEach((questionGroup) => {
+    if (questionGroup.appKey) {
+      appKeysByGidRef.current[questionGroup.gid] = questionGroup.appKey
+    }
+  })
 
   const getGroupOpenKey = (questionGroup) =>
-    questionGroup.appKey || questionGroup.gid
+    questionGroup.appKey ||
+    appKeysByGidRef.current[questionGroup.gid] ||
+    questionGroup.gid
 
   const areAllGroupsExpanded =
     questionGroups.length > 0 &&

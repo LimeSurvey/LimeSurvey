@@ -254,24 +254,31 @@ describe('SurveyStructure', () => {
       )
     })
 
+    const setGroupAppKeys = (appKeys) =>
+      act(async () => {
+        queryClient.setQueryData([STATES.SURVEY], ({ survey }) => ({
+          survey: {
+            ...survey,
+            questionGroups: survey.questionGroups.map((questionGroup, index) =>
+              index < appKeys.length
+                ? { ...questionGroup, appKey: appKeys[index] }
+                : questionGroup
+            ),
+          },
+        }))
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+
+    const restoreSurvey = (survey) =>
+      act(async () => {
+        queryClient.setQueryData([STATES.SURVEY], survey)
+      })
+
     test('keeps a new focused group open when a refresh drops its appKey', async () => {
       await renderWithProviders(<SurveyStructure />)
       const originalSurvey = queryClient.getQueryData([STATES.SURVEY])
-      const setFirstGroupAppKey = (appKey) =>
-        act(async () => {
-          queryClient.setQueryData([STATES.SURVEY], ({ survey }) => ({
-            survey: {
-              ...survey,
-              questionGroups: survey.questionGroups.map(
-                (questionGroup, index) =>
-                  index === 0 ? { ...questionGroup, appKey } : questionGroup
-              ),
-            },
-          }))
-          await new Promise((resolve) => setTimeout(resolve, 0))
-        })
 
-      await setFirstGroupAppKey('new-group')
+      await setGroupAppKeys(['new-group'])
       await userEvent.click(
         within(getGroupRows()[0]).getByText(
           Survey.questionGroups[0].l10ns.en.groupName
@@ -281,14 +288,28 @@ describe('SurveyStructure', () => {
         expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'true')
       )
 
-      await setFirstGroupAppKey(undefined)
+      await setGroupAppKeys([undefined])
       await waitFor(() =>
         expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'true')
       )
 
-      await act(async () => {
-        queryClient.setQueryData([STATES.SURVEY], originalSurvey)
-      })
+      await restoreSurvey(originalSurvey)
+    })
+
+    test('keeps new groups expanded when a refresh drops their appKeys', async () => {
+      await renderWithProviders(<SurveyStructure />)
+      const originalSurvey = queryClient.getQueryData([STATES.SURVEY])
+
+      await setGroupAppKeys(['new-group-1', 'new-group-2'])
+      const toggleAll = await getToggleAllButton()
+      await userEvent.click(toggleAll)
+      await expectAllGroupsExpanded(true)
+
+      await setGroupAppKeys([undefined, undefined])
+      await expectAllGroupsExpanded(true)
+      expect(toggleAll).toHaveAttribute('aria-label', 'Collapse all')
+
+      await restoreSurvey(originalSurvey)
     })
   })
 
