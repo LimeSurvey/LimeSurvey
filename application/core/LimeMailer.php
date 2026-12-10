@@ -141,6 +141,7 @@ class LimeMailer extends PHPMailer
      * @inheritdoc
      * Default exception to false (we use getError or getDebug)
      * WIP Set all needed fixed in params
+     * @param bool|null $exceptions whether PHPMailer should throw exceptions instead of only setting the error
      */
     public function __construct($exceptions = false)
     {
@@ -155,8 +156,8 @@ class LimeMailer extends PHPMailer
         $emailcharset = Yii::app()->getConfig("emailcharset");
 
         /* Set language for errors */
-        if (!$this->SetLanguage(Yii::app()->getConfig("defaultlang"), APPPATH . '/vendor/phpmailer/language/')) {
-            $this->SetLanguage('en', APPPATH . '/vendor/phpmailer/language/');
+        if (!self::setLanguage(Yii::app()->getConfig("defaultlang"), APPPATH . '/vendor/phpmailer/language/')) {
+            self::setLanguage('en', APPPATH . '/vendor/phpmailer/language/');
         }
         /* Default language to current one */
         $this->mailLanguage = Yii::app()->getLanguage();
@@ -730,10 +731,141 @@ class LimeMailer extends PHPMailer
             if (strpos($this->Body, "<html>") === false) {
                 $this->Body = "<html>" . $this->Body . "</html>";
             }
-            $this->msgHTML($this->Body, App()->getConfig("publicdir")); // This allow embedded image if we remove the servername from image
+            // Embeds the images of the upload and themes directories which are linked without server name
+            $this->msgHTML($this->Body, [$this, 'resolveEmbeddedImage']);
             // TODO: Original AltBody is overwritten by msgHTML. Do we need to set it again if there was one?
         }
         return $this->Send();
+    }
+
+    /**
+     * Resolve the URL of an image in an HTML email to an image file of the upload directory or the themes directory
+     * Used as resolver of msgHTML(), which only passes in URLs without scheme and server name.
+     * The URL can start with the upload URL or the public URL (also when LimeSurvey is installed in a subdirectory)
+     * or be relative to the installation directory.
+     * Only image files located inside the upload directory or the themes directory are embedded: all other URLs are left as they are.
+     *
+     * @param string $url The image URL found in the email body, as written in the HTML
+     * @return array{data: string, name: string, type: string}|null The image to embed, null if the URL must be left untouched
+     */
+    public function resolveEmbeddedImage($url)
+    {
+        $path = parse_url(html_entity_decode((string) $url, ENT_QUOTES | ENT_HTML5, 'UTF-8'), PHP_URL_PATH);
+        if (!is_string($path) || $path === '') {
+            return null;
+        }
+        $path = rawurldecode($path);
+        if (strpos($path, "\0") !== false) {
+            return null;
+        }
+        $imageDirectories = array_filter([
+            realpath((string) App()->getConfig('uploaddir')),
+            realpath(App()->getConfig('publicdir') . DIRECTORY_SEPARATOR . 'themes'),
+        ]);
+        foreach ($this->getEmbeddedImageCandidates($path) as $candidate) {
+            $file = realpath($candidate);
+            if ($file === false || !is_file($file) || !is_readable($file)) {
+                continue;
+            }
+            $isInImageDirectory = false;
+            foreach ($imageDirectories as $imageDirectory) {
+                if (strpos($file, $imageDirectory . DIRECTORY_SEPARATOR) === 0) {
+                    $isInImageDirectory = true;
+                    break;
+                }
+            }
+            if (!$isInImageDirectory) {
+                continue;
+            }
+            $type = $this->getEmbeddableImageType($file);
+            if ($type === null) {
+                continue;
+            }
+            $data = file_get_contents($file);
+            if ($data === false) {
+                continue;
+            }
+            return [
+                'data' => $data,
+                'name' => basename($file),
+                'type' => $type,
+            ];
+        }
+        return null;
+    }
+
+    /**
+     * Get the MIME type of a file if it is an image that can be embedded in an email
+     * The file extension must be allowed for uploads with the HTML editor and the content must be an image.
+     * SVG images are not embedded.
+     *
+     * @param string $file The path of an existing file
+     * @return string|null The MIME type detected from the file content, null if the file must not be embedded
+     */
+    private function getEmbeddableImageType($file)
+    {
+        $allowedExtensions = array_map('trim', explode(',', strtolower((string) App()->getConfig('allowedresourcesuploads'))));
+        $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+        if ($extension === '' || !in_array($extension, $allowedExtensions, true)) {
+            return null;
+        }
+        // The file extension is not used as fallback: only the content decides
+        $type = strtolower((string) CFileHelper::getMimeType($file, null, false));
+        if (strpos($type, 'image/') !== 0 || strpos($type, 'image/svg') === 0) {
+            return null;
+        }
+        return $type;
+    }
+
+    /**
+     * @inheritdoc
+     * An image that is already embedded is not added again: the same image can be used several times in the body,
+     * and this mailer can send the same body to several recipients in a row.
+     *
+     * @param string $string The binary data of the image
+     * @param string $cid Content ID of the image, used to reference it in the HTML
+     * @param string $name A filename for the image
+     * @param string $encoding File encoding, defaults to 'base64'
+     * @param string $type MIME type of the image
+     * @param string $disposition Disposition to use
+     * @return bool True if the image is embedded
+     */
+    public function addStringEmbeddedImage(
+        $string,
+        $cid,
+        $name = '',
+        $encoding = self::ENCODING_BASE64,
+        $type = '',
+        $disposition = 'inline'
+    ) {
+        if ($disposition === 'inline' && $this->cidExists($cid)) {
+            return true;
+        }
+        return parent::addStringEmbeddedImage($string, $cid, $name, $encoding, $type, $disposition);
+    }
+
+    /**
+     * Get the files an image URL path can stand for, the most specific one first
+     *
+     * @param string $path The decoded path of the image URL
+     * @return string[] File paths, not checked for existence or location
+     */
+    private function getEmbeddedImageCandidates($path)
+    {
+        $candidates = [];
+        $directoriesByUrl = [
+            'uploadurl' => 'uploaddir',
+            'publicurl' => 'publicdir',
+        ];
+        foreach ($directoriesByUrl as $urlSetting => $directorySetting) {
+            $urlPath = rtrim((string) parse_url((string) App()->getConfig($urlSetting), PHP_URL_PATH), '/') . '/';
+            if ($urlPath !== '/' && strpos($path, $urlPath) === 0) {
+                $candidates[] = App()->getConfig($directorySetting) . DIRECTORY_SEPARATOR . substr($path, strlen($urlPath));
+            }
+        }
+        // URL relative to the installation directory, with or without leading slash
+        $candidates[] = App()->getConfig('publicdir') . DIRECTORY_SEPARATOR . ltrim($path, '/');
+        return $candidates;
     }
 
     /**
@@ -775,8 +907,9 @@ class LimeMailer extends PHPMailer
 
     /**
      * resend functionality for phpmailer, can resend saved MIME body
-     * @param $resendVars array variables needed for a resend [message_type,Subject,uniqueid,boundary[1],boundary[2],boundary[3],MIMEBody]
-     * @return bool
+     * @param array|null $resendVars variables needed for a resend, see getResendEmailVars().
+     *                               Anything else (e.g. stored data that could not be decoded) fails with a mailer error.
+     * @return bool true if the email was sent, false on error
      * @throws \PHPMailer\PHPMailer\Exception
      */
     public function resend($resendVars)
@@ -785,6 +918,16 @@ class LimeMailer extends PHPMailer
             $this->setError(gT('Email was not sent because demo-mode is activated.'));
             return false;
         }
+        $requiredKeys = ['message_type', 'Subject', 'uniqueid', 'MIMEBody'];
+        if (!is_array($resendVars) || array_diff($requiredKeys, array_keys($resendVars))) {
+            $this->setError(gT('Email was not sent. The saved email data could not be read.'));
+            return false;
+        }
+        // preResend() applies the settings of the saved email. Restore the own ones afterwards:
+        // this mailer instance can be reused for the next recipient.
+        $encoding = $this->Encoding;
+        $contentType = $this->ContentType;
+        $charSet = $this->CharSet;
         try {
             if (!$this->preResend($resendVars)) {
                 return false;
@@ -799,23 +942,24 @@ class LimeMailer extends PHPMailer
             }
 
             return false;
+        } finally {
+            $this->Encoding = $encoding;
+            $this->ContentType = $contentType;
+            $this->CharSet = $charSet;
         }
     }
 
     /**
      * preResend function that sets values for the resending process @see resend()
-     * @param $resendVars array variables needed for a resend [message_type,Subject,uniqueid,boundary[1],boundary[2],boundary[3],MIMEBody]
-     * @return bool
+     * @param array $resendVars variables needed for a resend, see getResendEmailVars()
+     * @return bool true if the saved email is ready to be sent, false on error
      * @throws \PHPMailer\PHPMailer\Exception
      */
     public function preResend(array $resendVars): bool
     {
-        if (
-            'smtp' === $this->Mailer
-            || ('mail' === $this->Mailer && stripos(PHP_OS, 'WIN') === 0)
-        ) {
+        if ('smtp' === $this->Mailer || 'mail' === $this->Mailer) {
             //SMTP mandates RFC-compliant line endings
-            //and it's also used with mail() on Windows
+            //and mail() needs them too since PHP 8
             static::setLE(self::CRLF);
         } else {
             //Maintain backward compatibility with legacy Linux command line mailers
@@ -832,7 +976,7 @@ class LimeMailer extends PHPMailer
                 call_user_func_array([$this, 'addAnAddress'], $params);
             }
             if (count($this->to) + count($this->cc) + count($this->bcc) < 1) {
-                throw new Exception($this->lang('provide_address'), self::STOP_CRITICAL);
+                throw new \PHPMailer\PHPMailer\Exception(self::lang('provide_address'), self::STOP_CRITICAL);
             }
 
             //Validate From, Sender, and ConfirmReadingTo addresses
@@ -845,17 +989,24 @@ class LimeMailer extends PHPMailer
                 if (!static::validateAddress($this->{$address_kind})) {
                     $error_message = sprintf(
                         '%s (%s): %s',
-                        $this->lang('invalid_address'),
+                        self::lang('invalid_address'),
                         $address_kind,
                         $this->{$address_kind}
                     );
                     $this->setError($error_message);
                     $this->edebug($error_message);
                     if ($this->exceptions) {
-                        throw new Exception($error_message);
+                        throw new \PHPMailer\PHPMailer\Exception($error_message);
                     }
 
                     return false;
+                }
+            }
+
+            //The headers must describe the saved body: Use the settings it was created with (not saved by older versions)
+            foreach (['Encoding', 'ContentType', 'CharSet'] as $setting) {
+                if (!empty($resendVars[$setting])) {
+                    $this->{$setting} = $resendVars[$setting];
                 }
             }
 
@@ -870,9 +1021,9 @@ class LimeMailer extends PHPMailer
             //Create body before headers in case body makes changes to headers (e.g. altering transfer encoding)
             $this->MIMEHeader = '';
             $this->uniqueid = $resendVars['uniqueid'];
-            $this->boundary[1] = $resendVars['boundary'][1];
-            $this->boundary[2] = $resendVars['boundary'][2];
-            $this->boundary[3] = $resendVars['boundary'][3];
+            $this->boundary[1] = $resendVars['boundary'][1] ?? '';
+            $this->boundary[2] = $resendVars['boundary'][2] ?? '';
+            $this->boundary[3] = $resendVars['boundary'][3] ?? '';
             $this->MIMEBody = $resendVars['MIMEBody'];
             //createBody may have added some headers, so retain them
             $tempheaders = $this->MIMEHeader;
@@ -893,7 +1044,13 @@ class LimeMailer extends PHPMailer
                 );
             }
 
-            //Sign with DKIM if enabled
+            //Sign with DKIM if enabled and params are valid
+            if (!static::isValidHost($this->DKIM_domain)) {
+                $this->DKIM_domain = '';
+            }
+            if (!$this->validateDKIMSelector($this->DKIM_selector)) {
+                $this->DKIM_selector = '';
+            }
             if (
                 !empty($this->DKIM_domain)
                 && !empty($this->DKIM_selector)
@@ -926,7 +1083,7 @@ class LimeMailer extends PHPMailer
 
     /**
      * Variables needed to resend saved emails
-     * @return array
+     * @return array [message_type,Subject,uniqueid,boundary[1],boundary[2],boundary[3],MIMEBody,Encoding,ContentType,CharSet]
      */
     public function getResendEmailVars()
     {
@@ -939,6 +1096,11 @@ class LimeMailer extends PHPMailer
         $resendHeader['boundary'][2] = $this->boundary[2] ?? '';
         $resendHeader['boundary'][3] = $this->boundary[3] ?? '';
         $resendHeader['MIMEBody'] = $this->MIMEBody;
+        // Building the MIME body can change the transfer encoding (e.g. to quoted-printable for long lines):
+        // the headers of the resent email must use the same settings as the saved body.
+        $resendHeader['Encoding'] = $this->Encoding;
+        $resendHeader['ContentType'] = $this->ContentType;
+        $resendHeader['CharSet'] = $this->CharSet;
 
         return $resendHeader;
     }
@@ -1143,7 +1305,7 @@ class LimeMailer extends PHPMailer
      * Validate a list of email addresses - either as array or as comma or semicolon-limited text
      * @param string|string[] $aEmailAddressList  Email address to check
      * @param string|callable $patternselect Which pattern to use (default to static::$validator)
-     * @return string[]|false List with valid email addresses - invalid email addresses are filtered - false if none of the email addresses are valid
+     * @return string[] List with valid email addresses - invalid email addresses are filtered
      */
     public static function validateAddresses($aEmailAddressList, $patternselect = null)
     {

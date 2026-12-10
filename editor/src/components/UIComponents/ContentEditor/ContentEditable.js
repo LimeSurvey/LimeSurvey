@@ -3,6 +3,8 @@ import ReactContentEditable from 'react-contenteditable'
 
 import { useAppState } from 'hooks'
 import {
+  decodeExpressionsFromEditor,
+  encodeExpressionsForEditor,
   RemoveHTMLTagsInString,
   removePlaceholderBadges,
   ReplaceQuestionCodesWithAnswers,
@@ -30,10 +32,9 @@ export const ContentEditable = ({
   const inputRef = useRef(null)
 
   const onChange = (value) => {
-    const parsedValue = RemoveHTMLTagsInString(removePlaceholderBadges(value), [
-      'br',
-      'p',
-    ])
+    const parsedValue = decodeExpressionsFromEditor(
+      RemoveHTMLTagsInString(removePlaceholderBadges(value), ['br', 'p'])
+    )
     setQuestionTitle(parsedValue)
     handleOnChange(parsedValue)
   }
@@ -80,7 +81,7 @@ export const ContentEditable = ({
         innerRef={inputRef}
         className={`content-editable`}
         disabled={disabled}
-        html={questionTitle?.toString()}
+        html={encodeExpressionsForEditor(questionTitle?.toString() ?? '')}
         onChange={({ target: { value } }) => onChange(value)}
         data-placeholder={placeholder}
         autoFocus={focus}

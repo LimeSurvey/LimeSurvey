@@ -50,9 +50,12 @@ trait ResponseMappingTrait
     /**
      * Map survey responses to survey questions.
      *
-     * @param array $responses
-     * @param array $surveyQuestions
-     * @return array
+     * Encrypted answers are decrypted. One that can't be decrypted (e.g.
+     * saved with another key) is shown as empty, so it can't break the list.
+     *
+     * @param array $responses Transformed responses, each with its answers
+     * @param array $surveyQuestions Question field map, keyed by field name
+     * @return array The responses with question data merged into each answer
      */
     protected function mapResponsesToQuestions(array $responses, array $surveyQuestions): array
     {
@@ -66,7 +69,7 @@ trait ResponseMappingTrait
                     );
 
                     if (!empty($answer['encrypted']) && $answer['encrypted'] === 'Y' && !empty($answer['value'])) {
-                        $answer['value'] = LSActiveRecord::decryptSingle($answer['value']);
+                        $answer['value'] = $this->decryptAnswerValue((string) $answer['value']);
                     }
 
                     $answer['actual_aid'] = $this->getActualAid(
@@ -85,6 +88,21 @@ trait ResponseMappingTrait
         }
 
         return $responses;
+    }
+
+    /**
+     * Decrypt one stored answer.
+     *
+     * @param string $value The stored, encrypted answer
+     * @return string The plain answer, or an empty string when it can't be decrypted
+     */
+    protected function decryptAnswerValue(string $value): string
+    {
+        try {
+            return LSActiveRecord::decryptSingle($value);
+        } catch (\SodiumException $e) {
+            return '';
+        }
     }
 
     /**
