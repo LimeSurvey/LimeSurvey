@@ -1,3 +1,4 @@
+import classNames from 'classnames'
 import { useEffect, useRef } from 'react'
 import { Form } from 'react-bootstrap'
 
@@ -150,9 +151,12 @@ export const Input = ({
               paddingRight: Icon && paddinRight,
               paddingLeft: leftIcons && paddingLeft,
             }}
-            className={`form-control ${
-              showClassWhenValue ? (value ? inputClass : '') : inputClass
-            }`}
+            className={classNames(
+              'form-control',
+              showClassWhenValue ? (value ? inputClass : '') : inputClass,
+              // Looks locked, though read-only keeps the text copyable
+              { 'permission-locked': inputLocked && inputReadOnly }
+            )}
             autoComplete={autoComplete ? 1 : 0}
             autoFocus={focus}
             maxLength={maxLength}

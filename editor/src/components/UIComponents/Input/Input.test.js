@@ -167,6 +167,10 @@ describe('Input with noPermissionDisabled', () => {
       )
     )
     expect(screen.getByTestId('no-permission-input')).toBeEnabled()
+    // Styled as locked, though it isn't disabled
+    expect(screen.getByTestId('no-permission-input')).toHaveClass(
+      'permission-locked'
+    )
   })
 
   test.each(['checkbox', 'range'])(
@@ -208,6 +212,9 @@ describe('Input with noPermissionDisabled', () => {
     )
 
     expect(screen.getByTestId('permission-input')).toBeEnabled()
+    expect(screen.getByTestId('permission-input')).not.toHaveClass(
+      'permission-locked'
+    )
   })
 })
 
@@ -220,6 +227,10 @@ describe('Input with readOnly', () => {
 
     expect(screen.getByTestId('read-only-input')).toHaveAttribute('readonly')
     expect(screen.getByTestId('read-only-input')).toBeEnabled()
+    // Only shown, not locked: It keeps the normal look
+    expect(screen.getByTestId('read-only-input')).not.toHaveClass(
+      'permission-locked'
+    )
   })
 
   test('Should stay disabled on an active survey', async () => {

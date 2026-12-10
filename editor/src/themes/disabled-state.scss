@@ -8,7 +8,7 @@
   background: $g-100;
 
   .btn {
-    color: $g-400;
+    color: $g-700;
     border: 0;
   }
 
@@ -17,13 +17,15 @@
   }
 }
 
-.qe-input-group .form-control[disabled] {
+.qe-input-group .form-control[disabled],
+.qe-input-group .form-control.permission-locked {
   border-color: $g-100;
   background-color: $g-100;
-  color: $g-400;
+  // Dimmed, but still readable: The value is often what the user came to see
+  color: $g-700;
 
   &::placeholder {
-    color: $g-400;
+    color: $g-600;
   }
 }
 
@@ -33,8 +35,9 @@
 
   .select__indicator,
   .select__single-value,
+  .select__multi-value__label,
   .select__placeholder {
-    color: $g-400;
+    color: $g-700;
   }
 }
 
