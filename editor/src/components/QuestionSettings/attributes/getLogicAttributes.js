@@ -135,6 +135,7 @@ export const getLogicAttributes = () => ({
       labelText: t('Question validation equation'),
       id: 'question-validation-equation',
       height: '100px',
+      withoutBraces: true,
     },
   },
   COMMENT_MANDATORY: {
@@ -154,6 +155,7 @@ export const getLogicAttributes = () => ({
       labelText: t('Subquestion validation equation'),
       id: 'subquestion-validation-equation',
       height: '100px',
+      withoutBraces: true,
     },
   },
   SUBQUESTION_VALIDATION_TIP: {

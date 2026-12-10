@@ -112,6 +112,7 @@
             <props>
                 <id>question-validation-equation</id>
                 <height>100px</height>
+                <withoutBraces>1</withoutBraces>
             </props>
         </attribute>
         <attribute>
@@ -142,6 +143,7 @@
             <props>
                 <id>subquestion-validation-equation</id>
                 <height>100px</height>
+                <withoutBraces>1</withoutBraces>
             </props>
         </attribute>
         <attribute>
