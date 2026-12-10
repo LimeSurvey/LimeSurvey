@@ -1236,6 +1236,7 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
 
 /**
  * Imports one or more label sets from a LimeSurvey label set XML file (.lsl).
+ * Damaged entries and entries that cannot be saved are skipped and reported as warnings, the other entries are imported.
  *
  * @param string $sFullFilePath Full path of the uploaded .lsl file
  * @param array $options Import options, 'checkforduplicates' => 'on'|'off'
@@ -1243,92 +1244,118 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
  */
 function XMLImportLabelsets($sFullFilePath, $options)
 {
-    $sXMLdata = (string) file_get_contents($sFullFilePath);
-    $xml = @simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
-    if ($xml === false || $xml->LimeSurveyDocType != 'Label set') {
-        return ['fatalerror' => gT("This is not a valid LimeSurvey label set structure XML file.")];
+    $xml = loadXMLImportFile($sFullFilePath, $aXMLErrors);
+    $sInvalidFileError = gT("This is not a valid LimeSurvey label set structure XML file.");
+    if ($xml === null || $xml->LimeSurveyDocType != 'Label set') {
+        return ['fatalerror' => getInvalidXMLImportFileError($sInvalidFileError, $aXMLErrors)];
     }
-    $aLSIDReplacements = $results = [];
+    $aAllXMLErrors = $aXMLErrors;
+    $aLSIDReplacements = $aLIDReplacements = $results = [];
     $results['labelsets'] = 0;
     $results['labels'] = 0;
     $results['warnings'] = array();
     $aImportedLabelSetIDs = array();
+    $aLabelSetRows = getIntactXMLImportRows($xml->labelsets, $aXMLErrors, $results['warnings']);
+    if ($aAllXMLErrors && empty($aLabelSetRows)) {
+        // Nothing can be imported from the damaged file
+        return ['fatalerror' => getInvalidXMLImportFileError($sInvalidFileError, $aAllXMLErrors)];
+    }
+    $aLabelRows = getIntactXMLImportRows($xml->labels, $aXMLErrors, $results['warnings']);
+    // Files of LimeSurvey versions before 4 have the label texts in the labels table
+    $bHasLabelL10ns = isset($xml->label_l10ns->rows->row);
+    $aLabelL10nRows = getIntactXMLImportRows($xml->label_l10ns, $aXMLErrors, $results['warnings']);
+    $sNotSaved = gT("This entry could not be saved and was skipped.");
 
     // Import label sets table ===================================================================================
-    foreach ($xml->labelsets->rows->row as $row) {
+    foreach ($aLabelSetRows as $row) {
         $insertdata = array();
         foreach ($row as $key => $value) {
             $insertdata[(string) $key] = (string) $value;
         }
-        $iOldLabelSetID = $insertdata['lid'];
+        $iOldLabelSetID = $insertdata['lid'] ?? null;
         unset($insertdata['lid']); // save the old qid
 
         // Insert the new question
         $arLabelset = new LabelSet();
         $arLabelset->setAttributes($insertdata);
         $arLabelset->setAttribute('owner_id', App()->user->getId());
-        $arLabelset->save();
+        if (!$arLabelset->save()) {
+            $results['warnings'][] = formatXMLImportWarning('', dom_import_simplexml($row)->getLineNo(), $sNotSaved);
+            continue;
+        }
         $aLSIDReplacements[$iOldLabelSetID] = $arLabelset->lid; // add old and new lsid to the mapping array
         $results['labelsets']++;
         $aImportedLabelSetIDs[] = $arLabelset->lid;
     }
 
     // Import labels table ===================================================================================
-    if (isset($xml->labels->rows->row)) {
-        foreach ($xml->labels->rows->row as $row) {
-            $insertdata = [];
-            $insertdataLS = [];
-            foreach ($row as $key => $value) {
-                $insertdata[(string) $key] = (string) $value;
-            }
-            $insertdata['lid'] = $aLSIDReplacements[$insertdata['lid']];
-            if (!isset($xml->label_l10ns->rows->row)) {
-                $insertdataLS['title'] = $insertdata['title'];
-                $insertdataLS['language'] = $insertdata['language'];
-                unset($insertdata['title']);
-                unset($insertdata['language']);
-            } else {
-                $iOldLabelID = $insertdata['id'];
-            }
-            unset($insertdata['id']);
+    foreach ($aLabelRows as $row) {
+        $insertdata = [];
+        $insertdataLS = [];
+        foreach ($row as $key => $value) {
+            $insertdata[(string) $key] = (string) $value;
+        }
+        if (!isset($aLSIDReplacements[$insertdata['lid'] ?? ''])) {
+            // The label set of the label is missing or was not saved
+            $results['warnings'][] = formatXMLImportWarning('', dom_import_simplexml($row)->getLineNo(), $sNotSaved);
+            continue;
+        }
+        $insertdata['lid'] = $aLSIDReplacements[$insertdata['lid']];
+        if (!$bHasLabelL10ns) {
+            $insertdataLS['title'] = $insertdata['title'] ?? '';
+            $insertdataLS['language'] = $insertdata['language'] ?? '';
+            unset($insertdata['title']);
+            unset($insertdata['language']);
+        } else {
+            $iOldLabelID = $insertdata['id'] ?? null;
+        }
+        unset($insertdata['id']);
 
-            if (!isset($xml->label_l10ns->rows->row)) {
-                $findLabel = Label::model()->findByAttributes($insertdata);
-                if (empty($findLabel)) {
-                    $arLabel = new Label();
-                    $arLabel->setAttributes($insertdata);
-                    $arLabel->save();
-                    $insertdataLS['label_id'] = $arLabel->id;
-                } else {
-                    $insertdataLS['label_id'] = $findLabel->id;
-                }
-                $arLabelL10n = new LabelL10n();
-                $arLabelL10n->setAttributes($insertdataLS);
-                $arLabelL10n->save();
-            } else {
+        if (!$bHasLabelL10ns) {
+            $findLabel = Label::model()->findByAttributes($insertdata);
+            if (empty($findLabel)) {
                 $arLabel = new Label();
                 $arLabel->setAttributes($insertdata);
-                $arLabel->save();
-                $aLIDReplacements[$iOldLabelID] = $arLabel->id;
+                $bSaved = $arLabel->save();
+                $insertdataLS['label_id'] = $arLabel->id;
+            } else {
+                $bSaved = true;
+                $insertdataLS['label_id'] = $findLabel->id;
             }
-
-            $results['labels']++;
+            if ($bSaved) {
+                $arLabelL10n = new LabelL10n();
+                $arLabelL10n->setAttributes($insertdataLS);
+                $bSaved = $arLabelL10n->save();
+            }
+        } else {
+            $arLabel = new Label();
+            $arLabel->setAttributes($insertdata);
+            $bSaved = $arLabel->save();
+            $aLIDReplacements[$iOldLabelID] = $arLabel->id;
         }
+        if (!$bSaved) {
+            $results['warnings'][] = formatXMLImportWarning('', dom_import_simplexml($row)->getLineNo(), $sNotSaved);
+            continue;
+        }
+
+        $results['labels']++;
     }
 
     // Import label_l10ns table ===================================================================================
-    if (isset($xml->label_l10ns->rows->row)) {
-        foreach ($xml->label_l10ns->rows->row as $row) {
-            $insertdata = [];
-            foreach ($row as $key => $value) {
-                $insertdata[(string) $key] = (string) $value;
-            }
-            $insertdata['label_id'] = $aLIDReplacements[$insertdata['label_id']];
-            $arLabelL10n = new LabelL10n();
-            $arLabelL10n->setAttributes($insertdata);
-            $arLabelL10n->save();
+    foreach ($aLabelL10nRows as $row) {
+        $insertdata = [];
+        foreach ($row as $key => $value) {
+            $insertdata[(string) $key] = (string) $value;
+        }
+        $insertdata['label_id'] = $aLIDReplacements[$insertdata['label_id'] ?? ''] ?? null;
+        $arLabelL10n = new LabelL10n();
+        $arLabelL10n->setAttributes($insertdata);
+        if ($insertdata['label_id'] === null || !$arLabelL10n->save()) {
+            // The label of the text is missing or was not saved, or the text is invalid
+            $results['warnings'][] = formatXMLImportWarning('', dom_import_simplexml($row)->getLineNo(), $sNotSaved);
         }
     }
+    $results['warnings'] = array_merge($results['warnings'], getXMLImportDamageWarnings($aXMLErrors));
 
     //CHECK FOR DUPLICATE LABELSETS
 
@@ -1344,6 +1371,141 @@ function XMLImportLabelsets($sFullFilePath, $options)
         //END CHECK FOR DUPLICATES
     }
     return $results;
+}
+
+/**
+ * Loads a LimeSurvey XML data file (label sets, participants, responses, timings) in libxml recover mode.
+ * libxml then reads past damaged parts instead of stopping at the first error, so the intact rows can still be imported.
+ *
+ * @param string $sFullFilePath Full path of the file
+ * @param array<int, string>|null $aXMLErrors Gets the first XML error message of each line with errors, by line
+ * @return SimpleXMLElement|null The document, or null if nothing could be read
+ */
+function loadXMLImportFile($sFullFilePath, &$aXMLErrors)
+{
+    $aXMLErrors = [];
+    $sXMLdata = (string) file_get_contents($sFullFilePath);
+    if ($sXMLdata === '') {
+        return null;
+    }
+    $bPreviousUseInternalErrors = libxml_use_internal_errors(true);
+    libxml_clear_errors();
+    try {
+        $oDocument = new DOMDocument();
+        $oDocument->recover = true;
+        $bLoaded = $oDocument->loadXML($sXMLdata, LIBXML_NONET | LIBXML_BIGLINES);
+        foreach (libxml_get_errors() as $oError) {
+            if ($oError->level >= LIBXML_ERR_ERROR && !isset($aXMLErrors[$oError->line])) {
+                $aXMLErrors[$oError->line] = trim($oError->message);
+            }
+        }
+    } finally {
+        libxml_clear_errors();
+        libxml_use_internal_errors($bPreviousUseInternalErrors);
+    }
+    ksort($aXMLErrors);
+    if (!$bLoaded || $oDocument->documentElement === null) {
+        return null;
+    }
+    return simplexml_import_dom($oDocument);
+}
+
+/**
+ * Returns the intact rows of a table of a LimeSurvey XML data file and adds a warning for each damaged row.
+ * A row is damaged if libxml reported an error between its start and the start of the next row, or of whatever
+ * follows the table for the last row. Rows that start on the same line are all damaged by an error on that line.
+ *
+ * @param SimpleXMLElement|null $oTable The table element, e.g. $xml->responses
+ * @param array<int, string> $aXMLErrors XML error messages by line: the errors inside the damaged rows are removed
+ * @param string[] $aWarnings Gets a warning for each damaged row
+ * @param string $sFileName File name shown in the warnings, empty to show only the line
+ * @return SimpleXMLElement[] The intact rows in file order
+ */
+function getIntactXMLImportRows($oTable, array &$aXMLErrors, array &$aWarnings, $sFileName = '')
+{
+    if (!isset($oTable->rows->row)) {
+        return [];
+    }
+    $aRows = [];
+    foreach ($oTable->rows->row as $oRow) {
+        $aRows[] = $oRow;
+    }
+    // The last row ends where the next element after the table starts, or at the end of the file
+    $iTableEnd = PHP_INT_MAX;
+    for ($oNode = dom_import_simplexml($oTable); $oNode !== null && $iTableEnd === PHP_INT_MAX; $oNode = $oNode->parentNode) {
+        for ($oNext = $oNode->nextSibling; $oNext !== null; $oNext = $oNext->nextSibling) {
+            if ($oNext->nodeType === XML_ELEMENT_NODE) {
+                $iTableEnd = $oNext->getLineNo();
+                break;
+            }
+        }
+    }
+    $aIntactRows = $aRowErrorsFound = [];
+    foreach ($aRows as $iIndex => $oRow) {
+        $iStart = dom_import_simplexml($oRow)->getLineNo();
+        $iEnd = isset($aRows[$iIndex + 1]) ? dom_import_simplexml($aRows[$iIndex + 1])->getLineNo() : $iTableEnd;
+        $aRowErrors = array_filter($aXMLErrors, function ($iLine) use ($iStart, $iEnd) {
+            return $iLine == $iStart || ($iLine > $iStart && $iLine < $iEnd);
+        }, ARRAY_FILTER_USE_KEY);
+        if (empty($aRowErrors)) {
+            $aIntactRows[] = $oRow;
+            continue;
+        }
+        $aWarnings[] = formatXMLImportWarning($sFileName, key($aRowErrors), sprintf(gT("Invalid XML (%s). This entry was skipped."), CHtml::encode(reset($aRowErrors))));
+        $aRowErrorsFound += $aRowErrors;
+    }
+    // Only now: An error line can belong to several rows that start on the same line
+    $aXMLErrors = array_diff_key($aXMLErrors, $aRowErrorsFound);
+    return $aIntactRows;
+}
+
+/**
+ * Returns the warnings for XML errors outside the rows of a LimeSurvey XML data file, at most 10.
+ *
+ * @param array<int, string> $aXMLErrors XML error messages by line that are not inside a row
+ * @param string $sFileName File name shown in the warnings, empty to show only the line
+ * @return string[] Warnings
+ */
+function getXMLImportDamageWarnings(array $aXMLErrors, $sFileName = '')
+{
+    $aWarnings = [];
+    foreach (array_slice($aXMLErrors, 0, 10, true) as $iLine => $sError) {
+        $aWarnings[] = formatXMLImportWarning($sFileName, $iLine, sprintf(gT("Invalid XML (%s). All entries that could be read were imported."), CHtml::encode($sError)));
+    }
+    return $aWarnings;
+}
+
+/**
+ * Returns the error for a LimeSurvey XML data file that cannot be imported, with the first XML error as the reason.
+ *
+ * @param string $sError Translated error, e.g. "This is not a valid participant data XML file."
+ * @param array<int, string> $aXMLErrors XML error messages by line
+ * @param string $sFileName File name shown with the reason, empty to show only the line
+ * @return string The error, HTML
+ */
+function getInvalidXMLImportFileError($sError, array $aXMLErrors, $sFileName = '')
+{
+    if (empty($aXMLErrors)) {
+        return $sError;
+    }
+    $sReason = formatXMLImportWarning($sFileName, key($aXMLErrors), sprintf(gT("Invalid XML (%s)."), CHtml::encode(reset($aXMLErrors))));
+    return $sError . '<br>' . $sReason;
+}
+
+/**
+ * Formats an import warning about a line of a LimeSurvey XML data file.
+ *
+ * @param string $sFileName File name shown in the warning, empty to show only the line
+ * @param int $iLine Line in the file
+ * @param string $sMessage Translated message, HTML
+ * @return string The warning, with the file name HTML encoded
+ */
+function formatXMLImportWarning($sFileName, $iLine, $sMessage)
+{
+    if ($sFileName === '') {
+        return sprintf(gT("Line %s: %s"), $iLine, $sMessage);
+    }
+    return sprintf(gT("%s, line %s: %s"), CHtml::encode($sFileName), $iLine, $sMessage);
 }
 
 /**
@@ -1508,7 +1670,7 @@ function importSurveyFile($sFullFilePath, $bTranslateLinksFields, $sNewSurveyNam
                         unset($aResponseImportResults['error']);
                     }
                     $aImportResults = array_merge($aResponseImportResults, $aImportResults);
-                    $aImportResults['importwarnings'] = array_merge($aImportResults['importwarnings'], $aImportResults['warnings']);
+                    $aImportResults['importwarnings'] = array_merge($aImportResults['importwarnings'], $aResponseImportResults['warnings']);
                     unlink(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename);
                     break;
                 }
@@ -1548,6 +1710,8 @@ function importSurveyFile($sFullFilePath, $bTranslateLinksFields, $sNewSurveyNam
                         $aImportResults['importwarnings'][] = $aTimingsImportResults['error'];
                         unset($aTimingsImportResults['error']);
                     }
+                    $aImportResults['importwarnings'] = array_merge($aImportResults['importwarnings'], $aTimingsImportResults['warnings'] ?? []);
+                    unset($aTimingsImportResults['warnings']);
                     $aImportResults = array_merge($aTimingsImportResults, $aImportResults);
                     unlink(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename);
                     break;
@@ -3819,6 +3983,8 @@ function checkWrongQuestionAttributes($questionId)
 /**
  * Imports survey participants from a LimeSurvey participant data XML file (.lst).
  *
+ * Damaged entries and entries that cannot be saved are skipped and reported as warnings, the other entries are imported.
+ *
  * @param string $sFullFilePath Full path of the .lst file
  * @param integer $iSurveyID Survey ID whose participant table receives the data
  * @param boolean $sCreateMissingAttributeFields Whether to create attribute columns that are missing in the participant table
@@ -3828,14 +3994,22 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
 {
     Yii::app()->loadHelper('database');
     $survey = Survey::model()->findByPk($iSurveyID);
-    $sXMLdata = (string) file_get_contents($sFullFilePath);
-    $xml = @simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
+    $xml = loadXMLImportFile($sFullFilePath, $aXMLErrors);
+    $sFileName = basename($sFullFilePath);
+    $sInvalidFileError = gT("This is not a valid participant data XML file.");
     $results = [];
     $results['warnings'] = array();
-    if ($xml === false || $xml->LimeSurveyDocType != 'Tokens') {
-        $results['error'] = gT("This is not a valid participant data XML file.");
+    if ($xml === null || $xml->LimeSurveyDocType != 'Tokens') {
+        $results['error'] = getInvalidXMLImportFileError($sInvalidFileError, $aXMLErrors, $sFileName);
         return $results;
     }
+    $aAllXMLErrors = $aXMLErrors;
+    $aRows = getIntactXMLImportRows($xml->tokens, $aXMLErrors, $results['warnings'], $sFileName);
+    if ($aAllXMLErrors && empty($aRows)) {
+        // Nothing can be imported from the damaged file
+        return ['warnings' => [], 'error' => getInvalidXMLImportFileError($sInvalidFileError, $aAllXMLErrors, $sFileName)];
+    }
+    $results['warnings'] = array_merge($results['warnings'], getXMLImportDamageWarnings($aXMLErrors, $sFileName));
 
     if (!isset($xml->tokens->fields)) {
         $results['tokens'] = 0;
@@ -3867,7 +4041,7 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
     }
 
     switchMSSQLIdentityInsert('tokens_' . $iSurveyID, true);
-    foreach ($xml->tokens->rows->row as $row) {
+    foreach ($aRows as $row) {
         $insertdata = array();
 
         foreach ($row as $key => $value) {
@@ -3876,7 +4050,15 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
 
         $token = Token::create($iSurveyID, 'allowinvalidemail');
         $token->setAttributes($insertdata, false);
-        if (!$token->encryptSave(true)) {
+        try {
+            $bSaved = $token->encryptSave(true);
+        } catch (Exception $oException) {
+            // A database error, e.g. a duplicate ID: Skip the entry, the message may contain SQL
+            Yii::log($oException->getMessage(), CLogger::LEVEL_ERROR, 'application.helpers.import');
+            $results['warnings'][] = formatXMLImportWarning($sFileName, dom_import_simplexml($row)->getLineNo(), gT("This entry could not be saved and was skipped."));
+            continue;
+        }
+        if (!$bSaved) {
             $results['warnings'][] = CHtml::errorSummary($token, gT("Skipped participant entry:"));
         } else {
             $results['tokens']++;
@@ -3895,6 +4077,7 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
 
 /**
  * Imports responses from a LimeSurvey response data XML file (.lsr).
+ * Damaged entries and entries that cannot be saved are skipped and reported as warnings, the other entries are imported.
  *
  * @param string $sFullFilePath Full path of the .lsr file
  * @param integer $iSurveyID Survey ID whose response table receives the data
@@ -3903,62 +4086,22 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
  */
 function XMLImportResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
 {
-    // Collect XML parser errors instead of raising PHP warnings
-    $bPreviousUseInternalErrors = libxml_use_internal_errors(true);
-    libxml_clear_errors();
-    try {
-        $results = XMLReadResponses($sFullFilePath, $iSurveyID, $aFieldReMap);
-        if (empty($results['error']) && hasXMLParseErrors()) {
-            $results['error'] = gT("This is not a valid response data XML file.");
-        }
-    } finally {
-        libxml_clear_errors();
-        libxml_use_internal_errors($bPreviousUseInternalErrors);
-    }
-    $results['warnings'] = $results['warnings'] ?? [];
-    return $results;
-}
-
-/**
- * Checks whether libxml collected an XML parse error since its errors were last cleared.
- * Needs libxml_use_internal_errors(true), otherwise libxml collects no errors.
- *
- * @return bool True if at least one collected error has the level error or fatal
- */
-function hasXMLParseErrors()
-{
-    foreach (libxml_get_errors() as $oError) {
-        if ($oError->level >= LIBXML_ERR_ERROR) {
-            return true;
-        }
-    }
-    return false;
-}
-
-/**
- * Reads a response data XML file and inserts its responses into the survey's response table.
- * Call it through XMLImportResponses(), which collects the XML parse errors this function checks.
- *
- * @param string $sFullFilePath Full path of the .lsr file
- * @param integer $iSurveyID Survey ID whose response table receives the data
- * @param array $aFieldReMap Map of old field names to new field names after the survey import
- * @return array Number of imported responses and warnings, or 'error' if the document type is not 'Responses'
- * @throws Exception If a response cannot be saved
- */
-function XMLReadResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
-{
     $qidMetadata = null;
-    $survey = Survey::model()->findByPk($iSurveyID);
     Yii::app()->loadHelper('database');
     $survey = Survey::model()->findByPk($iSurveyID);
 
-    switchMSSQLIdentityInsert('responses_' . $iSurveyID, true);
     $results = [];
     $results['responses'] = 0;
+    $results['warnings'] = [];
 
-    $oXMLReader = new XMLReader();
-    $oXMLReader->open($sFullFilePath);
- 
+    $xml = loadXMLImportFile($sFullFilePath, $aXMLErrors);
+    $sFileName = basename($sFullFilePath);
+    $sInvalidFileError = gT("This is not a valid response data XML file.");
+    if ($xml === null || $xml->LimeSurveyDocType != 'Responses') {
+        $results['error'] = getInvalidXMLImportFileError($sInvalidFileError, $aXMLErrors, $sFileName);
+        return $results;
+    }
+
     $rankings = [];
     foreach ($survey->questions as $q) {
         if ((!$q->parent_qid) && ($q->type === Question::QT_R_RANKING)) {
@@ -3969,132 +4112,116 @@ function XMLReadResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
         // Refresh metadata to make sure it reflects the current survey
         SurveyDynamic::model($iSurveyID)->refreshMetadata();
         $DestinationFields = Yii::app()->db->schema->getTable($survey->responsesTableName)->getColumnNames();
-        while ($oXMLReader->read()) {
-            if ($oXMLReader->name === 'LimeSurveyDocType' && $oXMLReader->nodeType == XMLReader::ELEMENT) {
-                $oXMLReader->read();
-                if ($oXMLReader->value != 'Responses') {
-                    $oXMLReader->close();
-                    // The archive import continues with other tables: Only one table can have IDENTITY_INSERT on
-                    switchMSSQLIdentityInsert('responses_' . $iSurveyID, false);
-                    $results['error'] = gT("This is not a valid response data XML file.");
-                    return $results;
+        $aAllXMLErrors = $aXMLErrors;
+        $aRows = getIntactXMLImportRows($xml->responses, $aXMLErrors, $results['warnings'], $sFileName);
+        if ($aAllXMLErrors && empty($aRows)) {
+            // Nothing can be imported from the damaged file
+            return ['responses' => 0, 'warnings' => [], 'error' => getInvalidXMLImportFileError($sInvalidFileError, $aAllXMLErrors, $sFileName)];
+        }
+        $results['warnings'] = array_merge($results['warnings'], getXMLImportDamageWarnings($aXMLErrors, $sFileName));
+        switchMSSQLIdentityInsert('responses_' . $iSurveyID, true);
+        foreach ($aRows as $row) {
+            $aInsertData = array();
+            foreach ($row->children() as $sFieldname => $oValue) {
+                if ($sFieldname[0] == '_') {
+                    $sFieldname = substr($sFieldname, 1);
                 }
-            }
-            if ($oXMLReader->name === 'rows' && $oXMLReader->nodeType == XMLReader::ELEMENT) {
-                while ($oXMLReader->read()) {
-                    if ($oXMLReader->name === 'row' && $oXMLReader->nodeType == XMLReader::ELEMENT) {
-                        $aInsertData = array();
-                        while ($oXMLReader->read() && $oXMLReader->name != 'row') {
-                            $sFieldname = $oXMLReader->name;
-                            if ($sFieldname[0] == '_') {
-                                $sFieldname = substr($sFieldname, 1);
-                            }
-                            $sFieldname = str_replace('-', '#', $sFieldname);
-                            if (isset($aFieldReMap[$sFieldname])) {
-                                $sFieldname = $aFieldReMap[$sFieldname];
-                            }
-                            $resolvedFieldname = $sFieldname;
-                            // An empty element is an empty string, a NULL value has no element at all
-                            $bEmptyElement = $oXMLReader->isEmptyElement;
-                            $sValue = '';
-                            if (!$bEmptyElement) {
-                                $oXMLReader->read();
-                                $sValue = $oXMLReader->value;
-                            }
-                            if (in_array($sFieldname, $DestinationFields)) {
-                                // some old response tables contain invalid column names due to old bugs
-                                $aInsertData[$sFieldname] = $sValue;
-                            } else {
-                                // Old SGQA field names (SIDXGIDXQID...) from archives created before LimeSurvey 7
-                                if (preg_match('/^\d+X\d+X/', $sFieldname)) {
-                                    if (!$qidMetadata) {
-                                        $rawQuestions = Question::model()->findAll("sid = :sid", [":sid" => $iSurveyID]);
-                                        foreach ($rawQuestions as $rawQuestion) {
-                                            if (!isset($qidMetadata[$rawQuestion->gid])) {
-                                                $qidMetadata[$rawQuestion->gid] = [];
-                                            }
-                                            $qid = ($rawQuestion->parent_qid ? $rawQuestion->parent_qid : $rawQuestion->qid);
-                                            if (!isset($qidMetadata[$rawQuestion->gid][$qid])) {
-                                                $qidMetadata[$rawQuestion->gid][$qid] = [];
-                                            }
-                                            $qidMetadata[$rawQuestion->gid][$qid][] = $rawQuestion;
-                                        }
-                                    }
-                                    $fieldnameParts = explode("X", $sFieldname);
-                                    $oldGid = $fieldnameParts[1];
-                                    $newSid = $iSurveyID;
-                                    $newGid = substr($aFieldReMap["G" . $oldGid], 1);
-                                    array_shift($fieldnameParts);
-                                    array_shift($fieldnameParts);
-                                    $fieldnameEnd = implode("X", $fieldnameParts);
-                                    $endIndex = 0;
-                                    while (($endIndex < strlen($fieldnameEnd)) && (is_numeric($fieldnameEnd[$endIndex]))) {
-                                        if (!isset($aFieldReMap["Q" . substr($fieldnameEnd, 0, $endIndex + 1)])) {
-                                            $endIndex++;
-                                            continue;
-                                        }
-                                        $qidCandidate = substr($aFieldReMap["Q" . substr($fieldnameEnd, 0, $endIndex + 1)], 1);
-                                        $oldFieldName =
-                                            $newSid .
-                                            "X" .
-                                            $newGid .
-                                            "X" .
-                                            $qidCandidate;
-                                        if (strlen($fieldnameEnd) > $endIndex + 1) {
-                                            $oldFieldName .= substr($fieldnameEnd, $endIndex + 1);
-                                        }
-                                        if (!isset($qidMetadata[$newGid][$qidCandidate])) {
-                                            $endIndex++;
-                                            continue;
-                                        }
-                                        $resolvedFieldname = getFieldName("{{responses_" . $newSid . "}}", $oldFieldName, $qidMetadata[$newGid][$qidCandidate], $newSid, $newGid);
-                                        $aInsertData[$resolvedFieldname] = $sValue;
-                                        $endIndex++;
-                                    }
+                $sFieldname = str_replace('-', '#', $sFieldname);
+                if (isset($aFieldReMap[$sFieldname])) {
+                    $sFieldname = $aFieldReMap[$sFieldname];
+                }
+                $resolvedFieldname = $sFieldname;
+                // An empty element is an empty string, a NULL value has no element at all
+                $bEmptyElement = !dom_import_simplexml($oValue)->hasChildNodes();
+                $sValue = (string) $oValue;
+                if (in_array($sFieldname, $DestinationFields)) {
+                    // some old response tables contain invalid column names due to old bugs
+                    $aInsertData[$sFieldname] = $sValue;
+                } else {
+                    // Old SGQA field names (SIDXGIDXQID...) from archives created before LimeSurvey 7
+                    if (preg_match('/^\d+X\d+X/', $sFieldname)) {
+                        if (!$qidMetadata) {
+                            $rawQuestions = Question::model()->findAll("sid = :sid", [":sid" => $iSurveyID]);
+                            foreach ($rawQuestions as $rawQuestion) {
+                                if (!isset($qidMetadata[$rawQuestion->gid])) {
+                                    $qidMetadata[$rawQuestion->gid] = [];
                                 }
-                            }
-                            if (!$bEmptyElement) {
-                                $root = explode("_", $resolvedFieldname)[0];
-                                if (in_array($root, $rankings)) {
-                                    if (!isset($aInsertData[$root])) {
-                                        $aInsertData[$root] = [];
-                                    }
-                                    if (!is_string($aInsertData[$root])) {
-                                        $aInsertData[$root][] = $sValue;
-                                    }
+                                $qid = ($rawQuestion->parent_qid ? $rawQuestion->parent_qid : $rawQuestion->qid);
+                                if (!isset($qidMetadata[$rawQuestion->gid][$qid])) {
+                                    $qidMetadata[$rawQuestion->gid][$qid] = [];
                                 }
-                                $oXMLReader->read();
+                                $qidMetadata[$rawQuestion->gid][$qid][] = $rawQuestion;
                             }
                         }
-                        if (hasXMLParseErrors()) {
-                            // The row is damaged or cut off (XMLReader then closes it by itself): Skip it, XMLImportResponses() reports the file
-                            break 2;
-                        }
-                        foreach ($rankings as $ranking) {
-                            if (isset($aInsertData[$ranking]) && (!is_string($aInsertData[$ranking]))) {
-                                $aInsertData[$ranking] = json_encode($aInsertData[$ranking]);
+                        $fieldnameParts = explode("X", $sFieldname);
+                        $oldGid = $fieldnameParts[1];
+                        $newSid = $iSurveyID;
+                        $newGid = substr($aFieldReMap["G" . $oldGid], 1);
+                        array_shift($fieldnameParts);
+                        array_shift($fieldnameParts);
+                        $fieldnameEnd = implode("X", $fieldnameParts);
+                        $endIndex = 0;
+                        while (($endIndex < strlen($fieldnameEnd)) && (is_numeric($fieldnameEnd[$endIndex]))) {
+                            if (!isset($aFieldReMap["Q" . substr($fieldnameEnd, 0, $endIndex + 1)])) {
+                                $endIndex++;
+                                continue;
                             }
-                        }
-                        try {
-                            // Very old survey archives may not have a startdate field or no values in the startdate field.
-                            if (in_array('startdate', $DestinationFields) && (!isset($aInsertData['startdate']) || empty($aInsertData['startdate']))) {
-                                $aInsertData['startdate'] = date('1980-01-01 00:00:00');
+                            $qidCandidate = substr($aFieldReMap["Q" . substr($fieldnameEnd, 0, $endIndex + 1)], 1);
+                            $oldFieldName =
+                                $newSid .
+                                "X" .
+                                $newGid .
+                                "X" .
+                                $qidCandidate;
+                            if (strlen($fieldnameEnd) > $endIndex + 1) {
+                                $oldFieldName .= substr($fieldnameEnd, $endIndex + 1);
                             }
-                            SurveyDynamic::sid($iSurveyID);
-                            $response = new SurveyDynamic();
-                            $response->setAttributes($aInsertData, false);
-                            if (!$response->encryptSave()) {
-                                throw new Exception("Failed to save response data.");
+                            if (!isset($qidMetadata[$newGid][$qidCandidate])) {
+                                $endIndex++;
+                                continue;
                             }
-                        } catch (Exception $e) {
-                            throw new Exception(gT("Error") . ": Failed to insert data in response table<br />");
+                            $resolvedFieldname = getFieldName("{{responses_" . $newSid . "}}", $oldFieldName, $qidMetadata[$newGid][$qidCandidate], $newSid, $newGid);
+                            $aInsertData[$resolvedFieldname] = $sValue;
+                            $endIndex++;
                         }
-                        $results['responses']++;
+                    }
+                }
+                if (!$bEmptyElement) {
+                    $root = explode("_", $resolvedFieldname)[0];
+                    if (in_array($root, $rankings)) {
+                        if (!isset($aInsertData[$root])) {
+                            $aInsertData[$root] = [];
+                        }
+                        if (!is_string($aInsertData[$root])) {
+                            $aInsertData[$root][] = $sValue;
+                        }
                     }
                 }
             }
+            foreach ($rankings as $ranking) {
+                if (isset($aInsertData[$ranking]) && (!is_string($aInsertData[$ranking]))) {
+                    $aInsertData[$ranking] = json_encode($aInsertData[$ranking]);
+                }
+            }
+            try {
+                // Very old survey archives may not have a startdate field or no values in the startdate field.
+                if (in_array('startdate', $DestinationFields) && (!isset($aInsertData['startdate']) || empty($aInsertData['startdate']))) {
+                    $aInsertData['startdate'] = date('1980-01-01 00:00:00');
+                }
+                SurveyDynamic::sid($iSurveyID);
+                $response = new SurveyDynamic();
+                $response->setAttributes($aInsertData, false);
+                if (!$response->encryptSave()) {
+                    throw new Exception("Failed to save response data.");
+                }
+            } catch (Exception $e) {
+                // Skip the response, the message may contain SQL
+                Yii::log($e->getMessage(), CLogger::LEVEL_ERROR, 'application.helpers.import');
+                $results['warnings'][] = formatXMLImportWarning($sFileName, dom_import_simplexml($row)->getLineNo(), gT("This entry could not be saved and was skipped."));
+                continue;
+            }
+            $results['responses']++;
         }
-        $oXMLReader->close();
 
         switchMSSQLIdentityInsert('responses_' . $iSurveyID, false);
         if (Yii::app()->db->getDriverName() == 'pgsql') {
@@ -4103,7 +4230,6 @@ function XMLReadResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
             } catch (Exception $oException) {
             };
         }
-        $results['warnings'] = [];
         return $results;
     } else {
         $results['warnings'][] = gT("The survey response table could not be created.") . '<br>' . gT("Usually this is caused by having too many (sub-)questions in your survey. Please try removing questions from your survey.");
@@ -4432,21 +4558,24 @@ function CSVImportResponses($sFullFilePath, $iSurveyId, $aOptions = array())
 
 /**
  * Imports response timings from a LimeSurvey timings data XML file (.lsi).
+ * Damaged entries and entries that cannot be saved are skipped and reported as warnings, the other entries are imported.
  *
  * @param string $sFullFilePath Full path of the .lsi file
  * @param integer $iSurveyID Survey ID whose timings table receives the data
  * @param array $aFieldReMap Map of old field names to new field names after the survey import
- * @return array Number of imported timing rows, or 'error' if the file is not a valid timings data file
+ * @return array Number of imported timing rows and warnings, or 'error' if the file is not a valid timings data file
  */
 function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
 {
     Yii::app()->loadHelper('database');
 
-    $sXMLdata = (string) file_get_contents($sFullFilePath);
-    $xml = @simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
+    $xml = loadXMLImportFile($sFullFilePath, $aXMLErrors);
+    $sFileName = basename($sFullFilePath);
+    $sInvalidFileError = gT("This is not a valid timings data XML file.");
     $results = [];
-    if ($xml === false || $xml->LimeSurveyDocType != 'Timings') {
-        $results['error'] = gT("This is not a valid timings data XML file.");
+    $results['warnings'] = [];
+    if ($xml === null || $xml->LimeSurveyDocType != 'Timings') {
+        $results['error'] = getInvalidXMLImportFileError($sInvalidFileError, $aXMLErrors, $sFileName);
         return $results;
     }
 
@@ -4454,17 +4583,25 @@ function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
 
     $aLanguagesSupported = array();
 
-    foreach ($xml->languages->language as $language) {
+    // A damaged file may have lost its language list
+    foreach ($xml->languages->language ?? [] as $language) {
         $aLanguagesSupported[] = (string) $language;
     }
 
     $results['languages'] = count($aLanguagesSupported);
+    $aAllXMLErrors = $aXMLErrors;
+    $aRows = getIntactXMLImportRows($xml->timings, $aXMLErrors, $results['warnings'], $sFileName);
+    if ($aAllXMLErrors && empty($aRows)) {
+        // Nothing can be imported from the damaged file
+        return ['warnings' => [], 'error' => getInvalidXMLImportFileError($sInvalidFileError, $aAllXMLErrors, $sFileName)];
+    }
+    $results['warnings'] = array_merge($results['warnings'], getXMLImportDamageWarnings($aXMLErrors, $sFileName));
     // Return if there are no timing records to import
-    if (!isset($xml->timings->rows)) {
+    if (empty($aRows)) {
         return $results;
     }
     switchMSSQLIdentityInsert('timings_' . $iSurveyID, true);
-    foreach ($xml->timings->rows->row as $row) {
+    foreach ($aRows as $row) {
         $insertdata = array();
 
         foreach ($row as $key => $value) {
@@ -4482,8 +4619,16 @@ function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
             $insertdata[$key] = (string) $value;
         }
 
-        if (!SurveyTimingDynamic::model($iSurveyID)->insertRecords($insertdata)) {
-            throw new Exception(gT("Error") . ": Failed to insert timings data");
+        try {
+            $bSaved = SurveyTimingDynamic::model($iSurveyID)->insertRecords($insertdata);
+        } catch (Exception $oException) {
+            // E.g. a field that is not in the timings table, the message may contain SQL
+            Yii::log($oException->getMessage(), CLogger::LEVEL_ERROR, 'application.helpers.import');
+            $bSaved = false;
+        }
+        if (!$bSaved) {
+            $results['warnings'][] = formatXMLImportWarning($sFileName, dom_import_simplexml($row)->getLineNo(), gT("This entry could not be saved and was skipped."));
+            continue;
         }
 
         $results['responses']++;
