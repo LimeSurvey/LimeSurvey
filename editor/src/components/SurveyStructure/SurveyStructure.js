@@ -230,11 +230,13 @@ export const SurveyStructure = () => {
     if (focused?.qid === undefined || focused.qid !== movedQuestion.qid) {
       return
     }
-    queryClient.setQueryData([STATES.FOCUSED_ENTITY], {
+    // Keeps the sidebar jump, so the canvas does not scroll to the question.
+    queryClient.setQueryData([STATES.FOCUSED_ENTITY], (previous) => ({
+      ...previous,
       focused: cloneDeep(movedQuestion),
       groupIndex,
       questionIndex,
-    })
+    }))
   }
 
   const reorderGroup = (type, currentIndex, newIndex) => {
