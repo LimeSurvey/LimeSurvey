@@ -93,7 +93,7 @@
         <article>
 
             <div id="{{ aSurveyInfo.id.dynamicreload }}"
-                 class="{% if( aSurveyInfo.options.notables == "2" ) %}no-tables-general{% elseif(aSurveyInfo.options.notables == "1") %}no-tables-mobile{% endif %}">
+                 class="{% if( aSurveyInfo.options.notables == "2" ) %}no-tables-general{% elseif(aSurveyInfo.options.notables != "0") %}no-tables-mobile{% endif %}">
             {% block body %}
 
                 {# Skip link for keyboard users: Only visible when focused #}
