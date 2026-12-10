@@ -846,7 +846,8 @@ class ParticipantAttributeName extends LSActiveRecord
      *
      * @param array $data Attribute values: 'attribute_id' (required), and optionally 'attribute_type', 'visible',
      *                    'encrypted', 'core_attribute', 'defaultname' and 'attribute_name' (name in the admin language)
-     * @return bool False if the attribute could not be saved, its validation errors are then added to this model
+     * @return bool False if the attribute or its name could not be saved, the validation errors are then added to
+     *              this model. The attribute itself may already be saved when only its name fails.
      */
     public function saveAttribute($data)
     {
@@ -872,6 +873,9 @@ class ParticipantAttributeName extends LSActiveRecord
         }
         if (!empty($insertnames)) {
             $oParticipantAttributeName = ParticipantAttributeName::model()->findByPk($data['attribute_id']);
+            if ($oParticipantAttributeName === null) {
+                return false;
+            }
             foreach ($insertnames as $sFieldname => $sValue) {
                 $oParticipantAttributeName->$sFieldname = $sValue;
             }
@@ -882,8 +886,16 @@ class ParticipantAttributeName extends LSActiveRecord
         }
         if (!empty($data['attribute_name'])) {
             $oParticipantAttributeNameLang = ParticipantAttributeNameLang::model()->findByPk(array('attribute_id' => $data['attribute_id'], 'lang' => Yii::app()->session['adminlang']));
+            if ($oParticipantAttributeNameLang === null) {
+                $oParticipantAttributeNameLang = new ParticipantAttributeNameLang();
+                $oParticipantAttributeNameLang->attribute_id = (int) $data['attribute_id'];
+                $oParticipantAttributeNameLang->lang = Yii::app()->session['adminlang'];
+            }
             $oParticipantAttributeNameLang->attribute_name = $data['attribute_name'];
-            $oParticipantAttributeNameLang->save();
+            if (!$oParticipantAttributeNameLang->save()) {
+                $this->addErrors($oParticipantAttributeNameLang->getErrors());
+                return false;
+            }
         }
         return true;
     }

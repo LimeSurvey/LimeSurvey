@@ -496,24 +496,35 @@ class ParticipantActionTest extends TestBaseClass
      */
     public function testAddToCentralRefusesReservedNewAttributeName()
     {
+        // Keep the survey another test may have imported, tearDownAfterClass() deletes only the tracked one
+        $previousSurvey = self::$testSurvey;
+        $previousSurveyId = self::$surveyId;
         self::importSurvey(self::$surveysFolder . '/survey_archive_993688_participantBlacklist.lsa');
+        $survey = self::$testSurvey;
         $attributeCount = \ParticipantAttributeName::model()->count();
 
         \Yii::app()->session['loginID'] = 1;
-        ob_start();
-        $this->runParticipantsAction('addToCentral', [
-            'surveyid' => (string) self::$surveyId,
-            'newarr' => ['attribute_1' => 'test20955ok', 'attribute_2' => 'Email'],
-            'mapped' => [],
-            'overwriteauto' => 'false',
-            'overwriteman' => 'false',
-            'createautomap' => 'false',
-        ]);
-        $output = ob_get_clean();
+        try {
+            ob_start();
+            $this->runParticipantsAction('addToCentral', [
+                'surveyid' => (string) self::$surveyId,
+                'newarr' => ['attribute_1' => 'test20955ok', 'attribute_2' => 'Email'],
+                'mapped' => [],
+                'overwriteauto' => 'false',
+                'overwriteman' => 'false',
+                'createautomap' => 'false',
+            ]);
+            $output = ob_get_clean();
 
-        $this->assertStringContainsString('alert-danger', $output);
-        $this->assertStringContainsString('&quot;Email&quot;', $output);
-        $this->assertEquals($attributeCount, \ParticipantAttributeName::model()->count());
+            $this->assertStringContainsString('alert-danger', $output);
+            $this->assertStringContainsString('&quot;Email&quot;', $output);
+            $this->assertEquals($attributeCount, \ParticipantAttributeName::model()->count());
+        } finally {
+            \Yii::app()->session['loginID'] = 1;
+            $this->assertTrue($survey->delete(), 'Deleted the imported survey');
+            self::$testSurvey = $previousSurvey;
+            self::$surveyId = $previousSurveyId;
+        }
     }
 
     /**
