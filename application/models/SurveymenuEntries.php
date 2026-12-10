@@ -251,6 +251,20 @@ class SurveymenuEntries extends LSActiveRecord
     }
 
     /**
+     * Return the permission and the permission level, as the labels of the form
+     * @param $data
+     **/
+    public static function returnPermission($data)
+    {
+        if (!$data->permission) {
+            return '';
+        }
+        $aPermissions = Permission::getPermissionList();
+        $aGrades = Permission::getPermissionGradeList();
+        return ($aPermissions[$data->permission] ?? '') . '<br/> => ' . ($aGrades[$data->permission_grade] ?? '');
+    }
+
+    /**
      * Return menu icon
      * @param $data
      **/
@@ -411,7 +425,7 @@ class SurveymenuEntries extends LSActiveRecord
             ],
             [
                 'name'  => 'permission',
-                'value' => '$data->permission ? CHtml::encode($data->permission)."<br/> => ". CHtml::encode($data->permission_grade) : ""',
+                'value' => 'SurveymenuEntries::returnPermission($data)',
                 'type'  => 'raw'
             ],
             [
@@ -478,7 +492,7 @@ class SurveymenuEntries extends LSActiveRecord
             ),
             array(
                 'name' => 'permission',
-                'value' => '$data->permission ? CHtml::encode($data->permission)."<br/> => ". CHtml::encode($data->permission_grade) : ""',
+                'value' => 'SurveymenuEntries::returnPermission($data)',
                 'type' => 'raw'
             ),
             array(
