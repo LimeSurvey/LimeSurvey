@@ -18,7 +18,8 @@ export const getActivationTip = ({
   hasSurveyActivationPermission,
   surveyHasArchivedResponses,
 }) => {
-  // Checked first: Without it, the button is disabled whatever the survey's state
+  // Checked first: Without it, activating is disabled. Deactivating is hidden then,
+  // as in the classic editor
   if (!hasSurveyActivationPermission) {
     return getTooltipMessages().NO_PERMISSION
   }

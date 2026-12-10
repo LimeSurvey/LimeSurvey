@@ -282,41 +282,45 @@ export const SurveyOverview = ({
                 </Button>
               )}
               {/* The same tooltip as the button in the top bar */}
-              <TooltipContainer
-                placement="left"
-                showTip={true}
-                tip={getActivationTip({
-                  isSurveyActive: !!survey.active,
-                  numberOfQuestions,
-                  hasOperations: !!hasOperations,
-                  hasSurveyActivationPermission,
-                  surveyHasArchivedResponses: surveyArchives.length > 0,
-                })}
-              >
-                <Button
-                  variant={survey.active ? 'danger' : 'success'}
-                  className={
-                    ' align-items-center w-100 my-2 d-flex gap-2 text-start reg14'
-                  }
-                  onClick={() => togglePublish()}
-                  disabled={
-                    hasOperations ||
-                    numberOfQuestions === 0 ||
-                    !hasSurveyActivationPermission
-                  }
+              {/* As the classic editor: Activating is offered disabled, deactivating
+                  is hidden without the permission */}
+              {(!survey.active || hasSurveyActivationPermission) && (
+                <TooltipContainer
+                  placement="left"
+                  showTip={true}
+                  tip={getActivationTip({
+                    isSurveyActive: !!survey.active,
+                    numberOfQuestions,
+                    hasOperations: !!hasOperations,
+                    hasSurveyActivationPermission,
+                    surveyHasArchivedResponses: surveyArchives.length > 0,
+                  })}
                 >
-                  <div className="d-flex align-items-center stop-icon">
-                    {survey.active ? (
-                      <StopIcon />
-                    ) : (
-                      <CheckIcon className="fill-current text-white" />
-                    )}
-                  </div>
-                  <p className="m-0 reg-14 text-white">
-                    {survey.active ? t('Deactivate') : t('Activate')}
-                  </p>
-                </Button>
-              </TooltipContainer>
+                  <Button
+                    variant={survey.active ? 'danger' : 'success'}
+                    className={
+                      ' align-items-center w-100 my-2 d-flex gap-2 text-start reg14'
+                    }
+                    onClick={() => togglePublish()}
+                    disabled={
+                      hasOperations ||
+                      numberOfQuestions === 0 ||
+                      !hasSurveyActivationPermission
+                    }
+                  >
+                    <div className="d-flex align-items-center stop-icon">
+                      {survey.active ? (
+                        <StopIcon />
+                      ) : (
+                        <CheckIcon className="fill-current text-white" />
+                      )}
+                    </div>
+                    <p className="m-0 reg-14 text-white">
+                      {survey.active ? t('Deactivate') : t('Activate')}
+                    </p>
+                  </Button>
+                </TooltipContainer>
+              )}
 
               <Button
                 variant="secondary"

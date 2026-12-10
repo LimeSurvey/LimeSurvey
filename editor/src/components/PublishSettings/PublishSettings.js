@@ -43,6 +43,11 @@ export const PublishSettings = ({
       ? t('Reactivate')
       : t('Activate')
 
+  // As the classic editor: Activating is offered disabled, deactivating is hidden
+  if (isSurveyActive && !hasSurveyActivationPermission) {
+    return null
+  }
+
   return (
     <span data-testid="publish-settings">
       <TooltipContainer

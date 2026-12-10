@@ -22,7 +22,11 @@ jest.mock('shared/BrandedQRCode', () => ({ BrandedQRCode: () => null }))
 
 const survey = surveyData.survey
 
-const renderOverview = async ({ statisticsRead, surveyUpdate }) => {
+const renderOverview = async ({
+  statisticsRead,
+  surveyUpdate,
+  activation = true,
+}) => {
   mockUseStatisticsAtGlance.mockReturnValue({
     statistics: { totalResponses: 3, incompleteResponses: 1 },
     refetch: jest.fn(),
@@ -30,7 +34,11 @@ const renderOverview = async ({ statisticsRead, surveyUpdate }) => {
   })
   // Set after rendering: The test wrapper sets the permissions when it mounts
   await renderWithProviders(
-    <SurveyOverview survey={survey} numberOfQuestions={1} />
+    <SurveyOverview
+      survey={survey}
+      numberOfQuestions={1}
+      hasSurveyActivationPermission={activation}
+    />
   )
   // The test wrapper passes its loaded survey: Make that one active
   await act(async () => {
@@ -76,4 +84,24 @@ describe('SurveyOverview permissions', () => {
 
     expect(screen.queryByText('Edit survey')).toBeNull()
   })
+
+  // On an active survey, as the classic editor's stop button: Hidden without
+  // the permission
+  test.each([
+    [true, true],
+    [false, false],
+  ])(
+    'Should show the deactivate button with the activation permission %s',
+    async (activation, isShown) => {
+      await renderOverview({
+        statisticsRead: true,
+        surveyUpdate: true,
+        activation,
+      })
+
+      expect(!!screen.queryByRole('button', { name: 'Deactivate' })).toBe(
+        isShown
+      )
+    }
+  )
 })
