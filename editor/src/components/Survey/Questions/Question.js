@@ -47,9 +47,7 @@ export const Question = ({
   const { focused = {}, setFocused, sidebarQuestionJump } = useFocused()
   const isFocused = focused.qid === question.qid
   const [, isInView] = useIsInViewport(questionRef, {
-    // Do not mount every question's editor before IntersectionObserver can
-    // identify which questions are near the viewport. The test setup mocks
-    // IntersectionObserver without callbacks, so tests render the content.
+    // The test IntersectionObserver mock never calls back.
     initialInView: process.env.NODE_ENV === 'test',
   })
   const [virtualHeight, setVirtualHeight] = useState(240)

@@ -32,9 +32,17 @@ export const useFocused = (focused, groupIndex, questionIndex) => {
     unfocus = true,
     sidebarQuestionJump
   ) => {
+    const previous = queryClient.getQueryData([STATES.FOCUSED_ENTITY])
     if (unfocus) unFocus()
 
     const focused = cloneDeep(focusElement) || {}
+    // Editing the focused entity must not count as a new jump.
+    const isSameEntity =
+      previous?.focused?.qid === focused.qid &&
+      previous?.focused?.gid === focused.gid
+    const jump =
+      sidebarQuestionJump ??
+      (isSameEntity ? previous?.sidebarQuestionJump : undefined)
 
     const newParams = buildFocusParams(
       location.search,
@@ -50,7 +58,7 @@ export const useFocused = (focused, groupIndex, questionIndex) => {
       focused,
       groupIndex,
       questionIndex,
-      sidebarQuestionJump,
+      sidebarQuestionJump: jump,
     })
   }
 

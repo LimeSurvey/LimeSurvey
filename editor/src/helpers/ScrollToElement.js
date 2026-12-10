@@ -1,17 +1,12 @@
 import { IsElementOnScreen } from './IsElementOnScreen'
 
-// Questions mount lazily near the viewport and replace placeholders of a
-// different height, so the page keeps shifting for a while after a jump. On a
-// large survey the first editors can mount seconds later, so keep the element
-// in place until the page height has been stable for a while.
 export const SETTLE_QUIET_TIME_IN_MS = 2000
 export const SETTLE_MAX_TIME_IN_MS = 10000
 const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'keydown', 'mousedown']
 
 /**
- * Keeps an element at the same distance from the top of the viewport while
- * the page height changes, until the height has been stable for a while, the
- * maximum time has passed or the user takes over.
+ * Keeps an element in place while lazily mounted questions change the page
+ * height, until the height is stable, the time limit passes or the user scrolls.
  *
  * @param {HTMLElement} element The element to keep in place.
  * @param {number} top The distance from the viewport top to keep, in pixels.
@@ -21,9 +16,7 @@ const keepElementInPlace = (element, top) => {
   let pageHeight = document.body.scrollHeight
   let quietTimeout
 
-  // Returns whether the page height changed since the last check. The
-  // observer also fires once when it starts: Only reacting to real changes
-  // keeps a smooth scroll that is still running from being cut short.
+  // Ignore the observer's initial call so a running smooth scroll is not cut short.
   const realignIfPageChanged = () => {
     if (document.body.scrollHeight === pageHeight) return false
     pageHeight = document.body.scrollHeight
@@ -38,8 +31,7 @@ const keepElementInPlace = (element, top) => {
   const waitForQuiet = () => {
     clearTimeout(quietTimeout)
     quietTimeout = setTimeout(() => {
-      // A busy main thread can run this timer before the observer reports a
-      // change that already happened, so check once more before stopping.
+      // The observer may not have reported the last change yet.
       if (element.isConnected && realignIfPageChanged()) {
         waitForQuiet()
         return
@@ -73,9 +65,8 @@ const keepElementInPlace = (element, top) => {
 }
 
 /**
- * Scrolls the window so the element sits below the sticky top bar, unless it
- * is already on screen, then keeps it there while lazily loaded content
- * around it changes the page height.
+ * Scrolls the element below the sticky top bar unless it is already on screen,
+ * then keeps it in place.
  *
  * @param {HTMLElement|null} element The element to scroll to.
  * @param {number} offset The distance to leave above the element, in pixels.

@@ -63,7 +63,6 @@ test('scrolls to the element and keeps it in place while the page grows', () => 
     behavior: 'instant',
   })
 
-  // Lazily mounted content above pushes the element 300px too far down.
   resizePage(125 + 300)
   expect(window.scrollTo).toHaveBeenLastCalledWith({
     top: window.scrollY + 300,

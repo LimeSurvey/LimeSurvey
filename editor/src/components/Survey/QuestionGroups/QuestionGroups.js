@@ -133,7 +133,6 @@ export const QuestionGroups = ({
     const anchor = prependAnchor.current
     prependAnchor.current = null
     if (anchor?.element.isConnected) {
-      // Keep the first visible item in place when earlier questions are inserted.
       const offset = anchor.element.getBoundingClientRect().top - anchor.top
       if (offset) window.scrollBy({ top: offset, behavior: 'instant' })
     }
@@ -148,10 +147,7 @@ export const QuestionGroups = ({
         top: element.getBoundingClientRect().top,
       }
     }
-    setRange((current) => ({
-      ...current,
-      start: Math.max(0, start - QUESTION_BATCH_SIZE),
-    }))
+    setRange({ start: Math.max(0, start - QUESTION_BATCH_SIZE), end })
   }
 
   const handleUpdate = (index, questionGroup) => {
@@ -286,12 +282,7 @@ export const QuestionGroups = ({
       {end < itemCount && (
         <QuestionBatchBoundary
           key={`after-${end}`}
-          onReach={() =>
-            setRange((current) => ({
-              ...current,
-              end: end + QUESTION_BATCH_SIZE,
-            }))
-          }
+          onReach={() => setRange({ start, end: end + QUESTION_BATCH_SIZE })}
         />
       )}
     </div>
