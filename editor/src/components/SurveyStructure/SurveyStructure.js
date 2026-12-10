@@ -490,11 +490,10 @@ export const SurveyStructure = () => {
                 <div
                   {...provided.droppableProps}
                   ref={provided.innerRef}
+                  // Only while a question is dragged where it can't go:
+                  // Without the permission, nothing can be picked up
                   style={{
-                    cursor:
-                      isDraggingOutOfGroup || !hasSurveyUpdatePermission
-                        ? 'not-allowed'
-                        : 'auto',
+                    cursor: isDraggingOutOfGroup ? 'not-allowed' : 'auto',
                   }}
                 >
                   {questionGroups.map((questionGroup, index) => {
@@ -508,6 +507,9 @@ export const SurveyStructure = () => {
                         index={index}
                         key={groupKey}
                         draggableId={groupKey}
+                        // Reordering changes the survey content: Without the
+                        // permission, the groups can't be picked up
+                        isDragDisabled={!hasSurveyUpdatePermission}
                       >
                         {(provided, snapshot) => (
                           <div

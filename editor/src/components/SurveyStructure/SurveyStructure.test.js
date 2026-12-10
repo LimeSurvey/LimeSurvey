@@ -35,6 +35,9 @@ const setAppState = (key, value) =>
 const getAllGroupsContainer = () =>
   document.querySelector('[data-rfd-droppable-id="all-groups"]')
 
+const getDragHandles = (prefix) =>
+  document.querySelectorAll(`[data-rfd-drag-handle-draggable-id^="${prefix}"]`)
+
 const getGroupRows = () =>
   screen.getAllByTestId('survey-structure-question-group')
 
@@ -97,11 +100,44 @@ describe('SurveyStructure', () => {
     expect(getAllGroupsContainer()).toHaveStyle({ cursor: 'auto' })
   })
 
-  test('Should show not-allowed cursor without survey update permission', async () => {
+  // Reordering is a change of the survey content: Without the permission,
+  // the rows can't be picked up at all, instead of snapping back on drop
+  test('Should let the groups and questions be dragged with survey update permission', async () => {
+    await renderWithProviders(<SurveyStructure />)
+    await userEvent.click(
+      within(getGroupRows()[0]).getByTestId('sidebar-row-toggler-button')
+    )
+
+    await waitFor(() =>
+      expect(getDragHandles('question-').length).toBeGreaterThan(0)
+    )
+    expect(getDragHandles('questionGroupStructure-').length).toBe(
+      Survey.questionGroups.length
+    )
+  })
+
+  test('Should not let the groups and questions be dragged without survey update permission', async () => {
+    await renderWithProviders(<SurveyStructure />)
+    await userEvent.click(
+      within(getGroupRows()[0]).getByTestId('sidebar-row-toggler-button')
+    )
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
+
+    await waitFor(() =>
+      expect(getDragHandles('questionGroupStructure-')).toHaveLength(0)
+    )
+    expect(getDragHandles('question-')).toHaveLength(0)
+    // The rows are still there, only not draggable
+    expect(getGroupRows()).toHaveLength(Survey.questionGroups.length)
+  })
+
+  // The rows can't be picked up then: Nothing is being dropped, e.g. in the
+  // gap between two groups
+  test('Should use the default cursor without survey update permission', async () => {
     await renderWithProviders(<SurveyStructure />)
     await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
 
-    expect(getAllGroupsContainer()).toHaveStyle({ cursor: 'not-allowed' })
+    expect(getAllGroupsContainer()).toHaveStyle({ cursor: 'auto' })
   })
 
   test('Should show not-allowed cursor while dragging a question out of its group on an active survey', async () => {
