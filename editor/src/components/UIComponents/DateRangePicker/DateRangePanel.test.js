@@ -4,6 +4,13 @@ import { fireEvent, render, screen } from '@testing-library/react'
 
 import { DateRangePanel } from './DateRangePanel'
 
+// The user's date format preference is unknown: The fallback formats are shown
+jest.mock('hooks', () => ({
+  ...jest.requireActual('hooks'),
+  useUserDateFormat: (fallback) => fallback,
+  useUserDateFnsFormat: () => 'PP',
+}))
+
 global.t = (key) => key
 
 const renderPanel = (props = {}) => {
@@ -45,7 +52,6 @@ const days = (...dates) =>
 describe('DateRangePanel', () => {
   test('offers the statistics presets', () => {
     renderPanel()
-
     ;[
       'Today',
       'Select week',
@@ -231,6 +237,20 @@ describe('DateRangePanel', () => {
     clickButton('Confirm')
 
     expect(confirmedDays(onConfirm)).toEqual(days([2026, 1, 5], [2026, 1, 9]))
+  })
+
+  test('with a user date format, a date in the locale short date is invalid', () => {
+    const { onConfirm } = renderPanel({ dateFormat: 'dd/MM/yyyy' })
+
+    clickButton('Custom range')
+    typeDate('Start date', '04/13/2026')
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+
+    typeDate('Start date', '13/04/2026')
+    typeDate('End date', '2026-04-20')
+    clickButton('Confirm')
+
+    expect(confirmedDays(onConfirm)).toEqual(days([2026, 4, 13], [2026, 4, 20]))
   })
 
   test('the first click on each input icon highlights the calendar', () => {

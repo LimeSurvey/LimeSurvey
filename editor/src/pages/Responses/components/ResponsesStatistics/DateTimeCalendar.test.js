@@ -19,6 +19,8 @@ global.t = (key) => key
 jest.mock('hooks', () => ({
   ...jest.requireActual('hooks'),
   useDateTimeValues: jest.fn(),
+  useUserDateFormat: (fallback) => fallback,
+  useUserDateFnsFormat: () => 'PP',
 }))
 
 const values = {
