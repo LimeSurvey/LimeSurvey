@@ -236,37 +236,6 @@ export const DateTimePickerComponent = ({
     setOpen(false)
   }
 
-  // Parses typed text strictly in the shown format, in the picker's timezone when there is one
-  const parseTypedDate = (inputValue) => {
-    if (!timezone) {
-      return dayJsHelper(inputValue, displayFormat, true)
-    }
-
-    // dayjs.tz() has no strict mode: Only accept text that reads back the same
-    const parsed = dayJsHelper.tz(inputValue, displayFormat, timezone)
-    return parsed.isValid() && parsed.format(displayFormat) === inputValue
-      ? parsed
-      : dayJsHelper(null)
-  }
-
-  // Saves a typed date once it is valid in the shown format and within the limits
-  const handleInputChange = (e) => {
-    // Try to parse the input value as a date
-    const inputValue = e?.target?.value
-    try {
-      const parsedDate = normalizeDateToViews(parseTypedDate(inputValue), views)
-
-      // Check if it's a valid date within the limits
-      if (isSavable(parsedDate)) {
-        setValue(parsedDate)
-        update(parsedDate.toJSON())
-      }
-    } catch (error) {
-      // If parsing fails, just continue
-    }
-    setOpen(true)
-  }
-
   return (
     <div data-testid="data-time-picker">
       {labelText && <Form.Label>{labelText}</Form.Label>}
@@ -281,13 +250,16 @@ export const DateTimePickerComponent = ({
           >
             <Picker
               slotProps={{
+                field: {
+                  shouldRespectLeadingZeros: true,
+                  // In the settings the date is picked in the calendar only. In the response editor
+                  // MUI's own field handles typing, section by section in the question's format.
+                  readOnly: !participantMode,
+                },
                 textField: {
                   onClick: () => setOpen(true),
-                  // In the response editor MUI's own field handles typing, section by section in the
-                  // question's format, and reports it through onChange like a picked date
-                  ...(participantMode ? {} : { onChange: handleInputChange }),
                   inputProps: {
-                    'readOnly': false,
+                    'readOnly': !participantMode,
                     'aria-label': ariaLabel,
                     'aria-describedby': ariaDescribedBy,
                   },
