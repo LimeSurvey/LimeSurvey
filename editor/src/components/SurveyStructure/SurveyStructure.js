@@ -48,7 +48,7 @@ import { arrayInsertItem } from '../../helpers/arrayInsertItem'
 export const SurveyStructure = () => {
   const { surveyId } = useParams()
   const navigate = useNavigate()
-  const { setFocused, unFocus, focused } = useFocused()
+  const { setFocused, unFocus, focused, jumpTo } = useFocused()
   const {
     survey: { questionGroups = [], language, showWelcome, sid } = {},
     update,
@@ -425,7 +425,7 @@ export const SurveyStructure = () => {
   const handleGroupDuplicate = useEventCallback(handleQuestionGroupDuplication)
   const handleGroupDelete = useEventCallback(handleGroupDeletion)
   const handleGroupTitleClick = useEventCallback((questionGroup, index) =>
-    setFocused(questionGroup, index, undefined, false)
+    jumpTo(questionGroup, index)
   )
 
   return (

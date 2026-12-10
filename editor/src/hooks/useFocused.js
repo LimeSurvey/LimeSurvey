@@ -30,7 +30,7 @@ export const useFocused = (focused, groupIndex, questionIndex) => {
     groupIndex,
     questionIndex,
     unfocus = true,
-    sidebarQuestionJump
+    sidebarJump
   ) => {
     const previous = queryClient.getQueryData([STATES.FOCUSED_ENTITY])
     if (unfocus) unFocus()
@@ -41,8 +41,7 @@ export const useFocused = (focused, groupIndex, questionIndex) => {
       previous?.focused?.qid === focused.qid &&
       previous?.focused?.gid === focused.gid
     const jump =
-      sidebarQuestionJump ??
-      (isSameEntity ? previous?.sidebarQuestionJump : undefined)
+      sidebarJump ?? (isSameEntity ? previous?.sidebarJump : undefined)
 
     const newParams = buildFocusParams(
       location.search,
@@ -58,7 +57,7 @@ export const useFocused = (focused, groupIndex, questionIndex) => {
       focused,
       groupIndex,
       questionIndex,
-      sidebarQuestionJump: jump,
+      sidebarJump: jump,
     })
   }
 
@@ -100,8 +99,16 @@ export const useFocused = (focused, groupIndex, questionIndex) => {
 
   return {
     setFocused,
-    jumpToQuestion: (question, groupIndex, questionIndex) =>
-      setFocused(question, groupIndex, questionIndex, true, performance.now()),
+    // A new value on every sidebar click, so selecting the focused entity
+    // again still scrolls to it.
+    jumpTo: (focusElement, groupIndex, questionIndex) =>
+      setFocused(
+        focusElement,
+        groupIndex,
+        questionIndex,
+        true,
+        performance.now()
+      ),
     unFocus,
     focused: data?.focused || {},
     ...data,

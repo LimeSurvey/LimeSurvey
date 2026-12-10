@@ -43,12 +43,7 @@ export const QuestionGroups = ({
   update,
   surveySettings,
 }) => {
-  const {
-    focused = {},
-    setFocused,
-    unFocus,
-    sidebarQuestionJump,
-  } = useFocused()
+  const { focused = {}, setFocused, unFocus, sidebarJump } = useFocused()
   const { addToBuffer } = useBuffer()
   const [deleteState, setDeleteState] = useState({
     show: false,
@@ -106,8 +101,7 @@ export const QuestionGroups = ({
     canObserve &&
     focusedItem !== -1 &&
     (isFocusOutsideRange ||
-      (sidebarQuestionJump !== undefined &&
-        sidebarQuestionJump !== handledJump.current))
+      (sidebarJump !== undefined && sidebarJump !== handledJump.current))
 
   if (shouldCenter) {
     start = Math.max(0, focusedItem - QUESTION_BATCH_SIZE)
@@ -124,10 +118,10 @@ export const QuestionGroups = ({
 
   useLayoutEffect(() => {
     if (shouldCenter) {
-      handledJump.current = sidebarQuestionJump
+      handledJump.current = sidebarJump
       setRange({ start, end })
     }
-  }, [shouldCenter, sidebarQuestionJump, start, end])
+  }, [shouldCenter, sidebarJump, start, end])
 
   useLayoutEffect(() => {
     const anchor = prependAnchor.current

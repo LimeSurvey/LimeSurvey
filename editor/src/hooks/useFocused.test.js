@@ -27,26 +27,41 @@ describe('useFocused sidebar jumps', () => {
     queryClient.setQueryData([STATES.FOCUSED_ENTITY], {})
   })
 
+  afterEach(() => jest.restoreAllMocks())
+
   test('keeps the jump while the same question is re-focused', () => {
     const { result } = renderHook(() => useFocused(), { wrapper })
     const question = { qid: 5, gid: 1 }
 
-    act(() => result.current.jumpToQuestion(question, 0, 4))
-    const jump = focusedState().sidebarQuestionJump
+    act(() => result.current.jumpTo(question, 0, 4))
+    const jump = focusedState().sidebarJump
     expect(jump).toBeDefined()
 
     act(() =>
       result.current.setFocused({ ...question, title: 'Q5' }, 0, 4, false)
     )
-    expect(focusedState().sidebarQuestionJump).toBe(jump)
+    expect(focusedState().sidebarJump).toBe(jump)
+  })
+
+  test('signals a new jump when the focused group is selected again', () => {
+    const now = jest.spyOn(performance, 'now')
+    const { result } = renderHook(() => useFocused(), { wrapper })
+    const group = { gid: 1 }
+
+    now.mockReturnValue(1)
+    act(() => result.current.jumpTo(group, 0))
+    now.mockReturnValue(2)
+    act(() => result.current.jumpTo(group, 0))
+
+    expect(focusedState().sidebarJump).toBe(2)
   })
 
   test('drops the jump when another entity is focused', () => {
     const { result } = renderHook(() => useFocused(), { wrapper })
 
-    act(() => result.current.jumpToQuestion({ qid: 5, gid: 1 }, 0, 4))
+    act(() => result.current.jumpTo({ qid: 5, gid: 1 }, 0, 4))
     act(() => result.current.setFocused({ qid: 6, gid: 1 }, 0, 5))
 
-    expect(focusedState().sidebarQuestionJump).toBeUndefined()
+    expect(focusedState().sidebarJump).toBeUndefined()
   })
 })

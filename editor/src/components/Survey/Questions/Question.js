@@ -44,7 +44,7 @@ export const Question = ({
 }) => {
   const questionRef = useRef(null)
   const questionBodyRef = useRef(null)
-  const { focused = {}, setFocused, sidebarQuestionJump } = useFocused()
+  const { focused = {}, setFocused, sidebarJump } = useFocused()
   const isFocused = focused.qid === question.qid
   const [, isInView] = useIsInViewport(questionRef, {
     // The test IntersectionObserver mock never calls back.
@@ -101,7 +101,7 @@ export const Question = ({
     question.qid,
     question.sortOrder,
     questionGroupIsOpen,
-    sidebarQuestionJump,
+    sidebarJump,
   ])
 
   const handleUpdate = (change) => {

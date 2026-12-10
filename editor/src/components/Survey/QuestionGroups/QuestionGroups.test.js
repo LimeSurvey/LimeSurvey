@@ -160,7 +160,7 @@ test('centers a sidebar jump inside an already loaded range', () => {
   const target = visibleQuestions()[14]
   useFocused.mockReturnValue({
     focused: { gid: 1, qid: 15 },
-    sidebarQuestionJump: 1,
+    sidebarJump: 1,
   })
   rerender(<QuestionGroups questionGroups={groups} />)
 

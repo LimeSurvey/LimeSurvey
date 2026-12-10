@@ -29,7 +29,7 @@ export const QuestionGroup = ({
 
   const questionGroupTitleRef = useRef(null)
 
-  const { focused = {}, setFocused, questionIndex } = useFocused()
+  const { focused = {}, setFocused, questionIndex, sidebarJump } = useFocused()
 
   useEffect(() => {
     const isQuestionGroupFocused = focused.gid === questionGroup.gid
@@ -57,7 +57,7 @@ export const QuestionGroup = ({
     if (isQuestionGroupFocused && notFocusingAQuestion) {
       return ScrollToElement(questionGroupTitleRef.current)
     }
-  }, [focused, questionGroup.gid, questionIndex])
+  }, [focused, questionGroup.gid, questionIndex, sidebarJump])
 
   const handleUpdate = (change) => {
     update({
