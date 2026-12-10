@@ -83,6 +83,19 @@
   margin-bottom: 24px;
 }
 
+.responses-statistics-array-numbers-table .ls-table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.responses-statistics-array-numbers-header {
+  display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
 .responses-statistics-array-text-cell {
   display: -webkit-box;
   -webkit-box-orient: vertical;

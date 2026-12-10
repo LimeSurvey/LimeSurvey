@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { format } from 'util'
 
 import {
   HighlightedText,
   LSTable,
   SearchInput,
+  TooltipContainer,
   useSearchTerms,
 } from 'components'
 import { htmlToPlainText } from 'helpers'
@@ -29,6 +30,35 @@ const ColumnHeader = ({ primary, secondary }) => (
   </>
 )
 
+const NUMBER_COLUMN_WIDTH = 200
+const HEADER_CELL_PADDING = 40
+
+const TruncatedHeader = ({ label, maxWidth, children }) => {
+  const ref = useRef(null)
+  const [isTruncated, setIsTruncated] = useState(false)
+
+  return (
+    <TooltipContainer tip={label} showTip={isTruncated}>
+      <span
+        ref={ref}
+        className="responses-statistics-array-numbers-header"
+        style={{ maxWidth }}
+        onMouseEnter={() =>
+          setIsTruncated(ref.current.scrollWidth > ref.current.clientWidth)
+        }
+      >
+        {children}
+      </span>
+    </TooltipContainer>
+  )
+}
+
+const plainLabel = (primary, secondary) =>
+  [primary, secondary]
+    .filter(Boolean)
+    .map((part) => htmlToPlainText(part))
+    .join(' - ')
+
 export const ArrayTextTable = ({
   surveyId,
   questionCode,
@@ -37,6 +67,7 @@ export const ArrayTextTable = ({
   filterSet = [],
   searchable = false,
   scaleHeaders,
+  numeric = false,
 }) => {
   // Defer the fetch until the card scrolls into view, then keep it loaded.
   const [containerRef, isInView] = useIsInViewport(null, {
@@ -79,8 +110,37 @@ export const ArrayTextTable = ({
     return (scaleId != null && scaleHeaders?.[scaleId]) || column.secondary
   }
 
-  const tableColumns = useMemo(
-    () => [
+  const tableColumns = useMemo(() => {
+    if (numeric) {
+      return [
+        {
+          id: 'responseId',
+          accessorFn: (row) => row.responseId,
+          header: <ColumnHeader primary={t('Participant')} />,
+          enableSorting: true,
+          cell: ({ row }) => row.original.responseId,
+        },
+        ...columns.map((column) => ({
+          id: column.key,
+          size: NUMBER_COLUMN_WIDTH,
+          meta: { width: NUMBER_COLUMN_WIDTH },
+          header: ({ column: tableColumn }) => (
+            <TruncatedHeader
+              label={plainLabel(column.primary, column.secondary)}
+              maxWidth={tableColumn.getSize() - HEADER_CELL_PADDING}
+            >
+              <ColumnHeader
+                primary={column.primary}
+                secondary={column.secondary}
+              />
+            </TruncatedHeader>
+          ),
+          cell: ({ row }) => row.original[column.key] ?? '',
+        })),
+      ]
+    }
+
+    return [
       {
         id: 'date',
         accessorFn: (row) => row.date,
@@ -107,9 +167,8 @@ export const ArrayTextTable = ({
           </div>
         ),
       })),
-    ],
-    [columns, highlightTerms, scaleHeaders]
-  )
+    ]
+  }, [columns, highlightTerms, scaleHeaders, numeric])
 
   const tableRows = useMemo(
     () =>
@@ -162,14 +221,24 @@ export const ArrayTextTable = ({
       return emptyState
     }
 
+    const table = (
+      <LSTable
+        columns={tableColumns}
+        data={tableRows}
+        resizable
+        maxHeight="400px"
+      />
+    )
+
     return (
       <>
-        <LSTable
-          columns={tableColumns}
-          data={tableRows}
-          resizable
-          maxHeight="400px"
-        />
+        {numeric ? (
+          <div className="responses-statistics-array-numbers-table">
+            {table}
+          </div>
+        ) : (
+          table
+        )}
         {hasNextPage && (
           <div className="responses-statistics-comments-more">
             <button

@@ -4,7 +4,7 @@ import 'tests/mocks'
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { QT_D_DATE, QT_L_LIST } from 'helpers'
+import { QT_COLON_ARRAY_NUMBERS, QT_D_DATE, QT_L_LIST } from 'helpers'
 import { renderWithProviders } from 'tests/testUtils'
 
 import { ChartRendererV2 } from './ChartRenderV2'
@@ -43,6 +43,11 @@ jest.mock('./DateTimeCalendar.js', () => ({
 }))
 jest.mock('./DateTimeTable.js', () => ({
   DateTimeTable: () => <div data-testid="date-time-table" />,
+}))
+jest.mock('./ArrayTextTable.js', () => ({
+  ArrayTextTable: ({ numeric }) => (
+    <div data-testid="array-text-table" data-numeric={String(numeric)} />
+  ),
 }))
 
 const data = [
@@ -402,5 +407,37 @@ describe('ChartRendererV2 date/time question', () => {
 
     expect(screen.queryByTestId('date-time-calendar')).not.toBeInTheDocument()
     expect(screen.getByTestId('date-time-table')).toBeInTheDocument()
+  })
+})
+
+describe('ChartRendererV2 array (numbers) question', () => {
+  const arrayNumbersQuestion = {
+    type: QT_COLON_ARRAY_NUMBERS,
+    code: 'Q3',
+    title: 'How many?',
+  }
+  const arrayNumbersData = [
+    {
+      key: 'SQ001',
+      title: 'Option A',
+      value: 2,
+      segments: [{ key: '11', title: 'Price', value: 3.5 }],
+    },
+  ]
+
+  test('the table shows the raw responses and the chart still shows means', async () => {
+    await renderCard({ data: arrayNumbersData, question: arrayNumbersQuestion })
+
+    expect(screen.getByTestId('array-text-table')).toHaveAttribute(
+      'data-numeric',
+      'true'
+    )
+
+    await userEvent.click(
+      screen.getByTestId('toggleButton-chart-view-0-option-0')
+    )
+
+    expect(screen.getByTestId('grouped-bar-chart')).toBeInTheDocument()
+    expect(screen.getByText(/of the subquestions \(rows\)/)).toBeInTheDocument()
   })
 })

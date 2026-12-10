@@ -89,16 +89,13 @@ export const LSTable = ({
         >
           {resizable && (
             <colgroup>
-              {leafColumns.map((column) => (
-                <col
-                  key={column.id}
-                  style={
-                    columnSizing[column.id]
-                      ? { width: columnSizing[column.id] }
-                      : undefined
-                  }
-                />
-              ))}
+              {leafColumns.map((column) => {
+                const width =
+                  columnSizing[column.id] ?? column.columnDef.meta?.width
+                return (
+                  <col key={column.id} style={width ? { width } : undefined} />
+                )
+              })}
             </colgroup>
           )}
           <thead>

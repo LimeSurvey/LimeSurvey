@@ -295,6 +295,7 @@ const VIEWS = [
       data,
       isImage,
       isArrayText,
+      isArrayNumbers,
       isText,
       isDualScale,
       isMultiNumerical,
@@ -329,7 +330,11 @@ const VIEWS = [
           filters={filters}
           filterSet={filterSet}
         />
-      ) : isArrayText || isText || isDualScale || isMultiNumerical ? (
+      ) : isArrayText ||
+        isArrayNumbers ||
+        isText ||
+        isDualScale ||
+        isMultiNumerical ? (
         <ArrayTextTable
           surveyId={surveyId}
           questionCode={question?.code}
@@ -338,6 +343,7 @@ const VIEWS = [
           filterSet={filterSet}
           searchable={isText || isMultiNumerical}
           scaleHeaders={question?.scaleHeaders}
+          numeric={isArrayNumbers}
         />
       ) : (
         <StatisticsTable
@@ -542,6 +548,7 @@ export const ChartRendererV2 = ({
     isRanking,
     isArray,
     isArrayText,
+    isArrayNumbers,
     isText,
     isDualScale,
     isNumerical,
