@@ -1,7 +1,7 @@
 import CodeMirror from '@uiw/react-codemirror'
 import { html } from '@codemirror/lang-html'
 import { EditorView } from '@codemirror/view'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 
 // basicSetup (included by @uiw/react-codemirror by default) already provides
 // autocompletion, closeBrackets, bracketMatching, and indentOnInput.
@@ -70,6 +70,9 @@ export const CodeEditor = ({
   className = 'text-start',
   extensions = htmlExtensions,
   title = '',
+  readOnly = false,
+  autoFocus = false,
+  ariaLabel,
   onChange = (newValue) => {
     document.getElementById(id)?.setAttribute('data-value', newValue)
   },
@@ -77,6 +80,17 @@ export const CodeEditor = ({
   useEffect(() => {
     document.getElementById(id)?.setAttribute('data-value', value)
   }, [id, value])
+
+  const allExtensions = useMemo(
+    () =>
+      ariaLabel
+        ? [
+            ...extensions,
+            EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
+          ]
+        : extensions,
+    [extensions, ariaLabel]
+  )
 
   return (
     <>
@@ -88,7 +102,9 @@ export const CodeEditor = ({
         width={width}
         className={className}
         theme={codeEditorTheme}
-        extensions={extensions}
+        extensions={allExtensions}
+        readOnly={readOnly}
+        autoFocus={autoFocus}
         onChange={onChange}
       />
     </>

@@ -20,6 +20,10 @@ export const PermissionsProvider = ({ children }) => {
     useAppState(STATES.HAS_RESPONSES_READ_PERMISSION, false)
   const [hasResponsesUpdatePermission, setHasResponsesUpdatePermission] =
     useAppState(STATES.HAS_RESPONSES_UPDATE_PERMISSION, false)
+  const [, setHasScriptUpdatePermission] = useAppState(
+    STATES.HAS_SCRIPT_UPDATE_PERMISSION,
+    false
+  )
   const [permissions, setPermissions] = useAppState(
     STATES.USER_PERMISSIONS,
     null
@@ -58,6 +62,7 @@ export const PermissionsProvider = ({ children }) => {
       setHasSurveyUpdatePermission(false)
       setHasResponsesReadPermission(false)
       setHasResponsesUpdatePermission(false)
+      setHasScriptUpdatePermission(false)
 
       return
     }
@@ -68,6 +73,7 @@ export const PermissionsProvider = ({ children }) => {
     setHasSurveyUpdatePermission(!!effective?.surveyUpdate)
     setHasResponsesReadPermission(!!effective?.responsesRead)
     setHasResponsesUpdatePermission(!!effective?.responsesUpdate)
+    setHasScriptUpdatePermission(!!effective?.scriptUpdate)
 
     setLoading(false)
   }, [
@@ -76,6 +82,7 @@ export const PermissionsProvider = ({ children }) => {
     setHasSurveyUpdatePermission,
     setHasResponsesReadPermission,
     setHasResponsesUpdatePermission,
+    setHasScriptUpdatePermission,
   ])
 
   // Checked first: After a failed request, permissions stay null

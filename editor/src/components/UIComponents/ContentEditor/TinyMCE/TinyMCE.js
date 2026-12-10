@@ -32,6 +32,7 @@ export const TinyMCE = ({
   attributeDescriptions = {},
   surveyHeader = false,
   language,
+  onOpenScriptEditor,
 }) => {
   const editorRef = useRef(null)
   const [firstLoad, setFirstLoad] = useState(true)
@@ -81,6 +82,9 @@ export const TinyMCE = ({
       }
     })
   }
+
+  const openScriptEditorRef = useRef()
+  openScriptEditorRef.current = onOpenScriptEditor
 
   const id = useMemo(() => {
     return `${RandomNumber(0, 99999)}-${RandomNumber(0, 99999)}-${RandomNumber(0, 99999)}`
@@ -184,7 +188,8 @@ export const TinyMCE = ({
               attributeDescriptionsRef,
               questionNumber,
               language,
-              surveyHeader
+              surveyHeader,
+              openScriptEditorRef
             )
           },
           placeholder,

@@ -12,7 +12,8 @@ export const questionL10nUpdateJoi = Joi.object({
       Joi.object({
         question: Joi.string().allow('').optional(),
         help: Joi.string().allow('').optional(),
-      }).or('question', 'help')
+        script: Joi.string().allow('').optional(),
+      }).or('question', 'help', 'script')
     )
     .required(),
 })

@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import classNames from 'classnames'
 
 import { useAppState, useBuffer } from 'hooks'
-import { STATES, createBufferOperation, getSiteUrl } from 'helpers'
+import { STATES, createBufferOperation, getQuestionPreviewUrl } from 'helpers'
 import { getTooltipMessages } from 'helpers/options'
 import { TooltipContainer } from 'components'
 import { DeleteIcon, CopyIcon, EyeIcon } from 'components/icons'
@@ -33,9 +33,11 @@ export const QuestionFooter = ({
   }
 
   const openQuestionPreview = () => {
-    const previewUrl = getSiteUrl(
-      `/survey/index/action/previewquestion/sid/${surveyId}/gid/${question.gid}/qid/${question.qid}/lang/${activeLanguage}`
-    )
+    const previewUrl = getQuestionPreviewUrl({
+      surveyId,
+      question,
+      language: activeLanguage,
+    })
     window.open(previewUrl, '_blank')
   }
 

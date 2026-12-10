@@ -61,8 +61,10 @@ class UserPermission implements CommandInterface
     /**
      * Resolved flags incl. owner, global and survey group inheritance.
      *
-     * @param int $surveyId
-     * @return array<string, bool>
+     * @param int $surveyId The survey the editor opened
+     * @return array<string, bool> Whether the user may read or update the
+     *   survey, read or update its responses, and save question scripts
+     *   (scriptUpdate)
      */
     private function getEffectiveSurveyPermissions(int $surveyId): array
     {
@@ -76,6 +78,8 @@ class UserPermission implements CommandInterface
                 || $can('responses', 'update')
                 || $can('statistics', 'read'),
             'responsesUpdate' => $can('responses', 'update'),
+            'scriptUpdate' => $can('surveycontent', 'update')
+                && App()->user->isScriptUpdateAllowed(),
         ];
     }
 }
