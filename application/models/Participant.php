@@ -422,7 +422,7 @@ class Participant extends LSActiveRecord
             $col_array = [
                 "value"  => '$data->getParticipantAttribute($this->id)',
                 "id"     => $name,
-                "header" => CHtml::encode($attribute['localizedname']) . $this->setEncryptedAttributeLabel(0, 'Participant', $attribute['defaultname']),
+                "header" => CHtml::encode($attribute['localizedname']) . ($attribute['encrypted'] === 'Y' ? $this->getEncryptedAttributeLabelIcon() : ''),
                 "type"   => "longtext",
             ];
             //textbox
@@ -2662,12 +2662,15 @@ class Participant extends LSActiveRecord
     }
 
     /**
-     * decodes the tokenencryptionoptions to be used anywhere necessary
-     * @return Array
+     * Returns the encryption settings of the participants table columns, from the core attributes.
+     * Custom attributes are not included: their values are stored (and encrypted) in the participant attribute
+     * table, and one with the same name as a column would otherwise replace the column's setting.
+     *
+     * @return array 'enabled' ('Y'|'N') and 'columns' (column name => 'Y'|'N')
      */
     public static function getParticipantsEncryptionOptions()
     {
-        $aOptions = ParticipantAttributeName::model()->findAll();
+        $aOptions = ParticipantAttributeName::model()->findAllByAttributes(['core_attribute' => 'Y']);
         if (empty($aOptions)) {
             $aOptions = Participant::getDefaultEncryptionOptions();
             return $aOptions;
