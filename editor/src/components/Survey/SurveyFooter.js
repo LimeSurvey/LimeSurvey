@@ -163,36 +163,34 @@ export const SurveyFooter = ({
                       />
                     </h6>
                   </div>
-                  {/* Preview only, hidden for users without the texts
-                      permission, like the start button of the welcome screen */}
-                  {hasSurveyUpdatePermission && (
-                    <div
-                      className={classNames('ms-1 transition-all', {
-                        'my-3': !collapse,
-                      })}
-                    >
-                      <div>
-                        <div className="mt-4 ms-1">
-                          <Button
-                            className="finish-button"
-                            testId="survey-footer-finish-button"
-                          >
-                            {finishButtonForwardingUrl ? (
-                              <a
-                                href={finishButtonForwardingUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                {finishButtonTitle}
-                              </a>
-                            ) : (
-                              <>{finishButtonTitle}</>
-                            )}
-                          </Button>
-                        </div>
+                  {/* Only a preview of what participants see: Shown to
+                      everyone, like the start button of the welcome screen */}
+                  <div
+                    className={classNames('ms-1 transition-all', {
+                      'my-3': !collapse,
+                    })}
+                  >
+                    <div>
+                      <div className="mt-4 ms-1">
+                        <Button
+                          className="finish-button"
+                          testId="survey-footer-finish-button"
+                        >
+                          {finishButtonForwardingUrl ? (
+                            <a
+                              href={finishButtonForwardingUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {finishButtonTitle}
+                            </a>
+                          ) : (
+                            <>{finishButtonTitle}</>
+                          )}
+                        </Button>
                       </div>
                     </div>
-                  )}
+                  </div>
                 </div>
               </Card>
             </div>

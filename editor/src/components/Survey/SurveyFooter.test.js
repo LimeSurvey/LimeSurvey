@@ -81,12 +81,15 @@ describe('SurveyFooter', () => {
       )
     })
 
-    test('Should hide the finish button without the texts permission', async () => {
+    // Only a preview of what participants see: It does nothing in the editor
+    test('Should show the finish button without the texts permission', async () => {
       await renderFooter()
-      await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
+      await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
       await setAppState(STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION, false)
 
-      expect(screen.queryByTestId('survey-footer-finish-button')).toBeNull()
+      expect(
+        screen.getByTestId('survey-footer-finish-button')
+      ).toBeInTheDocument()
     })
 
     test('Should show the finish button with the texts permission only', async () => {

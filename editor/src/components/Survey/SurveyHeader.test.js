@@ -60,12 +60,12 @@ describe('SurveyHeader start survey button', () => {
     await setAppState(STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION, true)
   })
 
-  test('Should be hidden without the texts permission', async () => {
+  // Only a preview of what participants see: It does nothing in the editor
+  test('Should be shown without the texts permission', async () => {
     await renderHeader(false)
 
-    // The hint refers to the button, so it's hidden with it
-    expect(document.querySelector('.start-button')).toBeNull()
-    expect(document.querySelector('.or-press-enter-text')).toBeNull()
+    expect(document.querySelector('.start-button')).toBeInTheDocument()
+    expect(document.querySelector('.or-press-enter-text')).toBeInTheDocument()
   })
 
   test('Should be shown with the texts permission only', async () => {

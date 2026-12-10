@@ -344,17 +344,16 @@ export const SurveyHeader = ({
                       </p>
                     )}
 
-                    {/* Preview only, hidden for users without update permission */}
-                    {hasSurveyUpdatePermission && (
-                      <div className="start-survey-section mt-4 ms-1 d-flex align-items-center gap-3">
-                        <Button className="start-button">
-                          {st('Start survey')}
-                        </Button>
-                        <span className="or-press-enter-text">
-                          {format(st('or press %s'), '↩')}
-                        </span>
-                      </div>
-                    )}
+                    {/* Only a preview of what participants see: Shown to
+                        everyone, as it does nothing in the editor */}
+                    <div className="start-survey-section mt-4 ms-1 d-flex align-items-center gap-3">
+                      <Button className="start-button">
+                        {st('Start survey')}
+                      </Button>
+                      <span className="or-press-enter-text">
+                        {format(st('or press %s'), '↩')}
+                      </span>
+                    </div>
                   </div>
                 </ImageWrapper>
               </div>
