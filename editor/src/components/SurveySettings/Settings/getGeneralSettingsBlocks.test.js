@@ -1,4 +1,7 @@
+import { STATES } from 'helpers'
+
 import {
+  getGeneralSettingsBlocks,
   getOwnerOptions,
   getSurveyGroupOptions,
   getThemeOptions,
@@ -55,5 +58,26 @@ describe('General settings options', () => {
     expect(getOwnerOptions({})).toEqual([])
     expect(getSurveyGroupOptions({})).toEqual([])
     expect(getThemeOptions({})).toEqual([])
+  })
+})
+
+// As the server and the classic editor: Only the owner or a superadmin
+describe('Survey owner lock', () => {
+  const statesFor = (userDetail, ownerId = 1) => ({
+    [STATES.USER_DETAIL]: userDetail,
+    [STATES.SURVEY]: { survey: { ownerId } },
+  })
+  const isOwnerLocked = (states) =>
+    getGeneralSettingsBlocks().GENERAL.settings.OWNER_ID.noAccessCondition(
+      states
+    )
+
+  test.each([
+    ['the owner', { uid: 1, isSuperAdmin: false }, false],
+    ['a superadmin', { uid: 2, isSuperAdmin: true }, false],
+    ['another user', { uid: 2, isSuperAdmin: false }, true],
+    ['a user not loaded yet', undefined, true],
+  ])('Should lock the owner for %s', (_, userDetail, isLocked) => {
+    expect(isOwnerLocked(statesFor(userDetail))).toBe(isLocked)
   })
 })

@@ -4,6 +4,19 @@ import { getFormatOptions } from 'helpers/options'
 
 import { Theme } from '../GeneralSettings/Theme'
 
+/**
+ * Returns whether the user may change the survey's owner: only its owner or a
+ * superadmin may, as the server checks.
+ * @param {Object|undefined} userDetail The logged-in user, undefined while not loaded.
+ * @param {Object|undefined} survey The survey.
+ * @returns {boolean} Whether the owner can be changed.
+ */
+export const canChangeOwner = (userDetail, survey) =>
+  !!userDetail &&
+  (userDetail.isSuperAdmin === true ||
+    (userDetail.uid !== undefined &&
+      Number(userDetail.uid) === Number(survey?.ownerId)))
+
 // The lists of all owners, survey groups and themes come only with the survey
 // settings read permission. Without them, e.g. for a user who may only read
 // the survey, the page shows the survey's own owner, group and theme, as the
@@ -238,6 +251,12 @@ export const getGeneralSettingsBlocks = () => ({
           childOnNewLine: true,
           noPermissionDisabled: true,
         },
+        // The server ignores an owner change from anyone else, as the classic editor
+        noAccessCondition: (globalStates) =>
+          !canChangeOwner(
+            globalStates[STATES.USER_DETAIL],
+            globalStates[STATES.SURVEY]?.survey
+          ),
         selectOptions: (globalStates) => {
           const { survey } = globalStates[STATES.SURVEY]
 
