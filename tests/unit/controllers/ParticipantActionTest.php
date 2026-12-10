@@ -451,14 +451,16 @@ class ParticipantActionTest extends TestBaseClass
      */
     public function testEditAttributeNameRefusesCoreAttribute()
     {
-        \Yii::app()->db->createCommand()->insert('{{participant_attribute_names}}', [
+        $coreAttribute = new \ParticipantAttributeName();
+        $coreAttribute->setAttributes([
             'attribute_type' => 'TB',
             'defaultname' => 'test20955core',
             'visible' => 'TRUE',
             'encrypted' => 'N',
             'core_attribute' => 'Y',
-        ]);
-        $attributeId = (int) \Yii::app()->db->getLastInsertID();
+        ], false);
+        $this->assertTrue($coreAttribute->save(false), 'Saved core attribute');
+        $attributeId = (int) $coreAttribute->attribute_id;
 
         \Yii::app()->session['loginID'] = 1;
         try {

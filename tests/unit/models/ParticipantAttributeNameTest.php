@@ -45,16 +45,31 @@ class ParticipantAttributeNameTest extends BaseModelTestCase
      */
     private function insertCustomAttribute($defaultName, $encrypted)
     {
-        \Yii::app()->db->createCommand()->insert('{{participant_attribute_names}}', [
+        $attributeId = $this->insertAttributeWithoutValidation($defaultName, $encrypted, 'N');
+        $this->createdAttributeIds[] = $attributeId;
+        return $attributeId;
+    }
+
+    /**
+     * Inserts an attribute without validation.
+     *
+     * @param string $defaultName The default name of the attribute
+     * @param string $encrypted 'Y' or 'N'
+     * @param string $coreAttribute 'Y' or 'N'
+     * @return int The id of the new attribute
+     */
+    private function insertAttributeWithoutValidation($defaultName, $encrypted, $coreAttribute)
+    {
+        $attribute = new \ParticipantAttributeName();
+        $attribute->setAttributes([
             'attribute_type' => 'TB',
             'defaultname' => $defaultName,
             'visible' => 'TRUE',
             'encrypted' => $encrypted,
-            'core_attribute' => 'N',
-        ]);
-        $attributeId = (int) \Yii::app()->db->getLastInsertID();
-        $this->createdAttributeIds[] = $attributeId;
-        return $attributeId;
+            'core_attribute' => $coreAttribute,
+        ], false);
+        $this->assertTrue($attribute->save(false), 'Saved attribute');
+        return (int) $attribute->attribute_id;
     }
 
     /**
@@ -192,14 +207,7 @@ class ParticipantAttributeNameTest extends BaseModelTestCase
         $coreLastname = \ParticipantAttributeName::model()->findByAttributes(['core_attribute' => 'Y', 'defaultname' => 'lastname']);
         if ($coreLastname === null) {
             // Created by the installer, but may be missing in an old development database
-            \Yii::app()->db->createCommand()->insert('{{participant_attribute_names}}', [
-                'attribute_type' => 'TB',
-                'defaultname' => 'lastname',
-                'visible' => 'TRUE',
-                'encrypted' => 'N',
-                'core_attribute' => 'Y',
-            ]);
-            $this->createdCoreAttributeId = (int) \Yii::app()->db->getLastInsertID();
+            $this->createdCoreAttributeId = $this->insertAttributeWithoutValidation('lastname', 'N', 'Y');
             $coreLastname = \ParticipantAttributeName::model()->findByPk($this->createdCoreAttributeId);
         }
         $this->insertCustomAttribute('lastname', $coreLastname->encrypted === 'Y' ? 'N' : 'Y');
