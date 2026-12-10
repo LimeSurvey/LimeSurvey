@@ -22,8 +22,8 @@ describe('getSubquestionsOfType', () => {
     )
   })
 
-  test('leaves the list unchanged for a type without subquestions', () => {
-    expect(getSubquestionsOfType(scales, 'S', subquestions)).toBe(subquestions)
+  test('drops all subquestions for a type without subquestions', () => {
+    expect(getSubquestionsOfType(scales, 'S', subquestions)).toEqual([])
   })
 
   test('keeps all subquestions when the scales are unknown', () => {

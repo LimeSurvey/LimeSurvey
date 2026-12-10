@@ -38,6 +38,32 @@ import { ExpressionScript } from '../ConditionDesigner/ExpressionScript'
 
 import { ExpressionScriptInputBox } from '../ConditionDesigner/ExpressionScript/ExpressionScriptInputBox'
 
+// The confirmation text for a type change that deletes answer options or subquestions
+const getTypeChangeWarning = ({
+  deletesAnswerOptions,
+  deletesSubquestions,
+  deletesAllSubquestions,
+}) => {
+  if (deletesAllSubquestions && deletesAnswerOptions) {
+    return t(
+      'Changing the question type will delete its subquestions, answer options and any conditions on them.'
+    )
+  }
+  if (deletesAllSubquestions) {
+    return t(
+      'Changing the question type will delete its subquestions and any conditions on them.'
+    )
+  }
+  if (deletesSubquestions) {
+    return t(
+      'Changing the question type will delete its columns and any conditions on them.'
+    )
+  }
+  return t(
+    'Changing the question type will delete its answer options and any conditions on them.'
+  )
+}
+
 export const QuestionSettings = ({ surveyId }) => {
   const [questionSettingsOptions, setQuestionSettingsOptions] = useAppState(
     STATES.QUESTION_SETTINGS_OPTIONS,
@@ -266,10 +292,22 @@ export const QuestionSettings = ({ surveyId }) => {
           subquestions
         )
       : subquestions
-    const deletesColumns = keptSubquestions.length < subquestions.length
+    const deletesSubquestions = keptSubquestions.length < subquestions.length
+    // A type without subquestions loses all of them, the others only the columns
+    const deletesAllSubquestions =
+      deletesSubquestions && survey.subquestionScales?.[value.type] === 0
 
-    if ((deletesAnswerOptions || deletesColumns) && !isTypeChangeConfirmed) {
-      setPendingTypeChange({ qid: question.qid, value, deletesColumns })
+    if (
+      (deletesAnswerOptions || deletesSubquestions) &&
+      !isTypeChangeConfirmed
+    ) {
+      setPendingTypeChange({
+        qid: question.qid,
+        value,
+        deletesAnswerOptions,
+        deletesSubquestions,
+        deletesAllSubquestions,
+      })
       return
     }
 
@@ -297,9 +335,9 @@ export const QuestionSettings = ({ surveyId }) => {
           updatedQuestion.attributes
         )
         setSurveyRefreshRequired(true)
-      } else if (deletesAnswerOptions || deletesColumns) {
-        // The server deletes the answer options or the columns and the conditions on them:
-        // Drop queued answer changes, and reload after saving so other questions'
+      } else if (deletesAnswerOptions || deletesSubquestions) {
+        // The server deletes the answer options or the subquestions and the conditions on
+        // them: Drop queued answer changes, and reload after saving so other questions'
         // conditions are current
         if (deletesAnswerOptions) {
           removeAnswersFromBuffer(updatedQuestion.qid)
@@ -308,7 +346,7 @@ export const QuestionSettings = ({ surveyId }) => {
           ...updatedQuestion,
           ...value,
           ...(deletesAnswerOptions && { answers: [] }),
-          ...(deletesColumns && { subquestions: keptSubquestions }),
+          ...(deletesSubquestions && { subquestions: keptSubquestions }),
         })
         setSurveyRefreshRequired(true)
       } else {
@@ -404,15 +442,7 @@ export const QuestionSettings = ({ surveyId }) => {
         onHide={() => setPendingTypeChange(null)}
         onConfirm={confirmTypeChange}
         title={t('Change question type')}
-        description={
-          pendingTypeChange?.deletesColumns
-            ? t(
-                'Changing the question type will delete its columns and any conditions on them.'
-              )
-            : t(
-                'Changing the question type will delete its answer options and any conditions on them.'
-              )
-        }
+        description={getTypeChangeWarning(pendingTypeChange ?? {})}
       />
       <SideBarHeader className="right-side-bar-header primary">
         <div
