@@ -202,13 +202,16 @@ export const SurveyAccessModeSelector = ({
               Operations.update,
               Entities.accessMode
             )
+            // Only what the switch changed: This survey object is from when
+            // the switch was made, and other values may have changed since
+            const restored = { hasTokens: hasTokensBefore }
             if (savedAccessMode) {
               onSurveyAccessModeChange(savedAccessMode.value)
               setSelectedAccessMode(savedAccessMode.key)
-              survey.access_mode = savedAccessMode.value
+              restored.access_mode = savedAccessMode.value
             }
-            survey.hasTokens = hasTokensBefore
-            update({ ...survey })
+            Object.assign(survey, restored)
+            update(restored)
             finishQueuedSwitch()
             setPermissionsReloadRequest(Date.now())
             return

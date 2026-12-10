@@ -372,12 +372,12 @@ describe('PublicSurveyAlias - Access Mode Change', () => {
       )
 
       expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([])
-      expect(mockUpdate).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          access_mode: ACCESS_MODES.OPEN_TO_ALL,
-          hasTokens: false,
-        })
-      )
+      // Only what the switch changed: The survey captured with the switch
+      // would write older values over changes made since
+      expect(mockUpdate).toHaveBeenLastCalledWith({
+        access_mode: ACCESS_MODES.OPEN_TO_ALL,
+        hasTokens: false,
+      })
       expect(mockUnsubscribe).toHaveBeenCalledTimes(1)
       expect(
         queryClient.getQueryData(['appState', 'permissions_reload_request'])
