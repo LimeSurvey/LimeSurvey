@@ -21,21 +21,41 @@ describe('Editor interactions', () => {
     )
   })
 
-  test('Should show all question groups and questions', async () => {
+  const structureGroups = () =>
+    within(screen.getByTestId('editor-structure-panel')).getAllByTestId(
+      'survey-structure-question-group'
+    )
+
+  test('shows the full structure and opens a question outside the initial batch', async () => {
     const structureButton = screen.getByTestId(
       `btn-${getSurveyPanels().structure.panel}-open`
     )
     await userEvent.click(structureButton)
 
-    const questionGroups = screen.getAllByTestId('question-group')
-    const questions = screen.getAllByTestId('question')
-
-    expect(questionGroups).toHaveLength(surveyData.survey.questionGroups.length)
-    const numberOfQuestions = surveyData.survey.questionGroups.reduce(
-      (acc, group) => acc + group.questions.length,
-      0
+    expect(structureGroups()).toHaveLength(
+      surveyData.survey.questionGroups.length
     )
-    expect(questions).toHaveLength(numberOfQuestions)
+    const structure = within(screen.getByTestId('editor-structure-panel'))
+    for (const toggle of structure.getAllByRole('button', {
+      name: 'Expand group',
+    })) {
+      await userEvent.click(toggle)
+    }
+    const rows = structure.getAllByTestId('sidebar-row-question')
+    const questions = surveyData.survey.questionGroups.flatMap(
+      (group) => group.questions
+    )
+    expect(rows).toHaveLength(questions.length)
+    expect(screen.getAllByTestId('question')).toHaveLength(10)
+
+    const lastQuestionId = `${questions.at(-1).qid}-question`
+    expect(document.getElementById(lastQuestionId)).toBeNull()
+    await userEvent.click(rows.at(-1))
+    expect(await screen.findByTestId('question-settings')).toBeInTheDocument()
+    expect(document.getElementById(lastQuestionId)).toBeInTheDocument()
+    expect(structure.getAllByTestId('sidebar-row-question')).toHaveLength(
+      questions.length
+    )
   })
 
   test('Should show question settings when focus the question', async () => {
@@ -56,8 +76,7 @@ describe('Editor interactions', () => {
   })
 
   test('Should be able to duplicate a question group from the group header', async () => {
-    const numberOfQuestionGroups =
-      screen.getAllByTestId('question-group').length
+    const numberOfQuestionGroups = structureGroups().length
 
     const meatballMenus = screen.getAllByTestId('question-group-meatball-menu')
     const meatballMenuToggleButton = within(meatballMenus[0]).getByTestId(
@@ -66,15 +85,13 @@ describe('Editor interactions', () => {
     await userEvent.click(meatballMenuToggleButton)
     await userEvent.click(await screen.findByTestId('duplicate-button'))
 
-    const numberOfQuestionGroupsAfterUpdate =
-      screen.getAllByTestId('question-group').length
+    const numberOfQuestionGroupsAfterUpdate = structureGroups().length
 
     expect(numberOfQuestionGroupsAfterUpdate).toBe(numberOfQuestionGroups + 1)
   })
 
   test('Should be able to duplicate a question group from the structure panel', async () => {
-    const numberOfQuestionGroups =
-      screen.getAllByTestId('question-group').length
+    const numberOfQuestionGroups = structureGroups().length
 
     const meatballMenusButtons = await screen.findAllByTestId(
       'meatball-menu-button'
@@ -83,8 +100,7 @@ describe('Editor interactions', () => {
     const duplicateButton = screen.getByTestId('duplicate-button')
     await userEvent.click(duplicateButton)
 
-    const numberOfQuestionGroupsAfterUpdate =
-      screen.getAllByTestId('question-group').length
+    const numberOfQuestionGroupsAfterUpdate = structureGroups().length
 
     expect(numberOfQuestionGroupsAfterUpdate).toBe(numberOfQuestionGroups + 1)
   })
@@ -92,7 +108,7 @@ describe('Editor interactions', () => {
   // todo: make sure the right question group was deleted
   test('Should be able to delete a question group from the group header', async () => {
     const meatballMenus = screen.getAllByTestId('question-group-meatball-menu')
-    const numberOfMeatballMenus = meatballMenus.length
+    const numberOfQuestionGroups = structureGroups().length
     const meatballMenuToggleButton = within(meatballMenus[0]).getByTestId(
       'meatball-menu-button'
     )
@@ -102,9 +118,7 @@ describe('Editor interactions', () => {
       await screen.findByTestId('confirm-modal-confirm-button')
     )
 
-    await expect(
-      screen.getAllByTestId('question-group-meatball-menu')
-    ).toHaveLength(numberOfMeatballMenus - 1)
+    expect(structureGroups()).toHaveLength(numberOfQuestionGroups - 1)
   })
 
   // todo: make sure the right question group was duplicated with all data

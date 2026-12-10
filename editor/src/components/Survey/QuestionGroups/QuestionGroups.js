@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 
 import {
@@ -22,13 +22,13 @@ import { useIsInViewport } from 'hooks/useInViewport'
 
 import { QuestionGroup } from './QuestionGroup'
 
-const GROUP_BATCH_SIZE = 10
-const GROUP_BATCH_ROOT_MARGIN = '400px 0px'
+const QUESTION_BATCH_SIZE = 10
+const QUESTION_BATCH_ROOT_MARGIN = '400px 0px'
 
-const QuestionGroupBatchBoundary = ({ onReach }) => {
+const QuestionBatchBoundary = ({ onReach }) => {
   const [ref] = useIsInViewport(null, {
     initialInView: false,
-    rootMargin: GROUP_BATCH_ROOT_MARGIN,
+    rootMargin: QUESTION_BATCH_ROOT_MARGIN,
     onChange: (isInView) => {
       if (isInView && ref.current) onReach(ref.current)
     },
@@ -43,7 +43,12 @@ export const QuestionGroups = ({
   update,
   surveySettings,
 }) => {
-  const { focused = {}, setFocused, unFocus } = useFocused()
+  const {
+    focused = {},
+    setFocused,
+    unFocus,
+    sidebarQuestionJump,
+  } = useFocused()
   const { addToBuffer } = useBuffer()
   const [deleteState, setDeleteState] = useState({
     show: false,
@@ -61,45 +66,82 @@ export const QuestionGroups = ({
   )
   const canModifyGroups = !isSurveyActive && hasSurveyUpdatePermission
 
-  const [range, setRange] = useState({ start: 0, end: GROUP_BATCH_SIZE })
+  const [range, setRange] = useState({ start: 0, end: QUESTION_BATCH_SIZE })
   const prependAnchor = useRef(null)
-  const groupCount = questionGroups.length
-  const focusedGroupIndex = questionGroups.findIndex(
-    ({ gid }) => gid === focused.gid
-  )
+  const handledJump = useRef()
+  const { groups, itemCount, questionItems } = useMemo(() => {
+    let itemCount = 0
+    const questionItems = []
+    const groups = questionGroups.map((group) => {
+      const firstItem = itemCount
+      const firstQuestionNumber = questionItems.length
+      group.questions.forEach((_, index) =>
+        questionItems.push(firstItem + index)
+      )
+      // An empty group still needs a position so its header can be reached.
+      itemCount += Math.max(1, group.questions.length)
+      return { firstItem, endItem: itemCount, firstQuestionNumber }
+    })
+    return { groups, itemCount, questionItems }
+  }, [questionGroups])
 
-  // Resolve sidebar jumps before rendering so the destination can scroll on mount.
+  const focusedGroupIndex = questionGroups.findIndex(
+    ({ gid }) => String(gid) === String(focused.gid)
+  )
+  const focusedGroup = groups[focusedGroupIndex]
+  const focusedQuestionIndex = questionGroups[
+    focusedGroupIndex
+  ]?.questions.findIndex(({ qid }) => String(qid) === String(focused.qid))
+  const focusedItem = focusedGroup
+    ? focusedGroup.firstItem + Math.max(0, focusedQuestionIndex)
+    : -1
+
   const canObserve = typeof IntersectionObserver !== 'undefined'
-  let start = canObserve
-    ? Math.min(range.start, Math.max(0, groupCount - GROUP_BATCH_SIZE))
-    : 0
-  let end = canObserve ? Math.min(range.end, groupCount) : groupCount
+  let start = canObserve ? Math.min(range.start, Math.max(0, itemCount - 1)) : 0
+  let end = canObserve ? Math.min(range.end, itemCount) : itemCount
   const isFocusOutsideRange =
-    focusedGroupIndex !== -1 &&
-    (focusedGroupIndex < start || focusedGroupIndex >= end)
-  if (isFocusOutsideRange) {
-    start = Math.max(0, focusedGroupIndex - GROUP_BATCH_SIZE)
-    end = Math.min(groupCount, focusedGroupIndex + GROUP_BATCH_SIZE + 1)
+    focusedItem !== -1 && (focusedItem < start || focusedItem >= end)
+
+  const shouldCenter =
+    canObserve &&
+    focusedItem !== -1 &&
+    (isFocusOutsideRange ||
+      (sidebarQuestionJump !== undefined &&
+        sidebarQuestionJump !== handledJump.current))
+
+  if (shouldCenter) {
+    start = Math.max(0, focusedItem - QUESTION_BATCH_SIZE)
+    end = Math.min(itemCount, focusedItem + QUESTION_BATCH_SIZE + 1)
+    if (focusedQuestionIndex >= 0) {
+      const questionIndex =
+        focusedGroup.firstQuestionNumber + focusedQuestionIndex
+      start = questionItems[questionIndex - QUESTION_BATCH_SIZE] ?? 0
+      end =
+        (questionItems[questionIndex + QUESTION_BATCH_SIZE] ?? itemCount - 1) +
+        1
+    }
   }
 
-  useEffect(() => {
-    if (isFocusOutsideRange) {
+  useLayoutEffect(() => {
+    if (shouldCenter) {
+      handledJump.current = sidebarQuestionJump
       setRange({ start, end })
     }
-  }, [isFocusOutsideRange, start, end])
+  }, [shouldCenter, sidebarQuestionJump, start, end])
 
   useLayoutEffect(() => {
     const anchor = prependAnchor.current
     prependAnchor.current = null
     if (anchor?.element.isConnected) {
-      // Keep the first existing group in place when earlier groups are inserted.
+      // Keep the first visible item in place when earlier questions are inserted.
       const offset = anchor.element.getBoundingClientRect().top - anchor.top
       if (offset) window.scrollBy({ top: offset, behavior: 'instant' })
     }
   }, [start])
 
-  const loadPreviousGroups = (boundary) => {
-    const element = boundary?.nextElementSibling
+  const loadPreviousQuestions = (boundary) => {
+    const group = boundary.nextElementSibling
+    const element = group?.querySelector('[id$="-question"]') || group
     if (element) {
       prependAnchor.current = {
         element,
@@ -108,7 +150,7 @@ export const QuestionGroups = ({
     }
     setRange((current) => ({
       ...current,
-      start: Math.max(0, start - GROUP_BATCH_SIZE),
+      start: Math.max(0, start - QUESTION_BATCH_SIZE),
     }))
   }
 
@@ -197,10 +239,6 @@ export const QuestionGroups = ({
     setSurveyRefreshRequired(true)
   }
 
-  let previousQuestionsTotal = questionGroups
-    .slice(0, start)
-    .reduce((total, group) => total + group.questions.length, 0)
-
   return (
     <div>
       <ConfirmModal
@@ -215,15 +253,15 @@ export const QuestionGroups = ({
         id="delete-question-group-modal"
       />
       {start > 0 && (
-        <QuestionGroupBatchBoundary
+        <QuestionBatchBoundary
           key={`before-${start}`}
-          onReach={loadPreviousGroups}
+          onReach={loadPreviousQuestions}
         />
       )}
-      {questionGroups.slice(start, end).map((questionGroup, offset) => {
-        const index = start + offset
-        const firstQuestionNumber = previousQuestionsTotal
-        previousQuestionsTotal += questionGroup.questions.length
+      {questionGroups.map((questionGroup, index) => {
+        const { firstItem, endItem, firstQuestionNumber } = groups[index]
+        if (firstItem >= end || endItem <= start) return null
+
         return (
           <div
             key={`questionGroup-${questionGroup.appKey || questionGroup.gid}`}
@@ -238,18 +276,20 @@ export const QuestionGroups = ({
               groupIndex={index}
               deleteGroup={() => handleGroupDeletion(index)}
               firstQuestionNumber={firstQuestionNumber}
+              firstVisibleQuestion={Math.max(0, start - firstItem)}
+              endVisibleQuestion={end - firstItem}
               surveySettings={surveySettings}
             />
           </div>
         )
       })}
-      {end < groupCount && (
-        <QuestionGroupBatchBoundary
+      {end < itemCount && (
+        <QuestionBatchBoundary
           key={`after-${end}`}
           onReach={() =>
             setRange((current) => ({
               ...current,
-              end: end + GROUP_BATCH_SIZE,
+              end: end + QUESTION_BATCH_SIZE,
             }))
           }
         />

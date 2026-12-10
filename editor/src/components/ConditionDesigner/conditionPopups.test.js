@@ -93,6 +93,30 @@ const QuestionPanel = ({ question, isQuestionMissing = false }) => {
   )
 }
 
+test.each(['', '   ', '1'])(
+  'opens the inline script editor for an unset expression (%j)',
+  (relevance) => {
+    const translate = jest
+      .spyOn(globalThis, 't')
+      .mockImplementation((text) => text)
+    try {
+      const onShowPanel = jest.fn()
+      const { getByText } = render(
+        <ExpressionScriptInputBox
+          question={{ qid: 11, relevance }}
+          onShowPanel={onShowPanel}
+        />
+      )
+
+      fireEvent.click(getByText('Enter expression...'))
+
+      expect(onShowPanel).toHaveBeenCalledWith(null, false, true)
+    } finally {
+      translate.mockRestore()
+    }
+  }
+)
+
 /**
  * Opens the editor popup and applies a changed script. The question has
  * scenarios, so the overwrite confirmation replaces the editor popup.

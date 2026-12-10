@@ -18,6 +18,8 @@ export const QuestionGroup = ({
   duplicateGroup = () => {},
   deleteGroup = () => {},
   firstQuestionNumber,
+  firstVisibleQuestion,
+  endVisibleQuestion,
   surveySettings,
 }) => {
   const [showQuestions, setShowQuestions] = useState(true)
@@ -119,6 +121,8 @@ export const QuestionGroup = ({
       <Card className="question-group-editor-area">
         <QuestionGroupBody
           firstQuestionNumber={firstQuestionNumber}
+          firstVisibleQuestion={firstVisibleQuestion}
+          endVisibleQuestion={endVisibleQuestion}
           focused={focused}
           setFocused={setFocused}
           handleUpdateQuestions={handleUpdateQuestions}

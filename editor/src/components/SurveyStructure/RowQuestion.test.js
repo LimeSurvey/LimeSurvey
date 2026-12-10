@@ -6,9 +6,9 @@ import { renderWithProviders } from 'tests/testUtils'
 
 import { RowQuestion } from './RowQuestion'
 
-const mockSetFocused = jest.fn()
+const mockJumpToQuestion = jest.fn()
 jest.mock('hooks/useFocused', () => ({
-  useFocused: () => ({ setFocused: mockSetFocused, focused: {} }),
+  useFocused: () => ({ jumpToQuestion: mockJumpToQuestion, focused: {} }),
 }))
 
 const question = {
@@ -43,7 +43,7 @@ const setup = async (props = {}) => {
 
 describe('RowQuestion menu', () => {
   beforeEach(() => {
-    mockSetFocused.mockClear()
+    mockJumpToQuestion.mockClear()
   })
 
   test('renders heading, items in order, and separator', async () => {
@@ -89,7 +89,7 @@ describe('RowQuestion menu', () => {
     const { toggleQuestionCodes } = await setup()
     await userEvent.click(screen.getByTestId('toggle-question-codes-button'))
     expect(toggleQuestionCodes).toHaveBeenCalledTimes(1)
-    expect(mockSetFocused).not.toHaveBeenCalled()
+    expect(mockJumpToQuestion).not.toHaveBeenCalled()
   })
 
   test('Escape closes the menu and focuses the toggle', async () => {

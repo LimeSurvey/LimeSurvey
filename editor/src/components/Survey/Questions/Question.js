@@ -44,7 +44,7 @@ export const Question = ({
 }) => {
   const questionRef = useRef(null)
   const questionBodyRef = useRef(null)
-  const { focused = {}, setFocused } = useFocused()
+  const { focused = {}, setFocused, sidebarQuestionJump } = useFocused()
   const isFocused = focused.qid === question.qid
   const [, isInView] = useIsInViewport(questionRef, {
     // Do not mount every question's editor before IntersectionObserver can
@@ -98,7 +98,13 @@ export const Question = ({
     if (isFocused && questionGroupIsOpen) {
       return ScrollToElement(questionRef.current, undefined, 'instant')
     }
-  }, [isFocused, question.qid, question.sortOrder, questionGroupIsOpen])
+  }, [
+    isFocused,
+    question.qid,
+    question.sortOrder,
+    questionGroupIsOpen,
+    sidebarQuestionJump,
+  ])
 
   const handleUpdate = (change) => {
     setFocused({ ...question, ...change }, groupIndex, questionIndex, false)

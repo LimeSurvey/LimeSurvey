@@ -29,7 +29,8 @@ export const useFocused = (focused, groupIndex, questionIndex) => {
     focusElement,
     groupIndex,
     questionIndex,
-    unfocus = true
+    unfocus = true,
+    sidebarQuestionJump
   ) => {
     if (unfocus) unFocus()
 
@@ -49,6 +50,7 @@ export const useFocused = (focused, groupIndex, questionIndex) => {
       focused,
       groupIndex,
       questionIndex,
+      sidebarQuestionJump,
     })
   }
 
@@ -90,6 +92,8 @@ export const useFocused = (focused, groupIndex, questionIndex) => {
 
   return {
     setFocused,
+    jumpToQuestion: (question, groupIndex, questionIndex) =>
+      setFocused(question, groupIndex, questionIndex, true, performance.now()),
     unFocus,
     focused: data?.focused || {},
     ...data,

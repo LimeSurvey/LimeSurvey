@@ -18,6 +18,8 @@ export const Questions = ({
   questions = [],
   update,
   firstQuestionNumber,
+  firstVisibleQuestion = 0,
+  endVisibleQuestion = questions.length,
   questionGroupIsOpen,
   groupIndex,
   questionGroup,
@@ -25,7 +27,6 @@ export const Questions = ({
 }) => {
   const { setFocused, unFocus, questionIndex } = useFocused()
   const { addToBuffer } = useBuffer()
-  let questionNumber = firstQuestionNumber
 
   const handleUpdate = (index, change, isInserting = false) => {
     const lastSliceIndex = isInserting ? index : index + 1
@@ -110,29 +111,32 @@ export const Questions = ({
 
   return (
     <>
-      {questions.map((question, index) => (
-        <React.Fragment
-          key={`question-${question.title}-${index}-${question.gid}`}
-        >
-          <Question
-            language={language}
-            question={question}
-            update={(question) => handleUpdate(index, question)}
-            handleRemove={() => handleRemovingQuestion(index)}
-            handleDuplicate={() => {
-              duplicateQuestion(question, index)
-            }}
-            questionNumber={++questionNumber}
-            groupIndex={groupIndex}
-            questionIndex={index}
-            lastQuestionIndex={questions.length - 1}
-            questionGroupIsOpen={questionGroupIsOpen}
-            handleSwapQuestionPosition={handleSwapQuestionPosition}
-            surveySettings={surveySettings}
-          />
-          {index !== questions.length - 1 ? <hr className="my-0" /> : ''}
-        </React.Fragment>
-      ))}
+      {questions
+        .slice(firstVisibleQuestion, endVisibleQuestion)
+        .map((question, offset) => {
+          const index = firstVisibleQuestion + offset
+          return (
+            <React.Fragment key={question.appKey || question.qid}>
+              <Question
+                language={language}
+                question={question}
+                update={(question) => handleUpdate(index, question)}
+                handleRemove={() => handleRemovingQuestion(index)}
+                handleDuplicate={() => {
+                  duplicateQuestion(question, index)
+                }}
+                questionNumber={firstQuestionNumber + index + 1}
+                groupIndex={groupIndex}
+                questionIndex={index}
+                lastQuestionIndex={questions.length - 1}
+                questionGroupIsOpen={questionGroupIsOpen}
+                handleSwapQuestionPosition={handleSwapQuestionPosition}
+                surveySettings={surveySettings}
+              />
+              {index !== questions.length - 1 ? <hr className="my-0" /> : ''}
+            </React.Fragment>
+          )
+        })}
     </>
   )
 }

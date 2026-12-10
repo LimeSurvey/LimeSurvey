@@ -22,7 +22,7 @@ export const RowQuestion = ({
   areCodesVisible = false,
   toggleQuestionCodes,
 }) => {
-  const { setFocused } = useFocused()
+  const { jumpToQuestion } = useFocused()
   const { surveyId } = useParams()
   const [showLogicModal, setShowLogicModal] = useState(false)
 
@@ -83,9 +83,7 @@ export const RowQuestion = ({
         icon={<QuestionListIcon />}
         code={question.title}
         testId={`sidebar-row-question`}
-        onRowClick={() =>
-          setFocused({ ...question }, groupIndex, questionIndex)
-        }
+        onRowClick={() => jumpToQuestion(question, groupIndex, questionIndex)}
       />
       <SurveyLogicModal
         show={showLogicModal}
