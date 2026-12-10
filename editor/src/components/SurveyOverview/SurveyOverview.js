@@ -52,6 +52,10 @@ export const SurveyOverview = ({
   // Hidden without the permission to change any area of the survey
   const [permissions] = useAppState(STATES.USER_PERMISSIONS)
   const canEditSurvey = !!permissions?.effective?.surveyUpdate
+  // The classic editor's preview button needs the survey content update permission
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
   const { surveyArchives = [] } = useSurveyArchive(survey?.sid)
   const {
     statistics = {},
@@ -322,13 +326,16 @@ export const SurveyOverview = ({
                 </TooltipContainer>
               )}
 
-              <Button
-                variant="secondary"
-                className="w-100 d-flex align-items-center gap-2 text-start reg14"
-                onClick={() => window.open(survey.previewLink, '_blank')}
-              >
-                <EyeIcon fill="#FFF" /> {t('Preview survey')}
-              </Button>
+              {/* As the classic editor: Only with the survey content update permission */}
+              {hasSurveyUpdatePermission && (
+                <Button
+                  variant="secondary"
+                  className="w-100 d-flex align-items-center gap-2 text-start reg14"
+                  onClick={() => window.open(survey.previewLink, '_blank')}
+                >
+                  <EyeIcon fill="#FFF" /> {t('Preview survey')}
+                </Button>
+              )}
             </div>
           </div>
         </>

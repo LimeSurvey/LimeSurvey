@@ -43,6 +43,9 @@ export const TopBarActions = ({
   const { areCodesVisible, toggleQuestionCodes } = useToggleQuestionCodes()
   const [siteSettings = {}] = useAppState(STATES.SITE_SETTINGS, {})
   const [permissions] = useAppState(STATES.USER_PERMISSIONS)
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
   const canViewResults = useCanViewResults()
   const [, startEditorTutorial] = useAppState(
     STATES.START_EDITOR_TUTORIAL,
@@ -196,7 +199,10 @@ export const TopBarActions = ({
           menuItems={dropdownMenuItems}
           toggleSettings={dropdownToggleSettings}
         />
-        {showPreviewButton && survey.sid && <PreviewButton survey={survey} />}
+        {/* As the classic editor: Only with the survey content update permission */}
+        {showPreviewButton && survey.sid && hasSurveyUpdatePermission && (
+          <PreviewButton survey={survey} />
+        )}
         <ActionButton
           className="me-2"
           survey={survey}

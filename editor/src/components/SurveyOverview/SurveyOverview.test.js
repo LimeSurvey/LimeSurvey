@@ -57,6 +57,7 @@ const renderOverview = async ({
 describe('SurveyOverview permissions', () => {
   afterEach(async () => {
     await setAppState(STATES.HAS_STATISTICS_READ_PERMISSION, true)
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
     await setAppState(STATES.USER_PERMISSIONS, null)
   })
 
@@ -100,6 +101,22 @@ describe('SurveyOverview permissions', () => {
       })
 
       expect(!!screen.queryByRole('button', { name: 'Deactivate' })).toBe(
+        isShown
+      )
+    }
+  )
+
+  // As the classic editor: Only with the survey content update permission
+  test.each([
+    [true, true],
+    [false, false],
+  ])(
+    'Should show the preview with the survey content update permission %s',
+    async (surveyUpdate, isShown) => {
+      await renderOverview({ statisticsRead: true, surveyUpdate })
+      await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, surveyUpdate)
+
+      expect(!!screen.queryByRole('button', { name: /Preview survey/ })).toBe(
         isShown
       )
     }

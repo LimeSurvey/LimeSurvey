@@ -109,12 +109,12 @@ describe('EditorTutorial permissions', () => {
       texts: false,
     })
 
+    // The preview needs the survey content update permission too
     expect(titles).toEqual([
       'Welcome to LimeSurvey',
       'Canvas',
       'Return to the editor',
       'Auto-save',
-      'Preview survey',
     ])
   })
 

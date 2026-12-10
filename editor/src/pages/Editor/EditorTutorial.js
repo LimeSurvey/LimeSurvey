@@ -70,6 +70,7 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
     canDelete: !!hasDeletePermission,
     canActivate: !!hasActivationPermission,
     canUpdateTexts: !!hasTextsUpdatePermission,
+    canPreview: !!hasSurveyUpdatePermission,
     canSeeThemeOptions: canSeeSurveyPage(
       SURVEY_MENU_TITLES.themeOptions,
       getSurveyMenuEntries(surveyMenus),
@@ -292,6 +293,7 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
     },
     {
       title: t('Preview survey'),
+      isAvailable: (access) => access.canPreview,
       content: t(
         'Use the survey preview to see how your survey will look like for your participants.'
       ),
