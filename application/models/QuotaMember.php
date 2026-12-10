@@ -46,9 +46,30 @@ class QuotaMember extends LSActiveRecord
     {
         return array(
             array('code', 'required', 'on' => array('create')),
-            array('code', 'length', 'max' => 11)
-
+            array('code', 'length', 'max' => 11),
+            array('qid', 'validateNotHardenedEncrypted', 'on' => array('create')),
         );
+    }
+
+    /**
+     * Validate the question : with hardened encryption, an encrypted question can not be used
+     * (hardened encrypted answers can not be compared in SQL, the quota would never be reached)
+     * @param string $attribute
+     * @return void
+     */
+    public function validateNotHardenedEncrypted($attribute)
+    {
+        $question = Question::model()->findByPk($this->$attribute);
+        if (empty($question) || $question->encrypted !== 'Y') {
+            return;
+        }
+        $survey = Survey::model()->findByPk($this->sid);
+        if ($survey && $survey->getIsHardenedEncryption()) {
+            $this->addError(
+                $attribute,
+                gT("Encrypted questions cannot be used in quotas with hardened encryption.")
+            );
+        }
     }
     /**
      * Returns the relations
@@ -64,6 +85,20 @@ class QuotaMember extends LSActiveRecord
             'quota' => array(self::BELONGS_TO, 'Quota', 'quota_id'),
         );
     }
+
+    /**
+     * An encrypted question added to a quota : a survey inheriting the encryption method is set to Basic
+     * @return void
+     */
+    protected function afterSave()
+    {
+        parent::afterSave();
+        $survey = Survey::model()->findByPk($this->sid);
+        if ($survey) {
+            $survey->setBasicIfInheritedEncryptedQuota();
+        }
+    }
+
     /**
      * Returns the setting's table name to be used by the model
      *
@@ -131,6 +166,7 @@ class QuotaMember extends LSActiveRecord
                 'value' => $sValue,
                 'qid' => $this->qid,
                 'fieldname' => $sFieldName,
+                'encrypted' => $this->question->encrypted === 'Y',
             );
         }
         return [];

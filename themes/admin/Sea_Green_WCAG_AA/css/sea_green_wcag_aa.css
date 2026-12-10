@@ -17287,15 +17287,16 @@ body {
   outline: 2px solid #6C28F4;
   outline-offset: 2px;
 }
-.btn-group:has(> .btn-check):not(.lime-toggle-btn-group .btn-group):has(> .btn-check:disabled) {
+.btn-group:has(> .btn-check):not(.lime-toggle-btn-group .btn-group):has(> .btn-check:disabled):not(:has(> .btn-check:enabled)) {
   background: #F9F9FB;
 }
-.btn-group:has(> .btn-check):not(.lime-toggle-btn-group .btn-group):has(> .btn-check:disabled) > .btn-outline-secondary {
+.btn-group:has(> .btn-check):not(.lime-toggle-btn-group .btn-group) > .btn-check:disabled + .btn-outline-secondary {
   color: #D3D5DA;
+  background-color: #F9F9FB;
   border-left-color: transparent;
   opacity: 1;
 }
-.btn-group:has(> .btn-check):not(.lime-toggle-btn-group .btn-group):has(> .btn-check:disabled) > .btn-check:checked + .btn-outline-secondary {
+.btn-group:has(> .btn-check):not(.lime-toggle-btn-group .btn-group) > .btn-check:checked:disabled + .btn-outline-secondary {
   background-color: #fff;
   border-left-color: #6C28F4;
   color: #515567;

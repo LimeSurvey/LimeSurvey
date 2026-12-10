@@ -163,6 +163,8 @@ class TestHelper extends TestCase
         }
         \SurveyDynamic::sid($surveyId);
         \SurveyDynamic::model()->refreshMetaData();
+        /* Response_<sid> keeps the columns of a deleted survey activated before with the same id */
+        \Response::model($surveyId)->refreshMetaData();
 
         $db = Yii::app()->getDb();
         $db->schema->getTables();

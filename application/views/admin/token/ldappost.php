@@ -49,6 +49,19 @@
                         </ul>
                     </div>
                 <?php endif; ?>
+                <?php if (!empty($aModelErrorList)) : ?>
+                    <p>
+                        <?php printf(gT("%s records with other invalid information"), count($aModelErrorList)); ?>
+                        [<button type="button" class="btn btn-link p-0 align-baseline" data-bs-toggle="collapse" data-bs-target="#modelerrorlist" aria-expanded="false" aria-controls="modelerrorlist"><?php eT("List"); ?></button>]
+                    </p>
+                    <div class="collapse" id="modelerrorlist">
+                        <ul class="list-unstyled">
+                            <?php foreach ($aModelErrorList as $aModelError) : ?>
+                                <li><?php echo CHtml::encode($aModelError['participant']); ?><?php echo $aModelError['errors']; ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
     </div>

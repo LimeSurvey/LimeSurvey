@@ -133,6 +133,16 @@ class CopySurvey
                 $mappingGroupIdsAndQuestionIds['questionIds'],
                 $this->options->isResourcesAndLinks()
             ));
+            /* Hardened encrypted answers can not be counted : use Basic if a quota uses an encrypted question */
+            $copiedSurvey = Survey::model()->findByPkNoCache($destinationSurvey->sid);
+            if ($copiedSurvey) {
+                $forcedBasic = $copiedSurvey->forceBasicIfHardenedQuota();
+                /* Basic may be set meanwhile (quota member saved) : the next saves of the destination survey must keep it */
+                $destinationSurvey->encryption_method = $copiedSurvey->encryption_method;
+                if ($forcedBasic) {
+                    $copySurveyResult->setWarnings(gT("Basic encryption was set for this survey instead of hardened encryption, because a quota uses an encrypted question."));
+                }
+            }
         }
 
         if ($this->options->isConditions()) {

@@ -199,6 +199,8 @@ class GeneralSettings
                 $e->setErrorModel($survey);
                 throw $e;
             }
+            /* Hardened encrypted email (method changed, or registration turned on) : no public registration */
+            $survey->disableRegisterIfHardenedEncryptedEmail();
         }
 
         return $meta;
@@ -288,6 +290,11 @@ class GeneralSettings
                     'usecaptcha_registration',
                     'usecaptcha_saveandload'
                 ]
+            ],
+            /* Responses are encrypted with this method : can not be changed when survey is active */
+            'encryption_method' => [
+                'default' => 'I',
+                'canUpdate' => $surveyNotActive
             ],
             'emailresponseto' => [],
             'emailnotificationto' => [],
