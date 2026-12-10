@@ -695,12 +695,17 @@ class QuestionTheme extends LSActiveRecord
     }
 
     /**
-     * Returns all Question Meta Data for the question type selector
+     * Returns all Question Meta Data for the question type selector of the classic editor.
      *
      * @return QuestionTheme[] The visible question themes the selector offers
      */
     public static function findAllQuestionMetaDataForSelector()
     {
+        // Before the themes are read: The first call of the registry in a request installs the missing base
+        // themes of the plugin question types
+        $questionTypeRegistry = new \LimeSurvey\Models\Services\QuestionTypeRegistry();
+        $questionTypeRegistry->getAll();
+
         $criteria = new CDbCriteria();
         //            $criteria->condition = 'extends = :extends';
         $criteria->addCondition('visible = :visible', 'AND');
@@ -710,7 +715,6 @@ class QuestionTheme extends LSActiveRecord
         $baseQuestions = self::model()->query($criteria, true);
 
         $baseQuestionsModified = [];
-        $questionTypeRegistry = new \LimeSurvey\Models\Services\QuestionTypeRegistry();
         foreach ($baseQuestions as $baseQuestion) {
             // The themes of a question type that is gone, like the type of a deactivated plugin
             if (!$questionTypeRegistry->has((string) $baseQuestion->question_type)) {

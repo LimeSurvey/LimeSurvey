@@ -73,10 +73,13 @@ class QuestionTypeList implements CommandInterface
         $overlays = $this->reactQuestionTypeConfig->getThemes();
 
         $result = [];
+        // Before the themes are read: The first call of the registry in a request installs the missing base
+        // themes of the plugin question types
+        $questionTypeRegistry = new QuestionTypeRegistry();
+        $questionTypeRegistry->getAll();
         // A theme name is only unique per extended question type: For a name used twice, the core theme wins
         /** @var \QuestionTheme[] $questionThemes */
         $questionThemes = \QuestionTheme::model()->findAll(['order' => 'core_theme DESC, id ASC']);
-        $questionTypeRegistry = new QuestionTypeRegistry();
         foreach ($questionThemes as $questionTheme) {
             $name = (string) $questionTheme->name;
             if (isset($result[$name])) {

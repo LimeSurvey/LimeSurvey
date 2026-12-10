@@ -120,6 +120,32 @@ class PluginQuestionTypeTest extends TestBaseClass
     }
 
     /**
+     * Both question type selectors list the type already in the request in which its base theme is installed,
+     * e.g. the first request after the plugin was activated.
+     *
+     * @return void
+     */
+    public function testThemeIsListedInTheRequestThatInstallsIt(): void
+    {
+        foreach (['newEditor', 'classicEditor'] as $selector) {
+            \QuestionTheme::model()->deleteAllByAttributes(['question_type' => self::TYPE]);
+            // A new request: The registry hasn't collected the plugin types yet
+            $pluginTypes = new \ReflectionProperty(QuestionTypeRegistry::class, 'pluginTypes');
+            $pluginTypes->setAccessible(true);
+            $pluginTypes->setValue(null, null);
+
+            if ($selector === 'newEditor') {
+                $this->assertArrayHasKey(self::TYPE, $this->getEditorQuestionTypes(), 'The new editor offers the type');
+            } else {
+                $selectorNames = array_map(function ($theme) {
+                    return $theme->name;
+                }, \QuestionTheme::findAllQuestionMetaDataForSelector());
+                $this->assertContains(self::TYPE, $selectorNames, 'The classic editor offers the type');
+            }
+        }
+    }
+
+    /**
      * The type stores its answers like short free text: The data related settings, the fields and the
      * response column are the ones of short free text, and the field keeps the type of the question.
      *
