@@ -983,7 +983,8 @@ class Survey extends LSActiveRecord implements PermissionInterface
      * Returns the name of the template to be used for the survey.
      * It resolves inheritance from group and from default settings.
      *
-     * @return string
+     * @return string the name of the survey theme
+     * @throws CException if the survey inherits its theme and no theme name can be resolved
      *
      * @todo:  Cache this on a private attribute?
      */
@@ -996,8 +997,9 @@ class Survey extends LSActiveRecord implements PermissionInterface
 
         // if it is "inherit", get template name form group
         if ($sTemplateName == 'inherit') {
-            if (!empty($this->oOptions->template)) {
-                $sTemplateName = $this->oOptions->template;
+            $sInheritedTemplate = $this->getResolvedOption('template');
+            if (!empty($sInheritedTemplate)) {
+                $sTemplateName = $sInheritedTemplate;
             } else {
                 throw new CException("Unable to get a template name from group for survey {$this->sid}");
             }
@@ -1231,11 +1233,12 @@ class Survey extends LSActiveRecord implements PermissionInterface
 
 
     /**
-     * @return string
+     * Get whether responses are anonymized as a translated Yes/No, with the inherited value resolved.
+     * @return string "Yes" if responses are anonymized, "No" otherwise
      */
     public function getAnonymizedResponses()
     {
-        return ($this->oOptions->anonymized == 'Y') ? gT('Yes') : gT('No');
+        return ($this->getResolvedOption('anonymized') === 'Y') ? gT('Yes') : gT('No');
     }
 
     /**
@@ -1429,174 +1432,200 @@ class Survey extends LSActiveRecord implements PermissionInterface
     }
 
     /**
-     * @return bool
+     * Whether responses are anonymized, with the inherited value resolved.
+     * @return bool true if responses are anonymized, false otherwise
      */
     public function getIsAnonymized()
     {
-        return ($this->oOptions->anonymized === 'Y');
+        return $this->getResolvedOption('anonymized') === 'Y';
     }
     /**
-     * @return bool
+     * Whether timings are saved, with the inherited value resolved.
+     * @return bool true if timings are saved, false otherwise
      */
     public function getIsSaveTimings()
     {
-        return ($this->oOptions->savetimings === 'Y');
+        return $this->getResolvedOption('savetimings') === 'Y';
     }
     /**
-     * @return bool
+     * Whether responses are date stamped, with the inherited value resolved.
+     * @return bool true if responses are date stamped, false otherwise
      */
     public function getIsDateStamp()
     {
-        return ($this->oOptions->datestamp === 'Y');
+        return $this->getResolvedOption('datestamp') === 'Y';
     }
     /**
-     * @return bool
+     * Whether a cookie prevents repeated participation, with the inherited value resolved.
+     * @return bool true if a cookie prevents repeated participation, false otherwise
      */
     public function getIsUseCookie()
     {
-        return ($this->oOptions->usecookie === 'Y');
+        return $this->getResolvedOption('usecookie') === 'Y';
     }
 
     /**
-     * @return bool
+     * Whether public registration is allowed, with the inherited value resolved.
+     * @return bool true if public registration is allowed, false otherwise
      */
     public function getIsAllowRegister()
     {
-        return ($this->oOptions->allowregister === 'Y');
+        return $this->getResolvedOption('allowregister') === 'Y';
     }
     /**
-     * @return bool
+     * Whether participants can save and resume later, with the inherited value resolved.
+     * @return bool true if participants can save and resume later, false otherwise
      */
     public function getIsAllowSave()
     {
-        return ($this->oOptions->allowsave === 'Y');
+        return $this->getResolvedOption('allowsave') === 'Y';
     }
     /**
-     * @return bool
+     * Whether participants are redirected automatically at the end, with the inherited value resolved.
+     * @return bool true if participants are redirected automatically at the end, false otherwise
      */
     public function getIsAutoRedirect()
     {
-        return ($this->oOptions->autoredirect === 'Y');
+        return $this->getResolvedOption('autoredirect') === 'Y';
     }
     /**
-     * @return bool
+     * Whether the backward navigation is allowed, with the inherited value resolved.
+     * @return bool true if the backward navigation is allowed, false otherwise
      */
     public function getIsAllowPrev()
     {
-        return ($this->oOptions->allowprev === 'Y');
+        return $this->getResolvedOption('allowprev') === 'Y';
     }
     /**
-     * @return bool
+     * Whether participants can print their answers, with the inherited value resolved.
+     * @return bool true if participants can print their answers, false otherwise
      */
     public function getIsPrintAnswers()
     {
-        return ($this->oOptions->printanswers === 'Y');
+        return $this->getResolvedOption('printanswers') === 'Y';
     }
     /**
-     * @return bool
+     * Whether the IP address is saved, with the inherited value resolved.
+     * @return bool true if the IP address is saved, false otherwise
      */
     public function getIsIpAddr()
     {
-        return ($this->oOptions->ipaddr === 'Y');
+        return $this->getResolvedOption('ipaddr') === 'Y';
     }
 
     /**
-     * @return bool
+     * Whether the IP address is anonymized, with the inherited value resolved.
+     * @return bool true if the IP address is anonymized, false otherwise
      */
     public function getIsIpAnonymize()
     {
-        return ($this->oOptions->ipanonymize === 'Y');
+        return $this->getResolvedOption('ipanonymize') === 'Y';
     }
     /**
-     * @return bool
+     * Whether the referrer URL is saved, with the inherited value resolved.
+     * @return bool true if the referrer URL is saved, false otherwise
      */
     public function getIsRefUrl()
     {
-        return ($this->oOptions->refurl === 'Y');
+        return $this->getResolvedOption('refurl') === 'Y';
     }
     /**
-     * @return bool
+     * Whether public statistics are enabled, with the inherited value resolved.
+     * @return bool true if public statistics are enabled, false otherwise
      */
     public function getIsPublicStatistics()
     {
-        return ($this->oOptions->publicstatistics === 'Y');
+        return $this->getResolvedOption('publicstatistics') === 'Y';
     }
     /**
-     * @return bool
+     * Whether graphs are shown in public statistics, with the inherited value resolved.
+     * @return bool true if graphs are shown in public statistics, false otherwise
      */
     public function getIsPublicGraphs()
     {
-        return (($this->oOptions->publicgraphs ?? null) === 'Y');
+        return $this->getResolvedOption('publicgraphs') === 'Y';
     }
     /**
-     * @return bool
+     * Whether the survey is listed publicly, with the inherited value resolved.
+     * @return bool true if the survey is listed publicly, false otherwise
      */
     public function getIsListPublic()
     {
-        return (($this->oOptions->listpublic ?? null) === 'Y');
+        return $this->getResolvedOption('listpublic') === 'Y';
     }
     /**
-     * @return bool
+     * Whether emails are sent as HTML, with the inherited value resolved.
+     * @return bool true if emails are sent as HTML, false otherwise
      */
     public function getIsHtmlEmail()
     {
-        return (($this->oOptions->htmlemail ?? null) === 'Y');
+        return $this->getResolvedOption('htmlemail') === 'Y';
     }
     /**
-     * @return bool
+     * Whether confirmation emails are sent, with the inherited value resolved.
+     * @return bool true if confirmation emails are sent, false otherwise
      */
     public function getIsSendConfirmation()
     {
-        return ($this->oOptions->sendconfirmation === 'Y');
+        return $this->getResolvedOption('sendconfirmation') === 'Y';
     }
     /**
-     * @return bool
+     * Whether answers are bound to the access code, with the inherited value resolved.
+     * @return bool true if answers are bound to the access code, false otherwise
      */
     public function getIsTokenAnswersPersistence()
     {
-        return ($this->oOptions->tokenanswerspersistence === 'Y');
+        return $this->getResolvedOption('tokenanswerspersistence') === 'Y';
     }
     /**
-     * @return bool
+     * Whether assessments are enabled, with the inherited value resolved.
+     * @return bool true if assessments are enabled, false otherwise
      */
     public function getIsAssessments()
     {
-        return ($this->oOptions->assessments === 'Y');
+        return $this->getResolvedOption('assessments') === 'Y';
     }
     /**
-     * @return bool
+     * Whether "There are X questions in this survey" is shown, with the inherited value resolved.
+     * @return bool true if "There are X questions in this survey" is shown, false otherwise
      */
     public function getIsShowXQuestions()
     {
-        return ($this->oOptions->showxquestions === 'Y');
+        return $this->getResolvedOption('showxquestions') === 'Y';
     }
     /**
-     * @return bool
+     * Whether the group name and description are shown, with the inherited value resolved.
+     * @return bool true if the group name and description are shown, false otherwise
      */
     public function getIsShowGroupInfo()
     {
-        return ($this->oOptions->showgroupinfo === 'Y');
+        return $this->getResolvedOption('showgroupinfo') === 'Y';
     }
     /**
-     * @return bool
+     * Whether the "No answer" option is shown, with the inherited value resolved.
+     * @return bool true if the "No answer" option is shown, false otherwise
      */
     public function getIsShowNoAnswer()
     {
-        return ($this->oOptions->shownoanswer === 'Y');
+        return $this->getResolvedOption('shownoanswer') === 'Y';
     }
     /**
-     * @return bool
+     * Whether the "No answer" option is preselected, with the inherited value resolved.
+     * @return bool true if the "No answer" option is preselected, false otherwise
      */
     public function getIsPreselectNoAnswer()
     {
-        return ($this->oOptions->preselectnoanswer === 'Y');
+        return $this->getResolvedOption('preselectnoanswer') === 'Y';
     }
     /**
-     * @return bool
+     * Whether the question number and code setting is "Y", with the inherited value resolved.
+     * The setting is stored as B, C, N or X, so this is false for every current value:
+     * use getShowsQuestionCodes() to know whether question codes are shown.
+     * @return bool true if the question number and code setting is "Y", false otherwise
      */
     public function getIsShowQnumCode()
     {
-        return ($this->oOptions->showqnumcode === 'Y');
+        return $this->getResolvedOption('showqnumcode') === 'Y';
     }
 
     /**
@@ -1604,47 +1633,48 @@ class Survey extends LSActiveRecord implements PermissionInterface
      * "Show question code only"), resolving the inherited value if needed.
      * The survey code (internal title) follows the same visibility.
      *
-     * @return bool
+     * @return bool true if question codes are shown, false otherwise
      */
     public function getShowsQuestionCodes(): bool
     {
         $showQNumCode = $this->showqnumcode;
         if ($showQNumCode === 'I') {
-            if ($this->oOptions === null || !property_exists($this->oOptions, 'showqnumcode')) {
-                $this->setOptions($this->gsid);
-            }
-            $showQNumCode = $this->oOptions->showqnumcode ?? null;
+            $showQNumCode = $this->getResolvedOption('showqnumcode');
         }
         return in_array($showQNumCode, ['B', 'C'], true);
     }
 
     /**
-     * @return bool
+     * Whether the welcome screen is shown, with the inherited value resolved.
+     * @return bool true if the welcome screen is shown, false otherwise
      */
     public function getIsShowWelcome()
     {
-        return ($this->oOptions->showwelcome === 'Y');
+        return $this->getResolvedOption('showwelcome') === 'Y';
     }
     /**
-     * @return bool
+     * Whether the progress bar is shown, with the inherited value resolved.
+     * @return bool true if the progress bar is shown, false otherwise
      */
     public function getIsShowProgress()
     {
-        return ($this->oOptions->showprogress === 'Y');
+        return $this->getResolvedOption('showprogress') === 'Y';
     }
     /**
-     * @return bool
+     * Whether responses can be edited after completion, with the inherited value resolved.
+     * @return bool true if responses can be edited after completion, false otherwise
      */
     public function getIsAllowEditAfterCompletion()
     {
-        return ($this->oOptions->alloweditaftercompletion === 'Y');
+        return $this->getResolvedOption('alloweditaftercompletion') === 'Y';
     }
     /**
-     * @return bool
+     * Whether responses are saved when a quota ends the survey, with the inherited value resolved.
+     * @return bool true if responses are saved when a quota ends the survey, false otherwise
      */
     public function getIsSaveQuotaExit()
     {
-        return isset($this->oOptions->savequotaexit) && $this->oOptions->savequotaexit === 'Y';
+        return $this->getResolvedOption('savequotaexit') === 'Y';
     }
 
     /**
@@ -2574,6 +2604,23 @@ class Survey extends LSActiveRecord implements PermissionInterface
     }
 
     /**
+     * Get a survey option with the inherited value of the survey group or global settings resolved.
+     * The options are set when a survey is loaded from the database or by setOptions(). A survey
+     * that was not (new Survey()) resolves the option from its current attributes and survey group
+     * on each call, without storing the options, so later changes to it are taken into account.
+     * @param string $name the option attribute name, e.g. 'allowsave'
+     * @return mixed the resolved option value, null if the option is unknown
+     */
+    private function getResolvedOption(string $name)
+    {
+        if ($this->oOptions !== null) {
+            return $this->oOptions->{$name} ?? null;
+        }
+        $instance = SurveysGroupsettings::getInstance($this->gsid, $this, null, 1, $this->bShowRealOptionValues);
+        return $instance ? ($instance->oOptions->{$name} ?? null) : null;
+    }
+
+    /**
      * Determine whether a runtime screen should show or validate a CAPTCHA for this survey.
      *
      * If the GD extension is unavailable, CAPTCHA is treated as disabled.
@@ -2587,11 +2634,7 @@ class Survey extends LSActiveRecord implements PermissionInterface
             return false;
         }
 
-        if ($this->oOptions === null || !property_exists($this->oOptions, 'usecaptcha')) {
-            $this->setOptions($this->gsid);
-        }
-
-        $useCaptcha = (string) $this->oOptions->usecaptcha;
+        $useCaptcha = (string) $this->getResolvedOption('usecaptcha');
 
         switch ($screen) {
             case 'registrationscreen':
