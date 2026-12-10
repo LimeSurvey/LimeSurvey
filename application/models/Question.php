@@ -597,8 +597,11 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * Deletes a question and ALL its relations (subquestions, answers, etc, etc)
-     * @return bool
+     * Deletes a question and ALL its relations (subquestions, answers, etc, etc).
+     * Deleting a question renumbers the other questions of its group, deleting a
+     * subquestion doesn't.
+     *
+     * @return bool Whether the question was deleted
      * @throws CDbException
      */
     public function delete()
@@ -624,7 +627,10 @@ class Question extends LSActiveRecord
         $this->removeFromLastVisited();
 
         if (parent::delete()) {
-            Question::model()->updateQuestionOrder($this->gid);
+            // Renumbers the questions of the group: A subquestion isn't one of them
+            if (empty($this->parent_qid)) {
+                Question::model()->updateQuestionOrder($this->gid);
+            }
             if (!empty($this->sid)) {
                 (new SurveyDetailService())->touchSurveyLastModified((int) $this->sid);
             }

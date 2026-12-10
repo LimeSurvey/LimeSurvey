@@ -118,14 +118,39 @@ class QuestionTypeChangeSubquestionScalesTest extends TestBaseClass
     }
 
     /**
-     * A type without subquestions still deletes rows and columns.
+     * Deleting the columns doesn't renumber the questions of the group: The renumbered
+     * order would be overwritten by the next save of the changed question.
      *
+     * @return void
+     */
+    public function testDeletingColumnsKeepsQuestionOrder()
+    {
+        $question = $this->getQuestionByTitle('TEXTS');
+        $this->assertSame(['SX1', 'SX2', 'SY1', 'SY2'], $this->getSubquestionCodes($question->qid));
+        // Gaps in the order of the group's questions
+        $groupQuestions = Question::model()->findAllByAttributes(['gid' => $question->gid, 'parent_qid' => 0]);
+        foreach ($groupQuestions as $groupQuestion) {
+            Question::model()->updateByPk($groupQuestion->qid, ['question_order' => 10 * $groupQuestion->question_order + 5]);
+        }
+        $orders = $this->getQuestionOrders((int) $question->gid);
+        $question = $this->getQuestionByTitle('TEXTS');
+
+        $this->changeType($question, Question::QT_F_ARRAY, 'arrays/array');
+
+        $this->assertSame(['SY1', 'SY2'], $this->getSubquestionCodes($question->qid));
+        $this->assertSame($orders, $this->getQuestionOrders((int) $question->gid));
+    }
+
+    /**
+     * A type without subquestions deletes them all.
+     *
+     * @depends testDeletingColumnsKeepsQuestionOrder
      * @return void
      */
     public function testChangeToTypeWithoutSubquestionsDeletesThem()
     {
         $question = $this->getQuestionByTitle('TEXTS');
-        $this->assertSame(['SX1', 'SX2', 'SY1', 'SY2'], $this->getSubquestionCodes($question->qid));
+        $this->assertSame(['SY1', 'SY2'], $this->getSubquestionCodes($question->qid));
 
         $this->changeType($question, Question::QT_S_SHORT_FREE_TEXT, 'shortfreetext');
 
@@ -187,6 +212,22 @@ class QuestionTypeChangeSubquestionScalesTest extends TestBaseClass
         );
         sort($codes);
         return $codes;
+    }
+
+    /**
+     * Returns the question order of the questions in a group.
+     *
+     * @param int $gid The group ID
+     * @return array<int, int> The question order indexed by question ID
+     */
+    private function getQuestionOrders(int $gid): array
+    {
+        $orders = [];
+        foreach (Question::model()->findAllByAttributes(['gid' => $gid, 'parent_qid' => 0]) as $question) {
+            $orders[(int) $question->qid] = (int) $question->question_order;
+        }
+        ksort($orders);
+        return $orders;
     }
 
     /**
