@@ -963,6 +963,8 @@ class ParticipantsAction extends SurveyCommonAction
      * Requires global 'participantpanel' 'import' permission. Existing participants are only
      * overwritten if Participant::userHasPermissionToEdit() allows it, and core participant
      * columns (owner_uid, created_by, ...) are never accepted as mapped attribute names.
+     * If an attribute can't be created or filled (e.g. its name is reserved, see ParticipantAttributeName::getReservedNames()),
+     * the import stops before any participant is imported, and the summary shows the attributes.
      * Existing participants the user may not edit are reported separately when an overwrite was requested.
      *
      * @return void
@@ -995,7 +997,7 @@ class ParticipantsAction extends SurveyCommonAction
             $mappedarray = array();
         }
         /* Core participant columns (e.g. owner_uid, created_by) can never be used as attribute names */
-        $refusedAttributes = array(); // Plain text messages, for the attributes that were not created or filled
+        $refusedAttributes = array(); // Plain text messages, for the attributes that can't be created or filled
         $mappedarray = array_filter($mappedarray, function ($mappedName) use (&$refusedAttributes) {
             if (!is_scalar($mappedName)) {
                 return false;
@@ -1017,36 +1019,56 @@ class ParticipantsAction extends SurveyCommonAction
         /* The $newarray contains a list of fields that will be used
         to create attributes */
         $newarray = Yii::app()->request->getPost('newarray');
-        if (!empty($newarray)) {
-            /* Create a new entry in the lime_participant_attribute_names table,
-            and it's associated lime_participant_attribute_names_lang table
-            for each NEW attribute being created in this import process */
-            foreach ($newarray as $key => $value) {
-                // Trimmed like the CSV header line parsed below
-                $csvFieldName = trim((string) $key);
-                if (!is_scalar($value)) {
-                    continue;
-                }
-                // Neither the attribute name nor the CSV field it is filled from may be a core participant column
-                $reservedName = ParticipantAttributeName::isReservedName($value) ? $value
-                    : (ParticipantAttributeName::isReservedName($csvFieldName) ? $csvFieldName : null);
-                if ($reservedName !== null) {
-                    $refusedAttributes[] = ParticipantAttributeName::getReservedNameMessage($reservedName);
-                    continue;
-                }
+        $newAttributes = array(); // CSV field name => name of the attribute to create from it
+        foreach ((is_array($newarray) ? $newarray : array()) as $key => $value) {
+            // Trimmed like the CSV header line parsed below
+            $csvFieldName = trim((string) $key);
+            if (!is_scalar($value)) {
+                continue;
+            }
+            // Neither the attribute name nor the CSV field it is filled from may be a core participant column
+            $reservedName = ParticipantAttributeName::isReservedName($value) ? $value
+                : (ParticipantAttributeName::isReservedName($csvFieldName) ? $csvFieldName : null);
+            if ($reservedName !== null) {
+                $refusedAttributes[] = ParticipantAttributeName::getReservedNameMessage($reservedName);
+                continue;
+            }
+            $newAttributes[$csvFieldName] = $value;
+        }
+        /* Create a new entry in the lime_participant_attribute_names table,
+        and it's associated lime_participant_attribute_names_lang table
+        for each NEW attribute being created in this import process,
+        only if all attributes can be created or filled */
+        if (empty($refusedAttributes)) {
+            foreach ($newAttributes as $csvFieldName => $value) {
                 $aData = array('attribute_type' => 'TB', 'defaultname' => $value, 'visible' => 'FALSE');
                 $insertid = ParticipantAttributeName::model()->storeAttributeCSV($aData);
                 if ($insertid === false) {
                     $refusedAttributes[] = sprintf(gT('The attribute "%s" could not be created.', 'unescaped'), $value);
-                    continue;
+                    break;
                 }
                 /* Keep a record of the attribute_id for this new attribute
                 in the $mappedarray string, with the CSV field name (not the attribute name
                 the user may have typed), since that is what the CSV columns are matched against.
                 For example, if the new attribute has attribute_id of 35 and is created from
                 the CSV field "gender", $mappedarray['35']='gender' */
-                $mappedarray[$insertid] = $csvFieldName;
+                $mappedarray[$insertid] = (string) $csvFieldName;
             }
+        }
+        /* Stop before importing participants without the data of these attributes */
+        if (!empty($refusedAttributes)) {
+            unlink($sFilePath);
+            $refusedList = '';
+            foreach ($refusedAttributes as $refusedAttribute) {
+                $refusedList .= '<li>' . CHtml::encode($refusedAttribute) . '</li>';
+            }
+            $this->getController()->renderPartial('/admin/participants/uploadSummary_view', array(
+                'errorinupload' => array(
+                    'error' => gT('Nothing was imported. Correct the attribute mapping and import the file again:')
+                        . '<ul>' . $refusedList . '</ul>',
+                ),
+            ));
+            return;
         }
         if (!isset($uploadcharset)) {
             $uploadcharset = 'auto';
@@ -1289,7 +1311,6 @@ class ParticipantsAction extends SurveyCommonAction
         $aData['aInvalidFormatlist'] = $invalidformatlist;
         $aData['mandatory'] = $mandatory;
         $aData['invalidattribute'] = $invalidattribute;
-        $aData['refusedAttributes'] = $refusedAttributes;
         $aData['invalidparticipantid'] = $invalidparticipantid;
         $aData['overwritten'] = $overwritten;
         $aData['dupreason'] = $dupreason;

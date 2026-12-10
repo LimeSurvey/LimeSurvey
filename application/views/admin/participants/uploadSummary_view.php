@@ -12,7 +12,7 @@
 /** @var $overwritten */
 /** @var $dupreason */
 /** @var $noPermissionList */
-/** @var string[] $refusedAttributes Plain text messages for the attributes that were not created or filled */
+/** @var array $errorinupload 'error' (HTML) if nothing was imported, the other variables are then not set */
 
 $successSummary = '';
 $infoSummary = '';
@@ -37,7 +37,7 @@ if (empty($errorinupload)) {
     if ($overwritten > 0) {
         $infoSummary .= "<li>" . sprintf(gT("%s records were duplicate but had attributes updated"), $overwritten) . "</li>";
     }
-    if (count($duplicatelist) || count($noPermissionList) || count($invalidemaillist) || count($invalidparticipantid) || count($invalidattribute) || count($aInvalidFormatlist) || count($refusedAttributes)) {
+    if (count($duplicatelist) || count($noPermissionList) || count($invalidemaillist) || count($invalidparticipantid) || count($invalidattribute) || count($aInvalidFormatlist)) {
         $warningSummary .= "<div class='warningheader'>" . gT('Warnings') . "</div><ul>";
         if (count($duplicatelist) > 0) {
             $warningSummary .= "<li>" . sprintf(gT("%s were found to be duplicate entries and did not need a new participant to be created."), count($duplicatelist));
@@ -83,13 +83,6 @@ if (empty($errorinupload)) {
                 $warningSummary .= "<li>" . $data . "</li>";
             }
             $warningSummary .= "</ul></div></li>";
-        }
-        if (count($refusedAttributes) > 0) {
-            $warningSummary .= "<li>" . gT('These attributes were not created or filled:') . "<ul>";
-            foreach ($refusedAttributes as $refusedAttribute) {
-                $warningSummary .= "<li>" . CHtml::encode($refusedAttribute) . "</li>";
-            }
-            $warningSummary .= "</ul></li>";
         }
         if (count($aInvalidFormatlist) > 0) {
             $warningSummary .= "<li style='width: 400px'>" . sprintf(gT("%s records where the number of fields does not match"), count($aInvalidFormatlist));
