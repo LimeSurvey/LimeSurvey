@@ -49,9 +49,15 @@ class SortHelper
      * @var \Collator if possible
      */
     private static $collator = null;
+    /**
+     * @var \Transliterator|null lowercases by the case rules of the language, set together with the collator
+     */
+    private static $lowercaser = null;
 
     /**
      * Set the language when construct
+     *
+     * @param string $language LimeSurvey language code used to pick the collation locale
      */
     private function __construct($language)
     {
@@ -63,6 +69,9 @@ class SortHelper
                 $locale = $languageData[$language]['cldr'];
             }
             self::$collator = new \Collator($locale);
+            // ICU only has lowercase rules of its own for a few languages (e.g. Turkish), others use the general rules
+            self::$lowercaser = \Transliterator::create(\Locale::getPrimaryLanguage($locale) . '-Lower')
+                ?: \Transliterator::create('Any-Lower');
         } else {
             Yii::log(
                 "For better alphabetical ordering : you need php-intl.",
@@ -121,6 +130,55 @@ class SortHelper
             $array = array_reverse($array, true); // true preserves keys
         }
         return $result;
+    }
+
+    /**
+     * Compare two strings in alphabetical order of the language.
+     *
+     * Strings that isEqualIgnoringCase() treats as equal are adjacent in this order, so a sorted
+     * list keeps them together. With php-intl, the strings are therefore compared lowercased
+     * first, and only strings equal apart from case are ordered by their case. Otherwise the
+     * collator would put e.g. the full-width "ａ" between "a" and "A". Without php-intl, the
+     * strings are compared lowercased, which also keeps case variants of non-ASCII letters together.
+     *
+     * @param string $a First string
+     * @param string $b Second string
+     * @return int Negative if $a comes first, positive if $b comes first, 0 if they are equal
+     */
+    public function compare(string $a, string $b): int
+    {
+        if (is_null(self::$collator)) {
+            return strcmp(mb_strtolower($a), mb_strtolower($b));
+        }
+        $result = (int) self::$collator->compare(
+            self::$lowercaser->transliterate($a),
+            self::$lowercaser->transliterate($b)
+        );
+        return $result !== 0 ? $result : (int) self::$collator->compare($a, $b);
+    }
+
+    /**
+     * Whether two strings are the same text, ignoring case.
+     *
+     * With php-intl, both strings are lowercased by the case rules of the language (e.g. Turkish
+     * "I" and "ı") and then compared by the collator, which treats differently encoded but
+     * identical characters (e.g. a precomposed and a decomposed "é") as equal, but keeps other
+     * differences such as small and large kana or full-width and normal letters. Without
+     * php-intl, the strings are compared lowercased.
+     *
+     * @param string $a First string
+     * @param string $b Second string
+     * @return bool True if the strings are equal apart from case
+     */
+    public function isEqualIgnoringCase(string $a, string $b): bool
+    {
+        if (is_null(self::$collator)) {
+            return mb_strtolower($a) === mb_strtolower($b);
+        }
+        return self::$collator->compare(
+            self::$lowercaser->transliterate($a),
+            self::$lowercaser->transliterate($b)
+        ) === 0;
     }
 
     /**
