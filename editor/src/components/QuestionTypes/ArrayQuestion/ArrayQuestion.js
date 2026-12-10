@@ -212,6 +212,7 @@ export const ArrayQuestion = ({
               handleUpdateL10ns={handleUpdateL10ns}
               setVerticalEntitiesInfo={setVerticalEntitiesInfo}
               showNoAnswer={showNoAnswer}
+              showRelevanceColumn={!isArrayDualScale}
               handleChildCodeUpdate={handleChildCodeUpdate}
               handleChildRelevanceUpdate={handleChildRelevanceUpdate}
               handleChildAssessmentValueUpdate={
@@ -304,6 +305,7 @@ export const ArrayQuestion = ({
                 handleUpdateL10ns={handleUpdateL10ns}
                 setVerticalEntitiesInfo={setVerticalEntitiesInfo}
                 handleChildLUpdate={handleChildLUpdate}
+                handleChildRelevanceUpdate={handleChildRelevanceUpdate}
                 istitleFocused={isTitleFocused}
               />
             </div>

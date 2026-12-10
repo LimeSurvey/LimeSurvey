@@ -23,13 +23,16 @@ describe('ArrayColumnsTitles subquestion relevance', () => {
     isFocused = true,
     isRelevanceVisible = true,
     handleChildRelevanceUpdate = jest.fn(),
+    scaleId = SCALE_1,
+    isArrayDualScale = false,
   } = {}) => {
     queryClient.setQueryData(relevanceKey, isRelevanceVisible)
     await renderWithProviders(
       <ArrayColumnsTitles
         question={{ qid: 1, questionThemeName, subquestions, answers }}
         isFocused={isFocused}
-        scaleId={SCALE_1}
+        scaleId={scaleId}
+        isArrayDualScale={isArrayDualScale}
         highestSubquestionWidth={100}
         arrayAnswersWidth={[]}
         setArrayAnswersWidth={jest.fn()}
@@ -108,4 +111,24 @@ describe('ArrayColumnsTitles subquestion relevance', () => {
 
     expect(relevanceBoxes()).toHaveLength(0)
   })
+
+  test.each([
+    ['shows', 'the second', SCALE_2, true],
+    ['hides', 'the first', SCALE_1, false],
+  ])(
+    '%s the dual scale relevance header above %s scale',
+    async (_, __, scaleId, isShown) => {
+      await renderTitles({
+        questionThemeName: getQuestionTypeInfo().ARRAY_DUAL_SCALE.theme,
+        subquestions: columnSubquestions,
+        answers: [{ aid: 31, code: 'A1', scaleId }],
+        scaleId,
+        isArrayDualScale: true,
+      })
+
+      expect(
+        screen.queryAllByRole('button', { name: 'Help for Relevance equation' })
+      ).toHaveLength(isShown ? 1 : 0)
+    }
+  )
 })

@@ -24,6 +24,7 @@ describe('ArrayRows subquestion relevance', () => {
     isFocused = true,
     isRelevanceVisible = true,
     handleChildRelevanceUpdate = jest.fn(),
+    showRelevanceColumn,
   } = {}) => {
     queryClient.setQueryData(relevanceKey, isRelevanceVisible)
     await renderWithProviders(
@@ -38,6 +39,7 @@ describe('ArrayRows subquestion relevance', () => {
         setVerticalEntitiesInfo={jest.fn()}
         onDragEndCallback={jest.fn()}
         handleChildRelevanceUpdate={handleChildRelevanceUpdate}
+        showRelevanceColumn={showRelevanceColumn}
       />
     )
   }
@@ -66,6 +68,15 @@ describe('ArrayRows subquestion relevance', () => {
     await renderRows({
       subquestions: pointChoiceSubquestions,
       isFocused: false,
+    })
+
+    expect(relevanceBoxes()).toHaveLength(0)
+  })
+
+  test('hides the relevance on rows that leave it to another block', async () => {
+    await renderRows({
+      subquestions: pointChoiceSubquestions,
+      showRelevanceColumn: false,
     })
 
     expect(relevanceBoxes()).toHaveLength(0)

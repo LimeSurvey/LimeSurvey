@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Draggable } from '@hello-pangea/dnd'
 import classNames from 'classnames'
 import { max } from 'lodash'
@@ -62,6 +62,8 @@ export const ArrayColumnsTitles = ({
   const [isReorderingAnswers, setIsReorderingAnswers] = useState(false)
   const [headerValue, setHeaderValue] = useState('')
   const answersContainerRef = useRef(null)
+  const relevanceHeaderRef = useRef(null)
+  const [relevanceHeaderOffset, setRelevanceHeaderOffset] = useState(0)
 
   const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
   const { areCodesVisible } = useToggleQuestionCodes()
@@ -75,7 +77,9 @@ export const ArrayColumnsTitles = ({
   const isArrayPointChoice =
     questionThemeName === getQuestionTypeInfo().ARRAY.theme
   const showRelevanceHeader =
-    isRelevanceVisible && isFocused && scaleId === SCALE_1
+    isRelevanceVisible &&
+    isFocused &&
+    scaleId === (isArrayDualScale ? SCALE_2 : SCALE_1)
 
   const handleHeaderChange = (value) => {
     setHeaderValue(value)
@@ -157,11 +161,7 @@ export const ArrayColumnsTitles = ({
       .querySelectorAll('.array-answer-content-editor')
       .forEach((item, index) => {
         const height = item.offsetHeight
-        arrayAnswersWidth[index] = Math.max(
-          item.clientWidth,
-          item.parentElement?.querySelector('.array-answer-metadata')
-            ?.clientWidth ?? 0
-        )
+        arrayAnswersWidth[index] = item.clientWidth
         if (height > highestHeight) {
           highestHeight = height
         }
@@ -178,6 +178,23 @@ export const ArrayColumnsTitles = ({
     setArrayAnswersWidth([...arrayAnswersWidth])
     setHighestHeight(highestHeight, scaleId)
   }
+
+  useLayoutEffect(() => {
+    const header = relevanceHeaderRef.current
+    const field = header?.parentElement?.querySelector(
+      '.subquestion-relevance-container'
+    )
+    if (!field || isReorderingAnswers) {
+      return
+    }
+
+    const offset = Math.round(
+      field.getBoundingClientRect().left - header.getBoundingClientRect().left
+    )
+    if (offset !== relevanceHeaderOffset) {
+      setRelevanceHeaderOffset(offset)
+    }
+  })
 
   const handleOnDragEnd = (dragResult) => {
     setIsReorderingAnswers(false)
@@ -239,7 +256,12 @@ export const ArrayColumnsTitles = ({
         ></div>
         <div style={{ marginTop: '20px' }}>
           {showRelevanceHeader && isArrayByColumn && (
-            <SubquestionRelevanceHeader className="justify-content-start array-column-relevance-header" />
+            <div
+              ref={relevanceHeaderRef}
+              style={{ paddingLeft: relevanceHeaderOffset }}
+            >
+              <SubquestionRelevanceHeader className="justify-content-start array-column-relevance-header" />
+            </div>
           )}
           {isArrayDualScale && (
             <div

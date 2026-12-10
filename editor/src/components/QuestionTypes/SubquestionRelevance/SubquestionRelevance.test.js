@@ -104,6 +104,37 @@ describe('SubquestionRelevanceInput', () => {
     expect(onUpdate).toHaveBeenCalledWith('0')
   })
 
+  test('keeps the cursor in place while the change is being saved', async () => {
+    const onUpdate = jest.fn()
+    renderInput({ relevance: 'Q001', onUpdate })
+    const field = screen.getByRole('textbox')
+
+    await userEvent.type(field, '{backspace}S', {
+      initialSelectionStart: 1,
+      initialSelectionEnd: 1,
+    })
+
+    expect(field).toHaveValue('S001')
+    expect(field.selectionStart).toBe(1)
+    expect(onUpdate).toHaveBeenLastCalledWith('S001')
+  })
+
+  test('shows a relevance changed elsewhere', () => {
+    const { rerender } = renderInput({ relevance: 'Q001' })
+
+    rerender(
+      <SubquestionRelevanceInput
+        questionId={1}
+        code="SQ001"
+        label="<p>Apples</p>"
+        relevance="Q002"
+        onUpdate={jest.fn()}
+      />
+    )
+
+    expect(screen.getByRole('textbox')).toHaveValue('Q002')
+  })
+
   test('opens the modal for the subquestion with its relevance', async () => {
     renderInput()
 

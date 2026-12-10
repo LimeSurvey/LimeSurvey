@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import classNames from 'classnames'
 import { useParams } from 'react-router-dom'
 import { format } from 'util'
@@ -24,7 +25,16 @@ export const SubquestionRelevanceInput = ({
   const { surveyId } = useParams()
   const validateExpression = useExpressionScriptValidation(surveyId, questionId)
 
+  const input = useRef(null)
+
   const plainLabel = RemoveHTMLTagsInString(label).trim()
+
+  useEffect(() => {
+    const value = relevance ?? ''
+    if (input.current && input.current.value !== value) {
+      input.current.value = value
+    }
+  }, [relevance])
 
   const openEditor = () =>
     htmlPopup({
@@ -50,6 +60,7 @@ export const SubquestionRelevanceInput = ({
   return (
     <div className={classNames('subquestion-relevance-container', className)}>
       <input
+        ref={input}
         className="subquestion-relevance"
         type="text"
         placeholder="1"
@@ -61,7 +72,7 @@ export const SubquestionRelevanceInput = ({
             : format(t('Relevance equation for %s'), code)
         }
         title={relevance || undefined}
-        value={relevance ?? ''}
+        defaultValue={relevance ?? ''}
         onChange={(e) => onUpdate(e.target.value)}
       />
       <button

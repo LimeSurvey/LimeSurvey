@@ -21,6 +21,7 @@ export const ArrayRows = ({
   dragIconSize,
   showContentEditor = true,
   showQuestionCode = true,
+  showRelevanceColumn = true,
   scaleId,
   subQuestionsHeight,
   setSubQuestionsHeight,
@@ -240,7 +241,7 @@ export const ArrayRows = ({
                   showRelevance={
                     isRelevanceVisible &&
                     isFocused &&
-                    showQuestionCode &&
+                    showRelevanceColumn &&
                     entitiesInfo.entity === Entities.subquestion
                   }
                   relevance={entity.relevance}
