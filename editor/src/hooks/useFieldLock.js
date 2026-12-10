@@ -29,10 +29,11 @@ export const useFieldLock = ({
     (noPermissionDisabled && !hasSurveyUpdatePermission) || noAccessDisabled
   const isDisabled = !!(activeDisabled || disabled || isPermissionDisabled)
   const isReadOnly = !!isPermissionDisabled && !activeDisabled && !disabled
-  const toolTip = activeDisabled
-    ? getTooltipMessages().ACTIVE_DISABLED
-    : isPermissionDisabled
-      ? getTooltipMessages().NO_PERMISSION
+  // Deactivating the survey wouldn't unlock it: A missing permission comes first
+  const toolTip = isPermissionDisabled
+    ? getTooltipMessages().NO_PERMISSION
+    : activeDisabled
+      ? getTooltipMessages().ACTIVE_DISABLED
       : ''
 
   // Action buttons (upload, reset) are hidden for this, not just disabled

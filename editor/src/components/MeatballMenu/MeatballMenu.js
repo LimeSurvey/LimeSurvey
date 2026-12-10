@@ -48,9 +48,11 @@ export const MeatballMenu = ({
     handleDelete()
   }
 
-  const toolTip = isSurveyActive
-    ? getTooltipMessages().ACTIVE_DISABLED
-    : getTooltipMessages().NO_PERMISSION
+  // Deactivating the survey wouldn't unlock it: A missing permission comes first
+  const toolTip =
+    isSurveyActive && hasSurveyUpdatePermission
+      ? getTooltipMessages().ACTIVE_DISABLED
+      : getTooltipMessages().NO_PERMISSION
 
   const meatballMenu = useMemo(() => {
     // if we don't have items, return the default meatball menu (duplicate and delete buttons)

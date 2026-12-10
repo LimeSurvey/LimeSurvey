@@ -76,13 +76,14 @@ export const Select = ({
 
   // Callers pass activeDisabled already resolved against the survey's active
   // state, so it locks the select on its own.
-  const permissionDisabled =
-    activeDisabled ||
-    (!hasSurveyUpdatePermission && noPermissionDisabled) ||
-    noAccessDisabled
-  const toolTip = activeDisabled
-    ? getTooltipMessages().ACTIVE_DISABLED
-    : getTooltipMessages().NO_PERMISSION
+  const isPermissionMissing =
+    (!hasSurveyUpdatePermission && noPermissionDisabled) || noAccessDisabled
+  const permissionDisabled = activeDisabled || isPermissionMissing
+  // Deactivating the survey wouldn't unlock it: A missing permission comes first
+  const toolTip =
+    activeDisabled && !isPermissionMissing
+      ? getTooltipMessages().ACTIVE_DISABLED
+      : getTooltipMessages().NO_PERMISSION
 
   if (isCreatable && !isMultiselect && value !== null && value !== undefined) {
     // A value that is not one of the options was typed in, so show it as is

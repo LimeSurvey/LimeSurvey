@@ -46,14 +46,13 @@ export const ToggleButtons = ({
   const settingIds = useSettingLabelIds(helpText)
   // The permission of the field's area, by default the survey content
   const hasSurveyUpdatePermission = useAreaUpdatePermission()
-  const isDisabled =
-    disabled ||
-    activeDisabled ||
-    (!hasSurveyUpdatePermission && noPermissionDisabled) ||
-    noAccessDisabled
+  const isPermissionMissing =
+    (!hasSurveyUpdatePermission && noPermissionDisabled) || noAccessDisabled
+  const isDisabled = disabled || activeDisabled || isPermissionMissing
+  // Deactivating the survey wouldn't unlock it: A missing permission comes first
   const toolTip = overlayMessage
     ? overlayMessage
-    : activeDisabled
+    : activeDisabled && !isPermissionMissing
       ? getTooltipMessages().ACTIVE_DISABLED
       : getTooltipMessages().NO_PERMISSION
 

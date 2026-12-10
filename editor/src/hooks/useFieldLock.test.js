@@ -86,10 +86,23 @@ describe('useFieldLock', () => {
     })
   })
 
-  test('names the active survey as the reason, also when permission is missing', () => {
+  // Deactivating the survey wouldn't unlock it: The permission comes first
+  test('names the missing permission as the reason, also on an active survey', () => {
     const { result } = renderFieldLock(
       { activeDisabled: true, noPermissionDisabled: true },
       false
+    )
+
+    expect(result.current).toMatchObject({
+      isDisabled: true,
+      toolTip: NO_PERMISSION,
+    })
+  })
+
+  test('names the active survey as the reason with the permission', () => {
+    const { result } = renderFieldLock(
+      { activeDisabled: true, noPermissionDisabled: true },
+      true
     )
 
     expect(result.current).toMatchObject({

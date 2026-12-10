@@ -26,13 +26,13 @@ export const FormCheck = ({
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
   // The permission of the field's area, by default the survey content
   const hasSurveyUpdatePermission = useAreaUpdatePermission()
-  const disabled =
-    (isSurveyActive && activeDisabled) ||
-    (!hasSurveyUpdatePermission && noPermissionDisabled) ||
-    noAccessDisabled
+  const isPermissionMissing =
+    (!hasSurveyUpdatePermission && noPermissionDisabled) || noAccessDisabled
+  const disabled = (isSurveyActive && activeDisabled) || isPermissionMissing
 
+  // Deactivating the survey wouldn't unlock it: A missing permission comes first
   const toolTip =
-    isSurveyActive && activeDisabled
+    isSurveyActive && activeDisabled && !isPermissionMissing
       ? getTooltipMessages().ACTIVE_DISABLED
       : getTooltipMessages().NO_PERMISSION
 
