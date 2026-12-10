@@ -13,6 +13,15 @@ export const SOFT_MANDATORY = 'S'
 
 export const OTHER_CODE = '-oth-'
 
+// Error codes of the changes the server refuses to save
+export const SAVE_ERROR_CODES = {
+  // A valid change the current state of the survey doesn't allow
+  // (PersistErrorException::CODE_CHANGE_REFUSED)
+  CHANGE_REFUSED: 409,
+  // A change the user may not make (PermissionDeniedException)
+  PERMISSION_DENIED: 403,
+}
+
 export const ignoreUpdate = '_________________________ignore_update________'
 
 export const STATES = {

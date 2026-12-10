@@ -17,14 +17,12 @@ import {
   updateSurveyEntitiesData,
   dayJsHelper,
   RandomNumber,
+  SAVE_ERROR_CODES,
 } from 'helpers'
-
-// Error code of a valid change the current state of the survey doesn't allow (PersistErrorException::CODE_CHANGE_REFUSED)
-const CHANGE_REFUSED_CODE = 409
 
 /**
  * Drops a refused change from the buffer. Only switching "Other" off is refused
- * with CHANGE_REFUSED_CODE: The other changes merged into the same operation
+ * with SAVE_ERROR_CODES.CHANGE_REFUSED: The other changes merged into the same operation
  * (e.g. a new code) stay in the buffer and are saved again. Without "Other" in the
  * operation, the whole operation is dropped, so a refusal is never sent again.
  *
@@ -38,7 +36,7 @@ const dropRefusedChange = (operationsBuffer, error) => {
     error.entity
   )
   if (
-    Number(error.code) === CHANGE_REFUSED_CODE &&
+    Number(error.code) === SAVE_ERROR_CODES.CHANGE_REFUSED &&
     'other' in (operation?.props ?? {})
   ) {
     delete operation.props.other
@@ -227,7 +225,7 @@ export const SurveyLogicProvider = ({ children }) => {
       const refusedChanges = exceptionErrors.filter(
         (error) =>
           error.op === Operations.delete ||
-          Number(error.code) === CHANGE_REFUSED_CODE
+          Number(error.code) === SAVE_ERROR_CODES.CHANGE_REFUSED
       )
       refusedChanges.forEach((error) =>
         dropRefusedChange(mapResult.operationsBuffer, error)

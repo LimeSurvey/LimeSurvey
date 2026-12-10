@@ -9,6 +9,7 @@ import {
   Operations,
   OperationsBuffer,
   QUEUED_ACCESS_MODE_SWITCH_HAS_TOKENS_KEY,
+  SAVE_ERROR_CODES,
   STATES,
 } from 'helpers'
 import { getOperationPermissionStates } from 'helpers/Buffer/getOperationPermissionState'
@@ -26,9 +27,6 @@ import {
   handleSurveyAccessModeChange,
   getSurveyAccessModeOptions,
 } from './surveyAccessModeHandler'
-
-// The server's code for a change the user may not make
-const PERMISSION_DENIED_CODE = 403
 
 export const SurveyAccessModeSelector = ({
   parentName = null,
@@ -196,7 +194,9 @@ export const SurveyAccessModeSelector = ({
         // it again can't help, so the saved access mode is shown again, and
         // the permissions are loaded again
         onError: (failedOperation) => {
-          if (Number(failedOperation?.code) === PERMISSION_DENIED_CODE) {
+          if (
+            Number(failedOperation?.code) === SAVE_ERROR_CODES.PERMISSION_DENIED
+          ) {
             removeOperationFromBuffer(
               survey.sid,
               Operations.update,
