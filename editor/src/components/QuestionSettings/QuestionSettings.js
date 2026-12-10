@@ -28,6 +28,7 @@ import { Setting } from './Setting'
 import { getQuestionSettings } from './getQuestionSettings'
 import { buildSettingsFromAttributes } from './dynamic'
 import { typeChangeKeepsAnswerOptions } from './typeChangeKeepsAnswerOptions'
+import { getSubquestionsOfType } from './getSubquestionsOfType'
 import { getQuestionTypeInfo } from '../QuestionTypes'
 import { ScenarioList } from 'components/ConditionDesigner/ScenarioList'
 import { ConditionDesigner } from 'components/ConditionDesigner/ConditionDesigner'
@@ -257,9 +258,18 @@ export const QuestionSettings = ({ surveyId }) => {
     )
     const deletesAnswerOptions =
       isTypeChange && hasAnswerOptions && !keepsAnswerOptions
+    const subquestions = question.subquestions ?? []
+    const keptSubquestions = isTypeChange
+      ? getSubquestionsOfType(
+          survey.subquestionScales,
+          value.type,
+          subquestions
+        )
+      : subquestions
+    const deletesColumns = keptSubquestions.length < subquestions.length
 
-    if (deletesAnswerOptions && !isTypeChangeConfirmed) {
-      setPendingTypeChange({ qid: question.qid, value })
+    if ((deletesAnswerOptions || deletesColumns) && !isTypeChangeConfirmed) {
+      setPendingTypeChange({ qid: question.qid, value, deletesColumns })
       return
     }
 
@@ -287,11 +297,19 @@ export const QuestionSettings = ({ surveyId }) => {
           updatedQuestion.attributes
         )
         setSurveyRefreshRequired(true)
-      } else if (deletesAnswerOptions) {
-        // The server deletes the answer options and their conditions: Drop queued answer
-        // changes, and reload after saving so other questions' conditions are current
-        removeAnswersFromBuffer(updatedQuestion.qid)
-        handleUpdate({ ...updatedQuestion, ...value, answers: [] })
+      } else if (deletesAnswerOptions || deletesColumns) {
+        // The server deletes the answer options or the columns and the conditions on them:
+        // Drop queued answer changes, and reload after saving so other questions'
+        // conditions are current
+        if (deletesAnswerOptions) {
+          removeAnswersFromBuffer(updatedQuestion.qid)
+        }
+        handleUpdate({
+          ...updatedQuestion,
+          ...value,
+          ...(deletesAnswerOptions && { answers: [] }),
+          ...(deletesColumns && { subquestions: keptSubquestions }),
+        })
         setSurveyRefreshRequired(true)
       } else {
         handleUpdate({ ...updatedQuestion, ...value })
@@ -386,9 +404,15 @@ export const QuestionSettings = ({ surveyId }) => {
         onHide={() => setPendingTypeChange(null)}
         onConfirm={confirmTypeChange}
         title={t('Change question type')}
-        description={t(
-          'Changing the question type will delete its answer options and any conditions on them.'
-        )}
+        description={
+          pendingTypeChange?.deletesColumns
+            ? t(
+                'Changing the question type will delete its columns and any conditions on them.'
+              )
+            : t(
+                'Changing the question type will delete its answer options and any conditions on them.'
+              )
+        }
       />
       <SideBarHeader className="right-side-bar-header primary">
         <div
