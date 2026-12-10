@@ -62,6 +62,15 @@ export const QuestionGroups = ({
   const canModifyGroups = !isSurveyActive && hasSurveyUpdatePermission
 
   const [range, setRange] = useState({ start: 0, end: QUESTION_BATCH_SIZE })
+  // Kept here so a collapsed group stays collapsed after it is unloaded.
+  const [collapsedGroups, setCollapsedGroups] = useState(() => new Set())
+  const setGroupOpen = (groupKey, isOpen) =>
+    setCollapsedGroups((current) => {
+      if (current.has(groupKey) === !isOpen) return current
+      const next = new Set(current)
+      isOpen ? next.delete(groupKey) : next.add(groupKey)
+      return next
+    })
   const prependAnchor = useRef(null)
   const handledJump = useRef()
   const { groups, itemCount, questionItems } = useMemo(() => {
@@ -141,7 +150,10 @@ export const QuestionGroups = ({
         top: element.getBoundingClientRect().top,
       }
     }
-    setRange({ start: Math.max(0, start - QUESTION_BATCH_SIZE), end })
+    setRange((current) => ({
+      ...current,
+      start: Math.max(0, start - QUESTION_BATCH_SIZE),
+    }))
   }
 
   const handleUpdate = (index, questionGroup) => {
@@ -251,12 +263,13 @@ export const QuestionGroups = ({
       {questionGroups.map((questionGroup, index) => {
         const { firstItem, endItem, firstQuestionNumber } = groups[index]
         if (firstItem >= end || endItem <= start) return null
+        const groupKey = questionGroup.appKey || questionGroup.gid
 
         return (
-          <div
-            key={`questionGroup-${questionGroup.appKey || questionGroup.gid}`}
-          >
+          <div key={`questionGroup-${groupKey}`}>
             <QuestionGroup
+              isOpen={!collapsedGroups.has(groupKey)}
+              onOpenChange={(isOpen) => setGroupOpen(groupKey, isOpen)}
               language={language}
               questionGroup={questionGroup}
               update={(questionGroup) => handleUpdate(index, questionGroup)}
@@ -276,7 +289,12 @@ export const QuestionGroups = ({
       {end < itemCount && (
         <QuestionBatchBoundary
           key={`after-${end}`}
-          onReach={() => setRange({ start, end: end + QUESTION_BATCH_SIZE })}
+          onReach={() =>
+            setRange((current) => ({
+              ...current,
+              end: end + QUESTION_BATCH_SIZE,
+            }))
+          }
         />
       )}
     </div>

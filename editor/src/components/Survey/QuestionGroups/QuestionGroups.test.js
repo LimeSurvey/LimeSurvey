@@ -21,8 +21,10 @@ jest.mock('./QuestionGroup', () => ({
     firstVisibleQuestion,
     endVisibleQuestion,
     update,
+    isOpen,
+    onOpenChange,
   }) => (
-    <div data-testid="visible-group">
+    <div data-testid="visible-group" data-open={isOpen}>
       {questionGroup.gid} {language}
       {questionGroup.questions
         .slice(firstVisibleQuestion, endVisibleQuestion)
@@ -33,6 +35,9 @@ jest.mock('./QuestionGroup', () => ({
         ))}
       <button onClick={() => update({ ...questionGroup, edited: true })}>
         Edit group {questionGroup.gid}
+      </button>
+      <button onClick={() => onOpenChange(!isOpen)}>
+        Toggle group {questionGroup.gid}
       </button>
     </div>
   ),
@@ -168,4 +173,44 @@ test('centers a sidebar jump inside an already loaded range', () => {
   expect(visibleQuestions()[0]).toHaveTextContent('5 (5)')
   expect(visibleQuestions()[10]).toBe(target)
   expect(visibleQuestions()[20]).toHaveTextContent('25 (25)')
+})
+
+test('loads the batches above and below when both edges are reached together', () => {
+  const editor = (focused) => {
+    useFocused.mockReturnValue({ focused })
+    return <QuestionGroups questionGroups={questionGroups} />
+  }
+  const { rerender } = render(editor({}), { wrapper: MemoryRouter })
+  rerender(editor({ gid: 31, qid: 305 }))
+  expect(visibleQuestions()).toHaveLength(21)
+
+  const before = visibleGroup(30).parentElement.previousElementSibling
+  const after = visibleGroup(32).parentElement.nextElementSibling
+  act(() => {
+    observers.get(before)([{ target: before, isIntersecting: true }])
+    observers.get(after)([{ target: after, isIntersecting: true }])
+  })
+
+  expect(visibleQuestions()).toHaveLength(41)
+  expect(visibleQuestions()[0]).toHaveTextContent('285 (285)')
+  expect(visibleQuestions()[40]).toHaveTextContent('325 (325)')
+})
+
+test('keeps a collapsed group collapsed after it was unloaded', () => {
+  const editor = (focused) => {
+    useFocused.mockReturnValue({ focused })
+    return <QuestionGroups questionGroups={questionGroups} />
+  }
+  const { rerender } = render(editor({}), { wrapper: MemoryRouter })
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle group 1' }))
+  expect(visibleGroup(1)).toHaveAttribute('data-open', 'false')
+
+  rerender(editor({ gid: 40, qid: 395 }))
+  expect(
+    screen.queryByRole('button', { name: 'Toggle group 1' })
+  ).not.toBeInTheDocument()
+
+  rerender(editor({ gid: 1 }))
+  expect(visibleGroup(1)).toHaveAttribute('data-open', 'false')
+  expect(visibleGroup(2)).toHaveAttribute('data-open', 'true')
 })

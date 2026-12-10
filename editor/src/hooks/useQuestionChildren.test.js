@@ -486,6 +486,45 @@ describe('image settings of image select options', () => {
     ).toEqual({ en: JSON.stringify({ A2: { width: 999 } }) })
   })
 
+  test('an upload finishing after its question editor was unloaded saves without focusing it', () => {
+    queryClient.setQueryData([STATES.SURVEY], { survey: { sid: 1 } })
+    queryClient.setQueryData([STATES.BUFFER], [])
+    const answers = [serverAnswer(11, 'A1', 0), serverAnswer(12, 'A2', 0)]
+    const question = {
+      qid: QID,
+      questionThemeName: 'image_select-listradio',
+      attributes: imageAttributes,
+      answers,
+    }
+    const handleUpdate = jest.fn()
+    const handleUpdateWithoutFocus = jest.fn()
+    const { result, unmount } = renderHook(
+      () =>
+        useQuestionChildren({
+          question,
+          handleUpdate,
+          handleUpdateWithoutFocus,
+          isFocused: true,
+          surveySettings: { languages: ['en'] },
+          language: 'en',
+        }),
+      { wrapper }
+    )
+    // A sidebar jump unloads the focused question while its upload runs.
+    const uploadHandler = result.current.handleChildLUpdate
+    unmount()
+
+    uploadHandler(
+      '/upload/surveys/1/images/new.jpg',
+      0,
+      answers,
+      Entities.answer
+    )
+
+    expect(handleUpdate).not.toHaveBeenCalled()
+    expect(handleUpdateWithoutFocus).toHaveBeenCalledTimes(1)
+  })
+
   test('an upload finishing after another question was focused saves without focusing this one', () => {
     queryClient.setQueryData([STATES.SURVEY], { survey: { sid: 1 } })
     queryClient.setQueryData([STATES.BUFFER], [])

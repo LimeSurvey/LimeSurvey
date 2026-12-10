@@ -21,8 +21,12 @@ export const QuestionGroup = ({
   firstVisibleQuestion,
   endVisibleQuestion,
   surveySettings,
+  isOpen,
+  onOpenChange,
 }) => {
-  const [showQuestions, setShowQuestions] = useState(true)
+  const [ownShowQuestions, setOwnShowQuestions] = useState(true)
+  const showQuestions = isOpen ?? ownShowQuestions
+  const setShowQuestions = onOpenChange ?? setOwnShowQuestions
   const [, setFocusDescription] = useState(false)
   const [highlightQuestionGroup, setHighlightQuestionGroup] = useState(false)
   const [errors, setErrors] = useState('')
