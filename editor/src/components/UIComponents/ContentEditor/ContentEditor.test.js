@@ -8,18 +8,47 @@ import userEvent from '@testing-library/user-event'
 import { renderWithProviders, setSurveyUpdatePermission } from 'tests/testUtils'
 import { ContentEditor } from './ContentEditor'
 
+// The change handler the toolbar editor got, to call it as a typed change
+const mockTinyMce = {}
+
 jest.mock('./TinyMCE/TinyMCE', () => {
   const React = require('react')
 
   return {
-    TinyMCE: ({ testId = 'content-editor' }) =>
-      React.createElement('div', {
+    TinyMCE: ({ testId = 'content-editor', handleOnChange }) => {
+      mockTinyMce.handleOnChange = handleOnChange
+      return React.createElement('div', {
         'data-testid': `${testId}-tinymce`,
-      }),
+      })
+    },
   }
 })
 
 describe('ContentEditor', () => {
+  // The toolbar editor then puts the saved text back
+  test.each([
+    [false, false],
+    [undefined, undefined],
+  ])(
+    'Should tell the toolbar editor when the change was refused (update returns %s)',
+    async (updateResult, expected) => {
+      await setSurveyUpdatePermission(true)
+      // In a wrapper: The test wrapper would replace the update prop
+      await renderWithProviders(
+        <div>
+          <ContentEditor
+            testId="content-editor"
+            value="Saved text"
+            showToolbar={true}
+            update={() => updateResult}
+          />
+        </div>
+      )
+
+      expect(mockTinyMce.handleOnChange('Typed text')).toBe(expected)
+    }
+  )
+
   test('Should have the value "random text 123"', async () => {
     await renderWithProviders(
       <ContentEditor testId="content-editor" placeholder="Enter your comment" />

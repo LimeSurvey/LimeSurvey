@@ -9,17 +9,26 @@ import surveyData from 'helpers/data/survey-detail.json'
 import { SurveyFooter } from './SurveyFooter'
 import { SurveyHeader } from './SurveyHeader'
 
+// What the editor's update returned: false makes it show the saved text again
+let mockUpdateResults = []
+
 // Instead of the shared mocks' editor, which never saves: Saves on click
 jest.mock('components/UIComponents', () => ({
   ...jest.requireActual('components/UIComponents'),
   ContentEditor: ({ testId, update }) => (
-    <button data-testid={testId} onClick={() => update('Changed text')} />
+    <button
+      data-testid={testId}
+      onClick={() => mockUpdateResults.push(update('Changed text'))}
+    />
   ),
 }))
 
 describe('Survey texts whose save is refused', () => {
   // Changes are only queued for the open survey
-  beforeEach(() => queryClient.setQueryData([STATES.SURVEY], surveyData))
+  beforeEach(() => {
+    queryClient.setQueryData([STATES.SURVEY], surveyData)
+    mockUpdateResults = []
+  })
   afterEach(() => setAppState(STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION, true))
 
   // In a wrapper: The test wrapper would replace the update prop of its child
@@ -53,6 +62,8 @@ describe('Survey texts whose save is refused', () => {
   test.each([
     ['header', 'survey-header-welcome-description', true],
     ['header', 'survey-header-welcome-description', false],
+    ['header', 'survey-header-welcome-title', true],
+    ['header', 'survey-header-welcome-title', false],
     ['footer', 'survey-footer-end-text-content-editor', true],
     ['footer', 'survey-footer-end-text-content-editor', false],
   ])(
@@ -69,6 +80,8 @@ describe('Survey texts whose save is refused', () => {
       await userEvent.click(await screen.findByTestId(testId))
 
       expect(update).toHaveBeenCalledTimes(hasPermission ? 1 : 0)
+      // Refused: The editor is told, to show the saved text again
+      expect(mockUpdateResults).toEqual([hasPermission ? undefined : false])
     }
   )
 })

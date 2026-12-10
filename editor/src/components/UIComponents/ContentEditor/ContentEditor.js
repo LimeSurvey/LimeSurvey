@@ -92,7 +92,8 @@ export const ContentEditor = ({
       return
     }
 
-    update(changeValue)
+    // false: Refused, the toolbar editor shows the saved text again
+    return update(changeValue)
   }
 
   useEffect(() => {

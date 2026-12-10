@@ -48,9 +48,10 @@ export const SurveyFooter = ({
       .update({
         [language]: updateData[language],
       })
-    // Refused, e.g. without the texts permission: The edit isn't shown as saved
+    // Refused, e.g. without the texts permission: The edit isn't shown as
+    // saved, and the editor shows the saved text again
     if (!addToBuffer(operation)) {
-      return
+      return false
     }
     update({ languageSettings: updateData })
   }

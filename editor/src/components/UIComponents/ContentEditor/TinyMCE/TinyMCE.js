@@ -91,7 +91,13 @@ export const TinyMCE = ({
       return
     }
 
-    handleOnChange(newValue)
+    // Refused, e.g. the permission was taken away while typing: Nothing was
+    // saved, so the saved text is shown again
+    if (handleOnChange(newValue) === false) {
+      editorRef.current?.setContent(value)
+      editorValueRef.current = value
+      return
+    }
     editorValueRef.current = newValue
   }
 
