@@ -240,11 +240,11 @@ class SurveymenuEntries extends LSActiveRecord
     public static function returnCombinedMenuLink($data)
     {
         if ($data->menu_link) {
-            return $data->menu_link;
+            return CHtml::encode($data->menu_link);
         } else {
-            return gT('Action: ') . $data->action . ', <br/>'
-            . gT('Template: ') . $data->template . ', <br/>'
-            . gT('Partial: ') . $data->partial;
+            return gT('Action: ') . CHtml::encode($data->action) . ', <br/>'
+            . gT('Template: ') . CHtml::encode($data->template) . ', <br/>'
+            . gT('Partial: ') . CHtml::encode($data->partial);
         }
     }
 
@@ -402,14 +402,14 @@ class SurveymenuEntries extends LSActiveRecord
             [
                 'name'  => 'menu_link',
                 'value' => 'SurveymenuEntries::returnCombinedMenuLink($data)',
-                'type'  => 'text'
+                'type'  => 'raw'
             ],
             [
                 'name' => 'language',
             ],
             [
                 'name'  => 'permission',
-                'value' => '$data->permission ? $data->permission."<br/> => ". $data->permission_grade : ""',
+                'value' => '$data->permission ? CHtml::encode($data->permission)."<br/> => ". CHtml::encode($data->permission_grade) : ""',
                 'type'  => 'raw'
             ],
             [
@@ -424,7 +424,7 @@ class SurveymenuEntries extends LSActiveRecord
             ],
             [
                 'name'   => 'user_id',
-                'value'  => '$data->user_id ? $data->user->full_name : "<i class=\'ri-subtract-fill\'></i>"',
+                'value'  => '$data->user_id ? CHtml::encode($data->user->full_name) : "<i class=\'ri-subtract-fill\'></i>"',
                 'type'   => 'raw',
                 'filter' => $this->getUserOptions()
             ],
@@ -452,7 +452,7 @@ class SurveymenuEntries extends LSActiveRecord
             ),
             array(
                 'name' => 'title',
-                'type' => 'raw'
+                'type' => 'text'
             ),
             array(
                 'name' => 'name',
@@ -462,9 +462,8 @@ class SurveymenuEntries extends LSActiveRecord
             ),
             array(
                 'header' => gT('Menu'),
-                'value' => ''
-                . '"<a class=\"".$data->menu_class."\" title=\"".$data->menu_description."\" data-bs-toggle="tooltip" >'
-                . '".SurveymenuEntries::returnMenuIcon($data)." ".$data->menu_title."</a>"',
+                'value' => 'CHtml::tag("a", array("class" => $data->menu_class, "title" => $data->menu_description, "data-bs-toggle" => "tooltip"), '
+                . 'SurveymenuEntries::returnMenuIcon($data) . " " . CHtml::encode($data->menu_title))',
                 'type' => 'raw'
             ),
             array(
@@ -477,7 +476,7 @@ class SurveymenuEntries extends LSActiveRecord
             ),
             array(
                 'name' => 'permission',
-                'value' => '$data->permission ? $data->permission."<br/> => ". $data->permission_grade : ""',
+                'value' => '$data->permission ? CHtml::encode($data->permission)."<br/> => ". CHtml::encode($data->permission_grade) : ""',
                 'type' => 'raw'
             ),
             array(
