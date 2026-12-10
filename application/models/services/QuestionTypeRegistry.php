@@ -9,27 +9,28 @@ use LimeSurvey\PluginManager\PluginEvent;
  * 'listQuestionTypes' event. Code that needs to know something about a question type asks this
  * registry instead of checking type codes itself.
  *
- * A plugin adds its question types like this:
+ * A plugin adds its question types like this, here a type that works like the core short text type:
  *
  *     $this->subscribe('listQuestionTypes');
  *     ...
  *     public function listQuestionTypes()
  *     {
  *         $this->getEvent()->append('questionTypes', [
- *             'demo_text' => [
- *                 'description' => 'Demo text',
- *                 'group'       => 'Text questions',
- *                 'import'      => 'DemoPlugin.questiontypes.*',
- *                 'renderer'    => 'RenderDemoText',
- *                 'dataSet'     => 'DataSetDemoText',
- *                 'storesLike'  => 'S',
+ *             'my_short_text' => [
+ *                 'description'    => 'My short text',
+ *                 'group'          => 'Text questions',
+ *                 'import'         => 'questiontypes.ShortFreeText.*',
+ *                 'renderer'       => 'RenderShortFreeText',
+ *                 'dataSet'        => 'DataSetShortFreeText',
+ *                 'storesLike'     => \Question::QT_S_SHORT_FREE_TEXT,
+ *                 'editorCategory' => 'text',
  *             ],
  *         ]);
  *     }
  *
  * A definition has two parts: The keys of DEFAULTS describe the type, QuestionType::modelsAttributes()
- * returns them. The keys of IMPLEMENTATION_DEFAULTS name the classes that implement it, getImplementation()
- * returns them. Other keys are left out.
+ * returns them. The keys of IMPLEMENTATION_DEFAULTS say how it is implemented and where the new editor
+ * offers it, getImplementation() returns them. Other keys are left out.
  *
  * A plugin type code has 2 to 30 letters, digits or underscores and starts with a letter: Core types use
  * one character, so plugin types can't collide with them, and 30 is the length of the type column of the
@@ -62,7 +63,10 @@ class QuestionTypeRegistry
      *      'themeFolder' is the folder with the config.xml of the base question theme of the type, absolute or
      *      relative to the root directory, see getThemeFolder() and installThemes(),
      *      'answerFormatter' is a static method ('Class::method') that returns a stored answer as plain text for
-     *      the response view, the notifications and the printable answers, see formatAnswer()
+     *      the response view, the notifications and the printable answers, see formatAnswer(),
+     *      'editorCategory' is the name of the category of react/questiontypes.xml in which the question type
+     *      selector of the new editor offers the type, and 'editorSortOrder' (an integer) its place in that
+     *      category: Without a category the new editor doesn't offer the type
      */
     public const IMPLEMENTATION_DEFAULTS = [
         'import'          => null,
@@ -71,7 +75,12 @@ class QuestionTypeRegistry
         'storesLike'      => null,
         'themeFolder'     => null,
         'answerFormatter' => null,
+        'editorCategory'  => null,
+        'editorSortOrder' => null,
     ];
+
+    /** @var string[] keys of IMPLEMENTATION_DEFAULTS that are integers, the others are strings */
+    private const IMPLEMENTATION_INTEGER_KEYS = ['editorSortOrder'];
 
     /**
      * @var string[] keys of DEFAULTS that depend on how the answers are stored: A plugin type that stores its
@@ -444,11 +453,19 @@ class QuestionTypeRegistry
                 self::IMPLEMENTATION_DEFAULTS,
                 array_intersect_key($definition, self::IMPLEMENTATION_DEFAULTS)
             );
-            $notStrings = array_filter($implementation, function ($value) {
+            $integerKeys = array_flip(self::IMPLEMENTATION_INTEGER_KEYS);
+            $notStrings = array_filter(array_diff_key($implementation, $integerKeys), function ($value) {
                 return $value !== null && !is_string($value);
             });
             if (!empty($notStrings)) {
                 $this->logInvalidType($code, implode(', ', array_keys($notStrings)) . ' must be a string');
+                continue;
+            }
+            $notIntegers = array_filter(array_intersect_key($implementation, $integerKeys), function ($value) {
+                return $value !== null && !is_int($value);
+            });
+            if (!empty($notIntegers)) {
+                $this->logInvalidType($code, implode(', ', array_keys($notIntegers)) . ' must be an integer');
                 continue;
             }
             $storesLike = $implementation['storesLike'];

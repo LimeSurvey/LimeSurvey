@@ -180,6 +180,8 @@ class QuestionTypeRegistryTest extends TestBaseClass
                 'storesLike'      => null,
                 'themeFolder'     => null,
                 'answerFormatter' => null,
+                'editorCategory'  => null,
+                'editorSortOrder' => null,
             ],
             $registry->getImplementation('demo_text')
         );
@@ -246,6 +248,8 @@ class QuestionTypeRegistryTest extends TestBaseClass
         $pluginTypes['no_array'] = 'Not an array';
         $pluginTypes['bad_renderer'] = ['renderer' => ['not', 'a', 'class name']];
         $pluginTypes['bad_storage'] = ['storesLike' => 'demo_text'];
+        $pluginTypes['bad_category'] = ['editorCategory' => ['text']];
+        $pluginTypes['bad_sort_order'] = ['editorSortOrder' => '5'];
         $pluginTypes[str_repeat('a', 30)] = ['description' => 'Longest valid code'];
         $this->subscribeTestPlugin($pluginTypes);
 

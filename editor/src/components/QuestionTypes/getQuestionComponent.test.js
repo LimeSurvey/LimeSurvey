@@ -110,7 +110,7 @@ describe('isPluginQuestionTheme', () => {
 
   it('is false for a plugin question theme without a view component', () => {
     registerPluginQuestionTypes({
-      demo_preview_only: { preview: PluginPreview, category: 'text' },
+      demo_preview_only: { preview: PluginPreview },
       // The editor shows a question with its view component, without one it stays empty
       demo_edit_only: { edit: PluginEdit },
     })

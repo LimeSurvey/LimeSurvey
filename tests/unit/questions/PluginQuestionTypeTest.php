@@ -120,6 +120,19 @@ class PluginQuestionTypeTest extends TestBaseClass
     }
 
     /**
+     * The new editor offers the type in the category and at the place its definition names.
+     *
+     * @return void
+     */
+    public function testNewEditorOffersTheTypeInItsCategory(): void
+    {
+        $questionType = $this->getEditorQuestionTypes()[self::TYPE];
+
+        $this->assertSame('text', $questionType['category']);
+        $this->assertSame(5, $questionType['sortOrder']);
+    }
+
+    /**
      * Both question type selectors list the type already in the request in which its base theme is installed,
      * e.g. the first request after the plugin was activated.
      *
@@ -559,6 +572,8 @@ class PluginQuestionTypeTest extends TestBaseClass
                         'storesLike'      => \Question::QT_S_SHORT_FREE_TEXT,
                         'themeFolder'     => $this->themeFolder,
                         'answerFormatter' => PluginQuestionTypeTest::class . '::formatAnswer',
+                        'editorCategory'  => 'text',
+                        'editorSortOrder' => 5,
                     ],
                 ]);
             }

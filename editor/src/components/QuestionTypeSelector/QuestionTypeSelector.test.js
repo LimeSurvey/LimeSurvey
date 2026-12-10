@@ -82,27 +82,31 @@ describe('getQuestionItemsList', () => {
     expect(list[0].items.map((item) => item.theme)).toEqual(['yesno'])
   })
 
-  test('Should offer a plugin question type in the category its editor entry names', () => {
+  test('Should offer a plugin question type with a view component in the category the backend sends', () => {
     const PluginView = () => null
     mockPluginQuestionTypes = {
-      demo_text: { view: PluginView, category: 'second' },
+      demo_text: { view: PluginView },
       no_category: { view: PluginView },
-      no_view: { category: 'first' },
+      no_view: { cell: PluginView },
       // A core question theme the editor doesn't support: A plugin can't make it supported
-      hugefreetext: { view: PluginView, category: 'first' },
+      hugefreetext: { view: PluginView },
     }
 
     try {
-      // react/questiontypes.xml doesn't list plugin question types: No category and sort order from the server
-      const unlisted = { category: null, sortOrder: null }
+      // The backend takes the category and sort order of a plugin type from its definition
       const list = getQuestionItemsList(categories, {
-        demo_text: makeType('demo_text', { type: 'demo_text', ...unlisted }),
+        demo_text: makeType('demo_text', {
+          type: 'demo_text',
+          category: 'second',
+          sortOrder: 1000,
+        }),
         no_category: makeType('no_category', {
           type: 'no_category',
-          ...unlisted,
+          category: null,
+          sortOrder: null,
         }),
-        no_view: makeType('no_view', { type: 'no_view', ...unlisted }),
-        hugefreetext: makeType('hugefreetext', { type: 'U', ...unlisted }),
+        no_view: makeType('no_view', { type: 'no_view' }),
+        hugefreetext: makeType('hugefreetext', { type: 'U' }),
         yesno: makeType('yesno', { type: 'Y', category: 'second' }),
       })
 

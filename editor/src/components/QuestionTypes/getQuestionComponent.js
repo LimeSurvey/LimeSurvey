@@ -9,7 +9,7 @@ import { getQuestionTypeInfo } from './getQuestionTypeInfo'
  * They are read when they are needed, not when this module is loaded: A plugin registry may import
  * components that import this module.
  *
- * @returns {Object<string, {view: ?Function, edit: ?Function, preview: ?Function, cell: ?Function, category: ?string, sortOrder: ?number}>}
+ * @returns {Object<string, {view: ?Function, edit: ?Function, preview: ?Function, cell: ?Function}>}
  *   The editor entries of the plugin question types
  */
 export const getPluginQuestionTypes = () =>
