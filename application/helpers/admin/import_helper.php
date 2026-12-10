@@ -1249,25 +1249,25 @@ function XMLImportLabelsets($sFullFilePath, $options)
     if ($xml === null || $xml->LimeSurveyDocType != 'Label set') {
         return ['fatalerror' => getInvalidXMLImportFileError($sInvalidFileError, $aXMLErrors)];
     }
-    $aAllXMLErrors = $aXMLErrors;
     $aLSIDReplacements = $aLIDReplacements = $results = [];
     $results['labelsets'] = 0;
     $results['labels'] = 0;
     $results['warnings'] = array();
     $aImportedLabelSetIDs = array();
-    $aLabelSetRows = getIntactXMLImportRows($xml->labelsets, $aXMLErrors, $results['warnings']);
-    if ($aAllXMLErrors && empty($aLabelSetRows)) {
+    $aLabelSetRows = getXMLImportRowList($sFullFilePath, 'labelsets', $results['warnings'], '', $iDamagedRows);
+    if ($aXMLErrors && empty($aLabelSetRows)) {
         // Nothing can be imported from the damaged file
-        return ['fatalerror' => getInvalidXMLImportFileError($sInvalidFileError, $aAllXMLErrors)];
+        return ['fatalerror' => getInvalidXMLImportFileError($sInvalidFileError, $aXMLErrors)];
     }
-    $aLabelRows = getIntactXMLImportRows($xml->labels, $aXMLErrors, $results['warnings']);
+    $aLabelRows = getXMLImportRowList($sFullFilePath, 'labels', $results['warnings'], '', $iDamagedLabels);
     // Files of LimeSurvey versions before 4 have the label texts in the labels table
     $bHasLabelL10ns = isset($xml->label_l10ns->rows->row);
-    $aLabelL10nRows = getIntactXMLImportRows($xml->label_l10ns, $aXMLErrors, $results['warnings']);
+    $aLabelL10nRows = getXMLImportRowList($sFullFilePath, 'label_l10ns', $results['warnings'], '', $iDamagedLabelL10ns);
+    $iDamagedRows += $iDamagedLabels + $iDamagedLabelL10ns;
     $sNotSaved = gT("This entry could not be saved and was skipped.");
 
     // Import label sets table ===================================================================================
-    foreach ($aLabelSetRows as $row) {
+    foreach ($aLabelSetRows as [$iLine, $row]) {
         $insertdata = array();
         foreach ($row as $key => $value) {
             $insertdata[(string) $key] = (string) $value;
@@ -1280,7 +1280,7 @@ function XMLImportLabelsets($sFullFilePath, $options)
         $arLabelset->setAttributes($insertdata);
         $arLabelset->setAttribute('owner_id', App()->user->getId());
         if (!$arLabelset->save()) {
-            $results['warnings'][] = formatXMLImportWarning('', dom_import_simplexml($row)->getLineNo(), $sNotSaved);
+            $results['warnings'][] = formatXMLImportWarning('', $iLine, $sNotSaved);
             continue;
         }
         $aLSIDReplacements[$iOldLabelSetID] = $arLabelset->lid; // add old and new lsid to the mapping array
@@ -1289,7 +1289,7 @@ function XMLImportLabelsets($sFullFilePath, $options)
     }
 
     // Import labels table ===================================================================================
-    foreach ($aLabelRows as $row) {
+    foreach ($aLabelRows as [$iLine, $row]) {
         $insertdata = [];
         $insertdataLS = [];
         foreach ($row as $key => $value) {
@@ -1297,7 +1297,7 @@ function XMLImportLabelsets($sFullFilePath, $options)
         }
         if (!isset($aLSIDReplacements[$insertdata['lid'] ?? ''])) {
             // The label set of the label is missing or was not saved
-            $results['warnings'][] = formatXMLImportWarning('', dom_import_simplexml($row)->getLineNo(), $sNotSaved);
+            $results['warnings'][] = formatXMLImportWarning('', $iLine, $sNotSaved);
             continue;
         }
         $insertdata['lid'] = $aLSIDReplacements[$insertdata['lid']];
@@ -1334,7 +1334,7 @@ function XMLImportLabelsets($sFullFilePath, $options)
             $aLIDReplacements[$iOldLabelID] = $arLabel->id;
         }
         if (!$bSaved) {
-            $results['warnings'][] = formatXMLImportWarning('', dom_import_simplexml($row)->getLineNo(), $sNotSaved);
+            $results['warnings'][] = formatXMLImportWarning('', $iLine, $sNotSaved);
             continue;
         }
 
@@ -1342,7 +1342,7 @@ function XMLImportLabelsets($sFullFilePath, $options)
     }
 
     // Import label_l10ns table ===================================================================================
-    foreach ($aLabelL10nRows as $row) {
+    foreach ($aLabelL10nRows as [$iLine, $row]) {
         $insertdata = [];
         foreach ($row as $key => $value) {
             $insertdata[(string) $key] = (string) $value;
@@ -1352,10 +1352,13 @@ function XMLImportLabelsets($sFullFilePath, $options)
         $arLabelL10n->setAttributes($insertdata);
         if ($insertdata['label_id'] === null || !$arLabelL10n->save()) {
             // The label of the text is missing or was not saved, or the text is invalid
-            $results['warnings'][] = formatXMLImportWarning('', dom_import_simplexml($row)->getLineNo(), $sNotSaved);
+            $results['warnings'][] = formatXMLImportWarning('', $iLine, $sNotSaved);
         }
     }
-    $results['warnings'] = array_merge($results['warnings'], getXMLImportDamageWarnings($aXMLErrors));
+    if ($iDamagedRows === 0) {
+        // The damage is outside the entries
+        $results['warnings'] = array_merge($results['warnings'], getXMLImportDamageWarnings($aXMLErrors));
+    }
 
     //CHECK FOR DUPLICATE LABELSETS
 
@@ -1374,8 +1377,9 @@ function XMLImportLabelsets($sFullFilePath, $options)
 }
 
 /**
- * Loads a LimeSurvey XML data file (label sets, participants, responses, timings) in libxml recover mode.
- * libxml then reads past damaged parts instead of stopping at the first error, so the intact rows can still be imported.
+ * Loads a LimeSurvey XML data file (label sets, participants, timings) in libxml recover mode.
+ * libxml then reads past damaged parts instead of stopping at the first error, so the document type and the
+ * other data outside the rows can still be read. Use readXMLImportRows() for the rows.
  *
  * @param string $sFullFilePath Full path of the file
  * @param array<int, string>|null $aXMLErrors Gets the first XML error message of each line with errors, by line
@@ -1393,76 +1397,289 @@ function loadXMLImportFile($sFullFilePath, &$aXMLErrors)
     try {
         $oDocument = new DOMDocument();
         $oDocument->recover = true;
-        $bLoaded = $oDocument->loadXML($sXMLdata, LIBXML_NONET | LIBXML_BIGLINES);
-        foreach (libxml_get_errors() as $oError) {
-            if ($oError->level >= LIBXML_ERR_ERROR && !isset($aXMLErrors[$oError->line])) {
-                $aXMLErrors[$oError->line] = trim($oError->message);
-            }
-        }
+        $bParsed = $oDocument->loadXML($sXMLdata, LIBXML_NONET | LIBXML_BIGLINES);
+        $aXMLErrors = getXMLImportErrors();
     } finally {
         libxml_clear_errors();
         libxml_use_internal_errors($bPreviousUseInternalErrors);
     }
-    ksort($aXMLErrors);
-    if (!$bLoaded || $oDocument->documentElement === null) {
+    if (!$bParsed || $oDocument->documentElement === null) {
         return null;
     }
     return simplexml_import_dom($oDocument);
 }
 
 /**
- * Returns the intact rows of a table of a LimeSurvey XML data file and adds a warning for each damaged row.
- * A row is damaged if libxml reported an error between its start and the start of the next row, or of whatever
- * follows the table for the last row. Rows that start on the same line are all damaged by an error on that line.
+ * Reads a LimeSurvey XML data file once as a stream, without keeping it in memory, and returns its XML errors.
+ * Use it for files that can be too big to load at once, like response files.
  *
- * @param SimpleXMLElement|null $oTable The table element, e.g. $xml->responses
- * @param array<int, string> $aXMLErrors XML error messages by line: the errors inside the damaged rows are removed
+ * @param string $sFullFilePath Full path of the file
+ * @param string|null $sDocType Gets the document type (LimeSurveyDocType), or null if it could not be read
+ * @return array<int, string> The first XML error message of each line with errors, by line. Reading stops at the first fatal error.
+ */
+function checkXMLImportFile($sFullFilePath, &$sDocType)
+{
+    $sDocType = null;
+    $bPreviousUseInternalErrors = libxml_use_internal_errors(true);
+    libxml_clear_errors();
+    try {
+        $oReader = new XMLReader();
+        if ($oReader->open($sFullFilePath, null, LIBXML_NONET | LIBXML_BIGLINES)) {
+            while ($oReader->read()) {
+                if ($sDocType === null && $oReader->nodeType === XMLReader::ELEMENT && $oReader->name === 'LimeSurveyDocType') {
+                    $sDocType = $oReader->readString();
+                }
+            }
+            $oReader->close();
+        }
+        $aXMLErrors = getXMLImportErrors();
+    } finally {
+        libxml_clear_errors();
+        libxml_use_internal_errors($bPreviousUseInternalErrors);
+    }
+    if (empty($aXMLErrors) && $sDocType === null && filesize($sFullFilePath) === 0) {
+        $aXMLErrors[1] = 'Document is empty';
+    }
+    return $aXMLErrors;
+}
+
+/**
+ * Returns the errors that libxml collected while internal errors are used, without clearing them.
+ *
+ * @return array<int, string> The first error message of each line with errors, by line
+ */
+function getXMLImportErrors()
+{
+    $aXMLErrors = [];
+    foreach (libxml_get_errors() as $oError) {
+        if ($oError->level >= LIBXML_ERR_ERROR && !isset($aXMLErrors[$oError->line])) {
+            $aXMLErrors[$oError->line] = trim($oError->message);
+        }
+    }
+    ksort($aXMLErrors);
+    return $aXMLErrors;
+}
+
+/**
+ * Reads the rows of a table of a LimeSurvey XML data file one by one, as a stream.
+ *
+ * Each row is cut out of the file text and parsed on its own, so a damaged row is skipped while the rows before
+ * and after it are still read, also when all rows are on one line as in response files. A row is damaged if it
+ * is not well-formed XML, if it has no end tag before the next row or the end of the table, or if only its end
+ * tag was found. CDATA sections are skipped while looking for the row tags.
+ *
+ * @param string $sFullFilePath Full path of the file
+ * @param string $sTable Table element name, e.g. 'responses'
  * @param string[] $aWarnings Gets a warning for each damaged row
  * @param string $sFileName File name shown in the warnings, empty to show only the line
- * @return SimpleXMLElement[] The intact rows in file order
+ * @return Generator<int, SimpleXMLElement, mixed, int> The intact rows in file order, keyed by their line in the file (several rows can have the same line). Returns the number of damaged rows.
  */
-function getIntactXMLImportRows($oTable, array &$aXMLErrors, array &$aWarnings, $sFileName = '')
+function readXMLImportRows($sFullFilePath, $sTable, array &$aWarnings, $sFileName = '')
 {
-    if (!isset($oTable->rows->row)) {
-        return [];
+    $rFile = fopen($sFullFilePath, 'rb');
+    if ($rFile === false) {
+        return 0;
     }
-    $aRows = [];
-    foreach ($oTable->rows->row as $oRow) {
-        $aRows[] = $oRow;
-    }
-    // The last row ends where the next element after the table starts, or at the end of the file
-    $iTableEnd = PHP_INT_MAX;
-    for ($oNode = dom_import_simplexml($oTable); $oNode !== null && $iTableEnd === PHP_INT_MAX; $oNode = $oNode->parentNode) {
-        for ($oNext = $oNode->nextSibling; $oNext !== null; $oNext = $oNext->nextSibling) {
-            if ($oNext->nodeType === XML_ELEMENT_NODE) {
-                $iTableEnd = $oNext->getLineNo();
+    $sPattern = '/<!\[CDATA\[|<(\/?)(rows?|' . preg_quote($sTable, '/') . ')>/';
+    $sBuffer = '';
+    $iPos = 0; // Where the search for the next tag continues
+    $iSegment = 0; // Start of the current row, or end of the previous row
+    $aLine = [1, 0]; // Line in the file of a position in the buffer
+    $iDamagedRows = 0;
+    $bInTable = $bInRows = $bInRow = false;
+    try {
+        while (true) {
+            if ($iSegment > 1048576) {
+                // Forget the text before the current row
+                getXMLImportBufferLine($sBuffer, $iSegment, $aLine);
+                $sBuffer = substr($sBuffer, $iSegment);
+                $iPos -= $iSegment;
+                $aLine[1] = 0;
+                $iSegment = 0;
+            }
+            if (!preg_match($sPattern, $sBuffer, $aMatch, PREG_OFFSET_CAPTURE, $iPos)) {
+                // A tag can be cut at the end of the buffer
+                $iPos = max($iPos, strlen($sBuffer) - strlen($sTable) - 3);
+                if (!readXMLImportFilePart($rFile, $sBuffer)) {
+                    $iTableEnd = strlen($sBuffer);
+                    break;
+                }
+                continue;
+            }
+            $iTag = $aMatch[0][1];
+            $iPos = $iTag + strlen($aMatch[0][0]);
+            if (!isset($aMatch[2])) {
+                // CDATA: skip its content, it can contain anything
+                $iSearch = $iPos;
+                while (($iCDataEnd = strpos($sBuffer, ']]>', $iSearch)) === false) {
+                    $iSearch = max($iSearch, strlen($sBuffer) - 2);
+                    if (!readXMLImportFilePart($rFile, $sBuffer)) {
+                        $iTableEnd = strlen($sBuffer);
+                        break 2;
+                    }
+                }
+                $iPos = $iCDataEnd + 3;
+                continue;
+            }
+            $bEndTag = $aMatch[1][0] === '/';
+            $sTag = $aMatch[2][0];
+            if (!$bInTable) {
+                $bInTable = ($sTag === $sTable && !$bEndTag);
+                $iSegment = $iPos;
+                continue;
+            }
+            if ($sTag === 'rows' && !$bEndTag && !$bInRows) {
+                $bInRows = true;
+                $iSegment = $iPos;
+                continue;
+            }
+            if ($sTag !== 'row') {
+                // End of the rows or of the table, or the next table if they are damaged
+                $iTableEnd = $iTag;
                 break;
             }
+            if (!$bEndTag) {
+                if ($bInRow) {
+                    // The previous row has no end tag
+                    getXMLImportBufferRow($sBuffer, $iSegment, $iTag, $aLine, $aWarnings, $sFileName, $iDamagedRows);
+                }
+                $bInRow = true;
+                $iSegment = $iTag;
+                continue;
+            }
+            // An end tag: the row, or without a start tag the damaged text since the previous row
+            [$iRowLine, $oRow] = getXMLImportBufferRow($sBuffer, $iSegment, $iPos, $aLine, $aWarnings, $sFileName, $iDamagedRows);
+            $bInRow = false;
+            $iSegment = $iPos;
+            if ($oRow !== null) {
+                yield $iRowLine => $oRow;
+            }
         }
-    }
-    $aIntactRows = $aRowErrorsFound = [];
-    foreach ($aRows as $iIndex => $oRow) {
-        $iStart = dom_import_simplexml($oRow)->getLineNo();
-        $iEnd = isset($aRows[$iIndex + 1]) ? dom_import_simplexml($aRows[$iIndex + 1])->getLineNo() : $iTableEnd;
-        $aRowErrors = array_filter($aXMLErrors, function ($iLine) use ($iStart, $iEnd) {
-            return $iLine == $iStart || ($iLine > $iStart && $iLine < $iEnd);
-        }, ARRAY_FILTER_USE_KEY);
-        if (empty($aRowErrors)) {
-            $aIntactRows[] = $oRow;
-            continue;
+        if ($bInRow) {
+            // The last row has no end tag
+            getXMLImportBufferRow($sBuffer, $iSegment, $iTableEnd, $aLine, $aWarnings, $sFileName, $iDamagedRows);
         }
-        $aWarnings[] = formatXMLImportWarning($sFileName, key($aRowErrors), sprintf(gT("Invalid XML (%s). This entry was skipped."), CHtml::encode(reset($aRowErrors))));
-        $aRowErrorsFound += $aRowErrors;
+    } finally {
+        fclose($rFile);
     }
-    // Only now: An error line can belong to several rows that start on the same line
-    $aXMLErrors = array_diff_key($aXMLErrors, $aRowErrorsFound);
-    return $aIntactRows;
+    return $iDamagedRows;
+}
+
+/**
+ * Adds the next part of a file to a buffer, for readXMLImportRows().
+ *
+ * @param resource $rFile The open file
+ * @param string $sBuffer The buffer
+ * @return bool False at the end of the file
+ */
+function readXMLImportFilePart($rFile, &$sBuffer)
+{
+    $sPart = feof($rFile) ? false : fread($rFile, 1048576);
+    if ($sPart === false || $sPart === '') {
+        return false;
+    }
+    $sBuffer .= $sPart;
+    return true;
+}
+
+/**
+ * Returns the line in the file of a position in the buffer of readXMLImportRows().
+ * Counts only the new line breaks since the last call, so the positions must not decrease.
+ *
+ * @param string $sBuffer The buffer
+ * @param int $iBufferPos Position in the buffer
+ * @param int[] $aLine The line and the buffer position of the last call, updated
+ * @return int The line
+ */
+function getXMLImportBufferLine($sBuffer, $iBufferPos, array &$aLine)
+{
+    $aLine[0] += substr_count($sBuffer, "\n", $aLine[1], $iBufferPos - $aLine[1]);
+    $aLine[1] = $iBufferPos;
+    return $aLine[0];
+}
+
+/**
+ * Parses a row in the buffer of readXMLImportRows() and adds a warning if it is damaged.
+ *
+ * @param string $sBuffer The buffer
+ * @param int $iStart Start of the row in the buffer, white space is skipped
+ * @param int $iEnd End of the row in the buffer
+ * @param int[] $aLine Line counter of the buffer, see getXMLImportBufferLine()
+ * @param string[] $aWarnings Gets a warning if the row is damaged
+ * @param string $sFileName File name shown in the warning, empty to show only the line
+ * @param int $iDamagedRows Number of damaged rows, increased if the row is damaged
+ * @return array{0: int, 1: SimpleXMLElement|null} The line of the row in the file, and the row or null if it is damaged
+ */
+function getXMLImportBufferRow($sBuffer, $iStart, $iEnd, array &$aLine, array &$aWarnings, $sFileName, &$iDamagedRows)
+{
+    $iStart += strspn($sBuffer, " \t\r\n", $iStart, $iEnd - $iStart);
+    $iRowLine = getXMLImportBufferLine($sBuffer, $iStart, $aLine);
+    $oRow = parseXMLImportRow(substr($sBuffer, $iStart, $iEnd - $iStart), $iRowLine, $sError);
+    if ($oRow === null) {
+        $iDamagedRows++;
+        $aWarnings[] = formatXMLImportWarning($sFileName, $iRowLine, sprintf(gT("Invalid XML (%s). This entry was skipped."), CHtml::encode($sError)));
+    }
+    return [$iRowLine, $oRow];
+}
+
+/**
+ * Returns all rows of a table of a LimeSurvey XML data file, for small files like label set files.
+ *
+ * @param string $sFullFilePath Full path of the file
+ * @param string $sTable Table element name, e.g. 'labelsets'
+ * @param string[] $aWarnings Gets a warning for each damaged row
+ * @param string $sFileName File name shown in the warnings, empty to show only the line
+ * @param int|null $iDamagedRows Gets the number of damaged rows
+ * @return array<int, array{0: int, 1: SimpleXMLElement}> The line and the row of each intact row, in file order
+ */
+function getXMLImportRowList($sFullFilePath, $sTable, array &$aWarnings, $sFileName, &$iDamagedRows)
+{
+    $aRows = [];
+    $oRows = readXMLImportRows($sFullFilePath, $sTable, $aWarnings, $sFileName);
+    foreach ($oRows as $iLine => $oRow) {
+        $aRows[] = [$iLine, $oRow];
+    }
+    $iDamagedRows = $oRows->getReturn();
+    return $aRows;
+}
+
+/**
+ * Parses the text of one row of a LimeSurvey XML data file.
+ *
+ * @param string $sRow The row, from its start tag to its end tag
+ * @param int $iLine Line of the row in the file, used for the line numbers in the error message
+ * @param string|null $sError Gets the first XML error message if the row is damaged
+ * @return SimpleXMLElement|null The row, or null if it is damaged
+ */
+function parseXMLImportRow($sRow, $iLine, &$sError)
+{
+    $sError = null;
+    $bPreviousUseInternalErrors = libxml_use_internal_errors(true);
+    libxml_clear_errors();
+    try {
+        $oRow = simplexml_load_string($sRow, 'SimpleXMLElement', LIBXML_NONET);
+        if ($oRow !== false && $oRow->getName() === 'row') {
+            return $oRow;
+        }
+        if ($oRow === false) {
+            // Parse again with the row on its line in the file, so the lines in the message are right
+            libxml_clear_errors();
+            simplexml_load_string(str_repeat("\n", $iLine - 1) . $sRow, 'SimpleXMLElement', LIBXML_NONET | LIBXML_BIGLINES);
+        }
+        $aXMLErrors = getXMLImportErrors();
+        $sError = $aXMLErrors ? reset($aXMLErrors) : 'Start tag expected, \'<row>\' not found';
+        return null;
+    } finally {
+        libxml_clear_errors();
+        libxml_use_internal_errors($bPreviousUseInternalErrors);
+    }
 }
 
 /**
  * Returns the warnings for XML errors outside the rows of a LimeSurvey XML data file, at most 10.
+ * Use it only if no row was damaged: the errors can then not be inside a row.
  *
- * @param array<int, string> $aXMLErrors XML error messages by line that are not inside a row
+ * @param array<int, string> $aXMLErrors XML error messages by line
  * @param string $sFileName File name shown in the warnings, empty to show only the line
  * @return string[] Warnings
  */
@@ -4003,16 +4220,15 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
         $results['error'] = getInvalidXMLImportFileError($sInvalidFileError, $aXMLErrors, $sFileName);
         return $results;
     }
-    $aAllXMLErrors = $aXMLErrors;
-    $aRows = getIntactXMLImportRows($xml->tokens, $aXMLErrors, $results['warnings'], $sFileName);
-    if ($aAllXMLErrors && empty($aRows)) {
+    $oRows = readXMLImportRows($sFullFilePath, 'tokens', $results['warnings'], $sFileName);
+    if ($aXMLErrors && !$oRows->valid()) {
         // Nothing can be imported from the damaged file
-        return ['warnings' => [], 'error' => getInvalidXMLImportFileError($sInvalidFileError, $aAllXMLErrors, $sFileName)];
+        return ['warnings' => [], 'error' => getInvalidXMLImportFileError($sInvalidFileError, $aXMLErrors, $sFileName)];
     }
-    $results['warnings'] = array_merge($results['warnings'], getXMLImportDamageWarnings($aXMLErrors, $sFileName));
 
     if (!isset($xml->tokens->fields)) {
         $results['tokens'] = 0;
+        $results['warnings'] = array_merge($results['warnings'], getXMLImportDamageWarnings($aXMLErrors, $sFileName));
         return $results;
     }
 
@@ -4041,7 +4257,7 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
     }
 
     switchMSSQLIdentityInsert('tokens_' . $iSurveyID, true);
-    foreach ($aRows as $row) {
+    foreach ($oRows as $iLine => $row) {
         $insertdata = array();
 
         foreach ($row as $key => $value) {
@@ -4055,7 +4271,7 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
         } catch (Exception $oException) {
             // A database error, e.g. a duplicate ID: Skip the entry, the message may contain SQL
             Yii::log($oException->getMessage(), CLogger::LEVEL_ERROR, 'application.helpers.import');
-            $results['warnings'][] = formatXMLImportWarning($sFileName, dom_import_simplexml($row)->getLineNo(), gT("This entry could not be saved and was skipped."));
+            $results['warnings'][] = formatXMLImportWarning($sFileName, $iLine, gT("This entry could not be saved and was skipped."));
             continue;
         }
         if (!$bSaved) {
@@ -4063,6 +4279,10 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
         } else {
             $results['tokens']++;
         }
+    }
+    if ($oRows->getReturn() === 0) {
+        // The damage is outside the entries
+        $results['warnings'] = array_merge($results['warnings'], getXMLImportDamageWarnings($aXMLErrors, $sFileName));
     }
     switchMSSQLIdentityInsert('tokens_' . $iSurveyID, false);
     if (Yii::app()->db->getDriverName() == 'pgsql') {
@@ -4094,10 +4314,11 @@ function XMLImportResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
     $results['responses'] = 0;
     $results['warnings'] = [];
 
-    $xml = loadXMLImportFile($sFullFilePath, $aXMLErrors);
+    // Response files can be big: Read them as a stream, not at once
+    $aXMLErrors = checkXMLImportFile($sFullFilePath, $sDocType);
     $sFileName = basename($sFullFilePath);
     $sInvalidFileError = gT("This is not a valid response data XML file.");
-    if ($xml === null || $xml->LimeSurveyDocType != 'Responses') {
+    if ($sDocType !== 'Responses') {
         $results['error'] = getInvalidXMLImportFileError($sInvalidFileError, $aXMLErrors, $sFileName);
         return $results;
     }
@@ -4112,15 +4333,13 @@ function XMLImportResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
         // Refresh metadata to make sure it reflects the current survey
         SurveyDynamic::model($iSurveyID)->refreshMetadata();
         $DestinationFields = Yii::app()->db->schema->getTable($survey->responsesTableName)->getColumnNames();
-        $aAllXMLErrors = $aXMLErrors;
-        $aRows = getIntactXMLImportRows($xml->responses, $aXMLErrors, $results['warnings'], $sFileName);
-        if ($aAllXMLErrors && empty($aRows)) {
+        $oRows = readXMLImportRows($sFullFilePath, 'responses', $results['warnings'], $sFileName);
+        if ($aXMLErrors && !$oRows->valid()) {
             // Nothing can be imported from the damaged file
-            return ['responses' => 0, 'warnings' => [], 'error' => getInvalidXMLImportFileError($sInvalidFileError, $aAllXMLErrors, $sFileName)];
+            return ['responses' => 0, 'warnings' => [], 'error' => getInvalidXMLImportFileError($sInvalidFileError, $aXMLErrors, $sFileName)];
         }
-        $results['warnings'] = array_merge($results['warnings'], getXMLImportDamageWarnings($aXMLErrors, $sFileName));
         switchMSSQLIdentityInsert('responses_' . $iSurveyID, true);
-        foreach ($aRows as $row) {
+        foreach ($oRows as $iLine => $row) {
             $aInsertData = array();
             foreach ($row->children() as $sFieldname => $oValue) {
                 if ($sFieldname[0] == '_') {
@@ -4217,10 +4436,14 @@ function XMLImportResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
             } catch (Exception $e) {
                 // Skip the response, the message may contain SQL
                 Yii::log($e->getMessage(), CLogger::LEVEL_ERROR, 'application.helpers.import');
-                $results['warnings'][] = formatXMLImportWarning($sFileName, dom_import_simplexml($row)->getLineNo(), gT("This entry could not be saved and was skipped."));
+                $results['warnings'][] = formatXMLImportWarning($sFileName, $iLine, gT("This entry could not be saved and was skipped."));
                 continue;
             }
             $results['responses']++;
+        }
+        if ($oRows->getReturn() === 0) {
+            // The damage is outside the entries
+            $results['warnings'] = array_merge($results['warnings'], getXMLImportDamageWarnings($aXMLErrors, $sFileName));
         }
 
         switchMSSQLIdentityInsert('responses_' . $iSurveyID, false);
@@ -4589,19 +4812,17 @@ function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
     }
 
     $results['languages'] = count($aLanguagesSupported);
-    $aAllXMLErrors = $aXMLErrors;
-    $aRows = getIntactXMLImportRows($xml->timings, $aXMLErrors, $results['warnings'], $sFileName);
-    if ($aAllXMLErrors && empty($aRows)) {
+    $oRows = readXMLImportRows($sFullFilePath, 'timings', $results['warnings'], $sFileName);
+    if ($aXMLErrors && !$oRows->valid()) {
         // Nothing can be imported from the damaged file
-        return ['warnings' => [], 'error' => getInvalidXMLImportFileError($sInvalidFileError, $aAllXMLErrors, $sFileName)];
+        return ['warnings' => [], 'error' => getInvalidXMLImportFileError($sInvalidFileError, $aXMLErrors, $sFileName)];
     }
-    $results['warnings'] = array_merge($results['warnings'], getXMLImportDamageWarnings($aXMLErrors, $sFileName));
     // Return if there are no timing records to import
-    if (empty($aRows)) {
+    if (!$oRows->valid()) {
         return $results;
     }
     switchMSSQLIdentityInsert('timings_' . $iSurveyID, true);
-    foreach ($aRows as $row) {
+    foreach ($oRows as $iLine => $row) {
         $insertdata = array();
 
         foreach ($row as $key => $value) {
@@ -4627,13 +4848,17 @@ function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
             $bSaved = false;
         }
         if (!$bSaved) {
-            $results['warnings'][] = formatXMLImportWarning($sFileName, dom_import_simplexml($row)->getLineNo(), gT("This entry could not be saved and was skipped."));
+            $results['warnings'][] = formatXMLImportWarning($sFileName, $iLine, gT("This entry could not be saved and was skipped."));
             continue;
         }
 
         $results['responses']++;
     }
     switchMSSQLIdentityInsert('timings_' . $iSurveyID, false);
+    if ($oRows->getReturn() === 0) {
+        // The damage is outside the entries
+        $results['warnings'] = array_merge($results['warnings'], getXMLImportDamageWarnings($aXMLErrors, $sFileName));
+    }
     return $results;
 }
 
