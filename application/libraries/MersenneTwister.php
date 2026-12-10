@@ -5,14 +5,13 @@ namespace ls\mersenne;
 use LimeSurvey\Models\Services\SurveySessionState;
 
 /**
- * Set seed for this response
+ * Get the seed of this response
  * If there is no seed, create a new one
- * Also inits the twister.
- * @param int $surveyid
- * @param null|\Survey $survey (for testing purposes))
- * @return void
+ * @param int $surveyid The survey ID
+ * @param null|\Survey $survey The survey (for testing purposes)
+ * @return int|string The seed, a number unless a broken seed was stored in the response
  */
-function setSeed($surveyid, $survey = null)
+function getSeed($surveyid, $survey = null)
 {
     $sessionState = SurveySessionState::forSurvey((int) $surveyid);
     /* In started survey : get seed from response table */
@@ -38,7 +37,32 @@ function setSeed($surveyid, $survey = null)
             }
         }
     }
-    MersenneTwister::init($seed);
+    return $seed;
+}
+
+/**
+ * Set seed for this response
+ * If there is no seed, create a new one
+ * Also inits the twister.
+ * @param int $surveyid The survey ID
+ * @param null|\Survey $survey The survey (for testing purposes)
+ * @return void
+ */
+function setSeed($surveyid, $survey = null)
+{
+    MersenneTwister::init(getSeed($surveyid, $survey));
+}
+
+/**
+ * Combine the seed of a response with the random salt of a question (see Question::$random_salt),
+ * so every question of the response gets its own, reproducible random order.
+ * @param int|string $seed The seed of the response
+ * @param int $salt The random salt of the question
+ * @return int The seed for the random order of this question in this response
+ */
+function getSaltedSeed($seed, $salt)
+{
+    return crc32($seed . ':' . $salt);
 }
 
 /**
@@ -91,14 +115,13 @@ class MersenneTwister
     }
 
     /**
-     * Shuffle with seed
-     * @param array $arr
-     * @param $seed
-     * @return array
+     * Shuffle an array with the random numbers of this twister
+     * @param array $arr The array to shuffle
+     * @return array The shuffled array
      */
     public function shuffle($arr)
     {
-        $mt = self::$instance;
+        $mt = $this;
         $new = $arr;
         for ($i = count($new) - 1; $i > 0; $i--) {
             $j = $mt->getNext(0, $i);

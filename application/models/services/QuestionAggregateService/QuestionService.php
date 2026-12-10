@@ -202,13 +202,13 @@ class QuestionService
     }
 
     /**
-     * Save question data
+     * Save the data of a new question
      *
-     * @param array $data
-     * @param int $questionGroupId
+     * @param array $data The question data, keyed by the column names of the questions table
+     * @param int $questionGroupId The ID of the question group the question is added to
      * @param int|string|null $position Empty for at the end, 0 for at the beginning, else the wanted question_order
-     * @return Question
-     * @throws PersistErrorException
+     * @return Question The new question
+     * @throws PersistErrorException If the question could not be saved
      */
     private function saveQuestionData($data, $questionGroupId, $position = null)
     {
@@ -217,6 +217,8 @@ class QuestionService
         // container configuration in unit tests
         $question = DI::getContainer()
             ->make(Question::class);
+        // A new question always gets a new random salt, see Question::prepareRandomSalt()
+        unset($data['random_salt']);
         $question->setAttributes(
             $data,
             false

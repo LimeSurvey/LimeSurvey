@@ -334,6 +334,154 @@ class RandomizerHelperTest extends TestBaseClass
     }
 
     /**
+     * @testdox applyRandomSortingToSubquestions() gives questions with a random salt their own order in the same response
+     *
+     * @return void
+     */
+    public function testQuestionsWithSaltGetTheirOwnOrder()
+    {
+        $titles = ['SQ001', 'SQ002', 'SQ003', 'SQ004', 'SQ005', 'SQ006', 'SQ007', 'SQ008'];
+        $firstQuestion = $this->mockQuestionWithRandomSalt(1111);
+        $secondQuestion = $this->mockQuestionWithRandomSalt(2222);
+
+        // With 8 subquestions, the same order in all of 20 responses can't be a coincidence
+        $differentOrders = 0;
+        for ($seed = 1; $seed <= 20; $seed++) {
+            $helper = $this->makeHelperWithSeed($seed);
+            $firstOrder = $this->getTitles($helper->applyRandomSortingToSubquestions($this->makeSubquestions($titles), $firstQuestion)[0]);
+            $secondOrder = $this->getTitles($helper->applyRandomSortingToSubquestions($this->makeSubquestions($titles), $secondQuestion)[0]);
+
+            $sortedTitles = $firstOrder;
+            sort($sortedTitles);
+            $this->assertSame($titles, $sortedTitles);
+            if ($firstOrder !== $secondOrder) {
+                $differentOrders++;
+            }
+        }
+        $this->assertSame(20, $differentOrders);
+    }
+
+    /**
+     * @testdox applyRandomSortingToSubquestions() repeats the order of a question with a random salt for the same response
+     *
+     * @return void
+     */
+    public function testOrderWithSaltIsRepeatedForTheSameResponse()
+    {
+        $titles = ['SQ001', 'SQ002', 'SQ003', 'SQ004', 'SQ005', 'SQ006', 'SQ007', 'SQ008'];
+        $question = $this->mockQuestionWithRandomSalt(1111);
+        $otherQuestion = $this->mockQuestionWithRandomSalt(2222);
+        $helper = $this->makeHelperWithSeed(987654);
+
+        $firstOrder = $this->getTitles($helper->applyRandomSortingToSubquestions($this->makeSubquestions($titles), $question)[0]);
+        // Another question shown in between must not change the order
+        $helper->applyRandomSortingToSubquestions($this->makeSubquestions($titles), $otherQuestion);
+        $secondOrder = $this->getTitles($helper->applyRandomSortingToSubquestions($this->makeSubquestions($titles), $question)[0]);
+        $this->assertSame($firstOrder, $secondOrder);
+
+        // Code that shuffles with the shared twister afterwards finds it started from the seed of the response
+        $this->assertSame((new \ls\mersenne\MersenneTwister(987654))->shuffle($titles), \ls\mersenne\shuffle($titles));
+
+        // Another response gets another order
+        $otherResponseOrder = $this->getTitles(
+            $this->makeHelperWithSeed(123456)->applyRandomSortingToSubquestions($this->makeSubquestions($titles), $question)[0]
+        );
+        $this->assertNotSame($firstOrder, $otherResponseOrder);
+    }
+
+    /**
+     * @testdox applyRandomSortingToSubquestions() keeps keep_codes_order positions for a question with a random salt
+     *
+     * @return void
+     */
+    public function testOrderWithSaltKeepsCodesInPlace()
+    {
+        $question = $this->mockQuestionWithRandomSalt(1111, 'SQ002;SQ005');
+
+        $orders = [];
+        for ($seed = 1; $seed <= 20; $seed++) {
+            $titles = $this->getTitles(
+                $this->makeHelperWithSeed($seed)->applyRandomSortingToSubquestions(
+                    $this->makeSubquestions(['SQ001', 'SQ002', 'SQ003', 'SQ004', 'SQ005', 'SQ006']),
+                    $question
+                )[0]
+            );
+            $this->assertSame('SQ002', $titles[1]);
+            $this->assertSame('SQ005', $titles[4]);
+            $orders[] = implode(',', $titles);
+        }
+        $this->assertGreaterThan(1, count(array_unique($orders)));
+    }
+
+    /**
+     * @testdox applyRandomSortingToSubquestions() keeps the old, shared order for questions without a random salt
+     *
+     * @return void
+     */
+    public function testQuestionsWithoutSaltKeepTheOldOrder()
+    {
+        $titles = ['SQ001', 'SQ002', 'SQ003', 'SQ004', 'SQ005', 'SQ006', 'SQ007', 'SQ008'];
+        $helper = $this->makeHelperWithSeed(987654);
+
+        $firstOrder = $this->getTitles(
+            $helper->applyRandomSortingToSubquestions($this->makeSubquestions($titles), $this->mockQuestionWithRandomSalt(null))[0]
+        );
+        $secondOrder = $this->getTitles(
+            $helper->applyRandomSortingToSubquestions($this->makeSubquestions($titles), $this->mockQuestionWithRandomSalt(null))[0]
+        );
+        $this->assertSame($firstOrder, $secondOrder);
+
+        // The order is the one of a twister that starts from the seed of the response alone
+        $expectedOrder = (new \ls\mersenne\MersenneTwister(987654))->shuffle($titles);
+        $this->assertSame($expectedOrder, $firstOrder);
+    }
+
+    /**
+     * Make a helper that takes the given number as the seed of the response
+     *
+     * @param int $seed The seed of the response
+     * @return RandomizerHelper The helper
+     */
+    private function makeHelperWithSeed(int $seed): RandomizerHelper
+    {
+        require_once(App()->basePath . '/libraries/MersenneTwister.php');
+        return new class ($seed) extends RandomizerHelper {
+            /** @var int The seed of the response */
+            private $seed;
+
+            /**
+             * @param int $seed The seed of the response
+             */
+            public function __construct(int $seed)
+            {
+                $this->seed = $seed;
+            }
+
+            /**
+             * @inheritDoc
+             */
+            protected function getSeed(int $surveyId, $survey = null)
+            {
+                return $this->seed;
+            }
+        };
+    }
+
+    /**
+     * Mock a question with the given random salt
+     *
+     * @param int|null $randomSalt The random salt, null for a question from before the salt existed
+     * @param string|null $keepCodesOrder The keep_codes_order attribute
+     * @return Question The mocked question
+     */
+    private function mockQuestionWithRandomSalt($randomSalt, $keepCodesOrder = null): Question
+    {
+        $question = $this->mockQuestionWithOrderingAttributes(null, $keepCodesOrder);
+        $question->random_salt = $randomSalt;
+        return $question;
+    }
+
+    /**
      * Build subquestions of scale 0 in the given order
      *
      * @param string[] $titles

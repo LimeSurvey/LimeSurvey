@@ -26,6 +26,13 @@ class SurveyActivator
     /** @var boolean */
     public $isSimulation = false;
 
+    /**
+     * @var boolean Whether questions without a random salt get one, see Question::addMissingRandomSalts().
+     *              To be switched off when the responses of a survey archive file are imported after the
+     *              activation: The salt would change the order of the subquestions for these responses.
+     */
+    public $addMissingRandomSalts = true;
+
     /** @var string[] */
     public $tableWarnings = [];
 
@@ -51,8 +58,9 @@ class SurveyActivator
      * Sets a survey into "activate" state.
      * Creates necessary tables "responseTable", "timingTable".
      * Fires events "beforeSurveyActivate" and "afterSurveyActivation"
+     * Questions that have no random salt yet get one, unless $addMissingRandomSalts is switched off.
      *
-     * @return array
+     * @return array The result with status 'OK', or with an 'error' key if the survey could not be activated
      * @throws CException
      */
     public function activate()
@@ -96,6 +104,11 @@ class SurveyActivator
 
         if (!empty($this->error)) {
             return ['error' => $this->error];
+        }
+
+        if ($this->addMissingRandomSalts) {
+            // The survey starts without responses, so questions from before the random salt existed can get theirs
+            Question::addMissingRandomSalts((int) $this->survey->primaryKey);
         }
 
         $survey = Survey::model()->findByAttributes(array('sid' => $this->survey->primaryKey));

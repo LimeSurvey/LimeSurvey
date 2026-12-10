@@ -19,10 +19,10 @@ use LimeSurvey\Models\Services\SurveyAccessModeService;
  *
  * @param string  $sFullFilePath The full filepath of the uploaded file
  * @param integer $iNewSID       The new survey ID - the page will always be added after the last page in the survey
- * @param boolean $bTranslateLinksFields
+ * @param boolean $bTranslateLinksFields Whether links to the old survey are translated to the new survey
  * @param bool $supportArchivedFields whether we are looking for old fieldnames
  *
- * @return mixed
+ * @return array The import results, or an array with only 'fatalerror' set if the file is not a valid group file
  */
 function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $supportArchivedFields = true)
 {
@@ -178,6 +178,8 @@ function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $suppo
             $insertdata['gid'] = $aGIDReplacements[$insertdata['gid']];
             $iOldQID = $insertdata['qid']; // save the old qid
             unset($insertdata['qid']);
+            // The group is added to an existing survey: Its questions get a new random salt, see Question::prepareRandomSalt()
+            unset($insertdata['random_salt']);
             if (!isset($xml->question_l10ns->rows->row)) {
                 if ($bTranslateLinksFields) {
                     $insertdata['question'] = translateLinks('survey', $iOldSID, $iNewSID, $insertdata['question']);
@@ -753,6 +755,8 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
         $insertdata['question_order'] = $newquestionorder;
         $iOldQID = (int)$insertdata['qid']; // save the old qid
         unset($insertdata['qid']);
+        // The question is added to an existing survey: It gets a new random salt, see Question::prepareRandomSalt()
+        unset($insertdata['random_salt']);
 
         // now translate any links
         if (!isset($xml->question_l10ns->rows->row)) {
@@ -1477,6 +1481,8 @@ function importSurveyFile($sFullFilePath, $bTranslateLinksFields, $sNewSurveyNam
                         Yii::app()->loadHelper("admin.activate");
                         $survey = Survey::model()->findByPk($aImportResults['newsid']);
                         $surveyActivator = new SurveyActivator($survey);
+                        // The responses of the archive keep the order of subquestions their participants have seen
+                        $surveyActivator->addMissingRandomSalts = false;
                         $surveyActivator->activate();
                     }
                     unlink(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename);

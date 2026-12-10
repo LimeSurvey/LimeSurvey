@@ -34,11 +34,14 @@ class SurveyActivate
     }
 
     /**
-     * @param int $surveyId
-     * @param array $params
-     * @param bool $force
-     * @return array
-     * @throws PermissionDeniedException
+     * Activates a survey, and restores its archived responses and participants if asked for.
+     *
+     * @param int $surveyId The survey ID
+     * @param array $params The survey settings to set before the activation (anonymized, datestamp, ...),
+     *                      and "restore" to restore the latest archived responses and participants
+     * @param bool $force Whether to activate without checking the permission of the current user
+     * @return array The result of SurveyActivator::activate(), with "restored" added if a restore was asked for
+     * @throws PermissionDeniedException If the user may not activate the survey
      * @throws CException
      */
     public function activate(int $surveyId, array $params = [], bool $force = false): array
@@ -107,6 +110,8 @@ class SurveyActivate
      * Restore archived responses and any archived participants into the survey.
      * Archived timings are copied only when the survey's savetimings setting is
      * 'Y' and its timings table exists.
+     * The questions get the random salts back that they had when the archive was made,
+     * so the restored responses keep their order of subquestions.
      *
      * @param int $surveyId
      * @param int|null $timestamp Archive suffix in YmdHis format, not Unix time.
@@ -131,6 +136,7 @@ class SurveyActivate
             $sTimestamp = $sParts[count($sParts) - 1];
             $dynamicColumns = getUnchangedColumns($surveyId, $sTimestamp, $qTimestamp);
             recoverSurveyResponses($surveyId, $archives["responses"], $preserveIDs, $dynamicColumns);
+            \Question::restoreRandomSaltsFromArchive($surveyId, $archives['questions']);
             //If it's not open access mode, then we import the surveys from the archive if they exist
             if (isset($archives["tokens"])) {
                 $tokenTable = $this->app->db->tablePrefix . "tokens_" . $surveyId;

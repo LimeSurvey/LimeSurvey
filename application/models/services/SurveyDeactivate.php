@@ -75,11 +75,16 @@ class SurveyDeactivate
     }
 
     /**
-     * @param int $surveyId
-     * @param array $params
-     * @param bool $force
-     * @return array
-     * @throws PermissionDeniedException
+     * Deactivates a survey: Its response, participant and timing tables are archived, together with a
+     * snapshot of its questions (old_questions_<sid>_<date>).
+     *
+     * @param int $iSurveyID The survey ID
+     * @param array $params The request data, "ok" confirms the deactivation: Without it only the data for
+     *                      the confirmation page is returned
+     * @param bool $force Whether to deactivate without checking the permission of the current user
+     * @return array The result with the keys "beforeDeactivate" (success and message of the plugin event),
+     *               "surveyTableExists" and "aData" (the data for the view)
+     * @throws PermissionDeniedException If the user may not deactivate the survey
      * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      */
     public function deactivate(int $iSurveyID, $params = [], bool $force = false)
@@ -131,7 +136,12 @@ class SurveyDeactivate
             $aData['surveyid'] = $iSurveyID;
             $this->app->db->schema->refresh();
             //after deactivation redirect to survey overview and show message...
-            createTableFromPattern($this->app->db->tablePrefix . "old_questions_{$surveyDate}", $this->app->db->tablePrefix . "questions", ['sid', 'gid', 'qid', 'parent_qid', 'type', 'title', 'scale_id'], ['sid' => $iSurveyID]);
+            $snapshotColumns = ['sid', 'gid', 'qid', 'parent_qid', 'type', 'title', 'scale_id'];
+            if (\Question::model()->hasAttribute('random_salt')) {
+                // Needed to give restored responses their order of subquestions back, see Question::restoreRandomSaltsFromArchive()
+                $snapshotColumns[] = 'random_salt';
+            }
+            createTableFromPattern($this->app->db->tablePrefix . "old_questions_{$surveyDate}", $this->app->db->tablePrefix . "questions", $snapshotColumns, ['sid' => $iSurveyID]);
         }
         $result['aData'] = $aData;
         return $result;
