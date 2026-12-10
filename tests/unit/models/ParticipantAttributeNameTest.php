@@ -128,6 +128,8 @@ class ParticipantAttributeNameTest extends BaseModelTestCase
     {
         $encryptedId = $this->insertCustomAttribute('test20955enc', 'Y');
         $plainId = $this->insertCustomAttribute('test20955plain', 'N');
+        // getColumns() names the languages of existing participants, like in an admin request
+        \Yii::app()->loadHelper('surveytranslator');
 
         $headers = [];
         foreach (\Participant::model()->getColumns() as $column) {
