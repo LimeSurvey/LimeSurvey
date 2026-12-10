@@ -960,7 +960,7 @@ class ParticipantAttributeName extends LSActiveRecord
      * Adds a new custom attribute created by the CSV import, with its name in the admin language
      *
      * @param array $data 'attribute_type', 'defaultname' and 'visible'
-     * @return int|false The new attribute id, false if the attribute could not be saved
+     * @return int|false The new attribute id, false if the attribute or its name could not be saved
      */
     public function storeAttributeCSV($data)
     {
@@ -980,7 +980,9 @@ class ParticipantAttributeName extends LSActiveRecord
         $oParticipantAttributeNameLang->attribute_id = $iAttributeID;
         $oParticipantAttributeNameLang->attribute_name = $data['defaultname'];
         $oParticipantAttributeNameLang->lang = Yii::app()->session['adminlang'];
-        $oParticipantAttributeNameLang->save();
+        if (!$oParticipantAttributeNameLang->save()) {
+            return false;
+        }
 
         return $iAttributeID;
     }

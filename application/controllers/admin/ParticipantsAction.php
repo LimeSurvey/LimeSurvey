@@ -1038,21 +1038,33 @@ class ParticipantsAction extends SurveyCommonAction
         /* Create a new entry in the lime_participant_attribute_names table,
         and it's associated lime_participant_attribute_names_lang table
         for each NEW attribute being created in this import process,
-        only if all attributes can be created or filled */
-        if (empty($refusedAttributes)) {
-            foreach ($newAttributes as $csvFieldName => $value) {
-                $aData = array('attribute_type' => 'TB', 'defaultname' => $value, 'visible' => 'FALSE');
-                $insertid = ParticipantAttributeName::model()->storeAttributeCSV($aData);
-                if ($insertid === false) {
-                    $refusedAttributes[] = sprintf(gT('The attribute "%s" could not be created.', 'unescaped'), $value);
-                    break;
+        only if all attributes can be created or filled.
+        Either all of them are created or none, so a failed import leaves no attributes behind */
+        if (empty($refusedAttributes) && !empty($newAttributes)) {
+            $transaction = Yii::app()->db->beginTransaction();
+            try {
+                foreach ($newAttributes as $csvFieldName => $value) {
+                    $aData = array('attribute_type' => 'TB', 'defaultname' => $value, 'visible' => 'FALSE');
+                    $insertid = ParticipantAttributeName::model()->storeAttributeCSV($aData);
+                    if ($insertid === false) {
+                        $refusedAttributes[] = sprintf(gT('The attribute "%s" could not be created.', 'unescaped'), $value);
+                        break;
+                    }
+                    /* Keep a record of the attribute_id for this new attribute
+                    in the $mappedarray string, with the CSV field name (not the attribute name
+                    the user may have typed), since that is what the CSV columns are matched against.
+                    For example, if the new attribute has attribute_id of 35 and is created from
+                    the CSV field "gender", $mappedarray['35']='gender' */
+                    $mappedarray[$insertid] = (string) $csvFieldName;
                 }
-                /* Keep a record of the attribute_id for this new attribute
-                in the $mappedarray string, with the CSV field name (not the attribute name
-                the user may have typed), since that is what the CSV columns are matched against.
-                For example, if the new attribute has attribute_id of 35 and is created from
-                the CSV field "gender", $mappedarray['35']='gender' */
-                $mappedarray[$insertid] = (string) $csvFieldName;
+            } catch (Throwable $exception) {
+                $transaction->rollback();
+                throw $exception;
+            }
+            if (empty($refusedAttributes)) {
+                $transaction->commit();
+            } else {
+                $transaction->rollback();
             }
         }
         /* Stop before importing participants without the data of these attributes */
