@@ -15,9 +15,10 @@ use LimeSurvey\PluginManager\PluginEvent;
  *     ...
  *     public function listQuestionTypes()
  *     {
- *         $this->getEvent()->append('questionTypes', [
+ *         $event = $this->getEvent();
+ *         $event->append('questionTypes', [
  *             'my_short_text' => [
- *                 'description'    => 'My short text',
+ *                 'description'    => $this->gT('My short text', 'unescaped', $event->get('language')),
  *                 'group'          => 'Text questions',
  *                 'import'         => 'questiontypes.ShortFreeText.*',
  *                 'renderer'       => 'RenderShortFreeText',
@@ -27,6 +28,8 @@ use LimeSurvey\PluginManager\PluginEvent;
  *             ],
  *         ]);
  *     }
+ *
+ * The event has the parameter 'language': The plugin writes the descriptions in this language.
  *
  * A definition has two parts: The keys of DEFAULTS describe the type, QuestionType::modelsAttributes()
  * returns them. The keys of IMPLEMENTATION_DEFAULTS say how it is implemented and where the new editor
@@ -96,9 +99,8 @@ class QuestionTypeRegistry
 
     /**
      * @var array{subscriptions: mixed, languages: array<string, array{definitions: array<string, array>, implementations: array<string, array>}>}|null
-     *      the question types added by plugins per application language (the plugins translate their
-     *      descriptions), collected once per request and language, and again when the subscriptions to the
-     *      event change
+     *      the question types added by plugins per language (the plugins translate their descriptions),
+     *      collected once per request and language, and again when the subscriptions to the event change
      */
     private static ?array $pluginTypes = null;
 
@@ -111,7 +113,7 @@ class QuestionTypeRegistry
     public function getAll(?string $language = ''): array
     {
         // The plugin types never use a core type code, see validatePluginTypes()
-        return $this->getCoreTypes($language) + $this->getPluginTypes()['definitions'];
+        return $this->getCoreTypes($language) + $this->getPluginTypes($language)['definitions'];
     }
 
     /**
@@ -231,13 +233,15 @@ class QuestionTypeRegistry
 
     /**
      * Return the valid question types added by plugins, with the missing keys filled in. The event is
-     * dispatched once per request and application language, because the plugins translate the descriptions,
-     * and again when the subscriptions to it change.
+     * dispatched once per request and language, because the plugins translate the descriptions into the
+     * language of its 'language' parameter, and again when the subscriptions to it change.
      *
+     * @param string|null $language the language of the descriptions, empty for the current language: The
+     *      implementations don't depend on it
      * @return array{definitions: array<string, array>, implementations: array<string, array>}
      *      type code => definition, and type code => implementation
      */
-    private function getPluginTypes(): array
+    private function getPluginTypes(?string $language = ''): array
     {
         /** @var \LimeSurvey\PluginManager\PluginManager|null $pluginManager */
         $pluginManager = App()->getComponent('pluginManager');
@@ -250,9 +254,10 @@ class QuestionTypeRegistry
         if ($subscriptionsChanged) {
             self::$pluginTypes = ['subscriptions' => $subscriptions, 'languages' => []];
         }
-        $language = (string) App()->getLanguage();
+        $language = (string) ($language ?: App()->getLanguage());
         if (!isset(self::$pluginTypes['languages'][$language])) {
             $event = new PluginEvent(self::EVENT);
+            $event->set('language', $language);
             $pluginManager->dispatchEvent($event);
             self::$pluginTypes['languages'][$language] = $this->validatePluginTypes(
                 (array) $event->get('questionTypes')

@@ -286,17 +286,18 @@ class QuestionTypeRegistryTest extends TestBaseClass
     }
 
     /**
-     * A plugin translates the descriptions of its question types into the application language, so the
-     * registry asks it again for another language, and keeps the types of each language.
+     * A plugin translates the descriptions of its question types into the language the event names, by
+     * default the application language, so the registry asks it again for another language, and keeps the
+     * types of each language.
      *
      * @return void
      */
     public function testPluginTypesAreDescribedInTheCurrentLanguage(): void
     {
         $dispatches = 0;
-        $this->subscribeTestPlugin(function () use (&$dispatches) {
+        $this->subscribeTestPlugin(function (string $language) use (&$dispatches) {
             $dispatches++;
-            return ['demo_text' => ['description' => 'Demo text ' . \Yii::app()->getLanguage()]];
+            return ['demo_text' => ['description' => 'Demo text ' . $language]];
         });
         $registry = new QuestionTypeRegistry();
         $language = \Yii::app()->getLanguage();
@@ -308,6 +309,34 @@ class QuestionTypeRegistryTest extends TestBaseClass
             \Yii::app()->setLanguage('en');
             $this->assertSame('Demo text en', $registry->get('demo_text')['description']);
             $this->assertSame(2, $dispatches, 'The event is dispatched once per language');
+        } finally {
+            \Yii::app()->setLanguage($language);
+        }
+    }
+
+    /**
+     * Asked for another language than the application language, the registry describes the plugin types in
+     * that language, like the core types.
+     *
+     * @return void
+     */
+    public function testPluginTypesAreDescribedInTheRequestedLanguage(): void
+    {
+        $this->subscribeTestPlugin(function (string $language) {
+            return ['demo_text' => ['description' => 'Demo text ' . $language]];
+        });
+        $registry = new QuestionTypeRegistry();
+        $language = \Yii::app()->getLanguage();
+        try {
+            \Yii::app()->setLanguage('en');
+            $this->assertSame('Demo text de', $registry->getAll('de')['demo_text']['description']);
+            $this->assertSame(
+                \QuestionType::coreModelsAttributes('de')[\Question::QT_S_SHORT_FREE_TEXT]['description'],
+                $registry->getAll('de')[\Question::QT_S_SHORT_FREE_TEXT]['description'],
+                'The core types are described in the same language'
+            );
+            $this->assertSame('Demo text en', $registry->get('demo_text')['description'], 'By default the current language');
+            $this->assertSame('en', \Yii::app()->getLanguage(), 'The application language is unchanged');
         } finally {
             \Yii::app()->setLanguage($language);
         }
@@ -482,7 +511,7 @@ class QuestionTypeRegistryTest extends TestBaseClass
      * Subscribe a test plugin that adds question types in the 'listQuestionTypes' event.
      *
      * @param array|\Closure $questionTypes type code => definition, added by the plugin, or a function that
-     *      returns them each time the event is dispatched
+     *      returns them each time the event is dispatched: It gets the 'language' parameter of the event
      * @return void
      */
     private function subscribeTestPlugin($questionTypes): void
@@ -510,7 +539,10 @@ class QuestionTypeRegistryTest extends TestBaseClass
                 /** @var PluginEvent $event */
                 $event = $this->getEvent();
                 $questionTypes = $this->questionTypes;
-                $event->append('questionTypes', $questionTypes instanceof \Closure ? $questionTypes() : $questionTypes);
+                $event->append(
+                    'questionTypes',
+                    $questionTypes instanceof \Closure ? $questionTypes((string) $event->get('language')) : $questionTypes
+                );
             }
         };
         $plugin->questionTypes = $questionTypes;
