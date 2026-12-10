@@ -107,13 +107,23 @@
         </attribute>
         <attribute>
             <name>em_validation_q</name>
-            <component>Input</component>
+            <component>ExpressionScriptEditor</component>
             <caption>Question validation equation</caption>
+            <props>
+                <id>question-validation-equation</id>
+                <height>100px</height>
+            </props>
         </attribute>
         <attribute>
             <name>em_validation_q_tip</name>
             <component>Input</component>
             <caption>Question validation tip</caption>
+            <props>
+                <dataTestId>question-validation-tip</dataTestId>
+                <type>textarea</type>
+                <role>textarea</role>
+                <rows>3</rows>
+            </props>
         </attribute>
         <attribute>
             <name>other_comment_mandatory</name>
@@ -127,13 +137,23 @@
         </attribute>
         <attribute>
             <name>em_validation_sq</name>
-            <component>Input</component>
+            <component>ExpressionScriptEditor</component>
             <caption>Subquestion validation equation</caption>
+            <props>
+                <id>subquestion-validation-equation</id>
+                <height>100px</height>
+            </props>
         </attribute>
         <attribute>
             <name>em_validation_sq_tip</name>
             <component>Input</component>
             <caption>Subquestion validation tip</caption>
+            <props>
+                <dataTestId>subquestion-validation-tip</dataTestId>
+                <type>textarea</type>
+                <role>textarea</role>
+                <rows>3</rows>
+            </props>
         </attribute>
         <attribute>
             <name>max_subquestions</name>
