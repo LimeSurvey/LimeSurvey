@@ -1,12 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Card } from 'react-bootstrap'
 import { useNavigate } from 'react-router-dom'
-import { cloneDeep } from 'lodash'
-import { format } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 
 import { ResponseService } from 'services'
-import { useAuth } from 'hooks'
-import { getApiUrl } from 'helpers'
+import { useAuth, useUserDateFormat } from 'hooks'
+import { getApiUrl, getDayMonthFormat, toDateFnsFormat } from 'helpers'
 
 import { ChartRenderer } from '../ChartRenderer'
 import {
@@ -29,16 +28,6 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
       .getResponsesOverview(surveyId)
       .then((result) => {
         setData(result?.overview)
-        const dailyActivity = cloneDeep(result.overview.dailyActivity)
-        dailyActivity.data = dailyActivity.data.map((item) => ({
-          ...item,
-          key: format(item.key, 'MM-dd'),
-          title: format(item.title, 'MM-dd'),
-        }))
-        dailyActivity.legend = dailyActivity.legend.map((item) =>
-          format(item, 'MM-dd')
-        )
-
         const statistics = result.overview.statistics
         const lurkerData = {
           title: t('Response rate'),
@@ -60,9 +49,25 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
 
         setOverview(result.overview.statistics)
         setLurkerData(getDataWithPercentages(lurkerData))
-        setDailyActivityData(getDataWithPercentages(dailyActivity))
+        setDailyActivityData(
+          getDataWithPercentages(result.overview.dailyActivity)
+        )
       })
   }, [surveyId])
+
+  // The days of the last 30 days chart, labeled in the user's date format without the year
+  const userDateFormat = useUserDateFormat('MM-DD')
+  const dayFormat = toDateFnsFormat(getDayMonthFormat(userDateFormat))
+  const dailyActivityChartData = useMemo(
+    () =>
+      dailyActivityData?.map((item) => ({
+        ...item,
+        // parseISO() reads the "YYYY-MM-DD" days as local days, a plain string would be read as UTC
+        key: format(parseISO(item.key), dayFormat),
+        title: format(parseISO(item.title), dayFormat),
+      })),
+    [dailyActivityData, dayFormat]
+  )
 
   if (!data || !dailyActivityData || !lurkerData || !survey.sid) {
     return (
@@ -136,7 +141,7 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
           <ChartRenderer
             graphType={statisticsGraphs.BAR_CHART}
             title={t('Responses (last 30 days)')}
-            statisticsData={survey.datestamp ? dailyActivityData : []}
+            statisticsData={survey.datestamp ? dailyActivityChartData : []}
             disableDoughnutChart={true}
             disableBarChart={true}
             disableLineChart={true}

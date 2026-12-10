@@ -7,6 +7,7 @@ import { useParams } from 'react-router-dom'
 import { panelItemsKeys } from './Sidebars'
 import { StatisticsDetailModal } from './components/ResponsesStatistics/StatisticsDetailModal.js'
 import { StatisticsFiltersBuilder } from './components/ResponsesStatistics/StatisticsFiltersModal'
+import { TimeFrameButton } from './components/TimeFrame'
 
 // Per-tab switch for the filter button. Both tabs can act on the filter now;
 // kept so either can be turned off on its own.
@@ -19,6 +20,8 @@ export const ResponsesHeader = ({
   questionOptions = [],
   appliedFilters = [],
   setAppliedFilters = () => {},
+  timeFrame = null,
+  setTimeFrame = () => {},
 }) => {
   const { menu } = useParams()
   const [showFilterModal, setShowFilterModal] = useState(false)
@@ -44,6 +47,11 @@ export const ResponsesHeader = ({
           'opacity-0 disabled': tabKey === TAB_KEYS.OVERVIEW,
         })}
       >
+        {survey?.datestamp && (
+          <div>
+            <TimeFrameButton timeFrame={timeFrame} onChange={setTimeFrame} />
+          </div>
+        )}
         {showFilterButton && (
           <div>
             <Button

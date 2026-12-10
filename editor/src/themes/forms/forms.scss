@@ -130,6 +130,11 @@ textarea.form-control {
   > span {
     display: inline-flex;
   }
+
+  // The icon only appears on hover of the label, to keep the settings calm
+  &:hover .setting-label-help-icon {
+    opacity: 1;
+  }
 }
 
 .setting-label-help-icon {
@@ -138,16 +143,30 @@ textarea.form-control {
   height: $line-height-16;
   border: 0;
   padding: 0;
-  color: $g-750;
+  color: $g-700;
   background-color: transparent;
+  // Hidden by opacity, not visibility, so it stays in the tab order
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out;
 
-  i {
-    font-size: $font-size-base;
-    line-height: 1;
+  // The approved info icon, sized to the label and coloured by the button
+  svg {
+    width: 18px;
+    height: 18px;
+
+    path {
+      fill: currentColor;
+    }
   }
 
   &:focus-visible {
+    opacity: 1;
     outline: 2px solid $grape;
     outline-offset: 2px;
+  }
+
+  // Touch screens can't hover, so the icon stays visible there
+  @media (hover: none) {
+    opacity: 1;
   }
 }
