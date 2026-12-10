@@ -2446,6 +2446,16 @@ class Tokens extends SurveyCommonAction
                             continue;
                         }
 
+                        // An invalid address is saved with the email status "invalid": set it before the duplicate check compares it
+                        if ($bAllowInvalidEmail && $aWriteArray['email'] != '' && (empty($aWriteArray['emailstatus']) || strtoupper((string) $aWriteArray['emailstatus']) == "OK")) {
+                            foreach (preg_split("/(,|;)/", $aWriteArray['email']) as $sEmailaddress) {
+                                if (!LimeMailer::validateAddress($sEmailaddress)) {
+                                    $aWriteArray['emailstatus'] = "invalid";
+                                    break;
+                                }
+                            }
+                        }
+
                         if ($bFilterDuplicateToken) {
                             $aParams = array();
                             $oCriteria = new CDbCriteria();
@@ -2483,9 +2493,6 @@ class Tokens extends SurveyCommonAction
                                 if (!LimeMailer::validateAddress($sEmailaddress)) {
                                     if ($bAllowInvalidEmail) {
                                         $iInvalidEmailCount++;
-                                        if (empty($aWriteArray['emailstatus']) || strtoupper((string) $aWriteArray['emailstatus']) == "OK") {
-                                            $aWriteArray['emailstatus'] = "invalid";
-                                        }
                                     } else {
                                         $bInvalidEmail = true;
                                         $aInvalidEmailList[] = sprintf(gT("Line %s : %s %s (%s)"), $iRecordCount, CHtml::encode($aWriteArray['firstname']), CHtml::encode($aWriteArray['lastname']), CHtml::encode($aWriteArray['email']));
