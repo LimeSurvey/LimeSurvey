@@ -37,15 +37,47 @@ class DbVersionHelper
     /** @var string Minimum supported Microsoft SQL Server version (shown to the user) */
     public const MINIMUM_MSSQL_LABEL = '2019';
 
+    /** @var int SERVERPROPERTY('EngineEdition') value of Azure SQL Database */
+    public const MSSQL_ENGINE_EDITION_AZURE_SQL_DATABASE = 5;
+    /** @var int SERVERPROPERTY('EngineEdition') value of Azure SQL Managed Instance */
+    public const MSSQL_ENGINE_EDITION_AZURE_SQL_MANAGED_INSTANCE = 8;
+
+    /** @var string[] PDO driver names used for Microsoft SQL Server */
+    private const MSSQL_DRIVERS = ['sqlsrv', 'dblib', 'mssql'];
+
+    /**
+     * Returns the minimum requirement details for the server behind the given
+     * database connection.
+     *
+     * For Microsoft SQL Server the engine edition is read as well, because
+     * Azure SQL Database and Azure SQL Managed Instance always report engine
+     * version 12.x although they run a current database engine.
+     *
+     * @param \CDbConnection $db the database connection to inspect
+     * @return array{type:string, minimum:string, minimumLabel:string, current:string, supported:bool}
+     * @throws \CDbException if the server version can't be read
+     */
+    public static function getConnectionRequirement(\CDbConnection $db)
+    {
+        $driverName = $db->getDriverName();
+        $serverVersion = $db->getServerVersion();
+        $engineEdition = null;
+        if (in_array(strtolower((string)$driverName), self::MSSQL_DRIVERS)) {
+            $engineEdition = self::getMssqlEngineEdition($db);
+        }
+        return self::getRequirement($driverName, $serverVersion, $engineEdition);
+    }
+
     /**
      * Inspects the given driver name and server version string and returns
      * the minimum requirement details for that database type.
      *
      * @param string $driverName the PDO driver name (e.g. 'mysql', 'pgsql', 'sqlsrv')
      * @param string $serverVersion the raw server version string
+     * @param int|null $engineEdition Microsoft SQL Server only: SERVERPROPERTY('EngineEdition'), null if unknown
      * @return array{type:string, minimum:string, minimumLabel:string, current:string, supported:bool}
      */
-    public static function getRequirement($driverName, $serverVersion)
+    public static function getRequirement($driverName, $serverVersion, $engineEdition = null)
     {
         $driverName = strtolower((string)$driverName);
         $isMariaDb = stripos((string)$serverVersion, 'mariadb') !== false;
@@ -64,7 +96,18 @@ class DbVersionHelper
         if ($driverName === 'pgsql') {
             return self::buildRequirement('PostgreSQL', self::MINIMUM_PGSQL_VERSION, $currentVersion);
         }
-        if (in_array($driverName, ['sqlsrv', 'dblib', 'mssql'])) {
+        if (in_array($driverName, self::MSSQL_DRIVERS)) {
+            if (self::isAzureSqlEngineEdition($engineEdition)) {
+                // Azure SQL is versionless and always runs a current engine, but
+                // it reports engine version 12.x: don't compare the version.
+                return [
+                    'type' => 'Azure SQL',
+                    'minimum' => '',
+                    'minimumLabel' => '',
+                    'current' => $currentVersion,
+                    'supported' => true,
+                ];
+            }
             return self::buildRequirement('Microsoft SQL Server', self::MINIMUM_MSSQL_VERSION, $currentVersion, self::MINIMUM_MSSQL_LABEL);
         }
 
@@ -79,15 +122,51 @@ class DbVersionHelper
     }
 
     /**
+     * Whether the given SERVERPROPERTY('EngineEdition') value is Azure SQL
+     * Database or Azure SQL Managed Instance.
+     *
+     * @param int|null $engineEdition
+     * @return bool
+     */
+    private static function isAzureSqlEngineEdition($engineEdition)
+    {
+        return in_array(
+            $engineEdition,
+            [
+                self::MSSQL_ENGINE_EDITION_AZURE_SQL_DATABASE,
+                self::MSSQL_ENGINE_EDITION_AZURE_SQL_MANAGED_INSTANCE,
+            ],
+            true
+        );
+    }
+
+    /**
+     * Reads SERVERPROPERTY('EngineEdition') from a Microsoft SQL Server connection.
+     *
+     * @param \CDbConnection $db
+     * @return int|null the engine edition, null if it can't be read
+     */
+    private static function getMssqlEngineEdition(\CDbConnection $db)
+    {
+        try {
+            $engineEdition = $db->createCommand("SELECT CAST(SERVERPROPERTY('EngineEdition') AS int)")->queryScalar();
+        } catch (\Exception $e) {
+            return null;
+        }
+        return is_numeric($engineEdition) ? (int)$engineEdition : null;
+    }
+
+    /**
      * Convenience wrapper returning only whether the version is supported.
      *
      * @param string $driverName
      * @param string $serverVersion
+     * @param int|null $engineEdition Microsoft SQL Server only: SERVERPROPERTY('EngineEdition'), null if unknown
      * @return bool
      */
-    public static function isSupported($driverName, $serverVersion)
+    public static function isSupported($driverName, $serverVersion, $engineEdition = null)
     {
-        $requirement = self::getRequirement($driverName, $serverVersion);
+        $requirement = self::getRequirement($driverName, $serverVersion, $engineEdition);
         return $requirement['supported'];
     }
 

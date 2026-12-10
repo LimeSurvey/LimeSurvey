@@ -126,10 +126,53 @@ class SurveyThemeHelper
         return  $templateList;
     }
 
+    /**
+     * Checks that a name is a theme folder that exists directly in the user or standard survey theme folder.
+     *
+     * @param mixed $templateName the theme name from the request
+     * @return bool true if the name is an existing theme folder, false otherwise
+     */
+    public static function isExistingThemeFolder($templateName)
+    {
+        if (!is_string($templateName) || $templateName === '') {
+            return false;
+        }
+        return array_key_exists($templateName, self::getTemplateInUpload())
+            || array_key_exists($templateName, self::getTemplateInStandard());
+    }
+
+    /**
+     * Checks whether a theme name points to a folder directly inside the user survey theme folder.
+     * Unlike isExistingThemeFolder(), this is not cached, so it also works for folders created during the request.
+     *
+     * @param string $templateName the theme name
+     * @return bool true if the name resolves to a direct subfolder of the user theme folder
+     */
+    public static function isUserThemeSubfolder($templateName)
+    {
+        $templateName = (string) $templateName;
+        if ($templateName === '' || $templateName === '.' || $templateName === '..' || strpbrk($templateName, "/\\\0") !== false) {
+            return false;
+        }
+        $userThemeRootDir = realpath(Yii::app()->getConfig("userthemerootdir"));
+        $templateDir = realpath(Yii::app()->getConfig("userthemerootdir") . DIRECTORY_SEPARATOR . $templateName);
+        return $userThemeRootDir !== false
+            && $templateDir !== false
+            && is_dir($templateDir)
+            && dirname($templateDir) === $userThemeRootDir;
+    }
+
+    /**
+     * Finds the folder of a config.xml nested inside a user theme folder..
+     *
+     * @param string $templateName the theme folder name
+     * @return string|null the folder path with a trailing directory separator, or null if none was found
+     */
     public static function getNestedThemeConfigPath($templateName)
     {
         $directory = Yii::app()->getConfig("userthemerootdir") . DIRECTORY_SEPARATOR . $templateName;
-        $paths = CFileHelper::findFiles($directory, ['level' => 200]);
+        // macOS metadata folders (__MACOSX) are skipped, so their "._config.xml" copies are never used.
+        $paths = CFileHelper::findFiles($directory, ['level' => 200, 'exclude' => ['__MACOSX']]);
         foreach ($paths as $path) {
             if (str_contains($path, 'config.xml')) {
                 return substr($path, 0, strrpos($path, '/') + 1);

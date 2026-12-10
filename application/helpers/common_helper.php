@@ -4035,6 +4035,10 @@ function getFullResponseTable($iSurveyID, $iResponseID, $sLanguageCode, $bHonorC
                 }
             }
         } else {
+            // A column can be missing from older response tables (e.g. quota_exit): Skip it
+            if (!$idrow->hasAttribute($fname['fieldname'])) {
+                continue;
+            }
             $answer = getExtendedAnswer($iSurveyID, $fname['fieldname'], $idrow[$fname['fieldname']], $sLanguageCode, $questions[$fname['qid']] ?? null);
             $aResultTable[$fname['fieldname']] = array($question, '', $answer);
             continue;
@@ -5614,12 +5618,17 @@ function convertPHPSizeToBytes($sSize)
  *
  * PHP does not enforce a post_max_size or upload_max_filesize of 0 (or less), so such a setting is ignored.
  *
+ * @param int|null $postMaxSize post_max_size in bytes, null to read the PHP setting
+ * @param int|null $uploadMaxFilesize upload_max_filesize in bytes, null to read the PHP setting
  * @return int The maximum allowed file upload size in bytes, PHP_INT_MAX if PHP does not limit it
  **/
-function getMaximumFileUploadSize()
+function getMaximumFileUploadSize($postMaxSize = null, $uploadMaxFilesize = null)
 {
     $limits = array_filter(
-        [convertPHPSizeToBytes(ini_get('post_max_size')), convertPHPSizeToBytes(ini_get('upload_max_filesize'))],
+        [
+            $postMaxSize ?? convertPHPSizeToBytes(ini_get('post_max_size')),
+            $uploadMaxFilesize ?? convertPHPSizeToBytes(ini_get('upload_max_filesize'))
+        ],
         function ($limit) {
             return $limit > 0;
         }
@@ -5635,6 +5644,36 @@ function getMaximumFileUploadSize()
 function isFileUploadSizeLimited()
 {
     return getMaximumFileUploadSize() < PHP_INT_MAX;
+}
+
+/**
+ * Get the largest file a file upload question accepts: the question's limit, but never more than
+ * the upload request can carry within the PHP limits.
+ * The upload request also carries the CSRF token, the other form fields and the multipart framing,
+ * so a margin of 16 KB is kept below post_max_size: a request above it would lose all its data.
+ * The browser check, the upload dialog, the server check and the question setting help all use this limit.
+ *
+ * @param int $questionMaxFilesize the question's maximum file size in KB, 0 or less for no limit
+ * @param int|null $postMaxSize post_max_size in bytes, null to read the PHP setting
+ * @param int|null $uploadMaxFilesize upload_max_filesize in bytes, null to read the PHP setting
+ * @return int the limit in KB, 0 if neither the question nor PHP sets a limit
+ **/
+function getFileUploadQuestionSizeLimit($questionMaxFilesize = 0, $postMaxSize = null, $uploadMaxFilesize = null)
+{
+    $requestOverhead = 16384;
+    $postMaxSize = $postMaxSize ?? convertPHPSizeToBytes(ini_get('post_max_size'));
+    $limits = [];
+    if ($questionMaxFilesize > 0) {
+        $limits[] = (int) $questionMaxFilesize;
+    }
+    $phpLimit = getMaximumFileUploadSize($postMaxSize, $uploadMaxFilesize);
+    if ($phpLimit < PHP_INT_MAX) {
+        if ($postMaxSize > 0) {
+            $phpLimit = min($phpLimit, $postMaxSize - $requestOverhead);
+        }
+        $limits[] = max(1, (int) floor($phpLimit / 1024));
+    }
+    return empty($limits) ? 0 : min($limits);
 }
 
 /**

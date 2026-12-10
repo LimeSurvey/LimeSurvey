@@ -4,6 +4,10 @@
     padding       : 12px 10px;
     border-radius : 35px;
     text-align    : center;
+    // No offset: there is no text beside the icon, the offset would push it below the centre of the circle
+    [class^="ri-"], [class*=" ri-"] {
+        vertical-align : 0;
+    }
 }
 
 .btn-black60 {

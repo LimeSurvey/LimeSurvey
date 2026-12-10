@@ -81,4 +81,24 @@ class ExportFilterSqlTest extends TestCondition
             $sql
         );
     }
+
+    /** The survey is passed on, so contain filters on encrypted questions match the decrypted answers. */
+    public function testColumnFiltersAreBuiltForTheExportedSurvey(): void
+    {
+        $criteria = new CDbCriteria();
+        $criteria->condition = '`Q1` = 1';
+        $exportSurvey = $this->createMock(ExportSurveyResultsService::class);
+        $exportSurvey->method('setFilters')->willReturnSelf();
+        $exportSurvey->expects($this->once())
+            ->method('buildFilterCriteria')
+            ->with(123456)
+            ->willReturn($criteria);
+
+        (new ExportFilterSql($exportSurvey))->buildLegacyCondition(
+            123456,
+            '{{responses_123456}}',
+            [['key' => 'Q1', 'filterMethod' => 'contain', 'value' => 'abc']],
+            []
+        );
+    }
 }

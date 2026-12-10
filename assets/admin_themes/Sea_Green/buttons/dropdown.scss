@@ -1,7 +1,7 @@
 // Dropdowns
 .dropdown-menu {
     font-size        : $dropdown-font-size;
-    background-color : $white;
+    background-color : $surface-bg;
     border           : 1.33px solid $g-900;
     box-shadow       : 4px 4px 0 $g-200;
     border-radius    : $border-radius;
@@ -17,7 +17,8 @@
         margin-right : 4px;
     }
     [class^="ri-"], [class*=" ri-"]  {
-        vertical-align: -0.15em;
+        // No offset: at the size of the entry text the icons are centred on its capital letters
+        vertical-align: 0;
     }
     .dropdown-item {
         padding : 8px 16px;
@@ -31,14 +32,14 @@
             color: $g-800;
             outline: none;
             border-color: $grape;
-            background-color: $white;
+            background-color: $surface-bg;
         }
         &:focus-visible {
             border-radius: 0;
         }
         &.disabled {
             color: $g-600;
-            i {
+            i, [class^="ri-"], [class*=" ri-"] {
                 color: $g-600 !important; // important because icons usually have a helper class that sets !important
             }
         }
@@ -55,7 +56,7 @@
                 background-color : $g-200;
             }
             &:focus {
-                background-color : $white;
+                background-color : $surface-bg;
             }
         }
         .active > a,
@@ -71,9 +72,19 @@
                 background-color : var(--bs-primary);
             }
         }
+        // With "li", so the rule wins against the colours of "li:not(.dropdown-item) > a" above
         .disabled > a,
-        .disabled > button {
-            color : $g-600;
+        .disabled > button,
+        li.disabled > a,
+        li.disabled > button {
+            cursor : default;
+            &, &:hover, &:focus {
+                color            : $g-600;
+                background-color : transparent;
+            }
+            i, [class^="ri-"], [class*=" ri-"] {
+                color: $g-600 !important; // important because icons usually have a helper class that sets !important
+            }
         }
     }
 }
@@ -114,7 +125,7 @@
     left             : 100%;
     z-index          : 1000;
     font-size        : $dropdown-font-size;
-    background-color : $white;
+    background-color : $surface-bg;
     border           : 1.33px solid $g-900;
     box-shadow       : 4px 4px 0 $g-200;
     border-radius    : $border-radius;
