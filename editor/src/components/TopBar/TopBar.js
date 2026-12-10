@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { useAppState, useBuffer, useErrors, useSurvey } from 'hooks'
+import {
+  useAppState,
+  useBuffer,
+  useErrors,
+  useSurvey,
+  useToggleQuestionCodes,
+} from 'hooks'
 import {
   RemoveHTMLTagsInString,
   STATES,
@@ -73,7 +79,8 @@ export const TopBar = ({
     return operationsBuffer?.getOperations()?.length
   }, [operationsBuffer.getOperations()?.length])
 
-  const showCode = !!survey.showQNumCode?.showCode
+  // Follows the "View codes" toggle of the top bar menu, not the survey's presentation setting
+  const { areCodesVisible: showCode } = useToggleQuestionCodes()
 
   const onSurveyTitleChange = (title) => {
     let updatedTitle = RemoveHTMLTagsInString(title).replaceAll('&nbsp;', '')

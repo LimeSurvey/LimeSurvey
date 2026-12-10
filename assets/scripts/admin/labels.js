@@ -61,6 +61,9 @@ $(document).on('ready  pjax:scriptcomplete', function(){
         });
     }
 
+    // Keyboard alternative to dragging: arrow up / down on the drag handle moves the label
+    $(document).off('keydown.labelmove').on('keydown.labelmove', '.label-move-handle', move_label_with_keyboard);
+
     $('#btnqareplace').click(quickaddfunction);
     $('#btnqainsert').click(quickaddfunction);
 
@@ -250,6 +253,59 @@ function sort_complete(event, ui){
 }
 
 /**
+ * Moves a label one position up or down with the arrow keys (keyboard alternative to drag and drop).
+ * The rows of the other languages are moved too, and the new position is announced to screen readers.
+ *
+ * @param {object} event
+ */
+function move_label_with_keyboard(event) {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+        return;
+    }
+    event.preventDefault();
+    var $handle = $(event.currentTarget);
+    var $row = $handle.closest('tr');
+    var up = event.key === 'ArrowUp';
+    var $target = up ? $row.prev('tr') : $row.next('tr');
+    // First row up or last row down: nothing moves, so nothing is announced
+    if (!$target.length) {
+        return;
+    }
+    var aRowInfo = $row.attr('id').split('_'); // row, language, row number
+    var aTargetInfo = $target.attr('id').split('_');
+    $(".tab-pane").each(function (divindex, divelement) {
+        var div_language = $(".lslanguage", divelement).val();
+        if (typeof (div_language) == "undefined") {
+            return;
+        }
+        var $langRow = $("#row_" + div_language + "_" + aRowInfo[2]);
+        var $langTarget = $("#row_" + div_language + "_" + aTargetInfo[2]);
+        if ($langRow.length && $langTarget.length) {
+            if (up) {
+                $langRow.insertBefore($langTarget);
+            } else {
+                $langRow.insertAfter($langTarget);
+            }
+        }
+    });
+    fix_highlighting();
+    // Moving the row in the DOM drops the focus
+    $handle.trigger('focus');
+    var $status = $('#label-move-status');
+    if ($status.length) {
+        // One pass with a callback: a code containing "$&" or a placeholder is inserted as it is
+        var statusValues = {
+            '1': $row.find('.codeval').val(),
+            '2': $row.index() + 1,
+            '3': $row.parent().children('tr').length
+        };
+        $status.text(String($status.data('message') || '').replace(/%([123])\$s/g, function (match, number) {
+            return statusValues[number];
+        }));
+    }
+}
+
+/**
  * @todo
  */
 function sync_label(event)
@@ -263,6 +319,14 @@ function sync_label(event)
             $("#row_"+div_language+"_"+aRowInfo[2]+" td:first-child").text($("#code_"+aRowInfo[2]).val()); // Sync code
             $("#row_"+div_language+"_"+aRowInfo[2]+" td:nth-child(2)").text($("#assessmentvalue_"+aRowInfo[2]).val()); // Sync assessment value
         }
+    });
+    // The accessible names of the row controls (move, open editor, add, delete) contain the code:
+    // keep them in step with the edited code, in the rows of all languages
+    var currentCode = String($("#code_"+aRowInfo[2]).val());
+    $('tr[id^="row_"][id$="_'+aRowInfo[2]+'"]').find('[data-label-pattern]').each(function () {
+        $(this).attr('aria-label', String($(this).attr('data-label-pattern')).replace('%s', function () {
+            return currentCode;
+        }));
     });
 }
 

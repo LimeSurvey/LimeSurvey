@@ -9,6 +9,8 @@ $grape75               : $wcag-focus-color;
 $grape90               : $wcag-focus-color;
 $btn-hover-boxshadow   : 0px 0px 0px 3px $grape-light;
 $btn-focus-boxshadow   : 0 0 0 2px $navbar-bg-color, 0 0 0 4px $wcag-focus-color;
+$checkbox-focus-color      : $wcag-focus-color;
+$checkbox-focus-ring-inner : $wcag-focus-ring-inner;
 
 // The warning yellow is light enough for text on the dark backgrounds
 $wcag-warning-text    : $warning;

@@ -17328,7 +17328,7 @@ body {
   margin-left: 4px;
 }
 .dropdown-menu [class^=ri-], .dropdown-menu [class*=" ri-"] {
-  vertical-align: -0.15em;
+  vertical-align: 0;
 }
 .dropdown-menu .dropdown-item {
   padding: 8px 16px;
@@ -17352,7 +17352,7 @@ body {
 .dropdown-menu .dropdown-item.disabled {
   color: #6E748C;
 }
-.dropdown-menu .dropdown-item.disabled i {
+.dropdown-menu .dropdown-item.disabled i, .dropdown-menu .dropdown-item.disabled [class^=ri-], .dropdown-menu .dropdown-item.disabled [class*=" ri-"] {
   color: #6E748C !important;
 }
 .dropdown-menu > li:not(.dropdown-item):focus-visible {
@@ -17387,8 +17387,35 @@ body {
   background-color: var(--bs-primary);
 }
 .dropdown-menu > .disabled > a,
-.dropdown-menu > .disabled > button {
+.dropdown-menu > .disabled > button,
+.dropdown-menu > li.disabled > a,
+.dropdown-menu > li.disabled > button {
+  cursor: default;
+}
+.dropdown-menu > .disabled > a, .dropdown-menu > .disabled > a:hover, .dropdown-menu > .disabled > a:focus,
+.dropdown-menu > .disabled > button,
+.dropdown-menu > .disabled > button:hover,
+.dropdown-menu > .disabled > button:focus,
+.dropdown-menu > li.disabled > a,
+.dropdown-menu > li.disabled > a:hover,
+.dropdown-menu > li.disabled > a:focus,
+.dropdown-menu > li.disabled > button,
+.dropdown-menu > li.disabled > button:hover,
+.dropdown-menu > li.disabled > button:focus {
   color: #6E748C;
+  background-color: transparent;
+}
+.dropdown-menu > .disabled > a i, .dropdown-menu > .disabled > a [class^=ri-], .dropdown-menu > .disabled > a [class*=" ri-"],
+.dropdown-menu > .disabled > button i,
+.dropdown-menu > .disabled > button [class^=ri-],
+.dropdown-menu > .disabled > button [class*=" ri-"],
+.dropdown-menu > li.disabled > a i,
+.dropdown-menu > li.disabled > a [class^=ri-],
+.dropdown-menu > li.disabled > a [class*=" ri-"],
+.dropdown-menu > li.disabled > button i,
+.dropdown-menu > li.disabled > button [class^=ri-],
+.dropdown-menu > li.disabled > button [class*=" ri-"] {
+  color: #6E748C !important;
 }
 
 .dropdown-header {
@@ -17449,6 +17476,9 @@ body {
   padding: 12px 10px;
   border-radius: 35px;
   text-align: center;
+}
+.btn-circle [class^=ri-], .btn-circle [class*=" ri-"] {
+  vertical-align: 0;
 }
 
 .btn-black60 {
@@ -19433,6 +19463,17 @@ input[type=file]::file-selector-button {
   font-weight: 500;
 }
 
+@media (max-width: 575.98px) {
+  input[type=file]:not(.upload-input) {
+    height: auto;
+  }
+  input[type=file]::file-selector-button {
+    position: static;
+    display: block;
+    transform: none;
+    margin-bottom: 9px;
+  }
+}
 input:where(.form-control:not(.form-control-sm, .form-control-lg, .input-group-sm > *, .input-group-lg > *)),
 select:where(.form-select, .form-control):where(:not([multiple], [size]:not([size="1"]), .form-select-sm, .form-select-lg, .input-group-sm > *, .input-group-lg > *)),
 input[type=number],
@@ -19603,6 +19644,21 @@ input[type=datetime-local] {
   border: 0;
 }
 
+@media (max-width: 575.98px) {
+  #up_resmgmt {
+    padding-right: 0.5rem;
+    padding-left: 0.5rem;
+  }
+  #up_resmgmt .card-body,
+  #up_resmgmt .container {
+    padding-right: 0;
+    padding-left: 0;
+  }
+  #up_resmgmt .btn {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
 .welcome #lime-logo {
   animation: fadein 1s;
 }
@@ -19762,6 +19818,10 @@ input[type=datetime-local] {
 #sidebar #questionexplorer a:not(.btn, .nav-tabs .nav-link):active {
   font-weight: 500;
 }
+#sidebar #questionexplorer .dropdown-menu .disabled > .dropdown-item,
+#sidebar #questionexplorer .dropdown-menu .dropdown-item.disabled {
+  color: #6E748C;
+}
 #sidebar li.dragged {
   color: #E9EAF0;
   background: var(--bs-primary) none !important;
@@ -19789,6 +19849,9 @@ input[type=datetime-local] {
 }
 #sidebar .subpanel {
   font-size: 14px;
+}
+#sidebar .subpanel .wrapper > .icon {
+  vertical-align: 0;
 }
 #sidebar .subpanel.level-0 .menu-selected {
   background: linear-gradient(to left, #40ab46 0px, #40ab46 6px, #1B1C22 6px, #1B1C22 100%);
@@ -20498,6 +20561,12 @@ table [class^=ri-], table [class*=" ri-"] {
 }
 .grid-selection-bar .grid-selection-action:focus-visible {
   border-radius: 0;
+}
+
+.label-move-handle:focus-visible {
+  outline: 2px solid #C9B8FF;
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 .pagination {
@@ -21366,11 +21435,16 @@ input[type=checkbox]:focus-visible {
   outline: none;
 }
 input[type=checkbox]:focus-visible:after {
-  border-color: #8250F6;
+  border-color: #C9B8FF;
 }
 input[type=checkbox]:checked:after {
   background-color: #E9EAF0;
   border-color: #E9EAF0;
+}
+input[type=checkbox]:focus-visible:after {
+  box-shadow: 0 0 0 2px #111217, 0 0 0 4px #C9B8FF;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
 .checkbox input[type=checkbox] {
@@ -21438,11 +21512,16 @@ input[type=checkbox]:checked:after {
   outline: none;
 }
 .checkbox input[type=checkbox]:focus-visible:after {
-  border-color: #8250F6;
+  border-color: #C9B8FF;
 }
 .checkbox input[type=checkbox]:checked:after {
   background-color: #E9EAF0;
   border-color: #E9EAF0;
+}
+.checkbox input[type=checkbox]:focus-visible:after {
+  box-shadow: 0 0 0 2px #111217, 0 0 0 4px #C9B8FF;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
 .checkbox-inline input[type=checkbox] {
@@ -21510,11 +21589,16 @@ input[type=checkbox]:checked:after {
   outline: none;
 }
 .checkbox-inline input[type=checkbox]:focus-visible:after {
-  border-color: #8250F6;
+  border-color: #C9B8FF;
 }
 .checkbox-inline input[type=checkbox]:checked:after {
   background-color: #E9EAF0;
   border-color: #E9EAF0;
+}
+.checkbox-inline input[type=checkbox]:focus-visible:after {
+  box-shadow: 0 0 0 2px #111217, 0 0 0 4px #C9B8FF;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
 .form-check-input:focus {
@@ -21621,6 +21705,21 @@ input[type=checkbox]:checked:after {
   outline: 2px solid #C9B8FF !important;
   outline-offset: 2px !important;
   box-shadow: 0 0 0 2px #111217 !important;
+}
+
+input[type=checkbox]:focus-visible:not(.organize-columns-item input) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.checkbox input[type=checkbox]:focus-visible:not(.organize-columns-item input) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.checkbox-inline input[type=checkbox]:focus-visible:not(.organize-columns-item input) {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .select2-container .select2-selection:has(.select2-search--inline .select2-search__field:focus-visible) {
