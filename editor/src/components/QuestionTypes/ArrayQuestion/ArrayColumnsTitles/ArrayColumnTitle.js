@@ -4,6 +4,7 @@ import { CloseCircleFillIcon, DragIcon } from 'components/icons'
 import { hasTempId, STATES } from 'helpers'
 import { useAppState, useToggleQuestionCodes } from 'hooks'
 import { SubquestionCodeInput } from '../../subquestionCodeComponents'
+import { SubquestionRelevanceInput } from '../../SubquestionRelevance'
 import { AssessmentValueInput } from '../../AssessmentValueInput'
 
 export const ArrayColumnTitle = ({
@@ -24,12 +25,18 @@ export const ArrayColumnTitle = ({
   assessmentValue,
   assessmentScaleNumber,
   handleAssessmentValueUpdate = () => {},
+  showRelevance = false,
+  relevance,
+  handleRelevanceUpdate = () => {},
   qid = '',
   isTitleFocused,
   id,
 }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
   const { areCodesVisible } = useToggleQuestionCodes()
+  const hasMetadata =
+    !isNoAnswer &&
+    ((isFocused && areCodesVisible) || showRelevance || showAssessmentValue)
 
   return (
     <div>
@@ -44,7 +51,8 @@ export const ArrayColumnTitle = ({
             {
               'disabled opacity-0': !provided.dragHandleProps,
             },
-            'd-flex align-items-center action-item-button drag column'
+            'd-flex align-items-center action-item-button drag column',
+            { 'with-metadata': hasMetadata }
           )}
         >
           {isFocused && <DragIcon className="text-secondary fill-current" />}
@@ -78,6 +86,15 @@ export const ArrayColumnTitle = ({
                   isSurveyActive={isSurveyActive}
                   onChange={(e) => handleChildCodeUpdate(e.target.value, index)}
                   code={code}
+                />
+              )}
+              {showRelevance && (
+                <SubquestionRelevanceInput
+                  questionId={qid}
+                  code={code}
+                  label={title}
+                  relevance={relevance}
+                  onUpdate={handleRelevanceUpdate}
                 />
               )}
               {showAssessmentValue && (

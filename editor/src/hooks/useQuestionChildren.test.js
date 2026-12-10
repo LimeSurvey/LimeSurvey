@@ -661,3 +661,160 @@ describe('image settings of image select options', () => {
     expect(getAttributeOperation()).toBeUndefined()
   })
 })
+
+describe('subquestion relevance', () => {
+  const wrapper = ({ children }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  )
+  const subquestions = [
+    serverSubquestion,
+    { ...serverSubquestion, qid: 8, title: 'SQ002', sortOrder: 1 },
+  ]
+
+  afterAll(() => {
+    queryClient.removeQueries({ queryKey: [STATES.SURVEY] })
+    queryClient.removeQueries({ queryKey: [STATES.BUFFER] })
+  })
+
+  const renderChildren = () => {
+    queryClient.setQueryData([STATES.SURVEY], { survey: { sid: 1 } })
+    queryClient.setQueryData([STATES.BUFFER], [])
+    const handleUpdate = jest.fn()
+    const { result } = renderHook(
+      () =>
+        useQuestionChildren({
+          question: {
+            qid: QID,
+            questionThemeName: 'multiplechoice',
+            subquestions,
+          },
+          handleUpdate,
+          surveySettings: { languages: ['en'] },
+          language: 'en',
+        }),
+      { wrapper }
+    )
+    return { result, handleUpdate }
+  }
+
+  const getSubquestionOperation = () =>
+    queryClient
+      .getQueryData([STATES.BUFFER])
+      .find((operation) => operation.entity === Entities.subquestion)
+
+  test('saves the new relevance of the subquestion', () => {
+    const { result, handleUpdate } = renderChildren()
+
+    result.current.handleChildRelevanceUpdate({
+      newRelevance: 'Q1 == "Y"',
+      childIndex: 1,
+      childArray: subquestions,
+    })
+
+    expect(
+      handleUpdate.mock.calls[0][0].subquestions.map((sq) => sq.relevance)
+    ).toEqual(['1', 'Q1 == "Y"'])
+    const operation = getSubquestionOperation()
+    expect(operation.op).toBe(Operations.update)
+    expect(operation.props.map((sq) => sq.relevance)).toEqual([
+      '1',
+      'Q1 == "Y"',
+    ])
+    expect(
+      getOperationScheme(Operations.update, Entities.subquestion).validate(
+        operation
+      ).error
+    ).toBeUndefined()
+  })
+
+  test('saves an empty relevance as empty, like the classic editor', () => {
+    const { result, handleUpdate } = renderChildren()
+
+    result.current.handleChildRelevanceUpdate({
+      newRelevance: '',
+      childIndex: 0,
+      childArray: subquestions,
+    })
+
+    expect(handleUpdate.mock.calls[0][0].subquestions[0].relevance).toBe('')
+    const operation = getSubquestionOperation()
+    expect(operation.props[0].relevance).toBe('')
+    expect(
+      getOperationScheme(Operations.update, Entities.subquestion).validate(
+        operation
+      ).error
+    ).toBeUndefined()
+  })
+
+  test('applies a late change to the latest subquestions', () => {
+    queryClient.setQueryData([STATES.SURVEY], { survey: { sid: 1 } })
+    queryClient.setQueryData([STATES.BUFFER], [])
+    const handleUpdate = jest.fn()
+    const newSubquestion = {
+      ...serverSubquestion,
+      qid: 'temp1',
+      appKey: 'subquestion-new-1',
+      title: 'SQ002',
+      sortOrder: 1,
+    }
+    const openedWith = [serverSubquestion, newSubquestion]
+    const { result, rerender } = renderHook(
+      ({ question }) =>
+        useQuestionChildren({
+          question,
+          handleUpdate,
+          surveySettings: { languages: ['en'] },
+          language: 'en',
+        }),
+      {
+        wrapper,
+        initialProps: {
+          question: {
+            qid: QID,
+            questionThemeName: 'multiplechoice',
+            subquestions: openedWith,
+          },
+        },
+      }
+    )
+    const handleRelevanceFromModal = result.current.handleChildRelevanceUpdate
+
+    rerender({
+      question: {
+        qid: QID,
+        questionThemeName: 'multiplechoice',
+        subquestions: [
+          { ...serverSubquestion, title: 'SQ100' },
+          { ...newSubquestion, qid: 8 },
+        ],
+      },
+    })
+    handleRelevanceFromModal({
+      newRelevance: 'Q1 == "Y"',
+      childIndex: 1,
+      childArray: openedWith,
+    })
+
+    expect(
+      handleUpdate.mock.calls[0][0].subquestions.map((sq) =>
+        pick(sq, ['qid', 'title', 'relevance'])
+      )
+    ).toEqual([
+      { qid: 7, title: 'SQ100', relevance: '1' },
+      { qid: 8, title: 'SQ002', relevance: 'Q1 == "Y"' },
+    ])
+  })
+
+  test('changes nothing when the subquestion is gone', () => {
+    const { result, handleUpdate } = renderChildren()
+
+    result.current.handleChildRelevanceUpdate({
+      newRelevance: '0',
+      childIndex: 5,
+      childArray: subquestions,
+    })
+
+    expect(handleUpdate).not.toHaveBeenCalled()
+    expect(getSubquestionOperation()).toBeUndefined()
+  })
+})

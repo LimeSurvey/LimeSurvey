@@ -8,6 +8,7 @@ import {
   useBuffer,
   useChildKeyboardShortcuts,
   useToggleQuestionCodes,
+  useToggleSubquestionRelevance,
 } from 'hooks'
 import {
   createBufferOperation,
@@ -23,6 +24,10 @@ import { CloseCircleFillIcon, DragIcon } from 'components/icons'
 import { ImageChoice } from 'components/QuestionTypes/ImageChoice'
 import { singleChoiceThemes } from '../singleChoiceThemes'
 import { SubquestionCodeInput } from '../subquestionCodeComponents'
+import {
+  SubquestionRelevanceHeader,
+  SubquestionRelevanceInput,
+} from '../SubquestionRelevance'
 import { AssessmentValueInput } from '../AssessmentValueInput'
 import {
   applyImageSettings,
@@ -56,6 +61,8 @@ import {
  * @param {Function} handleChildCodeUpdate called when an option code changes
  * @param {Function} handleChildAssessmentValueUpdate called when an assessment
  *   value changes
+ * @param {Function} handleChildRelevanceUpdate called when a subquestion
+ *   relevance changes
  * @param {Object[]} _children the answers or subquestions
  * @param {boolean} isTitleFocused whether the question title has the focus
  * @returns {JSX.Element} the options in edit mode
@@ -71,6 +78,7 @@ export const OptionQuestionEditMode = ({
   language,
   handleChildCodeUpdate,
   handleChildAssessmentValueUpdate,
+  handleChildRelevanceUpdate,
   _children = [],
   isTitleFocused,
 }) => {
@@ -115,6 +123,7 @@ export const OptionQuestionEditMode = ({
     return false
   }
   const { areCodesVisible } = useToggleQuestionCodes()
+  const { isRelevanceVisible } = useToggleSubquestionRelevance()
   const isSingleChoiceTheme = singleChoiceThemes.includes(questionThemeName)
   const isImageTheme = getImageSelectThemes().includes(questionThemeName)
 
@@ -529,6 +538,10 @@ export const OptionQuestionEditMode = ({
 
   return (
     <div>
+      {isFocused &&
+        isRelevanceVisible &&
+        !isSingleChoiceTheme &&
+        _children.length > 0 && <SubquestionRelevanceHeader />}
       <DragAndDrop
         className="children-parent edit-mode"
         onDragEnd={handleOnDragEnd}
@@ -635,6 +648,26 @@ export const OptionQuestionEditMode = ({
                     {...getImageOptionProps(child)}
                   />
                 </div>
+                {isFocused && isRelevanceVisible && !isSingleChoiceTheme && (
+                  <SubquestionRelevanceInput
+                    className="ms-auto"
+                    questionId={question.qid}
+                    code={child.title}
+                    label={L10ns({
+                      prop: childrenInfo.titleKey,
+                      language,
+                      l10ns: child.l10ns,
+                    })}
+                    relevance={child.relevance}
+                    onUpdate={(value) =>
+                      handleChildRelevanceUpdate({
+                        newRelevance: value,
+                        childIndex: index,
+                        childArray: _children,
+                      })
+                    }
+                  />
+                )}
                 {showAssessmentValue && (
                   <AssessmentValueInput
                     assessmentValue={child.assessmentValue}

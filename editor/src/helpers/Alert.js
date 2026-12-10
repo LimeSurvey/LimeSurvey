@@ -58,6 +58,7 @@ export const htmlPopup = ({
   popupClass,
   width,
   preConfirm = () => {},
+  didOpen,
 }) => {
   return SwalAlert.fire({
     title,
@@ -79,6 +80,7 @@ export const htmlPopup = ({
     },
     width,
     preConfirm,
+    didOpen,
   })
 }
 

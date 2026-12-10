@@ -11,6 +11,7 @@ export const RankingQuestion = ({
   handleChildDelete,
   handleOnChildDragEnd,
   handleChildCodeUpdate,
+  handleChildRelevanceUpdate,
 }) => {
   const handleSubquestionUpdate = (value, index) => {
     handleChildLUpdate(value, index, subquestions, Entities.subquestion)
@@ -35,6 +36,7 @@ export const RankingQuestion = ({
         handleRemovingSubquestions={handleRemovingSubquestions}
         handleOnDragEnd={handleOnDragEnd}
         handleChildCodeUpdate={handleChildCodeUpdate}
+        handleChildRelevanceUpdate={handleChildRelevanceUpdate}
       />
     </div>
   )

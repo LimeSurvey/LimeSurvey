@@ -56,6 +56,7 @@ export const STATES = {
   SURVEY_QUESTIONS_FIELDNAME: 'survey_questions_fieldname',
   START_EDITOR_TUTORIAL: 'start_editor_tutorial',
   SHOW_QUESTION_CODES_IN_EDITOR: 'show_question_codes_in_editor',
+  SHOW_SUBQUESTION_RELEVANCE_IN_EDITOR: 'show_subquestion_relevance_in_editor',
   SURVEY_RESPONSES: 'survey_responses',
   SURVEY_RESPONSE_ANSWERS: 'survey_response_answers',
   SURVEY_RESPONSE_FILES: 'survey_response_files',
