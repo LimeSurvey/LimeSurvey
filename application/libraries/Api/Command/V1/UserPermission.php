@@ -76,6 +76,7 @@ class UserPermission implements CommandInterface
                 || $can('responses', 'update')
                 || $can('statistics', 'read'),
             'responsesUpdate' => $can('responses', 'update'),
+            'participantsRead' => $can('tokens', 'read'),
         ];
     }
 }

@@ -455,6 +455,7 @@ export const Responses = () => {
         headerClassname="export-results-modal-header"
         Component={
           <ExportResponsesModal
+            survey={survey}
             surveyLanguage={survey?.language}
             additionalLanguages={survey?.additionalLanguages}
             exportRef={exportOptionsRef}
