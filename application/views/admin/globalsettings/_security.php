@@ -191,7 +191,7 @@
                         <?php eT("Maximum number of attempts:"); ?>
                     </label>
                     <div class="">
-                        <input class="form-control" type="number" min="1" step="1" pattern="^\d*$" name="maxLoginAttempt" id="maxLoginAttempt" aria-describedby="maxLoginAttempt-hint" placeholder="<?= gT("Protection disabled") ?>"
+                        <input class="form-control" type="number" min="1" step="1" pattern="^\d*$" name="maxLoginAttempt" id="maxLoginAttempt" aria-describedby="maxLoginAttempt-hint" placeholder="<?= gT("Off") ?>"
                             value="<?= App()->getConfig('maxLoginAttempt') !== "" ? intval(App()->getConfig('maxLoginAttempt')) : "" ?>"
                         />
                         <div class="form-text" id="maxLoginAttempt-hint"><?= gT("Set an empty value to disable brute force protection. Number of attempts are never checked.") ?></div>
@@ -202,7 +202,7 @@
                         <?php eT("Lockout time in seconds (after maximum number of attempts):"); ?>
                     </label>
                     <div class="">
-                        <input class="form-control" type="number" min="0" step="1" pattern="^\d*$" name="timeOutTime" id="timeOutTime" aria-describedby="timeOutTime-hint" placeholder="<?= gT("Protection disabled") ?>"
+                        <input class="form-control" type="number" min="0" step="1" pattern="^\d*$" name="timeOutTime" id="timeOutTime" aria-describedby="timeOutTime-hint" placeholder="<?= gT("Off") ?>"
                             value="<?= App()->getConfig('timeOutTime') !== "" ? intval(App()->getConfig('timeOutTime')) : "" ?>"
                         />
                         <div class="form-text" id="timeOutTime-hint"><?= gT("Set an empty value or 0 to disable brute force protection. Number of attempts are deleted each time.") ?></div>
@@ -230,7 +230,7 @@
                     <?php eT("Maximum number of attempts:"); ?>
                 </label>
                 <div class="">
-                    <input class="form-control" type="number" min="1" step="1" pattern="^\d*$" name="maxLoginAttemptParticipants" id="maxLoginAttemptParticipants" aria-describedby="maxLoginAttemptParticipants-hint" placeholder="<?= gT("Protection disabled") ?>"
+                    <input class="form-control" type="number" min="1" step="1" pattern="^\d*$" name="maxLoginAttemptParticipants" id="maxLoginAttemptParticipants" aria-describedby="maxLoginAttemptParticipants-hint" placeholder="<?= gT("Off") ?>"
                         value="<?= App()->getConfig('maxLoginAttemptParticipants') !== "" ? intval(App()->getConfig('maxLoginAttemptParticipants')) : "" ?>"
                     />
                     <div class="form-text" id="maxLoginAttemptParticipants-hint"><?= gT("Set an empty value to disable brute force protection. Number of attempts are never checked.") ?></div>
@@ -241,7 +241,7 @@
                     <?php eT("Lockout time in seconds (after maximum number of attempts):"); ?>
                 </label>
                 <div class="">
-                    <input class="form-control" type="number" min="0" step="1" pattern="^\d*$" name="timeOutParticipants" id="timeOutParticipants" aria-describedby="timeOutParticipants-hint" placeholder="<?= gT("Protection disabled") ?>"
+                    <input class="form-control" type="number" min="0" step="1" pattern="^\d*$" name="timeOutParticipants" id="timeOutParticipants" aria-describedby="timeOutParticipants-hint" placeholder="<?= gT("Off") ?>"
                         value="<?= App()->getConfig('timeOutParticipants') !== "" ? intval(App()->getConfig('timeOutParticipants')) : "" ?>"
                     />
                     <div class="form-text" id="timeOutParticipants-hint"><?= gT("Set an empty value or 0 to disable brute force protection. Number of attempts are deleted each time.") ?></div>

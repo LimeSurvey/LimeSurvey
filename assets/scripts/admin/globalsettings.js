@@ -160,16 +160,33 @@ function bindSendTestEmail() {
     // Bind "Send Test Email" action
     $(document).on('click', '#sendtestemailbutton', function (event) {
         event.preventDefault();
+        var button = $(this);
         var modal = $('#sendtestemail-confirmation-modal');
-        var href = $(this).data('href');
+        var status = $('#sendtestemail-status');
+        // Ignore further clicks while the dialog is loading
+        if (button.attr('aria-busy') === 'true') {
+            return;
+        }
+        button.attr('aria-busy', 'true');
+        status.removeAttr('role').text(status.data('loading-text'));
         modal.find('.modal-content').html('');
         $.ajax({
-            url: href,
+            url: button.data('href'),
             success: function (html) {
-                modal.find('.ajaxloader').hide();
+                status.text('');
                 modal.find('.modal-content').html(html);
+                // The dialog was opened by script, so Bootstrap doesn't return focus to the button on close
+                modal.one('hidden.bs.modal', function () {
+                    button.trigger('focus');
+                });
                 // The title is part of the loaded content: the dialog is shown once it has its name
                 modal.modal('show');
+            },
+            error: function () {
+                status.attr('role', 'alert').text(status.data('error-text'));
+            },
+            complete: function () {
+                button.removeAttr('aria-busy');
             }
         });
     });

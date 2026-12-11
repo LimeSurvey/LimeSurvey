@@ -139,25 +139,17 @@
                     data-href='<?= \Yii::app()->createUrl('admin/globalsettings', array("sa" => "sendTestEmailConfirmation")) ?>'>
                     <?php eT("Send email"); ?>
                 </button>
+                <?php // Loading and error feedback of the test email dialog, filled by globalsettings.js ?>
+                <div id="sendtestemail-status" class="form-text" aria-live="polite"
+                    data-loading-text="<?= CHtml::encode(gT('Please wait, loading data...')) ?>"
+                    data-error-text="<?= CHtml::encode(gT('An unknown error occurred.')) ?>"></div>
             </div>
         </div>
     </div>
 </div>
 <?php // The title is part of the content loaded by ajax (_emailTestConfirmation.php), the dialog is shown after it is loaded (globalsettings.js) ?>
-<div id="sendtestemail-confirmation-modal" class="modal fade" role="dialog" aria-modal="true" aria-labelledby="sendtestemail-confirmation-modal-title sendtestemail-confirmation-modal-title-dialogsr">
+<div id="sendtestemail-confirmation-modal" class="modal fade" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="sendtestemail-confirmation-modal-title sendtestemail-confirmation-modal-title-dialogsr">
     <div class="modal-dialog">
-        <!-- the ajax loader -->
-        <div class="ajaxloader">
-            <p><?php eT('Please wait, loading data...'); ?></p>
-            <div class="preloader loading">
-                <span class="slice"></span>
-                <span class="slice"></span>
-                <span class="slice"></span>
-                <span class="slice"></span>
-                <span class="slice"></span>
-                <span class="slice"></span>
-            </div>
-        </div>
         <!-- Modal content-->
         <div class="modal-content">
 
