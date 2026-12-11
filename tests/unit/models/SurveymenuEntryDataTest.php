@@ -130,7 +130,7 @@ class SurveymenuEntryDataTest extends TestBaseClass
     public static function unsafeLinkProvider()
     {
         return [
-            ['javascript://%0aalert(document.cookie)'],
+            ['javascript://comment%0avoid(0)'],
             ['JavaScript://comment'],
             [' javascript://comment'],
             ["java\tscript://comment"],
