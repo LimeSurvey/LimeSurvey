@@ -61,6 +61,7 @@ class SurveymenuEntries extends LSActiveRecord
             array('permission_grade', 'in', 'range' => array_keys(Permission::getPermissionGradeList()), 'allowEmpty' => true),
             array('name', 'unique'),
             array('name, menu_description, language, data, created_at', 'safe'),
+            array('menu_link', 'validateMenuLinkScheme'),
             // The following rule is used by search().
             // @todo Please remove those attributes that should not be searched.
             array('id, menu_id, user_id, ordering, title, name, menu_title, menu_description, menu_icon, menu_icon_type, menu_class, menu_link, action, template, partial, language, permission, permission_grade, classes, data, getdatamethod, changed_at, changed_by, created_at, created_by', 'safe', 'on' => 'search'),
@@ -78,6 +79,26 @@ class SurveymenuEntries extends LSActiveRecord
             'menu' => array(self::BELONGS_TO, 'Surveymenu', 'menu_id', 'together' => true),
             'user' => array(self::BELONGS_TO, 'User', 'user_id'),
         );
+    }
+
+    /**
+     * Validates that a new or changed link is a route or an http(s) URL.
+     * Links with any other scheme (javascript:, data:, …) are refused, the side menu would put them in a href.
+     * An unchanged link is kept, so saving another field or reordering the entries still works,
+     * the side menu never uses such a stored link as is.
+     * @param string $attribute the name of the attribute to validate
+     * @return void
+     */
+    public function validateMenuLinkScheme($attribute)
+    {
+        if (!$this->isAttributeModifiedFromStored($attribute)) {
+            return;
+        }
+        // Browsers ignore leading spaces and control characters, and tabs or line breaks inside the scheme
+        $link = preg_replace('/[\t\n\r]/', '', ltrim((string)$this->$attribute, "\x00..\x20"));
+        if (preg_match('/^([a-z][a-z0-9+.-]*):/i', $link, $matches) && !in_array(strtolower($matches[1]), ['http', 'https'])) {
+            $this->addError($attribute, Yii::t('yii', '{attribute} is not a valid URL.', array('{attribute}' => $this->getAttributeLabel($attribute))));
+        }
     }
 
     public static function staticAddMenuEntry($menuId, $menuEntryArray)

@@ -58,9 +58,11 @@ class SurveymenuController extends SurveyCommonAction
     }
 
     /**
-     * Updates a particular model.
-     * If update is successful, the browser will be redirected to the 'view' page.
-     * @param integer $id the ID of the model to be updated
+     * Creates or updates a menu from the form of the modal.
+     * Returns whether it was saved, with the validation errors when it was not.
+     * @param integer $id the ID of the model to be updated, 0 to create a new one
+     * @return string|null null, the JSON result of the save is output directly
+     * @throws CHttpException 404 when no menu has this ID
      */
     public function update($id = 0)
     {
@@ -73,6 +75,9 @@ class SurveymenuController extends SurveyCommonAction
             $model = Surveymenu::model()->findByPk($id);
         } else {
             $model = new Surveymenu();
+        }
+        if (empty($model)) {
+            throw new CHttpException(404, gT("The requested page does not exist."));
         }
         // Uncomment the following line if AJAX validation is needed
         // $this->performAjaxValidation($model);
@@ -112,13 +117,14 @@ class SurveymenuController extends SurveyCommonAction
                     'extrasettings' => false,
                     'parseHTML' => false,
                 ),
-                'message' =>  ($success ? gT("Default survey menus restored.") : gT("Something went wrong!"))
+                'message' =>  ($success ? gT("Default survey menus restored.") : gT("Something went wrong!")),
+                // The validation errors are shown in the modal of the form
+                'debugErrors' => $model->getErrors()
             ]
         );
 
         if ($debug > 0) {
             $returnData['data']['debug'] = [$model, $_POST];
-            $returnData['data']['debugErrors'] = $model->getErrors();
         }
 
         return Yii::app()->getController()->renderPartial(

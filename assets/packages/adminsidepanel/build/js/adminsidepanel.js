@@ -1938,7 +1938,7 @@ class QuickMenu {
     const classes = this.compileEntryClasses(menuItem);
     const tooltip = _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].reConvertHTML(menuItem.menu_description);
     const target = menuItem.link_external ? '_blank' : '_self';
-    let html = '<a href="' + menuItem.link + '"' + ' title="' + tooltip + '"' + ' target="' + target + '"' + ' data-bs-toggle="tooltip"' +
+    let html = '<a href="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.link) + '"' + ' title="' + tooltip + '"' + ' target="' + target + '"' + ' data-bs-toggle="tooltip"' +
     // Beside the button (Bootstrap mirrors it for RTL), so it does not cover the neighbouring buttons
     ' data-bs-placement="right"' + ' class="btn ' + classes + '"' + ' data-menu-item-id="' + menuItem.id + '">';
 
