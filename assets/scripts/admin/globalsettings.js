@@ -182,7 +182,12 @@ function bindSendTestEmail() {
                 // The title is part of the loaded content: the dialog is shown once it has its name
                 modal.modal('show');
             },
-            error: function () {
+            error: function (jqXHR) {
+                // An expired session (401) already shows the "You have been logged out" dialog
+                if (jqXHR.status === 401) {
+                    status.text('');
+                    return;
+                }
                 status.attr('role', 'alert').text(status.data('error-text'));
             },
             complete: function () {
