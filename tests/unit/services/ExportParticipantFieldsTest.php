@@ -4,6 +4,7 @@ namespace ls\tests\unit\services;
 
 use InvalidArgumentException;
 use LimeSurvey\Api\Command\Request\Request;
+use LimeSurvey\Api\Command\V1\Transformer\Output\TransformerOutputSurveyDetail;
 use LimeSurvey\DI;
 use LimeSurvey\Libraries\Api\Command\V1\SurveyResponsesExport;
 use LimeSurvey\Models\Services\Exception\PermissionDeniedException;
@@ -39,6 +40,8 @@ class ExportParticipantFieldsTest extends TestBaseClass
         ]);
         self::$testSurvey->save();
         Token::createTable(self::$surveyId);
+        // An attribute added to the existing table gets no saved description
+        Yii::app()->db->createCommand()->addColumn(self::$testSurvey->tokensTableName, 'attribute_2', 'text');
         (new SurveyActivator(self::$testSurvey))->activate();
         Yii::app()->db->schema->refresh();
 
@@ -204,6 +207,23 @@ class ExportParticipantFieldsTest extends TestBaseClass
                 'createStataFieldmap',
             ],
         ];
+    }
+
+    /**
+     * The survey details list the attribute columns of the participant table,
+     * with the column name for an attribute without saved description.
+     *
+     * @return void
+     */
+    public function testSurveyDetailListsParticipantAttributeColumns()
+    {
+        $transformer = DI::getContainer()->get(TransformerOutputSurveyDetail::class);
+        $method = new \ReflectionMethod($transformer, 'getParticipantAttributes');
+
+        $this->assertSame(
+            ['attribute_1' => 'Department', 'attribute_2' => 'attribute_2'],
+            $method->invoke($transformer, self::$testSurvey)
+        );
     }
 
     /**

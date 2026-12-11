@@ -23,10 +23,10 @@ const getParticipantFieldOptions = (
   }
 
   const customAttributes = Object.entries(
-    survey?.attributeDescriptions || {}
-  ).map(([name, attribute]) => ({
+    survey?.participantAttributes || {}
+  ).map(([name, description]) => ({
     value: name,
-    label: decodeHTMLEntities(attribute?.description || name),
+    label: decodeHTMLEntities(description || name),
   }))
 
   return [

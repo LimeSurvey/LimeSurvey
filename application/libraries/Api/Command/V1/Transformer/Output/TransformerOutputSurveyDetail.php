@@ -212,11 +212,33 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
 
         $survey['participantEncryptedAttributes'] = $data->getAllEncryptedAttributes($data->sid, 'TokenDynamic');
 
+        $survey['participantAttributes'] = $this->getParticipantAttributes($data);
+
         $survey['themesettings'] = [];
         $survey['templatePreview'] = '';
         $this->transformThemeSettings($survey['themesettings'], $survey['templatePreview'], $data);
 
         return $survey;
+    }
+
+    /**
+     * The custom attributes of the survey's participant table, with their descriptions.
+     * Unlike the saved attribute descriptions, this lists only the columns the table has,
+     * including columns that have no description yet.
+     *
+     * @param Survey $survey The survey
+     * @return array<string, string> The description, or the column name without one, per attribute column
+     */
+    private function getParticipantAttributes(Survey $survey): array
+    {
+        if (!$survey->hasTokensTable) {
+            return [];
+        }
+
+        return array_map(
+            static fn(array $attribute): string => (string) $attribute['description'],
+            getTokenFieldsAndNames($survey->sid, true)
+        );
     }
 
     /**
