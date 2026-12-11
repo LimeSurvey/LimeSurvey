@@ -7,9 +7,9 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
 <?php if (is_template_editable($templatename) == true) { ?>
     <div class="row">
         <div class="col-12">
-            <div class="h1">
+            <h2 class="h1 text-break">
                 <?php echo sprintf(gT("Viewing file '%s'"), $filedisplayname); ?>
-            </div>
+            </h2>
 
             <?php if (!is_writable($templates[$templatename])) { ?>
                 <?php
@@ -23,7 +23,7 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
     </div>
     <div class="row">
         <!-- Left column -->
-        <div class="col-9 templateeditor">
+        <div class="col-12 col-xl-9 templateeditor">
             <?= CHtml::form(['admin/themes/sa/templatesavechanges'], 'POST', ['id' => 'editTemplate', 'name' => 'editTemplate']) ?>
             <?php
             echo CHtml::hiddenField('templatename', $templatename, ['class' => 'templatename']);
@@ -70,15 +70,16 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
             <?= $this->renderPartial('/admin/themes/templateeditor_preview', ['time' => $time]); ?>
         </div>
         <!-- Right column -->
-        <div class="col-3" id='templateleft'>
+        <div class="col-12 col-xl-3" id='templateleft'>
             <div class="card card-primary mb-3">
                 <div class="col-12 card-body">
-                    <label class="card-title"><?php eT("Screen part files:"); ?></label>
+                    <h3 class="card-title fs-6 lh-base"><?php eT("Screen part files:"); ?></h3>
+                    <ul class="list-unstyled mb-0">
                     <?php foreach ($files as $file) { ?>
-                        <div class="row">
+                        <li class="row">
                             <div class="col text-break">
                                 <a href="<?php echo $this->createUrl('admin/themes', ['sa' => 'view', 'screenname' => $screenname, 'templatename' => $templatename, 'editfile' => $file]); ?>"
-                                   class="<?= $file == $relativePathEditfile ? 'text-danger' : 'text-success' ?>">
+                                   class="ls-link <?= $file == $relativePathEditfile ? 'text-danger' : 'text-success' ?>"<?= $file == $relativePathEditfile ? ' aria-current="true"' : '' ?>>
                                     <?= (empty(substr(strrchr((string) $file, DIRECTORY_SEPARATOR), 1)))
                                         ? $file
                                         : substr(strrchr((string) $file, DIRECTORY_SEPARATOR), 1) ?>
@@ -89,7 +90,7 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
                                     && $oEditedTemplate->getTemplateForFile($file, $oEditedTemplate)->sTemplateName === $oEditedTemplate->sTemplateName; ?>
                                 <?php if ($isOwnFile) { ?>
                                     <?php if (Permission::model()->hasGlobalPermission('templates', 'delete')) { ?>
-                                        <?= CHtml::form(['admin/themes', 'sa' => 'templatefiledelete'], 'post', ['class' => 'd-grid gap-2']); ?>
+                                        <?= CHtml::form(['admin/themes', 'sa' => 'templatefiledelete'], 'post', ['class' => 'd-grid gap-2', 'role' => 'presentation']); ?>
                                         <input type='hidden' name="filetype" value="<?php echo CHtml::encode('screen'); ?>"/>
                                         <input type='hidden' name="filename" value="<?php echo CHtml::encode($file); ?>"/>
                                         <input type='submit' class='btn btn-outline-secondary btn-xs' value='<?php eT("Reset"); ?>'
@@ -103,18 +104,20 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
                                     <span class="badge bg-info"><?php eT("Inherited"); ?></span>
                                 <?php } ?>
                             </div>
-                        </div>
+                        </li>
                     <?php } ?>
+                    </ul>
                 </div>
             </div>
             <div class="card card-primary mb-3">
                 <div class="col-12 card-body">
-                    <label class="card-title"><?php eT("JavaScript files:"); ?></label>
+                    <h3 class="card-title fs-6 lh-base"><?php eT("JavaScript files:"); ?></h3>
+                    <ul class="list-unstyled mb-0">
                     <?php foreach ($jsfiles as $file) { ?>
-                        <div class="row">
+                        <li class="row">
                             <div class="col text-break">
                                 <a href="<?php echo $this->createUrl('admin/themes', ['sa' => 'view', 'screenname' => $screenname, 'templatename' => $templatename, 'editfile' => $file]); ?>"
-                                   class="<?= $file == $relativePathEditfile ? 'text-danger' : 'text-success' ?>">
+                                   class="ls-link <?= $file == $relativePathEditfile ? 'text-danger' : 'text-success' ?>"<?= $file == $relativePathEditfile ? ' aria-current="true"' : '' ?>>
                                     <?= (empty(substr(strrchr((string) $file, DIRECTORY_SEPARATOR), 1)))
                                         ? $file
                                         : substr(strrchr((string) $file, DIRECTORY_SEPARATOR), 1); ?>
@@ -123,7 +126,7 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
                             <div class="col-auto">
                                 <?php if ($oEditedTemplate->getTemplateForFile($file, $oEditedTemplate)->sTemplateName === $oEditedTemplate->sTemplateName) { ?>
                                     <?php if (Permission::model()->hasGlobalPermission('templates', 'delete')) { ?>
-                                        <?= CHtml::form(['admin/themes', 'sa' => 'templatefiledelete'], 'post', ['class' => 'd-grid gap-2']); ?>
+                                        <?= CHtml::form(['admin/themes', 'sa' => 'templatefiledelete'], 'post', ['class' => 'd-grid gap-2', 'role' => 'presentation']); ?>
                                         <input type='hidden' name="filetype" value="<?php echo CHtml::encode('js'); ?>"/>
                                         <input type='hidden' name="filename" value="<?php echo CHtml::encode($file); ?>"/>
                                         <input type='submit' class='btn btn-outline-secondary btn-xs template-files-delete-button'
@@ -138,19 +141,21 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
                                     <span class="badge bg-info"><?php eT("Inherited"); ?></span>
                                 <?php } ?>
                             </div>
-                        </div>
+                        </li>
                     <?php } ?>
+                    </ul>
                 </div>
             </div>
 
             <div class="card card-primary mb-3">
                 <div class="col-12 card-body">
-                    <label class="card-title"><?php eT("CSS files:"); ?></label>
+                    <h3 class="card-title fs-6 lh-base"><?php eT("CSS files:"); ?></h3>
+                    <ul class="list-unstyled mb-0">
                     <?php foreach ($cssfiles as $file) { ?>
-                        <div class="row">
+                        <li class="row">
                             <div class="col text-break">
                                 <a href="<?php echo $this->createUrl('admin/themes', ['sa' => 'view', 'screenname' => $screenname, 'templatename' => $templatename, 'editfile' => $file]); ?>"
-                                   class="<?= $file === $relativePathEditfile ? 'text-danger' : 'text-success' ?>">
+                                   class="ls-link <?= $file === $relativePathEditfile ? 'text-danger' : 'text-success' ?>"<?= $file === $relativePathEditfile ? ' aria-current="true"' : '' ?>>
                                     <?= (empty(substr(strrchr((string) $file, DIRECTORY_SEPARATOR), 1)))
                                         ? $file
                                         : substr(strrchr((string) $file, DIRECTORY_SEPARATOR), 1); ?>
@@ -159,7 +164,7 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
                             <div class="col-auto">
                                 <?php if ($oEditedTemplate->getTemplateForFile($file, $oEditedTemplate)->sTemplateName == $oEditedTemplate->sTemplateName) { ?>
                                     <?php if (Permission::model()->hasGlobalPermission('templates', 'delete')) { ?>
-                                        <?= CHtml::form(['admin/themes', 'sa' => 'templatefiledelete'], 'post', ['class' => 'd-grid gap-2']); ?>
+                                        <?= CHtml::form(['admin/themes', 'sa' => 'templatefiledelete'], 'post', ['class' => 'd-grid gap-2', 'role' => 'presentation']); ?>
                                         <input type='hidden' name="filetype" value="<?php echo CHtml::encode('css'); ?>"/>
                                         <input type='hidden' name="filename" value="<?php echo CHtml::encode($file); ?>"/>
                                         <input type='submit' class='btn btn-outline-secondary btn-xs template-files-delete-button'
@@ -174,16 +179,17 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
                                     <span class="badge bg-info"><?php eT("Inherited"); ?></span>
                                 <?php } ?>
                             </div>
-                        </div>
+                        </li>
                     <?php } ?>
+                    </ul>
                 </div>
             </div>
             <div class="card card-primary mb-3">
                 <div class="col-12 card-body" style="">
-                    <label class="card-title"><?php eT("Other files:"); ?></label>
-                    <div class="col-12 mb-3 other-files-list">
+                    <h3 class="card-title fs-6 lh-base"><?php eT("Other files:"); ?></h3>
+                    <ul class="col-12 mb-3 list-unstyled other-files-list">
                         <?php foreach ($otherfiles as $fileName => $file) { ?>
-                            <div class="row other-files-row">
+                            <li class="row other-files-row">
                                 <div class="col text-break other-files-filename">
                                     <?php echo CHtml::encode($fileName); ?>
                                 </div>
@@ -191,7 +197,7 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
                                     <?php //TODO: make it ajax and less messy ?>
                                     <?php if ($oEditedTemplate->getTemplateForFile($fileName, $oEditedTemplate)->sTemplateName == $oEditedTemplate->sTemplateName) { ?>
                                         <?php if (Permission::model()->hasGlobalPermission('templates', 'delete')) { ?>
-                                            <?= CHtml::form(['admin/themes', 'sa' => 'templatefiledelete'], 'post', ['class' => 'd-grid gap-2']); ?>
+                                            <?= CHtml::form(['admin/themes', 'sa' => 'templatefiledelete'], 'post', ['class' => 'd-grid gap-2', 'role' => 'presentation']); ?>
                                             <input type='hidden' name="filetype" value="<?php echo CHtml::encode('other'); ?>"/>
                                             <input type='hidden' name="filename" value="<?php echo CHtml::encode($file); ?>"/>
                                             <input type='submit'
@@ -207,9 +213,9 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
                                         <span class="badge bg-info"><?php eT("Inherited"); ?></span>
                                     <?php } ?>
                                 </div>
-                            </div>
+                            </li>
                         <?php } ?>
-                    </div>
+                    </ul>
                     <div class="mb-3">
                         <?php if (Permission::model()->hasGlobalPermission('templates', 'update')) { ?>
                             <div class="">
@@ -223,7 +229,7 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
                                     ]
                                 ); ?>
                                 <div class="row">
-                                    <label class="form-label col-12">
+                                    <label class="form-label col-12" for="upload_file">
                                         <?php if (isFileUploadSizeLimited()) {
                                             printf(gT("Upload a file (maximum size: %d MB):"), getMaximumFileUploadSize() / 1024 / 1024);
                                         } else {
@@ -254,7 +260,8 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
                         <?php } ?>
                     </div>
                     <div>
-                        <a href="#" data-bs-toggle="modal" data-bs-target="#fileHelp">
+                        <?php // Opens a dialog and does not navigate: a button ?>
+                        <a href="#" role="button" class="ls-link" data-bs-toggle="modal" data-bs-target="#fileHelp">
                             <?php eT('Tip: How to embed a picture in your theme?'); ?>
                         </a>
                     </div>
@@ -262,13 +269,15 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
             </div>
         </div>
         <!-- Modal -->
-        <div class="modal fade" id="fileHelp" tabindex="-1" role="dialog">
+        <div class="modal fade" id="fileHelp" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="fileHelpTitle fileHelpTitle-dialogsr">
             <div class="modal-dialog" role="document">
                 <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="myModalLabel"><?php eT('Tip: How to display a picture in your theme?'); ?></h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
+                    <?php
+                    App()->getController()->renderPartial(
+                        '/layouts/partial_modals/modal_header',
+                        ['modalTitle' => gT('Tip: How to display a picture in your theme?'), 'modalTitleId' => 'fileHelpTitle', 'modalTitleClass' => 'h5']
+                    );
+                    ?>
                     <div class="modal-body">
                         <?php eT('To use a picture in a .twig file:'); ?>
                         <br/>
