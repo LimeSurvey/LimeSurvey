@@ -152,7 +152,13 @@ class STATAxmlWriter extends Writer
         $aFieldmap['questions'] = array_intersect_key($survey->fieldMap, array_flip($oOptions->selectedColumns));
 
         //tokens need to be "smuggled" into the fieldmap as additional questions
-        $aFieldmap['tokenFields'] = array_intersect_key($survey->tokenFields, array_flip($oOptions->selectedColumns));
+        // In the order of the selected columns, which is the order of the values in each row
+        $aFieldmap['tokenFields'] = [];
+        foreach ($oOptions->selectedColumns as $column) {
+            if (isset($survey->tokenFields[$column])) {
+                $aFieldmap['tokenFields'][$column] = $survey->tokenFields[$column];
+            }
+        }
         foreach ($aFieldmap['tokenFields'] as $key => $value) {
             $aFieldmap['questions'][$key] = $value;
             $aFieldmap['questions'][$key]['qid'] = '';

@@ -79,11 +79,11 @@ class SPSSWriter extends Writer
      */
 
     /**
-     * Create the SPSS fieldmap
-     * @param SurveyObj $survey
-     * @param string $sLanguage
-     * @param FormattingOptions $oOptions
-     * @return mixed
+     * Create the SPSS fieldmap of the selected columns, with the participant fields added as text questions.
+     * @param SurveyObj $survey The survey with its field map, answers, participant fields and info
+     * @param string $sLanguage Language code used for the labels
+     * @param FormattingOptions $oOptions Export options, including the selected columns
+     * @return array The SPSS fieldmap with 'questions', 'answers', 'tokenFields' and 'info'
      */
     public function createSPSSFieldmap($survey, $sLanguage, $oOptions)
     {
@@ -96,7 +96,13 @@ class SPSSWriter extends Writer
         $aFieldmap['questions'] = array_intersect_key($survey->fieldMap, array_flip($oOptions->selectedColumns));
 
         //tokens need to be "smuggled" into the fieldmap as additional questions
-        $aFieldmap['tokenFields'] = array_intersect_key($survey->tokenFields, array_flip($oOptions->selectedColumns));
+        // In the order of the selected columns, which is the order of the values in each row
+        $aFieldmap['tokenFields'] = [];
+        foreach ($oOptions->selectedColumns as $column) {
+            if (isset($survey->tokenFields[$column])) {
+                $aFieldmap['tokenFields'][$column] = $survey->tokenFields[$column];
+            }
+        }
         foreach ($aFieldmap['tokenFields'] as $key => $value) {
             $aFieldmap['questions'][$key] = $value;
             $aFieldmap['questions'][$key]['qid'] = '';

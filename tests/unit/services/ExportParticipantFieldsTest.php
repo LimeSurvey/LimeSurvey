@@ -154,6 +154,59 @@ class ExportParticipantFieldsTest extends TestBaseClass
     }
 
     /**
+     * The SPSS and Stata variables of the participant fields follow the selected order,
+     * as the values of each row do, not the order of the participant table.
+     *
+     * @dataProvider labelledWriterProvider
+     * @param string $writerFile Path of the writer class, from the plugins folder
+     * @param string $writerClass Name of the writer class
+     * @param array $settings Plugin settings the writer needs
+     * @param string $fieldmapMethod The writer's method that builds the variable definitions
+     * @return void
+     */
+    public function testLabelledWritersKeepSelectedParticipantFieldOrder(
+        string $writerFile,
+        string $writerClass,
+        array $settings,
+        string $fieldmapMethod
+    ) {
+        Yii::app()->loadHelper('admin.exportresults');
+        require_once Yii::app()->basePath . '/core/plugins/' . $writerFile;
+
+        $options = new \FormattingOptions();
+        $options->selectedColumns = ['lastname', 'attribute_1', 'email'];
+        $survey = (new \SurveyDao())->loadSurveyById(self::$surveyId, 'en', $options);
+
+        $fieldmap = (new $writerClass($settings))->$fieldmapMethod($survey, 'en', $options);
+
+        $this->assertSame(['lastname', 'attribute_1', 'email'], array_keys($fieldmap['tokenFields']));
+        $this->assertSame(['lastname', 'attribute_1', 'email'], array_slice(array_keys($fieldmap['questions']), -3));
+    }
+
+    /**
+     * The writers whose variable definitions are built apart from the rows.
+     *
+     * @return array[] Writer file, class, plugin settings and fieldmap method per writer
+     */
+    public function labelledWriterProvider(): array
+    {
+        return [
+            'SPSS' => [
+                'ExportSPSSsav/SPSSWriter.php',
+                'SPSSWriter',
+                ['spssfileversion' => ['current' => 16]],
+                'createSPSSFieldmap',
+            ],
+            'Stata' => [
+                'ExportSTATAxml/STATAxmlWriter.php',
+                'STATAxmlWriter',
+                ['statafileversion' => ['current' => 117]],
+                'createStataFieldmap',
+            ],
+        ];
+    }
+
+    /**
      * Reads the participant fields of an export request like the export command does.
      *
      * @param string[] $granted The survey permissions the user has
