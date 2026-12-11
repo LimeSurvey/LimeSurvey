@@ -3,10 +3,11 @@ import { isString } from 'lodash'
 
 import { EditableImage } from 'components/EditableImage/EditableImage'
 import { ContentEditor, DropZone } from 'components/UIComponents'
-import { CloseCircleFillIcon, DragIcon } from 'components/icons'
+import { CloseCircleFillIcon } from 'components/icons'
 import { useToggleQuestionCodes, useAppState } from 'hooks'
-import { STATES } from 'helpers'
-import { SubquestionCodeInput } from '../subquestionCodeComponents'
+import { canUpdateChildren, Entities, STATES } from 'helpers'
+import { CodeInput } from '../codeComponents'
+import { ChildDragIcon } from '../ChildDragIcon'
 // Todo: handle switching between image and text using attributes.
 export const RankingQuestionSubquestion = ({
   subquestion,
@@ -21,6 +22,10 @@ export const RankingQuestionSubquestion = ({
 }) => {
   const { areCodesVisible } = useToggleQuestionCodes()
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
+  const isChildUpdateAllowed = canUpdateChildren(
+    Entities.subquestion,
+    isSurveyActive
+  )
 
   const handleSubquestionUpdate = (value) => {
     onChange(value)
@@ -30,7 +35,7 @@ export const RankingQuestionSubquestion = ({
     <div className="d-flex align-items-center position-relative remove-option-button-parent">
       <div
         className={classNames('cursor-pointer remove-option-button me-1', {
-          'd-none': !isFocused,
+          'd-none': !isFocused || !isChildUpdateAllowed,
         })}
         onClick={() => handleRemovingSubquestions(qid)}
       >
@@ -39,17 +44,20 @@ export const RankingQuestionSubquestion = ({
       <div
         {...provided.dragHandleProps}
         className={classNames({
-          'disabled opacity-0': !provided.dragHandleProps,
+          'cursor-not-allowed': !isChildUpdateAllowed,
         })}
       >
-        <DragIcon className="text-secondary fill-current me-3" />
+        <ChildDragIcon
+          isLocked={!isChildUpdateAllowed}
+          className="text-secondary fill-current me-3"
+        />
       </div>
       <div className="d-flex align-items-center ">
         {!subquestion?.preview && isString(subquestion) && (
           <div className="d-flex align-items-center gap-3">
             {isFocused && areCodesVisible && (
-              <SubquestionCodeInput
-                isSurveyActive={isSurveyActive}
+              <CodeInput
+                isEditable={isChildUpdateAllowed}
                 code={title}
                 onChange={(e) => handleCodeUpdate(e.target.value, index)}
               />
