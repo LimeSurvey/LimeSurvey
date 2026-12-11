@@ -163,21 +163,26 @@ class SurveymenuEntryController extends SurveyCommonAction
             }
         }
 
+        $returnData = array(
+            'data' => [
+                'success' => $success,
+                'redirect' => $this->getController()->createUrl('admin/menus/sa/view'),
+                // The validation errors are shown in the modal of the form
+                'debugErrors' => $model->getErrors(),
+                'message' => $success ? '' : gT("Something went wrong!"),
+                'settings' => array(
+                    'extrasettings' => false,
+                    'parseHTML' => false,
+                )
+            ]
+        );
+        if (App()->getConfig('debug') > 0) {
+            $returnData['data']['debug'] = [$model, $aSurveymenuEntry ?? null, $_POST];
+        }
+
         return Yii::app()->getController()->renderPartial(
             '/admin/super/_renderJson',
-            array(
-                'data' => [
-                    'success' => $success,
-                    'redirect' => $this->getController()->createUrl('admin/menus/sa/view'),
-                    'debug' => [$model, $aSurveymenuEntry, $_POST],
-                    'debugErrors' => $model->getErrors(),
-                    'message' => $success ? '' : gT("Something went wrong!"),
-                    'settings' => array(
-                        'extrasettings' => false,
-                        'parseHTML' => false,
-                    )
-                ]
-            ),
+            $returnData,
             false,
             false
         );
