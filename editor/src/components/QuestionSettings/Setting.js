@@ -2,7 +2,11 @@ import React from 'react'
 import { useParams } from 'react-router-dom'
 import { STATES, isTempId, isTrue } from 'helpers'
 import { getTooltipMessages } from 'helpers/options'
-import { useAppState, useExpressionScriptValidation } from 'hooks'
+import {
+  useAppState,
+  useExpressionScriptValidation,
+  useQuestionTypes,
+} from 'hooks'
 import { DateLimitInput, SettingsWrapper } from 'components/UIComponents'
 import { getQuestionThemesOfType } from 'components/QuestionTypeSelector'
 
@@ -30,6 +34,7 @@ export const Setting = ({
     surveyId,
     question?.qid
   )
+  const { categories, questionTypes } = useQuestionTypes()
   const isDependsOnSatisfied = (dependsOn, dependsOnValue) => {
     if (!dependsOn) {
       return true
@@ -316,7 +321,8 @@ export const Setting = ({
         // An active survey keeps the question type: Its theme can only be changed if it has others
         const isThemeLockedWhenActive =
           attribute.attributePath === 'questionThemeName' &&
-          getQuestionThemesOfType(question?.type).length < 2
+          getQuestionThemesOfType(question?.type, categories, questionTypes)
+            .length < 2
 
         const isDisabledWhenActive =
           ATTRIBUTES_DISABLED_WHEN_ACTIVE.includes(attribute.attributePath) ||
