@@ -597,8 +597,11 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * Deletes a question and ALL its relations (subquestions, answers, etc, etc)
-     * @return bool
+     * Deletes a question and ALL its relations (subquestions, answers, etc, etc).
+     * Deleting a question renumbers the other questions of its group, deleting a
+     * subquestion doesn't.
+     *
+     * @return bool Whether the question was deleted
      * @throws CDbException
      */
     public function delete()
@@ -624,7 +627,10 @@ class Question extends LSActiveRecord
         $this->removeFromLastVisited();
 
         if (parent::delete()) {
-            Question::model()->updateQuestionOrder($this->gid);
+            // Renumbers the questions of the group: A subquestion isn't one of them
+            if (empty($this->parent_qid)) {
+                Question::model()->updateQuestionOrder($this->gid);
+            }
             if (!empty($this->sid)) {
                 (new SurveyDetailService())->touchSurveyLastModified((int) $this->sid);
             }
@@ -1671,6 +1677,9 @@ class Question extends LSActiveRecord
 
     /**
      * Override update() method to "clean" subquestions after saving a parent question
+     *
+     * @param array|null $attributes The attributes to save, null for all
+     * @return bool Whether the update succeeded
      */
     public function update($attributes = null)
     {
@@ -1684,17 +1693,21 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * Remove subquestion if needed when update question type
+     * Removes the subquestions the question type doesn't have after a type change: all of
+     * them for a type without subquestions, the ones on a scale the type doesn't have for
+     * the others (e.g. the columns of an Array (numbers) changed to Multiple choice).
+     *
      * @return void
      */
     protected function removeInvalidSubquestions()
     {
-        if ($this->getAllowSubquestions()) {
-            return;
-        }
-
-        // Remove subquestions if the question's type doesn't allow subquestions
-        $aSubquestions = Question::model()->findAll("parent_qid=:parent_qid", array("parent_qid" => $this->qid));
+        // Same check as getAllowSubquestions(), with the type built only once
+        $questionType = $this->parent_qid ? null : $this->getQuestionType();
+        $scales = $questionType ? (int) $questionType->subquestions : 0;
+        $aSubquestions = Question::model()->findAll(
+            "parent_qid=:parent_qid AND scale_id>=:scales",
+            array("parent_qid" => $this->qid, "scales" => $scales)
+        );
         if (!empty($aSubquestions)) {
             foreach ($aSubquestions as $oSubquestion) {
                 /* Use delete to delete related model */

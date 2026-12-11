@@ -89,12 +89,14 @@ class SubQuestionsService
     }
 
     /**
-     * Save subquestions.
-     * Used when survey is *not* activated.
+     * Saves the subquestions of a question. In an inactive survey, deletes the
+     * subquestions that aren't in the data. Subquestions on a scale the question
+     * type doesn't have (e.g. columns sent after a change from Array (numbers)
+     * to Multiple choice) are not saved, so they are deleted too.
      *
-     * @param Question $question
-     * @param array $subquestionsArray
-     * @param boolean $surveyActive
+     * @param Question $question The parent question
+     * @param array $subquestionsArray The subquestion data, indexed by subquestion ID and scale ID
+     * @param boolean $surveyActive Whether the survey is active
      * @return void
      * @throws PersistErrorException
      * @throws BadRequestException
@@ -102,10 +104,14 @@ class SubQuestionsService
     private function storeSubquestions(Question $question, $subquestionsArray, $surveyActive = false)
     {
         $this->validateCodes($subquestionsArray);
+        $scales = (int) $question->questionType->subquestions;
         $questionOrder = 0;
         $subquestions = [];
         foreach ($subquestionsArray as $subquestionId => $subquestionArray) {
             foreach ($subquestionArray as $scaleId => $data) {
+                if ((int) $scaleId >= $scales) {
+                    continue;
+                }
                 $subquestion = $this->storeSubquestion(
                     $question,
                     $subquestionId,
