@@ -233,6 +233,7 @@ class ExpressionManager
             'implode' => array('exprmgr_implode', 'LEMimplode', gT('Join array elements with a string'), 'string implode(glue,arg1,arg2,...,argN)', 'http://php.net/implode', -2),
             'intval' => array('intval', 'LEMintval', gT('Get the integer value of a variable'), 'int intval(number [, base=10])', 'http://php.net/intval', 1, 2),
             'is_empty' => array('exprmgr_empty', 'LEMempty', gT('Determine whether a variable is considered to be empty'), 'bool is_empty(var)', 'http://php.net/empty', 1),
+            'is_noanswer' => array('exprmgr_is_noanswer', 'LEMis_noanswer', gT('Determine whether a single choice question is answered with "No answer"'), 'bool is_noanswer(var, sgqa)', '', 2),
             'is_float' => array('is_float', 'LEMis_float', gT('Finds whether the type of a variable is float'), 'bool is_float(var)', 'http://php.net/is-float', 1),
             'is_int' => array('exprmgr_int', 'LEMis_int', gT('Check if the content of a variable is a valid integer value'), 'bool is_int(var)', 'http://php.net/is-int', 1),
             'is_nan' => array('is_nan', 'isNaN', gT('Finds whether a value is not a number'), 'bool is_nan(var)', 'http://php.net/is-nan', 1),
@@ -1275,8 +1276,13 @@ class ExpressionManager
         $bracket = 0;
         /* @var string static string to be parsed bedfore send to JS */
         $staticStringToParse = "";
+        /* @var array[] where the LEMisEqual() calls replacing the equality operators open and close */
+        $equalityCalls = $this->getJavaScriptEqualityCalls($tokens);
         for ($i = 0; $i < $numTokens; ++$i) {
             $token = $tokens[$i]; // When do these need to be quoted?
+            if (empty($staticStringToParse) && isset($equalityCalls['open'][$i])) {
+                $stringParts[] = $equalityCalls['open'][$i];
+            }
             if (!empty($staticStringToParse)) { /* Currently inside a static function */
                 switch ($token[2]) {
                     case 'LP':
@@ -1392,11 +1398,10 @@ class ExpressionManager
                                 break;
                             case 'eq':
                             case '==':
-                                $stringParts[] = ' == ';
-                                break;
                             case 'ne':
                             case '!=':
-                                $stringParts[] = ' != ';
+                                // Separates the two arguments of the LEMisEqual() call opened before the left operand
+                                $stringParts[] = ' , ';
                                 break;
                             case '=':
                                 /* ASSIGN : usage jquery: don't add anything (disable default) */;
@@ -1407,6 +1412,9 @@ class ExpressionManager
                         }
                         break;
                 }
+            }
+            if (empty($staticStringToParse) && isset($equalityCalls['close'][$i])) {
+                $stringParts[] = $equalityCalls['close'][$i];
             }
         }
         // for each variable that does not have a default value, add clause to throw error if any of them are NA
@@ -1449,6 +1457,69 @@ class ExpressionManager
     {
         $staticExpressionManager = clone $this;
         return $staticExpressionManager->sProcessStringContainingExpressions("{" . $expression . "}", 0, $numRecursionLevels, 1, -1, -1, true);
+    }
+
+    /**
+     * Find where the JavaScript calls replacing the equality operators (==, eq, !=, ne) open and close.
+     * The JavaScript == operator converts an empty string to 0, the server does not: "a == b" is written
+     * as "LEMisEqual(a , b)" and "a != b" as "!LEMisEqual(a , b)" to get the result of the server in the browser.
+     * An operand ends at the next operator that binds less (and, or, comma, assignment, bracket of the surrounding
+     * expression), the right operand at the next equality operator too: "a == b == c" is "(a == b) == c".
+     * @param array $tokens The expression tokens
+     * @return array[] 'open': the text to write before a token, 'close': the text to write after a token, both by token index
+     */
+    private function getJavaScriptEqualityCalls(array $tokens)
+    {
+        $calls = ['open' => [], 'close' => []];
+        $equalityOperators = ['==', 'eq', '!=', 'ne'];
+        $numTokens = count($tokens);
+        for ($i = 0; $i < $numTokens; ++$i) {
+            $operator = strtolower((string) $tokens[$i][0]);
+            if ($tokens[$i][2] != 'COMPARE' || !in_array($operator, $equalityOperators)) {
+                continue;
+            }
+            // The left operand starts after the previous operator that binds less, or at the opening bracket around it
+            $depth = 0;
+            for ($start = $i; $start > 0; --$start) {
+                $type = $tokens[$start - 1][2];
+                if ($type == 'RP') {
+                    ++$depth;
+                } elseif ($type == 'LP') {
+                    if ($depth == 0) {
+                        break;
+                    }
+                    --$depth;
+                } elseif ($depth == 0 && in_array($type, ['AND_OR', 'COMMA', 'ASSIGN'])) {
+                    break;
+                }
+            }
+            // The right operand ends before the next operator that binds less or as much, or at the closing bracket around it
+            $depth = 0;
+            for ($end = $i; $end < $numTokens - 1; ++$end) {
+                $next = $tokens[$end + 1];
+                if ($next[2] == 'LP') {
+                    ++$depth;
+                } elseif ($next[2] == 'RP') {
+                    if ($depth == 0) {
+                        break;
+                    }
+                    --$depth;
+                } elseif ($depth == 0 && in_array($next[2], ['AND_OR', 'COMMA', 'ASSIGN'])) {
+                    break;
+                } elseif ($depth == 0 && $next[2] == 'COMPARE' && in_array(strtolower((string) $next[0]), $equalityOperators)) {
+                    break;
+                }
+            }
+            if ($start == $i || $end == $i) {
+                // An operand is missing: the expression has an error and gets no JavaScript
+                continue;
+            }
+            $open = in_array($operator, ['!=', 'ne']) ? '!LEMisEqual(' : 'LEMisEqual(';
+            // A later operator of a chain like "a == b != c" contains the earlier one: its call opens first
+            $calls['open'][$start] = $open . ($calls['open'][$start] ?? '');
+            $calls['close'][$end] = ($calls['close'][$end] ?? '') . ')';
+        }
+        return $calls;
     }
 
     /**
@@ -2677,6 +2748,25 @@ class ExpressionManager
         }
     }
 
+    /**
+     * Check whether a question is shown on the same page as the expression being processed.
+     * @param integer $gseq The group sequence of the question
+     * @param integer $qseq The question sequence of the question
+     * @return boolean True if the question is on the same page
+     */
+    public function isOnCurrentPage($gseq, $qseq)
+    {
+        switch ($this->surveyMode) {
+            case 'survey':
+                return true;
+            case 'group':
+                return $this->groupSeq !== null && $this->groupSeq != -1 && $gseq == $this->groupSeq;
+            case 'question':
+                return $this->questionSeq !== null && $this->questionSeq != -1 && $qseq == $this->questionSeq;
+        }
+        return false;
+    }
+
 
     /**
      * Pop a value token off of the stack
@@ -3467,6 +3557,22 @@ function exprmgr_empty($arg)
         return true;
     }
     return false;
+}
+
+/**
+ * Determine whether a single choice question is answered with "No answer".
+ * An empty value means "No answer", unless the question is on the same page and its "No answer" option was left
+ * untouched when the page was submitted: This matches the JavaScript version, which checks the radio itself.
+ * @param mixed $value The value of the question
+ * @param string $sgqa The SGQA of the question
+ * @return boolean True if the question is answered with "No answer"
+ */
+function exprmgr_is_noanswer($value, $sgqa)
+{
+    if (!exprmgr_empty($value)) {
+        return false;
+    }
+    return !LimeExpressionManager::isNoAnswerUntouchedOnPage((string) $sgqa);
 }
 
 /**

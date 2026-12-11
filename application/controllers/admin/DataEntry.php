@@ -552,6 +552,7 @@ class DataEntry extends SurveyCommonAction
                 $this->getController()->redirect(["/responses/browse/", 'surveyId' => $surveyid]);
             }
             $aData = [
+                'iSurveyId' => $iSurveyId, // For the "Browse responses" link of the summary
                 'imported' => $imported,
                 'responseErrors' => $responseErrors,
                 'aWarnings' => $aWarnings,

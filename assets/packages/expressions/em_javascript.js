@@ -74,6 +74,19 @@ function checkconditions(value, name, type, evt_type)
 }
 
 /**
+ * Check if value is a number for the survey radix.
+ * Same as the server: comma is accepted only when the radix is comma (#16878)
+ * The opposite is not done: period is still accepted when the radix is comma (#20870)
+ * @see https://bugs.limesurvey.org/view.php?id=20870
+ * @param {string} value
+ * @return {boolean}
+ */
+function isLEMnumeric(value)
+{
+    return (LEMradix === ',' ? /^-?[0-9]*[,.]?[0-9]*$/ : /^-?[0-9]*\.?[0-9]*$/).test(value);
+}
+
+/**
  * fixnum_checkconditions : javascript function attach to some element
  * Update the answer of the user to be numeric and launch checkconditions
  *
@@ -93,19 +106,18 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
 
     var decimalValue;
     var newval = new String(value);
-    var checkNumericRegex = new RegExp(/^(-)?[0-9]*(,|\.|)[0-9]*$/);
     var cleansedValue = newval.replace(numRegex,'');
     /**
     * If have to use parsed value.
     */
     if(!LSvar.bNumRealValue)
     {
-        if(checkNumericRegex.test(value)) {
+        if(isLEMnumeric(value)) {
             try{
                 decimalValue = new Decimal(cleansedValue);
             } catch(e){
                 try{
-                    decimalValue = new Decimal(cleansedValue.replace(',','.'));
+                    decimalValue = new Decimal((LEMradix === ',') ? cleansedValue.replace(',','.') : cleansedValue);
                 } catch(e){
                     decimalValue = new Decimal(NaN);
                 }
@@ -134,7 +146,7 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
         }
 
         if (window.correctNumberField[name] != null) {
-            clearTimeout(window.correctNumberField[name]);
+            clearTimeout(window.correctNumberField[name].timer);
             window.correctNumberField[name] = null;
         }
 
@@ -157,6 +169,7 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
                 decimalValue = new Decimal(cleansedValue);
             } catch(e){
                 try{
+                    // Automatic fix: a comma is corrected to the survey radix, even when the radix is period (#16878)
                     decimalValue = new Decimal(cleansedValue.replace(',','.'));
                 } catch(e){
                     decimalValue = new Decimal(NaN);
@@ -183,7 +196,7 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
         {
             newval=displayVal;
             if(cleansedValue == '' && value != cleansedValue) {
-                window.correctNumberField[name] = setTimeout(function(){$('#answer'+name).val(cleansedValue).trigger("keyup");}, 500);
+                setNumberFieldFix(name, function(){$('#answer'+name).val(cleansedValue).trigger("keyup");}, 500);
             }
         }
         else{
@@ -199,7 +212,7 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
             }
 
             if(value != newval){
-                window.correctNumberField[name] = setTimeout(function(){$('#answer'+name).val(newval).trigger("keyup");}, 1500);
+                setNumberFieldFix(name, function(){$('#answer'+name).val(newval).trigger("keyup");}, 1500);
             }
         }
     }
@@ -213,6 +226,32 @@ function fixnum_checkconditions(value, name, type, evt_type, intonly)
     }
     checkconditions(newval, name, type, evt_type);
 }
+/**
+ * Delay the automatic fix of a number field, kept in window.correctNumberField to be applied at once on submit
+ * @param {string} name
+ * @param {function} fix
+ * @param {number} delay
+ */
+function setNumberFieldFix(name, fix, delay)
+{
+    window.correctNumberField[name] = {
+        fix: fix,
+        timer: setTimeout(function(){
+            window.correctNumberField[name] = null;
+            fix();
+        }, delay)
+    };
+}
+/* Submit before the delay of the automatic number fix: apply it at once, else the server refuses the value */
+$(document).on("click", "#limesurvey :submit", function(){
+    $.each(window.correctNumberField || {}, function(name, pending){
+        if (pending) {
+            clearTimeout(pending.timer);
+            window.correctNumberField[name] = null;
+            pending.fix();
+        }
+    });
+});
 /**
  * Default event to trigger on answer part
  * Launch function according to anser-item type
@@ -305,7 +344,7 @@ function LEMcountif()
     var match=arguments[0];
     for (i=1;i<arguments.length;++i) {
         var arg = arguments[i];
-        if (arg == match) {
+        if (LEMisEqual(arg, match)) {
             ++result;
         }
     }
@@ -325,12 +364,12 @@ function LEMcountifop()
         var arg = arguments[i];
         switch(op)
         {
-            case '==': case 'eq': if (arg == value) { ++result; } break;
+            case '==': case 'eq': if (LEMisEqual(arg, value)) { ++result; } break;
             case '>=': case 'ge': if (arg >= value) { ++result; } break;
             case '>':  case 'gt': if (arg > value) { ++result; } break;
             case '<=': case 'le': if (arg <= value) { ++result; } break;
             case '<':  case 'lt': if (arg < value) { ++result; } break;
-            case '!=': case 'ne': if (arg != value) { ++result; } break;
+            case '!=': case 'ne': if (!LEMisEqual(arg, value)) { ++result; } break;
             case 'RX': {
                 try {
                     if (reg.test(arg)) {
@@ -935,6 +974,29 @@ function LEMempty(v)
     return false;
 }
 
+/**
+ * Check whether a single choice question is answered with "No answer".
+ * When the question is on the current page and has a "No answer" radio, that radio must be checked:
+ * An untouched question (no preselected "No answer") is not answered with "No answer" yet.
+ * Otherwise an empty value means "No answer", like the empty "Please choose..." of a dropdown.
+ * @param {string} v The value of the question
+ * @param {string} sgqa The SGQA of the question, used as name of its radio inputs
+ * @return {boolean}
+ */
+function LEMis_noanswer(v, sgqa)
+{
+    if (!LEMempty(v)) {
+        return false;
+    }
+    var inputs = document.getElementsByName(sgqa);
+    for (var i = 0; i < inputs.length; i++) {
+        if (inputs[i].type === 'radio' && inputs[i].value === '') {
+            return inputs[i].checked;
+        }
+    }
+    return true;
+}
+
 function LEMbool(v)
 {
     bool = new Boolean(v);
@@ -956,6 +1018,32 @@ function LEMeq(a,b)
         return true;
     }
     return a==b;
+}
+
+/**
+ * The == operator of the expressions, also used by countif() and countifop(): compare two values like the server does.
+ * An empty (or blank) text is never equal to a number: a missing answer is not the answer 0, and the answer 0 is not empty.
+ * JavaScript alone converts the empty text to 0, then the browser shows a question the server treats as hidden.
+ * @param {*} a The left operand
+ * @param {*} b The right operand
+ * @return {boolean} Whether the server takes the two values as equal
+ */
+function LEMisEqual(a, b)
+{
+    if ((typeof a === 'number' && LEMisBlankText(b)) || (typeof b === 'number' && LEMisBlankText(a))) {
+        return false;
+    }
+    return a == b;
+}
+
+/**
+ * Whether a value is a text that is empty or has only whitespace
+ * @param {*} value The value to check
+ * @return {boolean} False for numbers, booleans and any text with other characters
+ */
+function LEMisBlankText(value)
+{
+    return typeof value === 'string' && value.trim() === '';
 }
 
 /**
@@ -1264,13 +1352,14 @@ function LEMval(alias, keepText)
                     return "";
                 }
 
-                var checkNumericRegex = new RegExp(/^(-)?[0-9]*(,|\.)[0-9]*$/);
                 /* Set as number if regexp is OK AND lenght is > 1 (then not fix [-.,] #14533 and no need to fix single number) */
-                if( checkNumericRegex.test(value) && value.length > 1 )
+                /* Need a digit: Decimal throws an error on -. and -, */
+                if( /[,.]/.test(value) && /[0-9]/.test(value) && isLEMnumeric(value) && value.length > 1 )
                 {
                     var length = value.length;
                     var firstLetterIsNull = value.split("").shift() === '0';
-                    // @todo : use . or , according to LEMradix !
+                    // LEMradix is already checked by isLEMnumeric: a comma reaches this point only when the radix is comma (#16878)
+                    // Decimal refuses the comma, so the replace in catch is needed for these surveys: keep it
                     try{
                         var numtest = new Decimal(value);
                     } catch(e){

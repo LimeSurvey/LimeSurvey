@@ -12,7 +12,7 @@
 .form-control {
   padding: 9px 12px;
   position: relative;
-  background: $white;
+  background: $surface-bg;
   border: 2px solid $g-700;
   font-size: $font-size-sm;
   line-height: $line-height-16;
@@ -95,7 +95,7 @@ textarea.form-control {
   &:checked {
     &[type='checkbox'] {
       background-color: transparent;
-      color: $active-green;
+      color: $active-green-text;
       font-family: 'remixicon';
       border-radius: 1px;
       outline: solid 2px $active-green;
@@ -118,4 +118,55 @@ textarea.form-control {
 
 .ui-label {
   @include label-s-sidebar;
+}
+
+.setting-label {
+  display: flex;
+  // Not centred: the label keeps its bottom margin, which would push the icon down
+  align-items: flex-start;
+  gap: 4px;
+
+  // Wrapper of the tooltip trigger
+  > span {
+    display: inline-flex;
+  }
+
+  // The icon only appears on hover of the label, to keep the settings calm
+  &:hover .setting-label-help-icon {
+    opacity: 1;
+  }
+}
+
+.setting-label-help-icon {
+  display: inline-flex;
+  align-items: center;
+  height: $line-height-16;
+  border: 0;
+  padding: 0;
+  color: $g-700;
+  background-color: transparent;
+  // Hidden by opacity, not visibility, so it stays in the tab order
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out;
+
+  // The approved info icon, sized to the label and coloured by the button
+  svg {
+    width: 18px;
+    height: 18px;
+
+    path {
+      fill: currentColor;
+    }
+  }
+
+  &:focus-visible {
+    opacity: 1;
+    outline: 2px solid $grape;
+    outline-offset: 2px;
+  }
+
+  // Touch screens can't hover, so the icon stays visible there
+  @media (hover: none) {
+    opacity: 1;
+  }
 }

@@ -42,10 +42,9 @@
         </attribute>
         <attribute>
             <name>date_max</name>
-            <component>Input</component>
+            <component>DateLimitInput</component>
             <caption>Maximum date</caption>
             <props>
-                <type>date</type>
                 <id>maximum-date</id>
                 <inputClass>selected</inputClass>
                 <showClassWhenValue>1</showClassWhenValue>
@@ -53,10 +52,9 @@
         </attribute>
         <attribute>
             <name>date_min</name>
-            <component>Input</component>
+            <component>DateLimitInput</component>
             <caption>Minimum date</caption>
             <props>
-                <type>date</type>
                 <id>minimum-date</id>
                 <inputClass>selected</inputClass>
                 <showClassWhenValue>1</showClassWhenValue>

@@ -12,7 +12,7 @@
   border: 2px dashed;
   border-color: $g-400;
   border-radius: $border-radius;
-  background-color: $white;
+  background-color: $surface-bg;
   height: 150px;           /* Set a height so vertical centering is visible */
   position: relative;      /* Positions the visually hidden file input inside the drop zone */
   cursor: pointer;
@@ -46,4 +46,25 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+// "Uploaded resources management" card (label sets): on small screens the nested paddings left
+// too little room for the file field ("No file chosen" was cut off) and the buttons
+@include media-breakpoint-down(sm) {
+    #up_resmgmt {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+
+        .card-body,
+        .container {
+            padding-left: 0;
+            padding-right: 0;
+        }
+
+        // Long words of other languages break too, so the buttons stay inside the card
+        .btn {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+    }
 }

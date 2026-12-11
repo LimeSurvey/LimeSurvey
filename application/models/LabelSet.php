@@ -74,11 +74,11 @@ class LabelSet extends LSActiveRecord implements PermissionInterface
     }
 
     /**
-     * Recursively deletes a label set including labels and localizations
+     * Recursively deletes a label set including labels, localizations and uploaded files
      *
      * @param integer $id The label set ID
      *
-     * @return bool
+     * @return bool True if the label set was deleted, false if it does not exist or could not be deleted
      * @throws CException
      */
     public function deleteLabelSet($id)
@@ -90,15 +90,22 @@ class LabelSet extends LSActiveRecord implements PermissionInterface
         $oDB = App()->db;
         $oTransaction = $oDB->beginTransaction();
         try {
-            $this->deleteLabelsForLabelSet();
+            $arLabelSet->deleteLabelsForLabelSet();
 
             $bLabelSetDeleted = $arLabelSet->delete();
-            $oTransaction->commit();
-            return $bLabelSetDeleted;
+            if ($bLabelSetDeleted) {
+                $oTransaction->commit();
+            } else {
+                $oTransaction->rollback();
+            }
         } catch (Exception $e) {
             $oTransaction->rollback();
             return false;
         }
+        if ($bLabelSetDeleted) {
+            rmdirr(App()->getConfig('uploaddir') . '/labels/' . $arLabelSet->lid);
+        }
+        return $bLabelSetDeleted;
     }
 
     public function getLanguageArray()
@@ -206,6 +213,8 @@ class LabelSet extends LSActiveRecord implements PermissionInterface
 
     /**
      * Delete all children (Label and LabelL10n) for a LabelSet
+     *
+     * @return void
      */
     public function deleteLabelsForLabelSet()
     {
@@ -214,7 +223,6 @@ class LabelSet extends LSActiveRecord implements PermissionInterface
             LabelL10n::model()->deleteAllByAttributes([], 'label_id = :id', [':id' => $oLabel->id]);
             $oLabel->delete();
         }
-        rmdirr(App()->getConfig('uploaddir') . '/labels/' . $this->lid);
     }
 
     /**
