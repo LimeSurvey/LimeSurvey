@@ -39,15 +39,25 @@ export const SideBarRow = ({
   className = '',
   isFocused = false,
   menuItems = [],
+  onToggle,
 }) => {
-  const [isOpen, setOpen] = useState(_isOpen)
+  const [isLocallyOpen, setLocallyOpen] = useState(_isOpen)
   const { areCodesVisible } = useToggleQuestionCodes()
+  const isOpen = onToggle ? _isOpen : isLocallyOpen
 
   useEffect(() => {
-    if (!isOpen) {
-      setOpen(_isOpen)
+    if (!isLocallyOpen) {
+      setLocallyOpen(_isOpen)
     }
   }, [_isOpen])
+
+  const handleToggle = () => {
+    if (onToggle) {
+      onToggle(!isOpen)
+    } else {
+      setLocallyOpen(!isOpen)
+    }
+  }
 
   const contextMenuRef = useRef(null)
   const [contextMenu, setContextMenu] = useState(CLOSED_CONTEXT_MENU)
@@ -189,7 +199,7 @@ export const SideBarRow = ({
               variant="link"
               aria-label={isOpen ? t('Collapse group') : t('Expand group')}
               aria-expanded={isOpen}
-              onClick={() => setOpen(!isOpen)}
+              onClick={handleToggle}
               className={classNames('structure-item-arrow p-0', {
                 'rotate-270': !isOpen,
               })}
