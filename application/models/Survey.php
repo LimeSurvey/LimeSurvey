@@ -185,6 +185,12 @@ class Survey extends LSActiveRecord implements PermissionInterface
 
     private $sSurveyUrl;
 
+    /** @var stdClass|null options resolved by getResolvedOption() for a survey without loaded options */
+    private $resolvedOptions;
+
+    /** @var string|null group and option values $resolvedOptions were resolved from */
+    private $resolvedOptionsSignature;
+
     /**
      * Set defaults
      * @inheritdoc
@@ -1176,16 +1182,21 @@ class Survey extends LSActiveRecord implements PermissionInterface
     }
 
     /**
-     * Attribute renamed to questionindex in dbversion 169
-     * Y maps to 1 otherwise 0;
-     * @param string $value
+     * Set the question index from the old allowjumps attribute, renamed to questionindex in dbversion 169.
+     * Y maps to 1 (incremental), anything else to 0 (disabled).
+     * @param string $value the allowjumps value, 'Y' or 'N'
+     * @return void
      */
     public function setAllowjumps($value)
     {
-        if ($value === 'Y') {
-            $this->oOptions->questionindex = 1;
-        } else {
-            $this->oOptions->questionindex = 0;
+        $questionIndex = $value === 'Y' ? 1 : 0;
+        $this->questionindex = $questionIndex;
+        if ($this->oOptions !== null) {
+            $this->oOptions->questionindex = $questionIndex;
+            $this->aOptions['questionindex'] = $questionIndex;
+            if ($this->oOptionLabels !== null) {
+                $this->oOptionLabels->questionindex = $questionIndex ? gT("Incremental") : gT("Disabled");
+            }
         }
     }
 
@@ -1619,8 +1630,8 @@ class Survey extends LSActiveRecord implements PermissionInterface
     }
     /**
      * Whether the question number and code setting is "Y", with the inherited value resolved.
-     * The setting is stored as B, C, N or X, so this is false for every current value:
-     * use getShowsQuestionCodes() to know whether question codes are shown.
+     * The setting is stored as B, C, N or X, so this is false for every current value.
+     * @deprecated use getShowsQuestionCodes() to know whether question codes are shown
      * @return bool true if the question number and code setting is "Y", false otherwise
      */
     public function getIsShowQnumCode()
@@ -2592,6 +2603,12 @@ class Survey extends LSActiveRecord implements PermissionInterface
         $this->tokenencryptionoptions = $options;
     }
 
+    /**
+     * Set oOptions, oOptionLabels, aOptions and showInherited from the survey's attributes,
+     * with the inherited values of the survey group or global settings resolved.
+     * @param int|null $gsid the survey group id to inherit from
+     * @return void
+     */
     public function setOptions($gsid = 1)
     {
         $instance = SurveysGroupsettings::getInstance($gsid, $this, null, 1, $this->bShowRealOptionValues);
@@ -2605,19 +2622,41 @@ class Survey extends LSActiveRecord implements PermissionInterface
 
     /**
      * Get a survey option with the inherited value of the survey group or global settings resolved.
-     * The options are set when a survey is loaded from the database or by setOptions(). A survey
-     * that was not (new Survey()) resolves the option from its current attributes and survey group
-     * on each call, without storing the options, so later changes to it are taken into account.
+     * A survey loaded from the database uses the options set when it was loaded (oOptions).
+     * Any other survey (new Survey(), also after it was saved) resolves the option from its own values
+     * and survey group. The result is kept privately and resolved again when the group or an option
+     * changed, so oOptions and aOptions stay as they are and later changes are taken into account.
      * @param string $name the option attribute name, e.g. 'allowsave'
      * @return mixed the resolved option value, null if the option is unknown
      */
     private function getResolvedOption(string $name)
     {
-        if ($this->oOptions !== null) {
+        if (!$this->isNewRecord && $this->oOptions !== null && $this->resolvedOptions === null) {
             return $this->oOptions->{$name} ?? null;
         }
-        $instance = SurveysGroupsettings::getInstance($this->gsid, $this, null, 1, $this->bShowRealOptionValues);
-        return $instance ? ($instance->oOptions->{$name} ?? null) : null;
+        $signature = $this->getOptionsSignature();
+        if ($this->resolvedOptions === null || $signature !== $this->resolvedOptionsSignature) {
+            // Always start from the survey's own values: bShowRealOptionValues only affects what admin pages display
+            $instance = SurveysGroupsettings::getInstance($this->gsid, $this, null, 1, true);
+            $this->resolvedOptions = $instance->oOptions;
+            $this->resolvedOptionsSignature = $signature;
+        }
+        return $this->resolvedOptions->{$name} ?? null;
+    }
+
+    /**
+     * Get a string identifying the survey group and option values the options are resolved from.
+     * @return string the serialized group id and option values
+     */
+    private function getOptionsSignature(): string
+    {
+        $values = [$this->gsid];
+        foreach (SurveysGroupsettings::model()->attributeNames() as $attribute) {
+            if ($attribute !== 'gsid') {
+                $values[] = $this->getAttribute($attribute);
+            }
+        }
+        return serialize($values);
     }
 
     /**
