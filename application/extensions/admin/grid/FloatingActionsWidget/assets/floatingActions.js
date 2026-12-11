@@ -315,6 +315,7 @@ LS.floatingActions = (function () {
         $modal.off('hidden.bs.modal.floating hidden.bs.modal').on('hidden.bs.modal.floating hidden.bs.modal', function () {
             $modalTitle.text($oldModalTitle);
             $modalBody.empty().append($oldModalBody);
+            $modal.find('.modal-results-status').remove();
             $modal.find('.modal-footer-results').remove();
             $modalClose.hide();
             $oldModalButtons.show();
@@ -373,6 +374,15 @@ LS.floatingActions = (function () {
             $modal.find('input.post-value, select.post-value').each(function () {
                 postData[$(this).attr('name')] = $(this).val();
             });
+            // The results replace the form and the focus alone only announces the "Close" button:
+            // a status region of its own announces the short result (e.g. "Updated") to screen readers.
+            // The results themselves are not a live region, so a long list of results is not read out
+            var $resultsStatus = $modal.find('.modal-results-status');
+            if (!$resultsStatus.length) {
+                $resultsStatus = $('<div>', {'class': 'modal-results-status visually-hidden', 'role': 'status', 'aria-live': 'polite'})
+                    .insertAfter($modalBody);
+            }
+            $resultsStatus.empty();
             $modalBody.empty();
             $oldModalButtons.hide();
             $modalClose.show();
@@ -391,6 +401,13 @@ LS.floatingActions = (function () {
                         if (typeof syncMassiveActionResultsTableCaption === 'function') {
                             syncMassiveActionResultsTableCaption($modal, $modalBody);
                         }
+                        // Short result for the status region: the caption or first message of the results,
+                        // else their text without the per item tables
+                        var $resultSummary = $modalBody.find('caption, .alert, h1, h2, h3, h4, p').first();
+                        var resultSummary = $resultSummary.length
+                            ? $resultSummary.text()
+                            : $modalBody.clone().find('table, script, style').remove().end().text();
+                        $resultsStatus.text(resultSummary.replace(/\s+/g, ' ').trim());
                         // The clicked confirm button is hidden now: Keep keyboard focus inside the modal
                         _showResultsFooter($modal, $modalBody, $modalClose).find('button, a').first().trigger('focus');
                     }
