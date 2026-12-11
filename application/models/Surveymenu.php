@@ -44,6 +44,7 @@ class Surveymenu extends LSActiveRecord
             array('ordering, level, changed_by, created_by', 'numerical', 'integerOnly' => true),
             array('parent_id, survey_id, user_id', 'default', 'value' => null),
             array('title, position', 'length', 'max' => 255),
+            array('title', 'LSYii_Validators'),
             array('name', 'length', 'max' => 128),
             array('description, created_at', 'safe'),
             // The following rule is used by search().
@@ -406,17 +407,17 @@ class Surveymenu extends LSActiveRecord
             ],
             [
                 'name'  => 'parent_id',
-                'value' => '$data->parent_id ? $data->parent[\'title\']." (".$data->parent_id.")" : "<i class=\'ri-subtract-fill\'></i>"',
+                'value' => '$data->parent_id ? CHtml::encode($data->parent[\'title\'])." (".$data->parent_id.")" : "<i class=\'ri-subtract-fill\'></i>"',
                 'type'  => 'raw'
             ],
             [
                 'name'  => 'survey_id',
-                'value' => '$data->survey_id ? $data->survey->defaultlanguage->surveyls_title : "<i class=\'ri-subtract-fill\'></i>"',
+                'value' => '$data->survey_id ? flattenText($data->survey->defaultlanguage->surveyls_title) : "<i class=\'ri-subtract-fill\'></i>"',
                 'type'  => 'raw'
             ],
             [
                 'name'  => 'user_id',
-                'value' => '$data->user_id ? $data->user->full_name : "<i class=\'ri-subtract-fill\'></i>"',
+                'value' => '$data->user_id ? CHtml::encode($data->user->full_name) : "<i class=\'ri-subtract-fill\'></i>"',
                 'type'  => 'raw'
             ],
             [
@@ -538,12 +539,12 @@ class Surveymenu extends LSActiveRecord
             ),
             array(
                 'name' => 'parent_id',
-                'value' => '$data->parent_id ? $data->parent->title : "<i class=\'ri-subtract-fill\'></i>"',
+                'value' => '$data->parent_id ? CHtml::encode($data->parent->title) : "<i class=\'ri-subtract-fill\'></i>"',
                 'type' => 'raw'
             ),
             array(
                 'name' => 'survey_id',
-                'value' => '$data->survey_id ? $data->survey->defaultlanguage->surveyls_title : "<i class=\'ri-subtract-fill\'></i>"',
+                'value' => '$data->survey_id ? flattenText($data->survey->defaultlanguage->surveyls_title) : "<i class=\'ri-subtract-fill\'></i>"',
                 'type' => 'raw'
             )
         );
