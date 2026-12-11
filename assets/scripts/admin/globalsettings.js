@@ -174,6 +174,10 @@ function bindSendTestEmail() {
             url: button.data('href'),
             success: function (html) {
                 status.text('');
+                // The dialog is inside the Email settings tab: if the user switched tabs meanwhile, it would open hidden behind its backdrop
+                if (!button.is(':visible')) {
+                    return;
+                }
                 modal.find('.modal-content').html(html);
                 // The dialog was opened by script, so Bootstrap doesn't return focus to the button on close
                 modal.one('hidden.bs.modal', function () {
