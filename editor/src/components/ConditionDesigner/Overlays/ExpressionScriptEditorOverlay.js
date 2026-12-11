@@ -14,12 +14,27 @@ import {
   getCurrentQuestionInfo,
   runIfConditionUnchanged,
   showConditionOverwriteConfirmationOverlay,
+  showConditionPopup,
 } from '../utils'
 
+/**
+ * Renders the popup to edit a question's condition expression.
+ * @param {Object} props Component properties.
+ * @param {Object} props.question The question with its condition expression.
+ * @param {Function} props.onApply Saves the changed expression, returns whether it was applied.
+ * @param {Function} props.validateExpression Validates the expression while it is typed.
+ * @param {boolean} props.readOnly Whether the expression can only be viewed. The popup
+ *   is rendered outside the app's providers, so the caller passes the permission.
+ * @param {string} [props.draft] The expression to show instead of the question's,
+ *   e.g. a draft whose saving was refused.
+ * @returns {JSX.Element} The expression popup.
+ */
 export const ExpressionScriptEditorOverlay = ({
   question,
   onApply,
   validateExpression,
+  readOnly = false,
+  draft,
 }) => {
   const expressionScript =
     question?.relevance === QUESTION_RELEVANCE_DEFAULT_VALUE
@@ -27,7 +42,7 @@ export const ExpressionScriptEditorOverlay = ({
       : question?.relevance || ''
 
   const [content, setContent] = useState(
-    makeExpressionReadable(expressionScript)
+    draft ?? makeExpressionReadable(expressionScript)
   )
   const [cleanContent, setCleanContent] = useState(clean(content))
 
@@ -47,14 +62,25 @@ export const ExpressionScriptEditorOverlay = ({
       showConditionOverwriteConfirmationOverlay({
         onConfirm: () => {
           SwalAlert.close()
-          runIfConditionUnchanged(currentQuestion.qid, shownCondition, () =>
-            onApply(cleanContent)
-          )
+          runIfConditionUnchanged(currentQuestion.qid, shownCondition, () => {
+            // Refused, e.g. without the permission: The confirmation replaced
+            // the editor, so show it again with the draft
+            if (!onApply(cleanContent)) {
+              showExpressionScriptEditorPopup({
+                question,
+                onApply,
+                validateExpression,
+                readOnly,
+                draft: content,
+              })
+            }
+          })
         },
       })
-    } else {
+    } else if (onApply(cleanContent)) {
+      // Applied, or nothing to apply. A refused change, e.g. without the
+      // permission, keeps the draft open.
       SwalAlert.close()
-      onApply(cleanContent)
     }
   }
 
@@ -63,9 +89,11 @@ export const ExpressionScriptEditorOverlay = ({
       <div className="condition-designer-overlay-title">
         <p>{t('Condition code')}</p>
       </div>
-      <p className="condition-designer-overlay-message">
-        {t('Edit or copy large conditions')}
-      </p>
+      {!readOnly && (
+        <p className="condition-designer-overlay-message">
+          {t('Edit or copy large conditions')}
+        </p>
+      )}
       <div className="text-start condition-designer-overlay-textarea-container">
         <ExpressionScriptEditor
           id="expression-script-editor"
@@ -75,6 +103,7 @@ export const ExpressionScriptEditorOverlay = ({
           className="text-start expression-script-codemirror"
           onChange={handleChange}
           validateExpression={validateExpression}
+          readOnly={readOnly}
           extensions={[
             foldService.of(() => null),
             autocompletion({ override: [] }),
@@ -88,17 +117,32 @@ export const ExpressionScriptEditorOverlay = ({
           className="condition-designer-overlay-secondary-button"
           onClick={() => SwalAlert.close()}
         >
-          {t('Cancel')}
+          {readOnly ? t('Close') : t('Cancel')}
         </Button>
-        <Button
-          variant="primary"
-          className="condition-designer-overlay-primary-button"
-          disabled={isValidRelevanceValue(cleanContent, question)}
-          onClick={() => handleApplyClick()}
-        >
-          {t('Apply')}
-        </Button>
+        {!readOnly && (
+          <Button
+            variant="primary"
+            className="condition-designer-overlay-primary-button"
+            disabled={isValidRelevanceValue(cleanContent, question)}
+            onClick={() => handleApplyClick()}
+          >
+            {t('Apply')}
+          </Button>
+        )}
       </div>
     </div>
   )
+}
+
+/**
+ * Opens the popup to edit a question's condition expression.
+ * @param {Object} props The popup's properties, see ExpressionScriptEditorOverlay.
+ * @returns {void}
+ */
+export const showExpressionScriptEditorPopup = (props) => {
+  showConditionPopup({
+    html: <ExpressionScriptEditorOverlay {...props} />,
+    showCloseButton: false,
+    width: '1156px',
+  })
 }

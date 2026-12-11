@@ -7,6 +7,18 @@ import { getTooltipMessages } from 'helpers/options'
 import { TooltipContainer } from 'components'
 import { AddIcon, CloseIcon } from 'components/icons'
 
+/**
+ * Renders the button that opens the question and group inserter. It is hidden
+ * without the content create permission, which adding a question or a group
+ * needs, and disabled on an active survey.
+ * @param {Object} props Component properties.
+ * @param {boolean} props.toggleDarkOnOpen Whether the button turns dark while the inserter is open.
+ * @param {?number} props.groupIndex The index of the group to add the question to.
+ * @param {Function} props.onClick Called after the inserter was toggled.
+ * @param {?string} props.id The container's id.
+ * @param {string} props.className Extra classes for the container.
+ * @returns {?JSX.Element} The add button, or nothing without permission.
+ */
 export const AddQuestion = ({
   toggleDarkOnOpen = false,
   groupIndex = null,
@@ -15,8 +27,9 @@ export const AddQuestion = ({
   className = '',
 }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  // Adding a question or a group needs the content create permission
+  const [hasCreatePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
   )
   const [isAddingQuestionOrGroup, setIsAddingQuestionOrGroup] = useAppState(
     STATES.IS_ADDING_QUESTION_OR_GROUP,
@@ -26,24 +39,20 @@ export const AddQuestion = ({
     STATES.CLICKED_QUESTION_GROUP_INDEX,
     0
   )
-  const toolTip = !hasSurveyUpdatePermission
-    ? getTooltipMessages().NO_PERMISSION
-    : getTooltipMessages().ACTIVE_DISABLED
+  // Users who may add nothing don't see the button at all
+  if (!hasCreatePermission) {
+    return null
+  }
 
   return (
-    <div
-      className={classnames('add-question-container', className, {
-        'cursor-not-allowed': !hasSurveyUpdatePermission,
-      })}
-      id={id}
-    >
+    <div className={classnames('add-question-container', className)} id={id}>
       <TooltipContainer
         placement="bottom"
-        tip={toolTip}
-        showTip={isSurveyActive || !hasSurveyUpdatePermission}
+        tip={getTooltipMessages().ACTIVE_DISABLED}
+        showTip={isSurveyActive}
       >
         <Button
-          disabled={isSurveyActive || !hasSurveyUpdatePermission}
+          disabled={isSurveyActive}
           onClick={() => {
             setIsAddingQuestionOrGroup(!isAddingQuestionOrGroup)
             setClickedQuestionGroupIndex(groupIndex)

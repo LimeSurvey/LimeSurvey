@@ -1,5 +1,6 @@
 import React from 'react'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import surveyData from 'helpers/data/survey-detail.json'
@@ -14,9 +15,24 @@ describe('PublicSurveyAlias - alias card actions slot', () => {
   const survey = surveyData.survey
   const PluginAction = jest.fn(() => <button>Plugin action</button>)
 
-  const renderComponent = (props = {}) =>
-    render(
-      <QueryClientProvider client={new QueryClient()}>
+  // The alias is survey text: It follows the texts permission, not the
+  // survey content permission
+  const renderComponent = (
+    props = {},
+    hasTextsPermission = true,
+    hasContentPermission = true
+  ) => {
+    const client = new QueryClient()
+    client.setQueryData(
+      ['appState', 'has_survey_locale_update_permission'],
+      hasTextsPermission
+    )
+    client.setQueryData(
+      ['appState', 'has_survey_update_permission'],
+      hasContentPermission
+    )
+    return render(
+      <QueryClientProvider client={client}>
         <PublicSurveyAlias
           survey={survey}
           update={jest.fn()}
@@ -29,6 +45,7 @@ describe('PublicSurveyAlias - alias card actions slot', () => {
         />
       </QueryClientProvider>
     )
+  }
 
   beforeEach(() => {
     PluginAction.mockClear()
@@ -81,5 +98,54 @@ describe('PublicSurveyAlias - alias card actions slot', () => {
 
     expect(screen.getByText('Customize link')).toBeInTheDocument()
     expect(screen.queryByText('Plugin action')).not.toBeInTheDocument()
+  })
+
+  it('lets the plugin edit the alias with the texts permission only', () => {
+    renderComponent({ showPluginActions: true }, true)
+
+    expect(PluginAction.mock.calls[0][0].hasUpdatePermission).toBe(true)
+  })
+
+  it('does not let the plugin edit the alias without the texts permission', () => {
+    renderComponent({ showPluginActions: true }, false)
+
+    expect(PluginAction.mock.calls[0][0].hasUpdatePermission).toBe(false)
+  })
+
+  it('hides the customize button without the texts permission', () => {
+    pluginManager.hasPlugin.mockReturnValue(false)
+    renderComponent({ showPluginActions: true }, false)
+
+    expect(screen.queryByText('Customize link')).not.toBeInTheDocument()
+  })
+
+  it('shows the link read-only with a tooltip without the texts permission', async () => {
+    pluginManager.hasPlugin.mockReturnValue(false)
+    renderComponent({}, false)
+
+    const link = screen.getByPlaceholderText('Enter survey alias')
+    expect(link).toHaveAttribute('readonly')
+    expect(link).toBeEnabled()
+
+    await userEvent.hover(link)
+    expect(await screen.findByText('No permission.')).toBeInTheDocument()
+  })
+
+  it('shows the link read-only with a tooltip to a user who may only change the survey content', async () => {
+    pluginManager.hasPlugin.mockReturnValue(false)
+    renderComponent({}, false, true)
+
+    const link = screen.getByPlaceholderText('Enter survey alias')
+    expect(link).toHaveAttribute('readonly')
+
+    await userEvent.hover(link)
+    expect(await screen.findByText('No permission.')).toBeInTheDocument()
+  })
+
+  it('keeps the link locked without a tooltip with the texts permission', () => {
+    pluginManager.hasPlugin.mockReturnValue(false)
+    renderComponent({}, true)
+
+    expect(screen.getByPlaceholderText('Enter survey alias')).toBeDisabled()
   })
 })

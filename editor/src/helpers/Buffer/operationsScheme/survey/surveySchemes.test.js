@@ -472,3 +472,22 @@ describe('ThemeSettingUpdateJoi Schema Tests', () => {
     consoleError.mockRestore()
   })
 })
+
+describe('SurveyStatusUpdateJoi restore', () => {
+  // Activated and restored in one change: A refused restore leaves the
+  // survey inactive
+  test('Validates an activation that restores the chosen archive', () => {
+    const { error } = surveyStatusUpdateJoi.validate({
+      id: 1,
+      op: 'update',
+      entity: 'surveyStatus',
+      props: {
+        anonymized: false,
+        activate: true,
+        restore: true,
+        timestamp: 20260201120000,
+      },
+    })
+    expect(error).toBeUndefined()
+  })
+})

@@ -6,9 +6,16 @@ import {
   ContentEditor,
   PublicSurveyAlias,
   SurveyDatabaseAlert,
+  TooltipContainer,
 } from 'components'
-import { ACCESS_MODES, PAGES, SURVEY_MENU_TITLES } from 'helpers'
-import { useStatisticsAtGlance } from 'hooks'
+import { ACCESS_MODES, PAGES, STATES, SURVEY_MENU_TITLES } from 'helpers'
+import {
+  useAppState,
+  useCanViewResults,
+  useStatisticsAtGlance,
+  useSurveyArchive,
+} from 'hooks'
+import { getActivationTip } from 'components/PublishSettings/getActivationTip'
 import { getSharingPanels } from 'shared/getSharingPanels'
 import { BrandedQRCode } from 'shared/BrandedQRCode'
 import { CheckIcon, EyeIcon, StopIcon } from 'components/icons'
@@ -23,7 +30,7 @@ export const SurveyOverview = ({
   update,
   hasOperations,
   numberOfQuestions = 0,
-  hasSurveyUpdatePermission,
+  hasSurveyActivationPermission,
   editSurvey,
   togglePublish,
   toastMessage,
@@ -36,22 +43,44 @@ export const SurveyOverview = ({
   const [link, setLink] = useState('')
   const [isWide, setIsWide] = useState(false)
 
+  const canViewResults = useCanViewResults()
+  // The response counts are statistics: Without the permission the server
+  // refuses them, so the cards are hidden and not requested
+  const [canViewStatistics = false] = useAppState(
+    STATES.HAS_STATISTICS_READ_PERMISSION
+  )
+  // Hidden without the permission to change any area of the survey
+  const [permissions] = useAppState(STATES.USER_PERMISSIONS)
+  const canEditSurvey = !!permissions?.effective?.surveyUpdate
+  // The classic editor's preview button needs the survey content update permission
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
+  const { surveyArchives = [] } = useSurveyArchive(survey?.sid)
   const {
     statistics = {},
     refetch,
     isFetching,
   } = useStatisticsAtGlance(survey?.sid, {
-    enabled: survey?.active === true && survey?.hasResponsesTable === true,
+    enabled:
+      canViewStatistics &&
+      survey?.active === true &&
+      survey?.hasResponsesTable === true,
   })
   const surveyTitle = survey?.languageSettings?.[survey?.language]?.title
   const dateCreated = new Date(survey.dateCreated)
 
   useEffect(() => {
-    // Refetch statistics every time the modal opens
-    if (survey?.sid && survey?.hasResponsesTable === true) {
+    // Refetch statistics every time the modal opens. refetch() also runs a
+    // disabled query, so the permission is checked here as well
+    if (
+      canViewStatistics &&
+      survey?.sid &&
+      survey?.hasResponsesTable === true
+    ) {
       refetch()
     }
-  }, [survey?.sid, survey?.hasResponsesTable, refetch])
+  }, [survey?.sid, survey?.hasResponsesTable, refetch, canViewStatistics])
 
   const numberRefs = useRef([])
   const statsRef = useRef(null)
@@ -116,86 +145,92 @@ export const SurveyOverview = ({
                 <OverViewToast message={toastMessage} />
               </div>
             )}
-            <div
-              ref={statsRef}
-              className={`overview-stats${isWide ? ' is-wide' : ''}`}
-            >
-              <div className="overview-stat-card">
-                <Card className="h-68 w-100">
-                  <Card.Body className="d-flex flex-row flex-nowrap align-items-center gap-8px">
-                    <span
-                      className="reg28 text-nowrap"
-                      ref={(el) => (numberRefs.current[0] = el)}
-                    >
-                      {statistics.totalResponses ?? 0}
-                    </span>
-                    <div className="reg14-container">
-                      <span className="reg14">{t('Total responses')}</span>
-                    </div>
-                  </Card.Body>
-                </Card>
-              </div>
-              <div className="overview-stat-card">
-                <Card className="h-68 w-100">
-                  <Card.Body className="d-flex flex-row flex-nowrap align-items-center gap-8px">
-                    <span
-                      className="reg28 text-nowrap"
-                      ref={(el) => (numberRefs.current[1] = el)}
-                    >
-                      {(statistics.totalResponses ?? 0) -
-                        (statistics.incompleteResponses ?? 0)}
-                    </span>
-                    <div className="reg14-container">
-                      <span className="reg14">{t('Full responses')}</span>
-                    </div>
-                  </Card.Body>
-                </Card>
-              </div>
-              <div className="overview-stat-card">
-                <Card className="h-68 w-100">
-                  <Card.Body className="d-flex flex-row flex-nowrap align-items-center gap-8px">
-                    {(statistics.completionRate ?? 0) ? (
-                      <>
-                        <span
-                          className="reg28 text-nowrap"
-                          ref={(el) => (numberRefs.current[2] = el)}
-                        >
-                          {`${statistics.completionRate}%`}
-                        </span>
-                        <div className="reg14-container">
-                          <span className="reg14">{t('Response rate')}</span>
-                        </div>
-                      </>
-                    ) : (
+            {canViewStatistics && (
+              <div
+                ref={statsRef}
+                className={`overview-stats${isWide ? ' is-wide' : ''}`}
+              >
+                <div className="overview-stat-card">
+                  <Card className="h-68 w-100">
+                    <Card.Body className="d-flex flex-row flex-nowrap align-items-center gap-8px">
+                      <span
+                        className="reg28 text-nowrap"
+                        ref={(el) => (numberRefs.current[0] = el)}
+                      >
+                        {statistics.totalResponses ?? 0}
+                      </span>
                       <div className="reg14-container">
-                        <span className="reg14">{t('No responses')}</span>
+                        <span className="reg14">{t('Total responses')}</span>
                       </div>
-                    )}
-                  </Card.Body>
-                </Card>
+                    </Card.Body>
+                  </Card>
+                </div>
+                <div className="overview-stat-card">
+                  <Card className="h-68 w-100">
+                    <Card.Body className="d-flex flex-row flex-nowrap align-items-center gap-8px">
+                      <span
+                        className="reg28 text-nowrap"
+                        ref={(el) => (numberRefs.current[1] = el)}
+                      >
+                        {(statistics.totalResponses ?? 0) -
+                          (statistics.incompleteResponses ?? 0)}
+                      </span>
+                      <div className="reg14-container">
+                        <span className="reg14">{t('Full responses')}</span>
+                      </div>
+                    </Card.Body>
+                  </Card>
+                </div>
+                <div className="overview-stat-card">
+                  <Card className="h-68 w-100">
+                    <Card.Body className="d-flex flex-row flex-nowrap align-items-center gap-8px">
+                      {(statistics.completionRate ?? 0) ? (
+                        <>
+                          <span
+                            className="reg28 text-nowrap"
+                            ref={(el) => (numberRefs.current[2] = el)}
+                          >
+                            {`${statistics.completionRate}%`}
+                          </span>
+                          <div className="reg14-container">
+                            <span className="reg14">{t('Response rate')}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="reg14-container">
+                          <span className="reg14">{t('No responses')}</span>
+                        </div>
+                      )}
+                    </Card.Body>
+                  </Card>
+                </div>
+                <div className="overview-stat-card">
+                  <Card className="h-68 w-100">
+                    <Card.Body className="d-flex flex-row flex-nowrap align-items-center gap-8px">
+                      <span
+                        className="reg28 text-nowrap"
+                        ref={(el) => (numberRefs.current[3] = el)}
+                      >
+                        {statistics.incompleteResponses ?? 0}
+                      </span>
+                      <div className="reg14-container">
+                        <span className="reg14">
+                          {t('Incomplete responses')}
+                        </span>
+                      </div>
+                    </Card.Body>
+                  </Card>
+                </div>
               </div>
-              <div className="overview-stat-card">
-                <Card className="h-68 w-100">
-                  <Card.Body className="d-flex flex-row flex-nowrap align-items-center gap-8px">
-                    <span
-                      className="reg28 text-nowrap"
-                      ref={(el) => (numberRefs.current[3] = el)}
-                    >
-                      {statistics.incompleteResponses ?? 0}
-                    </span>
-                    <div className="reg14-container">
-                      <span className="reg14">{t('Incomplete responses')}</span>
-                    </div>
-                  </Card.Body>
-                </Card>
+            )}
+            {canViewResults && (
+              <div
+                onClick={handleShowingResultsPanel}
+                className="text-primary text-start arrow-link med14-c cursor-pointer"
+              >
+                {t('View results overview')} <img src={rightArrowIcon} />
               </div>
-            </div>
-            <div
-              onClick={handleShowingResultsPanel}
-              className="text-primary text-start arrow-link med14-c cursor-pointer"
-            >
-              {t('View results overview')} <img src={rightArrowIcon} />
-            </div>
+            )}
             <div className="row g-4">
               <div className="col-md-8 d-flex align-items-stretch">
                 <Card className="card d-flex flex-column justify-content-between h-100 w-100">
@@ -241,44 +276,66 @@ export const SurveyOverview = ({
               <div className="reg12">{dateCreated.toLocaleDateString()}</div>
             </div>
             <div>
-              <Button
-                className="text-start d-flex align-items-center gap-2 reg14 font-normal w-100"
-                onClick={editSurvey}
-              >
-                <img src={pencilIconWhite} />
-                {t('Edit survey')}
-              </Button>
-              <Button
-                variant={survey.active ? 'danger' : 'success'}
-                className={
-                  ' align-items-center w-100 my-2 d-flex gap-2 text-start reg14'
-                }
-                onClick={() => togglePublish()}
-                disabled={
-                  hasOperations ||
-                  numberOfQuestions === 0 ||
-                  !hasSurveyUpdatePermission
-                }
-              >
-                <div className="d-flex align-items-center stop-icon">
-                  {survey.active ? (
-                    <StopIcon />
-                  ) : (
-                    <CheckIcon className="fill-current text-white" />
-                  )}
-                </div>
-                <p className="m-0 reg-14 text-white">
-                  {survey.active ? t('Deactivate') : t('Activate')}
-                </p>
-              </Button>
+              {canEditSurvey && (
+                <Button
+                  className="text-start d-flex align-items-center gap-2 reg14 font-normal w-100"
+                  onClick={editSurvey}
+                >
+                  <img src={pencilIconWhite} />
+                  {t('Edit survey')}
+                </Button>
+              )}
+              {/* The same tooltip as the button in the top bar */}
+              {/* As the classic editor: Activating is offered disabled, deactivating
+                  is hidden without the permission */}
+              {(!survey.active || hasSurveyActivationPermission) && (
+                <TooltipContainer
+                  placement="left"
+                  showTip={true}
+                  tip={getActivationTip({
+                    isSurveyActive: !!survey.active,
+                    numberOfQuestions,
+                    hasOperations: !!hasOperations,
+                    hasSurveyActivationPermission,
+                    surveyHasArchivedResponses: surveyArchives.length > 0,
+                  })}
+                >
+                  <Button
+                    variant={survey.active ? 'danger' : 'success'}
+                    className={
+                      ' align-items-center w-100 my-2 d-flex gap-2 text-start reg14'
+                    }
+                    onClick={() => togglePublish()}
+                    disabled={
+                      hasOperations ||
+                      numberOfQuestions === 0 ||
+                      !hasSurveyActivationPermission
+                    }
+                  >
+                    <div className="d-flex align-items-center stop-icon">
+                      {survey.active ? (
+                        <StopIcon />
+                      ) : (
+                        <CheckIcon className="fill-current text-white" />
+                      )}
+                    </div>
+                    <p className="m-0 reg-14 text-white">
+                      {survey.active ? t('Deactivate') : t('Activate')}
+                    </p>
+                  </Button>
+                </TooltipContainer>
+              )}
 
-              <Button
-                variant="secondary"
-                className="w-100 d-flex align-items-center gap-2 text-start reg14"
-                onClick={() => window.open(survey.previewLink, '_blank')}
-              >
-                <EyeIcon fill="#FFF" /> {t('Preview survey')}
-              </Button>
+              {/* As the classic editor: Only with the survey content update permission */}
+              {hasSurveyUpdatePermission && (
+                <Button
+                  variant="secondary"
+                  className="w-100 d-flex align-items-center gap-2 text-start reg14"
+                  onClick={() => window.open(survey.previewLink, '_blank')}
+                >
+                  <EyeIcon fill="#FFF" /> {t('Preview survey')}
+                </Button>
+              )}
             </div>
           </div>
         </>

@@ -15,6 +15,8 @@ const SurveyStatusSwitchPopup = ({
   responseTableSelectionOptions,
   surveyIsExpired = false,
   navigateToPublication = () => {},
+  // Choices the user may not use, hidden
+  hiddenChoices = [],
 }) => {
   const [choice, setChoice] = useState(null)
 
@@ -26,7 +28,11 @@ const SurveyStatusSwitchPopup = ({
   const cards = getCards({
     selectedChoice: choice,
     navigateToPublication: onNavigateToPublicationClick,
-  })
+  }).filter((card) => !hiddenChoices.includes(card.choice))
+  // The archived response table is only chosen when keeping the responses
+  const canKeepResponses = !hiddenChoices.includes(
+    SURVEY_STATUS_SWITCH_TYPES.KEEP_RESPONSES
+  )
 
   const handleAction = useCallback(() => {
     if (onConfirm && choice) {
@@ -75,7 +81,9 @@ const SurveyStatusSwitchPopup = ({
         isResponsesTableSelectDisabled={
           choice !== SURVEY_STATUS_SWITCH_TYPES.KEEP_RESPONSES
         }
-        responseTableSelectionOptions={responseTableSelectionOptions}
+        responseTableSelectionOptions={
+          canKeepResponses ? responseTableSelectionOptions : undefined
+        }
         confirmButtonActive={choice !== null}
         confirmButtonAction={handleAction}
       />

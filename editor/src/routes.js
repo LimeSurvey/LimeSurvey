@@ -6,7 +6,10 @@ import { Unauthorized, NotFound } from './pages/Errors'
 import { Responses } from 'pages/Responses/Responses'
 import { SharingPanel } from 'pages/SharingPanel/SharingPanel'
 import { EditorContextController, SurveyWorkspace } from 'components'
-import { PermissionsProvider } from 'providers/PermissionsProvider'
+import {
+  DemoPermissionsProvider,
+  PermissionsProvider,
+} from 'providers/PermissionsProvider'
 import { TopBar } from 'components/TopBar'
 import { useAppState } from 'hooks'
 import { STATES } from 'helpers'
@@ -33,7 +36,9 @@ const routes = [
               path: '/survey',
               element: (
                 <AuthGate>
-                  <Editor />
+                  <DemoPermissionsProvider>
+                    <Editor />
+                  </DemoPermissionsProvider>
                 </AuthGate>
               ),
             },

@@ -51,9 +51,6 @@ export const EditorContextController = ({ children }) => {
     STATES.ACTIVE_LANGUAGE,
     survey.language
   )
-  const [hasSurveyUpdatePermission, setHasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
   const [userDetails] = useAppState(STATES.USER_DETAIL)
 
   // Survey Metadata & State Calculation
@@ -97,8 +94,9 @@ export const EditorContextController = ({ children }) => {
       numberOfQuestions += questionGroup.questions.length
     }
 
-    setNumberOfQuestions(numberOfQuestions)
-  }, [survey.questionGroups])
+    // The server sends only the number of the questions the user may not see
+    setNumberOfQuestions(survey.questionCount ?? numberOfQuestions)
+  }, [survey.questionGroups, survey.questionCount])
 
   // New Survey Initialization
   useEffect(() => {
@@ -118,7 +116,7 @@ export const EditorContextController = ({ children }) => {
       history.scrollRestoration = 'manual'
     }
 
-    if (!hasSurveyUpdatePermission || !survey.sid || hasNavigated) {
+    if (!survey.sid || hasNavigated) {
       return
     }
 
@@ -159,7 +157,7 @@ export const EditorContextController = ({ children }) => {
     } else {
       unFocus()
     }
-  }, [survey.sid, hasSurveyUpdatePermission])
+  }, [survey.sid])
 
   // Keep the focus in sync with the survey: Update the stored indexes when
   // groups or questions move, and remove the focus when the entity is gone
@@ -181,11 +179,10 @@ export const EditorContextController = ({ children }) => {
     }
   }, [survey.questionGroups, hasNavigated])
 
-  // Permissions & Settings
+  // Settings: The survey update permission is set by PermissionsProvider
   useEffect(() => {
     setActiveLanguage(survey.language)
-    setHasSurveyUpdatePermission(survey.hasSurveyUpdatePermission || true)
-  }, [survey.sid, survey.hasSurveyUpdatePermission, survey.language])
+  }, [survey.sid, survey.language])
 
   useEffect(() => {
     if (

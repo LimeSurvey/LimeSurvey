@@ -13,6 +13,15 @@ export const SOFT_MANDATORY = 'S'
 
 export const OTHER_CODE = '-oth-'
 
+// Error codes of the changes the server refuses to save
+export const SAVE_ERROR_CODES = {
+  // A valid change the current state of the survey doesn't allow
+  // (PersistErrorException::CODE_CHANGE_REFUSED)
+  CHANGE_REFUSED: 409,
+  // A change the user may not make (PermissionDeniedException)
+  PERMISSION_DENIED: 403,
+}
+
 export const ignoreUpdate = '_________________________ignore_update________'
 
 export const STATES = {
@@ -41,6 +50,16 @@ export const STATES = {
   IS_PATCH_SURVEY_RUNNING: 'is_patch_survey_running',
   NUMBER_OF_QUESTIONS: 'number_of_questions',
   HAS_SURVEY_UPDATE_PERMISSION: 'has_survey_update_permission',
+  HAS_SURVEY_ACTIVATION_PERMISSION: 'has_survey_activation_permission',
+  HAS_SURVEY_CONTENT_CREATE_PERMISSION: 'has_survey_content_create_permission',
+  HAS_SURVEY_CONTENT_DELETE_PERMISSION: 'has_survey_content_delete_permission',
+  HAS_SURVEY_SETTINGS_UPDATE_PERMISSION:
+    'has_survey_settings_update_permission',
+  HAS_SURVEY_LOCALE_UPDATE_PERMISSION: 'has_survey_locale_update_permission',
+  HAS_THEME_OPTIONS_UPDATE_PERMISSION: 'has_theme_options_update_permission',
+  HAS_TOKENS_CREATE_PERMISSION: 'has_tokens_create_permission',
+  HAS_TOKENS_DELETE_PERMISSION: 'has_tokens_delete_permission',
+  HAS_PARTICIPANTS_ACCESS_PERMISSION: 'has_participants_access_permission',
   IS_SURVEY_SHARE_MENU_OPEN: 'is_survey_share_menu_open',
   SITE_SETTINGS: 'site_settings',
   SURVEY_GROUPS: 'survey_groups',
@@ -64,14 +83,51 @@ export const STATES = {
   SURVEY_STATISTICS_DATE_VALUES: 'survey_statistics_date_values',
   EDITOR_HELP_APPEARED: 'editor_help_appeared',
   USER_PERMISSIONS: 'user_permissions',
+  // Set to a new value to load the permissions again, e.g. after a change
+  // that grants or removes one
+  PERMISSIONS_RELOAD_REQUEST: 'permissions_reload_request',
   HAS_RESPONSES_READ_PERMISSION: 'has_responses_read_permission',
   HAS_RESPONSES_UPDATE_PERMISSION: 'has_responses_update_permission',
+  HAS_RESPONSES_LIST_PERMISSION: 'has_responses_list_permission',
+  HAS_RESPONSES_CREATE_PERMISSION: 'has_responses_create_permission',
+  HAS_RESPONSES_EXPORT_PERMISSION: 'has_responses_export_permission',
+  HAS_RESPONSES_DELETE_PERMISSION: 'has_responses_delete_permission',
+  HAS_STATISTICS_READ_PERMISSION: 'has_statistics_read_permission',
   SURVEY_REQUEST_UTC_TIMESTAMP: 'survey_request_utc_timestamp',
+  SURVEY_PERMISSIONS_HASH: 'survey_permissions_hash',
   REQUESTED_SURVEY_ID: 'requested_survey_id',
   LOADED_SURVEY_ID: 'loaded_survey_id',
   SURVEY_LOGIC: 'survey_logic',
   TOPBAR_CONFIG: 'topbar_config',
   QUESTION_THEME_ATTRIBUTES: 'question_theme_attributes',
+}
+
+// Query key of whether the survey had a participant table before a queued
+// access mode switch, by survey: Restored when the switch is taken back
+export const QUEUED_ACCESS_MODE_SWITCH_HAS_TOKENS_KEY =
+  'accessModeQueuedSwitchHasTokens'
+
+// The app states set from the effective permissions of the permissions
+// endpoint. HAS_SURVEY_UPDATE_PERMISSION is the survey content update right,
+// which most of the editor (questions, groups, conditions) needs.
+export const EFFECTIVE_PERMISSION_STATES = {
+  surveyContentUpdate: STATES.HAS_SURVEY_UPDATE_PERMISSION,
+  surveyContentCreate: STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION,
+  surveyContentDelete: STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION,
+  surveySettingsUpdate: STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION,
+  surveyLocaleUpdate: STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION,
+  themeOptionsUpdate: STATES.HAS_THEME_OPTIONS_UPDATE_PERMISSION,
+  tokensCreate: STATES.HAS_TOKENS_CREATE_PERMISSION,
+  tokensDelete: STATES.HAS_TOKENS_DELETE_PERMISSION,
+  participantsAccess: STATES.HAS_PARTICIPANTS_ACCESS_PERMISSION,
+  surveyActivation: STATES.HAS_SURVEY_ACTIVATION_PERMISSION,
+  responsesRead: STATES.HAS_RESPONSES_READ_PERMISSION,
+  responsesUpdate: STATES.HAS_RESPONSES_UPDATE_PERMISSION,
+  responsesList: STATES.HAS_RESPONSES_LIST_PERMISSION,
+  responsesCreate: STATES.HAS_RESPONSES_CREATE_PERMISSION,
+  responsesExport: STATES.HAS_RESPONSES_EXPORT_PERMISSION,
+  responsesDelete: STATES.HAS_RESPONSES_DELETE_PERMISSION,
+  statisticsRead: STATES.HAS_STATISTICS_READ_PERMISSION,
 }
 
 export const TUTORIALS = {

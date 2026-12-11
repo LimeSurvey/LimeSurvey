@@ -13,6 +13,13 @@ export const useOperationCallback = () => {
     staleTime: Infinity,
   })
 
+  /**
+   * Calls back once a saved change of the entity and operation finishes.
+   * @param {Object} params The entity, operation and optional id or match of
+   *   the change, the callback, the onError callback and whether to call
+   *   back only once.
+   * @returns {Function} Removes the subscription again.
+   */
   const subscribe = useCallback(
     ({ entity, operation, id, match, callback, onError, once = true }) => {
       const key = `${entity}_${operation}`
@@ -32,6 +39,25 @@ export const useOperationCallback = () => {
         [STATES.OPERATION_FINISH_SUBSCRIPTIONS],
         currentSubscriptions
       )
+
+      // E.g. when the change it waits for is discarded before it is saved
+      return () => {
+        const subscriptions = queryClient.getQueryData([
+          STATES.OPERATION_FINISH_SUBSCRIPTIONS,
+        ])
+        const remaining = (subscriptions.get(key) || []).filter(
+          (item) => item !== subscription
+        )
+        if (remaining.length > 0) {
+          subscriptions.set(key, remaining)
+        } else {
+          subscriptions.delete(key)
+        }
+        queryClient.setQueryData(
+          [STATES.OPERATION_FINISH_SUBSCRIPTIONS],
+          subscriptions
+        )
+      }
     },
     []
   )
@@ -82,7 +108,11 @@ export const useOperationCallback = () => {
           }
         })
 
-        const remainingSubscriptions = matchingSubscriptions.filter(
+        // From the current list: A callback may have removed subscriptions,
+        // which must not come back, or added new ones
+        const remainingSubscriptions = (
+          currentSubscriptions.get(key) || []
+        ).filter(
           (subscription) =>
             !subscription.once ||
             !applicableSubscriptions.includes(subscription)

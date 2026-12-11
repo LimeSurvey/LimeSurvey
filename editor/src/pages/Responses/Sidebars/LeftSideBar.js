@@ -2,15 +2,27 @@ import React, { useEffect, useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 
 import { SideBar } from 'components/SideBar'
-import { useSurvey } from 'hooks'
+import { useAppState, useSurvey } from 'hooks'
+import { STATES } from 'helpers'
 
-import { getResponsesPanels, panelOptions } from './getResponsesPanels'
+import {
+  getDefaultResultsMenu,
+  getResponsesPanels,
+  panelOptions,
+} from './getResponsesPanels'
 
 export const LeftSideBar = ({ surveyId }) => {
   const navigate = useNavigate()
   const { panel } = useParams()
 
   const { survey = {} } = useSurvey(surveyId)
+  const [canViewStatistics = false] = useAppState(
+    STATES.HAS_STATISTICS_READ_PERMISSION
+  )
+  const [canViewResponses = false] = useAppState(
+    STATES.HAS_RESPONSES_LIST_PERMISSION
+  )
+  const defaultMenu = getDefaultResultsMenu(canViewStatistics)
 
   const handlePanelChange = (panelKey) => {
     const panelInfo = getResponsesPanels()[panelKey]
@@ -22,9 +34,7 @@ export const LeftSideBar = ({ surveyId }) => {
     if (panelInfo.getRedirectUrl && !process.env.STORYBOOK_DEV) {
       window.open(panelInfo.getRedirectUrl(survey.sid), '_self')
     } else {
-      navigate(
-        `/responses/${survey.sid}/${panelInfo.panel}/${panelInfo.defaultMenu || ''}`
-      )
+      navigate(`/responses/${survey.sid}/${panelInfo.panel}/${defaultMenu}`)
     }
   }
 
@@ -42,7 +52,7 @@ export const LeftSideBar = ({ surveyId }) => {
         tip: panelInfo.tip,
         iconEvent: panelInfo.panel,
         panel: panelKey,
-        panelItems: panelOptions()[panelKey],
+        panelItems: panelOptions(canViewStatistics, canViewResponses)[panelKey],
         panelComponent: panelComponents[panelKey] || [],
         onIconClickCallback: () => {
           handlePanelChange(panelInfo)
@@ -55,7 +65,7 @@ export const LeftSideBar = ({ surveyId }) => {
     })
 
     return items
-  }, [])
+  }, [canViewStatistics, canViewResponses])
 
   useEffect(() => {
     if (panel) {
@@ -63,9 +73,7 @@ export const LeftSideBar = ({ surveyId }) => {
     }
 
     const panelInfo = getResponsesPanels()[getResponsesPanels().results.panel]
-    navigate(
-      `/responses/${survey.sid}/${panelInfo.panel}/${panelInfo.defaultMenu || ''}`
-    )
+    navigate(`/responses/${survey.sid}/${panelInfo.panel}/${defaultMenu}`)
   }, [panel])
 
   return (

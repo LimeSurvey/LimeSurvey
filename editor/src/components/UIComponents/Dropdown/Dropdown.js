@@ -21,6 +21,14 @@ import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
  * toggleSettings: {title, className, variant, id}
  */
 
+// Opens to the left when there's no room on the right, e.g. in the top bar's
+// menu at the screen's edge, but never above or below its entry
+const SUBMENU_POPPER_CONFIG = {
+  modifiers: [
+    { name: 'flip', options: { fallbackPlacements: ['left-start'] } },
+  ],
+}
+
 const Submenu = ({
   label,
   icon,
@@ -45,7 +53,7 @@ const Submenu = ({
       </BootstrapDropdown.Toggle>
       <BootstrapDropdown.Menu
         className="dropdown-submenu"
-        popperConfig={{ modifiers: [{ name: 'flip', enabled: false }] }}
+        popperConfig={SUBMENU_POPPER_CONFIG}
       >
         {submenu &&
           submenu.map((subItem, subIndex) => (

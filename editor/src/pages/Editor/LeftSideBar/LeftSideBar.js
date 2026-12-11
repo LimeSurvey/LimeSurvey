@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 
 import { SideBar } from 'components/SideBar'
 import { SurveyStructure } from 'components/SurveyStructure'
-import { useSurvey } from 'hooks'
+import { useAppState, useSurvey } from 'hooks'
 import { getSurveyPanels } from 'helpers/options'
 
 import {
@@ -11,10 +11,16 @@ import {
   presentationOptions,
   settingsOptions,
 } from 'components/SurveySettings/panelOptions'
-import { PAGES } from 'helpers'
+import { PAGES, STATES } from 'helpers'
 import { getSharingPanels } from 'shared/getSharingPanels'
 import { getSharingPanelOptions } from 'shared/sharingPanelOptions'
 import { translationsPanelOptions } from 'shared/translationPanelOptions'
+import {
+  getSurveyMenuEntries,
+  getSurveyPanelTarget,
+  getVisibleSurveyPanelOptions,
+  isSurveyPanelVisible,
+} from 'helpers/surveyPagePermissions'
 
 export const LeftSideBar = ({
   surveyId,
@@ -25,53 +31,92 @@ export const LeftSideBar = ({
   const { panel } = useParams()
   const navigate = useNavigate()
 
-  const { survey = {}, surveyMenus = {} } = useSurvey(surveyId)
+  // No default for the menus: Missing means not loaded yet, which allows every page
+  const { survey = {}, surveyMenus } = useSurvey(surveyId)
+  const [hasParticipantsAccessPermission] = useAppState(
+    STATES.HAS_PARTICIPANTS_ACCESS_PERMISSION
+  )
+  // For sharing options that change the survey, e.g. the cloud's embed settings
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
+  // For translation options with their own permissions, e.g. the cloud's
+  // translation files
+  const [permissions] = useAppState(STATES.USER_PERMISSIONS)
 
-  const menuEntries = useMemo(() => {
-    const menuKeys = Object.keys(surveyMenus)
-
-    // groupedMenuEntries as an array of arrays => [[ 'generalsettings', 'translations', 'permissions' ], ['structure', 'elements', 'questions' ]]
-    const groupedMenuEntries = menuKeys.map((key) => {
-      return Object.keys(surveyMenus[key].entries).map((entryKey) => {
-        return {
-          entryKey,
-          menuTitle: surveyMenus[key].entries[entryKey].menuTitle,
-        }
-      })
-    })
-
-    /**
-     * change the groupedMenuEntries into an object for easier access
-     * {
-     *  generalsettings: { menuTitle: 'General Settings' },
-     *  translations: { menuTitle: 'Translations' },
-     *  ...
-     * }
-     */
-    return [].concat(...groupedMenuEntries)
-  }, [surveyMenus]).reduce((acc, item) => {
-    acc[item.entryKey] = {
-      menuTitle: item.menuTitle,
-    }
-    return acc
-  }, {})
+  // Only the entries the classic editor shows the user; null while loading
+  const menuEntries = useMemo(
+    () => getSurveyMenuEntries(surveyMenus),
+    [surveyMenus]
+  )
 
   const panels =
     page !== PAGES.SHARE ? getSurveyPanels(survey) : getSharingPanels()
+
+  const panelOptions = useMemo(() => {
+    const isSharing = page === PAGES.SHARE
+
+    if (isSharing) {
+      return getSharingPanelOptions(
+        surveyId,
+        hasParticipantsAccessPermission,
+        hasSurveyUpdatePermission
+      )
+    }
+
+    const menuTitles = menuEntries ?? {}
+    // Each entry is shown as in the classic editor
+    const visible = (options) =>
+      getVisibleSurveyPanelOptions(options, menuEntries, permissions?.effective)
+
+    return {
+      [panels.presentation?.panel]: visible(
+        presentationOptions(surveyId, menuTitles)
+      ),
+      [panels.settings?.panel]: visible(settingsOptions(surveyId, menuTitles)),
+      [panels.menu?.panel]: visible(
+        menuOptions(surveyId, menuTitles, survey.active)
+      ),
+      [panels.translations?.panel]: visible(
+        translationsPanelOptions(surveyId, survey, permissions?.effective)
+      ),
+    }
+  }, [
+    page,
+    panels,
+    surveyId,
+    menuEntries,
+    survey.active,
+    hasParticipantsAccessPermission,
+    hasSurveyUpdatePermission,
+    permissions,
+  ])
 
   const handlePanelNavigation = useCallback(
     (panelInfo) => {
       if (panelInfo.panel === panel) return
 
-      if (panelInfo.getRedirectUrl && !process.env.STORYBOOK_DEV) {
-        window.open(panelInfo.getRedirectUrl(survey.sid), '_self')
+      // A default page the user may not see is replaced by one they may see.
+      // The sharing panels check their own permissions. The survey id of the
+      // address, as in the entries' links, also before the survey is loaded.
+      const target =
+        page === PAGES.SHARE
+          ? getSurveyPanelTarget(panelInfo, undefined, surveyId)
+          : getSurveyPanelTarget(
+              panelInfo,
+              panelOptions[panelInfo.panel],
+              surveyId
+            )
+
+      if (target.redirect && !process.env.STORYBOOK_DEV) {
+        window.open(target.redirect, '_self')
       } else {
         const pageToNavigateTo = navigatePage || page
-        const url = `/${pageToNavigateTo}/${survey.sid}/${panelInfo.panel}/${panelInfo.defaultMenu || ''}`
+        const url = `/${pageToNavigateTo}/${surveyId}/${panelInfo.panel}/${target.menu || ''}`
         navigate(url)
       }
     },
-    [panel, survey.sid, navigate]
+    [panel, page, navigatePage, panelOptions, surveyId, navigate]
   )
 
   const handlePanelChange = useCallback(
@@ -82,49 +127,53 @@ export const LeftSideBar = ({
     [panels, handlePanelNavigation]
   )
 
-  const panelOptions = useMemo(() => {
-    const isSharing = page === PAGES.SHARE
-
-    if (isSharing) {
-      return getSharingPanelOptions(surveyId)
-    }
-
-    return {
-      [panels.presentation?.panel]: presentationOptions(surveyId, menuEntries),
-      [panels.settings?.panel]: settingsOptions(surveyId, menuEntries),
-      [panels.menu?.panel]: menuOptions(surveyId, menuEntries, survey.active),
-      [panels.translations?.panel]: translationsPanelOptions(surveyId, survey),
-    }
-  }, [page, panels, surveyId, menuEntries, survey.active])
-
   const panelComponents = {
     [getSurveyPanels().structure.panel]: <SurveyStructure />,
   }
 
   const sidebarItems = useMemo(() => {
-    return Object.entries(panels).map(([panelKey, panelInfo]) => {
-      const handleIconClick = () => handlePanelNavigation(panelInfo)
-      const handlePanelClick = () => handlePanelNavigation(panelInfo)
-      const handleSidebarClose = () => navigate(`/survey/${surveyId}`)
-      const isDisabled = panelInfo.disabled ? panelInfo.disabled(survey) : false
+    const isSharing = page === PAGES.SHARE
 
-      return {
-        icon: panelInfo.icon,
-        label: panelInfo.label,
-        tip: panelInfo.tip,
-        iconEvent: panelInfo.panel,
-        panel: panelKey,
-        isDisabled,
-        disabledMessage: panelInfo.disabledMessage,
-        panelItems: panelOptions[panelKey] || [],
-        panelComponent: panelComponents[panelKey] || [],
-        onIconClickCallback: handleIconClick,
-        panelEvent: panelInfo.panel,
-        onPanelClickCallback: handlePanelClick,
-        onSidebarClose: handleSidebarClose,
-      }
-    })
+    return Object.entries(panels)
+      .filter(
+        ([panelKey, panelInfo]) =>
+          // The sharing panels check their own permissions
+          isSharing ||
+          isSurveyPanelVisible(
+            panelInfo.panel,
+            panelOptions[panelKey],
+            menuEntries,
+            permissions?.effective
+          )
+      )
+      .map(([panelKey, panelInfo]) => {
+        const handleIconClick = () => handlePanelNavigation(panelInfo)
+        const handlePanelClick = () => handlePanelNavigation(panelInfo)
+        const handleSidebarClose = () => navigate(`/survey/${surveyId}`)
+        const isDisabled = panelInfo.disabled
+          ? panelInfo.disabled(survey)
+          : false
+
+        return {
+          icon: panelInfo.icon,
+          label: panelInfo.label,
+          tip: panelInfo.tip,
+          iconEvent: panelInfo.panel,
+          panel: panelKey,
+          isDisabled,
+          disabledMessage: panelInfo.disabledMessage,
+          panelItems: panelOptions[panelKey] || [],
+          panelComponent: panelComponents[panelKey] || [],
+          onIconClickCallback: handleIconClick,
+          panelEvent: panelInfo.panel,
+          onPanelClickCallback: handlePanelClick,
+          onSidebarClose: handleSidebarClose,
+        }
+      })
   }, [
+    page,
+    menuEntries,
+    permissions,
     panels,
     panelOptions,
     panelComponents,

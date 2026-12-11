@@ -966,14 +966,20 @@ class OpHandlerQuestionCondition implements OpHandlerInterface
      * - general, where we do something to all conditions related to a question or a survey
      * - scenario-based, where we do actions for scenarios inside the scenarios array
      * - condition-based, where we do actions for conditions in the condition arrays of the scenarios in the scenarios array
+     * Each change needs the survey content permissions of its actions, and a
+     * change without a known action the update permission.
      * @param OpInterface $op the operation
      * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      * @psalm-suppress RedundantConditionGivenDocblockType
      * @psalm-suppress DocblockTypeContradiction
      * @return array the validation responses
+     * @throws \Exception If the change is invalid, or the user lacks a permission it needs.
      */
     public function validateOperation(OpInterface $op): array
     {
+        // Only this operation's permissions: The handler is reused for all
+        // condition changes of a save
+        $this->permissionMap = [];
         $props = $op->getProps();
         if ((!isset($props['qid'])) && (!isset($props['sid']))) {
             throw new \Exception("Question id is mandatory");
@@ -1069,13 +1075,18 @@ class OpHandlerQuestionCondition implements OpHandlerInterface
                 }
             }
         }
+        // A change without a known action still changes the question's
+        // conditions: It needs the update permission, as the editor checks
+        if (empty($this->permissionMap)) {
+            $this->permissionMap['update'] = false;
+        }
         $qid = $op->getProps()['qid'] ?? '';
         if ($qid) {
             $question = \Question::model()->findByPk($qid);
             foreach ($this->permissionMap as $permission => $value) {
                 $sid = ($question->sid ?? 0);
                 if (!\Permission::model()->hasSurveyPermission($sid, 'surveycontent', $permission)) {
-                    throw new \Exception("Missing {$permission} permission from {$question->sid}");
+                    throw new \Exception("Missing {$permission} permission from {$sid}");
                 }
             }
         }

@@ -5,7 +5,9 @@ import { useQuery } from '@tanstack/react-query'
 import surveyData from 'helpers/data/survey-detail.json'
 
 import { queryClient } from 'queryClient'
-import { STATES, SURVEY_NOT_MODIFIED } from 'helpers'
+import { OperationsBuffer, STATES, SURVEY_NOT_MODIFIED } from 'helpers'
+import { isApiError } from 'helpers/network/axiosErrorHandler'
+import { updateSurveyPermissionsHash } from 'helpers/surveyPermissionsHash'
 
 import {
   useAppState,
@@ -82,13 +84,27 @@ export const useSurvey = (id) => {
       return surveyData
     }
 
-    const newData = await surveyService.getSurveyDetail(
+    let newData = await surveyService.getSurveyDetail(
       id,
       signal,
       lastRequestedAt
     )
 
     if (!newData) return {}
+
+    // Every answer tells whether the user's permissions changed, e.g. by an
+    // admin: Then they are loaded again, and so is the whole survey, as its
+    // menu entries and fields depend on them
+    if (updateSurveyPermissionsHash(id, newData.permissionsHash)) {
+      queryClient.setQueryData(
+        ['appState', STATES.PERMISSIONS_RELOAD_REQUEST],
+        Date.now()
+      )
+      if (newData.survey === SURVEY_NOT_MODIFIED) {
+        newData = await surveyService.getSurveyDetail(id, signal, null)
+        if (!newData) return {}
+      }
+    }
 
     const latestRequestedSurveyId = queryClient.getQueryData([
       STATES.REQUESTED_SURVEY_ID,
@@ -187,12 +203,17 @@ export const useSurvey = (id) => {
   const surveyPatch = useCallback(
     debounce(
       async (
-        operations,
+        queuedOperations,
         beforeCallback = () => {},
         thenCallback = () => {},
         finallyCallback = () => {},
         catchCallBack = () => {}
       ) => {
+        // Only what is still queued: A change can leave the queue while the
+        // save waits, e.g. one refused or undone meanwhile
+        const operations = new OperationsBuffer(
+          queryClient.getQueryData([STATES.BUFFER])
+        ).keepQueuedOperations(queuedOperations)
         if (!operations.length) {
           return
         }
@@ -231,8 +252,10 @@ export const useSurvey = (id) => {
       sid,
       signal
     )
-    if (!fieldnames) {
-      return
+    // E.g. refused without a permission that shows the questions: The
+    // error isn't a map of field names
+    if (!fieldnames || isApiError(fieldnames)) {
+      return {}
     }
 
     return fieldnames

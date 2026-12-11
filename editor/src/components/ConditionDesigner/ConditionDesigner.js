@@ -3,10 +3,10 @@ import classNames from 'classnames'
 import { PlusLg } from 'react-bootstrap-icons'
 
 import { Button, Input } from 'components'
-import { useBuffer, useFocused, useConditionDesigner } from 'hooks'
+import { useAppState, useBuffer, useFocused, useConditionDesigner } from 'hooks'
 import { SideBarHeader } from 'components/SideBar'
 import { ArrowLeftIcon } from 'components/icons'
-import { QUESTION_RELEVANCE_DEFAULT_VALUE } from 'helpers'
+import { QUESTION_RELEVANCE_DEFAULT_VALUE, STATES } from 'helpers'
 
 import { previousQuestionsHandler } from './handlers/previousQuestions/previousQuestionsHandler'
 import { ConditionItem } from './ConditionItem'
@@ -40,7 +40,18 @@ export const ConditionDesigner = ({
   onNavigateBack = () => {},
 }) => {
   const { focused } = useFocused()
-  const { addToBuffer } = useBuffer()
+  const { addToBuffer, canAddToBuffer } = useBuffer()
+  // The server checks each condition change on its own: Adding needs the
+  // content create permission, changing the update and removing the delete one
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
+  const [hasCreatePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
+  )
+  const [hasDeletePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
+  )
 
   const [scid, setScid] = useState(scenarioToPatch ? scenarioToPatch.scid : 1)
 
@@ -59,7 +70,19 @@ export const ConditionDesigner = ({
   const [conditions, setConditions] = useState(initialConditions)
   const [isApplyButtonDisabled, setIsApplyButtonDisabled] = useState(true)
 
+  // A new scenario only adds conditions. In a saved one, the user can change,
+  // add or remove conditions, each with its own permission.
+  const isNewScenario = scenarioAction === scenarioActions.CREATE
+  const canChangeScenario = isNewScenario
+    ? hasCreatePermission
+    : hasSurveyUpdatePermission || hasCreatePermission || hasDeletePermission
+  const canRenameScenario = isNewScenario
+    ? hasCreatePermission
+    : hasSurveyUpdatePermission
+
+  // Users who may change nothing only view the scenario
   const shouldConfirmOverwrite =
+    canChangeScenario &&
     !!question?.relevance &&
     !question.scenarios?.length &&
     question.relevance !== QUESTION_RELEVANCE_DEFAULT_VALUE
@@ -95,6 +118,7 @@ export const ConditionDesigner = ({
     setConditions,
     conditions,
     addToBuffer,
+    canAddToBuffer,
   })
 
   useEffect(() => {
@@ -168,7 +192,9 @@ export const ConditionDesigner = ({
           </div>
         </SideBarHeader>
       </div>
-      <div className="scenario-container">
+      {/* Each field below locks itself by its permission: Not disabling the
+          whole group keeps the read-only texts copyable */}
+      <fieldset className="scenario-container" aria-label={t('Scenario')}>
         <div className="scenario-header">
           <span className="text-muted fw-bold">
             {scid === 1 ? t('Default scenario') : t('Scenario')}
@@ -180,6 +206,7 @@ export const ConditionDesigner = ({
               placeholder={t('Scenario')}
               value={scid}
               min="1"
+              noPermissionDisabled={!canRenameScenario}
             />
           </div>
         </div>
@@ -196,22 +223,32 @@ export const ConditionDesigner = ({
               isFirstQuestion={isFirstQuestion}
               survey={survey}
               isUpdateAction={isUpdateAction()}
+              isLocked={
+                condition.cid
+                  ? !hasSurveyUpdatePermission
+                  : !hasCreatePermission
+              }
+              canDelete={
+                condition.cid ? hasDeletePermission : hasCreatePermission
+              }
             />
           ))}
         </div>
-        <div className="d-flex justify-content-center">
-          <Button
-            className="mb-3"
-            onClick={addCondition}
-            variant="outline-primary"
-            style={{ border: 'none' }}
-            disabled={!isValidScenario}
-          >
-            <PlusLg /> {t('Add condition')}
-          </Button>
-        </div>
-      </div>
-      {conditions.length > 0 && (
+        {hasCreatePermission && (
+          <div className="d-flex justify-content-center">
+            <Button
+              className="mb-3"
+              onClick={addCondition}
+              variant="outline-primary"
+              style={{ border: 'none' }}
+              disabled={!isValidScenario}
+            >
+              <PlusLg /> {t('Add condition')}
+            </Button>
+          </div>
+        )}
+      </fieldset>
+      {canChangeScenario && conditions.length > 0 && (
         <div className="p-2 m-2 d-flex justify-content-center">
           <Button
             onClick={handleApplyClick}

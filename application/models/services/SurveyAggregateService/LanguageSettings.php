@@ -93,6 +93,29 @@ class LanguageSettings
     }
 
     /**
+     * Returns whether the input changes the language settings of one of the survey's languages.
+     *
+     * @param int $surveyId The survey.
+     * @param mixed $input The survey changes, with language settings keyed by language code.
+     * @return bool Whether the input has language settings data for the survey.
+     */
+    public function hasLanguageSettingsData($surveyId, $input): bool
+    {
+        $survey = $this->modelSurvey->findByPk($surveyId);
+        if (!$survey) {
+            return false;
+        }
+        $languageList = $survey->additionalLanguages;
+        $languageList[] = $survey->language;
+        foreach ($languageList as $languageCode) {
+            if (!empty($this->getLanguageSettingsData($input, $languageCode))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Update language specific settings
      *
      * @param Survey $survey

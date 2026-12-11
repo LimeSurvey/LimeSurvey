@@ -31,6 +31,11 @@ export const RowQuestionsList = ({
   const { focused = {}, setFocused, unFocus } = useFocused()
   const [deleteState, setDeleteState] = useState({ show: false, index: null })
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
+  // Reordering changes the survey content: Without the permission, the
+  // questions can't be picked up
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
   const { surveyId } = useParams()
   const { areCodesVisible, toggleQuestionCodes } = useToggleQuestionCodes()
 
@@ -93,9 +98,11 @@ export const RowQuestionsList = ({
       .question()
       .delete()
 
-    addToBuffer(operation)
-    handleUpdate(updatedQuestions)
-    unFocus()
+    // Refused, e.g. without the delete permission: The question stays
+    if (addToBuffer(operation)) {
+      handleUpdate(updatedQuestions)
+      unFocus()
+    }
     setDeleteState({ show: false, index: null })
   }
 
@@ -139,6 +146,7 @@ export const RowQuestionsList = ({
                 key={question.qid}
                 draggableId={`question-${question.qid}`}
                 index={index}
+                isDragDisabled={!hasSurveyUpdatePermission}
               >
                 {(provided, snapshot) => (
                   <div

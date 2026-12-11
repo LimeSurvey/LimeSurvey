@@ -67,6 +67,7 @@ export default defineConfig({
       queryClient: './src/queryClient.js',
       assets: './src/assets',
       plugins: './src/plugins',
+      providers: './src/providers',
       shared: './src/shared',
       pluginRegistry: './src/plugins/pluginRegistry',
       appInstrumentation: './src/appInstrumentation',

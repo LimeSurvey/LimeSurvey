@@ -8,6 +8,8 @@ export const Equation = ({ values = [], onValueChange, participantMode }) => {
       <ContentEditor
         value={valueInfo.value}
         update={(value) => onValueChange(value, valueInfo.key)}
+        // A response: The responses page checks the response update permission
+        noPermissionDisabled={false}
       />
     )
   }

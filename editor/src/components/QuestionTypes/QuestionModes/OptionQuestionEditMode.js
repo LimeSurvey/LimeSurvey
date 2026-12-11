@@ -653,27 +653,30 @@ export const OptionQuestionEditMode = ({
           </Draggable>
         ))}
       </DragAndDrop>
-      <div className="add-child-button-container mt-4">
-        <TooltipContainer
-          tip={getTooltipMessages().ACTIVE_DISABLED}
-          showTip={isSurveyActive}
-        >
-          <div>
-            <Button
-              onClick={() => handleChildAdd(_children, childrenInfo.entity)}
-              variant={'outline'}
-              className={
-                'text-primary d-flex add-choice-button align-items-center p-0 gap-2 border-none'
-              }
-              data-testid="add-child-button"
-              disabled={isSurveyActive}
-            >
-              <PlusLg />
-              {isSingleChoiceTheme ? t('Add answer') : t('Add subquestion')}
-            </Button>
-          </div>
-        </TooltipContainer>
-      </div>
+      {/* isFocused includes the survey content update permission */}
+      {isFocused && (
+        <div className="add-child-button-container mt-4">
+          <TooltipContainer
+            tip={getTooltipMessages().ACTIVE_DISABLED}
+            showTip={isSurveyActive}
+          >
+            <div>
+              <Button
+                onClick={() => handleChildAdd(_children, childrenInfo.entity)}
+                variant={'outline'}
+                className={
+                  'text-primary d-flex add-choice-button align-items-center p-0 gap-2 border-none'
+                }
+                data-testid="add-child-button"
+                disabled={isSurveyActive}
+              >
+                <PlusLg />
+                {isSingleChoiceTheme ? t('Add answer') : t('Add subquestion')}
+              </Button>
+            </div>
+          </TooltipContainer>
+        </div>
+      )}
     </div>
   )
 }
