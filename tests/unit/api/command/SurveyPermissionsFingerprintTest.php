@@ -157,6 +157,32 @@ class SurveyPermissionsFingerprintTest extends TestBaseClass
     }
 
     /**
+     * Global and theme rows of another entity id leave the fingerprint alone:
+     * The permission checks only read those of entity id 0, and the survey
+     * check reads them by the permissions index.
+     *
+     * @return void
+     */
+    public function testGlobalAndThemeRowsOfAnotherEntityIdKeepTheFingerprint(): void
+    {
+        $before = $this->fingerprint();
+        $rows = [];
+        foreach (['global' => 'surveys', 'template' => 'vanilla'] as $entity => $permission) {
+            $row = new \Permission();
+            $row->setAttributes(['entity' => $entity, 'entity_id' => 5, 'uid' => self::$userId, 'permission' => $permission, 'read_p' => 1], false);
+            $row->save(false);
+            $rows[] = $row;
+        }
+        try {
+            $this->assertSame($before, $this->fingerprint());
+        } finally {
+            foreach ($rows as $row) {
+                $row->delete();
+            }
+        }
+    }
+
+    /**
      * A new participant table changes the fingerprint: Exporting the survey
      * archive then also needs the participants export permission.
      *

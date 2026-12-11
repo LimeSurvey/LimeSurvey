@@ -40,8 +40,10 @@ class SurveyPermissionsFingerprint
                     'uid = :uid',
                     [
                         'or',
-                        // The themes: The ones the user may choose
-                        ['in', 'entity', ['global', 'template']],
+                        // The themes: The ones the user may choose. Global and
+                        // theme permissions have entity id 0, as the permission
+                        // checks read them, so every part uses the index
+                        ['and', 'entity_id = 0', ['in', 'entity', ['global', 'template']]],
                         ['and', "entity = 'survey'", 'entity_id = :sid'],
                         ['and', ['in', 'entity', ['surveysingroup', 'surveysgroups']], 'entity_id = :gsid'],
                     ],
