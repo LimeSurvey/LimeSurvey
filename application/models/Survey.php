@@ -2611,6 +2611,7 @@ class Survey extends LSActiveRecord implements PermissionInterface
      */
     public function setOptions($gsid = 1)
     {
+        $this->resolvedOptions = null;
         $instance = SurveysGroupsettings::getInstance($gsid, $this, null, 1, $this->bShowRealOptionValues);
         if ($instance) {
             $this->oOptions = $instance->oOptions;
@@ -2624,8 +2625,9 @@ class Survey extends LSActiveRecord implements PermissionInterface
      * Get a survey option with the inherited value of the survey group or global settings resolved.
      * A survey loaded from the database uses the options set when it was loaded (oOptions).
      * Any other survey (new Survey(), also after it was saved) resolves the option from its own values
-     * and survey group. The result is kept privately and resolved again when the group or an option
-     * changed, so oOptions and aOptions stay as they are and later changes are taken into account.
+     * and survey group. The result is kept privately and resolved again when the group, an option or
+     * any group settings changed, or setOptions() was called, so oOptions and aOptions stay as they are
+     * and later changes are taken into account.
      * @param string $name the option attribute name, e.g. 'allowsave'
      * @return mixed the resolved option value, null if the option is unknown
      */
@@ -2645,12 +2647,12 @@ class Survey extends LSActiveRecord implements PermissionInterface
     }
 
     /**
-     * Get a string identifying the survey group and option values the options are resolved from.
-     * @return string the serialized group id and option values
+     * Get a string identifying the survey group, group settings version and option values the options are resolved from.
+     * @return string the serialized group id, group settings version and option values
      */
     private function getOptionsSignature(): string
     {
-        $values = [$this->gsid];
+        $values = [$this->gsid, SurveysGroupsettings::getSettingsVersion()];
         foreach (SurveysGroupsettings::model()->attributeNames() as $attribute) {
             if ($attribute !== 'gsid') {
                 $values[] = $this->getAttribute($attribute);

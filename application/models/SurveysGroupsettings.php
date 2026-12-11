@@ -80,6 +80,9 @@ class SurveysGroupsettings extends LSActiveRecord
     /* self[] used in self::getInstance() */
     private static $aSurveysGroupSettings = [];
 
+    /** @var int increased each time group settings are saved, so cached resolved options can be refreshed */
+    private static $iSettingsVersion = 0;
+
     /**
      * @return string the associated database table name
      */
@@ -120,13 +123,26 @@ class SurveysGroupsettings extends LSActiveRecord
         );
     }
 
-    /** @inheritdoc
-     * unset static aSurveysGroupSettings
-     **/
+    /**
+     * Save the group settings, and remove them from the static cache used by getInstance().
+     * @param bool $runValidation whether to validate the settings before saving
+     * @param array|null $attributes the attributes to save, null for all
+     * @return bool whether the settings were saved
+     */
     public function save($runValidation = true, $attributes = null)
     {
         unset(self::$aSurveysGroupSettings[$this->gsid]);
+        self::$iSettingsVersion++;
         return parent::save($runValidation, $attributes);
+    }
+
+    /**
+     * Get a number that changes each time group settings are saved in this request.
+     * @return int the current settings version
+     */
+    public static function getSettingsVersion(): int
+    {
+        return self::$iSettingsVersion;
     }
     /**
      * @return array relational rules.

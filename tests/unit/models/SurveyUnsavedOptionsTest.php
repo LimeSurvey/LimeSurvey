@@ -101,6 +101,28 @@ class SurveyUnsavedOptionsTest extends TestBaseClass
     }
 
     /**
+     * Saving the survey group's settings is taken into account by a survey that already resolved them.
+     * @return void
+     */
+    public function testGettersFollowGroupSettingsChanges()
+    {
+        $survey = new \Survey();
+        $survey->gsid = (int) self::$group->gsid;
+        $survey->allowsave = 'I';
+        $groupAllowSave = self::$groupSettings->allowsave;
+        $this->assertSame($groupAllowSave === 'Y', $survey->getIsAllowSave(), 'allowsave from the survey group');
+
+        self::$groupSettings->allowsave = self::opposite($groupAllowSave);
+        try {
+            self::$groupSettings->save(false);
+            $this->assertSame($groupAllowSave !== 'Y', $survey->getIsAllowSave(), 'allowsave after the survey group changed');
+        } finally {
+            self::$groupSettings->allowsave = $groupAllowSave;
+            self::$groupSettings->save(false);
+        }
+    }
+
+    /**
      * The getters don't set oOptions or aOptions, so code reading them directly doesn't get
      * values that are outdated after a later change.
      * @return void
