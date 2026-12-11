@@ -2340,6 +2340,8 @@ class Tokens extends SurveyCommonAction
                 } else {
                     $aFilterDuplicateFields = Yii::app()->request->getPost('filterduplicatefields');
                 }
+                // Used to compare the values as they are saved in the duplicate check
+                $oFilterToken = Token::create($iSurveyId);
                 $sSeparator = Yii::app()->request->getPost('separator');
                 $aMissingAttrFieldName = $aInvalideAttrFieldName = array();
                 foreach ($aTokenListArray as $buffer) {
@@ -2444,17 +2446,36 @@ class Tokens extends SurveyCommonAction
                             continue;
                         }
 
+                        // An invalid address is saved with the email status "invalid": set it before the duplicate check compares it
+                        if ($bAllowInvalidEmail && $aWriteArray['email'] != '' && (empty($aWriteArray['emailstatus']) || strtoupper((string) $aWriteArray['emailstatus']) == "OK")) {
+                            foreach (preg_split("/(,|;)/", $aWriteArray['email']) as $sEmailaddress) {
+                                if (!LimeMailer::validateAddress($sEmailaddress)) {
+                                    $aWriteArray['emailstatus'] = "invalid";
+                                    break;
+                                }
+                            }
+                        }
+
                         if ($bFilterDuplicateToken) {
                             $aParams = array();
                             $oCriteria = new CDbCriteria();
                             $oCriteria->condition = "";
 
-                            // @todo If a field is encrypted, then the condition value also needs to be encrypted before comparison
+                            // Compare the values as they are saved: validation applies the filters of the model
+                            $aCompareFields = array();
                             foreach ($aFilterDuplicateFields as $field) {
-                                if (isset($aWriteArray[$field])) {
-                                    $oCriteria->addCondition("{$field} = :{$field}");
-                                    $aParams[":{$field}"] = $aWriteArray[$field];
+                                if (isset($aWriteArray[$field]) && $oFilterToken->hasAttribute($field)) {
+                                    $oFilterToken->setAttribute($field, $aWriteArray[$field]);
+                                    $aCompareFields[] = $field;
                                 }
+                            }
+                            if (!empty($aCompareFields)) {
+                                $oFilterToken->validate($aCompareFields);
+                            }
+                            // @todo If a field is encrypted, then the condition value also needs to be encrypted before comparison
+                            foreach ($aCompareFields as $field) {
+                                $oCriteria->addCondition("{$field} = :{$field}");
+                                $aParams[":{$field}"] = $oFilterToken->getAttribute($field);
                             }
                             if (!empty($aParams)) {
                                 $oCriteria->params = $aParams;
@@ -2472,9 +2493,6 @@ class Tokens extends SurveyCommonAction
                                 if (!LimeMailer::validateAddress($sEmailaddress)) {
                                     if ($bAllowInvalidEmail) {
                                         $iInvalidEmailCount++;
-                                        if (empty($aWriteArray['emailstatus']) || strtoupper((string) $aWriteArray['emailstatus']) == "OK") {
-                                            $aWriteArray['emailstatus'] = "invalid";
-                                        }
                                     } else {
                                         $bInvalidEmail = true;
                                         $aInvalidEmailList[] = sprintf(gT("Line %s : %s %s (%s)"), $iRecordCount, CHtml::encode($aWriteArray['firstname']), CHtml::encode($aWriteArray['lastname']), CHtml::encode($aWriteArray['email']));
