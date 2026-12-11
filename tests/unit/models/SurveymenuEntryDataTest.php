@@ -66,7 +66,7 @@ class SurveymenuEntryDataTest extends TestBaseClass
     /**
      * An external link with another scheme than http(s) is never used as is.
      * @dataProvider unsafeLinkProvider
-     * @param string $link
+     * @param string $link the link with a scheme other than http(s)
      * @return void
      */
     public function testExternalLinkWithUnsafeSchemeIsNotKept($link)
@@ -76,11 +76,11 @@ class SurveymenuEntryDataTest extends TestBaseClass
         \Yii::app()->setController(new class ('dummy') extends \CController {
             /**
              * Builds a fake absolute URL from the route.
-             * @param string $route
-             * @param array $params
-             * @param string $schema
-             * @param string $ampersand
-             * @return string
+             * @param string $route the route of the menu entry
+             * @param array $params the query parameters, unused
+             * @param string $schema the schema of the URL, unused
+             * @param string $ampersand the parameter separator, unused
+             * @return string the fake absolute URL
              */
             public function createAbsoluteUrl($route, $params = array(), $schema = '', $ampersand = '&')
             {
@@ -98,7 +98,7 @@ class SurveymenuEntryDataTest extends TestBaseClass
     /**
      * The menu entry refuses links with another scheme than http(s).
      * @dataProvider unsafeLinkProvider
-     * @param string $link
+     * @param string $link the link with a scheme other than http(s)
      * @return void
      */
     public function testMenuEntryRefusesUnsafeScheme($link)
@@ -124,8 +124,33 @@ class SurveymenuEntryDataTest extends TestBaseClass
     }
 
     /**
+     * An unchanged stored link is not validated again, so other fields and the ordering can still be saved.
+     * A changed link is still validated.
+     * @return void
+     */
+    public function testStoredLinkIsOnlyValidatedWhenChanged()
+    {
+        $menuEntry = \SurveymenuEntries::model()->find();
+        $this->assertNotNull($menuEntry, 'The test database has no survey menu entry.');
+        $originalLink = $menuEntry->menu_link;
+        \SurveymenuEntries::model()->updateByPk($menuEntry->id, ['menu_link' => 'ftp://legacy.example.org']);
+        try {
+            $storedEntry = \SurveymenuEntries::model()->findByPk($menuEntry->id);
+            $storedEntry->ordering = (int) $storedEntry->ordering + 1;
+            $storedEntry->validate(['menu_link']);
+            $this->assertFalse($storedEntry->hasErrors('menu_link'));
+
+            $storedEntry->menu_link = 'ftp://other.example.org';
+            $storedEntry->validate(['menu_link']);
+            $this->assertTrue($storedEntry->hasErrors('menu_link'));
+        } finally {
+            \SurveymenuEntries::model()->updateByPk($menuEntry->id, ['menu_link' => $originalLink]);
+        }
+    }
+
+    /**
      * Links with a scheme that must not be used in the side menu.
-     * @return array
+     * @return array the links, one per data set
      */
     public static function unsafeLinkProvider()
     {

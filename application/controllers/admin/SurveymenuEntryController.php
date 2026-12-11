@@ -117,9 +117,10 @@ class SurveymenuEntryController extends SurveyCommonAction
     }
 
     /**
-     * Updates a particular model.
-     * If update is successful, the browser will be redirected to the 'view' page.
-     * @param integer $id the ID of the model to be updated
+     * Creates or updates a menu entry from the form of the modal.
+     * Returns whether it was saved, with the validation errors when it was not.
+     * @param integer $id the ID of the model to be updated, 0 to create a new one
+     * @return string|null null, the JSON result of the save is output directly
      */
     public function update($id)
     {
@@ -170,6 +171,7 @@ class SurveymenuEntryController extends SurveyCommonAction
                     'redirect' => $this->getController()->createUrl('admin/menus/sa/view'),
                     'debug' => [$model, $aSurveymenuEntry, $_POST],
                     'debugErrors' => $model->getErrors(),
+                    'message' => $success ? '' : gT("Something went wrong!"),
                     'settings' => array(
                         'extrasettings' => false,
                         'parseHTML' => false,
