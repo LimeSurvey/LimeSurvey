@@ -80,7 +80,11 @@ export const getQuestionItemsList = (categories = [], questionTypes = {}) => {
  * @param {Object<string, Object>} questionTypes Question types from useQuestionTypes, keyed by theme name
  * @returns {{value: string, label: string, theme: string}[]} The items of the question type selector with this type
  */
-export const getQuestionThemesOfType = (type, categories, questionTypes) =>
+export const getQuestionThemesOfType = (
+  type,
+  categories = [],
+  questionTypes = {}
+) =>
   getQuestionItemsList(categories, questionTypes)
     .flatMap((group) => group.items)
     .filter((item) => item.value === type)

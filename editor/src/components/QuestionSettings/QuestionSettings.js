@@ -23,6 +23,7 @@ import { SideBarHeader } from 'components/SideBar'
 import { CloseIcon } from 'components/icons'
 import { ToggleButtons } from 'components/UIComponents'
 import { ConfirmModal } from 'components/Modals'
+import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 
 import { Setting } from './Setting'
 import { getQuestionSettings } from './getQuestionSettings'
@@ -402,15 +403,35 @@ export const QuestionSettings = ({ surveyId }) => {
         </div>
         <div className="d-flex align-items-center gap-2">
           {shouldShowExpandCollapseAll && (
-            <Button
-              variant="link"
-              className="p-0 text-primary"
-              onClick={handleToggleAllSections}
+            <TooltipContainer
+              tip={
+                areAllAdvancedSectionsExpanded
+                  ? t('Collapse all')
+                  : t('Expand all')
+              }
+              placement="bottom"
             >
-              {areAllAdvancedSectionsExpanded
-                ? t('Collapse all')
-                : t('Expand all')}
-            </Button>
+              <Button
+                variant="link"
+                className="p-0 text-black"
+                data-testid="btn-toggle-all-sections"
+                aria-label={
+                  areAllAdvancedSectionsExpanded
+                    ? t('Collapse all')
+                    : t('Expand all')
+                }
+                onClick={handleToggleAllSections}
+              >
+                <i
+                  className={classNames(
+                    'fs-5 lh-1',
+                    areAllAdvancedSectionsExpanded
+                      ? 'ri-collapse-vertical-line'
+                      : 'ri-expand-vertical-line'
+                  )}
+                />
+              </Button>
+            </TooltipContainer>
           )}
 
           <Button variant="link" style={{ padding: 0 }} onClick={unFocus}>
