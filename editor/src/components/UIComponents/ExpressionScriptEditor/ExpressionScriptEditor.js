@@ -3,6 +3,7 @@ import { EditorState } from '@uiw/react-codemirror'
 import { EditorView } from '@codemirror/view'
 
 import { CodeEditor } from '../ContentEditor/CodeEditor/CodeEditor'
+import { SettingLabel, useSettingLabelIds } from '../SettingLabel/SettingLabel'
 import {
   expressionScriptDiagnostics,
   expressionScriptExtensions,
@@ -15,6 +16,7 @@ export const ExpressionScriptEditor = ({
   update,
   onChange,
   labelText,
+  helpText = '',
   height = '120px',
   width = '100%',
   className = '',
@@ -30,6 +32,7 @@ export const ExpressionScriptEditor = ({
   validationDelay = 400,
 }) => {
   const [diagnostics, setDiagnostics] = useState([])
+  const settingIds = useSettingLabelIds(helpText)
   const isDisabled =
     readOnly ||
     activeDisabled ||
@@ -78,7 +81,15 @@ export const ExpressionScriptEditor = ({
 
   return (
     <div className={`expression-script-editor ${className}`}>
-      {labelText && <div className="ui-label mb-1">{labelText}</div>}
+      {labelText && (
+        <SettingLabel
+          labelText={labelText}
+          helpText={helpText}
+          as="div"
+          className="ui-label mb-1"
+          helpId={settingIds.helpId}
+        />
+      )}
       <CodeEditor
         id={id}
         value={value ?? ''}
@@ -95,6 +106,9 @@ export const ExpressionScriptEditor = ({
           EditorView.editable.of(!isDisabled),
           EditorView.contentAttributes.of({
             'aria-label': ariaLabel || labelText || t('Expression script'),
+            ...(settingIds.describedBy
+              ? { 'aria-describedby': settingIds.describedBy }
+              : {}),
             ...(isDisabled
               ? { 'aria-disabled': 'true', 'aria-readonly': 'true' }
               : {}),

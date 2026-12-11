@@ -2,6 +2,7 @@
 
 /** @var Question $question */
 /** @var QuestionTheme $questionTheme */
+/** @var array $aQuestionTypeGroups The selectable question themes, grouped */
 
 $generalSettingsUrl = $this->createUrl(
     'questionAdministration/getGeneralSettingsHTML',
@@ -17,6 +18,12 @@ $extraOptionsUrl = $this->createUrl(
 );
 $renderType = isset($selectormodeclass) && $selectormodeclass == "none" ? "group-simple" : "group-modal";
 $viewType = $renderType == 'group-modal' ? 'grouped_select_modal' : 'simple_grouped_select';
+// In an active survey the list only holds the themes of the question type: Disable it when there is nothing else to choose
+$themeNames = [];
+foreach ($aQuestionTypeGroups as $group) {
+    $themeNames = array_merge($themeNames, array_column($group['questionTypes'], 'name'));
+}
+$selectorDisabled = $question->survey->isActive && empty(array_diff($themeNames, [$questionTheme->name]));
 
 $oQuestionSelector = $this->beginWidget(
     'ext.admin.PreviewModalWidget.PreviewModalWidget',
@@ -29,7 +36,7 @@ $oQuestionSelector = $this->beginWidget(
         'debugKeyCheck' => gT("Type:") . " ",
         'previewWindowTitle' => "",
         'groupStructureArray' => $aQuestionTypeGroups,
-        'survey_active' => $question->survey->active == 'Y',
+        'survey_active' => $selectorDisabled,
         'value' => $question->type,
         'theme' => $questionTheme->name,
         'debug' => YII_DEBUG,

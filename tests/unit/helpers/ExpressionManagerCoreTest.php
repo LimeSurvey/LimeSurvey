@@ -367,6 +367,64 @@ class ExpressionManagerCoreTest extends TestBaseClass
     }
 
     /**
+     * Each entry: [expression with a static part and the on-page variable Q2, static value expected in its JavaScript]
+     * @return array
+     */
+    public function staticPartProvider(): array
+    {
+        return [
+            'static attribute' => ['join(Q1.question, Q2)', "'Text of Q1'"],
+            'static function'  => ['join(staticUpper("text"), Q2)', "'TEXT'"],
+        ];
+    }
+
+    /**
+     * An expression with a static part (.question, a function without JavaScript equivalent) must not turn
+     * the following expressions of the same text into static ones, nor lose the dynamic variables of its own JavaScript.
+     *
+     * @see https://bugs.limesurvey.org/view.php?id=14817
+     * @dataProvider staticPartProvider
+     * @param string $expression
+     * @param string $staticJs
+     * @return void
+     */
+    public function testStaticPartKeepsFollowingExpressionsDynamic(string $expression, string $staticJs): void
+    {
+        $vars = [];
+        foreach (['Q1' => 0, 'Q2' => 1] as $code => $qseq) {
+            $vars[$code] = [
+                'code' => '',
+                'question' => 'Text of ' . $code,
+                'gseq' => 0,
+                'qseq' => $qseq,
+                'jsName' => 'java' . $code,
+                'jsName_on' => 'java' . $code,
+                'readWrite' => 'Y',
+                'type' => 'S',
+            ];
+        }
+        $this->withKnownVars(
+            $vars,
+            function () use ($expression, $staticJs) {
+                $em = new \ExpressionManager();
+                // A function without JavaScript equivalent: its result is a static value in the page
+                $em->RegisterFunctions(['staticUpper' => ['strtoupper', null, '', 'string staticUpper(string)', '', 1]]);
+                $em->sProcessStringContainingExpressions('{' . $expression . '} {Q2}', 1, 1, 1, 0, 1);
+                $substitutions = $em->GetCurrentSubstitutionInfo();
+                $this->assertSame(
+                    ['{' . $expression . '}', '{Q2}'],
+                    array_column($substitutions, 'raw'),
+                    'Both expressions use an on-page variable and must be updated in the page'
+                );
+                $this->assertStringContainsString($staticJs, $substitutions[0]['js']);
+                $this->assertStringContainsString("LEManyNA('Q2')", $substitutions[0]['js']);
+                $this->assertContains('Q2', $em->GetAllVarsUsed());
+                $this->assertSame([], $em->GetErrors());
+            }
+        );
+    }
+
+    /**
      * Run $test with the expression manager knowing only $vars, inside a survey session without relevance information
      * @param array $vars
      * @param callable $test
