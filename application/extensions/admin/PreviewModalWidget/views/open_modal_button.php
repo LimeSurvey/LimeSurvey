@@ -5,8 +5,7 @@
         class="btn btn-block <?= implode(" ", $this->buttonClasses) ?>"
         data-bs-target="#selector__<?=$this->widgetsJsName?>-modal"
         data-bs-toggle="modal"
-        aria-haspopup="true"
-        aria-expanded="false"
+        aria-haspopup="dialog"
         <?php
         if ($this->survey_active) {
             echo 'disabled';

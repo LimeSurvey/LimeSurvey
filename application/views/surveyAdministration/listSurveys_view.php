@@ -12,26 +12,28 @@ echo viewHelper::getViewTestTag('listSurveys');
 ?>
 <div class="ls-space list-surveys">
     <ul class="nav nav-tabs" id="surveysystem" role="tablist">
-        <li class="nav-item"><a class="nav-link active" href="#surveys" aria-controls="surveys" role="tab" data-bs-toggle="tab"><?php eT('Survey list'); ?></a></li>
-        <li class="nav-item"><a class="nav-link" href="#surveygroups" aria-controls="surveygroups" role="tab" data-bs-toggle="tab"><?php eT('Survey groups'); ?></a></li>
+        <?php // The list items are only containers of the tabs: without a role they are announced as items outside of a list ?>
+        <li class="nav-item" role="presentation"><a class="nav-link active" id="surveys-tab" href="#surveys" aria-controls="surveys" role="tab" data-bs-toggle="tab"><?php eT('Survey list'); ?></a></li>
+        <li class="nav-item" role="presentation"><a class="nav-link" id="surveygroups-tab" href="#surveygroups" aria-controls="surveygroups" role="tab" data-bs-toggle="tab"><?php eT('Survey groups'); ?></a></li>
     </ul>
     <div class="tab-content">
-        <div id="surveys" class="tab-pane show active">
+        <div id="surveys" class="tab-pane show active" role="tabpanel" aria-labelledby="surveys-tab">
             <!-- Survey List widget -->
             <?php $this->widget('ext.admin.survey.ListSurveysWidget.ListSurveysWidget', array(
                         'pageSize' => Yii::app()->user->getState('pageSize', Yii::app()->params['defaultPageSize']),
                         'model' => $model,
                 ));
-                                                                                                                                    ?>
+                                                                                                                                                                                ?>
         </div>
 
-        <div id="surveygroups" class="tab-pane">
-            <div class="pagetitle h3 ls-space margin top-25"><?php eT('Survey groups'); ?></div>
+        <div id="surveygroups" class="tab-pane" role="tabpanel" aria-labelledby="surveygroups-tab">
+            <h2 class="pagetitle h3 ls-space margin top-25"><?php eT('Survey groups'); ?></h2>
             <div class="row">
                 <div class="col-12 content-right">
                     <?php
                     $this->widget('application.extensions.admin.grid.CLSGridView', [
                         'id'               => 'surveygroups--gridview',
+                        'lsCaption'        => gT('List of survey groups'),
                         'dataProvider'     => $groupModel->search(),
                         'lsAfterAjaxUpdate'          => [],
                         'columns'          => $groupModel->columns,
