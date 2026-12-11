@@ -68,13 +68,13 @@ class SurveymenuEntryData extends CFormModel
 
     /**
      * Build the URL of the menu entry.
-     * A full URL (with scheme) set as an external link is used as is, with the link data appended as query parameters.
-     * Any other link is treated as a route.
-     * @return string
+     * A full http(s) or protocol-relative URL set as an external link is used as is, with the link data appended as query parameters.
+     * Any other link, including one with another scheme (javascript:, data:, …), is treated as a route.
+     * @return string the URL to put in the href of the menu entry
      */
     public function linkCreator()
     {
-        if ($this->linkExternal && preg_match('#^([a-z][a-z0-9+.-]*:)?//#i', (string)$this->link)) {
+        if ($this->linkExternal && preg_match('#^(https?:)?//#i', (string)$this->link)) {
             if (empty($this->linkData)) {
                 return $this->link;
             }
