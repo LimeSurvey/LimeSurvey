@@ -227,7 +227,8 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
      * including columns that have no description yet.
      *
      * @param Survey $survey The survey
-     * @return array<string, string> The description, or the column name without one, per attribute column
+     * @return array<int, array{name: string, description: string}> The attribute columns in table order,
+     *     with the column name as description when there is none
      */
     private function getParticipantAttributes(Survey $survey): array
     {
@@ -235,10 +236,11 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
             return [];
         }
 
-        return array_map(
-            static fn(array $attribute): string => (string) $attribute['description'],
-            getTokenFieldsAndNames($survey->sid, true)
-        );
+        $attributes = [];
+        foreach (getTokenFieldsAndNames($survey->sid, true) as $name => $attribute) {
+            $attributes[] = ['name' => (string) $name, 'description' => (string) $attribute['description']];
+        }
+        return $attributes;
     }
 
     /**

@@ -363,21 +363,20 @@ class STATAxmlWriter extends Writer
 
 
     /**
-         * Recursively remove HTML tags, decode HTML entities, and trim whitespace from all string values in the array.
-         *
-         * @param array $tobestripped The array whose string values will be sanitized.
-         * @return array The sanitized array with cleaned string values.
-         */
+     * Recursively remove HTML tags, decode HTML entities, and trim whitespace from all string values in the array.
+     *
+     * @param array $tobestripped The array whose string values will be sanitized.
+     * @return array The sanitized array with cleaned string values.
+     */
     protected function stripArray($tobestripped)
     {
         Yii::app()->loadHelper('export');
-        function clean(&$item)
-        {
+        // A closure: A named function would be declared again by a second export in the same process
+        array_walk_recursive($tobestripped, function (&$item) {
             if (is_string($item)) {
                 $item = trim((htmlspecialchars_decode(stripTagsFull($item))));
             }
-        }
-        array_walk_recursive($tobestripped, 'clean');
+        });
         return ($tobestripped);
     }
 

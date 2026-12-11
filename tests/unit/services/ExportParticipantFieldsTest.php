@@ -221,7 +221,10 @@ class ExportParticipantFieldsTest extends TestBaseClass
         $method = new \ReflectionMethod($transformer, 'getParticipantAttributes');
 
         $this->assertSame(
-            ['attribute_1' => 'Department', 'attribute_2' => 'attribute_2'],
+            [
+                ['name' => 'attribute_1', 'description' => 'Department'],
+                ['name' => 'attribute_2', 'description' => 'attribute_2'],
+            ],
             $method->invoke($transformer, self::$testSurvey)
         );
     }

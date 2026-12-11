@@ -54,7 +54,12 @@ class SchemaFactorySurvey
                 Schema::string('bounceEmail')->default(null),
                 Schema::string('attributeDescriptions')->default(null),
                 Schema::array('participantEncryptedAttributes')->items(Schema::string())->default(null),
-                Schema::object('participantAttributes')->default(null),
+                Schema::array('participantAttributes')->items(
+                    Schema::object()->properties(
+                        Schema::string('name'),
+                        Schema::string('description')
+                    )
+                )->default(null),
                 Schema::boolean('emailResponseTo')->default(null),
                 Schema::string('emailNotificationTo')->default(null),
                 Schema::integer('tokenLength')->default(null)->example(15),
