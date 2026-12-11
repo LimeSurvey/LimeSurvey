@@ -56,7 +56,8 @@ class SurveymenuEntries extends LSActiveRecord
             array('menu_id, user_id, ordering, changed_by, created_by', 'numerical', 'integerOnly' => true),
             array('menu_icon_type', 'in', 'range' => array_keys($this->getMenuIconTypeOptions()), 'allowEmpty' => true),
             array('title, menu_title, menu_icon,  menu_class, menu_link, action, template, partial, permission, permission_grade, classes, getdatamethod', 'length', 'max' => 255),
-            array('permission', 'in', 'range' => array_keys(Permission::getPermissionList()), 'allowEmpty' => true),
+            // Entries added by code (plugins) can use their own permission
+            array('permission', 'validatePermission', 'except' => 'addByCode'),
             array('permission_grade', 'in', 'range' => array_keys(Permission::getPermissionGradeList()), 'allowEmpty' => true),
             array('name', 'unique'),
             array('name, menu_description, language, data, created_at', 'safe'),
@@ -81,7 +82,7 @@ class SurveymenuEntries extends LSActiveRecord
 
     public static function staticAddMenuEntry($menuId, $menuEntryArray)
     {
-        $oSurveymenuEntries = new SurveymenuEntries();
+        $oSurveymenuEntries = new SurveymenuEntries('addByCode');
 
         $oSurveymenuEntries->menu_id = $menuId;
 
@@ -122,6 +123,22 @@ class SurveymenuEntries extends LSActiveRecord
 
         $oSurveymenuEntries->save();
         return $oSurveymenuEntries->getPrimaryKey();
+    }
+
+    /**
+     * Validates that a new or changed permission is in the existing list.
+     * An unchanged permission is kept, so entries with a permission of their own (added by a plugin) can still be updated.
+     * @param string $attribute
+     * @return void
+     */
+    public function validatePermission($attribute)
+    {
+        if (empty($this->$attribute) || !$this->isAttributeModifiedFromStored($attribute)) {
+            return;
+        }
+        if (!array_key_exists($this->$attribute, Permission::getPermissionList())) {
+            $this->addError($attribute, Yii::t('yii', '{attribute} is not in the list.', array('{attribute}' => $this->getAttributeLabel($attribute))));
+        }
     }
 
     /**
