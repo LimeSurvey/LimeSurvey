@@ -11,6 +11,11 @@
  *
  * Keeps aria-expanded and aria-controls on the combobox in sync when the
  * dropdown opens/closes so screen readers announce the correct state.
+ *
+ * In a multiple select the keyboard focus is in the inline search field, not on
+ * the selection box. There the search field gets the combobox role, the label
+ * and the expanded state, and the selection box loses its combobox role, so the
+ * list of selected items inside is announced as a list.
  */
 (function ($) {
     function getLabelledBy($select) {
@@ -62,7 +67,47 @@
         return 'select2-' + selectId.replace(/(:|\.|\[|\]|,)/g, '') + '-results';
     }
 
+    function removeMissingIdRefs($element, attribute) {
+        var value = $element.attr(attribute);
+        if (!value) {
+            return;
+        }
+
+        var existing = value.split(/\s+/).filter(function (id) {
+            return id && document.getElementById(id);
+        });
+        if (existing.length) {
+            $element.attr(attribute, existing.join(' '));
+        } else {
+            $element.removeAttr(attribute);
+        }
+    }
+
+    function patchMultipleSelection($select) {
+        var $selection = $select.next('.select2-container').find('.select2-selection--multiple');
+        var $searchField = $selection.find('.select2-search--inline .select2-search__field');
+        if (!$searchField.length) {
+            return;
+        }
+
+        var isOpen = $selection.attr('aria-expanded') === 'true';
+        $selection.removeAttr('role aria-haspopup aria-expanded aria-labelledby aria-label');
+        $searchField.attr({
+            'role': 'combobox',
+            'aria-haspopup': 'listbox',
+            'aria-expanded': isOpen ? 'true' : 'false'
+        });
+        removeMissingIdRefs($searchField, 'aria-describedby');
+
+        if (getLabelledBy($select)) {
+            $searchField.removeAttr('aria-label');
+        }
+    }
+
     function patchCombobox($select) {
+        patchMultipleSelection($select);
+
+
         var ariaLabelledBy = getLabelledBy($select);
         var ariaLabel = getLabel($select);
         if (!ariaLabelledBy && !ariaLabel) {
@@ -108,6 +153,9 @@
         }
 
         $combobox.attr('aria-expanded', isOpen ? 'true' : 'false');
+
+        // Select2 sets the state on the selection box, which is not the combobox in a multiple select
+        $select.next('.select2-container').find('.select2-selection--multiple').not($combobox).removeAttr('aria-expanded');
 
         var resultsId = getResultsId($select);
         if (!resultsId) {
