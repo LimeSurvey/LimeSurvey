@@ -53,6 +53,10 @@ export const ExpressionScriptInputBox = ({
     return null
   }
 
+  const hasExpression =
+    Boolean(question.relevance?.trim()) &&
+    question.relevance !== QUESTION_RELEVANCE_DEFAULT_VALUE
+
   return (
     <div className="condition-script-trigger">
       <span
@@ -63,9 +67,7 @@ export const ExpressionScriptInputBox = ({
           maybeShowConditionsOverwriteWarning()
         }}
       >
-        {question?.relevance === QUESTION_RELEVANCE_DEFAULT_VALUE
-          ? t('Enter expression...')
-          : question?.relevance || ''}
+        {hasExpression ? question.relevance : t('Enter expression...')}
       </span>
       <div className="d-flex gap-2">
         <Button
@@ -88,20 +90,19 @@ export const ExpressionScriptInputBox = ({
         >
           <ExpandIcon />
         </Button>
-        {question?.relevance &&
-          question.relevance !== QUESTION_RELEVANCE_DEFAULT_VALUE && (
-            <Button
-              className="d-flex align-items-center p-0"
-              variant="link"
-              onClick={() => {
-                showResetAllConditionsOverlay({
-                  onConfirmDelete: () => handleApply('1'),
-                })
-              }}
-            >
-              <CloseCircleIcon />
-            </Button>
-          )}
+        {hasExpression && (
+          <Button
+            className="d-flex align-items-center p-0"
+            variant="link"
+            onClick={() => {
+              showResetAllConditionsOverlay({
+                onConfirmDelete: () => handleApply('1'),
+              })
+            }}
+          >
+            <CloseCircleIcon />
+          </Button>
+        )}
       </div>
     </div>
   )

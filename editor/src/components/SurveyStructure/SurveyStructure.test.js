@@ -214,9 +214,12 @@ describe('SurveyStructure', () => {
       await waitFor(() =>
         expect(getFocusState().focused.qid).toBe(question.qid)
       )
+      const { sidebarJump } = getFocusState()
+      expect(sidebarJump).toBeDefined()
 
       await dropQuestionInGroup(0, 0, 1, 1)
 
+      // The same jump, so the canvas does not scroll back to the question.
       expect(getFocusState()).toEqual(
         expect.objectContaining({
           focused: expect.objectContaining({
@@ -225,6 +228,7 @@ describe('SurveyStructure', () => {
           }),
           groupIndex: 1,
           questionIndex: 1,
+          sidebarJump,
         })
       )
 

@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { omit } from 'lodash'
 import { useQuery } from '@tanstack/react-query'
 import { useBuffer } from './useBuffer'
@@ -72,6 +72,17 @@ export const useQuestionChildren = ({
     isFocused || !handleUpdateWithoutFocus
       ? handleUpdate
       : handleUpdateWithoutFocus
+  // An editor can be unloaded in the same render that focuses another
+  // question, so it never renders as unfocused.
+  const latestHandleUpdateWithoutFocus = useRef(handleUpdateWithoutFocus)
+  latestHandleUpdateWithoutFocus.current = handleUpdateWithoutFocus
+  const isMounted = useRef(false)
+  useEffect(() => {
+    isMounted.current = true
+    return () => {
+      isMounted.current = false
+    }
+  }, [])
 
   const isSingleChoiceTheme = singleChoiceThemes.includes(
     question.questionThemeName
@@ -439,7 +450,10 @@ export const useQuestionChildren = ({
       : {}
     // Also after an upload: Only the changed children and attributes are
     // applied, to the latest question.
-    latestHandleUpdate.current({
+    const saveChanges = isMounted.current
+      ? latestHandleUpdate.current
+      : latestHandleUpdateWithoutFocus.current || latestHandleUpdate.current
+    saveChanges({
       [childKey]: updatedChildren,
       ...attributeUpdate,
     })
