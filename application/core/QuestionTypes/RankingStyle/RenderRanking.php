@@ -142,6 +142,12 @@ class RenderRanking extends QuestionBaseRenderer
         return $sSelects;
     }
 
+    /**
+     * Renders the ranking question: the dropdowns (used without JavaScript) and the drag-and-drop lists.
+     *
+     * @param string $sCoreClasses CSS classes to add to the answer container
+     * @return array The answer HTML and the list of input names
+     */
     public function render($sCoreClasses = '')
     {
         $answer = '';
@@ -153,6 +159,23 @@ class RenderRanking extends QuestionBaseRenderer
 
         $rankingTranslation = 'LSvar.lang.rankhelp="' . gT("Double-click or drag-and-drop items from the available items to your ranking - your highest ranking item should be at the top.", 'js') . '";';
         $rankingTranslation .= 'LSvar.lang.rankadvancedhelp="' . gT("Drag or double-click items to put them in order.", 'js') . '";';
+        $rankingTranslation .= 'LSvar.lang.rankbuttonshelp="' . gT("You can also use the buttons of each item.", 'js') . '";';
+        // Button tooltips, button names and screen reader announcements of the lists, set as text by ranking-accessibility.js
+        $rankingActions = [
+            'add' => gT("Add", 'unescaped'),
+            'up' => gT("Move up", 'unescaped'),
+            'down' => gT("Move down", 'unescaped'),
+            'remove' => gT("Remove", 'unescaped'),
+            // Item text
+            'addItem' => gT("Add %s to your ranking", 'unescaped'),
+            'upItem' => gT("Move %s up", 'unescaped'),
+            'downItem' => gT("Move %s down", 'unescaped'),
+            'removeItem' => gT("Remove %s from your ranking", 'unescaped'),
+            // Item text, new position, number of ranked items
+            'position' => gT('%1$s is now at position %2$s of %3$s.', 'unescaped'),
+            'removed' => gT("%s was removed from your ranking.", 'unescaped'),
+        ];
+        $rankingTranslation .= 'LSvar.lang.rankactions=' . json_encode($rankingActions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . ';';
         $this->addScript("rankingTranslation", $rankingTranslation, CClientScript::POS_BEGIN);
         //$this->applyScripts();
 
@@ -186,6 +209,8 @@ class RenderRanking extends QuestionBaseRenderer
             'samelistheight'    => $this->getQuestionAttribute("samelistheight"),
         ), true);
 
+        // Registered here and not in the view: question themes with their own view and script need it too
+        $this->aPackages[] = 'question-ranking-accessibility';
         $this->registerAssets();
         $inputnames[] = $this->sSGQA;
         return array($answer, $this->inputnames);
