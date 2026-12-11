@@ -8,14 +8,20 @@ use LimeSurvey\Api\Command\{
     Response\Response,
     Response\ResponseFactory
 };
+use LimeSurvey\Models\Services\QuestionTypeRegistry;
 use LimeSurvey\Models\Services\ReactQuestionTypeConfig;
 
 /**
  * Returns the question types of the editor: Every installed question theme, merged with the
- * categories, order and editor-specific titles from react/questiontypes.xml.
+ * categories, order and editor-specific titles from react/questiontypes.xml. The question types of
+ * plugins aren't listed there: Their category and order come from their definition, see
+ * QuestionTypeRegistry::IMPLEMENTATION_DEFAULTS.
  */
 class QuestionTypeList implements CommandInterface
 {
+    /** @var int place of a plugin question type whose definition sets no sort order: After the others */
+    private const PLUGIN_DEFAULT_SORT_ORDER = 1000;
+
     protected ResponseFactory $responseFactory;
     protected ReactQuestionTypeConfig $reactQuestionTypeConfig;
 
@@ -72,6 +78,11 @@ class QuestionTypeList implements CommandInterface
         $overlays = $this->reactQuestionTypeConfig->getThemes();
 
         $result = [];
+        // Before the themes are read: The first call of the registry in a request installs the missing base
+        // themes of the plugin question types
+        $questionTypeRegistry = new QuestionTypeRegistry();
+        $questionTypeRegistry->getAll();
+        $categoryNames = array_column($this->reactQuestionTypeConfig->getCategories(), 'name');
         // A theme name is only unique per extended question type: For a name used twice, the core theme wins
         /** @var \QuestionTheme[] $questionThemes */
         $questionThemes = \QuestionTheme::model()->findAll(['order' => 'core_theme DESC, id ASC']);
@@ -80,7 +91,12 @@ class QuestionTypeList implements CommandInterface
             if (isset($result[$name])) {
                 continue;
             }
-            $overlay = $overlays[$name] ?? null;
+            // The themes of a question type that is gone, like the type of a deactivated plugin
+            if (!$questionTypeRegistry->has((string) $questionTheme->question_type)) {
+                continue;
+            }
+            $overlay = $overlays[$name]
+                ?? $this->getPluginOverlay($questionTypeRegistry, (string) $questionTheme->question_type, $categoryNames);
             $settings = json_decode((string) $questionTheme->settings, true);
             $result[$name] = $this->makeQuestionType($name, $overlay, [
                 'type' => (string) $questionTheme->question_type,
@@ -113,6 +129,42 @@ class QuestionTypeList implements CommandInterface
         }
 
         return $result;
+    }
+
+    /**
+     * Returns the place of a plugin question type in the question type selector, from the editorCategory and
+     * editorSortOrder of its definition, in the form of a questiontypes.xml entry. A category that
+     * questiontypes.xml doesn't have is logged.
+     *
+     * @param QuestionTypeRegistry $questionTypeRegistry The registry of the question types
+     * @param string $type Question type code
+     * @param string[] $categoryNames Names of the categories of questiontypes.xml
+     * @return array{category: string, sortOrder: int, title: string, type: string, devOnly: bool}|null
+     *      The entry, or null for a core type and for a plugin type without a known category
+     */
+    private function getPluginOverlay(QuestionTypeRegistry $questionTypeRegistry, string $type, array $categoryNames): ?array
+    {
+        $implementation = $questionTypeRegistry->getImplementation($type);
+        $category = $implementation['editorCategory'] ?? null;
+        if ($category === null) {
+            return null;
+        }
+        if (!in_array($category, $categoryNames, true)) {
+            \Yii::log(
+                sprintf('The editor category "%s" of question type "%s" does not exist', $category, $type),
+                \CLogger::LEVEL_WARNING,
+                'application.api.QuestionTypeList'
+            );
+            return null;
+        }
+
+        return [
+            'category' => $category,
+            'sortOrder' => $implementation['editorSortOrder'] ?? self::PLUGIN_DEFAULT_SORT_ORDER,
+            'title' => '',
+            'type' => $type,
+            'devOnly' => false,
+        ];
     }
 
     /**

@@ -3,6 +3,7 @@ import classNames from 'classnames'
 
 import { singleChoiceThemes } from '../../../QuestionTypes'
 import { questionPreviewComponents } from '../../../QuestionTypes/questionPreviewComponents'
+import { getQuestionComponent } from '../../../QuestionTypes/getQuestionComponent'
 import { Button } from 'components/UIComponents'
 import { Toast } from 'helpers'
 
@@ -28,7 +29,12 @@ export const QuestionBodyPreview = ({
   const lastToastTimeRef = useRef(0)
 
   const QuestionViewComponent = useMemo(
-    () => questionPreviewComponents[question.questionThemeName],
+    () =>
+      getQuestionComponent(
+        questionPreviewComponents,
+        question.questionThemeName,
+        'preview'
+      ),
     [question.questionThemeName]
   )
   const isSingleChoiceTheme = useMemo(

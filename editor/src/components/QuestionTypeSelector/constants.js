@@ -1,4 +1,5 @@
 import { getQuestionTypeInfo } from '../QuestionTypes'
+import { isPluginQuestionTheme } from '../QuestionTypes/getQuestionComponent'
 import {
   TableIcon,
   QuestionInserterRankIcon,
@@ -28,8 +29,10 @@ export const getQuestionGroupItem = () => ({
 
 /**
  * Returns the question types grouped by category for the question type selector.
- * Only themes the editor can render (same theme and type) are offered, not the ones an administrator hid,
- * and the dev-only ones only in dev mode.
+ * Only themes the editor can render (same theme and type, or a theme a plugin shows, see isPluginQuestionTheme)
+ * are offered, not the ones an administrator hid, and the dev-only ones only in dev mode.
+ * react/questiontypes.xml doesn't list the question types of plugins: The backend takes their category
+ * and sort order from their definition (editorCategory and editorSortOrder of QuestionTypeRegistry).
  * @param {{name: string, title: string, icon: string}[]} categories Categories from useQuestionTypes
  * @param {Object<string, Object>} questionTypes Question types from useQuestionTypes, keyed by theme name
  * @returns {{title: string, icon: ?JSX.Element, items: {value: string, label: string, theme: string}[]}[]}
@@ -47,7 +50,8 @@ export const getQuestionItemsList = (categories = [], questionTypes = {}) => {
       questionType.category &&
       questionType.visible !== false &&
       (isDevMode || !questionType.devOnly) &&
-      renderableTypes.has(`${questionType.type}:${questionType.name}`)
+      (renderableTypes.has(`${questionType.type}:${questionType.name}`) ||
+        isPluginQuestionTheme(questionType.name))
   )
 
   return categories.map((category) => {
@@ -69,7 +73,8 @@ export const getQuestionItemsList = (categories = [], questionTypes = {}) => {
 }
 
 /**
- * Returns the selectable themes of a question type.
+ * Returns the selectable themes of a question type, e.g. to tell whether the theme of a question
+ * in an active survey can still be changed.
  * @param {string} type The question type, e.g. 'L'
  * @param {{name: string, title: string, icon: string}[]} categories Categories from useQuestionTypes
  * @param {Object<string, Object>} questionTypes Question types from useQuestionTypes, keyed by theme name

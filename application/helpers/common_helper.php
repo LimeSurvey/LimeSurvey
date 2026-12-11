@@ -1032,12 +1032,15 @@ function sendSurveyHttpHeaders()
 }
 
 /**
+* Returns a stored response value as it is shown to people: e.g. the answer text instead of the answer code, or
+* a formatted date. Used by the response view, the notifications and the printable answers.
+*
 * @param integer $iSurveyID The Survey ID
 * @param string $sFieldCode Field code of the particular field
 * @param string $sValue The stored response value
-* @param string $sLanguage Initialized limesurvey_lang object for the resulting response data
-* @param Question|null $question
-* @return string
+* @param string $sLanguage The language of the answer texts
+* @param Question|null $question The question of the field, if already loaded, to read its attributes
+* @return string The value to show, or the stored value if there is nothing to convert
 */
 function getExtendedAnswer($iSurveyID, $sFieldCode, $sValue, $sLanguage, $question = null)
 {
@@ -1063,6 +1066,22 @@ function getExtendedAnswer($iSurveyID, $sFieldCode, $sValue, $sLanguage, $questi
         // If it is a comment field there is nothing to convert here
         if (str_ends_with((string)($fields['aid'] ?? ''), 'comment')) {
             return $sValue;
+        }
+
+        // A question type added by a plugin can give the text of its answers, e.g. when they are stored as an
+        // image (see QuestionTypeRegistry::formatAnswer())
+        if (isset($fields['questiontype'])) {
+            $answerText = (new \LimeSurvey\Models\Services\QuestionTypeRegistry())->formatAnswer(
+                (string) $fields['questiontype'],
+                (string) $sValue,
+                (string) $sLanguage,
+                $fields
+            );
+            if ($answerText !== null) {
+                // The formatter returns plain text, this function returns HTML like the answer texts it shows: A
+                // '<' in the text must not become a tag
+                return htmlspecialchars($answerText, ENT_QUOTES, 'UTF-8');
+            }
         }
 
         //Find out the question type
@@ -1600,10 +1619,10 @@ function getFieldName(string $tableName, string $fieldName, array $rawQuestions,
 * @param ?boolean $force_refresh - Forces to really refresh the array, not just take the session copy
 * @param bool|int $questionid Limit to a certain qid only (for question preview) - default is false
 * @param string $sLanguage The language to use
-* @param array $aDuplicateQIDs
+* @param array $aDuplicateQIDs Filled with the questions whose field name is already used: question ID => fieldname, question and group ID
 * @param array $surveyReplacements needed to replace qids with the correct values, for example during import
 * @param bool $includeAllAnswerOptions Include all answer options in the fieldmap (e.g. ignore min-max answers values) - default is false
-* @return array
+* @return array The fields keyed by field name, each with its question data (type, question ID, group ID, ...)
 */
 function createFieldMap($survey, $style = 'short', $force_refresh = false, $questionid = false, $sLanguage = '', &$aDuplicateQIDs = array(), $surveyReplacements = [], $includeAllAnswerOptions = false)
 {
@@ -1799,8 +1818,19 @@ function createFieldMap($survey, $style = 'short', $force_refresh = false, $ques
     $_groupOrder = -1;
 
     $questionTypeMetaData = QuestionTheme::findQuestionMetaDataForAllTypes();
+    $questionTypeRegistry = new \LimeSurvey\Models\Services\QuestionTypeRegistry();
+    /** @var array<int, string> question ID => plugin question type, for the questions of plugin types */
+    $pluginQuestionTypes = [];
     foreach ($questions as $arow) {
         //For each question, create the appropriate field(s))
+
+        // A plugin question type stores its answers like a core type: Its fields get the type of that core
+        // type (see QuestionTypeRegistry::getStorageType()), and 'questiontype' keeps the type of the question
+        $storageType = $questionTypeRegistry->getStorageType((string) $arow['type']);
+        if ($storageType !== (string) $arow['type']) {
+            $pluginQuestionTypes[$arow['qid']] = (string) $arow['type'];
+            $arow['type'] = $storageType;
+        }
 
         ++$questionSeq;
 
@@ -2323,6 +2353,11 @@ function createFieldMap($survey, $style = 'short', $force_refresh = false, $ques
 
         if (isset($fieldmap[$fieldname]['typename'])) {
                     $fieldmap[$fieldname]['typename'] = $typename[$fieldname] = $arow['typename'];
+        }
+    }
+    foreach ($fieldmap as $fieldname => $field) {
+        if (isset($field['qid'], $pluginQuestionTypes[$field['qid']])) {
+            $fieldmap[$fieldname]['questiontype'] = $pluginQuestionTypes[$field['qid']];
         }
     }
     App()->setLanguage($sOldLanguage);

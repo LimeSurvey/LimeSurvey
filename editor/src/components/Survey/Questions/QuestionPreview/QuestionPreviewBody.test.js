@@ -21,6 +21,17 @@ jest.mock('helpers', () => ({
   Toast: jest.fn(),
 }))
 
+// A question type added by a plugin, with its own preview component
+jest.mock('plugins/PluginManager', () => ({
+  __esModule: true,
+  default: {
+    getPlugin: (slot) =>
+      slot === 'questiontypes:components'
+        ? { demo_text: { preview: () => <span>plugin preview</span> } }
+        : undefined,
+  },
+}))
+
 global.t = (key) => key
 
 const renderBody = (props = {}) =>
@@ -53,6 +64,18 @@ describe('QuestionBodyPreview', () => {
     expect(confirm.disabled).toBe(true)
     fireEvent.click(confirm)
     expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('shows the preview component of a question type added by a plugin', () => {
+    renderBody({
+      question: {
+        questionThemeName: 'demo_text',
+        answers: [],
+        subquestions: [],
+      },
+    })
+
+    expect(screen.getByText('plugin preview')).toBeTruthy()
   })
 
   it('allows confirming again once the input is valid', () => {

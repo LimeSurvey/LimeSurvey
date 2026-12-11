@@ -2057,7 +2057,7 @@ class SurveyRuntimeHelper
     public function getCurrentQuestionClasses($iQid)
     {
         $lemQuestionInfo = LimeExpressionManager::GetQuestionStatus($iQid);
-        $sType           = $lemQuestionInfo['info']['type'];
+        $sType           = $lemQuestionInfo['info']['questionType'] ?? $lemQuestionInfo['info']['type'];
         $aQuestionClass  = Question::getQuestionClass($sType);
 
         /* Add the relevance class */

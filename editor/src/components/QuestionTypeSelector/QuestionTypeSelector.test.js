@@ -20,6 +20,16 @@ jest.mock('hooks/useQuestionTypes', () => {
   }
 })
 
+// The editor entries of plugin question types, set by the tests that need them
+let mockPluginQuestionTypes = {}
+jest.mock('plugins/PluginManager', () => ({
+  __esModule: true,
+  default: {
+    getPlugin: (slot) =>
+      slot === 'questiontypes:components' ? mockPluginQuestionTypes : undefined,
+  },
+}))
+
 // Tests run in demo mode, where useQuestionTypes returns this fixture
 const offeredItems = getQuestionItemsList(
   questionTypesData.categories,
@@ -70,6 +80,44 @@ describe('getQuestionItemsList', () => {
     })
 
     expect(list[0].items.map((item) => item.theme)).toEqual(['yesno'])
+  })
+
+  test('Should offer a plugin question type with a view component in the category the backend sends', () => {
+    const PluginView = () => null
+    mockPluginQuestionTypes = {
+      demo_text: { view: PluginView },
+      no_category: { view: PluginView },
+      no_view: { cell: PluginView },
+      // A core question theme the editor doesn't support: A plugin can't make it supported
+      hugefreetext: { view: PluginView },
+    }
+
+    try {
+      // The backend takes the category and sort order of a plugin type from its definition
+      const list = getQuestionItemsList(categories, {
+        demo_text: makeType('demo_text', {
+          type: 'demo_text',
+          category: 'second',
+          sortOrder: 1000,
+        }),
+        no_category: makeType('no_category', {
+          type: 'no_category',
+          category: null,
+          sortOrder: null,
+        }),
+        no_view: makeType('no_view', { type: 'no_view' }),
+        hugefreetext: makeType('hugefreetext', { type: 'U' }),
+        yesno: makeType('yesno', { type: 'Y', category: 'second' }),
+      })
+
+      expect(list[0].items).toEqual([])
+      expect(list[1].items).toEqual([
+        { value: 'Y', label: 'yesno', theme: 'yesno' },
+        { value: 'demo_text', label: 'demo_text', theme: 'demo_text' },
+      ])
+    } finally {
+      mockPluginQuestionTypes = {}
+    }
   })
 
   test('Should offer the dev-only themes only in dev mode', () => {

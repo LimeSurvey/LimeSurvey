@@ -991,9 +991,9 @@ class LimeExpressionManager
     /**
      * If $qid is set, returns the relevance equation generated from conditions (or NULL if there are no conditions for that $qid)
      * If $qid is NULL, returns an array of relevance equations generated from Condition, keyed on the question ID
-     * @param integer $surveyId
+     * @param integer|null $surveyId the survey whose conditions are converted, NULL for all surveys
      * @param integer|null $qid - if passed, only generates relevance equation for that question - otherwise generates for all questions with conditions
-     * @return array of generated relevance strings, indexed by $qid
+     * @return array|null the generated relevance equations indexed by question ID (for a $qid, only its equation), or NULL if the $qid has no conditions
      */
     public static function ConvertConditionsToRelevance($surveyId, $qid = null)
     {
@@ -1006,6 +1006,7 @@ class LimeExpressionManager
         }
         $query = LimeExpressionManager::getConditionsForEM($surveyId, $qid);
         $aConditions = $query->readAll();
+        $questionTypeRegistry = new \LimeSurvey\Models\Services\QuestionTypeRegistry();
         $_qid = -1;
         $_subqid = -1;
         $_cqid = 0;
@@ -1016,6 +1017,11 @@ class LimeExpressionManager
         $relOrList = [];
         foreach ($aConditions as $row) {
             $row['method'] = trim((string) $row['method']); //For Postgres
+            // A question type added by a plugin stores its answers like a core type (like createFieldMap()):
+            // Conditions on it are built like conditions on that core type
+            if ($row['type'] !== null) {
+                $row['type'] = $questionTypeRegistry->getStorageType((string) $row['type']);
+            }
             if ($row['qid'] != $_qid) {
                 // output the values for prior question is there was one
                 if ($_qid != -1) {
@@ -4051,6 +4057,8 @@ class LimeExpressionManager
                 'jsResultVar_on' => $jsVarName_on,
                 'jsResultVar'    => $jsVarName,
                 'type'           => $type,
+                // The type of the question, when it differs from the type that stores its answers (plugin types)
+                'questionType'   => $fielddata['questiontype'] ?? $type,
                 'hidden'         => $hidden,
                 'gid'            => $groupNum,
                 'mandatory'      => $mandatory,

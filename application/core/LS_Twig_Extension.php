@@ -220,7 +220,7 @@ class LS_Twig_Extension extends AbstractExtension
     {
 
         $lemQuestionInfo = LimeExpressionManager::GetQuestionStatus($iQid);
-        $sType           = $lemQuestionInfo['info']['type'];
+        $sType           = $lemQuestionInfo['info']['questionType'] ?? $lemQuestionInfo['info']['type'];
         $question        = Question::model()->findByPk($iQid);
         $iSurveyId       = $question->sid;
 
