@@ -261,7 +261,8 @@ class SurveymenuEntries extends LSActiveRecord
         }
         $aPermissions = Permission::getPermissionList();
         $aGrades = Permission::getPermissionGradeList();
-        return ($aPermissions[$data->permission] ?? '') . '<br/> => ' . ($aGrades[$data->permission_grade] ?? '');
+        return ($aPermissions[$data->permission] ?? CHtml::encode($data->permission))
+            . '<br/> => ' . ($aGrades[$data->permission_grade] ?? CHtml::encode($data->permission_grade));
     }
 
     /**
