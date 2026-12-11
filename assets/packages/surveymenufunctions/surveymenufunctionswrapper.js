@@ -48,7 +48,9 @@ function runActions(targetCreateModal, targetGrid, urls)
                         }
                     },
                     error: function (error) {
+                        // E.g. the menu was deleted meanwhile, or the request was redirected (access denied)
                         console.log(error);
+                        _showSaveErrors(form, {message: urls.saveErrorMessage || 'Something went wrong!'});
                     }
                 });
             });
