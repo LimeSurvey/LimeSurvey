@@ -18,22 +18,13 @@
  */
 #}
 
-{# Name of the group, radio and text input : text before and text after the input ("left|right" in other_replace_text), else question text #}
+{# Name of the radio: text before, text input and text after (in other_replace_text: "left|right") ; name of the text input: text before and text after #}
 {# Rendered text: an expression (LEMtailor span) can be filled later on the page, it is kept #}
 {% set EMothertext = processString(othertext) %}
 {% set EMotherTextRight = (otherTextRight is defined and otherTextRight|length > 0) ? processString(otherTextRight) : '' %}
-{% set otherLabelledby = '' %}
-{% if EMothertext|trim is not empty %}
-    {% set otherLabelledby = 'label-id-' ~ name %}
-{% endif %}
-{% if EMotherTextRight|trim is not empty %}
-    {% set otherLabelledby = (otherLabelledby ~ ' suffix-id-' ~ name)|trim %}
-{% endif %}
-{% if otherLabelledby is empty %}
-    {% set otherLabelledby = 'ls-question-text-' ~ name %}
-{% endif %}
+{% set otherSuffixId = (EMotherTextRight|trim is not empty) ? ' suffix-id-' ~ name : '' %}
 <!-- answer_row_other -->
-<li id='javatbd{{ myfname }}' class='row answer-item radio-text-item radio-item d-flex {{ otherItemExtraClass }}' role='group' aria-labelledby="{{ otherLabelledby }}" {{ sDisplayStyle }} >
+<li id='javatbd{{ myfname }}' class='row answer-item radio-text-item radio-item d-flex {{ otherItemExtraClass }}' {{ sDisplayStyle }} >
         <!-- Checkbox + label -->
         <div class="othertext-label-checkox-container  col-auto">
             <input
@@ -42,10 +33,16 @@
             name="{{ name }}"
             id="SOTH{{ name }}"
             {{ checkedState }}
-            aria-labelledby="{{ otherLabelledby }}"
+            aria-labelledby="label-id-{{ name }} answer{{ name }}othertext{{ otherSuffixId }}"
             />
 
-            <label for="SOTH{{ name }}" class="control-label label-radio" id="label-id-{{ name }}">{{ EMothertext }}</label>
+            <label for="SOTH{{ name }}" class="control-label label-radio" id="label-id-{{ name }}">
+                {% if EMothertext|trim is not empty %}
+                    {{ EMothertext }}
+                {% else %}
+                    <span class="visually-hidden">{{ gT("Other:") }}</span>
+                {% endif %}
+            </label>
         </div>
 
         <!-- comment -->
@@ -55,9 +52,8 @@
             class="form-control input-sm"
             id="answer{{ name }}othertext"
             name="{{ name }}_Cother"
-            title="{{ flatString(processString(othertext,1),1) }}"
             {{ answer_other }}
-            aria-labelledby="{{ otherLabelledby }}"
+            aria-labelledby="label-id-{{ name }}{{ otherSuffixId }}"
             {% if numbers_only %} data-number="1" {% endif %}
             {% if otherInputSize %} size="{{ otherInputSize }}" {% endif %}
             {% if otherMaxLength %} maxlength="{{ otherMaxLength }}" {% endif %}
