@@ -2254,9 +2254,10 @@ class Tokens extends SurveyCommonAction
     }
 
     /**
-     * Shows the participant CSV import form and imports an uploaded CSV file.
-     * @param int $iSurveyId The survey the participants are imported into
-     * @return void
+     * Imports participants from an uploaded CSV file into the participant list of a survey and renders the result page.
+     * A request that is not a POST request shows the import form.
+     * @param int $iSurveyId ID of the survey whose participant list receives the imported participants
+     * @return void The result page or the import form is rendered directly
      */
     public function import($iSurveyId)
     {
@@ -2339,6 +2340,10 @@ class Tokens extends SurveyCommonAction
                     $aFilterDuplicateFields = array('firstname', 'lastname', 'email');
                 } else {
                     $aFilterDuplicateFields = Yii::app()->request->getPost('filterduplicatefields');
+                }
+                $encryptedAttributes = array();
+                if ($bFilterDuplicateToken) {
+                    $encryptedAttributes = TokenDynamic::model($iSurveyId)->getAllEncryptedAttributes($iSurveyId, 'TokenDynamic');
                 }
                 // Used to compare the values as they are saved in the duplicate check
                 $oFilterToken = Token::create($iSurveyId);
@@ -2457,10 +2462,6 @@ class Tokens extends SurveyCommonAction
                         }
 
                         if ($bFilterDuplicateToken) {
-                            $aParams = array();
-                            $oCriteria = new CDbCriteria();
-                            $oCriteria->condition = "";
-
                             // Compare the values as they are saved: validation applies the filters of the model
                             $aCompareFields = array();
                             foreach ($aFilterDuplicateFields as $field) {
@@ -2472,16 +2473,12 @@ class Tokens extends SurveyCommonAction
                             if (!empty($aCompareFields)) {
                                 $oFilterToken->validate($aCompareFields);
                             }
-                            // @todo If a field is encrypted, then the condition value also needs to be encrypted before comparison
+                            $duplicateAttributes = array();
                             foreach ($aCompareFields as $field) {
-                                $oCriteria->addCondition("{$field} = :{$field}");
-                                $aParams[":{$field}"] = $oFilterToken->getAttribute($field);
+                                $duplicateAttributes[$field] = $oFilterToken->getAttribute($field);
                             }
-                            if (!empty($aParams)) {
-                                $oCriteria->params = $aParams;
-                            }
-                            $dupresult = TokenDynamic::model($iSurveyId)->count($oCriteria);
-                            if ($dupresult > 0) {
+                            // Encrypted values only match exactly, plain values are compared with the database collation
+                            if (!empty($duplicateAttributes) && TokenDynamic::model($iSurveyId)->countByPlainAttributes($duplicateAttributes, $encryptedAttributes) > 0) {
                                 $bDuplicateFound = true;
                                 $aDuplicateList[] = sprintf(gT("Line %s : %s %s (%s)"), $iRecordCount, CHtml::encode($aWriteArray['firstname']), CHtml::encode($aWriteArray['lastname']), CHtml::encode($aWriteArray['email']));
                             }
