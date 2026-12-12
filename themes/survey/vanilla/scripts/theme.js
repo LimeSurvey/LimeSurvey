@@ -102,7 +102,7 @@ var ThemeScripts = function () {
      * Error of a question announced when it happens: the first tip in error of the question is set in its empty role alert (question.twig), empty if none.
      * The tips get classChangeError or classChangeGood at each ExpressionScript run (each key, each click), the first run at page load included:
      * ignored until the first action of the participant on the page (capture: before any other handler, whatever the order of the scripts).
-     * Not the mandatory tips (set by the server after submit, no event).
+     * Question in error after a failed submit (input-error set by the server): when the focus first enters it, its mandatory tip (no event) or its first tip in error is set.
      */
     var announceQuestionErrors = function announceQuestionErrors() {
         var initialRun = true;
@@ -131,6 +131,20 @@ var ThemeScripts = function () {
                     $alert.text(text);
                 }
             }, 0));
+        });
+        $(document).on('focusin', '.question-container.input-error', function () {
+            var $question = $(this);
+            /* Once: not at each focus of an answer */
+            if ($question.data('errorAnnounced')) {
+                return;
+            }
+            $question.data('errorAnnounced', true);
+            var $alert = $question.find('.ls-question-alert');
+            var text = ($question.find('.ls-question-mandatory').first().text() || $question.find('.ls-em-tip.ls-em-error').first().text()).trim();
+            /* Already set by the ExpressionScript run if the error happened in this page */
+            if ($alert.text() !== text) {
+                $alert.text(text);
+            }
         });
     };
 
