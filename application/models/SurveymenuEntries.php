@@ -56,6 +56,9 @@ class SurveymenuEntries extends LSActiveRecord
             array('menu_id, user_id, ordering, changed_by, created_by', 'numerical', 'integerOnly' => true),
             array('menu_icon_type', 'in', 'range' => array_keys($this->getMenuIconTypeOptions()), 'allowEmpty' => true),
             array('title, menu_title, menu_icon,  menu_class, menu_link, action, template, partial, permission, permission_grade, classes, getdatamethod', 'length', 'max' => 255),
+            // Entries added by code (plugins) can use their own permission
+            array('permission', 'validatePermission', 'except' => 'addByCode'),
+            array('permission_grade', 'in', 'range' => array_keys(Permission::getPermissionGradeList()), 'allowEmpty' => true),
             array('name', 'unique'),
             array('name, menu_description, language, data, created_at', 'safe'),
             // The following rule is used by search().
@@ -79,7 +82,7 @@ class SurveymenuEntries extends LSActiveRecord
 
     public static function staticAddMenuEntry($menuId, $menuEntryArray)
     {
-        $oSurveymenuEntries = new SurveymenuEntries();
+        $oSurveymenuEntries = new SurveymenuEntries('addByCode');
 
         $oSurveymenuEntries->menu_id = $menuId;
 
@@ -120,6 +123,22 @@ class SurveymenuEntries extends LSActiveRecord
 
         $oSurveymenuEntries->save();
         return $oSurveymenuEntries->getPrimaryKey();
+    }
+
+    /**
+     * Validates that a new or changed permission is in the existing list.
+     * An unchanged permission is kept, so entries with a permission of their own (added by a plugin) can still be updated.
+     * @param string $attribute
+     * @return void
+     */
+    public function validatePermission($attribute)
+    {
+        if (empty($this->$attribute) || !$this->isAttributeModifiedFromStored($attribute)) {
+            return;
+        }
+        if (!array_key_exists($this->$attribute, Permission::getPermissionList())) {
+            $this->addError($attribute, Yii::t('yii', '{attribute} is not in the list.', array('{attribute}' => $this->getAttributeLabel($attribute))));
+        }
     }
 
     /**
@@ -240,12 +259,27 @@ class SurveymenuEntries extends LSActiveRecord
     public static function returnCombinedMenuLink($data)
     {
         if ($data->menu_link) {
-            return $data->menu_link;
+            return CHtml::encode($data->menu_link);
         } else {
-            return gT('Action: ') . $data->action . ', <br/>'
-            . gT('Template: ') . $data->template . ', <br/>'
-            . gT('Partial: ') . $data->partial;
+            return gT('Action: ') . CHtml::encode($data->action) . ', <br/>'
+            . gT('Template: ') . CHtml::encode($data->template) . ', <br/>'
+            . gT('Partial: ') . CHtml::encode($data->partial);
         }
+    }
+
+    /**
+     * Return the permission and the permission level, as the labels of the form
+     * @param $data
+     **/
+    public static function returnPermission($data)
+    {
+        if (!$data->permission) {
+            return '';
+        }
+        $aPermissions = Permission::getPermissionList();
+        $aGrades = Permission::getPermissionGradeList();
+        return ($aPermissions[$data->permission] ?? CHtml::encode($data->permission))
+            . '<br/> => ' . ($aGrades[$data->permission_grade] ?? CHtml::encode($data->permission_grade));
     }
 
     /**
@@ -402,14 +436,14 @@ class SurveymenuEntries extends LSActiveRecord
             [
                 'name'  => 'menu_link',
                 'value' => 'SurveymenuEntries::returnCombinedMenuLink($data)',
-                'type'  => 'text'
+                'type'  => 'raw'
             ],
             [
                 'name' => 'language',
             ],
             [
                 'name'  => 'permission',
-                'value' => '$data->permission ? $data->permission."<br/> => ". $data->permission_grade : ""',
+                'value' => 'SurveymenuEntries::returnPermission($data)',
                 'type'  => 'raw'
             ],
             [
@@ -424,7 +458,7 @@ class SurveymenuEntries extends LSActiveRecord
             ],
             [
                 'name'   => 'user_id',
-                'value'  => '$data->user_id ? $data->user->full_name : "<i class=\'ri-subtract-fill\'></i>"',
+                'value'  => '$data->user_id ? CHtml::encode($data->user->full_name) : "<i class=\'ri-subtract-fill\'></i>"',
                 'type'   => 'raw',
                 'filter' => $this->getUserOptions()
             ],
@@ -452,7 +486,7 @@ class SurveymenuEntries extends LSActiveRecord
             ),
             array(
                 'name' => 'title',
-                'type' => 'raw'
+                'type' => 'text'
             ),
             array(
                 'name' => 'name',
@@ -462,9 +496,8 @@ class SurveymenuEntries extends LSActiveRecord
             ),
             array(
                 'header' => gT('Menu'),
-                'value' => ''
-                . '"<a class=\"".$data->menu_class."\" title=\"".$data->menu_description."\" data-bs-toggle="tooltip" >'
-                . '".SurveymenuEntries::returnMenuIcon($data)." ".$data->menu_title."</a>"',
+                'value' => 'CHtml::tag("a", array("class" => $data->menu_class, "title" => $data->menu_description, "data-bs-toggle" => "tooltip"), '
+                . 'SurveymenuEntries::returnMenuIcon($data) . " " . CHtml::encode($data->menu_title))',
                 'type' => 'raw'
             ),
             array(
@@ -477,7 +510,7 @@ class SurveymenuEntries extends LSActiveRecord
             ),
             array(
                 'name' => 'permission',
-                'value' => '$data->permission ? $data->permission."<br/> => ". $data->permission_grade : ""',
+                'value' => 'SurveymenuEntries::returnPermission($data)',
                 'type' => 'raw'
             ),
             array(

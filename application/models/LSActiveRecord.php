@@ -516,11 +516,21 @@ class LSActiveRecord extends CActiveRecord
     public function setEncryptedAttributeLabel(int $surveyId, string $className, string $attributeName)
     {
         $encryptedAttributes = $this->getAllEncryptedAttributes($surveyId, $className);
-        $encryptionNotice = gT("This field is encrypted and can only be searched by exact match. Please enter the exact value you are looking for.");
         if (isset($encryptedAttributes)) {
             if (in_array($attributeName, $encryptedAttributes)) {
-                return ' <span  data-bs-toggle="tooltip" title="' . $encryptionNotice . '" class="ri-key-2-fill text-success"></span>';
+                return $this->getEncryptedAttributeLabelIcon();
             }
         }
+    }
+
+    /**
+     * Returns the encryption symbol shown in a gridview header of an encrypted attribute
+     *
+     * @return string HTML
+     */
+    public function getEncryptedAttributeLabelIcon()
+    {
+        $encryptionNotice = gT("This field is encrypted and can only be searched by exact match. Please enter the exact value you are looking for.");
+        return ' <span  data-bs-toggle="tooltip" title="' . $encryptionNotice . '" class="ri-key-2-fill text-success"></span>';
     }
 }

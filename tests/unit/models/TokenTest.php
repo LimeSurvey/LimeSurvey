@@ -32,6 +32,162 @@ class TokenTest extends TestBaseClass
     }
 
     /**
+     * A new access code with characters that are not allowed is refused, not saved as another access code.
+     *
+     * @return void
+     */
+    public function testAccessCodeWithCharactersNotAllowedIsRefused()
+    {
+        $token = Token::create(self::$surveyId);
+        $token->setAttributes(['firstname' => 'Refused', 'token' => 'not$allowed']);
+        $this->assertFalse($token->encryptSave(true), 'Participant with characters not allowed in the access code is refused');
+        $this->assertArrayHasKey('token', $token->getErrors());
+        $this->assertSame('0', (string) Token::model(self::$surveyId)->countByAttributes(['token' => 'notallowed']));
+
+        $token = Token::create(self::$surveyId);
+        $token->setAttributes(['firstname' => 'Empty', 'token' => '$$$']);
+        $this->assertFalse($token->encryptSave(true), 'Access code with only characters not allowed is refused');
+
+        $token = Token::create(self::$surveyId);
+        $token->setAttributes(['firstname' => 'Array', 'token' => ['arraycode']]);
+        $this->assertFalse($token->encryptSave(true), 'Access code given as an array is refused');
+        $this->assertArrayHasKey('token', $token->getErrors());
+        $this->assertSame('0', (string) Token::model(self::$surveyId)->countByAttributes(['token' => 'Array']));
+    }
+
+    /**
+     * Surrounding whitespace is removed from the access code before the unique check, so it can't create a duplicate.
+     *
+     * @return void
+     */
+    public function testAccessCodeIsUniqueOnceSanitized()
+    {
+        $token = Token::create(self::$surveyId);
+        $token->setAttributes(['firstname' => 'First', 'token' => 'uniqueaftersanitize']);
+        $this->assertTrue($token->encryptSave(true), 'Saved first participant');
+
+        $duplicate = Token::create(self::$surveyId);
+        $duplicate->setAttributes(['firstname' => 'Second', 'token' => ' uniqueaftersanitize ']);
+        $this->assertFalse($duplicate->encryptSave(true), 'Participant with the same access code once sanitized is refused');
+        $this->assertArrayHasKey('token', $duplicate->getErrors());
+        $this->assertSame('1', (string) Token::model(self::$surveyId)->countByAttributes(['token' => 'uniqueaftersanitize']));
+
+        $spaces = Token::create(self::$surveyId);
+        $spaces->setAttributes(['firstname' => 'Third', 'token' => ' withspaces ']);
+        $this->assertTrue($spaces->encryptSave(true), 'Surrounding whitespace is allowed');
+        $this->assertSame('withspaces', $spaces->token);
+    }
+
+    /**
+     * A saved participant whose access code has characters not allowed by the current pattern can still be saved,
+     * its access code is kept as it is, even when the access code without these characters is used by another participant.
+     *
+     * @return void
+     */
+    public function testSavedAccessCodeIsKept()
+    {
+        $other = Token::create(self::$surveyId);
+        $other->setAttributes(['firstname' => 'Other', 'token' => 'oldcode']);
+        $this->assertTrue($other->encryptSave(true), 'Saved participant with the access code without the dot');
+        \Yii::app()->db->createCommand()->insert('{{tokens_' . self::$surveyId . '}}', ['firstname' => 'Old', 'token' => 'old.code']);
+
+        $token = Token::model(self::$surveyId)->findByAttributes(['token' => 'old.code']);
+        $token->decrypt();
+        $token->firstname = 'Older';
+        $this->assertTrue($token->encryptSave(true), 'Participant with an access code saved earlier can still be saved');
+        $this->assertSame([], $token->getErrors());
+
+        $token = Token::model(self::$surveyId)->findByPk($token->tid);
+        $this->assertSame('old.code', $token->token, 'The access code saved earlier is kept');
+        $token->decrypt();
+        $this->assertSame('Older', $token->firstname);
+
+        $token->token = 'new.code';
+        $this->assertFalse($token->encryptSave(true), 'Changing it to another access code with characters not allowed is refused');
+        $this->assertArrayHasKey('token', $token->getErrors());
+    }
+
+    /**
+     * TokenDynamic uses the rules of Token: the access code is validated the same way.
+     *
+     * @return void
+     */
+    public function testTokenDynamicValidatesAccessCode()
+    {
+        $token = Token::create(self::$surveyId);
+        $token->setAttributes(['firstname' => 'Dynamic', 'token' => 'dynamiccode']);
+        $this->assertTrue($token->encryptSave(true), 'Saved participant');
+
+        $dynamic = \TokenDynamic::model(self::$surveyId)->findByPk($token->tid);
+        $dynamic->decrypt();
+        $dynamic->lastname = 'Changed';
+        $this->assertTrue($dynamic->encryptSave(true), 'TokenDynamic with an unchanged access code is saved');
+        $dynamic->token = 'dynamic$code';
+        $this->assertFalse($dynamic->encryptSave(true), 'TokenDynamic with characters not allowed in the access code is refused');
+    }
+
+    /**
+     * An access code made only of characters not allowed by a plugin is empty once sanitized:
+     * it is not saved or counted as a created access code.
+     *
+     * @return void
+     */
+    public function testEmptyGeneratedAccessCodeIsNotUsed()
+    {
+        $token = Token::create(self::$surveyId);
+        $token->setAttributes(['firstname' => 'NoCode']);
+        $this->assertTrue($token->encryptSave(true), 'Saved participant without access code');
+
+        $pluginManager = \Yii::app()->getPluginManager();
+        $listener = new class ($pluginManager, 'emptyTokenListener') extends \PluginBase {
+            /**
+             * Return an access code with only characters that are not allowed.
+             *
+             * @return void
+             */
+            public function afterGenerateToken()
+            {
+                $this->getEvent()->set('token', '!!!');
+            }
+        };
+        $pluginManager->subscribe($listener, 'afterGenerateToken');
+        try {
+            list($created, ) = Token::model(self::$surveyId)->generateTokens();
+            $this->assertSame(0, $created, 'No access code is counted as created');
+            $this->assertSame('', (string) Token::model(self::$surveyId)->findByPk($token->tid)->token, 'The participant still has no access code');
+
+            $single = Token::create(self::$surveyId);
+            try {
+                $single->generateToken();
+                $this->fail('An empty access code is not accepted for a single participant');
+            } catch (\CHttpException $exception) {
+                $this->assertSame(500, $exception->statusCode);
+            }
+        } finally {
+            $pluginManager->unsubscribe($listener, 'afterGenerateToken');
+        }
+    }
+
+    /**
+     * Validating only some attributes gives their values as they are saved, the participant import compares these with the saved participants.
+     *
+     * @return void
+     */
+    public function testValidateGivesValuesAsSaved()
+    {
+        $token = Token::create(self::$surveyId);
+        $token->setAttribute('firstname', '<b>Ann</b>');
+        $token->setAttribute('lastname', 'Smith<br>');
+        $token->setAttribute('email', ' ann@example.org ');
+        $token->setAttribute('token', ' abc ');
+        $token->validate(['firstname', 'lastname', 'email', 'token']);
+        $this->assertSame('Ann', $token->firstname);
+        $this->assertSame('Smith', $token->lastname);
+        $this->assertSame('ann@example.org', $token->email);
+        $this->assertSame('abc', $token->token);
+    }
+
+    /**
      * Saving a participant again must not add a level of HTML encoding to its name.
      *
      * @return void

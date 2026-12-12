@@ -2345,6 +2345,8 @@ class Tokens extends SurveyCommonAction
                 if ($bFilterDuplicateToken) {
                     $encryptedAttributes = TokenDynamic::model($iSurveyId)->getAllEncryptedAttributes($iSurveyId, 'TokenDynamic');
                 }
+                // Used to compare the values as they are saved in the duplicate check
+                $oFilterToken = Token::create($iSurveyId);
                 $sSeparator = Yii::app()->request->getPost('separator');
                 $aMissingAttrFieldName = $aInvalideAttrFieldName = array();
                 foreach ($aTokenListArray as $buffer) {
@@ -2449,16 +2451,31 @@ class Tokens extends SurveyCommonAction
                             continue;
                         }
 
-                        if ($bFilterDuplicateToken) {
-                            $duplicateAttributes = array();
-                            foreach ($aFilterDuplicateFields as $field) {
-                                if (isset($aWriteArray[$field])) {
-                                    $duplicateAttributes[$field] = $aWriteArray[$field];
-                                    // Compare the value that is saved, the Token model strips the tags of these fields
-                                    if ($field == 'firstname' || $field == 'lastname') {
-                                        $duplicateAttributes[$field] = Token::sanitizeAttribute($aWriteArray[$field]);
-                                    }
+                        // An invalid address is saved with the email status "invalid": set it before the duplicate check compares it
+                        if ($bAllowInvalidEmail && $aWriteArray['email'] != '' && (empty($aWriteArray['emailstatus']) || strtoupper((string) $aWriteArray['emailstatus']) == "OK")) {
+                            foreach (preg_split("/(,|;)/", $aWriteArray['email']) as $sEmailaddress) {
+                                if (!LimeMailer::validateAddress($sEmailaddress)) {
+                                    $aWriteArray['emailstatus'] = "invalid";
+                                    break;
                                 }
+                            }
+                        }
+
+                        if ($bFilterDuplicateToken) {
+                            // Compare the values as they are saved: validation applies the filters of the model
+                            $aCompareFields = array();
+                            foreach ($aFilterDuplicateFields as $field) {
+                                if (isset($aWriteArray[$field]) && $oFilterToken->hasAttribute($field)) {
+                                    $oFilterToken->setAttribute($field, $aWriteArray[$field]);
+                                    $aCompareFields[] = $field;
+                                }
+                            }
+                            if (!empty($aCompareFields)) {
+                                $oFilterToken->validate($aCompareFields);
+                            }
+                            $duplicateAttributes = array();
+                            foreach ($aCompareFields as $field) {
+                                $duplicateAttributes[$field] = $oFilterToken->getAttribute($field);
                             }
                             // Encrypted values only match exactly, plain values are compared with the database collation
                             if (!empty($duplicateAttributes) && TokenDynamic::model($iSurveyId)->countByPlainAttributes($duplicateAttributes, $encryptedAttributes) > 0) {
@@ -2473,9 +2490,6 @@ class Tokens extends SurveyCommonAction
                                 if (!LimeMailer::validateAddress($sEmailaddress)) {
                                     if ($bAllowInvalidEmail) {
                                         $iInvalidEmailCount++;
-                                        if (empty($aWriteArray['emailstatus']) || strtoupper((string) $aWriteArray['emailstatus']) == "OK") {
-                                            $aWriteArray['emailstatus'] = "invalid";
-                                        }
                                     } else {
                                         $bInvalidEmail = true;
                                         $aInvalidEmailList[] = sprintf(gT("Line %s : %s %s (%s)"), $iRecordCount, CHtml::encode($aWriteArray['firstname']), CHtml::encode($aWriteArray['lastname']), CHtml::encode($aWriteArray['email']));

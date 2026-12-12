@@ -160,16 +160,42 @@ function bindSendTestEmail() {
     // Bind "Send Test Email" action
     $(document).on('click', '#sendtestemailbutton', function (event) {
         event.preventDefault();
+        var button = $(this);
         var modal = $('#sendtestemail-confirmation-modal');
-        var href = $(this).data('href');
-        modal.find('.ajaxloader').show();
+        var status = $('#sendtestemail-status');
+        // Ignore further clicks while the dialog is loading
+        if (button.attr('aria-busy') === 'true') {
+            return;
+        }
+        button.attr('aria-busy', 'true');
+        status.removeAttr('role').text(status.data('loading-text'));
         modal.find('.modal-content').html('');
-        modal.modal('show');
         $.ajax({
-            url: href,
+            url: button.data('href'),
             success: function (html) {
-                modal.find('.ajaxloader').hide();
+                status.text('');
+                // The dialog is inside the Email settings tab: if the user switched tabs meanwhile, it would open hidden behind its backdrop
+                if (!button.is(':visible')) {
+                    return;
+                }
                 modal.find('.modal-content').html(html);
+                // The dialog was opened by script, so Bootstrap doesn't return focus to the button on close
+                modal.one('hidden.bs.modal', function () {
+                    button.trigger('focus');
+                });
+                // The title is part of the loaded content: the dialog is shown once it has its name
+                modal.modal('show');
+            },
+            error: function (jqXHR) {
+                // An expired session (401) already shows the "You have been logged out" dialog
+                if (jqXHR.status === 401) {
+                    status.text('');
+                    return;
+                }
+                status.attr('role', 'alert').text(status.data('error-text'));
+            },
+            complete: function () {
+                button.removeAttr('aria-busy');
             }
         });
     });

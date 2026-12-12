@@ -11,13 +11,14 @@ import {
   min,
 } from 'date-fns'
 
+import { useUserDateFnsFormat } from 'hooks'
+
 import { DateInput } from './DateInput'
 import { DateRangePresets } from './DateRangePresets'
 import { DateRangeCalendar, useDayPickerSetup } from './DateRangeCalendar'
 import { DateRangeActions } from './DateRangeActions'
 import {
   CUSTOM_RANGE_PRESET,
-  DATE_FORMAT,
   expandToUnit,
   getPresets,
 } from 'helpers/dateRangeUtils'
@@ -29,11 +30,13 @@ export const DateRangePanel = ({
   initialMonth,
   minDate = new Date('1900-01-01T00:00'),
   maxDate = new Date('2100-12-31T23:59'),
-  dateFormat = DATE_FORMAT,
+  dateFormat: dateFormatProp,
   onConfirm,
   onCancel,
 }) => {
   const { locale } = useDayPickerSetup()
+  const userDateFormat = useUserDateFnsFormat()
+  const dateFormat = dateFormatProp ?? userDateFormat
   const { presets, trailingPresets } = getPresets()
 
   const [tempRange, setTempRange] = useState(initialRange)
