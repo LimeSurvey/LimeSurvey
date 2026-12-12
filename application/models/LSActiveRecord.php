@@ -357,11 +357,15 @@ class LSActiveRecord extends CActiveRecord
         foreach ($attributes as $key => $attribute) {
             if (in_array($key, $encryptedAttributes)) {
                 if ($bReplaceValues) {
+                    // A null value is an IS NULL condition: encrypt() would turn it into an empty string
+                    $encryptValue = function ($value) use ($sodium) {
+                        return $value === null ? null : $sodium->encrypt($value);
+                    };
                     // An array value is an IN condition, so each value is encrypted on its own
                     if (is_array($attributes[$key])) {
-                        $attributes[$key] = array_map(array($sodium, 'encrypt'), $attributes[$key]);
+                        $attributes[$key] = array_map($encryptValue, $attributes[$key]);
                     } else {
-                        $attributes[$key] = $sodium->encrypt($attributes[$key]);
+                        $attributes[$key] = $encryptValue($attributes[$key]);
                     }
                 }
             } else {

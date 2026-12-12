@@ -272,4 +272,20 @@ class TokenDynamicTest extends TestBaseClass
             }
         }
     }
+
+    /**
+     * A null value of an encrypted attribute is an IS NULL condition and must stay null.
+     * @return void
+     */
+    public function testEncryptAttributeValuesKeepsNull()
+    {
+        $attributes = TokenDynamic::model(self::$surveyId)->encryptAttributeValues([
+            'lastname' => null,
+            'email' => [null, 'jane.doe@example.com'],
+        ]);
+
+        $this->assertNull($attributes['lastname']);
+        $this->assertNull($attributes['email'][0]);
+        $this->assertSame(\LSActiveRecord::encryptSingle('jane.doe@example.com'), $attributes['email'][1]);
+    }
 }
