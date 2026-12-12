@@ -42,11 +42,11 @@ Show the privacy message and the data security message will be available in a mo
         </div>
     </div>
 </div>
-<div id="data-security-modal-{{ aSurveyInfo.sid }}" class="modal" tabindex="-1">
+<div id="data-security-modal-{{ aSurveyInfo.sid }}" class="modal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="data-security-modal-title-{{ aSurveyInfo.sid }}">
     <div class="modal-dialog modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">{{ gT('Privacy policy') }}</h5>
+                <h2 class="modal-title h5" id="data-security-modal-title-{{ aSurveyInfo.sid }}">{{ gT('Privacy policy') }}</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ gT('Close') }}"></button>
             </div>
             <div id="datasecurity_notice" class="modal-body {{ aSurveyInfo.class.privacydatasecmodalbody }}">
@@ -81,6 +81,13 @@ Show the privacy message and the data security message will be available in a mo
         if ($('#datasecurity_accepted').prop('checked')) {
             /* dynamic hide error */
             $('#datasecurity_error').addClass('ls-js-hidden');
+        }
+    });
+    /* The policy link has the button role: Buttons are activated with the Space key too */
+    $(document).on('keydown', 'a.show-policy[role="button"]', function (event) {
+        if (event.key === ' ' || event.key === 'Spacebar') {
+            event.preventDefault();
+            this.click();
         }
     });
 </script>

@@ -36,7 +36,7 @@
 <div class="collapse fade mb-3" id="data-security-modal-{{aSurveyInfo.sid}}">
     <div class="card card-primary">
         <div class="card-header bg-primary">
-            <h4 class="modal-title">{{gT('Privacy policy')}}</h4>
+            <h2 class="modal-title h4">{{gT('Privacy policy')}}</h2>
         </div>
         <div id="datasecurity_notice" class="card-body {{ aSurveyInfo.class.privacydatasecmodalbody }}">
             {{ aSurveyInfo.datasecurity_notice }}
@@ -69,6 +69,13 @@ $("#datasecurity_accepted").on("change", function() {
     if($('#datasecurity_accepted').prop('checked')) {
         /* dynamic hide error */
         $('#datasecurity_error').addClass("ls-js-hidden");
+    }
+});
+/* The policy link has the button role: Buttons are activated with the Space key too */
+$(document).on('keydown', 'a.show-policy[role="button"]', function (event) {
+    if (event.key === ' ' || event.key === 'Spacebar') {
+        event.preventDefault();
+        this.click();
     }
 });
 </script>
