@@ -140,12 +140,51 @@ var ThemeScripts = function () {
             }
             $question.data('errorAnnounced', true);
             var $alert = $question.find('.ls-question-alert');
-            var text = ($question.find('.ls-question-mandatory').first().text() || $question.find('.ls-em-tip.ls-em-error').first().text()).trim();
+            var mandatoryText = $question.find('.ls-question-mandatory').first().text().trim();
+            var text = mandatoryText || $question.find('.ls-em-tip.ls-em-error').first().text().trim();
+            $question.data('mandatoryAlert', mandatoryText !== '');
             /* Already set by the ExpressionScript run if the error happened in this page */
             if ($alert.text() !== text) {
                 $alert.text(text);
             }
         });
+        /* Mandatory tip in the alert: no ExpressionScript event when the question is answered, emptied then (except a tip in error) */
+        $(document).on('input change', '.question-container', function () {
+            var $question = $(this);
+            if (!$question.data('mandatoryAlert') || !isAnswered($question)) {
+                return;
+            }
+            $question.data('mandatoryAlert', false);
+            $question.find('.ls-question-alert').text($question.find('.ls-em-tip.ls-em-error').first().text().trim());
+        });
+    };
+
+    /**
+     * Is the mandatory question answered
+     * Each text and select filled, each group of radio checked, one checkbox checked (in each row of an array). Not other, comment and slider. Not in irrelevant subquestions.
+     * @param {jQuery} $question .question-container
+     * @return {boolean}
+     */
+    var isAnswered = function isAnswered($question) {
+        var requiredSelector = '.text-item:not(.other-text-item):not(.slider-item):not(.comment-item) input:text,' +
+            '.text-item:not(.other-text-item):not(.comment-item) textarea,.dropdown-item select,.radio-item input:radio,.checkbox-item input:checkbox';
+        var isRelevant = function () {
+            return !$(this).closest('.ls-irrelevant').length;
+        };
+        var answered = true;
+        $question.find(requiredSelector).filter(isRelevant).each(function () {
+            var name = this.name;
+            if ($(this).is(':radio')) {
+                answered = answered && $question.find(':radio').filter(function () { return this.name === name; }).is(':checked');
+            } else if ($(this).is(':checkbox')) {
+                /* As ExpressionScript: one box checked in each row of an array, else in the question */
+                var $group = $(this).closest('tr', $question[0]);
+                answered = answered && ($group.length ? $group : $question).find('.checkbox-item input:checkbox').filter(isRelevant).is(':checked');
+            } else {
+                answered = answered && String($(this).val() || '').trim() !== '';
+            }
+        });
+        return answered;
     };
 
     var init = function () {
