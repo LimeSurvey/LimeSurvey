@@ -555,12 +555,22 @@ $(function () {
     $('.selector__open_lightbox').on('click', function (e) {
         e.preventDefault();
         var imgSrc = $($(this).data('bs-target')).find('option:selected').data('lightbox-src');
-        var imgTitle = $($(this).data('bs-target')).val();
+        var $imageSelect = $($(this).data('bs-target'));
+        // No image is selected (the saved image is not one of the listed files): Nothing to preview
+        var imgTitle = $imageSelect.val();
+        if (!imgTitle || !imgSrc) {
+            return;
+        }
         imgTitle = imgTitle.split('/').pop();
-        $('#lightbox-modal').find('.selector__title').text(imgTitle);
-        $('#lightbox-modal').find('.selector__image').attr({
+        // The option the image belongs to (e.g. "Logo file") is part of the dialog title and of the
+        // alternative text: A file name alone like "logo.png" does not say what the image is used for
+        var optionLabel = $.trim($('label[for="' + $imageSelect.attr('id') + '"]').first().text());
+        var dialogTitle = optionLabel ? optionLabel + ': ' + imgTitle : imgTitle;
+        var $image = $('#lightbox-modal').find('.selector__image');
+        $('#lightbox-modal').find('.selector__title').text(dialogTitle);
+        $image.attr({
             'src': imgSrc,
-            'alt': imgTitle
+            'alt': ($image.data('alt-prefix') ? $image.data('alt-prefix') + ': ' : '') + dialogTitle
         });
         $('#lightbox-modal').modal('show');
     });
