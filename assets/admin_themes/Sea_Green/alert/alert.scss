@@ -62,6 +62,13 @@ $alert-status : (
   }
 }
 
+// Links in alerts: The focus indicator uses the text colour of the alert, so it is visible on every alert colour
+.alert .alert-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .alert-dismissible {
   .btn-close {
     font-size: 9px;
