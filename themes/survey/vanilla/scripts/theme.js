@@ -98,7 +98,44 @@ var ThemeScripts = function () {
         });
     };
 
+    /**
+     * Error of a question announced when it happens: the first tip in error of the question is set in its empty role alert (question.twig), empty if none.
+     * The tips get classChangeError or classChangeGood at each ExpressionScript run (each key, each click), the first run at page load included:
+     * ignored until the first action of the participant on the page (capture: before any other handler, whatever the order of the scripts).
+     * Not the mandatory tips (set by the server after submit, no event).
+     */
+    var announceQuestionErrors = function announceQuestionErrors() {
+        var initialRun = true;
+        var actionEvents = ['keydown', 'mousedown', 'touchstart'];
+        var endInitialRun = function () {
+            initialRun = false;
+            actionEvents.forEach(function (eventName) {
+                document.removeEventListener(eventName, endInitialRun, true);
+            });
+        };
+        actionEvents.forEach(function (eventName) {
+            document.addEventListener(eventName, endInitialRun, true);
+        });
+        $(document).on('classChangeError classChangeGood', '.ls-em-tip', function () {
+            if (initialRun) {
+                return;
+            }
+            var $question = $(this).closest('.question-container');
+            var $alert = $question.find('.ls-question-alert');
+            /* After the classes of the tips are updated (survey.js), once for all the tips changed during the same ExpressionScript run */
+            clearTimeout($alert.data('alertTimeout'));
+            $alert.data('alertTimeout', setTimeout(function () {
+                var text = $question.find('.ls-em-tip.ls-em-error').not('.ls-question-mandatory').first().text().trim();
+                /* Only if it changes: the same error is not announced again at each key */
+                if ($alert.text() !== text) {
+                    $alert.text(text);
+                }
+            }, 0));
+        });
+    };
+
     var init = function () {
+        announceQuestionErrors();
 
         /**
          * Code included inside this will only run once the page Document Object Model (DOM) is ready for JavaScript code to execute
