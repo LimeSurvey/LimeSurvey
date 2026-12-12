@@ -32,7 +32,7 @@ const ConfirmDeleteModal = function (options) {
         innerBlock = $('<div class="modal-dialog" role="document"></div>'),
         contentBlock = $('<div class="modal-content"></div>'),
         headerBlock = $('<div class="modal-header"></div>'),
-        headlineBlock = $('<h5 class="modal-title"></h5>'),
+        headlineBlock = $('<h2 class="modal-title h5"></h2>'),
         bodyBlock = $('<div class="modal-body"></div>'),
         footerBlock = $('<div class="modal-footer"></div>'),
         closeIcon = $(closeIconHTML),
@@ -85,15 +85,24 @@ const ConfirmDeleteModal = function (options) {
             for (let key in postObject) {
                 let type = 'hidden',
                     value = postObject[key],
-                    htmlClass = '';
+                    htmlClass = '',
+                    label = '';
 
                 if (typeof postObject[key] == 'object') {
                     type = postObject[key].type;
                     value = postObject[key].value;
-                    htmlClass = postObject[key].class
+                    htmlClass = postObject[key].class;
+                    label = postObject[key].label || '';
                 }
 
-                formObject.append('<input name="' + key + '" value="' + value + '" type="' + type + '" ' + (htmlClass ? 'class="' + htmlClass + '"' : '') + ' />');
+                const inputObject = $('<input name="' + key + '" value="' + value + '" type="' + type + '" ' + (htmlClass ? 'class="' + htmlClass + '"' : '') + ' />');
+                // Visible fields can bring a label: Without it the field has no accessible name
+                if (label !== '') {
+                    const inputId = textId + '-field-' + String(key).replace(/[^a-zA-Z0-9_-]/g, '');
+                    inputObject.attr('id', inputId);
+                    formObject.append($('<label class="form-label"></label>').attr('for', inputId).text(label));
+                }
+                formObject.append(inputObject);
             }
 
             formObject.append($("<input type='hidden'>").attr("name", LS.data.csrfTokenName).attr("value", LS.data.csrfToken));
