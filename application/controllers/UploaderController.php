@@ -93,12 +93,13 @@ class UploaderController extends SurveyController
         } elseif ($bDelete) {
             // A saved file may only be deleted from the session's own response (see resolveOwnedUploadDir)
             $sFileDir = self::resolveOwnedUploadDir($sFileNameFiltered, $sessionState, $tempdir, $uploaddir, $oSurvey, $sLanguage);
-            // Keep the session answer in step with the deletion of a saved file
-            if (substr($sFileNameFiltered, 0, 3) == 'fu_') {
-                $sessionState->removeSavedUploadFile($sFileNameFiltered, self::getUploadFieldNames($oSurvey, $sLanguage));
-            }
             // Return some json to do a beautiful text
             if (@unlink($sFileDir . $sFileNameFiltered)) {
+                // Keep the session answer in step with the deletion of a saved file,
+                // only once it is really gone, so a failed delete can be retried
+                if (substr($sFileNameFiltered, 0, 3) == 'fu_') {
+                    $sessionState->removeSavedUploadFile($sFileNameFiltered, self::getUploadFieldNames($oSurvey, $sLanguage));
+                }
                 echo sprintf(gT('File %s deleted'), CHtml::encode($sOriginalFileName));
             } else {
                 echo gT('There was an error deleting the file.');
