@@ -9,7 +9,12 @@
 
 <div class="container">
     <div class="ls-flex-column ls-space padding left-5 right-35 col-12">
-        <div id='global-settings-storage' class="mb-3">
+        <?php // Live regions for "Calculate storage" (globalsettings.js): outside #global-settings-storage, which the result replaces ?>
+        <div id="global-settings-storage-status" class="visually-hidden" role="status" aria-live="polite"
+             data-loading="<?= CHtml::encode(gT('Loading...', 'unescaped')) ?>"></div>
+        <div id="global-settings-storage-error" class="visually-hidden" role="alert"
+             data-error="<?= CHtml::encode(gT('An error occurred.', 'unescaped')) ?>"></div>
+        <div id='global-settings-storage' class="mb-3" aria-busy="false">
             <?php // Not a <label>: the name of the button stays its visible text "Calculate storage", this text is its description ?>
             <p class="form-label" id="global-settings-calculate-storage-description"><?=gT("Recalculates the storage used by all your files in the upload folders")?></p>
             <div class="">

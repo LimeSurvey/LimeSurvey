@@ -56,10 +56,11 @@
                         data-bs-target="#confirmation-modal"
                         data-post-url="<?php echo $this->createUrl('surveyAdministration/purge', array('purge_sid' => $survey['sid'])); ?>"
                         data-message="<?php echo CHtml::encode(sprintf(gT('Do you really want to delete the files of survey %s?', 'unescaped'), $survey['sid'])); ?>"
+                        data-title="<?php eT('Delete survey files'); ?>"
                         data-btnclass="btn-danger"
                         data-btntext="<?php eT('Delete'); ?>"
-                        title='<?php eT('Delete survey files'); ?>'
-                        aria-label='<?php eT('Delete survey files'); ?>'
+                        title="<?php echo CHtml::encode(sprintf(gT('Delete files of survey %s', 'unescaped'), $survey['sid'])); ?>"
+                        aria-label="<?php echo CHtml::encode(sprintf(gT('Delete files of survey %s', 'unescaped'), $survey['sid'])); ?>"
                     >
                         <span class='ri-delete-bin-fill text-danger' aria-hidden="true"></span>
                     </button>

@@ -28,14 +28,36 @@ $(document).on('ready  pjax:scriptcomplete', function(){
         function(ev) {
             ev.preventDefault();
             var url = $('input[name="global-settings-storage-url"]').val();
+            var $container = $('#global-settings-storage');
+            var $status = $('#global-settings-storage-status');
+            var $error = $('#global-settings-storage-error');
+            $error.text('');
+            $status.text($status.data('loading') || '');
+            $container.attr('aria-busy', 'true');
             LS.AjaxHelper.ajax({
                 url: url,
                 method: 'GET'
             }).done(function (response) {
-                // The result replaces the focused button: move focus to the result heading, so it is announced
-                if (response && response.outputType === 'jsonoutputhtml') {
+                if (response && response.loggedIn && response.hasPermission && !response.error && response.outputType === 'jsonoutputhtml') {
+                    // The result replaces the focused button: move focus to the result heading, so it is announced
+                    $status.text('');
                     $('#global-settings-storage-heading').trigger('focus');
+                    return;
                 }
+                $status.text('');
+                if (response && response.error && response.error.message) {
+                    $error.text(response.error.message);
+                } else if (response && response.loggedIn && !response.hasPermission) {
+                    $error.text(response.noPermissionText || $error.data('error'));
+                }
+            }).fail(function (jqXHR) {
+                $status.text('');
+                // 401: the "logged out" modal is shown instead (ajaxHelper.js)
+                if (jqXHR.status !== 401) {
+                    $error.text($error.data('error'));
+                }
+            }).always(function () {
+                $container.attr('aria-busy', 'false');
             });
             return false;
         }
@@ -130,7 +152,9 @@ function announceLanguageChange(type, options)
     var names = options.map(function () {
         return $.trim($(this).text());
     }).get().join(', ');
-    $status.text(String($status.data(type) || '%s').replace(/%(1\$)?s/, names));
+    $status.text(String($status.data(type) || '%s').replace(/%(1\$)?s/, function () {
+        return names;
+    }));
 }
 
 function UpdateRestrictedLanguages(){

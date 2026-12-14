@@ -11,8 +11,9 @@
  */
 ?>
 <br />
-<?php // Name/value pairs: a description list instead of a table ?>
-<dl class="row mx-0 mb-3 global-settings-overview">
+<?php // Name/value pairs: a description list instead of a table, named by a visually hidden heading ?>
+<h2 class="visually-hidden" id="global-settings-overview-heading"><?php eT("Global settings overview"); ?></h2>
+<dl class="row mx-0 mb-3 global-settings-overview" aria-labelledby="global-settings-overview-heading">
     <dt class="col-8 col-md-6 py-2 border-bottom"><?php eT("Users"); ?></dt>
     <dd class="col-4 col-md-6 py-2 mb-0 border-bottom"><?php echo $usercount; ?></dd>
     <dt class="col-8 col-md-6 py-2 border-bottom"><?php eT("Surveys"); ?></dt>
