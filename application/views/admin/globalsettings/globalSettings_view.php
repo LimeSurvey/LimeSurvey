@@ -108,3 +108,8 @@ echo viewHelper::getViewTestTag('globalsettings');
 <input type='hidden' name='action' value='globalsettingssave'/>
 <input type='submit' class="d-none"/>
 <?php echo CHtml::endForm() ?>
+<?php if (Permission::model()->hasGlobalPermission('templates', 'create')) : ?>
+    <?php // Target of the "Clear now" button in _general.php (forms can't be nested) ?>
+    <?php echo CHtml::form(["admin/globalsettings", "sa" => "clearAssetsAndCache"], 'post', ['id' => 'clearcache-form']); ?>
+    <?php echo CHtml::endForm() ?>
+<?php endif; ?>

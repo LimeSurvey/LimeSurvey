@@ -70,7 +70,7 @@ class SurveyAdministrationController extends LSBaseController
     public function filters()
     {
         return [
-            'postOnly + copy, fixNumbering'
+            'postOnly + copy, fixNumbering, purge'
         ];
     }
 

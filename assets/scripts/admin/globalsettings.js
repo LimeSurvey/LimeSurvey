@@ -11,13 +11,6 @@ $(document).on('ready  pjax:scriptcomplete', function(){
     $("#defaultlang").change(defaultLanguageChange);
     $('#btnRemove').click(removeLanguages);
     $('#btnAdd').click(addLanguages);
-    // "Clear now" has the button role: Space activates it like a button
-    $('#clearcache').on('keydown', function (e) {
-        if (e.key === ' ' || e.keyCode === 32) {
-            e.preventDefault();
-            this.click();
-        }
-    });
     $("#frmglobalsettings").submit(UpdateRestrictedLanguages);
 
     // Intercept save button clicks to validate before the central save controller runs
@@ -38,6 +31,11 @@ $(document).on('ready  pjax:scriptcomplete', function(){
             LS.AjaxHelper.ajax({
                 url: url,
                 method: 'GET'
+            }).done(function (response) {
+                // The result replaces the focused button: move focus to the result heading, so it is announced
+                if (response && response.outputType === 'jsonoutputhtml') {
+                    $('#global-settings-storage-heading').trigger('focus');
+                }
             });
             return false;
         }
@@ -132,7 +130,7 @@ function announceLanguageChange(type, options)
     var names = options.map(function () {
         return $.trim($(this).text());
     }).get().join(', ');
-    $status.text(String($status.data(type) || '%s').replace('%s', names));
+    $status.text(String($status.data(type) || '%s').replace(/%(1\$)?s/, names));
 }
 
 function UpdateRestrictedLanguages(){

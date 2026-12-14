@@ -32,11 +32,10 @@
                 </select>
             </div>
 
-            <div class="mb-3">
-                <?php // The two lists are a group "Available languages", each list is labelled "Visible" / "Hidden" ?>
-                <span class="form-label d-block" id="languageSelection-label"><?php eT("Available languages:"); ?></span>
-                    <div role="group" aria-labelledby="languageSelection-label">
-                    <table id='languageSelection' role="presentation">
+            <?php // The two lists are a group "Available languages", each list is labelled "Visible" / "Hidden" ?>
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6"><?php eT("Available languages:"); ?></legend>
+                <table id='languageSelection' role="presentation">
                     <tr>
                         <td>
                             <label for="includedLanguages"><?php eT("Visible:"); ?></label>
@@ -82,12 +81,11 @@
                         </td>
                     </tr>
                 </table>
-                    </div>
                 <?php // Announces the languages moved with "Add" / "Remove" (globalsettings.js) ?>
                 <div id="languageSelection-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"
                      data-added="<?= CHtml::encode(gT('Added to the visible languages: %s', 'unescaped')) ?>"
                      data-removed="<?= CHtml::encode(gT('Moved to the hidden languages: %s', 'unescaped')) ?>"></div>
-            </div>
+            </fieldset>
 
             <?php if (Yii::app()->getConfig("demoMode") == true) :?>
                 <p><?php eT("Note: Demo mode is activated. Marked (*) settings can't be changed."); ?></p>

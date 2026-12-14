@@ -284,12 +284,11 @@ Full lock - none of participants are allowed to take survey, even if they alread
                     <?php eT("Clear frontend cache"); ?> <small>(<?php echo Yii::app()->getConfig('customassetversionnumber'); ?>)</small>
                 </div>
                 <div class="col-12">
-                    <?php // Runs an action (and reloads the page): announced as a button, Space works like on a button (globalsettings.js) ?>
-                    <a href="<?php echo App()->createUrl('admin/globalsettings', array("sa" => "clearAssetsAndCache")); ?>"
-                       id="clearcache" role="button" aria-describedby="clearcache-label"
+                    <?php // Submits its own form "clearcache-form" (globalSettings_view.php), which sits outside the settings form ?>
+                    <button type="submit" form="clearcache-form" id="clearcache" aria-describedby="clearcache-label"
                        class="btn btn-outline-dark btn-large">
                         <?php eT("Clear now"); ?>
-                    </a>
+                    </button>
                 </div>
             </div>
         <?php endif; ?>

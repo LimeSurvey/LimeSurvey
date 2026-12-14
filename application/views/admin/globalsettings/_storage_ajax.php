@@ -7,7 +7,8 @@
 
 ?>
 
-<h2><?php eT('Overview'); ?></h2>
+<?php // Focused by globalsettings.js after "Calculate storage" ?>
+<h2 id="global-settings-storage-heading" tabindex="-1"><?php eT('Overview'); ?></h2>
 <?php // Name/value pairs: a description list instead of a table without headers ?>
 <dl class="row border rounded mx-0">
     <dt class="col-8 py-2 fw-normal border-bottom"><?php eT('Survey storage'); ?></dt>
@@ -47,15 +48,21 @@
             <td>
                 <?php echo $survey['size']; ?>
                 <?php if ($survey['showPurgeButton']) : ?>
-                    <a
+                    <?php // Deletes files irreversibly: asks for confirmation first, then sends a POST request ?>
+                    <button
+                        type="button"
                         class='float-end btn btn-outline-secondary btn-xs'
-                        data-bs-toggle='tooltip'
-                        href="<?php echo $this->createUrl('surveyAdministration/purge', array('purge_sid' => $survey['sid'])); ?>"
+                        data-bs-toggle="modal"
+                        data-bs-target="#confirmation-modal"
+                        data-post-url="<?php echo $this->createUrl('surveyAdministration/purge', array('purge_sid' => $survey['sid'])); ?>"
+                        data-message="<?php echo CHtml::encode(sprintf(gT('Do you really want to delete the files of survey %s?', 'unescaped'), $survey['sid'])); ?>"
+                        data-btnclass="btn-danger"
+                        data-btntext="<?php eT('Delete'); ?>"
                         title='<?php eT('Delete survey files'); ?>'
                         aria-label='<?php eT('Delete survey files'); ?>'
                     >
                         <span class='ri-delete-bin-fill text-danger' aria-hidden="true"></span>
-                    </a>
+                    </button>
                 <?php endif; ?>
             </td>
         </tr>
