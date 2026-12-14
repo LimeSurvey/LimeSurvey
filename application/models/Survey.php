@@ -691,9 +691,9 @@ class Survey extends LSActiveRecord implements PermissionInterface
     }
 
     /**
-     * Removes HTML tags from the participant attribute descriptions and makes every description a string.
-     * Only complete tags are removed: Other "<" stay, like in "Age <18" or "Q1<Q2 test", which strip_tags would cut.
-     * Every output encodes the descriptions, so what stays is shown as text.
+     * Removes HTML tags from the participant attribute descriptions with strip_tags, as the participant attribute
+     * editor does, and makes every description a string. Descriptions without anything like a tag are kept as they
+     * are, like "Age <18", which strip_tags would cut.
      * @param string|null $attributeDescriptions The JSON-encoded participant attribute settings
      * @return string|null The attribute settings with tag-free descriptions, unchanged if there was nothing to remove
      */
@@ -712,11 +712,9 @@ class Survey extends LSActiveRecord implements PermissionInterface
                 continue;
             }
             $description = is_scalar($attribute['description']) ? (string) $attribute['description'] : '';
-            // Repeated, since removing a tag can join the text around it into a new one
-            do {
-                $previous = $description;
-                $description = preg_replace('/<[a-z!\/?][^<>]*>/i', '', $description);
-            } while ($description !== $previous);
+            if (preg_match('/<[a-z!\/?]/i', $description)) {
+                $description = strip_tags($description);
+            }
             if ($description !== $attribute['description']) {
                 $attributes[$name]['description'] = $description;
                 $changed = true;
