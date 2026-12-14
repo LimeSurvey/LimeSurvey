@@ -628,7 +628,7 @@ export const ChartRendererV2 = ({
       <Collapsible open={!isHidden} unmountOnExit>
         {hasResponses ? (
           <>
-            {isArrayNumbers && (
+            {isArrayNumbers && activeView?.value !== VIEW.TABLE && (
               <div className="responses-statistics-chart-subtitle">
                 {wrapTerm(
                   t(

@@ -432,6 +432,9 @@ describe('ChartRendererV2 array (numbers) question', () => {
       'data-numeric',
       'true'
     )
+    expect(
+      screen.queryByText(/of the subquestions \(rows\)/)
+    ).not.toBeInTheDocument()
 
     await userEvent.click(
       screen.getByTestId('toggleButton-chart-view-0-option-0')
