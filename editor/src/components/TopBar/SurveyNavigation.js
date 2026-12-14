@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useMemo } from 'react'
 
-import { useAppState } from 'hooks'
+import { useAppState, useCanViewResults } from 'hooks'
 import { PAGES, STATES, SURVEY_MENU_TITLES } from 'helpers'
 import { getSharingPanels } from 'shared/getSharingPanels'
 import { ToggleButtons } from 'components/UIComponents/Buttons/ToggleButtons'
@@ -43,6 +43,7 @@ export const SurveyNavigation = ({ surveyId }) => {
   const location = useLocation()
   const navigate = useNavigate()
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
+  const canViewResults = useCanViewResults()
 
   const currentValue = useMemo(
     () =>
@@ -55,12 +56,17 @@ export const SurveyNavigation = ({ surveyId }) => {
   const toggleOptions = [
     { name: t('Editor'), value: 'editor', icon: EditorIcon },
     { name: t('Share'), value: 'share', icon: ShareIcon },
-    {
-      name: t('Results'),
-      value: 'results',
-      icon: ResultsIcon,
-      disabled: !isSurveyActive,
-    },
+    // Hidden without the permission to see the responses
+    ...(canViewResults
+      ? [
+          {
+            name: t('Results'),
+            value: 'results',
+            icon: ResultsIcon,
+            disabled: !isSurveyActive,
+          },
+        ]
+      : []),
   ]
 
   const handleNavigate = (value) => {

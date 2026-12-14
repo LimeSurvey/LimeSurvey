@@ -27,6 +27,7 @@ export const useConditionDesigner = ({
   scenarioToPatch,
   conditions,
   addToBuffer,
+  canAddToBuffer = () => true,
   setScid,
   setConditions,
   update,
@@ -244,6 +245,13 @@ export const useConditionDesigner = ({
       // updateQuestionScenarios advanced, so a retry still renames.
       originalScid.current = originalScidBeforeSave
       throw new Error(`Scenario save failed: ${error.message}`)
+    }
+
+    // All or nothing: A refused change keeps the draft open, unsaved
+    if (!operations.every((operation) => canAddToBuffer(operation))) {
+      originalScid.current = originalScidBeforeSave
+      errorToast(t("Not saved: You don't have permission for this change."))
+      return
     }
 
     // Every step succeeded: apply the changes

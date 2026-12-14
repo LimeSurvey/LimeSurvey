@@ -1,7 +1,7 @@
 // Import shared mocks
 import 'tests/mocks'
 
-import { renderWithProviders } from 'tests/testUtils'
+import { renderWithProviders, setSurveyUpdatePermission } from 'tests/testUtils'
 import { TopBar } from './TopBar'
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -115,6 +115,39 @@ describe('TopBar', () => {
     )
   })
 
+  // The survey code is a survey setting, saved with the settings permission
+  test.each([
+    [true, false, true],
+    [false, true, false],
+  ])(
+    'Survey code can be edited with settings permission %s and content permission %s: %s',
+    async (canUpdateSettings, canUpdateContent, isEditable) => {
+      await renderWithProviders(<TopBar surveyId={Survey.sid} />)
+      await waitFor(() => screen.getByTestId('add-question-button'))
+      await act(async () => {
+        queryClient.setQueryData([STATES.SURVEY], (data) => ({
+          ...data,
+          survey: { ...data.survey, showQNumCode: { showCode: true } },
+        }))
+        queryClient.setQueryData(
+          ['appState', STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION],
+          canUpdateSettings
+        )
+        queryClient.setQueryData(
+          ['appState', STATES.HAS_SURVEY_UPDATE_PERMISSION],
+          canUpdateContent
+        )
+      })
+
+      const button = screen.getByTestId('internal-title-plus-button')
+      if (isEditable) {
+        await waitFor(() => expect(button).toBeEnabled())
+      } else {
+        await waitFor(() => expect(button).toBeDisabled())
+      }
+    }
+  )
+
   test('Publish settings should exist', async () => {
     await renderWithProviders(<TopBar surveyId={Survey.sid} />)
 
@@ -210,4 +243,38 @@ describe('TopBar', () => {
     const overviewModalState = await screen.findByTestId('overview-modal-state')
     expect(overviewModalState).toHaveAttribute('data-open', 'false')
   })
+})
+
+// As the classic editor: Only with the survey content update permission,
+// whether the survey is active or not
+describe('TopBar preview button', () => {
+  afterEach(async () => {
+    await setSurveyUpdatePermission(true)
+  })
+
+  test.each([
+    [true, true, true],
+    [true, false, false],
+    [false, true, true],
+    [false, false, false],
+  ])(
+    'Should show the preview of an active (%s) survey with content update %s',
+    async (active, contentUpdate, isShown) => {
+      await renderWithProviders(<TopBar surveyId={surveyData.survey.sid} />)
+      // The survey loads first
+      await waitFor(() => screen.getByTestId('add-question-button'))
+      await act(async () => {
+        queryClient.setQueryData([STATES.SURVEY], (loaded) => ({
+          ...loaded,
+          survey: { ...loaded.survey, active },
+        }))
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      await setSurveyUpdatePermission(contentUpdate)
+
+      expect(!!screen.queryByRole('button', { name: 'Preview survey' })).toBe(
+        isShown
+      )
+    }
+  )
 })
