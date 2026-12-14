@@ -9347,6 +9347,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         }
         $sessionState = $LEM->sessionState();
         $updatedValues = [];
+        // Number of files kept per file upload count field (…_Cfilecount), set while processing the answer field
+        $uploadFileCounts = [];
         $radixchange = (($LEM->surveyOptions['radix'] == ',') ? true : false);
         foreach ($LEM->currentQset as $qinfo) {
             $qid = $qinfo['info']['qid'];
@@ -9454,9 +9456,17 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                                     $keptFiles = [];
                                     // Check all possible file uploads
                                     foreach ($aFiles as $file) {
+                                        // A crafted answer may hold anything: drop entries that are not a file description
+                                        if (!is_object($file) || !isset($file->name, $file->filename) || !is_string($file->name) || !is_string($file->filename)) {
+                                            continue;
+                                        }
                                         $file->name = sanitize_filename($file->name, false, false, true);
                                         $file->filename = get_absolute_path($file->filename);
-                                        if (file_exists($tmp . $file->filename)) {
+                                        // Only a single pending upload file (futmp_…), never the temp directory itself or a subdirectory
+                                        $isPendingUpload = strpos($file->filename, 'futmp_') === 0
+                                            && basename($file->filename) === $file->filename
+                                            && is_file($tmp . $file->filename);
+                                        if ($isPendingUpload) {
                                             // A pending file submitted from this session: move it into the response
                                             $sDestinationFileName = 'fu_' . randomChars(15);
                                             if (!is_dir($LEM->surveyOptions['target'])) {
@@ -9472,9 +9482,11 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                                             continue;
                                         }
                                         /* Sanitize size */
-                                        $file->size = floatval($file->size);
+                                        $file->size = floatval($file->size ?? 0);
                                         $keptFiles[] = $file;
                                     }
+                                    // The min/max number of files checks use the count field: base it on the kept files, not the posted count
+                                    $uploadFileCounts[$sq . '_Cfilecount'] = count($keptFiles);
                                     if (!empty($keptFiles)) {
                                         $value = ls_json_encode($keptFiles);  // so that EM doesn't try to parse it.
                                     } else {
@@ -9484,7 +9496,11 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                                 } else {
                                     // All files removed: '' instead of an empty list so its correctly validated when mandatory
                                     $value = '';
+                                    $uploadFileCounts[$sq . '_Cfilecount'] = 0;
                                 }
+                            } elseif (isset($uploadFileCounts[$sq])) {
+                                // The count field comes after its answer field in the field map
+                                $value = $uploadFileCounts[$sq];
                             }
                             break;
                     }
