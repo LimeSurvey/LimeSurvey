@@ -4,6 +4,9 @@ class SurveymenuEntryData extends CFormModel
 {
     use TwigSandboxIteratorTrait;
 
+    /** @var string[] the schemes of the full URLs a menu entry can link to, any other scheme can run code in the side menu */
+    const LINK_SCHEMES = ['http', 'https', 'ftp', 'ftps', 'sftp'];
+
     public $rawData = null;
     public $render = null;
     public $link = "surveyAdministration/rendersidemenulink";
@@ -68,13 +71,15 @@ class SurveymenuEntryData extends CFormModel
 
     /**
      * Build the URL of the menu entry.
-     * A full http(s) or protocol-relative URL set as an external link is used as is, with the link data appended as query parameters.
+     * A full URL with an allowed scheme (http, https, ftp, …) or a protocol-relative URL set as an external link
+     * is used as is, with the link data appended as query parameters.
      * Any other link, including one with another scheme (javascript:, data:, …), is treated as a route.
      * @return string the URL to put in the href of the menu entry
      */
     public function linkCreator()
     {
-        if ($this->linkExternal && preg_match('#^(https?:)?//#i', (string)$this->link)) {
+        $fullUrlPattern = '#^((' . implode('|', self::LINK_SCHEMES) . '):)?//#i';
+        if ($this->linkExternal && preg_match($fullUrlPattern, (string)$this->link)) {
             if (empty($this->linkData)) {
                 return $this->link;
             }

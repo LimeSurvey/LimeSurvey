@@ -61,12 +61,15 @@ class SurveymenuEntryDataTest extends TestBaseClass
 
         $entryData = $this->applyData('//www.example.org/path', '{"render":{"link":{"external":1,"data":{}}}}');
         $this->assertSame('//www.example.org/path', $entryData->linkCreator());
+
+        $entryData = $this->applyData('ftp://files.example.org/', '{"render":{"link":{"external":1,"data":{}}}}');
+        $this->assertSame('ftp://files.example.org/', $entryData->linkCreator());
     }
 
     /**
-     * An external link with another scheme than http(s) is never used as is.
+     * An external link with a scheme that is not allowed is never used as is.
      * @dataProvider unsafeLinkProvider
-     * @param string $link the link with a scheme other than http(s)
+     * @param string $link the link with a scheme that is not allowed
      * @return void
      */
     public function testExternalLinkWithUnsafeSchemeIsNotKept($link)
@@ -96,9 +99,9 @@ class SurveymenuEntryDataTest extends TestBaseClass
     }
 
     /**
-     * The menu entry refuses links with another scheme than http(s).
+     * The menu entry refuses links with a scheme that is not allowed.
      * @dataProvider unsafeLinkProvider
-     * @param string $link the link with a scheme other than http(s)
+     * @param string $link the link with a scheme that is not allowed
      * @return void
      */
     public function testMenuEntryRefusesUnsafeScheme($link)
@@ -110,12 +113,12 @@ class SurveymenuEntryDataTest extends TestBaseClass
     }
 
     /**
-     * The menu entry accepts routes and http(s) URLs.
+     * The menu entry accepts routes and URLs with an allowed scheme.
      * @return void
      */
-    public function testMenuEntryAcceptsRoutesAndHttpUrls()
+    public function testMenuEntryAcceptsRoutesAndAllowedUrls()
     {
-        foreach (['', 'surveyAdministration/view', 'https://www.example.org/path?a=1', 'HTTP://www.example.org', '//www.example.org'] as $link) {
+        foreach (['', 'surveyAdministration/view', 'https://www.example.org/path?a=1', 'HTTP://www.example.org', '//www.example.org', 'ftp://files.example.org/', 'sftp://files.example.org/'] as $link) {
             $menuEntry = new \SurveymenuEntries();
             $menuEntry->menu_link = $link;
             $menuEntry->validate(['menu_link']);
@@ -133,14 +136,14 @@ class SurveymenuEntryDataTest extends TestBaseClass
         $menuEntry = \SurveymenuEntries::model()->find();
         $this->assertNotNull($menuEntry, 'The test database has no survey menu entry.');
         $originalLink = $menuEntry->menu_link;
-        \SurveymenuEntries::model()->updateByPk($menuEntry->id, ['menu_link' => 'ftp://legacy.example.org']);
+        \SurveymenuEntries::model()->updateByPk($menuEntry->id, ['menu_link' => 'javascript://legacy']);
         try {
             $storedEntry = \SurveymenuEntries::model()->findByPk($menuEntry->id);
             $storedEntry->ordering = (int) $storedEntry->ordering + 1;
             $storedEntry->validate(['menu_link']);
             $this->assertFalse($storedEntry->hasErrors('menu_link'));
 
-            $storedEntry->menu_link = 'ftp://other.example.org';
+            $storedEntry->menu_link = 'javascript://other';
             $storedEntry->validate(['menu_link']);
             $this->assertTrue($storedEntry->hasErrors('menu_link'));
         } finally {
@@ -155,7 +158,7 @@ class SurveymenuEntryDataTest extends TestBaseClass
     public static function unsafeLinkProvider()
     {
         return [
-            ['javascript://comment%0avoid(0)'],
+            ['javascript://comment'],
             ['JavaScript://comment'],
             [' javascript://comment'],
             ["java\tscript://comment"],

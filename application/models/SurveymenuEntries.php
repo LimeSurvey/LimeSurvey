@@ -79,7 +79,7 @@ class SurveymenuEntries extends LSActiveRecord
     }
 
     /**
-     * Validates that a new or changed link is a route or an http(s) URL.
+     * Validates that a new or changed link is a route or a URL with an allowed scheme (http, https, ftp, …).
      * Links with any other scheme (javascript:, data:, …) are refused, the side menu would put them in a href.
      * An unchanged link is kept, so saving another field or reordering the entries still works,
      * the side menu never uses such a stored link as is.
@@ -93,7 +93,7 @@ class SurveymenuEntries extends LSActiveRecord
         }
         // Browsers ignore leading spaces and control characters, and tabs or line breaks inside the scheme
         $link = preg_replace('/[\t\n\r]/', '', ltrim((string)$this->$attribute, "\x00..\x20"));
-        if (preg_match('/^([a-z][a-z0-9+.-]*):/i', $link, $matches) && !in_array(strtolower($matches[1]), ['http', 'https'])) {
+        if (preg_match('/^([a-z][a-z0-9+.-]*):/i', $link, $matches) && !in_array(strtolower($matches[1]), SurveymenuEntryData::LINK_SCHEMES)) {
             $this->addError($attribute, Yii::t('yii', '{attribute} is not a valid URL.', array('{attribute}' => $this->getAttributeLabel($attribute))));
         }
     }
