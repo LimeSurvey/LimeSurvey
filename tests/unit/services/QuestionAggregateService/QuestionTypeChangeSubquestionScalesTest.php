@@ -118,6 +118,48 @@ class QuestionTypeChangeSubquestionScalesTest extends TestBaseClass
     }
 
     /**
+     * In an active survey, saving a question doesn't delete the columns left over from a
+     * type change before the fix: The response table has columns for them.
+     *
+     * @depends testSavingSubquestionsSkipsColumns
+     * @return void
+     */
+    public function testSaveInActiveSurveyKeepsLeftoverColumns()
+    {
+        $question = $this->getQuestionByTitle('NUMBERS');
+        $this->addColumn($question, 'SX9');
+        $this->assertSame(['SX9', 'SY1', 'SY2'], $this->getSubquestionCodes($question->qid));
+
+        \Survey::model()->updateByPk(self::$surveyId, ['active' => 'Y']);
+        \Survey::model()->resetCache();
+        try {
+            $this->assertTrue($this->getQuestionByTitle('NUMBERS')->save());
+        } finally {
+            \Survey::model()->updateByPk(self::$surveyId, ['active' => 'N']);
+            \Survey::model()->resetCache();
+        }
+
+        $this->assertSame(['SX9', 'SY1', 'SY2'], $this->getSubquestionCodes($question->qid));
+    }
+
+    /**
+     * In an inactive survey, saving a question deletes the columns left over from a type
+     * change before the fix.
+     *
+     * @depends testSaveInActiveSurveyKeepsLeftoverColumns
+     * @return void
+     */
+    public function testSaveInInactiveSurveyDeletesLeftoverColumns()
+    {
+        $question = $this->getQuestionByTitle('NUMBERS');
+        $this->assertSame(['SX9', 'SY1', 'SY2'], $this->getSubquestionCodes($question->qid));
+
+        $this->assertTrue($question->save());
+
+        $this->assertSame(['SY1', 'SY2'], $this->getSubquestionCodes($question->qid));
+    }
+
+    /**
      * Deleting the columns doesn't renumber the questions of the group: The renumbered
      * order would be overwritten by the next save of the changed question.
      *
@@ -177,6 +219,26 @@ class QuestionTypeChangeSubquestionScalesTest extends TestBaseClass
                 'question_theme_name' => $themeName,
             ],
         ]);
+    }
+
+    /**
+     * Stores a subquestion on the column scale, as a type change before the fix left it.
+     *
+     * @param Question $question The parent question
+     * @param string $code The subquestion code
+     * @return void
+     */
+    private function addColumn(Question $question, string $code)
+    {
+        $column = new Question();
+        $column->sid = $question->sid;
+        $column->gid = $question->gid;
+        $column->parent_qid = $question->qid;
+        $column->type = $question->type;
+        $column->title = $code;
+        $column->scale_id = 1;
+        $column->question_order = 1;
+        $this->assertTrue($column->save(), print_r($column->getErrors(), true));
     }
 
     /**

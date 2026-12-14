@@ -1696,6 +1696,8 @@ class Question extends LSActiveRecord
      * Removes the subquestions the question type doesn't have after a type change: all of
      * them for a type without subquestions, the ones on a scale the type doesn't have for
      * the others (e.g. the columns of an Array (numbers) changed to Multiple choice).
+     * In an active survey, only a type without subquestions deletes them: The response
+     * table has columns for the subquestions on a scale the type doesn't have.
      *
      * @return void
      */
@@ -1704,6 +1706,9 @@ class Question extends LSActiveRecord
         // Same check as getAllowSubquestions(), with the type built only once
         $questionType = $this->parent_qid ? null : $this->getQuestionType();
         $scales = $questionType ? (int) $questionType->subquestions : 0;
+        if ($scales > 0 && !empty($this->survey) && $this->survey->isActive) {
+            return;
+        }
         $aSubquestions = Question::model()->findAll(
             "parent_qid=:parent_qid AND scale_id>=:scales",
             array("parent_qid" => $this->qid, "scales" => $scales)
