@@ -833,6 +833,10 @@ class QuestionExplorer {
       createQuestionTooltip = _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('addGroupFirst');
     }
     var createQuestionGroupTooltip = surveyIsActive ? _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('deactivateSurvey') : '';
+    // The buttons have a visible label, so the explanation is a plain browser tooltip. The wrapper shows it
+    // on hover (a disabled button gets no pointer events), the button itself exposes it to screen readers.
+    var createQuestionTitle = createQuestionTooltip ? ' title="' + createQuestionTooltip + '"' : '';
+    var createQuestionGroupTitle = createQuestionGroupTooltip ? ' title="' + createQuestionGroupTooltip + '"' : '';
     var orderedQuestionGroups = LS.ld.orderBy(questiongroups, function (a) {
       return _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].parseIntOr(a.group_order, 999999);
     }, ['asc']);
@@ -857,13 +861,13 @@ class QuestionExplorer {
     if (createPermission) {
       html += '<div class="ls-flex-row wrap align-content-center align-items-center button-sub-bar">';
       html += '<div class="scoped-toolbuttons-left mb-2 d-flex align-items-center">';
-      html += '<div class="create-question px-3" data-bs-toggle="tooltip" data-bs-placement="top" title="' + createQuestionTooltip + '">';
-      html += '<a id="adminsidepanel__sidebar--selectorCreateQuestion" href="' + this.createFullQuestionLink(createQuestionLink) + '" class="btn btn-primary pjax ' + createQuestionAllowedClass + '">';
+      html += '<div class="create-question px-3"' + createQuestionTitle + '>';
+      html += '<a id="adminsidepanel__sidebar--selectorCreateQuestion" href="' + this.createFullQuestionLink(createQuestionLink) + '" class="btn btn-primary pjax ' + createQuestionAllowedClass + '"' + createQuestionTitle + '>';
       html += '<i class="ri-add-circle-fill"></i>&nbsp;' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('createQuestion');
       html += '</a>';
       html += '</div>';
-      html += '<div data-bs-toggle="tooltip" data-bs-placement="top" title="' + createQuestionGroupTooltip + '">';
-      html += '<a id="adminsidepanel__sidebar--selectorCreateQuestionGroup" href="' + createQuestionGroupLink + '" class="btn btn-secondary pjax ' + createQuestionGroupAllowedClass + '">';
+      html += '<div' + createQuestionGroupTitle + '>';
+      html += '<a id="adminsidepanel__sidebar--selectorCreateQuestionGroup" href="' + createQuestionGroupLink + '" class="btn btn-secondary pjax ' + createQuestionGroupAllowedClass + '"' + createQuestionGroupTitle + '>';
       html += _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('createPage');
       html += '</a>';
       html += '</div>';
@@ -929,7 +933,8 @@ class QuestionExplorer {
         } catch (e) {}
       }
       new bootstrap.Tooltip(el, {
-        placement: 'top',
+        // Beside the entry (Bootstrap mirrors it for RTL), so it does not cover the neighbouring entries
+        placement: 'right',
         container: 'body',
         popperConfig: {
           strategy: 'fixed'
@@ -1933,7 +1938,9 @@ class QuickMenu {
     const classes = this.compileEntryClasses(menuItem);
     const tooltip = _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].reConvertHTML(menuItem.menu_description);
     const target = menuItem.link_external ? '_blank' : '_self';
-    let html = '<a href="' + menuItem.link + '"' + ' title="' + tooltip + '"' + ' target="' + target + '"' + ' data-bs-toggle="tooltip"' + ' class="btn ' + classes + '"' + ' data-menu-item-id="' + menuItem.id + '">';
+    let html = '<a href="' + menuItem.link + '"' + ' title="' + tooltip + '"' + ' target="' + target + '"' + ' data-bs-toggle="tooltip"' +
+    // Beside the button (Bootstrap mirrors it for RTL), so it does not cover the neighbouring buttons
+    ' data-bs-placement="right"' + ' class="btn ' + classes + '"' + ' data-menu-item-id="' + menuItem.id + '">';
 
     // Render icon based on type
     html += this.renderIcon(menuItem);
@@ -2110,8 +2117,11 @@ class SideMenu {
       const href = menuItem.disabled ? '#' : menuItem.link;
       const target = menuItem.link_external === true ? '_blank' : '';
       const tooltip = menuItem.disabled ? menuItem.disabled_tooltip : _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].reConvertHTML(menuItem.menu_description);
-      html += '<a href="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(href) + '"' + (target ? ' target="' + target + '"' : '') + ' id="sidemenu_' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.name) + '"' + ' class="list-group-item w-100 ' + linkClass + '"' + ' data-menu-item-id="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.id) + '"' + ' data-menu-id="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.menu_id) + '">';
-      html += '<div class="d-flex ' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.menu_class || '') + '"' + ' title="' + tooltip + '"' + ' data-bs-toggle="tooltip">';
+      html += '<a href="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(href) + '"' + (target ? ' target="' + target + '"' : '') + ' id="sidemenu_' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.name) + '"' + ' class="list-group-item w-100 ' + linkClass + '"' + ' data-menu-item-id="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.id) + '"' + ' data-menu-id="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.menu_id) + '"' +
+      // The entry has a visible label, so its description is a plain browser tooltip:
+      // shown after a delay, never covering the neighbouring entries, and read by screen readers
+      ' title="' + tooltip + '">';
+      html += '<div class="d-flex ' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.menu_class || '') + '">';
       html += '<div class="ls-space padding all-0 me-auto wrapper">';
       html += _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].renderMenuIcon(menuItem.menu_icon_type, menuItem.menu_icon);
       html += '<span class="title">' + (menuItem.menu_title || '') + '</span>';

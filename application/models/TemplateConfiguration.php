@@ -879,9 +879,16 @@ class TemplateConfiguration extends TemplateConfig
     public function addOptionFromXMLToLiveTheme()
     {
         if ($this->options != 'inherit') {
-            $oOptions = get_object_vars(json_decode($this->options));
+            $decodedOptions = json_decode((string) $this->options);
+            if (!is_object($decodedOptions)) {
+                return;
+            }
+            $oOptions = get_object_vars($decodedOptions);
             $oTemplateConfigurationModel = new TemplateManifest();
-            $oTemplateConfigurationModel->setBasics();
+            $oTemplateConfigurationModel->setBasics($this->template_name);
+            if (!isset($oTemplateConfigurationModel->config->options)) {
+                return;
+            }
             $oXmlOptions = get_object_vars($oTemplateConfigurationModel->config->options);
 
             // compare template options to options from the XML and add if missing
@@ -1122,8 +1129,10 @@ class TemplateConfiguration extends TemplateConfig
 
         $renderArray = array('templateConfiguration' => $oTemplate->getOptionPageAttributes());
 
-        $oTemplate->setToInherit();
-        $oTemplate->setOptions();
+        // setToInherit() must not change the shared prepared instance used by the caller
+        $oInheritedTemplate = clone $oTemplate;
+        $oInheritedTemplate->setToInherit();
+        $oInheritedTemplate->setOptions();
 
         $oOptions = (array) $oSimpleInheritanceTemplate->oOptions;
 
@@ -1132,8 +1141,8 @@ class TemplateConfiguration extends TemplateConfig
         $renderArray['oParentOptions'] = array_merge(
             ($oOptions),
             array(
-                'packages_to_load' =>  $oTemplate->packages_to_load,
-                'files_css' => $oTemplate->files_css
+                'packages_to_load' =>  $oInheritedTemplate->packages_to_load,
+                'files_css' => $oInheritedTemplate->files_css
             )
         );
 
@@ -1860,6 +1869,10 @@ class TemplateConfiguration extends TemplateConfig
         $aCssFiles  = array_merge($aCssFiles, $aTCssFiles);
         $aJsFiles   = array_merge($aJsFiles, $aTJsFiles);
 
+        //For fruity_twentythree surveytheme we completely replace the variation theme css file:
+        // Before changeMotherConfiguration(), so a variation of a mother template is looked up with its rtl name too
+        $aCssFiles = $this->replaceVariationFilesWithRtl($aCssFiles);
+
         // Remove/Replace mother template files
         if (
             App()->getConfig('force_xmlsettings_for_survey_rendering') ||
@@ -1869,9 +1882,6 @@ class TemplateConfiguration extends TemplateConfig
               $aCssFiles = $this->changeMotherConfiguration('css', $aCssFiles);
               $aJsFiles  = $this->changeMotherConfiguration('js', $aJsFiles);
         }
-
-        //For fruity_twentythree surveytheme we completely replace the variation theme css file:
-        $aCssFiles = $this->replaceVariationFilesWithRtl($aCssFiles);
 
         $this->sPackageName = 'survey-template-' . $this->sTemplateName;
         $sTemplateurl       = $oTemplate->getTemplateURL();
@@ -1903,7 +1913,11 @@ class TemplateConfiguration extends TemplateConfig
             foreach ($cssFiles as $index => $cssFile) {
                 if (strpos($cssFile, 'css/variations/theme_') !== false) {
                     $cssFileSplitArray = explode('.', $cssFile);
-                    $cssFiles[$index] =  $cssFileSplitArray[0] . '-rtl.css';
+                    $rtlCssFile = $cssFileSplitArray[0] . '-rtl.css';
+                    // Keep the ltr file if neither this theme nor a mother theme has an rtl version
+                    if (file_exists($this->path . $rtlCssFile) || $this->getTemplateForAsset($rtlCssFile, $this)) {
+                        $cssFiles[$index] = $rtlCssFile;
+                    }
                 }
             }
         }

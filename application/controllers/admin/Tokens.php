@@ -190,8 +190,9 @@ class Tokens extends SurveyCommonAction
     }
 
     /**
-     * tokens::bounceprocessing()
-     * @param int $iSurveyId
+     * Scans the bounce email account of the survey and marks the matching participants as bounced.
+     * Outputs the result as an HTML fragment for the bounce processing modal.
+     * @param int $iSurveyId Survey ID
      * @return void
      */
     public function bounceprocessing($iSurveyId)
@@ -324,27 +325,25 @@ class Tokens extends SurveyCommonAction
                 imap_close($mbox);
 
                 if ($bouncetotal > 0) {
-                    printf(gT("%s unread messages were scanned out of which %s were marked as bounce by the system."), $checktotal, $bouncetotal);
-                    eT("You can now close this modal box.");
+                    echo CHtml::tag('p', [], sprintf(gT("%s unread messages were scanned out of which %s were marked as bounce by the system."), $checktotal, $bouncetotal));
                 } else {
-                    printf(gT("%s unread messages were scanned, none were marked as bounce by the system."), $checktotal);
-                    eT("You can now close this modal box.");
+                    echo CHtml::tag('p', [], sprintf(gT("%s unread messages were scanned, none were marked as bounce by the system."), $checktotal));
                 }
+                echo CHtml::tag('p', [], gT("You can now close this modal box."));
             } else {
-                $sSettingsUrl = App()->createUrl('admin/tokens/sa/bouncesettings/surveyid/' . $iSurveyId);
-                eT("Failed to open the inbox of the bounce email account.");
-                echo "<br><strong>";
-                printf(gT("Please %s check your settings %s."), '<a href="' . $sSettingsUrl . '" title="Bounce settings" >', '</a>');
-                echo "</strong><br> <br/>";
-                eT("Error message returned by IMAP:");
-                echo "<br>";
-                $aErrors = @imap_errors();
-
-                foreach ($aErrors as $sError) {
-                    echo $sError . '<br/>';
+                $settingsUrl = App()->createUrl('admin/tokens/sa/bouncesettings/surveyid/' . $iSurveyId);
+                echo CHtml::tag('p', [], gT("Failed to open the inbox of the bounce email account."));
+                echo CHtml::tag('p', [], CHtml::tag('strong', [], sprintf(gT("Please %s check your settings %s."), '<a href="' . $settingsUrl . '">', '</a>')));
+                $imapErrors = imap_errors();
+                if (!empty($imapErrors)) {
+                    echo CHtml::tag('p', [], gT("Error message returned by IMAP:"));
+                    echo CHtml::openTag('ul');
+                    foreach ($imapErrors as $imapError) {
+                        echo CHtml::tag('li', [], CHtml::encode($imapError));
+                    }
+                    echo CHtml::closeTag('ul');
                 }
-                echo "<br><br/>";
-                eT("You can now close this modal box.");
+                echo CHtml::tag('p', [], gT("You can now close this modal box."));
             }
         } else {
             eT("Bounce processing is deactivated either application-wide or for this survey in particular.");
@@ -371,7 +370,7 @@ class Tokens extends SurveyCommonAction
             $deletedTokenCount += TokenDynamic::model($iSid)->deleteRecords($chunk);
         }
         if ($deletedTokenCount > 0) {
-            ls\ajax\AjaxHelper::outputSuccess(ngT('Deleted {n} survey participant.|Deleted {n} survey participants.', $deletedTokenCount));
+            ls\ajax\AjaxHelper::outputSuccess(sprintf(gTPlural('Deleted %d survey participant.', 'Deleted %d survey participants.', $deletedTokenCount), $deletedTokenCount));
         } else {
             ls\ajax\AjaxHelper::outputError(gT('Could not delete survey participants.'));
         }
@@ -399,7 +398,7 @@ class Tokens extends SurveyCommonAction
         }
         $deletedTokenCount = TokenDynamic::model($iSid)->deleteRecords(array($aTokenId));
         if ($deletedTokenCount > 0) {
-            Yii::app()->setFlashMessage(ngT('Deleted {n} survey participant.|Deleted {n} survey participants.', $deletedTokenCount));
+            Yii::app()->setFlashMessage(sprintf(gTPlural('Deleted %d survey participant.', 'Deleted %d survey participants.', $deletedTokenCount), $deletedTokenCount));
         } else {
             Yii::app()->setFlashMessage(gT('Could not delete survey participant.'), 'error');
         }
@@ -465,6 +464,35 @@ class Tokens extends SurveyCommonAction
             return $value;
         }
         return (new DateTime($date))->format('Y-m-d H:i');
+    }
+
+    /**
+     * Converts a participant validity date (valid from/valid until) entered in the admin's date format
+     * and display timezone into the UTC database format.
+     * A value that can not be parsed is returned unchanged, so that the date validation of the model rejects it.
+     *
+     * @param mixed $value Date as entered by the admin
+     * @return string|null UTC date in 'Y-m-d H:i:s' format, null if empty
+     */
+    private function convertValidityDateToDbFormat($value): ?string
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+        // A date without time means midnight. Otherwise convertFromGlobalSettingFormat() lets PHP guess
+        // the format, which reads e.g. dd/mm/yyyy as mm/dd/yyyy.
+        $dateFormat = getDateFormatData(Yii::app()->session['dateformat'] ?? 1);
+        $dateOnly = DateTime::createFromFormat('!' . $dateFormat['phpdate'], $value);
+        $parseErrors = DateTime::getLastErrors();
+        if ($dateOnly !== false && ($parseErrors === false || ($parseErrors['warning_count'] === 0 && $parseErrors['error_count'] === 0))) {
+            $value .= ' 00:00';
+        }
+        $date = convertFromGlobalSettingFormat($value, true);
+        if ($date === null) {
+            return $value;
+        }
+        return getUTCOfDate($date);
     }
 
     /**
@@ -585,7 +613,9 @@ class Tokens extends SurveyCommonAction
     }
 
     /**
-     * The fields with a value "lskeep" will not be updated
+     * Updates the selected participants with the values of the bulk edit form.
+     * The fields with a value "lskeep" will not be updated.
+     * @return void
      */
     public function editMultiple()
     {
@@ -608,20 +638,12 @@ class Tokens extends SurveyCommonAction
                 $aResults['global']['result'] = true;
                 // Valid from
                 if (trim(Yii::app()->request->getPost('validfrom', 'lskeep')) != 'lskeep') {
-                    if (trim(Yii::app()->request->getPost('validfrom', 'lskeep')) == '') {
-                        $aData['validfrom'] = null;
-                    } else {
-                        $aData['validfrom'] = date('Y-m-d H:i:s', strtotime(trim((string) $_POST['validfrom'])));
-                    }
+                    $aData['validfrom'] = $this->convertValidityDateToDbFormat(Yii::app()->request->getPost('validfrom'));
                 }
 
                 // Valid until
                 if (trim(Yii::app()->request->getPost('validuntil', 'lskeep')) != 'lskeep') {
-                    if (trim(Yii::app()->request->getPost('validuntil', '')) == '') {
-                        $aData['validuntil'] = null;
-                    } else {
-                        $aData['validuntil'] = date('Y-m-d H:i:s', strtotime(trim((string) $_POST['validuntil'])));
-                    }
+                    $aData['validuntil'] = $this->convertValidityDateToDbFormat(Yii::app()->request->getPost('validuntil'));
                 }
 
                 // Email
@@ -728,8 +750,6 @@ class Tokens extends SurveyCommonAction
         }*/
         App()->loadHelper("surveytranslator");
 
-        $dateformatdetails = getDateFormatData(App()->session['dateformat']);
-
         $aData['title_bar']['title'] = $survey->currentLanguageSettings->surveyls_title . " ("
             . gT("ID") . ":" . $iSurveyId . ")";
         $aData['sidemenu']["token_menu"] = true;
@@ -745,28 +765,10 @@ class Tokens extends SurveyCommonAction
             $this->verifyAndCreateTokenTable($survey);
 
             // TODO: This part could be refactored into function like "insertToken()"
-            Yii::import('application.libraries.Date_Time_Converter');
 
             // Fix up dates and match to database format
-            if (trim($request->getPost('validfrom', '')) == '') {
-                $validfrom = null;
-            } else {
-                $datetimeobj = new Date_Time_Converter(
-                    trim($request->getPost('validfrom', '')),
-                    $dateformatdetails['phpdate'] . ' H:i'
-                );
-                $validfrom = $datetimeobj->convert('Y-m-d H:i:s');
-            }
-
-            if (trim(App()->request->getPost('validuntil', '')) == '') {
-                $validuntil = null;
-            } else {
-                $datetimeobj = new Date_Time_Converter(
-                    trim($request->getPost('validuntil', '')),
-                    $dateformatdetails['phpdate'] . ' H:i'
-                );
-                $validuntil = $datetimeobj->convert('Y-m-d H:i:s');
-            }
+            $validfrom = $this->convertValidityDateToDbFormat($request->getPost('validfrom'));
+            $validuntil = $this->convertValidityDateToDbFormat($request->getPost('validuntil'));
             /** @var string : used to find if token already exist */
             $sanitizedtoken = Token::sanitizeToken($request->getPost('token'));
             $aData = array(
@@ -885,28 +887,10 @@ class Tokens extends SurveyCommonAction
         }
 
         Yii::app()->loadHelper("surveytranslator");
-        $dateformatdetails = getDateFormatData(Yii::app()->session['dateformat']);
 
         if ($request->getPost('subaction')) {
             Yii::import('application.helpers.admin.ajax_helper', true);
-            Yii::import('application.libraries.Date_Time_Converter', true);
             $aTokenData = [];
-
-            // validfrom
-            if (trim($request->getPost('validfrom', '')) == '') {
-                $_POST['validfrom'] = null;
-            } else {
-                $datetimeobj = new Date_Time_Converter(trim($request->getPost('validfrom', '')), $dateformatdetails['phpdate'] . ' H:i');
-                $_POST['validfrom'] = $datetimeobj->convert('Y-m-d H:i:s');
-            }
-
-            // validuntil
-            if (trim($request->getPost('validuntil', '')) == '') {
-                $_POST['validuntil'] = null;
-            } else {
-                $datetimeobj = new Date_Time_Converter(trim($request->getPost('validuntil', '')), $dateformatdetails['phpdate'] . ' H:i');
-                $_POST['validuntil'] = $datetimeobj->convert('Y-m-d H:i:s');
-            }
 
             $aTokenData['firstname'] = $request->getPost('firstname');
             $aTokenData['lastname'] = $request->getPost('lastname');
@@ -919,8 +903,8 @@ class Tokens extends SurveyCommonAction
             $aTokenData['sent'] = $this->convertTokenDateToDbFormat($request->getPost('sent'));
             $aTokenData['completed'] = $this->convertTokenDateToDbFormat($request->getPost('completed'));
             $aTokenData['usesleft'] = $request->getPost('usesleft');
-            $aTokenData['validfrom'] = $request->getPost('validfrom');
-            $aTokenData['validuntil'] = $request->getPost('validuntil');
+            $aTokenData['validfrom'] = $this->convertValidityDateToDbFormat($request->getPost('validfrom'));
+            $aTokenData['validuntil'] = $this->convertValidityDateToDbFormat($request->getPost('validuntil'));
             $aTokenData['remindersent'] = $this->convertTokenDateToDbFormat($request->getPost('remindersent'));
             $aTokenData['remindercount'] = intval($request->getPost('remindercount'));
             $udresult = Token::model($iSurveyId)->findAll("tid <> :tid and token <> '' and token = :token", [':tid' => $iTokenId, ':token' => $sSanitizedToken]);
@@ -1079,22 +1063,10 @@ class Tokens extends SurveyCommonAction
             $this->verifyAndCreateTokenTable($survey);
 
             $message = '';
-            $this->getController()->loadLibrary('Date_Time_Converter');
-            $dateformatdetails = getDateFormatData(Yii::app()->session['dateformat']);
 
             //Fix up dates and match to database format
-            if (trim(Yii::app()->request->getPost('validfrom', '')) == '') {
-                $aData['validfrom'] = null;
-            } else {
-                $datetimeobj = new Date_Time_Converter(trim(Yii::app()->request->getPost('validfrom', '')), $dateformatdetails['phpdate'] . ' H:i');
-                $aData['validfrom'] = $datetimeobj->convert('Y-m-d H:i:s');
-            }
-            if (trim(Yii::app()->request->getPost('validuntil', '')) == '') {
-                $aData['validuntil'] = null;
-            } else {
-                $datetimeobj = new Date_Time_Converter(trim(Yii::app()->request->getPost('validuntil', '')), $dateformatdetails['phpdate'] . ' H:i');
-                $aData['validuntil'] = $datetimeobj->convert('Y-m-d H:i:s');
-            }
+            $aData['validfrom'] = $this->convertValidityDateToDbFormat(Yii::app()->request->getPost('validfrom'));
+            $aData['validuntil'] = $this->convertValidityDateToDbFormat(Yii::app()->request->getPost('validuntil'));
 
             $aData['firstname'] = App()->request->getPost('firstname', '');
             $aData['lastname'] = App()->request->getPost('lastname', '');
@@ -2282,8 +2254,8 @@ class Tokens extends SurveyCommonAction
     }
 
     /**
-     * import from csv
-     * @param int $iSurveyId
+     * Shows the participant CSV import form and imports an uploaded CSV file.
+     * @param int $iSurveyId The survey the participants are imported into
      * @return void
      */
     public function import($iSurveyId)
@@ -2368,6 +2340,8 @@ class Tokens extends SurveyCommonAction
                 } else {
                     $aFilterDuplicateFields = Yii::app()->request->getPost('filterduplicatefields');
                 }
+                // Used to compare the values as they are saved in the duplicate check
+                $oFilterToken = Token::create($iSurveyId);
                 $sSeparator = Yii::app()->request->getPost('separator');
                 $aMissingAttrFieldName = $aInvalideAttrFieldName = array();
                 foreach ($aTokenListArray as $buffer) {
@@ -2472,17 +2446,36 @@ class Tokens extends SurveyCommonAction
                             continue;
                         }
 
+                        // An invalid address is saved with the email status "invalid": set it before the duplicate check compares it
+                        if ($bAllowInvalidEmail && $aWriteArray['email'] != '' && (empty($aWriteArray['emailstatus']) || strtoupper((string) $aWriteArray['emailstatus']) == "OK")) {
+                            foreach (preg_split("/(,|;)/", $aWriteArray['email']) as $sEmailaddress) {
+                                if (!LimeMailer::validateAddress($sEmailaddress)) {
+                                    $aWriteArray['emailstatus'] = "invalid";
+                                    break;
+                                }
+                            }
+                        }
+
                         if ($bFilterDuplicateToken) {
                             $aParams = array();
                             $oCriteria = new CDbCriteria();
                             $oCriteria->condition = "";
 
-                            // @todo If a field is encrypted, then the condition value also needs to be encrypted before comparison
+                            // Compare the values as they are saved: validation applies the filters of the model
+                            $aCompareFields = array();
                             foreach ($aFilterDuplicateFields as $field) {
-                                if (isset($aWriteArray[$field])) {
-                                    $oCriteria->addCondition("{$field} = :{$field}");
-                                    $aParams[":{$field}"] = $aWriteArray[$field];
+                                if (isset($aWriteArray[$field]) && $oFilterToken->hasAttribute($field)) {
+                                    $oFilterToken->setAttribute($field, $aWriteArray[$field]);
+                                    $aCompareFields[] = $field;
                                 }
+                            }
+                            if (!empty($aCompareFields)) {
+                                $oFilterToken->validate($aCompareFields);
+                            }
+                            // @todo If a field is encrypted, then the condition value also needs to be encrypted before comparison
+                            foreach ($aCompareFields as $field) {
+                                $oCriteria->addCondition("{$field} = :{$field}");
+                                $aParams[":{$field}"] = $oFilterToken->getAttribute($field);
                             }
                             if (!empty($aParams)) {
                                 $oCriteria->params = $aParams;
@@ -2500,9 +2493,6 @@ class Tokens extends SurveyCommonAction
                                 if (!LimeMailer::validateAddress($sEmailaddress)) {
                                     if ($bAllowInvalidEmail) {
                                         $iInvalidEmailCount++;
-                                        if (empty($aWriteArray['emailstatus']) || strtoupper($aWriteArray['emailstatus'] == "OK")) {
-                                            $aWriteArray['emailstatus'] = "invalid";
-                                        }
                                     } else {
                                         $bInvalidEmail = true;
                                         $aInvalidEmailList[] = sprintf(gT("Line %s : %s %s (%s)"), $iRecordCount, CHtml::encode($aWriteArray['firstname']), CHtml::encode($aWriteArray['lastname']), CHtml::encode($aWriteArray['email']));
@@ -2608,18 +2598,7 @@ class Tokens extends SurveyCommonAction
         $aData['iSurveyId'] = $iSurveyId;
         $aData['thissurvey'] = getSurveyInfo($iSurveyId);
         $aData['surveyid'] = $iSurveyId;
-        $aTokenTableFields = getTokenFieldsAndNames($iSurveyId);
-        unset($aTokenTableFields['sent']);
-        unset($aTokenTableFields['remindersent']);
-        unset($aTokenTableFields['remindercount']);
-        unset($aTokenTableFields['usesleft']);
-        foreach ($aTokenTableFields as $sKey => $sValue) {
-            if ($sValue['description'] != $sKey) {
-                $sValue['description'] .= ' - ' . $sKey;
-            }
-            $aNewTokenTableFields[$sKey] = $sValue['description'];
-        }
-        $aData['aTokenTableFields'] = $aNewTokenTableFields;
+        $aData['aTokenTableFields'] = $this->getImportDuplicateCheckFields($survey);
 
         // Get default character set from global settings
         $thischaracterset = Yii::app()->getConfig('characterset');
@@ -2635,7 +2614,7 @@ class Tokens extends SurveyCommonAction
     /**
      * Outputs a basic example CSV file showing the expected import structure.
      * Works even when the survey participants table does not exist yet.
-     * @param int $iSurveyId
+     * @param int $iSurveyId The survey the example file is for
      * @return void
      */
     public function exampleImportFile($iSurveyId)
@@ -2652,11 +2631,9 @@ class Tokens extends SurveyCommonAction
 
         // Base columns, mirroring the "CSV input format" description shown on the import page.
         $aHeader = array('firstname', 'lastname', 'email', 'emailstatus', 'token', 'language', 'validfrom', 'validuntil', 'usesleft');
-        // Add attribute columns when a participants table already exists.
-        if ($survey->hasTokensTable) {
-            foreach (getAttributeFieldNames($iSurveyId) as $sAttributeField) {
-                $aHeader[] = $sAttributeField;
-            }
+        // Add the attribute columns, including attributes defined before the participants table exists.
+        foreach ($this->getSurveyAttributeFieldNames($survey) as $sAttributeField) {
+            $aHeader[] = $sAttributeField;
         }
 
         $sLanguage = $survey->language;
@@ -2732,12 +2709,12 @@ class Tokens extends SurveyCommonAction
             $neededtokencount = $newtoken['1'];
             if ($neededtokencount > $newtokencount) {
                 $aData['success'] = false;
-                $message = ngT('Only {n} access code has been created.|Only {n} access codes have been created.', $newtokencount)
-                    . ngT('Need {n} access code.|Need {n} access codes.', $neededtokencount);
+                $message = sprintf(gTPlural('Only %d access code has been created.', 'Only %d access codes have been created.', $newtokencount), $newtokencount)
+                    . sprintf(gTPlural('Need %d access code.', 'Need %d access codes.', $neededtokencount), $neededtokencount);
                 $message .= '<p class="mt-3"><a href="' . App()->createUrl('admin/tokens/sa/index/surveyid/' . $iSurveyId) . '" title="" class="btn btn-outline-secondary ">' . gT("OK") . '</a></p>';
             } else {
                 $aData['success'] = true;
-                $message = ngT('{n} access code has been created.|{n} access codes have been created.', $newtokencount);
+                $message = sprintf(gTPlural('%d access code has been created.', '%d access codes have been created.', $newtokencount), $newtokencount);
                 $message .= '<p class="mt-3"><a href="' . App()->createUrl('admin/tokens/sa/index/surveyid/' . $iSurveyId) . '" title="" class="btn btn-outline-secondary ">' . gT("OK") . '</a></p>';
             }
             $this->renderWrappedTemplate('token', array('message' => array(
@@ -3305,7 +3282,7 @@ class Tokens extends SurveyCommonAction
         if ($request->getPost('bypassbademails') == '1') {
             return "emailstatus = 'OK'";
         } else {
-            return "emailstatus <> 'OptOut' OR emailstatus IS NULL";
+            return "emailstatus NOT LIKE 'OptOut%' OR emailstatus IS NULL";
         }
     }
 
@@ -3557,8 +3534,48 @@ class Tokens extends SurveyCommonAction
     }
 
     /**
-     * Verifies and creates token table if it didn't exist
-     * @param Survey $survey
+     * Returns the participant fields offered for duplicate checking on the CSV import page.
+     *
+     * Attributes defined before the participant table exists are included, because the
+     * import creates the table with these attribute columns.
+     *
+     * @param Survey $survey The survey the participants are imported into
+     * @return array<string, string> Field labels, keyed by field name
+     */
+    private function getImportDuplicateCheckFields($survey)
+    {
+        $aTokenTableFields = getTokenFieldsAndNames($survey->sid);
+        if (!$survey->hasTokensTable) {
+            $aSavedAttributes = $survey->tokenAttributes;
+            foreach ($this->getSurveyAttributeFieldNames($survey) as $sFieldName) {
+                $sDescription = $aSavedAttributes[$sFieldName]['description'] ?? '';
+                $aTokenTableFields[$sFieldName] = array(
+                    'description' => empty($sDescription) ? $sFieldName : $sDescription,
+                );
+            }
+        }
+        unset($aTokenTableFields['sent']);
+        unset($aTokenTableFields['remindersent']);
+        unset($aTokenTableFields['remindercount']);
+        unset($aTokenTableFields['usesleft']);
+        $aFieldLabels = array();
+        foreach ($aTokenTableFields as $sKey => $aField) {
+            $sLabel = $aField['description'];
+            if ($sLabel != $sKey) {
+                $sLabel = sprintf(gT('%s - %s'), $sLabel, $sKey);
+            }
+            $aFieldLabels[$sKey] = $sLabel;
+        }
+        return $aFieldLabels;
+    }
+
+    /**
+     * Creates the participant table of a survey if it does not exist yet.
+     *
+     * The schema is refreshed afterwards, so the rest of the request sees the new table
+     * and its attribute columns.
+     *
+     * @param Survey $survey The survey that needs a participant table
      * @return void
      */
     protected function verifyAndCreateTokenTable($survey)
@@ -3571,6 +3588,7 @@ class Tokens extends SurveyCommonAction
         $tokenencryptionoptions['enabled'] = 'Y';
         $survey->tokenencryptionoptions = ls_json_encode($tokenencryptionoptions);
         Token::createTable($survey->sid);
+        Yii::app()->db->schema->refresh();
         LimeExpressionManager::setDirtyFlag();
     }
 }

@@ -15,18 +15,22 @@
  * And by soon I mean yesterday
  */
 
+use LimeSurvey\Models\Services\ExpressionManagerSessionState;
+use LimeSurvey\Models\Services\SurveySessionState;
+
 class UploaderController extends SurveyController
 {
     /**
      * Handles file upload question requests: file download, delete and upload (mode=upload),
      * otherwise renders the upload modal content (a fragment for AJAX requests, a full page otherwise).
      *
-     * @param string $actionID
-     * @return void
+     * @param string $actionID the action ID, not used: the request parameters select what to do
+     * @return void the response (file content, JSON or HTML) is sent directly
+     * @throws CHttpException if the session expired, the survey or question is invalid or a parameter is malformed
      */
     public function run($actionID)
     {
-        $surveyid = Yii::app()->session['LEMsid'];
+        $surveyid = ExpressionManagerSessionState::current()->getSurveyId();
         if (empty($surveyid)) {
             throw new CHttpException(401, gT("We are sorry but your session has expired."));
         }
@@ -35,7 +39,8 @@ class UploaderController extends SurveyController
             throw new CHttpException(400);
         }
 
-        $sLanguage = Yii::app()->session['responses_' . $surveyid]['s_lang'] ?? "";
+        $sessionState = SurveySessionState::forSurvey($surveyid);
+        $sLanguage = $sessionState->getLanguage() ?? "";
         Yii::app()->setLanguage($sLanguage);
         $uploaddir = Yii::app()->getConfig("uploaddir");
         $tempdir = Yii::app()->getConfig("tempdir");
@@ -49,6 +54,8 @@ class UploaderController extends SurveyController
         $sOriginalFileName = Yii::app()->request->getParam('name', ''); // Used for javascript return only
         $sMode = Yii::app()->request->getParam('mode');
         $sPreview = (int) Yii::app()->request->getParam('preview', 0);
+        // Set by RenderFileUpload when the question is shown: 1 for question/group preview and for surveys that are not active
+        $isPreview = (int) $sessionState->get('preview', 0);
 
         // No file may be stored or deleted while the maintenance mode keeps participants from taking surveys
         if (($bDelete || $sMode == "upload") && SettingGlobal::areParticipantsLocked()) {
@@ -154,7 +161,6 @@ class UploaderController extends SurveyController
             }
             $filename = sanitize_filename($_FILES['uploadfile']['name'], false, false, true);
             $size = $_FILES['uploadfile']['size'] / 1024;
-            $preview = Yii::app()->session['preview'];
             /* Find the question by sFieldName : must be a upload question type, and id is end of sFieldName in $surveyid*/
             $qid = substr(explode("_", $sFieldName)[0], 1);
             if (empty($qid) || !ctype_digit($qid)) {
@@ -162,7 +168,8 @@ class UploaderController extends SurveyController
             }
             $oQuestion = self::getQuestion($surveyid, $qid);
             $aAttributes = QuestionAttribute::model()->getQuestionAttributes($oQuestion);
-            $maxfilesize = min(intval($aAttributes['max_filesize']), getMaximumFileUploadSize() / 1024);
+            /* Same limit as the upload dialog and the browser check */
+            $maxfilesize = getFileUploadQuestionSizeLimit(intval($aAttributes['max_filesize']));
             if ($maxfilesize <= 0) {
                 $maxfilesize = getMaximumFileUploadSize() / 1024;
             }
@@ -202,9 +209,9 @@ class UploaderController extends SurveyController
             $event = new PluginEvent('beforeProcessFileUpload');
             /* Current state */
             $event->set('surveyId', $surveyid);
-            $event->set('responseId', Yii::app()->session['responses_' . $surveyid]['srid'] ?? null); // NULL if not exist
+            $event->set('responseId', $sessionState->get('srid')); // NULL if not exist
             $event->set('qid', $oQuestion->qid);
-            $event->set('preview', $preview);
+            $event->set('preview', $isPreview);
             $event->set('fieldname', $sFieldName);
             $event->set('maxfilesize', $maxfilesize);
             $event->set('valid_extensions_array', $valid_extensions_array);
@@ -334,51 +341,30 @@ class UploaderController extends SurveyController
                 echo ls_json_encode($return);
                 Yii::app()->end();
             }
-            // if everything went fine and the file was uploaded successfully,
-            // If this is just a preview, don't save the file
-            if ($preview) {
-                if (move_uploaded_file($uploadfile_tmp_name, $randfileloc)) {
-                    /** @psalm-suppress UndefinedVariable TODO: Dead code? */
-                    $return = array(
-                                "success"       => true,
-                                "file_index"    => $filecount,
-                                "size"          => $size,
-                                "name"          => $filename,
-                                "ext"           => $cleanExt,
-                                "filename"      => $randfilename,
-                                "msg"           =>  !empty($message) ? $message : gT("The file has been successfully uploaded.")
-                            );
-                    // TODO : unlink this file since this is just a preview. But we can do it only if it's not needed, and still needed to have the file content
-                    // Maybe use a javascript 'onunload' on preview question/group
-                    // unlink($randfileloc)
-                    echo ls_json_encode($return);
-                    Yii::app()->end();
-                }
-            } else {
-                // send the file related info back to the client
-                $iFileUploadTotalSpaceMB = Yii::app()->getConfig("iFileUploadTotalSpaceMB");
-                if ($iFileUploadTotalSpaceMB > 0 && ((calculateTotalFileUploadUsage() + ($size / 1024 / 1024)) > $iFileUploadTotalSpaceMB)) {
-                    $return = array(
-                        "success" => false,
-                            "msg" => gT("We are sorry but there was a system error and your file was not saved. An email has been dispatched to notify the survey administrator.", 'unescaped')
-                    );
-                    //header('Content-Type: application/json');
-                    echo ls_json_encode($return);
-                    Yii::app()->end();
-                }
-                if (move_uploaded_file($uploadfile_tmp_name, $randfileloc)) {
-                    $return = array(
-                        "success"  => true,
-                        "size"     => $size,
-                        "name"     => $filename,
-                        "ext"      => $cleanExt,
-                        "filename" => $randfilename,
-                        "msg"      =>  !empty($message) ? $message : gT("The file has been successfully uploaded.")
-                    );
-                    //header('Content-Type: application/json');
-                    echo ls_json_encode($return);
-                    Yii::app()->end();
-                }
+            // If everything went fine and the file was uploaded successfully, send the file related info back to the client.
+            // Preview uploads are stored the same way: The preview page needs the file to show it
+            $iFileUploadTotalSpaceMB = Yii::app()->getConfig("iFileUploadTotalSpaceMB");
+            if ($iFileUploadTotalSpaceMB > 0 && ((calculateTotalFileUploadUsage() + ($size / 1024 / 1024)) > $iFileUploadTotalSpaceMB)) {
+                $return = array(
+                    "success" => false,
+                        "msg" => gT("We are sorry but there was a system error and your file was not saved. An email has been dispatched to notify the survey administrator.", 'unescaped')
+                );
+                //header('Content-Type: application/json');
+                echo ls_json_encode($return);
+                Yii::app()->end();
+            }
+            if (move_uploaded_file($uploadfile_tmp_name, $randfileloc)) {
+                $return = array(
+                    "success"  => true,
+                    "size"     => $size,
+                    "name"     => $filename,
+                    "ext"      => $cleanExt,
+                    "filename" => $randfilename,
+                    "msg"      =>  !empty($message) ? $message : gT("The file has been successfully uploaded.")
+                );
+                //header('Content-Type: application/json');
+                echo ls_json_encode($return);
+                Yii::app()->end();
             }
             /* We get there : an unknown error happened … maybe a move_uploaded_file error (with debug=0) */
             $return = array(
@@ -397,14 +383,11 @@ class UploaderController extends SurveyController
         $meta = '';
         App()->getClientScript()->registerPackage('question-file-upload');
 
-        $aSurveyInfo = getSurveyInfo($surveyid, $sLanguage);
         $oEvent = new PluginEvent('beforeSurveyPage');
         $oEvent->set('surveyId', $surveyid);
         App()->getPluginManager()->dispatchEvent($oEvent);
         /* Theme set by a plugin in beforeSurveyPage */
         $sPluginTemplateName = $oEvent->get('template');
-        $sTemplateDir = getTemplatePath($aSurveyInfo['template']);
-        $sTemplateUrl = getTemplateURL($aSurveyInfo['template']) . "/";
         $oTemplate = Template::model()->getInstance(empty($sPluginTemplateName) ? '' : $sPluginTemplateName, $surveyid);
         $sNeededScriptVar = '
             var uploadurl = uploadurl || "' . $this->createUrl('/uploader/index/mode/upload/') . '";
@@ -418,6 +401,7 @@ class UploaderController extends SurveyController
                      filenameFld: '" . gT('File name', 'js') . "',
                      errorNoMoreFiles: '" . gT('Sorry, no more files can be uploaded!', 'js') . "',
                      errorOnlyAllowed: '" . gT('Sorry, only %s files can be uploaded for this question!', 'js') . "',
+                     errorFileTooBig: '" . gT('Sorry, this file is too large. Only files up to %s KB are allowed.', 'js') . "',
                      uploading: '" . gT('Uploading', 'js') . "',
                      selectfile: '" . gT('Select file', 'js') . "',
                      errorNeedMore: '" . gT('Please upload %s more file(s).', 'js') . "',
@@ -442,7 +426,15 @@ class UploaderController extends SurveyController
         $qid = (int) Yii::app()->request->getParam('qid');
         $oQuestion = self::getQuestion($surveyid, $qid);
         $qidattributes = QuestionAttribute::model()->getQuestionAttributes($oQuestion);
-        $qidattributes['max_filesize'] = floor(min(intval($qidattributes['max_filesize']), getMaximumFileUploadSize() / 1024));
+        /* A beforeProcessFileUpload plugin may shrink the file or skip the size check on the server,
+         * so the browser then checks only the PHP limits and leaves the question's limit to the server.
+         * This applies as soon as any plugin listens to the event, even one that only logs uploads:
+         * a file above the question's limit is then sent in full and rejected by the server. */
+        $browserUploadSizeLimit = getFileUploadQuestionSizeLimit(
+            App()->getPluginManager()->hasSubscribers('beforeProcessFileUpload') ? 0 : intval($qidattributes['max_filesize'])
+        );
+        /* Shown to the participant: the question's limit, capped like the browser check so both show the same size */
+        $qidattributes['max_filesize'] = getFileUploadQuestionSizeLimit(intval($qidattributes['max_filesize']));
         if ($qidattributes['max_filesize'] <= 0) {
             $qidattributes['max_filesize'] = getMaximumFileUploadSize() / 1024;
         }
@@ -460,7 +452,7 @@ class UploaderController extends SurveyController
             'minfiles' => $minfiles,
             'maxfiles' => $maxfiles,
             'qidattributes' => $qidattributes,
-            'preview' => Yii::app()->session['preview']
+            'preview' => $isPreview
         ];
 
         $body = '<body class="uploader">';
@@ -478,6 +470,7 @@ class UploaderController extends SurveyController
                     . "uploadurl : '" . $this->createUrl('/uploader/index/mode/upload/') . "', "
                     . "csrfToken: " . ls_json_encode(Yii::app()->request->csrfToken) . ", " // does not need quotes as json_encode already encodes
                     . "showpopups: '" . Yii::app()->getConfig("showpopups") . "', "
+                    . "maxUploadSize: " . $browserUploadSizeLimit . ", " // in KB, 0 if neither the question nor PHP sets a limit
                     . "uploadLang: " . $sLangScript
                     . "});
             });

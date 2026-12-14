@@ -45,7 +45,7 @@
     min-height: 200px;
 
     .cancel-button {
-      background-color: $g-700 !important;
+      background-color: $g-700-bg !important;
       border-radius: 4px;
       border: none;
       color: $white !important;
@@ -59,7 +59,7 @@
     }
   }
 
-  // Non-destructive confirmations (e.g. assigning answer codes)
+  // Non-destructive confirmations (confirmButtonVariant="primary")
   &--primary {
     .modal-body {
       padding-left: 30px;

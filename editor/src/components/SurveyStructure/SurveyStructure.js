@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { DragDropContext, Draggable, Droppable } from '@hello-pangea/dnd'
 import classNames from 'classnames'
+import { cloneDeep } from 'lodash'
 import Button from 'react-bootstrap/Button'
 import { useNavigate, useParams } from 'react-router-dom'
+
+import { queryClient } from 'queryClient'
 
 import {
   arrayDeleteItem,
@@ -17,11 +20,18 @@ import {
   getReorganizedQuestions,
   InsertElementAndIncrementProperty,
   DuplicateQuestion,
+  runWithSyncQueryNotifications,
+  isFocusInsideGroup,
+  getGroupIndexForDeletion,
+  captureCanvasPosition,
+  getFocusedCanvasElementId,
+  restoreCanvasPosition,
 } from 'helpers'
 import {
   useFocused,
   useAppState,
   useBuffer,
+  useEventCallback,
   useSurvey,
   useSurveyRequestTimestamp,
 } from 'hooks'
@@ -41,7 +51,6 @@ export const SurveyStructure = () => {
   const { setFocused, unFocus, focused } = useFocused()
   const {
     survey: { questionGroups = [], language, showWelcome, sid } = {},
-    survey,
     update,
   } = useSurvey(surveyId)
 
@@ -56,6 +65,7 @@ export const SurveyStructure = () => {
   )
 
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
+  const canModifyGroups = !isSurveyActive && hasSurveyUpdatePermission
   const [isDraggingOutOfGroup, setIsDraggingOutOfGroup] = useState(false)
   const [deleteGroupState, setDeleteGroupState] = useState({
     show: false,
@@ -64,8 +74,9 @@ export const SurveyStructure = () => {
   })
 
   const handleUpdate = (questionGroups) => {
-    survey.questionGroups = questionGroups
-    update({ ...survey })
+    // Only the groups: spreading this render's `survey` would write its older
+    // top-level fields back over the current cache
+    update({ questionGroups })
   }
 
   const handleClose = () => {
@@ -80,18 +91,27 @@ export const SurveyStructure = () => {
   }
 
   const handleGroupDeletion = (questionGroup, index) => {
+    if (!canModifyGroups) return
     setDeleteGroupState({ show: true, questionGroup, index })
   }
 
   const handleConfirmGroupDeletion = () => {
-    const { questionGroup, index } = deleteGroupState
+    const index = getGroupIndexForDeletion(
+      questionGroups,
+      deleteGroupState.questionGroup?.gid
+    )
+    const questionGroup = questionGroups[index]
+    if (!canModifyGroups || !questionGroup) {
+      setDeleteGroupState({ show: false, questionGroup: null, index: null })
+      return
+    }
     const [updatedQuestionGroups] = arrayDeleteItem(questionGroups, index)
 
     const operation = createBufferOperation(questionGroup.gid)
       .questionGroup()
       .delete()
 
-    if (!focused?.qid && focused?.gid === questionGroup.gid) {
+    if (isFocusInsideGroup(focused, questionGroup)) {
       unFocus()
     }
 
@@ -99,6 +119,66 @@ export const SurveyStructure = () => {
     addToBuffer(operation)
     setDeleteGroupState({ show: false, questionGroup: null, index: null })
   }
+
+  // Where the canvas was on screen before a drop, restored by the layout
+  // effect below once the reorder is in the DOM
+  const canvasPositionRef = useRef(null)
+
+  /**
+   * Returns the ids of the canvas elements a drop moves: The dragged
+   * question, or the dragged group's header and its questions.
+   */
+  const getMovedCanvasElementIds = ({ type, source }) => {
+    if (type === 'group') {
+      const group = questionGroups[source.index]
+      return group
+        ? [
+            `question-group-${group.gid}`,
+            ...(group.questions ?? []).map(({ qid }) => `${qid}-question`),
+          ]
+        : []
+    }
+    const groupIndex = Number(source.droppableId.replace('g', ''))
+    const question = questionGroups[groupIndex]?.questions?.[source.index]
+    return question ? [`${question.qid}-question`] : []
+  }
+
+  /** Applies a drop without letting the canvas jump to the dragged item. */
+  const handleDragEndKeepingCanvasInPlace = (dropResult) => {
+    const position = dropResult.destination
+      ? captureCanvasPosition(
+          getFocusedCanvasElementId(
+            focused,
+            getQuestionTypeInfo().WELCOME_SCREEN,
+            getQuestionTypeInfo().END_SCREEN
+          ),
+          getMovedCanvasElementIds(dropResult)
+        )
+      : null
+    canvasPositionRef.current = position
+
+    runWithSyncQueryNotifications(() => handleOnDragEnd(dropResult))
+
+    // A drop that changes nothing renders nothing, so the layout effect does
+    // not run: Resume the browser's scroll anchoring anyway
+    if (position) {
+      requestAnimationFrame(() => {
+        if (canvasPositionRef.current === position) {
+          canvasPositionRef.current = null
+          restoreCanvasPosition(position)
+        }
+      })
+    }
+  }
+
+  // Runs after the drop's re-render is in the DOM, before it is painted
+  useLayoutEffect(() => {
+    const position = canvasPositionRef.current
+    if (position) {
+      canvasPositionRef.current = null
+      restoreCanvasPosition(position)
+    }
+  })
 
   const handleOnDragEnd = (dropResult) => {
     setIsDraggingOutOfGroup(false)
@@ -140,6 +220,23 @@ export const SurveyStructure = () => {
     setIsDraggingOutOfGroup(isOutOfGroup)
   }
 
+  // A drop does not move the focus to the dragged item.
+  // EditorContextController updates the stored position of whatever is
+  // focused. When that is the moved question itself, its stored copy also
+  // needs the new group, so it is refreshed here. Written to the cache
+  // directly, like that sync does, because setFocused would also change the
+  // URL and scroll the canvas to the question.
+  const refreshFocusedQuestion = (movedQuestion, groupIndex, questionIndex) => {
+    if (focused?.qid === undefined || focused.qid !== movedQuestion.qid) {
+      return
+    }
+    queryClient.setQueryData([STATES.FOCUSED_ENTITY], {
+      focused: cloneDeep(movedQuestion),
+      groupIndex,
+      questionIndex,
+    })
+  }
+
   const reorderGroup = (type, currentIndex, newIndex) => {
     if (type === 'group') {
       const reorderedQuestionGroups = moveQuestionGroup(
@@ -153,12 +250,6 @@ export const SurveyStructure = () => {
         .update(getReorganizedQuestionGroups(reorderedQuestionGroups))
       addToBuffer(operation)
       handleUpdate(reorderedQuestionGroups)
-      if (
-        focused.gid === reorderedQuestionGroups[currentIndex].gid &&
-        focused.qid === undefined
-      ) {
-        setFocused({ ...reorderedQuestionGroups[newIndex] }, newIndex)
-      }
 
       return true
     }
@@ -192,9 +283,15 @@ export const SurveyStructure = () => {
         .questionGroupReorder()
         .update(props)
       addToBuffer(operation)
-      questionGroups[groupIndex].questions = reorderedQuestions
-      handleUpdate(questionGroups)
-      setFocused(movedQuestion, groupIndex, newIndex)
+      // New array and group objects, so the focus sync in
+      // EditorContextController sees the change.
+      const updatedQuestionGroups = [...questionGroups]
+      updatedQuestionGroups[groupIndex] = {
+        ...questionGroups[groupIndex],
+        questions: reorderedQuestions,
+      }
+      handleUpdate(updatedQuestionGroups)
+      refreshFocusedQuestion(movedQuestion, groupIndex, newIndex)
       return true
     }
     return false
@@ -206,30 +303,51 @@ export const SurveyStructure = () => {
       const sourceGroupIndex = Number(source.droppableId.replace('g', ''))
       const destGroupIndex = Number(destination.droppableId.replace('g', ''))
       // remove question from source and add it to destination group
-      const [sourceQuestions, [movedQuestion]] = arrayDeleteItem(
+      const [sourceQuestions, [removedQuestion]] = arrayDeleteItem(
         questionGroups[sourceGroupIndex].questions,
         source.index
       )
+      // The question and its subquestions now belong to the destination group.
+      const destGid = questionGroups[destGroupIndex].gid
+      const movedQuestion = {
+        ...removedQuestion,
+        gid: destGid,
+        ...(Array.isArray(removedQuestion.subquestions) && {
+          subquestions: removedQuestion.subquestions.map((subquestion) => ({
+            ...subquestion,
+            gid: destGid,
+          })),
+        }),
+      }
       const destQuestions = arrayInsertItem(
         questionGroups[destGroupIndex].questions,
         destination.index,
         movedQuestion
       )
 
-      //refresh both affected groups with new updated questions
-      questionGroups[sourceGroupIndex].questions = sourceQuestions
-      questionGroups[destGroupIndex].questions = destQuestions
+      // Refresh both affected groups. New array and group objects, so the
+      // focus sync in EditorContextController sees the change.
+      const updatedQuestionGroups = [...questionGroups]
+      updatedQuestionGroups[sourceGroupIndex] = {
+        ...questionGroups[sourceGroupIndex],
+        questions: sourceQuestions,
+      }
+      updatedQuestionGroups[destGroupIndex] = {
+        ...questionGroups[destGroupIndex],
+        questions: destQuestions,
+      }
 
       const operation = createBufferOperation()
         .questionGroupReorder()
-        .update(getReorganizedQuestionGroups(questionGroups))
+        .update(getReorganizedQuestionGroups(updatedQuestionGroups))
       addToBuffer(operation)
-      handleUpdate(questionGroups)
-      setFocused(movedQuestion, destGroupIndex, destination.index)
+      handleUpdate(updatedQuestionGroups)
+      refreshFocusedQuestion(movedQuestion, destGroupIndex, destination.index)
     }
   }
 
   const handleQuestionGroupDuplication = (questionGroup, index) => {
+    if (!canModifyGroups) return
     const duplicatedQuestionGroup = DuplicateQuestionGroup(questionGroup)
 
     const updatedQuestionGroups = InsertElementAndIncrementProperty(
@@ -300,6 +418,18 @@ export const SurveyStructure = () => {
     }
   }
 
+  // Same functions on every render, so the memoized group rows only render
+  // again when their own props change (the drag library also renders the rows
+  // on every pointer move)
+  const handleGroupUpdate = useEventCallback(handleUpdateQuestionGroup)
+  const handleGroupDuplicate = useEventCallback(handleQuestionGroupDuplication)
+  const handleGroupDelete = useEventCallback(handleGroupDeletion)
+  const handleGroupTitleClick = useEventCallback((questionGroup, index) => {
+    setFocused(questionGroup, index, undefined, false)
+    scrollToElement(`question-group-${questionGroup.gid}`)
+    setFocused({ ...questionGroup }, index)
+  })
+
   return (
     <div
       data-testid="editor-structure-panel"
@@ -344,7 +474,7 @@ export const SurveyStructure = () => {
             }}
           />
           <DragDropContext
-            onDragEnd={handleOnDragEnd}
+            onDragEnd={handleDragEndKeepingCanvasInPlace}
             onDragUpdate={onDragUpdate}
           >
             <Droppable
@@ -364,53 +494,51 @@ export const SurveyStructure = () => {
                         : 'auto',
                   }}
                 >
-                  {questionGroups.map((questionGroup, index) => (
-                    <Draggable
-                      index={index}
-                      key={`questionGroupStructure-${index}-${questionGroup.gid}`}
-                      draggableId={`questionGroupStructure-${index}`}
-                    >
-                      {(provided, snapshot) => (
-                        <div
-                          data-ordervalue={questionGroup.sortOrder}
-                          ref={provided.innerRef}
-                          {...provided.draggableProps}
-                          style={getQuestionGroupDragStyle(
-                            provided.draggableProps.style
-                          )}
-                          className={classNames({
-                            'focus-element': snapshot.isDragging,
-                          })}
-                        >
-                          <RowQuestionGroup
-                            provided={provided}
-                            questionGroup={questionGroup}
-                            language={language}
-                            update={(questionGroup) =>
-                              handleUpdateQuestionGroup(questionGroup, index)
-                            }
-                            duplicateGroup={() =>
-                              handleQuestionGroupDuplication(
-                                questionGroup,
-                                index
-                              )
-                            }
-                            deleteGroup={() =>
-                              handleGroupDeletion(questionGroup, index)
-                            }
-                            onTitleClick={() => {
-                              scrollToElement(
-                                `question-group-${questionGroup.gid}`
-                              )
-                              setFocused({ ...questionGroup }, index)
-                            }}
-                            groupIndex={index}
-                            isSurveyActive={isSurveyActive}
-                          />
-                        </div>
-                      )}
-                    </Draggable>
-                  ))}
+                  {questionGroups.map((questionGroup, index) => {
+                    // Keyed by the group, not its position: A reorder moves
+                    // the existing rows instead of rebuilding them.
+                    const groupKey = `questionGroupStructure-${questionGroup.appKey || questionGroup.gid}`
+                    const isGroupOpen = focused?.gid === questionGroup.gid
+
+                    return (
+                      <Draggable
+                        index={index}
+                        key={groupKey}
+                        draggableId={groupKey}
+                      >
+                        {(provided, snapshot) => (
+                          <div
+                            data-ordervalue={questionGroup.sortOrder}
+                            ref={provided.innerRef}
+                            {...provided.draggableProps}
+                            style={getQuestionGroupDragStyle(
+                              provided.draggableProps.style
+                            )}
+                            className={classNames({
+                              'focus-element': snapshot.isDragging,
+                            })}
+                          >
+                            <RowQuestionGroup
+                              questionGroup={questionGroup}
+                              language={language}
+                              surveyId={surveyId}
+                              dragHandleProps={provided.dragHandleProps}
+                              groupIndex={index}
+                              isOpen={isGroupOpen}
+                              isFocused={
+                                isGroupOpen && focused?.qid === undefined
+                              }
+                              isSurveyActive={isSurveyActive}
+                              update={handleGroupUpdate}
+                              duplicateGroup={handleGroupDuplicate}
+                              deleteGroup={handleGroupDelete}
+                              onTitleClick={handleGroupTitleClick}
+                            />
+                          </div>
+                        )}
+                      </Draggable>
+                    )
+                  })}
                   {provided.placeholder}
                 </div>
               )}

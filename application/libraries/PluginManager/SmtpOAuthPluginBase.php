@@ -8,11 +8,11 @@ use PHPMailer\PHPMailer\OAuth;
 
 abstract class SmtpOAuthPluginBase extends EmailPluginBase
 {
-    const SETUP_STATUS_VALID_REFRESH_TOKEN = 1;
-    const SETUP_STATUS_REQUIREMENT_UNMET = 2;
-    const SETUP_STATUS_INCOMPLETE_CREDENTIALS = 3;
-    const SETUP_STATUS_MISSING_REFRESH_TOKEN = 4;
-    const SETUP_STATUS_INVALID_REFRESH_TOKEN = 5;
+    public const SETUP_STATUS_VALID_REFRESH_TOKEN = 1;
+    public const SETUP_STATUS_REQUIREMENT_UNMET = 2;
+    public const SETUP_STATUS_INCOMPLETE_CREDENTIALS = 3;
+    public const SETUP_STATUS_MISSING_REFRESH_TOKEN = 4;
+    public const SETUP_STATUS_INVALID_REFRESH_TOKEN = 5;
 
     /** @var string[] The names of attributes that form part of the credentials set. Example: ['clientId', 'clientSecret'] */
     protected $credentialAttributes = [];
@@ -20,6 +20,16 @@ abstract class SmtpOAuthPluginBase extends EmailPluginBase
     protected function getRedirectUri()
     {
         return $this->api->createUrl('smtpOAuth/receiveOAuthResponse', []);
+    }
+
+    /**
+     * Returns true if the application is served over HTTPS, also behind a reverse proxy that handles HTTPS
+     * (detected with the X-Forwarded-Proto header)
+     * @return bool
+     */
+    protected function isServedOverHttps()
+    {
+        return App()->getRequest()->getIsSecureConnection();
     }
 
     /**
@@ -308,7 +318,7 @@ abstract class SmtpOAuthPluginBase extends EmailPluginBase
     public function getHealthStatusText()
     {
         // Check prerequisites
-        if (!(isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on')) {
+        if (!$this->isServedOverHttps()) {
             return $this->getHealthStatusIcon('danger') . " " . gT("OAuth authentication requires the application to be served over HTTPS.");
         }
 

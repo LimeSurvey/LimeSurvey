@@ -11,7 +11,7 @@ class SessionUtil
      * Initializes Yii PHP Session data for a given username.
      *
      * @param string $username The username
-     * @return bool
+     * @return bool True when the user exists and the session was started
      */
     public function jumpStartSession($username)
     {
@@ -41,11 +41,7 @@ class SessionUtil
             'htmleditormode' => $aUserData['htmleditormode'],
             'templateeditormode' => $aUserData['templateeditormode'],
             'questionselectormode' => $aUserData['questionselectormode'],
-            // When using the REST API, data is transferred using the format
-            // YYYY-MM-DD since the browser handles formatting for display.
-            // This format is defined as '6' in
-            // insurveytranslator_helper.php / getDateFormatData()
-            'dateformat' => 6,
+            'dateformat' => $aUserData['dateformat'],
             'adminlang' => $userLang
         );
         foreach ($session as $k => $v) {

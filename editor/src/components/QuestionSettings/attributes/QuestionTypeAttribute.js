@@ -1,7 +1,7 @@
 import { Button, Form, OverlayTrigger, Popover } from 'react-bootstrap'
 import { useState } from 'react'
-import { useAppState } from 'hooks'
-import { STATES } from 'helpers'
+import { useAppState, useBuffer, useFocused } from 'hooks'
+import { Entities, Operations, STATES } from 'helpers'
 
 import { QuestionTypeSelector } from 'components/QuestionTypeSelector'
 import { ArrowDownIcon } from 'components/icons'
@@ -17,8 +17,25 @@ export const QuestionTypeAttribute = ({
   const [hasSurveyUpdatePermission] = useAppState(
     STATES.HAS_SURVEY_UPDATE_PERMISSION
   )
+  const { operationsBuffer } = useBuffer()
+  const { focused } = useFocused()
+  // Locked until a queued type change is sent, so a second change can't merge into it.
+  const queuedQuestionUpdate = operationsBuffer?.getOperation(
+    focused?.qid,
+    Operations.update,
+    Entities.question
+  )
+  // An active survey keeps the type: A queued theme change of the same type may be changed again
+  const isTypeChangeQueued =
+    !isSurveyActive &&
+    !!queuedQuestionUpdate?.props?.type &&
+    !queuedQuestionUpdate.error
   const disabled =
-    (isSurveyActive && activeDisabled) || !hasSurveyUpdatePermission
+    (isSurveyActive && activeDisabled) ||
+    !hasSurveyUpdatePermission ||
+    isTypeChangeQueued
+  // An active survey keeps the question type, only its theme can be changed
+  const onlyType = isSurveyActive ? focused?.type : undefined
 
   const questionTypeSelectorPopover = (
     <Popover
@@ -33,6 +50,7 @@ export const QuestionTypeAttribute = ({
           })
         }
         attributeTypeSelector={true}
+        onlyType={onlyType}
       />
     </Popover>
   )

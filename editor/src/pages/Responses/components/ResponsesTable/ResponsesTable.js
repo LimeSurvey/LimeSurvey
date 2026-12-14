@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   useReactTable,
   getCoreRowModel,
@@ -22,7 +22,8 @@ import {
   readColumnVisibility,
   writeColumnVisibility,
 } from '../../utils'
-import { Toast } from 'helpers'
+import { Toast, getSurveyDateFormatsByLanguage } from 'helpers'
+import { useUserDateFormat } from 'hooks'
 
 import { BulkActions, ResponseDetailView } from '../'
 import { ResponseModals } from '../'
@@ -57,6 +58,7 @@ export const ResponsesTable = ({
   onResponseModalClose = () => {},
 }) => {
   const [firstLoad, setFirstLoad] = useState(true)
+  const userDateFormat = useUserDateFormat('MM-DD-YYYY')
   const [data, setData] = useState([])
   const [columns, setColumns] = useState([])
   const [rowSelection, setRowSelection] = useState({})
@@ -76,6 +78,15 @@ export const ResponsesTable = ({
   const [showFiltersColumn, setShowFiltersColumn] = useState(false)
   const [showQuestionComponent, setShowQuestionComponent] = useState(false)
   const [showSurveyDetails, setShowSurveyDetails] = useState(false)
+  // Built once per survey, so the date questions' settings aren't computed again on every render
+  const surveySettings = useMemo(
+    () => ({
+      showNoAnswer: survey.showNoAnswer,
+      languages: survey.languages,
+      dateFormats: getSurveyDateFormatsByLanguage(survey),
+    }),
+    [survey.showNoAnswer, survey.languages, survey.languageSettings]
+  )
   const [columnVisibility, setColumnVisibility] = useState({})
   const cellQuestionInfoRef = useRef({})
   const [showResponseInfoOnNextPage, setShowResponseInfoOnNextPage] =
@@ -287,9 +298,14 @@ export const ResponsesTable = ({
 
     setFirstLoad(false)
     setData(
-      generateData(responsesData.responses, survey.language, generatedColumns)
+      generateData(
+        responsesData.responses,
+        survey.language,
+        generatedColumns,
+        userDateFormat
+      )
     )
-  }, [responsesData, survey])
+  }, [responsesData, survey, userDateFormat])
 
   useEffect(() => {
     // set the columns order only once after the columns are generated and then control it with the columns manager.
@@ -531,6 +547,7 @@ export const ResponsesTable = ({
               pinnedColumns={pinnedColumns}
               setPinnedColumns={setPinnedColumns}
               table={table}
+              sortableColumns={responsesData._meta?.sortableColumns}
             />
             <ResponsesTableBody
               cellQuestionInfoRef={cellQuestionInfoRef}
@@ -612,10 +629,7 @@ export const ResponsesTable = ({
         saveTimings={survey.saveTimings}
         QuestionComponent={
           <QuestionPreview
-            surveySettings={{
-              showNoAnswer: survey.showNoAnswer,
-              languages: survey.languages,
-            }}
+            surveySettings={surveySettings}
             language={survey.language}
             valueInfo={cellQuestionInfoRef.current}
             onSave={(valueInfo) =>
