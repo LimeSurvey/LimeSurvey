@@ -46,14 +46,17 @@ $(document).on('ready  pjax:scriptcomplete', function(){
             }).done(function (response) {
                 if (response && response.loggedIn && response.hasPermission && !response.error && response.outputType === 'jsonoutputhtml') {
                     $status.text('');
-                    // The result replaced the button. If focus was lost with it, move focus to the result heading, so it
-                    // is announced. If the user has moved on to another field meanwhile, leave focus there and only announce.
+                    // The result replaced the button. If focus was lost with it, move focus to the result heading.
+                    // If the user has moved on to another field meanwhile, leave focus there.
                     if (!document.activeElement || document.activeElement === document.body) {
                         $('#global-settings-storage-heading').trigger('focus');
-                    } else {
-                        // Announce the storage totals (the first list of the result)
-                        $status.text($.trim($('#global-settings-storage dl').first().text().replace(/\s+/g, ' ')));
                     }
+                    // Focusing the heading only reads "Overview": also announce the storage totals (the first list of
+                    // the result). Set a moment later, so the announcement isn't dropped in favour of the focus change.
+                    var totals = $.trim($('#global-settings-storage dl').first().text().replace(/\s+/g, ' '));
+                    setTimeout(function () {
+                        $status.text(totals);
+                    }, 500);
                     return;
                 }
                 $status.text('');
