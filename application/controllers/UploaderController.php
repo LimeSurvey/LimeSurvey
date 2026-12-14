@@ -500,6 +500,11 @@ class UploaderController extends SurveyController
      * file's ownership is checked only against genuine upload answers and never
      * against a free-text answer a participant could craft to look like a file list.
      *
+     * The companion "_Cfilecount" field shares the file upload question type but
+     * only holds the number of files, and its value is stored unfiltered on save.
+     * It is excluded here so a forged file list posted to it cannot establish
+     * ownership of another respondent's file.
+     *
      * @param Survey $oSurvey the survey
      * @param string $language the survey language
      * @return string[] the field names of the file upload questions
@@ -509,7 +514,11 @@ class UploaderController extends SurveyController
         $fieldMap = createFieldMap($oSurvey, 'short', false, false, $language);
         $uploadFieldNames = [];
         foreach ($fieldMap as $fieldName => $fieldInfo) {
-            if (isset($fieldInfo['type']) && $fieldInfo['type'] === Question::QT_VERTICAL_FILE_UPLOAD) {
+            if (
+                isset($fieldInfo['type'])
+                && $fieldInfo['type'] === Question::QT_VERTICAL_FILE_UPLOAD
+                && ($fieldInfo['aid'] ?? '') !== 'filecount'
+            ) {
                 $uploadFieldNames[] = $fieldName;
             }
         }
