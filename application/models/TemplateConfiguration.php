@@ -776,7 +776,8 @@ class TemplateConfiguration extends TemplateConfig
                         "action"  => "templatecopy",
                         "newname" => [ "value" => "extends_" . $templateName,
                                         "type" => "text",
-                                        "class" => "form-control col-md-12" ]
+                                        "class" => "form-control col-md-12",
+                                        "label" => gT('New theme name:') ]
                         ]),
                 ]
             ];
@@ -807,7 +808,7 @@ class TemplateConfiguration extends TemplateConfig
         $dropdownItems[] = [
             'title'            => gT('Reset'),
             'url'              => $sResetUrl,
-            'linkId'           => 'remove_fromdb_link_' . $this->id,
+            'linkId'           => 'reset_link_' . $this->id,
             'linkClass'        => 'selector--ConfirmModal ',
             'iconClass'        => 'ri-refresh-line text-warning',
             'enabledCondition' => App()->getController()->action->id !== "surveysgroups",

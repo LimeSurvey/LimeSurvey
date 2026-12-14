@@ -47,6 +47,7 @@ echo viewHelper::getViewTestTag('templateOptions');
                     <h3><?php eT('Available survey themes:'); ?></h3>
                     <div id="templates_no_db" >
                         <table class="items table table-hover">
+                            <caption class="visually-hidden"><?php eT('Available survey themes'); ?></caption>
                             <thead>
                             <tr>
                                 <th><?php eT('Preview'); ?></th>
@@ -54,7 +55,7 @@ echo viewHelper::getViewTestTag('templateOptions');
                                 <th><?php eT('Description'); ?></th>
                                 <th><?php eT('Type'); ?></th>
                                 <th><?php eT('Extends'); ?></th>
-                                <th></th>
+                                <th><?php eT('Action'); ?></th>
                             </tr>
                             </thead>
 
@@ -116,7 +117,8 @@ echo viewHelper::getViewTestTag('templateOptions');
                                                        data-button-no="<?= gT('Cancel'); ?>"
                                                        data-button-yes="<?= gT('Delete'); ?>"
                                                        title="<?php eT('Delete'); ?>"
-                                                       class="btn btn-danger btn-sm selector--ConfirmModal">
+                                                       class="btn btn-danger btn-sm selector--ConfirmModal"
+                                                       role="button">
                                                         <span class="ri-delete-bin-fill"></span>
                                                         <?php eT('Delete'); ?>
                                                     </a>
@@ -137,11 +139,12 @@ echo viewHelper::getViewTestTag('templateOptions');
                     <h3><?php eT('Broken survey themes'); ?></h3>
                     <div id="thembes_broken" >
                         <table class="items table table-hover">
+                            <caption class="visually-hidden"><?php eT('Broken survey themes'); ?></caption>
                             <thead>
                             <tr>
                                 <th><?php eT('Name'); ?></th>
                                 <th><?php eT('Error message'); ?></th>
-                                <th></th>
+                                <th><?php eT('Action'); ?></th>
                             </tr>
                             </thead>
 
@@ -171,7 +174,8 @@ echo viewHelper::getViewTestTag('templateOptions');
                                                    data-button-no="<?= gT('Cancel'); ?>"
                                                    data-button-yes="<?= gT('Delete'); ?>"
                                                    title="<?php eT('Delete'); ?>"
-                                                   class="btn btn-danger btn-sm selector--ConfirmModal">
+                                                   class="btn btn-danger btn-sm selector--ConfirmModal"
+                                                   role="button">
                                                     <span class="ri-delete-bin-fill"></span>
                                                     <?php eT('Delete'); ?>
                                                 </a>
@@ -191,6 +195,7 @@ echo viewHelper::getViewTestTag('templateOptions');
                     <h3><?php eT('Deprecated survey themes:'); ?></h3>
                     <div id="deprecatedThemes" >
                         <table class="items table table-hover">
+                            <caption class="visually-hidden"><?php eT('Deprecated survey themes'); ?></caption>
                             <thead>
                             <tr>
                                 <th><?php eT('Name'); ?></th>
@@ -228,13 +233,14 @@ echo viewHelper::getViewTestTag('templateOptions');
                 <h2 class="h3"><?php eT('Available admin themes:'); ?></h2>
                 <div id="admin_themes">
                     <table class="items table table-hover">
+                        <caption class="visually-hidden"><?php eT('Available admin themes'); ?></caption>
                         <thead>
                         <tr>
                             <th><?php eT('Preview'); ?></th>
                             <th><?php eT('Folder'); ?></th>
                             <th><?php eT('Description'); ?></th>
                             <th><?php eT('Type'); ?></th>
-                            <th></th>
+                            <th><?php eT('Action'); ?></th>
                         </tr>
                         </thead>
                         <tbody>

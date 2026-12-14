@@ -688,6 +688,7 @@ class TemplateManifest extends TemplateConfiguration
               data-button-yes="' . gT('Delete') . '"
               data-button-type="btn-danger"
               title="' . gT('Delete') . '"
+              role="button"
               class="btn btn-danger btn-sm selector--ConfirmModal">
                   <span class="ri-delete-bin-fill "></span>
                   ' . gT('Delete') . '
