@@ -98,6 +98,15 @@ class SurveymenuEntries extends LSActiveRecord
         }
     }
 
+    /**
+     * Adds a menu entry to a survey menu, e.g. for a plugin.
+     * When the entry can't be saved (e.g. a link with a scheme that is not allowed), the validation errors are logged.
+     * @param integer $menuId the ID of the survey menu
+     * @param array $menuEntryArray the settings of the entry: name, title, menu_title, menu_description, menu_icon,
+     *   menu_icon_type, menu_link, linkExternal, hideOnSurveyState, manualParams, addSurveyId, addQuestionGroupId,
+     *   addQuestionId, and optionally permission, permission_grade and pjaxed
+     * @return integer|null the ID of the new entry, null when it was not saved
+     */
     public static function staticAddMenuEntry($menuId, $menuEntryArray)
     {
         $oSurveymenuEntries = new SurveymenuEntries();
@@ -139,7 +148,17 @@ class SurveymenuEntries extends LSActiveRecord
         $oSurveymenuEntries->created_at = date('Y-m-d H:i:s');
         $oSurveymenuEntries->created_by = Yii::app()->user->getId();
 
-        $oSurveymenuEntries->save();
+        if (!$oSurveymenuEntries->save()) {
+            Yii::log(
+                sprintf(
+                    'Survey menu entry "%s" was not added: %s',
+                    $oSurveymenuEntries->name,
+                    json_encode($oSurveymenuEntries->getErrors())
+                ),
+                CLogger::LEVEL_ERROR,
+                'application.model.SurveymenuEntries'
+            );
+        }
         return $oSurveymenuEntries->getPrimaryKey();
     }
 

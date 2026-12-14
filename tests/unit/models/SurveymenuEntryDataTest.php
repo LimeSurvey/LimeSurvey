@@ -152,6 +152,40 @@ class SurveymenuEntryDataTest extends TestBaseClass
     }
 
     /**
+     * A plugin entry with an allowed link is added, one with a link that is refused is not added and returns null.
+     * @return void
+     */
+    public function testStaticAddMenuEntryOnlyAddsValidEntries()
+    {
+        $menuEntryArray = [
+            'name' => 'testpluginentry',
+            'title' => 'Test plugin entry',
+            'menu_title' => 'Test plugin entry',
+            'menu_description' => 'Test plugin entry',
+            'menu_icon' => 'ri-link',
+            'menu_icon_type' => 'remix',
+            'menu_link' => 'javascript://comment',
+            'linkExternal' => true,
+            'hideOnSurveyState' => false,
+            'manualParams' => '',
+            'addSurveyId' => false,
+            'addQuestionGroupId' => false,
+            'addQuestionId' => false,
+        ];
+        try {
+            $this->assertNull(\SurveymenuEntries::staticAddMenuEntry(1, $menuEntryArray));
+            $this->assertNull(\SurveymenuEntries::model()->findByAttributes(['name' => 'testpluginentry']));
+
+            $menuEntryArray['menu_link'] = 'https://www.example.org';
+            $entryId = \SurveymenuEntries::staticAddMenuEntry(1, $menuEntryArray);
+            $this->assertNotNull($entryId);
+            $this->assertSame('https://www.example.org', \SurveymenuEntries::model()->findByPk($entryId)->menu_link);
+        } finally {
+            \SurveymenuEntries::model()->deleteAllByAttributes(['name' => 'testpluginentry']);
+        }
+    }
+
+    /**
      * Links with a scheme that must not be used in the side menu.
      * @return array the links, one per data set
      */
