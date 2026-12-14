@@ -77,7 +77,7 @@ class UploaderController extends SurveyController
         }
         if ($sFileGetContentFiltered) {
             // Only files this session owns may be read (see resolveOwnedUploadDir)
-            $sFileDir = self::resolveOwnedUploadDir($sFileGetContentFiltered, $sessionState, $tempdir, $uploaddir, $oSurvey, $sLanguage);
+            $sFileDir = self::resolveOwnedUploadDir($sFileGetContentFiltered, $sessionState, $tempdir, $uploaddir, $oSurvey, self::getUploadFieldNames($oSurvey, $sLanguage));
             if (is_file($sFileDir . $sFileGetContentFiltered)) {
                 // Validate file before else 500 error by getMimeType
                 $mimeType = LSFileHelper::getMimeType($sFileDir . $sFileGetContentFiltered, null, false);
@@ -92,13 +92,14 @@ class UploaderController extends SurveyController
             }
         } elseif ($bDelete) {
             // A saved file may only be deleted from the session's own response (see resolveOwnedUploadDir)
-            $sFileDir = self::resolveOwnedUploadDir($sFileNameFiltered, $sessionState, $tempdir, $uploaddir, $oSurvey, $sLanguage);
+            $uploadFieldNames = self::getUploadFieldNames($oSurvey, $sLanguage);
+            $sFileDir = self::resolveOwnedUploadDir($sFileNameFiltered, $sessionState, $tempdir, $uploaddir, $oSurvey, $uploadFieldNames);
             // Return some json to do a beautiful text
             if (@unlink($sFileDir . $sFileNameFiltered)) {
                 // Keep the session answer in step with the deletion of a saved file,
                 // only once it is really gone, so a failed delete can be retried
                 if (substr($sFileNameFiltered, 0, 3) == 'fu_') {
-                    $sessionState->removeSavedUploadFile($sFileNameFiltered, self::getUploadFieldNames($oSurvey, $sLanguage));
+                    $sessionState->removeSavedUploadFile($sFileNameFiltered, $uploadFieldNames);
                 }
                 echo sprintf(gT('File %s deleted'), CHtml::encode($sOriginalFileName));
             } else {
@@ -478,17 +479,17 @@ class UploaderController extends SurveyController
      * @param string $tempdir the configured temp directory
      * @param string $uploaddir the configured upload directory
      * @param Survey $survey the survey the file belongs to
-     * @param string $language the survey language, to build the field map
+     * @param string[] $uploadFieldNames the field names of the file upload questions (see getUploadFieldNames)
      * @return string the directory holding the file, with a trailing slash
      * @throws CHttpException 400 on an unknown prefix, 403 when the saved file is not owned
      */
-    private static function resolveOwnedUploadDir($filename, SurveySessionState $sessionState, $tempdir, $uploaddir, $survey, $language)
+    private static function resolveOwnedUploadDir($filename, SurveySessionState $sessionState, $tempdir, $uploaddir, $survey, array $uploadFieldNames)
     {
         if (substr((string) $filename, 0, 6) == 'futmp_') {
             return $tempdir . '/upload/';
         }
         if (substr((string) $filename, 0, 3) == 'fu_') {
-            if (!$sessionState->ownsSavedUploadFile($filename, self::getUploadFieldNames($survey, $language))) {
+            if (!$sessionState->ownsSavedUploadFile($filename, $uploadFieldNames)) {
                 throw new CHttpException(403);
             }
             return "{$uploaddir}/surveys/{$survey->sid}/files/";
