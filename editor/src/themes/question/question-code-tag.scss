@@ -145,11 +145,12 @@
 
 .subquestion-relevance-help-example {
   display: inline-block;
-  padding: 4px 12px;
+  padding: 0 12px;
   line-height: $line-height-20;
   border-radius: 999px;
   background: $grape;
   color: $white;
+  font-family: inherit;
   font-size: $font-size-xs;
 }
 
