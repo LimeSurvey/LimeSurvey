@@ -23,10 +23,16 @@ $(document).on('ready  pjax:scriptcomplete', function(){
     });
 
     var getStorageUrl = '';
+    // Only one calculation at a time: a second one would end the loading state of the first too early
+    var storageRequestPending = false;
     $('#global-settings-calculate-storage').on(
         'click',
         function(ev) {
             ev.preventDefault();
+            if (storageRequestPending) {
+                return false;
+            }
+            storageRequestPending = true;
             var url = $('input[name="global-settings-storage-url"]').val();
             var $container = $('#global-settings-storage');
             var $status = $('#global-settings-storage-status');
@@ -39,9 +45,15 @@ $(document).on('ready  pjax:scriptcomplete', function(){
                 method: 'GET'
             }).done(function (response) {
                 if (response && response.loggedIn && response.hasPermission && !response.error && response.outputType === 'jsonoutputhtml') {
-                    // The result replaces the focused button: move focus to the result heading, so it is announced
                     $status.text('');
-                    $('#global-settings-storage-heading').trigger('focus');
+                    // The result replaced the button. If focus was lost with it, move focus to the result heading, so it
+                    // is announced. If the user has moved on to another field meanwhile, leave focus there and only announce.
+                    if (!document.activeElement || document.activeElement === document.body) {
+                        $('#global-settings-storage-heading').trigger('focus');
+                    } else {
+                        // Announce the storage totals (the first list of the result)
+                        $status.text($.trim($('#global-settings-storage dl').first().text().replace(/\s+/g, ' ')));
+                    }
                     return;
                 }
                 $status.text('');
@@ -57,6 +69,7 @@ $(document).on('ready  pjax:scriptcomplete', function(){
                     $error.text($error.data('error'));
                 }
             }).always(function () {
+                storageRequestPending = false;
                 $container.attr('aria-busy', 'false');
             });
             return false;
