@@ -33,7 +33,8 @@ class ParticipantAttributeDescriptionHtmlTest extends TestBaseClass
 
     /**
      * Returns the participant attribute settings with the given description for attribute_1,
-     * and a description with a "<" that is not a tag for attribute_2.
+     * descriptions with a "<" that is not a tag for attribute_2 and attribute_5, the same with a tag for attribute_3,
+     * and no description text for attribute_4.
      * @param string $description The description of attribute_1
      * @return array<string, array> Attribute settings, keyed by attribute name
      */
@@ -49,6 +50,9 @@ class ParticipantAttributeDescriptionHtmlTest extends TestBaseClass
         return [
             'attribute_1' => ['description' => $description] + $settings,
             'attribute_2' => ['description' => 'Age <18 years'] + $settings,
+            'attribute_3' => ['description' => 'Age <18 years <b>old</b>'] + $settings,
+            'attribute_4' => ['description' => null] + $settings,
+            'attribute_5' => ['description' => 'Q1<Q2 test'] + $settings,
         ];
     }
 
@@ -70,7 +74,7 @@ class ParticipantAttributeDescriptionHtmlTest extends TestBaseClass
 
     /**
      * A survey file with HTML in an attribute description is imported with the description as tag-free text,
-     * and a description with a "<" that is not a tag keeps its text.
+     * a "<" that is not a tag stays in the text, and a missing description text is imported as empty text.
      * @return void
      */
     public function testImportRemovesTagsFromAttributeDescriptions(): void
@@ -90,6 +94,9 @@ class ParticipantAttributeDescriptionHtmlTest extends TestBaseClass
         $this->assertSame('Test "quoted" & more', $attributes['attribute_1']['description']);
         $this->assertSame('N', $attributes['attribute_1']['mandatory']);
         $this->assertSame('Age <18 years', $attributes['attribute_2']['description']);
+        $this->assertSame('Age <18 years old', $attributes['attribute_3']['description']);
+        $this->assertSame('', $attributes['attribute_4']['description']);
+        $this->assertSame('Q1<Q2 test', $attributes['attribute_5']['description']);
     }
 
     /**

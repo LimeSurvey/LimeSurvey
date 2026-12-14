@@ -554,7 +554,10 @@ class Survey extends LSActiveRecord implements PermissionInterface
         );
     }
 
-    /** @inheritdoc */
+    /**
+     * Returns the validation rules of the survey model
+     * @return array The validation rules
+     */
     public function rules()
     {
         return array(
@@ -688,8 +691,9 @@ class Survey extends LSActiveRecord implements PermissionInterface
     }
 
     /**
-     * Removes HTML tags from the participant attribute descriptions, as the participant attribute editor does.
-     * Descriptions without a tag keep their text, like "Age <18", which strip_tags would cut.
+     * Removes HTML tags from the participant attribute descriptions and makes every description a string.
+     * Only complete tags are removed: Other "<" stay, like in "Age <18" or "Q1<Q2 test", which strip_tags would cut.
+     * Every output encodes the descriptions, so what stays is shown as text.
      * @param string|null $attributeDescriptions The JSON-encoded participant attribute settings
      * @return string|null The attribute settings with tag-free descriptions, unchanged if there was nothing to remove
      */
@@ -704,17 +708,18 @@ class Survey extends LSActiveRecord implements PermissionInterface
         }
         $changed = false;
         foreach ($attributes as $name => $attribute) {
-            if (
-                is_array($attribute)
-                && isset($attribute['description'])
-                && is_string($attribute['description'])
-                && preg_match('/<[a-z!\/?]/i', $attribute['description'])
-            ) {
-                $description = strip_tags($attribute['description']);
-                if ($description !== $attribute['description']) {
-                    $attributes[$name]['description'] = $description;
-                    $changed = true;
-                }
+            if (!is_array($attribute) || !array_key_exists('description', $attribute)) {
+                continue;
+            }
+            $description = is_scalar($attribute['description']) ? (string) $attribute['description'] : '';
+            // Repeated, since removing a tag can join the text around it into a new one
+            do {
+                $previous = $description;
+                $description = preg_replace('/<[a-z!\/?][^<>]*>/i', '', $description);
+            } while ($description !== $previous);
+            if ($description !== $attribute['description']) {
+                $attributes[$name]['description'] = $description;
+                $changed = true;
             }
         }
         return $changed ? json_encode($attributes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : $attributeDescriptions;
