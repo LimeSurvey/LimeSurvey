@@ -181,7 +181,8 @@ class SurveymenuEntryDataTest extends TestBaseClass
             $this->assertNotNull($entryId);
             $this->assertSame('https://www.example.org', \SurveymenuEntries::model()->findByPk($entryId)->menu_link);
         } finally {
-            \SurveymenuEntries::model()->deleteAllByAttributes(['name' => 'testpluginentry']);
+            // Plain delete: the plugin events of the model are not available when another test left the update mode on
+            \Yii::app()->db->createCommand()->delete('{{surveymenu_entries}}', 'name = :name', [':name' => 'testpluginentry']);
         }
     }
 
