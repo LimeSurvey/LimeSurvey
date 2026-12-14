@@ -44,12 +44,16 @@ var TemplateCoreClass = function () {
                         $modal.attr('aria-labelledby', $body.attr('id')).removeAttr('aria-describedby');
                     }
                 }
-                /* Move keyboard focus to the message when the dialog opens (tabindex comes from aSurveyInfo.attr.modalbody, added here for themes not using it) */
-                if (!$body.is('[tabindex]')) {
-                    $body.attr('tabindex', '-1');
-                }
+                /* After Bootstrap focused the dialog itself, move the focus to the close button of the header:
+                 * the first element that leaves the dialog, never "Continue without answering" (W3C APG dialog pattern) */
                 $modal.one('shown.bs.modal', function () {
-                    $body.trigger('focus');
+                    var $close = $modal.find('.modal-header [data-bs-dismiss="modal"]').first();
+                    if ($close.length) {
+                        $close.trigger('focus');
+                    } else {
+                        /* No close button in the header (theme without it): the message gets the focus, as before */
+                        $body.attr('tabindex', '-1').trigger('focus');
+                    }
                 });
                 /* Bracket the dialog with two invisible, focusable nodes while it is open, as in the W3C modal dialog example
                  * (https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/dialog/): focus never leaves the document,
