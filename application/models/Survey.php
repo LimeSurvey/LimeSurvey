@@ -621,6 +621,8 @@ class Survey extends LSActiveRecord implements PermissionInterface
             array('bouncetime', 'numerical', 'integerOnly' => true, 'allowEmpty' => true),
             array('navigationdelay', 'numerical', 'integerOnly' => true, 'allowEmpty' => true),
             array('template', 'filter', 'filter' => array($this, 'filterTemplateSave')),
+            // Same as the participant attribute editor: Import and RemoteControl must not store HTML in the descriptions
+            array('attributedescriptions', 'filter', 'filter' => array($this, 'filterAttributeDescriptions')),
             array('language', 'LSYii_Validators', 'isLanguage' => true),
             array('language', 'required', 'on' => 'insert'),
             array('language', 'LSYii_FilterValidator', 'filter' => 'trim', 'skipOnEmpty' => true),
@@ -683,6 +685,39 @@ class Survey extends LSActiveRecord implements PermissionInterface
     public static function getInvalidTokenLengthMessage()
     {
         return sprintf(gT('Access code length must be between %d and %d.'), Token::MIN_LENGTH, Token::MAX_LENGTH);
+    }
+
+    /**
+     * Removes HTML tags from the participant attribute descriptions, as the participant attribute editor does.
+     * Descriptions without a tag keep their text, like "Age <18", which strip_tags would cut.
+     * @param string|null $attributeDescriptions The JSON-encoded participant attribute settings
+     * @return string|null The attribute settings with tag-free descriptions, unchanged if there was nothing to remove
+     */
+    public function filterAttributeDescriptions($attributeDescriptions)
+    {
+        if (!is_string($attributeDescriptions) || $attributeDescriptions === '') {
+            return $attributeDescriptions;
+        }
+        $attributes = json_decode($attributeDescriptions, true);
+        if (!is_array($attributes)) {
+            return $attributeDescriptions;
+        }
+        $changed = false;
+        foreach ($attributes as $name => $attribute) {
+            if (
+                is_array($attribute)
+                && isset($attribute['description'])
+                && is_string($attribute['description'])
+                && preg_match('/<[a-z!\/?]/i', $attribute['description'])
+            ) {
+                $description = strip_tags($attribute['description']);
+                if ($description !== $attribute['description']) {
+                    $attributes[$name]['description'] = $description;
+                    $changed = true;
+                }
+            }
+        }
+        return $changed ? json_encode($attributes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : $attributeDescriptions;
     }
 
     /**
