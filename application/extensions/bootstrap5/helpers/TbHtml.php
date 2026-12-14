@@ -4593,7 +4593,8 @@ EOD;
         // The close button only shows an icon: it needs an accessible name.
         // With a visible close label that label is the name.
         if ($closeLabel === self::CLOSE_TEXT) {
-            TbArray::defaultValue('aria-label', gT('Close'), $closeOptions);
+            // Unescaped: the attribute value is encoded when the button is rendered
+            TbArray::defaultValue('aria-label', gT('Close', 'unescaped'), $closeOptions);
         }
         $closeButton = self::closeButton($closeLabel, $closeOptions);
         self::addCssClass('modal-title', $headingOptions);

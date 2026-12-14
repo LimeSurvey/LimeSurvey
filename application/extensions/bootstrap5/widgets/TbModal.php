@@ -117,7 +117,9 @@ class TbModal extends CWidget
     public $footer;
 
     /**
-     * Widget's initialization method
+     * Initializes the widget and renders the opening markup of the modal and its header.
+     * The dialog is named by its title (aria-labelledby) when a header is set.
+     * @return void
      */
     public function init()
     {
