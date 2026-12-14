@@ -95,12 +95,7 @@ class UploaderController extends SurveyController
             $uploadFieldNames = self::getUploadFieldNames($oSurvey, $sLanguage);
             $sFileDir = self::resolveOwnedUploadDir($sFileNameFiltered, $sessionState, $tempdir, $uploaddir, $oSurvey, $uploadFieldNames);
             // Return some json to do a beautiful text
-            if (@unlink($sFileDir . $sFileNameFiltered)) {
-                // Keep the session answer in step with the deletion of a saved file,
-                // only once it is really gone, so a failed delete can be retried
-                if (substr($sFileNameFiltered, 0, 3) == 'fu_') {
-                    $sessionState->removeSavedUploadFile($sFileNameFiltered, $uploadFieldNames);
-                }
+            if (self::deleteUploadFile($sFileDir, $sFileNameFiltered, $sessionState, $uploadFieldNames)) {
                 echo sprintf(gT('File %s deleted'), CHtml::encode($sOriginalFileName));
             } else {
                 echo gT('There was an error deleting the file.');
@@ -495,6 +490,28 @@ class UploaderController extends SurveyController
             return "{$uploaddir}/surveys/{$survey->sid}/files/";
         }
         throw new CHttpException(400); // See for debug > 1
+    }
+
+    /**
+     * Deletes an uploaded file. A saved file (fu_…) is removed from the session answer
+     * only once it is really gone: if the delete fails, the participant keeps the file
+     * in their answer and can retry.
+     *
+     * @param string $fileDir the directory holding the file, with a trailing slash
+     * @param string $filename sanitized file name (futmp_… or fu_…)
+     * @param SurveySessionState $sessionState the current survey session
+     * @param string[] $uploadFieldNames the field names of the file upload questions
+     * @return bool whether the file was deleted
+     */
+    private static function deleteUploadFile($fileDir, $filename, SurveySessionState $sessionState, array $uploadFieldNames)
+    {
+        if (!@unlink($fileDir . $filename)) {
+            return false;
+        }
+        if (substr($filename, 0, 3) == 'fu_') {
+            $sessionState->removeSavedUploadFile($filename, $uploadFieldNames);
+        }
+        return true;
     }
 
     /**

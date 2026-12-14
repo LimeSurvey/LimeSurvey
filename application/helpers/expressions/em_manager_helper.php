@@ -9452,39 +9452,12 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                                         }
                                     }
                                     // Move the (unmoved, temp) files from temp to files directory.
-                                    $tmp = $LEM->surveyOptions['tempdir'] . 'upload' . DIRECTORY_SEPARATOR;
-                                    $keptFiles = [];
-                                    // Check all possible file uploads
-                                    foreach ($aFiles as $file) {
-                                        // A crafted answer may hold anything: drop entries that are not a file description
-                                        if (!is_object($file) || !isset($file->name, $file->filename) || !is_string($file->name) || !is_string($file->filename)) {
-                                            continue;
-                                        }
-                                        $file->name = sanitize_filename($file->name, false, false, true);
-                                        $file->filename = get_absolute_path($file->filename);
-                                        // Only a single pending upload file (futmp_…), never the temp directory itself or a subdirectory
-                                        $isPendingUpload = strpos($file->filename, 'futmp_') === 0
-                                            && basename($file->filename) === $file->filename
-                                            && is_file($tmp . $file->filename);
-                                        if ($isPendingUpload) {
-                                            // A pending file submitted from this session: move it into the response
-                                            $sDestinationFileName = 'fu_' . randomChars(15);
-                                            if (!is_dir($LEM->surveyOptions['target'])) {
-                                                mkdir($LEM->surveyOptions['target'], 0777, true);
-                                            }
-                                            if (!rename($tmp . $file->filename, $LEM->surveyOptions['target'] . $sDestinationFileName)) {
-                                                echo "Error moving file to target destination";
-                                            }
-                                            $file->filename = $sDestinationFileName;
-                                        } elseif (!in_array($file->filename, $previousSavedNames, true)) {
-                                            // Neither a pending upload of this session nor already part of this
-                                            // response: a foreign file name was injected into the answer, drop it.
-                                            continue;
-                                        }
-                                        /* Sanitize size */
-                                        $file->size = floatval($file->size ?? 0);
-                                        $keptFiles[] = $file;
-                                    }
+                                    $keptFiles = self::filterPostedUploadFiles(
+                                        $aFiles,
+                                        $previousSavedNames,
+                                        $LEM->surveyOptions['tempdir'] . 'upload' . DIRECTORY_SEPARATOR,
+                                        $LEM->surveyOptions['target']
+                                    );
                                     // The min/max number of files checks use the count field: base it on the kept files, not the posted count
                                     $uploadFileCounts[$sq . '_Cfilecount'] = count($keptFiles);
                                     if (!empty($keptFiles)) {
@@ -9539,6 +9512,54 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             $sessionState->setFieldValue($_POST['timerquestion'], sanitize_float($_POST[$_POST['timerquestion']]));
         }
         return $updatedValues;
+    }
+
+    /**
+     * Keeps only the posted files a file upload answer may hold: pending uploads of this
+     * session (futmp_…), which are moved into the response, and files already saved in
+     * this response. Anything else, including entries that are not a file description,
+     * is dropped.
+     *
+     * @param array $files the decoded posted answer
+     * @param string[] $previousSavedNames the saved file names (fu_…) already in this response
+     * @param string $tmpDir the temp upload directory, with a trailing separator
+     * @param string $targetDir the directory of the survey's saved files, with a trailing separator
+     * @return stdClass[] the kept files, with their final file name and a sanitized name and size
+     */
+    private static function filterPostedUploadFiles(array $files, array $previousSavedNames, $tmpDir, $targetDir)
+    {
+        $keptFiles = [];
+        foreach ($files as $file) {
+            // A crafted answer may hold anything: drop entries that are not a file description
+            if (!is_object($file) || !isset($file->name, $file->filename) || !is_string($file->name) || !is_string($file->filename) || $file->filename === '') {
+                continue;
+            }
+            $file->name = sanitize_filename($file->name, false, false, true);
+            $file->filename = get_absolute_path($file->filename);
+            // Only a single pending upload file (futmp_…), never the temp directory itself or a subdirectory
+            $isPendingUpload = strpos($file->filename, 'futmp_') === 0
+                && basename($file->filename) === $file->filename
+                && is_file($tmpDir . $file->filename);
+            if ($isPendingUpload) {
+                // A pending file submitted from this session: move it into the response
+                $destinationFileName = 'fu_' . randomChars(15);
+                if (!is_dir($targetDir)) {
+                    mkdir($targetDir, 0777, true);
+                }
+                if (!rename($tmpDir . $file->filename, $targetDir . $destinationFileName)) {
+                    echo "Error moving file to target destination";
+                }
+                $file->filename = $destinationFileName;
+            } elseif (!in_array($file->filename, $previousSavedNames, true)) {
+                // Neither a pending upload of this session nor already part of this
+                // response: a foreign file name was injected into the answer, drop it.
+                continue;
+            }
+            /* Sanitize size */
+            $file->size = floatval($file->size ?? 0);
+            $keptFiles[] = $file;
+        }
+        return $keptFiles;
     }
 
     /**

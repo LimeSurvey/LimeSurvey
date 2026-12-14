@@ -1,0 +1,131 @@
+<?php
+
+namespace ls\tests\unit\helpers;
+
+use LimeExpressionManager;
+use ls\tests\TestBaseClass;
+use ReflectionMethod;
+
+/**
+ * Tests which posted files a file upload answer may keep (issue #20954):
+ * pending uploads of the session are moved into the response, saved files of
+ * the response are kept, everything else is dropped.
+ *
+ * @group fileupload
+ */
+class FilterPostedUploadFilesTest extends TestBaseClass
+{
+    /** @var string Temp upload directory of the test, with a trailing separator */
+    private $tmpDir;
+
+    /** @var string Saved files directory of the test, with a trailing separator */
+    private $targetDir;
+
+    public function setUp(): void
+    {
+        parent::setUp();
+        $baseDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ls_upload_test_' . bin2hex(random_bytes(6));
+        $this->tmpDir = $baseDir . DIRECTORY_SEPARATOR . 'upload' . DIRECTORY_SEPARATOR;
+        $this->targetDir = $baseDir . DIRECTORY_SEPARATOR . 'files' . DIRECTORY_SEPARATOR;
+        mkdir($this->tmpDir, 0777, true);
+    }
+
+    public function tearDown(): void
+    {
+        $baseDir = dirname($this->tmpDir);
+        if (is_dir($baseDir)) {
+            $iterator = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($baseDir, \FilesystemIterator::SKIP_DOTS),
+                \RecursiveIteratorIterator::CHILD_FIRST
+            );
+            foreach ($iterator as $item) {
+                $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+            }
+            rmdir($baseDir);
+        }
+        parent::tearDown();
+    }
+
+    /**
+     * Calls the private LimeExpressionManager::filterPostedUploadFiles() with a posted JSON answer.
+     *
+     * @param string $postedJson the posted answer
+     * @param string[] $previousSavedNames the saved file names already in the response
+     * @return \stdClass[] the kept files
+     */
+    private function filter(string $postedJson, array $previousSavedNames = []): array
+    {
+        $method = new ReflectionMethod(LimeExpressionManager::class, 'filterPostedUploadFiles');
+        return $method->invoke(null, json_decode($postedJson), $previousSavedNames, $this->tmpDir, $this->targetDir);
+    }
+
+    /**
+     * @testdox A pending upload is moved into the response under a new fu_ name
+     */
+    public function testPendingUploadIsMovedIntoResponse()
+    {
+        file_put_contents($this->tmpDir . 'futmp_abc123_txt', 'content');
+
+        $kept = $this->filter('[{"name":"report.txt","filename":"futmp_abc123_txt","size":"7.5"}]');
+
+        $this->assertCount(1, $kept);
+        $this->assertStringStartsWith('fu_', $kept[0]->filename);
+        $this->assertFileExists($this->targetDir . $kept[0]->filename);
+        $this->assertFileDoesNotExist($this->tmpDir . 'futmp_abc123_txt');
+        $this->assertSame(7.5, $kept[0]->size);
+    }
+
+    /**
+     * @testdox A saved file of the response is kept, a foreign saved file name is dropped
+     */
+    public function testOnlyOwnSavedFilesAreKept()
+    {
+        $kept = $this->filter(
+            '[{"name":"a.txt","filename":"fu_own","size":1},{"name":"b.txt","filename":"fu_foreign","size":1}]',
+            ['fu_own']
+        );
+
+        $this->assertSame(['fu_own'], array_column($kept, 'filename'));
+    }
+
+    /**
+     * @testdox A file name pointing to the temp directory itself or to a subdirectory moves nothing
+     */
+    public function testTempDirectoryAndSubdirectoriesAreNotMoved()
+    {
+        // Another participant's pending upload, and a pending-looking file in a subdirectory
+        file_put_contents($this->tmpDir . 'futmp_other_txt', 'content');
+        mkdir($this->tmpDir . 'futmp_dir');
+        file_put_contents($this->tmpDir . 'futmp_dir' . DIRECTORY_SEPARATOR . 'futmp_inner_txt', 'content');
+
+        $kept = $this->filter(
+            '[{"name":"a","filename":".","size":1},'
+            . '{"name":"b","filename":"./","size":1},'
+            . '{"name":"c","filename":"futmp_dir","size":1},'
+            . '{"name":"d","filename":"futmp_dir/futmp_inner_txt","size":1}]'
+        );
+
+        $this->assertSame([], $kept);
+        $this->assertFileExists($this->tmpDir . 'futmp_other_txt');
+        $this->assertFileExists($this->tmpDir . 'futmp_dir' . DIRECTORY_SEPARATOR . 'futmp_inner_txt');
+        $this->assertDirectoryDoesNotExist($this->targetDir);
+    }
+
+    /**
+     * @testdox Entries that are not a file description are dropped without an error
+     */
+    public function testInvalidEntriesAreDropped()
+    {
+        $kept = $this->filter(
+            '["x", 1, null, [], {}, {"name":"a"}, {"filename":"fu_own"},'
+            . ' {"name":["a"],"filename":"fu_own"}, {"name":"a","filename":""},'
+            . ' {"name":"a.txt","filename":"fu_own"}]',
+            ['fu_own']
+        );
+
+        // Only the last, complete entry is kept; a missing size becomes 0
+        $this->assertCount(1, $kept);
+        $this->assertSame('fu_own', $kept[0]->filename);
+        $this->assertSame(0.0, $kept[0]->size);
+    }
+}
