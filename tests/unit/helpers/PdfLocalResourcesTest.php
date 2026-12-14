@@ -135,6 +135,45 @@ class PdfLocalResourcesTest extends TestBaseClass
     }
 
     /**
+     * An image next to an SVG file is put in the PDF when the installation is outside the document root.
+     *
+     * TCPDF puts the document root in front of the path of the image next to the SVG file.
+     *
+     * @return void
+     */
+    public function testImageNextToSvgFileIsPutInPdf()
+    {
+        $tempDir = \Yii::app()->getConfig('tempdir');
+        $pngName = 'pdf-local-resources-' . uniqid() . '.png';
+        $svgName = 'pdf-local-resources-' . uniqid() . '.svg';
+        $this->createPng($tempDir . DIRECTORY_SEPARATOR . $pngName);
+        file_put_contents(
+            $tempDir . DIRECTORY_SEPARATOR . $svgName,
+            '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="10" height="10">'
+            . '<image x="0" y="0" width="10" height="10" xlink:href="' . $pngName . '"/></svg>'
+        );
+        $this->createdFiles[] = $tempDir . DIRECTORY_SEPARATOR . $svgName;
+        $this->setConfig('tempurl', '/limesurvey/tmp');
+
+        $previousDocumentRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+        $_SERVER['DOCUMENT_ROOT'] = '/srv/document-root-of-test';
+        try {
+            $outputs = array();
+            foreach (array($tempDir . DIRECTORY_SEPARATOR . $svgName, '/limesurvey/tmp/' . $svgName) as $svgFile) {
+                $pdf = $this->createPdf();
+                $pdf->ImageSVG($svgFile, 10, 10, 10, 10);
+                $outputs[$svgFile] = $pdf->Output('', 'S');
+            }
+        } finally {
+            $_SERVER['DOCUMENT_ROOT'] = $previousDocumentRoot;
+        }
+
+        foreach ($outputs as $svgFile => $output) {
+            $this->assertSame(1, substr_count($output, '/Subtype /Image'), 'Image next to ' . $svgFile);
+        }
+    }
+
+    /**
      * The host of a URL of the installation is compared without case and a doubled slash in the path is ignored.
      *
      * @return void

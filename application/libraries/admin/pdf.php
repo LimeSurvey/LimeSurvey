@@ -1327,7 +1327,11 @@ class pdf extends TCPDF
         } else {
             $candidates[] = $file;
             if ($file[0] === '/') {
-                $candidates = array_merge($candidates, $this->getLocalPathsOfUrl($file));
+                $candidates = array_merge(
+                    $candidates,
+                    $this->getPathsWithoutDocumentRoot($file),
+                    $this->getLocalPathsOfUrl($file)
+                );
             }
         }
         foreach ($candidates as $candidate) {
@@ -1341,6 +1345,25 @@ class pdf extends TCPDF
             }
         }
         return null;
+    }
+
+    /**
+     * Returns the path without the document root of the web server in front of it.
+     *
+     * TCPDF puts the document root in front of every absolute path that does not start with it, including the
+     * paths of images next to an SVG file. When the directories of the installation are not below the document
+     * root, the path without it is the actual file.
+     *
+     * @param string $path Absolute path
+     * @return string[] The path without the document root, empty when the path does not start with it
+     */
+    protected function getPathsWithoutDocumentRoot($path)
+    {
+        $documentRoot = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), '/');
+        if ($documentRoot === '' || strpos($path, $documentRoot . '/') !== 0) {
+            return array();
+        }
+        return array(substr($path, strlen($documentRoot)));
     }
 
     /**
