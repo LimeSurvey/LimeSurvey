@@ -24,6 +24,7 @@ class ParticipantCopyNewAttributeTest extends TestBaseClass
     {
         parent::setUpBeforeClass();
         \Yii::app()->session['loginID'] = 1;
+        \Yii::app()->session['adminlang'] = 'en';
         \Yii::app()->user->setId(1);
 
         self::importSurvey(self::$surveysFolder . '/limesurvey_survey_917744.lss', 1, 191042);
@@ -54,7 +55,7 @@ class ParticipantCopyNewAttributeTest extends TestBaseClass
     }
 
     /**
-     * Deletes the central participant attribute.
+     * Deletes the central participant attribute and resets the admin language.
      *
      * @return void
      */
@@ -62,6 +63,7 @@ class ParticipantCopyNewAttributeTest extends TestBaseClass
     {
         \ParticipantAttributeNameLang::model()->deleteAllByAttributes(['attribute_id' => self::$attributeId]);
         \ParticipantAttributeName::model()->deleteByPk(self::$attributeId);
+        unset(\Yii::app()->session['adminlang']);
         parent::tearDownAfterClass();
     }
 
