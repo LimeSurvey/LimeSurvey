@@ -6,6 +6,7 @@ import { DateCalendar } from '@mui/x-date-pickers/DateCalendar'
 
 import { DateIcon } from 'components/icons'
 import { dayJsHelper } from 'helpers'
+import { useUserDateFormat } from 'hooks'
 
 // A plain input showing a placeholder ("Start date" / "End date") and the chosen
 // date; clicking the input or the calendar icon opens MUI's calendar. The
@@ -23,6 +24,7 @@ export const DateField = ({
   const anchorRef = useRef(null)
   const popoverRef = useRef(null)
   const selected = value ? dayJsHelper(value) : null
+  const dateFormat = useUserDateFormat('MM/DD/YYYY')
 
   const updatePosition = () => {
     const anchor = anchorRef.current
@@ -79,7 +81,7 @@ export const DateField = ({
         readOnly
         className="form-control responses-statistics-filters-date-input"
         placeholder={placeholder}
-        value={selected ? selected.format('MM/DD/YYYY') : ''}
+        value={selected ? selected.format(dateFormat) : ''}
         onClick={() => setOpen((isOpen) => !isOpen)}
       />
       <button
@@ -97,7 +99,10 @@ export const DateField = ({
             className="responses-statistics-filters-date-popover"
             style={{ top: position.top, left: position.left }}
           >
-            <LocalizationProvider dateAdapter={AdapterDayjs}>
+            <LocalizationProvider
+              dateAdapter={AdapterDayjs}
+              adapterLocale={dayJsHelper.locale()}
+            >
               <DateCalendar
                 value={selected}
                 onChange={handleSelect}

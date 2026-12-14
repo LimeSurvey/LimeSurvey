@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Editor } from '@tinymce/tinymce-react'
 import {
+  decodeExpressionsFromEditor,
+  encodeExpressionsForEditor,
   htmlPopup,
   RandomNumber,
   removePlaceholderBadges,
@@ -86,11 +88,12 @@ export const TinyMCE = ({
     return `${RandomNumber(0, 99999)}-${RandomNumber(0, 99999)}-${RandomNumber(0, 99999)}`
   }, [])
 
-  const onEditorChange = (newValue) => {
+  const onEditorChange = (content) => {
     if (firstLoad || disabled || !isFocused) {
       return
     }
 
+    const newValue = decodeExpressionsFromEditor(content)
     handleOnChange(newValue)
     editorValueRef.current = newValue
   }
@@ -168,7 +171,7 @@ export const TinyMCE = ({
         onEditorChange={onEditorChange}
         id={id}
         disabled={isDisabled}
-        initialValue={editorValue}
+        initialValue={encodeExpressionsForEditor(editorValue)}
         onFocus={handleOnFocus}
         onBlur={handleOnBlur}
         onMouseEnter={normalizeContent}
@@ -201,6 +204,7 @@ export const TinyMCE = ({
           // Pasted or dropped image files would otherwise be embedded as huge base64 data URIs into the text
           paste_data_images: false,
           verify_html: false,
+          entity_encoding: 'raw',
           disabled,
           toolbar: showToolbar
             ? 'alignmentMenu customBold customItalic customUnderline link toolbarActions'

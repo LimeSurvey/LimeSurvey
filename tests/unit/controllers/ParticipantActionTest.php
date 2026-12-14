@@ -420,6 +420,114 @@ class ParticipantActionTest extends TestBaseClass
     }
 
     /**
+     * A new attribute can't get the name of a participants table column: the user gets an error and nothing is saved.
+     *
+     * @return void
+     */
+    public function testEditAttributeNameRefusesReservedName()
+    {
+        $attributeCount = \ParticipantAttributeName::model()->count();
+
+        \Yii::app()->session['loginID'] = 1;
+        $called = $this->runParticipantsAction('editAttributeName', [
+            'oper' => 'new',
+            'ParticipantAttributeName' => [
+                'defaultname' => 'Email',
+                'attribute_type' => 'TB',
+                'encrypted' => '0',
+                'visible' => '1',
+            ],
+            'ParticipantAttributeNameLanguages' => ['en' => 'Email'],
+        ]);
+
+        $this->assertEquals('outputError', $called);
+        $this->assertEquals($attributeCount, \ParticipantAttributeName::model()->count());
+    }
+
+    /**
+     * Core attributes can't be edited with editAttributeName, which would turn them into custom attributes.
+     *
+     * @return void
+     */
+    public function testEditAttributeNameRefusesCoreAttribute()
+    {
+        $coreAttribute = new \ParticipantAttributeName();
+        $coreAttribute->setAttributes([
+            'attribute_type' => 'TB',
+            'defaultname' => 'test20955core',
+            'visible' => 'TRUE',
+            'encrypted' => 'N',
+            'core_attribute' => 'Y',
+        ], false);
+        $this->assertTrue($coreAttribute->save(false), 'Saved core attribute');
+        $attributeId = (int) $coreAttribute->attribute_id;
+
+        \Yii::app()->session['loginID'] = 1;
+        try {
+            $called = $this->runParticipantsAction('editAttributeName', [
+                'oper' => 'edit',
+                'ParticipantAttributeName' => [
+                    'attribute_id' => (string) $attributeId,
+                    'defaultname' => 'test20955core',
+                    'attribute_type' => 'TB',
+                    'encrypted' => '1',
+                    'visible' => '1',
+                ],
+            ]);
+
+            $this->assertEquals('outputError', $called);
+            $attribute = \ParticipantAttributeName::model()->findByPk($attributeId);
+            $this->assertEquals('Y', $attribute->core_attribute);
+            $this->assertEquals('N', $attribute->encrypted);
+        } finally {
+            \Yii::app()->db->createCommand()->delete(
+                '{{participant_attribute_names}}',
+                'attribute_id = :attribute_id',
+                [':attribute_id' => $attributeId]
+            );
+        }
+    }
+
+    /**
+     * Copying survey participants to the central database stops before creating anything when a new attribute
+     * gets the name of a participants table column, and tells the user why.
+     *
+     * @return void
+     */
+    public function testAddToCentralRefusesReservedNewAttributeName()
+    {
+        // Keep the survey another test may have imported, tearDownAfterClass() deletes only the tracked one
+        $previousSurvey = self::$testSurvey;
+        $previousSurveyId = self::$surveyId;
+        self::importSurvey(self::$surveysFolder . '/survey_archive_993688_participantBlacklist.lsa');
+        $survey = self::$testSurvey;
+        $attributeCount = \ParticipantAttributeName::model()->count();
+
+        \Yii::app()->session['loginID'] = 1;
+        try {
+            ob_start();
+            $this->runParticipantsAction('addToCentral', [
+                'surveyid' => (string) self::$surveyId,
+                'newarr' => ['attribute_1' => 'test20955ok', 'attribute_2' => 'Email'],
+                'mapped' => [],
+                'overwriteauto' => 'false',
+                'overwriteman' => 'false',
+                'createautomap' => 'false',
+            ]);
+            $output = ob_get_clean();
+
+            $this->assertStringContainsString('alert-danger', $output);
+            $this->assertStringContainsString('&quot;Email&quot;', $output);
+            $this->assertEquals($attributeCount, \ParticipantAttributeName::model()->count());
+        } finally {
+            \Yii::app()->session['loginID'] = 1;
+            $this->assertTrue($survey->delete(), 'Deleted the imported survey');
+            self::$testSurvey = $previousSurvey;
+            self::$surveyId = $previousSurveyId;
+        }
+    }
+
+    /**
      * Creates a custom central participant attribute.
      *
      * @param string $visible 'TRUE' or 'FALSE'

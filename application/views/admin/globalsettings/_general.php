@@ -23,7 +23,8 @@ $defaultBreadcrumbMode           = Yii::app()->getConfig('defaultBreadcrumbMode'
 
 <div class="container">
 <div class="row">
-    <div class="col-6">
+    <?php // One column on small screens (WCAG 1.4.10 Reflow) ?>
+    <div class="col-12 col-md-6">
         <!-- Global sitename -->
         <div class="mb-3">
             <label class="col-12 form-label" for='sitename'>
@@ -100,6 +101,52 @@ $defaultBreadcrumbMode           = Yii::app()->getConfig('defaultBreadcrumbMode'
                     </span>
                 </div>
             <?php endif; ?>
+        </div>
+
+        <!-- Personal administration theme -->
+        <div class="mb-3">
+            <label class="col-12 form-label" id="allowpersonaladmintheme-label">
+                <?php eT("Users can choose their own administration theme:"); ?>
+            </label>
+            <div class="col-12">
+                <?php $this->widget('ext.ButtonGroupWidget.ButtonGroupWidget', [
+                    'name' => 'allowpersonaladmintheme',
+                    'ariaLabelledBy' => 'allowpersonaladmintheme-label',
+                    'checkedOption' => AdminTheme::isPersonalAdminThemeAllowed() ? '1' : '0',
+                    'selectOptions' => [
+                        '1' => gT('On'),
+                        '0' => gT('Off'),
+                    ],
+                    'htmlOptions' => [
+                        'aria-describedby' => 'allowpersonaladmintheme-hint',
+                    ],
+                ]); ?>
+            </div>
+            <div class="col-12 form-label ">
+                <span class="hint" id="allowpersonaladmintheme-hint">
+                <?php eT("If off, all users get the administration theme selected above."); ?>
+                </span>
+            </div>
+        </div>
+
+        <!-- Default appearance mode -->
+        <div class="mb-3">
+            <label class="col-12 form-label" for="defaultappearancemode">
+                <?php eT("Default appearance mode:"); ?>
+            </label>
+            <div class="col-12">
+                <?php echo CHtml::dropDownList(
+                    'defaultappearancemode',
+                    AdminTheme::getDefaultAppearanceMode(),
+                    AdminTheme::getAppearanceModeList(),
+                    ['class' => 'form-select', 'aria-describedby' => 'defaultappearancemode-hint']
+                ); ?>
+            </div>
+            <div class="col-12 form-label ">
+                <span class="hint" id="defaultappearancemode-hint">
+                <?php eT("\"System\" follows the light or dark mode of the user's device. Users can choose their own appearance mode in their personal settings."); ?>
+                </span>
+            </div>
         </div>
 
         <!-- Time zone selector -->
@@ -205,7 +252,8 @@ $defaultBreadcrumbMode           = Yii::app()->getConfig('defaultBreadcrumbMode'
         </div>
     </div>
 
-    <div class="col-6">
+    <?php // One column on small screens (WCAG 1.4.10 Reflow) ?>
+    <div class="col-12 col-md-6">
 
         <!-- Maintenance mode -->
         <div class="mb-3">
@@ -232,14 +280,15 @@ Full lock - none of participants are allowed to take survey, even if they alread
         <!-- Refresh assets -->
         <?php if (Permission::model()->hasGlobalPermission('templates', 'create')) : ?>
             <div class="mb-3">
-                <label class="col-12 form-label" for='clearcache'>
+                <div class="col-12 form-label" id="clearcache-label">
                     <?php eT("Clear frontend cache"); ?> <small>(<?php echo Yii::app()->getConfig('customassetversionnumber'); ?>)</small>
-                </label>
+                </div>
                 <div class="col-12">
-                    <a href="<?php echo App()->createUrl('admin/globalsettings', array("sa" => "clearAssetsAndCache")); ?>"
+                    <?php // Submits its own form "clearcache-form" (globalSettings_view.php), which sits outside the settings form ?>
+                    <button type="submit" form="clearcache-form" id="clearcache" aria-describedby="clearcache-label"
                        class="btn btn-outline-dark btn-large">
                         <?php eT("Clear now"); ?>
-                    </a>
+                    </button>
                 </div>
             </div>
         <?php endif; ?>
