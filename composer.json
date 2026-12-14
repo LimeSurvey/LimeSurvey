@@ -49,7 +49,6 @@
 		"yiisoft/yii": "dev-master#863cde5e223ab1ecd8f0345e23bca9dbf2936681",
 		"phpmailer/phpmailer": "7.4.1",
 		"khaled.alshamaa/ar-php": "^6.3",
-		"tecnickcom/tcpdf": "^6.5",
 		"mk-j/php_xlsxwriter": "0.39",
 		"html2text/html2text": "^4.3",
 		"vintagesucks/twig-renderer": "^3.0",
@@ -61,7 +60,8 @@
 		"shardj/zf1-future": "^1.24",
 		"viniciusgava/google-translate-api": "^3.1",
 		"greew/oauth2-azure-provider": "^1.0",
-		"phpoffice/phpspreadsheet": "^5.10"
+		"phpoffice/phpspreadsheet": "^5.10",
+		"tecnickcom/tc-lib-pdf": "^8.93"
 	},
     "config": {
         "vendor-dir": "vendor",

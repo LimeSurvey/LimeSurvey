@@ -1,0 +1,11 @@
+# dejavu font files for tc-lib-pdf-font
+
+This folder contains font files and/or font data extracted from:
+http://sourceforge.net/projects/dejavu/files/dejavu/2.35/dejavu-fonts-ttf-2.35.zip
+using the "bulk_convert.php" utility in https://github.com/tecnickcom/tc-lib-pdf-font
+
+The original files (if present) have been renamed and compressed using the ZLIB data format (.z files).
+The font files and data are distributed under the terms in the LICENSE file, including any notice and exception stated there.
+For further information please consult the original documentation at the link above.
+
+SPDX-License-Identifier: Bitstream-Vera AND LicenseRef-Arev

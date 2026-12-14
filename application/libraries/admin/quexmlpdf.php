@@ -14,15 +14,11 @@
 *  $Id$
 */
 
-/**
-* Modify these two lines to point to your TCPDF installation
-* Tested with TCPDF 5.8.008 - see http://www.tcpdf.org/
-*/
-
 Yii::import('application.libraries.admin.pdf', true);
 
 /**
-* A TCPDF based class to produce queXF compatible questionnaire PDF files and banding description XML from queXML
+* A class to produce queXF compatible questionnaire PDF files and banding description XML from queXML.
+* It is based on the PDF library of LimeSurvey, which is built on tc-lib-pdf.
 *
 * @author    Adam Zammit <adam.zammit@acspri.org.au>
 * @copyright (c) 2010 Australian Consortium for Social and Political Research Incorporated (ACSPRI)
@@ -93,7 +89,7 @@ class quexmlpdf extends pdf
     protected $cornerBoxWidth = 4.57;
 
     /**
-     * The TCPDF barcode type
+     * The barcode type
      *
      * @var bool  Defaults to 'I25'.
      * @since 2010-09-20
@@ -736,10 +732,22 @@ class quexmlpdf extends pdf
      */
     protected $sectionHeight = 18;
 
+    /**
+     * Sets the language of the questionnaire.
+     *
+     * @param string $language The language code
+     * @return void
+     */
     public function setLanguage($language)
     {
         if (!empty($language)) {
             $this->language = $language;
+            // The questionnaire is laid out from left to right in every language
+            $this->setLanguageArray(array(
+                'a_meta_charset' => 'UTF-8',
+                'a_meta_dir' => 'ltr',
+                'a_meta_language' => $language,
+            ));
         }
     }
 
@@ -748,6 +756,7 @@ class quexmlpdf extends pdf
      *
      * @return string|null The language code set with setLanguage()
      */
+    #[\Override]
     protected function getDocumentLanguage()
     {
         return $this->language;
@@ -769,6 +778,25 @@ class quexmlpdf extends pdf
     {
         $this->questionTitleWidth = Yii::app()->getConfig('quexmlquestiontitlewidth', $this->questionTitleWidth);
         parent::__construct();
+        // The pages of a questionnaire have no header and no footer
+        $this->setPrintHeader(false);
+        $this->setPrintFooter(false);
+    }
+
+    /**
+     * Prepares HTML for the PDF engine.
+     *
+     * The texts of a questionnaire use line breaks at the end of a table cell or a block
+     * as space below the text. HTML ignores such a line break, so a space is added after it.
+     *
+     * @param string $html The HTML
+     * @return string The HTML for the engine, see pdf::prepareHtml()
+     */
+    #[\Override]
+    protected function prepareHtml($html)
+    {
+        $html = preg_replace('#(<br\s*/?>)(\s*</(?:td|th|div|p)>)#i', '$1&nbsp;$2', (string) $html);
+        return parent::prepareHtml((string) $html);
     }
 
     /**
@@ -1407,42 +1435,6 @@ class quexmlpdf extends pdf
         return 'A4';
     }
 
-    /**
-     * Set page format
-     *
-     * @param string $format page format
-     * @author Adam Zammit <adam.zammit@acspri.org.au>
-     * @since 2015-06-19
-     */
-    public function setPageFormat($format, $orientation = '')
-    {
-        parent::setPageFormat($format, $orientation);
-    }
-
-    /**
-     * Get page orientation
-     *
-     * @return string page orientation
-     * @author Adam Zammit <adam.zammit@acspri.org.au>
-     * @since 2015-06-19
-     */
-    public function getPageOrientation()
-    {
-        return $this->CurOrientation;
-    }
-
-    /**
-     * Set page orientation
-     *
-     * @param string $orientation page orientation
-     * @author Adam Zammit <adam.zammit@acspri.org.au>
-     * @since 2015-06-19
-     */
-    public function setPageOrientation($orientation, $autopagebreak = '', $bottommargin = '')
-    {
-        parent::setPageOrientation($orientation, $autopagebreak, $bottommargin);
-    }
-
 
     /**
      * Export the layout as an XML file
@@ -1543,7 +1535,7 @@ class quexmlpdf extends pdf
     }
 
     /**
-     * Initialise TCPDF width some default values and embedded fonts
+     * Initialise the PDF with some default values and embedded fonts
      *
      * @return TODO
      * @author Adam Zammit <adam.zammit@acspri.org.au>
@@ -1581,25 +1573,6 @@ class quexmlpdf extends pdf
         if (!$this->cornerLines) {
             $this->cornerWidth = 0;
         }
-    }
-
-    /**
-     * Override of TCPDF Header function to blank
-     *
-     * @author Adam Zammit <adam.zammit@acspri.org.au>
-     * @since  2010-09-20
-     */
-    public function Header()
-    {
-    }
-
-    /**
-     * Override of TCPDF Footer function to blank
-     *
-     * @author Adam Zammit <adam.zammit@acspri.org.au>
-     */
-    public function Footer()
-    {
     }
 
     /**
@@ -1795,7 +1768,7 @@ class quexmlpdf extends pdf
 
             $this->MultiCell($this->skipColumnWidth, $this->singleResponseBoxHeight, $text, 0, 'L', false, 0, (($this->getColumnWidth() + $this->getColumnX()) - $this->skipColumnWidth), $y, true, 0, false, true, $this->singleResponseBoxHeight, 'M', true);
 
-            //Reset to non bold as causing problems with TCPDF HTML CSS conversion
+            //Reset to non bold as causing problems with the HTML CSS conversion
             $this->setDefaultFont($this->skipToTextFontSize, '');
 
             //$this->writeHTMLCell($this->skipColumnWidth, 0, $this->getPageWidth() - $this->getMainPageX() - $this->skipColumnWidth ,$y, $this->style . $html,0,0,true,true,'C',true);
@@ -1952,8 +1925,8 @@ class quexmlpdf extends pdf
                 $qucount = count($qu->text);
                 $quiterate = 0;
                 foreach ($qu->text as $ttmp) {
-                    //Add a new line if we aren't at the end
-                    if ($quiterate == $qucount - 1) {
+                    //Add a new line before the last text, if there is more than one text
+                    if ($quiterate > 0 && $quiterate == $qucount - 1) {
                         $qtmp['text'] .= "<br/>";
                     }
                     $quiterate++;
@@ -3948,6 +3921,7 @@ class quexmlpdf extends pdf
      *
      * $return bool Returns false so no page break is automatically issued
      */
+    #[\Override]
     public function AcceptPageBreak()
     {
         $this->pageBreakOccured = true;

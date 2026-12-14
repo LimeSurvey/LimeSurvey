@@ -381,9 +381,9 @@ Sanitize Library:
    Copyright: 2002,2003 Free Software Foundation
    License: GNU General Public License (GPL)
    
-TCPDF Class:
+tc-lib-pdf Library:
 
-   Copyright: 2006 Nicola Asuni 
+   Copyright: 2002 - 2026 Nicola Asuni - Tecnick.com LTD
    License: GNU Lesser General Public License (LGPL)
 
 mint_idea Template:

@@ -404,16 +404,25 @@ $config['maxforgottenpasswordemaildelay'] = 1500000;
 /**
 *  PDF Export Settings
 *  This feature configures PDF export for Export Answers
-*  PDF core fonts are not included in PDF: make ligther pdf
-*  See http://www.tcpdf.org/fonts.php to have the list of PDF core fonts
+*  The fonts are in application/fonts/pdf, all fonts are embedded in the PDF
 */
 
-$config['pdfdefaultfont'] = 'auto'; //Default font for the pdf Export
 /**
-*  $alternatepdffontfile - array of the font file name used to created pdf in statistics in specific language - this font are included in tcpdf core
+*  $pdfconformance - the standard the PDF files follow
+*  'pdfua': accessible (tagged) PDF, PDF/UA-1. Screen readers get the reading order, headings, tables and the language of the document
+*  '': plain PDF without tags
+*  Other values of tc-lib-pdf are possible, for example 'pdfua2' or 'pdfa3a'
+*  The fonts of Chinese, Japanese and Korean (cid0cs, cid0ct, cid0jp, cid0kr) can not be embedded: PDF files in these fonts are always plain PDF files
+*/
+$config['pdfconformance'] = 'pdfua';
+
+$config['pdfdefaultfont'] = 'auto'; //Default font for the pdf Export
+
+/**
+*  $alternatepdffontfile - array of the font file name used to created pdf in statistics in specific language - these fonts are included in application/fonts/pdf
 *  Only used if $pdfdefaultfont is set to auto or set to a PDF core fonts
 *  Some language are not tested : need translation for Yes,No and Gender : ckb, swh
-*  The fonts contain the letters of the language, but TCPDF does not join letters of complex scripts:
+*  The fonts contain the letters of the language, but the PDF library does not join letters of complex scripts:
 *  Text in bn, gu, hi, ml, mr, ne, ory, pa, si and ta is readable, but not typeset correctly
 */
 $config['alternatepdffontfile'] = array(

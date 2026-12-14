@@ -22,6 +22,20 @@ if (!defined('BASEPATH')) {
 class pdfHelper
 {
     /**
+     * Returns the settings of the PDF library from application/config/pdf.php.
+     *
+     * @return array<string, mixed> For example fonts_directory, page_format, page_font, page_font_size, data_font, mono_font
+     */
+    public static function getPdfConfig()
+    {
+        static $settings = null;
+        if ($settings === null) {
+            $settings = require(APPPATH . 'config/pdf' . EXT);
+        }
+        return $settings;
+    }
+
+    /**
      * getPdfLanguageSettings
      *
      * Usage: getPdfLanguageSettings($language)
@@ -31,12 +45,12 @@ class pdfHelper
      */
     public static function getPdfLanguageSettings($language)
     {
-        Yii::import('application.libraries.admin.pdf', true);
         Yii::import('application.helpers.surveytranslator_helper', true);
+        $pdfConfig = self::getPdfConfig();
 
         $pdffont = Yii::app()->getConfig('pdfdefaultfont');
         if ($pdffont == 'auto') {
-            $pdffont = PDF_FONT_NAME_DATA;
+            $pdffont = $pdfConfig['data_font'];
         }
         $pdfcorefont = array("freesans", "dejavusans", "courier", "helvetica", "freemono", "symbol", "times", "zapfdingbats");
         if (in_array($pdffont, $pdfcorefont)) {
@@ -47,7 +61,7 @@ class pdfHelper
         }
         $pdffontsize = Yii::app()->getConfig('pdffontsize');
         if ($pdffontsize == 'auto') {
-            $pdffontsize = PDF_FONT_SIZE_MAIN;
+            $pdffontsize = $pdfConfig['page_font_size'];
         }
         $lg = array();
         $lg['a_meta_charset'] = 'UTF-8';
@@ -71,7 +85,7 @@ class pdfHelper
      *
      * @param string|null $language Language code of the PDF
      * @param string|null $family Font family the style is requested for
-     * @param string|null $style Font style as used by TCPDF, for example "B" or "BI", optionally with "U" for underline
+     * @param string|null $style Font style of the PDF library, for example "B" or "BI", optionally with "U" for underline
      * @return string The font style without the styles the font can not print
      */
     public static function removeUnsupportedFontStyles($language, $family, $style)
@@ -91,7 +105,7 @@ class pdfHelper
     /**
      * Replaces the icons of the print answers views with plain text.
      *
-     * TCPDF can not print icon fonts, so an icon would leave no mark in the PDF.
+     * The PDF library can not print icon fonts, so an icon would leave no mark in the PDF.
      * Both the Remix icons (fruity_twentythree) and the FontAwesome icons
      * (vanilla and the themes extending it) are replaced. Other icons are kept as they are.
      *
