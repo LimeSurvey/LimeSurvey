@@ -476,21 +476,21 @@ class UploaderController extends SurveyController
      * @param SurveySessionState $sessionState the current survey session
      * @param string $tempdir the configured temp directory
      * @param string $uploaddir the configured upload directory
-     * @param Survey $oSurvey the survey the file belongs to
+     * @param Survey $survey the survey the file belongs to
      * @param string $language the survey language, to build the field map
      * @return string the directory holding the file, with a trailing slash
      * @throws CHttpException 400 on an unknown prefix, 403 when the saved file is not owned
      */
-    private static function resolveOwnedUploadDir($filename, SurveySessionState $sessionState, $tempdir, $uploaddir, $oSurvey, $language)
+    private static function resolveOwnedUploadDir($filename, SurveySessionState $sessionState, $tempdir, $uploaddir, $survey, $language)
     {
         if (substr((string) $filename, 0, 6) == 'futmp_') {
             return $tempdir . '/upload/';
         }
         if (substr((string) $filename, 0, 3) == 'fu_') {
-            if (!$sessionState->ownsSavedUploadFile($filename, self::getUploadFieldNames($oSurvey, $language))) {
+            if (!$sessionState->ownsSavedUploadFile($filename, self::getUploadFieldNames($survey, $language))) {
                 throw new CHttpException(403);
             }
-            return "{$uploaddir}/surveys/{$oSurvey->sid}/files/";
+            return "{$uploaddir}/surveys/{$survey->sid}/files/";
         }
         throw new CHttpException(400); // See for debug > 1
     }
@@ -505,13 +505,13 @@ class UploaderController extends SurveyController
      * It is excluded here so a forged file list posted to it cannot establish
      * ownership of another respondent's file.
      *
-     * @param Survey $oSurvey the survey
+     * @param Survey $survey the survey
      * @param string $language the survey language
      * @return string[] the field names of the file upload questions
      */
-    private static function getUploadFieldNames($oSurvey, $language)
+    private static function getUploadFieldNames($survey, $language)
     {
-        $fieldMap = createFieldMap($oSurvey, 'short', false, false, $language);
+        $fieldMap = createFieldMap($survey, 'short', false, false, $language);
         $uploadFieldNames = [];
         foreach ($fieldMap as $fieldName => $fieldInfo) {
             if (
