@@ -29,6 +29,7 @@ class ParticipantCopyNewAttributeTest extends TestBaseClass
 
         self::importSurvey(self::$surveysFolder . '/limesurvey_survey_917744.lss', 1, 191042);
         \Token::createTable(self::$surveyId);
+        \Yii::app()->db->schema->refresh();
 
         $attribute = new \ParticipantAttributeName();
         $attribute->setAttributes([
