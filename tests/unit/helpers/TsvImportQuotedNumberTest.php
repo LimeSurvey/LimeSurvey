@@ -40,11 +40,11 @@ class TsvImportQuotedNumberTest extends TestBaseClass
         Yii::app()->session['loginID'] = 1;
         self::importSurvey(self::$surveysFolder . '/limesurvey_survey_376789_quotas.lss');
         Survey::model()->updateByPk(self::$surveyId, ['tokenlength' => -1, 'questionindex' => -1, 'navigationdelay' => -1]);
-        \SurveyLanguageSetting::model()->updateAll(['surveyls_title' => "'2024"], 'surveyls_survey_id = :sid', [':sid' => self::$surveyId]);
+        \SurveyLanguageSetting::model()->updateAll(['surveyls_title' => "'2024", 'surveyls_dateformat' => 9], 'surveyls_survey_id = :sid', [':sid' => self::$surveyId]);
         ob_start();
         tsvSurveyExport(self::$surveyId);
-        $tsv = preg_replace("/(\tS\t\t(tokenlength|questionindex|navigationdelay)\t\t)-1\t/", "$1'-1\t", ob_get_clean(), -1, $count);
-        $this->assertSame(3, $count);
+        $tsv = preg_replace("/(\tSL?\t\t(tokenlength|questionindex|navigationdelay|surveyls_dateformat)\t\t)(-1|9)\t/", "$1'$3\t", ob_get_clean(), -1, $count);
+        $this->assertSame(4, $count);
 
         $file = Yii::app()->getConfig('tempdir') . '/limesurvey_survey_tsv_' . uniqid() . '.txt';
         file_put_contents($file, $tsv);
@@ -57,6 +57,7 @@ class TsvImportQuotedNumberTest extends TestBaseClass
         $this->assertSame(-1, (int) $survey->questionindex);
         $this->assertSame(-1, (int) $survey->navigationdelay);
         $this->assertSame("'2024", $survey->languagesettings[$survey->language]->surveyls_title);
+        $this->assertSame(9, (int) $survey->languagesettings[$survey->language]->surveyls_dateformat);
     }
 
     /**
