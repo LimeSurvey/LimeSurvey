@@ -70,7 +70,7 @@ const initNavigationMode = function initNavigationMode() {
 
 /**
  * Is the mandatory question answered
- * Each text, date and select filled, each group of radio checked, one checkbox checked (in each row of an array). Other text only when Other is selected. Not comment and slider. Not in irrelevant subquestions.
+ * Each text, date and select filled, each group of radio checked, one checkbox checked (in each row of an array). Other text only when its box is checked. Not comment and slider. Not in irrelevant subquestions.
  * @param {jQuery} $question .question-container
  * @return {boolean}
  */
@@ -96,11 +96,10 @@ const isAnswered = function isAnswered($question) {
 			answered = answered && value !== '' && !($(this).is('.date-control') && value === 'INVALID');
 		}
 	});
-	// Other selected (its radio or box checked, or "-oth-" in the dropdown): Its text is needed too, as on the server
+	// Other box checked (multiple choice): Its text is needed too, as on the server. In a list, the text of Other is only checked by its ExpressionScript validation (other_comment_mandatory)
 	$question.find('.other-text-item input:text').filter(isRelevant).each(function () {
-		const otherSelected = $(this).closest('li').find('input:checked').length > 0 ||
-			$question.find('select').filter(function () { return $(this).val() === '-oth-'; }).length > 0;
-		answered = answered && (!otherSelected || String($(this).val() || '').trim() !== '');
+		const otherChecked = $(this).closest('li').find('input:checkbox:checked').length > 0;
+		answered = answered && (!otherChecked || String($(this).val() || '').trim() !== '');
 	});
 	return answered;
 };
