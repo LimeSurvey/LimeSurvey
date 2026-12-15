@@ -1786,7 +1786,8 @@ class ParticipantsAction extends SurveyCommonAction
      * Method to edit a global Attribute
      * Requires POST
      *   'ParticipantAttributeName' (array),
-     *   'ParticipantAttributeNameLanguages' (array),
+     *   'ParticipantAttributeNameLanguages' (array) [language code => name],
+     *   'ParticipantAttributeStoredLanguages' (array|null) [['lang' => language code, 'attribute_name' => name], ...],
      *   'ParticipantAttributeNamesDropdown' (array|null),
      *   'oper' (string) ['edit'|'new']
      * Requires global 'participantpanel' 'update' permission when editing, 'create' when adding
@@ -1794,7 +1795,7 @@ class ParticipantsAction extends SurveyCommonAction
      * Echoes json-encoded array 'success' (array), 'successMessage' (string), or an error (plain text) when
      * neither the default name nor any translation is filled in, the attribute to edit doesn't exist or is a core
      * attribute, or the attribute doesn't validate (e.g. a default name reserved for a participants table column,
-     * or a translation for an unknown language)
+     * or a translation with an invalid language code)
      * @return void|false False if an exception rolled back the transaction
      */
     public function editAttributeName()
@@ -1811,11 +1812,17 @@ class ParticipantsAction extends SurveyCommonAction
         $AttributeNameAttributes['visible'] = $AttributeNameAttributes['visible'] == '1' ? 'TRUE' : 'FALSE';
         $AttributeNameAttributes['core_attribute'] = 'N';
         $AttributeNameLanguages = Yii::app()->request->getPost('ParticipantAttributeNameLanguages');
+        $AttributeNameLanguages = is_array($AttributeNameLanguages) ? $AttributeNameLanguages : [];
+        foreach ((array) Yii::app()->request->getPost('ParticipantAttributeStoredLanguages', []) as $storedLanguage) {
+            if (isset($storedLanguage['lang'], $storedLanguage['attribute_name']) && is_string($storedLanguage['lang'])) {
+                $AttributeNameLanguages += [$storedLanguage['lang'] => $storedLanguage['attribute_name']];
+            }
+        }
         $ParticipantAttributeNamesDropdown = Yii::app()->request->getPost('ParticipantAttributeNamesDropdown');
         $sEncryptedAfterChange = $AttributeNameAttributes['encrypted'];
 
         // The default name is optional, but the attribute needs a name in at least one place
-        $aNames = array_merge([$AttributeNameAttributes['defaultname'] ?? ''], is_array($AttributeNameLanguages) ? $AttributeNameLanguages : []);
+        $aNames = array_merge([$AttributeNameAttributes['defaultname'] ?? ''], $AttributeNameLanguages);
         $aNonEmptyNames = array_filter($aNames, function ($name) {
             return !ParticipantAttributeName::isBlankName($name);
         });
@@ -1838,14 +1845,13 @@ class ParticipantsAction extends SurveyCommonAction
         }
 
         // Checked before saving anything: MyISAM tables can't roll back
-        $aStoredLanguages = $operation === 'edit' ? array_column($ParticipantAttributeNames->participant_attribute_names_lang, 'lang') : [];
-        foreach (array_keys(is_array($AttributeNameLanguages) ? $AttributeNameLanguages : []) as $languageCode) {
-            $oNameLang = new ParticipantAttributeNameLang();
-            $oNameLang->lang = (string) $languageCode;
-            if (!in_array((string) $languageCode, $aStoredLanguages, true) && !$oNameLang->validate(['lang'])) {
-                $this->ajaxHelper::outputError($oNameLang->getError('lang'));
-                return;
-            }
+        $languageError = $this->getLanguageCodeError(
+            array_map('strval', array_keys($AttributeNameLanguages)),
+            $operation === 'edit' ? $ParticipantAttributeNames : null
+        );
+        if ($languageError !== null) {
+            $this->ajaxHelper::outputError($languageError);
+            return;
         }
 
         // encryption/decryption MUST be done in a one synchronous step, either all succeed or none
@@ -1910,15 +1916,13 @@ class ParticipantsAction extends SurveyCommonAction
             }
 
             // save attribute translations
-            if (is_array($AttributeNameLanguages)) {
-                foreach ($AttributeNameLanguages as $lnKey => $lnValue) {
-                    $saveLanguageArray = array(
-                        'attribute_id' => $ParticipantAttributeNames->attribute_id,
-                        'attribute_name' => $lnValue,
-                        'lang' => $lnKey
-                    );
-                    $ParticipantAttributeNames->saveAttributeLanguages($saveLanguageArray);
-                }
+            foreach ($AttributeNameLanguages as $lnKey => $lnValue) {
+                $saveLanguageArray = array(
+                    'attribute_id' => $ParticipantAttributeNames->attribute_id,
+                    'attribute_name' => $lnValue,
+                    'lang' => (string) $lnKey
+                );
+                $ParticipantAttributeNames->saveAttributeLanguages($saveLanguageArray);
             }
             $oTransaction->commit();
             $this->ajaxHelper::outputSuccess(gT("Attribute successfully updated"));
@@ -1926,6 +1930,26 @@ class ParticipantsAction extends SurveyCommonAction
             $oTransaction->rollback();
             return false;
         }
+    }
+
+    /**
+     * Checks the language codes of submitted attribute translations. Codes the attribute already has are accepted.
+     *
+     * @param array $languageCodes The submitted language codes
+     * @param ParticipantAttributeName|null $attribute The attribute to edit, null for a new one
+     * @return string|null Error message (plain text) for the first invalid code, null if all codes can be saved
+     */
+    private function getLanguageCodeError(array $languageCodes, $attribute = null)
+    {
+        $storedCodes = $attribute ? array_column($attribute->participant_attribute_names_lang, 'lang') : [];
+        foreach ($languageCodes as $languageCode) {
+            $nameLang = new ParticipantAttributeNameLang();
+            $nameLang->lang = $languageCode;
+            if (!in_array($languageCode, $storedCodes, true) && !$nameLang->validate(['lang'])) {
+                return $nameLang->getError('lang');
+            }
+        }
+        return null;
     }
 
     /**
@@ -2215,6 +2239,16 @@ class ParticipantsAction extends SurveyCommonAction
         $attribute = $iAttributeId ? ParticipantAttributeName::model()->findByPk($iAttributeId) : null;
         if ($attribute === null || $attribute->core_attribute === 'Y') {
             Yii::app()->setFlashMessage(gT('Your changes could not be saved.'), 'error');
+            Yii::app()->getController()->redirect(array('admin/participants/sa/attributeControl'));
+        }
+        $translations = Yii::app()->request->getPost('lang');
+        $languageCodes = is_array($translations) ? array_map('strval', array_keys($translations)) : [];
+        if (Yii::app()->request->getPost('langdata')) {
+            $languageCodes[] = Yii::app()->request->getPost('langdata');
+        }
+        $languageError = $this->getLanguageCodeError($languageCodes, $attribute);
+        if ($languageError !== null) {
+            Yii::app()->setFlashMessage(CHtml::encode($languageError), 'error');
             Yii::app()->getController()->redirect(array('admin/participants/sa/attributeControl'));
         }
         if (!$attribute->saveAttribute($aData)) {

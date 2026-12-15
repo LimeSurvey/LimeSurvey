@@ -141,7 +141,10 @@ $form = $this->beginWidget(
                     </div>
                 </div>
             <?php endif; ?>
-            <?php foreach ($languagesOfAttribute as $languageCode => $languageOfAttribute) :
+            <?php // The code is sent as a value: PHP would change an empty code or one with a bracket in a field name
+            $languageIndex = 0;
+            foreach ($languagesOfAttribute as $languageCode => $languageOfAttribute) :
+                $storedLanguageField = 'ParticipantAttributeStoredLanguages[' . $languageIndex++ . ']';
                 $languageName = htmlspecialchars(getLanguageNameFromCode($languageCode, false), ENT_QUOTES, Yii::app()->charset, false);
                 $languageKey = CHtml::encode($languageCode); ?>
                 <div class="col-12 ex-form-group mb-3" data-lang="<?= $languageKey ?>">
@@ -150,8 +153,9 @@ $form = $this->beginWidget(
                     </label>
                     <div class="d-flex flex-row align-items-center flex-wrap">
                         <div class="col-11">
+                            <input type="hidden" name="<?= $storedLanguageField ?>[lang]" value="<?= $languageKey ?>">
                             <input class="form-control" type="text"
-                                   name="ParticipantAttributeNameLanguages[<?= $languageKey ?>]"
+                                   name="<?= $storedLanguageField ?>[attribute_name]"
                                    id="ParticipantAttributeNameLanguages_<?= $languageKey ?>"
                                    value="<?= CHtml::encode($languageOfAttribute) ?>">
                         </div>
