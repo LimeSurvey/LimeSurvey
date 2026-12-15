@@ -378,7 +378,8 @@ class SurveyResponses implements CommandInterface
             $criteria,
             $sort,
             $dataMap,
-            $validColumns
+            $validColumns,
+            (int) $this->getSurveyId($request)
         );
         $sort->defaultOrder = $this->getResponseSort($request)->getOrder($searchParams['sort']);
         $completion = $request->getData('completion', 'all');

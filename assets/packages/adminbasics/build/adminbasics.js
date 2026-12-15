@@ -14280,7 +14280,7 @@
 	      const onclick_fn = eval(options.onclick);
 	      if (typeof onclick_fn == 'function') {
 	        $(_this).find('.btn-ok').off('click');
-	        $(_this).find('.btn-ok').on('click', function (ev) {
+	        $(_this).find('.btn-ok').on('click.confirmationModal', function (ev) {
 	          if (!options.keepopen) {
 	            $('#confirmation-modal').modal('hide');
 	          }
@@ -14294,7 +14294,7 @@
 	    //Set up an ajax call and regenerate a gridView on ok button click
 	    _ajaxHandler = () => {
 	      adminCoreLSConsole.log('Binding ajax handler in notification panel');
-	      $(_this).find('.btn-ok').on('click', function (ev) {
+	      $(_this).find('.btn-ok').on('click.confirmationModal', function (ev) {
 	        $.ajax({
 	          type: "POST",
 	          url: options['ajax-url'],
@@ -14311,11 +14311,13 @@
 	    },
 	    _sendPost = () => {
 	      adminCoreLSConsole.log('Binding post handler on confirmation dialog');
-	      $(_this).find('.btn-ok').on('click', function (ev) {
+	      $(_this).find('.btn-ok').on('click.confirmationModal', function (ev) {
 	        window.LS.sendPost(options.postUrl, '', options.postDatas);
 	      });
 	    },
 	    _setTarget = () => {
+	      //Remove the action of a previous opening (e.g. a canceled one), so it can't run with this one
+	      $(_this).find('.btn-ok').off('click.confirmationModal').removeAttr('href');
 	      //Set up normal href
 	      if (!!options.href) {
 	        _basicLink();
@@ -14358,8 +14360,31 @@
 	  //Run setTarget to determine loading target
 	  _setTarget();
 	};
+
+	/**
+	 * The confirm control is a link with the button role, often without href (POST, ajax or onclick actions):
+	 * Enter and Space activate it like a button.
+	 * @return {void}
+	 */
+	const bindConfirmKeyboard = () => {
+	  $('#actionBtn').off('keydown.confirmationModal keyup.confirmationModal').on('keydown.confirmationModal', function (e) {
+	    if (e.key === 'Enter' && !this.hasAttribute('href')) {
+	      e.preventDefault();
+	      this.click();
+	    } else if (e.key === ' ') {
+	      // Don't scroll: like a button, Space activates on release
+	      e.preventDefault();
+	    }
+	  }).on('keyup.confirmationModal', function (e) {
+	    if (e.key === ' ') {
+	      e.preventDefault();
+	      this.click();
+	    }
+	  });
+	};
 	const loadMethods = () => {
 	  adminCoreLSConsole.log('ConfirmationModal calling');
+	  bindConfirmKeyboard();
 	  $('#confirmation-modal').on('show.bs.modal', function (e) {
 	    ConfirmationModal.call(this, e);
 	  });
@@ -14369,6 +14394,13 @@
 	 * Define global setters for LimeSurvey
 	 * Also bootstrapping methods and window bound methods are set here
 	 */
+
+	/**
+	 * Delay in milliseconds before a tooltip is shown on hover or focus, so tooltips
+	 * don't pop up while the pointer only passes over an element.
+	 * A data-bs-delay attribute on the element takes precedence.
+	 */
+	const TOOLTIP_SHOW_DELAY = 500;
 	const globalWindowMethods = {
 	  // TODO: It seems below two functions are not used and can be deleted. Please confirm.
 	  renderBootstrapSwitch: () => {
@@ -14412,6 +14444,12 @@
 	      return tip && tip.classList.contains('tooltip') ? tip : null;
 	    };
 	    const liveTips = new Set();
+
+	    // Set as default: also used by tooltips created elsewhere
+	    bootstrap.Tooltip.Default.delay = {
+	      show: TOOLTIP_SHOW_DELAY,
+	      hide: 0
+	    };
 	    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
 	      const instance = bootstrap.Tooltip.getInstance(el);
 	      if (instance) {
@@ -17706,6 +17744,74 @@
 	};
 
 	/**
+	 * Links of the admin pages that are announced as buttons (role="button") must react to Space like
+	 * buttons do (WCAG 2.1.1 Keyboard). Enter already works on links.
+	 *
+	 * Safe to call multiple times — the listener is only attached once per page load.
+	 */
+	const BUTTON_LINK_SELECTORS = ['#notification-li .admin-notification-link', '#notification-clear-all > a', '#feature-preview-button', '#admin-menu-user-button',
+	// Icons of the dashboard box form
+	'.option-icon-link'].join(', ');
+
+	/**
+	 * Lets Space activate the admin links that are announced as buttons.
+	 *
+	 * @return {void}
+	 */
+	const spaceActivatesButtonLinks = () => {
+	  if (window.LS && LS._spaceActivatesButtonLinksBound) {
+	    return;
+	  }
+	  LS._spaceActivatesButtonLinksBound = true;
+	  $(document).on('keydown', BUTTON_LINK_SELECTORS, function (e) {
+	    if (e.key === ' ') {
+	      e.preventDefault();
+	      this.click();
+	    }
+	  });
+	};
+
+	/**
+	 * Announces the loading overlay (#ls-loading) to screen readers (WCAG 4.1.3 Status Messages).
+	 *
+	 * The overlay is a status region with a static, visually hidden "Loading..." text that is only
+	 * shown and hidden ($('#ls-loading').show()). Showing an unchanged live region is not announced
+	 * reliably, so its text is set again every time the overlay becomes visible.
+	 *
+	 * Safe to call multiple times — the observer is only attached once per overlay element.
+	 */
+	const announceLoading = () => {
+	  const loading = document.getElementById('ls-loading');
+	  if (!loading || loading.dataset.announceLoadingBound === '1' || typeof MutationObserver === 'undefined') {
+	    return;
+	  }
+	  const textElement = loading.querySelector('.visually-hidden');
+	  if (!textElement) {
+	    return;
+	  }
+	  loading.dataset.announceLoadingBound = '1';
+	  const text = textElement.textContent;
+	  let wasVisible = window.getComputedStyle(loading).display !== 'none';
+	  // Pending restore of the text: A newer appearance of the overlay replaces it, so that one gets the full delay
+	  let restoreTimeout = null;
+	  new MutationObserver(() => {
+	    const isVisible = window.getComputedStyle(loading).display !== 'none';
+	    if (isVisible && !wasVisible) {
+	      window.clearTimeout(restoreTimeout);
+	      textElement.textContent = '';
+	      restoreTimeout = window.setTimeout(() => {
+	        restoreTimeout = null;
+	        textElement.textContent = text;
+	      }, 100);
+	    }
+	    wasVisible = isVisible;
+	  }).observe(loading, {
+	    attributes: true,
+	    attributeFilter: ['style', 'class']
+	  });
+	};
+
+	/**
 	 * Accessible keyboard navigation for Bootstrap tab components (ARIA APG pattern).
 	 *
 	 * - Roving tabindex: only the active tab is reachable via the Tab key;
@@ -17884,12 +17990,20 @@
 	    closeButton = $(closeButtonHTML),
 	    confirmButton = $(confirmButtonHTML);
 	  let modalObject = null;
+
+	  // Every link gets its own modal: Unique ids for the title and the text that name the dialog
+	  window.LS = window.LS || {};
+	  LS._confirmDeleteModalCount = (LS._confirmDeleteModalCount || 0) + 1;
+	  const titleId = 'confirm-delete-modal-title-' + LS._confirmDeleteModalCount,
+	    textId = 'confirm-delete-modal-text-' + LS._confirmDeleteModalCount,
+	    nameId = 'confirm-delete-modal-name-' + LS._confirmDeleteModalCount;
 	  const combineModal = () => {
 	      const thisContent = contentBlock.clone();
 	      thisContent.append(bodyBlock.clone());
 	      if (confirmTitle !== '') {
 	        const thisHeader = headerBlock.clone();
 	        headlineBlock.text(confirmTitle);
+	        headlineBlock.attr('id', titleId);
 	        thisHeader.append(headlineBlock);
 	        thisHeader.append(closeIcon.clone());
 	        thisContent.prepend(thisHeader);
@@ -17899,6 +18013,15 @@
 	      thisFooter.append(confirmButton.clone());
 	      thisContent.append(thisFooter);
 	      modalObject = outerBlock.clone();
+	      // Accessible name of the dialog: The title, or the confirmation question when there is no title.
+	      // The question gets its own hidden naming element outside the body, since AJAX responses replace the body.
+	      // It keeps the markup, so text alternatives like image alt texts stay part of the name.
+	      if (confirmTitle !== '') {
+	        modalObject.attr('aria-labelledby', titleId).attr('aria-describedby', textId);
+	      } else {
+	        thisContent.append($('<div hidden></div>').attr('id', nameId));
+	        modalObject.attr('aria-labelledby', nameId);
+	      }
 	      modalObject.append(innerBlock.clone().append(thisContent));
 	    },
 	    addForm = function () {
@@ -17916,7 +18039,10 @@
 	      }
 	      formObject.append($("<input type='hidden'>").attr("name", LS.data.csrfTokenName).attr("value", LS.data.csrfToken));
 	      modalObject.find('.modal-body').append(formObject);
-	      modalObject.find('.modal-body').append('<p>' + confirmText + '</p>');
+	      modalObject.find('.modal-body').append($('<p></p>').attr('id', textId).html(confirmText));
+	      // Filled on show, like the body: The markup isn't rendered before the dialog opens
+	      // Without ids: The copy must not duplicate ids of the question in the body
+	      modalObject.find('#' + nameId).html(confirmText).find('[id]').removeAttr('id');
 	      if (showTextArea !== '') {
 	        modalObject.find('form').append('<textarea id="modalTextArea" name="modalTextArea" class="form-control mb-3"></textarea>');
 	      }
@@ -18183,6 +18309,14 @@
 	        header: fileManagerIframe.contentWindow.document.head,
 	        linkUrl: baseUrl + "/themes/admin/Sea_Green/css/sea_green.css"
 	      });
+	      // Dark mode of the admin pages (data-bs-theme, set by AdminTheme::registerAppearanceMode()):
+	      // The dark colours of Sea Green on top
+	      if (document.documentElement.getAttribute("data-bs-theme") === "dark") {
+	        handleAppendCssLink({
+	          header: fileManagerIframe.contentWindow.document.head,
+	          linkUrl: baseUrl + "/themes/admin/Sea_Green/css/sea_green_dark.css"
+	        });
+	      }
 	      handleAppendCssLink({
 	        header: fileManagerIframe.contentWindow.document.head,
 	        linkUrl: baseUrl + "/assets/fonts/font-src/remix/remixicon.css"
@@ -18624,6 +18758,8 @@
 	      appendToLoad(fileManagerStyle);
 	      appendToLoad(panelClickable);
 	      appendToLoad(window.LS.doToolTip);
+	      // Content loaded by AJAX (e.g. grid updates) may bring new tooltips
+	      appendToLoad(window.LS.doToolTip, 'ajaxComplete');
 	      appendToLoad(panelsAnimation, null, null, 200);
 	      appendToLoad(notificationSystem.initNotification);
 	      appendToLoad(activateSubSubMenues);
@@ -18635,6 +18771,8 @@
 	      keepTooltipsHoverable();
 	      restoreFocusAfterModal();
 	      skipToMainContent();
+	      spaceActivatesButtonLinks();
+	      appendToLoad(announceLoading);
 	      bindNotLoggedInHandler();
 	    },
 	    appendToLoad = (fn, event, root, delay) => {

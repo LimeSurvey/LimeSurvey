@@ -23,7 +23,6 @@
  * @author Denis Chenu <http://sondages.pro>
  */
 
-use LimeSurvey\Helpers\questionHelper;
 use LimeSurvey\Models\Services\ExpressionManagerSessionState;
 use LimeSurvey\Models\Services\Quotas;
 use LimeSurvey\Models\Services\SurveySessionState;
@@ -51,6 +50,20 @@ define('LEM_PRETTY_PRINT_ALL_SYNTAX', 32);
 
 class LimeExpressionManager
 {
+    /**
+     * Single choice question types with a "No answer" radio: A condition on "No answer" requires that radio to be
+     * checked on the same page, since "No answer" isn't always preselected. In a dropdown (list dropdown, or list with
+     * comment shown as a dropdown), the empty "Please choose..." still means "No answer".
+     * @var string[]
+     */
+    const NO_ANSWER_OPTION_TYPES = [
+        Question::QT_L_LIST,
+        Question::QT_O_LIST_WITH_COMMENT,
+        Question::QT_G_GENDER,
+        Question::QT_Y_YES_NO_RADIO,
+        Question::QT_5_POINT_CHOICE,
+    ];
+
     /**
      * LimeExpressionManager is a singleton.  $instance is its storage location.
      * @var LimeExpressionManager
@@ -1044,6 +1057,7 @@ class LimeExpressionManager
             }
 
             // fix fieldnames
+            $noAnswerVariable = null;
             if ($row['type'] == '' && preg_match('/^{.+}$/', (string) $row['cfieldname'])) {
                 $fieldname = (string)substr((string) $row['cfieldname'], 1, -1);    // {TOKEN:xxxx}
                 $subqid = $fieldname;
@@ -1081,6 +1095,9 @@ class LimeExpressionManager
                 $fieldname = $row['cfieldname'] . '.NAOK';
                 $subqid = $fieldname;
                 $value = $row['value'];
+                if (in_array($row['type'], self::NO_ANSWER_OPTION_TYPES, true)) {
+                    $noAnswerVariable = $row['cfieldname'];
+                }
             }
             if ($_subqid != -1 && $_subqid != $subqid) {
                 $relAndList[] = '(' . implode(' or ', $relOrList) . ')';
@@ -1105,7 +1122,10 @@ class LimeExpressionManager
             } else {
                 // Condition uses ' ' to mean not answered, but internally it is really stored as ''.  Fix this
                 if ($value === '" "' || $value == '""') {
-                    if ($row['method'] == '==') {
+                    if ($row['method'] == '==' && $noAnswerVariable !== null) {
+                        // Only an explicit "No answer" counts on the same page, not an untouched question
+                        $relOrList[] = "is_noanswer(" . $fieldname . ", " . $noAnswerVariable . ".sgqa)";
+                    } elseif ($row['method'] == '==') {
                         $relOrList[] = "is_empty(" . $fieldname . ")";
                     } elseif ($row['method'] == '!=') {
                         $relOrList[] = "!is_empty(" . $fieldname . ")";
@@ -1191,8 +1211,10 @@ class LimeExpressionManager
      * Process all question attributes that apply to EM
      * (1) subquestion-level relevance:  e.g. array_filter, array_filter_exclude, relevance equations entered in SQ-mask
      * (2) Validations: e.g. min/max number of answers; min/max/eq sum of answers
-     * @param integer|null $onlyThisQseq - only process these attributes for the specified question
-     * @return void
+     * The equations are stored in $this->subQrelInfo, $this->qid2validationEqn and $this->qid2exclusiveAuto.
+     *
+     * @param integer|null $onlyThisQseq Only process the attributes of the question with this sequence number, all questions if null
+     * @return void Nothing, the equations are stored in the class properties
      */
     public function _CreateSubQLevelRelevanceAndValidationEqns($onlyThisQseq = null)
     {
@@ -1310,15 +1332,11 @@ class LimeExpressionManager
                                     if (!isset($this->q2subqInfo[$fqid])) {
                                         continue;
                                     }
-                                    if ($this->q2subqInfo[$fqid]['type'] == Question::QT_R_RANKING) {
-                                        $rankables = [];
-                                        foreach ($this->qans[$fqid] as $k => $v) {
-                                            $rankable = explode('~', (string) $k);
-                                            $rankables[] = '_' . $rankable[1];
-                                        }
-                                        if (array_search($sq['sqsuffix'], $rankables) === false) {
-                                            continue;
-                                        }
+                                    if (
+                                        $this->q2subqInfo[$fqid]['type'] == Question::QT_R_RANKING
+                                        && !in_array($sq['sqsuffix'], $this->getRankingItemSuffixes($fqid), true)
+                                    ) {
+                                        continue;
                                     }
                                     $fsqs = [];
                                     foreach ($this->q2subqInfo[$fqid]['subqs'] as $fsq) {
@@ -1348,15 +1366,11 @@ class LimeExpressionManager
                                     if (!isset($this->q2subqInfo[$fqid])) {
                                         continue;
                                     }
-                                    if ($this->q2subqInfo[$fqid]['type'] == Question::QT_R_RANKING) {
-                                        $rankables = [];
-                                        foreach ($this->qans[$fqid] as $k => $v) {
-                                            $rankable = explode('~', (string) $k);
-                                            $rankables[] = '_' . $rankable[1];
-                                        }
-                                        if (array_search($sq['sqsuffix'], $rankables) === false) {
-                                            continue;
-                                        }
+                                    if (
+                                        $this->q2subqInfo[$fqid]['type'] == Question::QT_R_RANKING
+                                        && !in_array($sq['sqsuffix'], $this->getRankingItemSuffixes($fqid), true)
+                                    ) {
+                                        continue;
                                     }
                                     $fsqs = [];
                                     foreach ($this->q2subqInfo[$fqid]['subqs'] as $fsq) {
@@ -1895,7 +1909,7 @@ class LimeExpressionManager
                             continue;
                         }
                         $exclusiveOptionSGQA = $this->qcode2sgqa[$qinfo['rootVarName'] . '_' . $exclusive_option] ?? '';
-                        if ($exclusiveOptionSGQA === ''){
+                        if ($exclusiveOptionSGQA === '') {
                             continue;
                         }
                         $subqs = $qinfo['subqs'];
@@ -3314,6 +3328,23 @@ class LimeExpressionManager
             ];
         }
         //        $this->runtimeTimings[] = array(__METHOD__,(microtime(true) - $now));
+    }
+
+    /**
+     * Get the item codes of a ranking question as subquestion suffixes (e.g. '_A1'), to match them with the
+     * subquestions of a question that uses the ranking question as array filter.
+     *
+     * @param int $qid The ranking question id
+     * @return string[] The ranking item (subquestion) codes, each prefixed with '_'
+     */
+    private function getRankingItemSuffixes($qid)
+    {
+        return array_map(
+            function ($subquestion) {
+                return '_' . $subquestion['title'];
+            },
+            getSubQuestions($this->sid, $qid, self::emSessionState()->getLanguage())
+        );
     }
 
     /**
@@ -4774,8 +4805,8 @@ class LimeExpressionManager
                         continue;
                     }
                 }
-                $sgq = 'Q' . $kv['qid'];
-                $ext = (string)substr((string) $kv['qcode'], strlen($sgq));
+                // The subquestion part of the variable name, e.g. 'SQ001' of 'Q1_SQ001'
+                $ext = (string)substr((string) $kv['qcode'], strlen((string) $kv['rootVarName']) + 1);
                 if ($sqpatt != '') {
                     if (!preg_match('/' . $sqpatt . '/', $ext)) {
                         continue;
@@ -4883,6 +4914,7 @@ class LimeExpressionManager
         $LEM->surveyOptions['tempdir'] = (isset($aSurveyOptions['tempdir']) ? $aSurveyOptions['tempdir'] : '/temp/');
         $LEM->surveyOptions['token'] = (isset($aSurveyOptions['token']) ? $aSurveyOptions['token'] : null);
         $LEM->surveyOptions['savequotaexit'] = (isset($aSurveyOptions['savequotaexit']) ? $aSurveyOptions['savequotaexit'] : false);
+        $LEM->surveyOptions['shownoanswer'] = $survey->isShowNoAnswer;
         $LEM->debugLevel = $debugLevel;
         $sessionState->setDebugLevel((int) $debugLevel); // need access to SESSION to decide whether to cache serialized instance of $LEM
         switch ($surveyMode) {
@@ -5416,9 +5448,10 @@ class LimeExpressionManager
     }
 
     /**
-     * Write values to database.
-     * @param boolean $finished - true if the survey needs to be finalized
-     * @return string
+     * Write the updated values of the current page to the response in the database.
+     *
+     * @param boolean $finished True if the survey needs to be finalized
+     * @return string The error message if the response could not be saved, an empty string otherwise
      */
     private function _UpdateValuesInDatabase($finished = false)
     {
@@ -5608,11 +5641,15 @@ class LimeExpressionManager
                                 foreach ($question->subquestions as $subquestion) {
                                     $key = "Q{$question->qid}_S{$subquestion->qid}";
                                     if (array_key_exists($key, $aResponseAttributes)) {
-                                        if (!in_array($aResponseAttributes[$key], $empty, true)) {
-                                            $rankingToStore[] = $aResponseAttributes[$key];
-                                        }
+                                        $rank = $aResponseAttributes[$key];
                                         unset($aResponseAttributes[$key]);
                                         $toUpdate = true;
+                                    } else {
+                                        // Rank not updated now (e.g. only the ranks hidden by an array filter were cleared): Keep it
+                                        $rank = $sessionState->getFieldValue($key);
+                                    }
+                                    if (!in_array($rank, $empty, true)) {
+                                        $rankingToStore[] = $rank;
                                     }
                                 }
                                 if ($toUpdate) {
@@ -5702,7 +5739,8 @@ class LimeExpressionManager
      *
      * @return string
      */
-    private function anonymizeDate() {
+    private function anonymizeDate()
+    {
         return date("Y-m-d H:i:s", mktime(0, 0, 0, 1, 1, 1980));
     }
 
@@ -6434,6 +6472,10 @@ class LimeExpressionManager
         }
         // cache results
         $relevanceEqn = htmlspecialchars_decode((string) $relevanceEqn, ENT_QUOTES);  // TODO is this needed?
+        // is_noanswer() depends on the page of the question, so the same equation can differ between groups
+        if (strpos($relevanceEqn, 'is_noanswer(') !== false) {
+            unset($LEM->ParseResultCache[$relevanceEqn]);
+        }
         if (isset($LEM->ParseResultCache[$relevanceEqn])) {
             $qrel = $LEM->ParseResultCache[$relevanceEqn]['result'];
             if (($LEM->debugLevel & LEM_PRETTY_PRINT_ALL_SYNTAX) == LEM_PRETTY_PRINT_ALL_SYNTAX) {
@@ -7207,6 +7249,8 @@ class LimeExpressionManager
             $sgqas = explode('|', (string) $LEM->qid2code[$qid]);
             foreach ($sgqas as $sgqa) {
                 $sessionState->setFieldValue($sgqa, null);
+                // The answer is discarded: Don't show an explicit "No answer" again if the question becomes relevant
+                unset($_SESSION[$LEM->sessid]['noAnswerChosen'][$sgqa]);
                 $updatedValues[$sgqa] = null;
                 $LEM->updatedValues[$sgqa] = null;
                 if (isset($LEM->other2otherChecked[$sgqa])) {
@@ -9234,6 +9278,63 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     }
 
     /**
+     * Remember whether the "No answer" radio of a single choice question on the submitted page was left untouched.
+     * An untouched radio group isn't posted at all, while a checked "No answer" radio posts an empty value. A dropdown
+     * always posts its value, so its empty "Please choose..." counts as "No answer".
+     * @param array $qinfo The question info, as in $questionSeq2relevance
+     * @param string $sgqa The field name of the list answer (Q + question ID), without its other or comment field
+     * @return void
+     */
+    private function setNoAnswerUntouched(array $qinfo, $sgqa)
+    {
+        if (!in_array($qinfo['type'], self::NO_ANSWER_OPTION_TYPES, true)) {
+            return;
+        }
+        $hasNoAnswerOption = ($this->surveyOptions['shownoanswer'] ?? true)
+            && $qinfo['mandatory'] != 'Y'
+            && $qinfo['mandatory'] != 'S';
+        if ($hasNoAnswerOption && !isset($_POST[$sgqa])) {
+            $_SESSION[$this->sessid]['noAnswerUntouched'][$sgqa] = true;
+        } else {
+            unset($_SESSION[$this->sessid]['noAnswerUntouched'][$sgqa]);
+        }
+        // Without preselection, the page is shown again with this explicit choice, e.g. after a validation error
+        if ($hasNoAnswerOption && isset($_POST[$sgqa]) && trim((string) $_POST[$sgqa]) === '') {
+            $_SESSION[$this->sessid]['noAnswerChosen'][$sgqa] = true;
+        } else {
+            unset($_SESSION[$this->sessid]['noAnswerChosen'][$sgqa]);
+        }
+    }
+
+    /**
+     * Check whether the respondent explicitly chose "No answer" in a single choice question when its page was last
+     * submitted.
+     * @param string $sgqa The field name of the list answer (Q + question ID)
+     * @return boolean True if "No answer" was chosen
+     */
+    public static function isNoAnswerChosen($sgqa)
+    {
+        $LEM =& LimeExpressionManager::singleton();
+        return !empty($_SESSION[$LEM->sessid]['noAnswerChosen'][$sgqa]);
+    }
+
+    /**
+     * Check whether the "No answer" option of a question was left untouched and the question is on the page of the
+     * expression being processed: The browser then doesn't count the empty value as "No answer" either.
+     * @param string $sgqa The SGQA of the question
+     * @return boolean True if the "No answer" option was left untouched on the same page
+     */
+    public static function isNoAnswerUntouchedOnPage($sgqa)
+    {
+        $LEM =& LimeExpressionManager::singleton();
+        if (empty($_SESSION[$LEM->sessid]['noAnswerUntouched'][$sgqa]) || !isset($LEM->knownVars[$sgqa])) {
+            return false;
+        }
+        $var = $LEM->knownVars[$sgqa];
+        return $LEM->em->isOnCurrentPage($var['gseq'] ?? -1, $var['qseq'] ?? -1);
+    }
+
+    /**
      * Cleanse the $_POSTed data and update $_SESSION variables accordingly
      *
      * @return array[] Updated values indexed by field name, each with 'type' and 'value'
@@ -9256,6 +9357,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             $grelevant = (isset($_POST['relevanceG' . $gseq]) ? ($_POST['relevanceG' . $gseq] == 1) : false);
             $sessionState->setRelevance($qid, $relevant);
             $sessionState->setRelevance('G' . $gseq, $grelevant);
+            // The list answer itself: Not the other or comment field of the question
+            $LEM->setNoAnswerUntouched($qinfo['info'], 'Q' . $qid);
             // explode subquestions
             foreach (explode('|', (string) $qinfo['sgqa']) as $sq) {
                 $sqrelevant = true;
@@ -9866,7 +9969,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         $LEM->em->resetErrorsAndWarningsOnEachPart = false;
         $emLanguage = self::emSessionState()->getLanguage();
         $aSurveyInfo = getSurveyInfo($sid, $emLanguage);
-        $aAttributesDefinitions = questionHelper::getAttributesDefinitions();
+        /* @var array[] Attribute definitions by question type and question theme */
+        $attributeDefinitionsByTheme = [];
         /* All final survey string must be shown in survey language #12208 */
         Yii::app()->setLanguage($emLanguage);
         /* @var boolean , did have error */
@@ -10131,6 +10235,14 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                 $attrs['other'] = $LEM->questionSeq2relevance[$qseq]['other'];
             }
             if (count($attrs) > 0) {
+                $question = $questions[$qid];
+                $definitionsKey = $question->type . '|' . $question->question_theme_name;
+                if (!isset($attributeDefinitionsByTheme[$definitionsKey])) {
+                    $questionAttributeFetcher = new \LimeSurvey\Models\Services\QuestionAttributeFetcher();
+                    $questionAttributeFetcher->setQuestion($question);
+                    $attributeDefinitionsByTheme[$definitionsKey] = $questionAttributeFetcher->fetch();
+                }
+                $attributeDefinitions = $attributeDefinitionsByTheme[$definitionsKey];
                 $attrTable = "<table class='logicfileattributetable'><tr><th>" . $LEM->gT("Question attribute") . "</th><th>" . $LEM->gT("Value") . "</th></tr>\n";
                 $count = 0;
                 foreach ($attrs as $key => $value) {
@@ -10144,11 +10256,11 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                     if ($key == 'relevance') {/* BUt : it's not an attribute ? */
                         continue;
                     }
-                    if (isset($aAttributesDefinitions[$key]['default']) && $value == $aAttributesDefinitions[$key]['default']) {
+                    if (isset($attributeDefinitions[$key]['default']) && $value == $attributeDefinitions[$key]['default']) {
                         continue;
                     }
-                    if (isset($aAttributesDefinitions[$key]['expression']) && $aAttributesDefinitions[$key]['expression'] > 0) {
-                        if ($aAttributesDefinitions[$key]['expression'] > 1) {
+                    if (isset($attributeDefinitions[$key]['expression']) && $attributeDefinitions[$key]['expression'] > 0) {
+                        if ($attributeDefinitions[$key]['expression'] > 1) {
                             $value = '{' . $value . '}';
                         }
                         $LEM->ProcessString($value, $qid, $qReplacement, 1, 1, false, false);

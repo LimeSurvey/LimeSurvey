@@ -16,6 +16,13 @@ jest.mock('helpers', () => ({
 // that Jest can't parse, so stub it out - this test never renders charts.
 jest.mock('recharts', () => new Proxy({}, { get: () => () => null }))
 
+// The user's date format preference is unknown: The fallback formats are shown
+jest.mock('hooks', () => ({
+  ...jest.requireActual('hooks'),
+  useUserDateFormat: (fallback) => fallback,
+  useUserDateFnsFormat: () => 'PP',
+}))
+
 const survey = {
   sid: 999,
   language: 'en',

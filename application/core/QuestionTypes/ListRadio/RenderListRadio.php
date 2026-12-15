@@ -37,10 +37,10 @@ class RenderListRadio extends QuestionBaseRenderer
     /** @var string the code of the answer after which the 'Other' option should be placed (if $otherPosition == 3) */
     protected $answerBeforeOther;
 
-    const OTHER_POS_BEFORE_NOANSWER = 'default';
-    const OTHER_POS_START = 'beginning';
-    const OTHER_POS_END = 'end';
-    const OTHER_POS_AFTER_OPTION = 'specific';
+    public const OTHER_POS_BEFORE_NOANSWER = 'default';
+    public const OTHER_POS_START = 'beginning';
+    public const OTHER_POS_END = 'end';
+    public const OTHER_POS_AFTER_OPTION = 'specific';
 
     public function __construct($aFieldArray, $bRenderDirect = false)
     {
@@ -120,10 +120,15 @@ class RenderListRadio extends QuestionBaseRenderer
         return $sRows;
     }
 
+    /**
+     * Render the "No answer" row. It is checked for an unanswered question when the survey preselects "No answer"
+     * or the respondent chose it before the page was shown again.
+     * @return string The HTML of the row
+     */
     public function addNoAnswerRow()
     {
         if (
-            PRESELECT_NO_ANSWER
+            $this->isNoAnswerPreselected()
             && (!isset($this->mSessionValue) || $this->mSessionValue == '' || $this->mSessionValue == ' ')
         ) {
             $check_ans = CHECKED; //Check the "no answer" radio button if there is no answer in session.

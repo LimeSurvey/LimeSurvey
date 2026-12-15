@@ -1129,8 +1129,10 @@ class TemplateConfiguration extends TemplateConfig
 
         $renderArray = array('templateConfiguration' => $oTemplate->getOptionPageAttributes());
 
-        $oTemplate->setToInherit();
-        $oTemplate->setOptions();
+        // setToInherit() must not change the shared prepared instance used by the caller
+        $oInheritedTemplate = clone $oTemplate;
+        $oInheritedTemplate->setToInherit();
+        $oInheritedTemplate->setOptions();
 
         $oOptions = (array) $oSimpleInheritanceTemplate->oOptions;
 
@@ -1139,8 +1141,8 @@ class TemplateConfiguration extends TemplateConfig
         $renderArray['oParentOptions'] = array_merge(
             ($oOptions),
             array(
-                'packages_to_load' =>  $oTemplate->packages_to_load,
-                'files_css' => $oTemplate->files_css
+                'packages_to_load' =>  $oInheritedTemplate->packages_to_load,
+                'files_css' => $oInheritedTemplate->files_css
             )
         );
 

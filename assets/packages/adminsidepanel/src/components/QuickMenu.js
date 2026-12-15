@@ -98,6 +98,8 @@ class QuickMenu {
             ' title="' + tooltip + '"' +
             ' target="' + target + '"' +
             ' data-bs-toggle="tooltip"' +
+            // Beside the button (Bootstrap mirrors it for RTL), so it does not cover the neighbouring buttons
+            ' data-bs-placement="right"' +
             ' class="btn ' + classes + '"' +
             ' data-menu-item-id="' + menuItem.id + '">';
 
