@@ -25,7 +25,7 @@ const SAME_SCRIPT_KEY = 'sameScript'
  *   server's "Use for all languages".
  */
 export const useSaveQuestionScripts = (question, handleUpdate) => {
-  const { addToBuffer } = useBuffer()
+  const { addToBuffer, canAddToBuffer } = useBuffer()
   const { subscribeToOperationFinish } = useOperationCallback()
   const [serverValues, setServerValues] = useState({})
 
@@ -119,16 +119,16 @@ export const useSaveQuestionScripts = (question, handleUpdate) => {
     // so they are saved or refused together
     const saves = []
     if (Object.keys(scripts).length) {
-      const parts = scriptParts(scripts)
-      Object.entries(scripts).forEach(([lang, script]) => {
-        if (!question.l10ns[lang]) {
-          question.l10ns[lang] = {}
-        }
-        question.l10ns[lang].script = script
-      })
       saves.push({
         name: 'scripts',
-        parts,
+        parts: scriptParts(scripts),
+        apply: () =>
+          Object.entries(scripts).forEach(([lang, script]) => {
+            if (!question.l10ns[lang]) {
+              question.l10ns[lang] = {}
+            }
+            question.l10ns[lang].script = script
+          }),
         operation: createBufferOperation(question.qid)
           .questionL10n()
           .update(
@@ -142,21 +142,27 @@ export const useSaveQuestionScripts = (question, handleUpdate) => {
       })
     }
     if (sameScript !== undefined) {
-      const parts = [sameScriptPart(sameScript)]
-      question.sameScript = sameScript
       saves.push({
         name: 'sameScript',
-        parts,
+        parts: [sameScriptPart(sameScript)],
+        apply: () => (question.sameScript = sameScript),
         operation: createBufferOperation(question.qid)
           .question()
           .update({ sameScript }),
       })
     }
 
+    // Without the permission the buffer refuses the changes and nothing would
+    // answer: Refused right away, the question stays unchanged
+    if (!saves.every(({ operation }) => canAddToBuffer(operation))) {
+      return Object.fromEntries(saves.map(({ name }) => [name, false]))
+    }
+
     // Subscribed before the operations go to the buffer
     const results = saves.map(({ parts }) => waitForParts(parts))
     keepServerValues(saves.flatMap(({ parts }) => parts))
 
+    saves.forEach(({ apply }) => apply())
     handleUpdate({ question })
     saves.forEach(({ operation }) => addToBuffer(operation))
 

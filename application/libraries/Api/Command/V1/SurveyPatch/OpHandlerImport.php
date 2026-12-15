@@ -17,7 +17,6 @@ use LimeSurvey\Models\Services\Exception\{
     PermissionDeniedException
 };
 use LimeSurvey\Models\Services\SurveyActivate;
-use Permission;
 
 class OpHandlerImport implements OpHandlerInterface
 {
@@ -51,6 +50,8 @@ class OpHandlerImport implements OpHandlerInterface
     }
 
     /**
+     * Restores the survey's archived responses, and its archived participants if any.
+     * Expects a patch like this:
      *     "patch": [{
      *             "entity": "importResponses",
      *             "op": "update",
@@ -61,29 +62,42 @@ class OpHandlerImport implements OpHandlerInterface
      *             }
      *         }
      *     ]
-     * @param \LimeSurvey\ObjectPatch\Op\OpInterface $op
-     * @return void
+     * @param \LimeSurvey\ObjectPatch\Op\OpInterface $op The restore operation.
+     * @return void Nothing: The archives are restored into the survey's tables.
+     * @throws PermissionDeniedException If the user may not restore the archives.
      */
     public function handle(OpInterface $op)
     {
-        $this->surveyActivate->restoreData((int)$op->getEntityId(), $op->getProps()['timestamp'] ? intval($op->getProps()['timestamp']) : null, ($op->getProps()['preserveIDs'] ?? false) == "true");
+        $sid = (int)$op->getEntityId();
+        require_once "application/helpers/admin/import_helper.php";
+        // Checked again with the archives that are restored: One created since
+        // the validation, e.g. by an access mode switch, isn't restored unchecked
+        $archives = getDeactivatedArchives($sid);
+        $this->surveyActivate->checkRestorePermission($sid, $archives);
+        $timestamp = $op->getProps()['timestamp'] ?? null;
+        $this->surveyActivate->restoreData(
+            $sid,
+            $timestamp ? intval($timestamp) : null,
+            ($op->getProps()['preserveIDs'] ?? false) == "true",
+            $archives
+        );
     }
 
     /**
-     * Checks if patch is valid for this operation.
-     * @param OpInterface $op
-     * @return array
-     * @throws NotFoundException
-     * @throws PermissionDeniedException
+     * Checks if patch is valid for this operation, right before it is applied:
+     * A deactivation earlier in the patch has archived the participants by then.
+     *
+     * @param OpInterface $op The operation to validate.
+     * @return array An empty list: The operation has no validation errors.
+     * @throws NotFoundException If the survey id is not a number.
+     * @throws PermissionDeniedException If the user may not restore the archives.
      */
     public function validateOperation(OpInterface $op): array
     {
         if (!($sid = intval($op->getEntityId()))) {
             throw new NotFoundException('sid is not a number');
         }
-        if (!Permission::model()->hasSurveyPermission($sid, 'surveycontent', 'update')) {
-            throw new PermissionDeniedException('Permission denied for this survey');
-        }
+        $this->surveyActivate->checkRestorePermission($sid);
         return [];
     }
 }

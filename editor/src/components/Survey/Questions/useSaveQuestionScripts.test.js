@@ -35,6 +35,46 @@ describe('useSaveQuestionScripts', () => {
     // An empty buffer, as in the editor: Without data, the buffer query would
     // load [] and drop the queued operations
     queryClient.setQueryData([STATES.BUFFER], [])
+    // The buffer only takes changes the user may make
+    queryClient.setQueryData(
+      ['appState', STATES.HAS_SURVEY_UPDATE_PERMISSION],
+      true
+    )
+  })
+
+  test('without permission, refuses at once and leaves the question unchanged', async () => {
+    queryClient.setQueryData(
+      ['appState', STATES.HAS_SURVEY_UPDATE_PERMISSION],
+      false
+    )
+    const question = {
+      qid: 12,
+      sameScript: false,
+      l10ns: { en: { script: 'old' } },
+    }
+    const handleUpdate = jest.fn()
+    const { result } = renderSaveScripts(question, handleUpdate)
+
+    let outcome
+    act(() => {
+      outcome = result.current.saveScripts({
+        scripts: { en: 'new' },
+        sameScript: true,
+      })
+    })
+
+    await expect(outcome).resolves.toEqual({
+      scripts: false,
+      sameScript: false,
+    })
+    expect(question).toEqual({
+      qid: 12,
+      sameScript: false,
+      l10ns: { en: { script: 'old' } },
+    })
+    expect(handleUpdate).not.toHaveBeenCalled()
+    expect(getBuffer()).toEqual([])
+    expect(result.current.getServerScript('en')).toBe('old')
   })
 
   test('puts the changed scripts in the buffer and resolves once they are saved', async () => {

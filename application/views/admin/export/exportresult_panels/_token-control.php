@@ -32,7 +32,7 @@ $attrfieldnames = getTokenFieldsAndNames($surveyid, true);
 
             <?php
             foreach ($attrfieldnames as $attr_name => $attr_desc) {
-                echo "<option value='$attr_name' id='$attr_name' />" . $attr_desc['description'] . "</option>\n";
+                echo "<option value='$attr_name' id='$attr_name' />" . CHtml::encode($attr_desc['description']) . "</option>\n";
             }
             ?>
         </select>

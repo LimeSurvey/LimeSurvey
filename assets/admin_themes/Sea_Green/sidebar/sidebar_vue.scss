@@ -146,6 +146,11 @@
                 font-weight : $font-weight-500;
             }
         }
+        // Disabled entries of the action menus stay muted: the link colours above would win against the dropdown rules
+        .dropdown-menu .disabled > .dropdown-item,
+        .dropdown-menu .dropdown-item.disabled {
+            color : $g-600;
+        }
     }
 
     li.dragged {
@@ -176,6 +181,10 @@
     }
     .subpanel {
         font-size : 14px;
+        // No offset: the icons of the entries have the size of the entry text and are centred on its capital letters
+        .wrapper > .icon {
+            vertical-align : 0;
+        }
         &.level-0 {
             .menu-selected {
                 background : /*!rtl:linear-gradient(to left, $primary-bg_selected_subpanel 0px, $primary-bg_selected_subpanel 6px, $surface-bg 6px, $surface-bg 100%)*/

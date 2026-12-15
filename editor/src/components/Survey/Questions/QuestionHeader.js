@@ -16,7 +16,10 @@ import {
 } from 'helpers'
 import { ContentEditor } from 'components/UIComponents'
 import { ArrowRightIcon } from 'components/icons'
-import { hasQuestionCondition } from 'components/ConditionDesigner/utils'
+import {
+  hasOwnQuestionCondition,
+  hasQuestionCondition,
+} from 'components/ConditionDesigner/utils'
 import { getPlaceholdersConfig } from 'shared/getPlaceholdersConfig'
 
 import { TestValidation } from './QuestionSchema'
@@ -202,7 +205,7 @@ export const QuestionHeader = ({
               onSave={saveScripts}
             />
           </div>
-          {hasQuestionCondition(question) && (
+          {hasOwnQuestionCondition(question) ? (
             <span
               className="ms-2 condition-badge"
               onClick={() => {
@@ -225,6 +228,10 @@ export const QuestionHeader = ({
             >
               C
             </span>
+          ) : (
+            hasQuestionCondition(question) && (
+              <span className="ms-2 condition-badge">C</span>
+            )
           )}
           {isTrue(question.mandatory) ? (
             <span className="ms-2" style={{ fontSize: '24px' }}>
