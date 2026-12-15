@@ -22,6 +22,7 @@ class MapAnswerEncodingTest extends TestBaseClass
 
     /**
      * Import a survey with a short free text question
+     * @return void
      */
     public static function setUpBeforeClass(): void
     {
@@ -31,6 +32,7 @@ class MapAnswerEncodingTest extends TestBaseClass
 
     /**
      * Set the configuration needed by the renderers
+     * @return void
      */
     public function setUp(): void
     {
@@ -44,6 +46,7 @@ class MapAnswerEncodingTest extends TestBaseClass
 
     /**
      * Reset configuration and session data
+     * @return void
      */
     public function tearDown(): void
     {
@@ -53,6 +56,7 @@ class MapAnswerEncodingTest extends TestBaseClass
     }
 
     /**
+     * Provide every map variant of both question types.
      * @return array<string, array{0: string, 1: int}> Question type and map service id
      */
     public static function rendererProvider(): array
@@ -70,6 +74,7 @@ class MapAnswerEncodingTest extends TestBaseClass
      * @param string $type the question type
      * @param int $mapService the map service id
      * @dataProvider rendererProvider
+     * @return void
      */
     public function testStoredAnswerIsEncoded($type, $mapService)
     {
@@ -91,6 +96,7 @@ class MapAnswerEncodingTest extends TestBaseClass
      * @param string $type the question type
      * @param int $mapService the map service id
      * @dataProvider rendererProvider
+     * @return void
      */
     public function testCoordinatesAreUnchanged($type, $mapService)
     {
