@@ -6,11 +6,11 @@ use FormattingOptions;
 use Plugin;
 use Question;
 use QuestionL10n;
+use Response;
 use SPSS\Sav\Reader;
 use SPSS\Sav\Record\Info\LongStringValueLabels;
 use SPSS\Sav\Record\Info\LongVariableNames;
 use SurveyActivator;
-use SurveyDynamic;
 use Yii;
 
 /**
@@ -63,7 +63,7 @@ class ExportSPSSsavTest extends TestBaseClass
             'Multiple_SQ001' => 'Q' . $multiple->qid . '_S' . $multipleSub1->qid,
             'Multiple_SQ002' => 'Q' . $multiple->qid . '_S' . $multipleSub2->qid,
         ];
-        SurveyDynamic::model(self::$surveyId)->insertRecords([
+        Response::model(self::$surveyId)->insertRecords([
             'startlanguage' => 'en',
             'submitdate' => date('Y-m-d H:i:s'),
             self::$columns['Gender'] => 'F',
@@ -74,7 +74,7 @@ class ExportSPSSsavTest extends TestBaseClass
         ]);
         // An option that was shown but not selected is an empty string, insertRecords() would save it as NULL
         Yii::app()->db->createCommand()->update(
-            SurveyDynamic::model(self::$surveyId)->tableName(),
+            Response::model(self::$surveyId)->tableName(),
             [self::$columns['Multiple_SQ002'] => '']
         );
     }
@@ -152,7 +152,7 @@ class ExportSPSSsavTest extends TestBaseClass
         $fieldNames = array_keys(createFieldMap(self::$testSurvey, 'short', false, false, 'en'));
         $options->selectedColumns = array_values(array_intersect($fieldNames, self::$columns));
         $options->responseMinRecord = 1;
-        $options->responseMaxRecord = SurveyDynamic::model(self::$surveyId)->getMaxId();
+        $options->responseMaxRecord = Response::model(self::$surveyId)->getMaxId();
         $options->responseCompletionState = 'all';
         $options->headingFormat = 'full';
         $options->answerFormat = 'short';

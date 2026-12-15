@@ -176,7 +176,9 @@ class TestHelper extends TestCase
     }
 
     /**
-     * @param int $surveyId
+     * Deactivates a survey: archives its response table and sets it to inactive
+     *
+     * @param int $surveyId ID of the survey to deactivate
      * @return void
      */
     public function deactivateSurvey($surveyId)
@@ -185,6 +187,8 @@ class TestHelper extends TestCase
         $oldSurveyTableName = Yii::app()->db->tablePrefix . "responses_{$surveyId}";
         $newSurveyTableName = Yii::app()->db->tablePrefix . "old_responses_{$surveyId}_{$date}";
         Yii::app()->db->createCommand()->renameTable($oldSurveyTableName, $newSurveyTableName);
+        // The cached table names still list the renamed response table
+        Yii::app()->db->schema->refresh();
         $survey = \Survey::model()->findByPk($surveyId);
         $survey->active = 'N';
         $result = $survey->save();
