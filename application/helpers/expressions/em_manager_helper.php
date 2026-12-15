@@ -5448,9 +5448,10 @@ class LimeExpressionManager
     }
 
     /**
-     * Write values to database.
-     * @param boolean $finished - true if the survey needs to be finalized
-     * @return string
+     * Write the updated values of the current page to the response in the database.
+     *
+     * @param boolean $finished True if the survey needs to be finalized
+     * @return string The error message if the response could not be saved, an empty string otherwise
      */
     private function _UpdateValuesInDatabase($finished = false)
     {
@@ -5640,11 +5641,15 @@ class LimeExpressionManager
                                 foreach ($question->subquestions as $subquestion) {
                                     $key = "Q{$question->qid}_S{$subquestion->qid}";
                                     if (array_key_exists($key, $aResponseAttributes)) {
-                                        if (!in_array($aResponseAttributes[$key], $empty, true)) {
-                                            $rankingToStore[] = $aResponseAttributes[$key];
-                                        }
+                                        $rank = $aResponseAttributes[$key];
                                         unset($aResponseAttributes[$key]);
                                         $toUpdate = true;
+                                    } else {
+                                        // Rank not updated now (e.g. only the ranks hidden by an array filter were cleared): Keep it
+                                        $rank = $sessionState->getFieldValue($key);
+                                    }
+                                    if (!in_array($rank, $empty, true)) {
+                                        $rankingToStore[] = $rank;
                                     }
                                 }
                                 if ($toUpdate) {
@@ -9342,6 +9347,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         }
         $sessionState = $LEM->sessionState();
         $updatedValues = [];
+        // Number of files kept per file upload count field (…_Cfilecount), set while processing the answer field
+        $uploadFileCounts = [];
         $radixchange = (($LEM->surveyOptions['radix'] == ',') ? true : false);
         foreach ($LEM->currentQset as $qinfo) {
             $qid = $qinfo['info']['qid'];
@@ -9431,31 +9438,43 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                                 // if the files have not been saved already,
                                 // move the files from tmp to the files folder
                                 if (!empty($aFiles) && is_array($aFiles)) {
-                                    $iSize = count($aFiles);
-                                    // Move the (unmoved, temp) files from temp to files directory.
-                                    $tmp = $LEM->surveyOptions['tempdir'] . 'upload' . DIRECTORY_SEPARATOR;
-                                    // Check all possible file uploads
-                                    for ($i = 0; $i < $iSize; $i++) {
-                                        $aFiles[$i]->name = sanitize_filename($aFiles[$i]->name, false, false, true);
-                                        $aFiles[$i]->filename = get_absolute_path($aFiles[$i]->filename);
-                                        if (file_exists($tmp . $aFiles[$i]->filename)) {
-                                            $sDestinationFileName = 'fu_' . randomChars(15);
-                                            if (!is_dir($LEM->surveyOptions['target'])) {
-                                                mkdir($LEM->surveyOptions['target'], 0777, true);
+                                    // The saved file names (fu_…) already stored in this response for this question.
+                                    // A posted answer may only keep those, plus files moved from this session's own
+                                    // temp uploads. This stops a participant from claiming another participant's saved
+                                    // file by putting its fu_… name (exposed in the response export) in their answer.
+                                    $previousSavedNames = [];
+                                    $previousFiles = json_decode((string) $sessionState->getFieldValue($sq, ''));
+                                    if (is_array($previousFiles)) {
+                                        foreach ($previousFiles as $previousFile) {
+                                            if (isset($previousFile->filename)) {
+                                                $previousSavedNames[] = $previousFile->filename;
                                             }
-                                            if (!rename($tmp . $aFiles[$i]->filename, $LEM->surveyOptions['target'] . $sDestinationFileName)) {
-                                                echo "Error moving file to target destination";
-                                            }
-                                            $aFiles[$i]->filename = $sDestinationFileName;
                                         }
-                                        /* Sanitize size */
-                                        $aFiles[$i]->size = floatval($aFiles[$i]->size);
                                     }
-                                    $value = ls_json_encode($aFiles);  // so that EM doesn't try to parse it.
+                                    // Move the (unmoved, temp) files from temp to files directory.
+                                    $keptFiles = self::filterPostedUploadFiles(
+                                        $aFiles,
+                                        $previousSavedNames,
+                                        $sessionState->getSessionUploads(),
+                                        $LEM->surveyOptions['tempdir'] . 'upload' . DIRECTORY_SEPARATOR,
+                                        $LEM->surveyOptions['target']
+                                    );
+                                    // The min/max number of files checks use the count field: base it on the kept files, not the posted count
+                                    $uploadFileCounts[$sq . '_Cfilecount'] = count($keptFiles);
+                                    if (!empty($keptFiles)) {
+                                        $value = ls_json_encode($keptFiles);  // so that EM doesn't try to parse it.
+                                    } else {
+                                        // All files removed or rejected: '' instead of an empty list so its correctly validated when mandatory
+                                        $value = '';
+                                    }
                                 } else {
                                     // All files removed: '' instead of an empty list so its correctly validated when mandatory
                                     $value = '';
+                                    $uploadFileCounts[$sq . '_Cfilecount'] = 0;
                                 }
+                            } elseif (isset($uploadFileCounts[$sq])) {
+                                // The count field comes after its answer field in the field map
+                                $value = $uploadFileCounts[$sq];
                             }
                             break;
                     }
@@ -9494,6 +9513,57 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             $sessionState->setFieldValue($_POST['timerquestion'], sanitize_float($_POST[$_POST['timerquestion']]));
         }
         return $updatedValues;
+    }
+
+    /**
+     * Keeps only the posted files a file upload answer may hold: pending uploads of this
+     * session (futmp_…), which are moved into the response, files already saved in this
+     * response, and files uploaded in this session under another name (a
+     * beforeProcessFileUpload plugin may store the file itself). Anything else,
+     * including entries that are not a file description, is dropped.
+     *
+     * @param array $files the decoded posted answer
+     * @param string[] $previousSavedNames the saved file names (fu_…) already in this response
+     * @param string[] $sessionUploads the file names returned by successful uploads in this session
+     * @param string $tmpDir the temp upload directory, with a trailing separator
+     * @param string $targetDir the directory of the survey's saved files, with a trailing separator
+     * @return stdClass[] the kept files, with their final file name and a sanitized name and size
+     */
+    private static function filterPostedUploadFiles(array $files, array $previousSavedNames, array $sessionUploads, $tmpDir, $targetDir)
+    {
+        $keptFiles = [];
+        foreach ($files as $file) {
+            // A crafted answer may hold anything: drop entries that are not a file description
+            if (!is_object($file) || !isset($file->name, $file->filename) || !is_string($file->name) || !is_string($file->filename) || $file->filename === '') {
+                continue;
+            }
+            $file->name = sanitize_filename($file->name, false, false, true);
+            $file->filename = get_absolute_path($file->filename);
+            // Only a single pending upload file (futmp_…, or a name a plugin gave it during an upload
+            // of this session), never the temp directory itself or a subdirectory
+            $isPendingUpload = (strpos($file->filename, 'futmp_') === 0 || in_array($file->filename, $sessionUploads, true))
+                && basename($file->filename) === $file->filename
+                && is_file($tmpDir . $file->filename);
+            if ($isPendingUpload) {
+                // A pending file submitted from this session: move it into the response
+                $destinationFileName = 'fu_' . randomChars(15);
+                if (!is_dir($targetDir)) {
+                    mkdir($targetDir, 0777, true);
+                }
+                if (!rename($tmpDir . $file->filename, $targetDir . $destinationFileName)) {
+                    echo "Error moving file to target destination";
+                }
+                $file->filename = $destinationFileName;
+            } elseif (!in_array($file->filename, $previousSavedNames, true) && !in_array($file->filename, $sessionUploads, true)) {
+                // Neither a pending upload, nor already part of this response, nor uploaded
+                // in this session: a foreign file name was injected into the answer, drop it.
+                continue;
+            }
+            /* Sanitize size */
+            $file->size = floatval($file->size ?? 0);
+            $keptFiles[] = $file;
+        }
+        return $keptFiles;
     }
 
     /**

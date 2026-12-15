@@ -169,7 +169,7 @@ class BreadcrumbWidget extends CWidget
         $survey = $breadcrumbConfigArray['oSurvey'];
         $mode = $breadcrumbConfigArray['mode'];
         if (isset($question)) {
-            $questionTitle = $question->title . ' - ' . flattenText($question->questionl10ns[$survey->language]->question);
+            $questionTitle = CHtml::encode($question->title) . ' - ' . flattenText($question->questionl10ns[$survey->language]->question);
             if ($mode == 'long') {
                 $questionTitle .= ' (' . $question->qid . ')';
             }
