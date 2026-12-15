@@ -11,7 +11,11 @@ import { Input } from 'components/UIComponents'
 import searchIcon from 'assets/icons/search-icon.svg'
 import { useQuestionTypes } from 'hooks'
 
-import { getQuestionGroupItem, getQuestionItemsList } from './constants'
+import {
+  getQuestionGroupItem,
+  getQuestionItemsList,
+  QUESTION_TYPE_RETRY_BUTTON_ID,
+} from './constants'
 
 /**
  * Lists the question types grouped by category, with a search field.
@@ -241,7 +245,12 @@ export const QuestionTypeSelector = ({
           <span className="label-s">
             {t('The question types could not be loaded.')}
           </span>
-          <Button variant="outline-primary" size="sm" onClick={() => refetch()}>
+          <Button
+            id={QUESTION_TYPE_RETRY_BUTTON_ID}
+            variant="outline-primary"
+            size="sm"
+            onClick={() => refetch()}
+          >
             {t('Try again')}
           </Button>
         </div>

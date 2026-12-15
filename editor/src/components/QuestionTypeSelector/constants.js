@@ -20,6 +20,9 @@ const CATEGORY_ICONS = {
   QuestionInserterMultipleChoiceIcon,
 }
 
+/** Id of the "Try again" button shown when the question types could not be loaded (the editor tutorial lets it through) */
+export const QUESTION_TYPE_RETRY_BUTTON_ID = 'question-type-selector-retry'
+
 export const getQuestionGroupItem = () => ({
   value: getQuestionTypeInfo().QUESTION_GROUP.type,
   label: getQuestionTypeInfo().QUESTION_GROUP.title,

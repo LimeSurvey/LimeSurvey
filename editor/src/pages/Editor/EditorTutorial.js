@@ -14,6 +14,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { UserSettingsService } from 'services'
 
+import { getTutorialQuestionTypeClick } from './getTutorialQuestionTypeClick'
+
 // RestClient returns the response data on success, and an error object with
 // httpStatus on failure (httpStatus 0 when no response was received)
 const isFailedRequest = (response) =>
@@ -93,16 +95,15 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
       disableNextButton: true,
       onPreviousStep: () => setIsAddingQuestionOrGroup(false),
       onHighlightAreaClick: async (_, __, ___, event) => {
-        const target = event.target
+        const click = getTutorialQuestionTypeClick(
+          event.target,
+          `question-type-${getQuestionTypeInfo().MULTIPLE_CHOICE.theme}-item`
+        )
 
-        if (
-          !target.id?.includes(
-            `question-type-${getQuestionTypeInfo().MULTIPLE_CHOICE.theme}-item`
-          )
-        ) {
+        if (click === 'block') {
           event.preventDefault() // stop default browser action
           event.stopPropagation() // stop bubbling to parent listeners
-        } else {
+        } else if (click === 'continue') {
           await sleep(500)
           setTutorialState((prevState) => {
             return {
