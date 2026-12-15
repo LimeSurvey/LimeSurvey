@@ -1148,9 +1148,12 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * Validates that a new or changed type of a question exists: a core type or a type added by an active plugin
-     * (see QuestionTypeRegistry). Otherwise the survey couldn't show the question. An unchanged type isn't checked,
-     * so that a question of a type whose plugin was deactivated can still be saved. Subquestions are not checked.
+     * Validates that a new or changed type of a question exists: a core type, a type added by an active plugin
+     * (see QuestionTypeRegistry), or a type whose base question theme is installed, like the type of a deactivated
+     * plugin: Its answers can still be stored (see QuestionTypeRegistry::getStorageType()), so a survey with such
+     * a question can still be copied and imported. An unknown type is refused, the survey couldn't store its
+     * answers. An unchanged type isn't checked, so that any existing question can still be saved. Subquestions
+     * are not checked.
      *
      * @param string $attribute The validated attribute, "type"
      * @return void
@@ -1161,7 +1164,8 @@ class Question extends LSActiveRecord
         if ($this->parent_qid || $type === '' || (!$this->getIsNewRecord() && $type === (string) $this->savedType)) {
             return;
         }
-        if (!(new QuestionTypeRegistry())->has($type)) {
+        $questionTypeRegistry = new QuestionTypeRegistry();
+        if (!$questionTypeRegistry->has($type) && !$questionTypeRegistry->hasBaseTheme($type)) {
             $this->addError($attribute, sprintf(gT('Unknown question type: %s', 'unescaped'), $type));
         }
     }
@@ -1338,7 +1342,8 @@ class Question extends LSActiveRecord
      * @param array $aFieldArray Question field array
      * @param string|null $type Question type code, defaults to the type of this question
      * @return QuestionBaseRenderer
-     * @throws InvalidArgumentException If the question type is unknown or has no renderer
+     * @throws InvalidArgumentException If the question type is unknown, has no renderer, or its renderer class
+     *      can't be loaded or doesn't extend QuestionBaseRenderer
      */
     public function getRenderererObject($aFieldArray, $type = null)
     {
@@ -1348,6 +1353,7 @@ class Question extends LSActiveRecord
         if (!is_string($rendererClass) || $rendererClass === '') {
             throw new InvalidArgumentException('Missing question type in getRenderererObject');
         }
+        self::checkImplementationClass($rendererClass, QuestionBaseRenderer::class, (string) $type);
         return new $rendererClass($aFieldArray);
     }
 
@@ -1356,7 +1362,8 @@ class Question extends LSActiveRecord
      *
      * @param string|null $type Question type code, defaults to the type of this question
      * @return QuestionBaseDataSet
-     * @throws InvalidArgumentException If the question type is unknown or has no data set
+     * @throws InvalidArgumentException If the question type is unknown, has no data set, or its data set class
+     *      can't be loaded or doesn't extend QuestionBaseDataSet
      */
     public function getDataSetObject($type = null)
     {
@@ -1366,7 +1373,36 @@ class Question extends LSActiveRecord
         if (!is_string($dataSetClass) || $dataSetClass === '') {
             throw new InvalidArgumentException('Missing question type in getDataSetObject');
         }
+        self::checkImplementationClass($dataSetClass, QuestionBaseDataSet::class, (string) $type);
         return new $dataSetClass($this->qid);
+    }
+
+    /**
+     * Checks that a class named by a question type (see QuestionTypeRegistry::getImplementation()) can be loaded
+     * and extends the expected base class: A plugin can name a class with a typo or a wrong import alias, and the
+     * callers handle an InvalidArgumentException (e.g. the survey shows the question without answer input),
+     * but not the error of creating a class that doesn't exist.
+     *
+     * @param string $className the class named by the question type
+     * @param string $baseClass the class it must extend
+     * @param string $type the question type code, for the message
+     * @return void
+     * @throws InvalidArgumentException If the class can't be loaded or doesn't extend $baseClass
+     */
+    private static function checkImplementationClass(string $className, string $baseClass, string $type): void
+    {
+        // @: For a class that doesn't exist, the Yii autoloader includes a file that doesn't exist either, which
+        // would be a warning before the exception
+        if (!@class_exists($className) || !is_subclass_of($className, $baseClass)) {
+            throw new InvalidArgumentException(
+                sprintf(
+                    'The class "%s" of question type "%s" is missing or does not extend %s',
+                    $className,
+                    $type,
+                    $baseClass
+                )
+            );
+        }
     }
 
     /**

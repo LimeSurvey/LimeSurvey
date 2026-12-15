@@ -3524,6 +3524,9 @@ class LimeExpressionManager
         $q2subqInfo = [];
 
         $this->multiflexiAnswers = [];
+        $questionTypeRegistry = new \LimeSurvey\Models\Services\QuestionTypeRegistry();
+        /** @var array<string, bool> question type => whether it exists, see QuestionTypeRegistry::has() */
+        $knownQuestionTypes = [];
         foreach ($fieldmap as $fielddata) {
             if (!isset($fielddata['fieldname']) || !preg_match('#^Q\d+#', $fielddata['fieldname'])) {
                 continue;   // not an SGQA value
@@ -3535,6 +3538,15 @@ class LimeExpressionManager
                 continue;
             }
             $mandatory = $fielddata['mandatory'];
+            // A question whose type is gone, like the type of a deactivated plugin, is shown without answer input
+            // (see retrieveAnswers()): It can't be answered, so it isn't mandatory
+            $questionType = (string) ($fielddata['questiontype'] ?? $type);
+            if (!isset($knownQuestionTypes[$questionType])) {
+                $knownQuestionTypes[$questionType] = $questionTypeRegistry->has($questionType);
+            }
+            if (!$knownQuestionTypes[$questionType]) {
+                $mandatory = 'N';
+            }
             $groupNum = (isset($fielddata['gid']) ? $fielddata['gid'] : '');
             $aid = (isset($fielddata['aid']) ? $fielddata['aid'] : '');
             $sqid = (isset($fielddata['sqid']) ? $fielddata['sqid'] : '');

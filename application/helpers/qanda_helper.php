@@ -166,6 +166,8 @@ function retrieveAnswers($ia)
             'application.helpers.qanda'
         );
         $oRenderer = null;
+        // Without answer input the question can't be answered: Not mandatory, like in the expression manager
+        $ia[6] = 'N';
     }
     $values = $oRenderer ? $oRenderer->render() : ['', []];
 

@@ -122,7 +122,8 @@ class PluginQuestionTypeTest extends TestBaseClass
 
     /**
      * The new editor offers the type in the category and at the place the config.xml of its base theme names,
-     * with the title of the theme.
+     * with the description of the type as title: The plugin translates it, core has no translation of the
+     * theme title.
      *
      * @return void
      */
@@ -132,7 +133,7 @@ class PluginQuestionTypeTest extends TestBaseClass
 
         $this->assertSame('text', $questionType['category']);
         $this->assertSame(5, $questionType['sortOrder']);
-        $this->assertSame('Demo text', $questionType['title']);
+        $this->assertSame('Demo text &', $questionType['title'], 'The description of the type, not HTML-escaped');
     }
 
     /**
@@ -316,11 +317,25 @@ class PluginQuestionTypeTest extends TestBaseClass
     }
 
     /**
-     * A saved answer is in the response export.
+     * The export formatter of the test type, see testAnswerIsExportedAsTheTypeFormatsIt().
+     *
+     * @param string|null $value the stored answer, null if the question wasn't shown
+     * @param string $language the language of the text
+     * @param array $field the field of the answer
+     * @return string the exported value, with the language
+     */
+    public static function formatExportAnswer(?string $value, string $language, array $field): string
+    {
+        return sprintf('Exported in %s: %s', $language, $value ?? '');
+    }
+
+    /**
+     * A saved answer is in the response export as the export formatter of the type gives it, with answer codes
+     * and with full answers.
      *
      * @return void
      */
-    public function testAnswerIsExported(): void
+    public function testAnswerIsExportedAsTheTypeFormatsIt(): void
     {
         $now = date('Y-m-d H:i:s');
         \SurveyDynamic::model(self::$surveyId)->insertRecords([
@@ -343,14 +358,16 @@ class PluginQuestionTypeTest extends TestBaseClass
         $options->responseMaxRecord = \SurveyDynamic::model(self::$surveyId)->getMaxId();
         $options->responseCompletionState = 'all';
         $options->headingFormat = 'code';
-        $options->answerFormat = 'long';
         $options->stripHtmlCode = '0';
         $options->output = 'file';
-        $file = (new \ExportSurveyResultsService())->exportResponses(self::$surveyId, 'en', 'csv', $options);
-        $csv = file_get_contents($file);
-        unlink($file);
+        foreach (['long', 'short'] as $answerFormat) {
+            $options->answerFormat = $answerFormat;
+            $file = (new \ExportSurveyResultsService())->exportResponses(self::$surveyId, 'en', 'csv', $options);
+            $csv = file_get_contents($file);
+            unlink($file);
 
-        $this->assertStringContainsString('"' . self::ANSWER . '"', $csv);
+            $this->assertStringContainsString('"Exported in en: ' . self::ANSWER . '"', $csv, $answerFormat);
+        }
     }
 
     /**
@@ -403,7 +420,8 @@ class PluginQuestionTypeTest extends TestBaseClass
 
     /**
      * A question can get the type of an active plugin, not an unknown type. A question keeping the type of a
-     * deactivated plugin can still be saved.
+     * deactivated plugin can still be saved, and a new one can get it (a survey copy or import): Its base theme
+     * still says how its answers are stored.
      *
      * @return void
      */
@@ -423,10 +441,56 @@ class PluginQuestionTypeTest extends TestBaseClass
             $question = \Question::model()->findByPk(self::$qid);
             $this->assertTrue($question->validate(['type']), 'The unchanged type of a deactivated plugin');
             $newQuestion->type = self::TYPE;
-            $this->assertFalse($newQuestion->validate(['type']), 'The type of a deactivated plugin on a new question');
+            $this->assertTrue($newQuestion->validate(['type']), 'The type of a deactivated plugin on a new question');
+            $newQuestion->type = 'shorttext';
+            $this->assertFalse($newQuestion->validate(['type']), 'An unknown type, without the plugin');
         } finally {
             self::subscribeTestPlugin();
         }
+    }
+
+    /**
+     * Without the plugin, the answers are still read like short free text answers: The response table still
+     * has the columns of short free text, and the base theme of the type keeps how it stores them.
+     *
+     * @return void
+     */
+    public function testAnswersAreReadLikeShortFreeTextWithoutThePlugin(): void
+    {
+        \Yii::app()->getPluginManager()->unsubscribe(self::$plugin, QuestionTypeRegistry::EVENT);
+        try {
+            $fieldMap = createFieldMap(\Survey::model()->findByPk(self::$surveyId), 'full', true, false, 'en');
+        } finally {
+            self::subscribeTestPlugin();
+        }
+
+        $field = $fieldMap['Q' . self::$qid];
+        $this->assertSame(\Question::QT_S_SHORT_FREE_TEXT, $field['type']);
+        $this->assertSame(self::TYPE, $field['questiontype']);
+    }
+
+    /**
+     * Without the plugin, a mandatory question of the type isn't mandatory: It is shown without answer input,
+     * so the participant couldn't answer it and would be stuck on the page.
+     *
+     * @return void
+     */
+    public function testQuestionIsNotMandatoryWithoutThePlugin(): void
+    {
+        $question = \Question::model()->findByPk(self::$qid);
+        $question->mandatory = 'Y';
+        $this->assertTrue($question->save(), json_encode($question->errors));
+        \Yii::app()->getPluginManager()->unsubscribe(self::$plugin, QuestionTypeRegistry::EVENT);
+        try {
+            $this->startSurvey();
+            $questionInfo = \LimeExpressionManager::GetQuestionStatus(self::$qid)['info'];
+        } finally {
+            self::subscribeTestPlugin();
+            $question->mandatory = 'N';
+            $question->save();
+        }
+
+        $this->assertSame('N', $questionInfo['mandatory'], 'The expression manager does not ask for an answer');
     }
 
     /**
@@ -527,7 +591,7 @@ class PluginQuestionTypeTest extends TestBaseClass
             ],
             [
                 '<name>' . self::TYPE . '</name>',
-                '<title>Demo text</title>',
+                '<title>Demo text theme</title>',
                 '<questionType>' . self::TYPE . '</questionType>',
                 '<class>demo-text</class>',
                 '',
@@ -571,7 +635,7 @@ class PluginQuestionTypeTest extends TestBaseClass
             {
                 $this->getEvent()->append('questionTypes', [
                     $this->questionType => [
-                        'description'     => 'Demo text',
+                        'description'     => 'Demo text &amp;',
                         'group'           => 'Text questions',
                         'class'           => 'demo-text',
                         'import'          => 'questiontypes.ShortFreeText.*',
@@ -580,6 +644,7 @@ class PluginQuestionTypeTest extends TestBaseClass
                         'storesLike'      => \Question::QT_S_SHORT_FREE_TEXT,
                         'themeFolder'     => $this->themeFolder,
                         'answerFormatter' => PluginQuestionTypeTest::class . '::formatAnswer',
+                        'exportFormatter' => PluginQuestionTypeTest::class . '::formatExportAnswer',
                     ],
                 ]);
             }

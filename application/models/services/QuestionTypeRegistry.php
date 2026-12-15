@@ -67,7 +67,9 @@ class QuestionTypeRegistry
      *      config.xml declares where the new editor offers the type (editorCategory, editorSortOrder), see
      *      ReactQuestionTypeConfig,
      *      'answerFormatter' is a static method ('Class::method') that returns a stored answer as plain text for
-     *      the response view, the notifications and the printable answers, see formatAnswer()
+     *      the response view, the notifications and the printable answers, see formatAnswer(),
+     *      'exportFormatter' is a static method ('Class::method') that returns the value of a stored answer in
+     *      the response exports, see formatExportAnswer()
      */
     public const IMPLEMENTATION_DEFAULTS = [
         'import'          => null,
@@ -76,7 +78,15 @@ class QuestionTypeRegistry
         'storesLike'      => null,
         'themeFolder'     => null,
         'answerFormatter' => null,
+        'exportFormatter' => null,
     ];
+
+    /**
+     * @var string key of the settings of the base question theme of a plugin type that keeps its 'storesLike':
+     *      The theme stays installed when the plugin is deactivated, so the answers of the type can still be
+     *      read, see getStorageType()
+     */
+    private const THEME_STORES_LIKE_KEY = 'storesLike';
 
     /**
      * @var string[] keys of DEFAULTS that depend on how the answers are stored: A plugin type that stores its
@@ -96,6 +106,12 @@ class QuestionTypeRegistry
      *      collected once per request and language, and again when the subscriptions to the event change
      */
     private static ?array $pluginTypes = null;
+
+    /**
+     * @var array<string, string> type code => storage type, for the types that no active plugin adds, read from
+     *      their base question theme once per request, see getStorageType()
+     */
+    private static array $storedStorageTypes = [];
 
     /**
      * Return all question types: First the core types, then the types added by plugins.
@@ -154,12 +170,41 @@ class QuestionTypeRegistry
      * question of that type. For a core type, an unknown type and a plugin type without 'storesLike', it's
      * the type itself.
      *
+     * A type that no active plugin adds, e.g. the type of a deactivated plugin, keeps the 'storesLike' its
+     * base question theme saved when the plugin was active: The response table still has the columns of
+     * that core type, so its answers can still be read, exported and used in conditions.
+     *
      * @param string $code the question type code
      * @return string the code of the type that stores the answers
      */
     public function getStorageType(string $code): string
     {
-        return $this->getPluginTypes()['implementations'][$code]['storesLike'] ?? $code;
+        $implementations = $this->getPluginTypes()['implementations'];
+        if (isset($implementations[$code])) {
+            return $implementations[$code]['storesLike'] ?? $code;
+        }
+        if (isset(\QuestionType::coreImplementations()[$code])) {
+            return $code;
+        }
+        if (!isset(self::$storedStorageTypes[$code])) {
+            self::$storedStorageTypes[$code] = $this->getStoredStorageType($code);
+        }
+        return self::$storedStorageTypes[$code];
+    }
+
+    /**
+     * Check if a question type has a base question theme: Every core type has one, and so has a plugin type
+     * with a 'themeFolder', also after its plugin was deactivated (see installThemes()).
+     *
+     * @param string $code the question type code
+     * @return bool true if the base question theme is installed
+     */
+    public function hasBaseTheme(string $code): bool
+    {
+        return \QuestionTheme::model()->exists(
+            'question_type = :question_type AND extends = :extends',
+            [':question_type' => $code, ':extends' => '']
+        );
     }
 
     /**
@@ -199,6 +244,38 @@ class QuestionTypeRegistry
         if (!is_callable($formatter)) {
             \Yii::log(
                 sprintf('The answer formatter "%s" of question type "%s" can not be called', $formatter, $code),
+                \CLogger::LEVEL_WARNING,
+                'application.services.QuestionTypeRegistry'
+            );
+            return null;
+        }
+        $text = call_user_func($formatter, $value, $language, $field);
+        return is_string($text) ? $text : null;
+    }
+
+    /**
+     * Return the value of a stored answer of a plugin question type in the response exports (CSV, Excel, PDF,
+     * HTML, Word): The 'exportFormatter' of the type gets the answer, the language and the field. A type
+     * stored as an image, for example, exports a short text instead of the image data.
+     *
+     * @param string $code the question type code
+     * @param string|null $value the stored answer, null if the question wasn't shown
+     * @param string $language the language of the text
+     * @param array $field the field of the answer, from createFieldMap()
+     * @return string|null the value to export (plain text), or null to export the answer like an answer of
+     *      the 'storesLike' type: for a type without 'exportFormatter', or when it returns no string
+     */
+    public function formatExportAnswer(string $code, ?string $value, string $language, array $field = []): ?string
+    {
+        $formatter = $this->getPluginTypes()['implementations'][$code]['exportFormatter'] ?? null;
+        if ($formatter === null) {
+            return null;
+        }
+        // The formatter may be one of the classes of the type
+        \LoadQuestionTypes::load($code);
+        if (!is_callable($formatter)) {
+            \Yii::log(
+                sprintf('The export formatter "%s" of question type "%s" can not be called', $formatter, $code),
                 \CLogger::LEVEL_WARNING,
                 'application.services.QuestionTypeRegistry'
             );
@@ -291,12 +368,18 @@ class QuestionTypeRegistry
             return;
         }
         $criteria = new \CDbCriteria();
-        $criteria->select = 'question_type';
+        $criteria->select = 'id, question_type, settings';
         $criteria->addCondition('extends = :extends');
         $criteria->params[':extends'] = '';
         $criteria->addInCondition('question_type', array_keys($themeFolders));
         foreach (\QuestionTheme::model()->findAll($criteria) as $installedTheme) {
-            unset($themeFolders[$installedTheme->question_type]);
+            $code = (string) $installedTheme->question_type;
+            unset($themeFolders[$code]);
+            $this->updateThemeSettings(
+                $installedTheme,
+                $pluginTypes['definitions'][$code],
+                $pluginTypes['implementations'][$code]
+            );
         }
         foreach ($themeFolders as $code => $themeFolder) {
             try {
@@ -308,7 +391,8 @@ class QuestionTypeRegistry
                 $metaData['coreTheme'] = 1;
                 $metaData['settings'] = $this->getThemeSettings(
                     (string) $metaData['settings'],
-                    $pluginTypes['definitions'][$code]
+                    $pluginTypes['definitions'][$code],
+                    $pluginTypes['implementations'][$code]
                 );
                 $theme = new \QuestionTheme();
                 $theme->setAttributes(\QuestionTheme::getMetaDataArray($metaData), false);
@@ -328,13 +412,15 @@ class QuestionTypeRegistry
      * Return the settings of a base question theme with the values of the question type definition for the
      * keys of DATA_KEYS: The editors read them from the theme (e.g. the new editor adds example subquestions
      * to a new question when 'subquestions' is set), the backend from the definition, so they must not differ.
-     * They are written the way config.xml gives them: numbers as strings, 'other' as '1' or false.
+     * They are written the way config.xml gives them: numbers as strings, 'other' as '1' or false. The
+     * 'storesLike' of the type is kept too, for the time its plugin is deactivated, see getStorageType().
      *
-     * @param string $settings the settings from the config.xml, as JSON
+     * @param string $settings the settings from the config.xml or of the installed theme, as JSON
      * @param array $definition the question type definition, see validatePluginTypes()
+     * @param array $implementation the question type implementation, see validatePluginTypes()
      * @return string the settings as JSON
      */
-    private function getThemeSettings(string $settings, array $definition): string
+    private function getThemeSettings(string $settings, array $definition, array $implementation): string
     {
         $themeSettings = json_decode($settings, true);
         $themeSettings = is_array($themeSettings) ? $themeSettings : [];
@@ -342,21 +428,53 @@ class QuestionTypeRegistry
             $value = $definition[$key];
             $themeSettings[$key] = is_bool($value) ? ($value ? '1' : false) : (string) $value;
         }
+        if ($implementation['storesLike'] !== null) {
+            $themeSettings[self::THEME_STORES_LIKE_KEY] = $implementation['storesLike'];
+        } else {
+            unset($themeSettings[self::THEME_STORES_LIKE_KEY]);
+        }
         return (string) json_encode($themeSettings);
     }
 
     /**
-     * Check if a question type has a base question theme.
+     * Update the settings of an installed base question theme when the plugin changed its question type, e.g.
+     * its 'storesLike' after a plugin update: The editors read the settings from the theme. Only a changed
+     * theme is written.
+     *
+     * @param \QuestionTheme $theme the installed base question theme, with its ID and settings
+     * @param array $definition the question type definition, see validatePluginTypes()
+     * @param array $implementation the question type implementation, see validatePluginTypes()
+     * @return void
+     */
+    private function updateThemeSettings(\QuestionTheme $theme, array $definition, array $implementation): void
+    {
+        $settings = $this->getThemeSettings((string) $theme->settings, $definition, $implementation);
+        // Compared as arrays: The JSON may differ in the order of the keys or the escaping
+        if (json_decode($settings, true) != json_decode((string) $theme->settings, true)) {
+            \QuestionTheme::model()->updateByPk($theme->id, ['settings' => $settings]);
+        }
+    }
+
+    /**
+     * Return the storage type a question type that no active plugin adds saved in its base question theme,
+     * see getThemeSettings(). Only a core type is accepted.
      *
      * @param string $code the question type code
-     * @return bool true if the base question theme is installed
+     * @return string the code of the core type that stores the answers, or the type itself if the theme has
+     *      none (an unknown type, or a plugin type without base theme or without 'storesLike')
      */
-    private function hasBaseTheme(string $code): bool
+    private function getStoredStorageType(string $code): string
     {
-        return \QuestionTheme::model()->exists(
+        $theme = \QuestionTheme::model()->find(
             'question_type = :question_type AND extends = :extends',
             [':question_type' => $code, ':extends' => '']
         );
+        $settings = $theme ? json_decode((string) $theme->settings, true) : null;
+        $storesLike = is_array($settings) ? ($settings[self::THEME_STORES_LIKE_KEY] ?? null) : null;
+        if (is_string($storesLike) && isset(\QuestionType::coreImplementations()[$storesLike])) {
+            return $storesLike;
+        }
+        return $code;
     }
 
     /**

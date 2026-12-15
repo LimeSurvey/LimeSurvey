@@ -40,11 +40,8 @@ class QuestionTypeRegistryTest extends TestBaseClass
      */
     public function tearDown(): void
     {
+        $this->tearDownTestPlugins();
         $pluginManager = \Yii::app()->getPluginManager();
-        foreach ($this->plugins as $plugin) {
-            $pluginManager->unsubscribe($plugin, QuestionTypeRegistry::EVENT);
-        }
-        $this->plugins = [];
         foreach ($this->otherSubscriptions as [$plugin, $function]) {
             $pluginManager->subscribe($plugin, QuestionTypeRegistry::EVENT, $function);
         }
@@ -136,6 +133,48 @@ class QuestionTypeRegistryTest extends TestBaseClass
     }
 
     /**
+     * A plugin type whose renderer or data set class is missing (e.g. a typo), or doesn't extend the right base
+     * class, gets the same exception as an unknown type: The survey shows the question without answer input
+     * instead of failing on the missing class.
+     *
+     * @return void
+     */
+    public function testMissingOrWrongClassesAreInvalidArguments(): void
+    {
+        $this->subscribeTestPlugin([
+            'demo_missing'    => ['renderer' => 'RenderMissingDemoClass', 'dataSet' => 'DataSetMissingDemoClass'],
+            'demo_wrong_base' => [
+                'import'   => 'questiontypes.ShortFreeText.*',
+                'renderer' => 'DataSetShortFreeText',
+                'dataSet'  => 'RenderShortFreeText',
+            ],
+        ]);
+        $question = new \Question();
+        $calls = [
+            'missing renderer'    => function () use ($question) {
+                $question->getRenderererObject([], 'demo_missing');
+            },
+            'missing data set'    => function () use ($question) {
+                $question->getDataSetObject('demo_missing');
+            },
+            'renderer of a wrong base class' => function () use ($question) {
+                $question->getRenderererObject([], 'demo_wrong_base');
+            },
+            'data set of a wrong base class' => function () use ($question) {
+                $question->getDataSetObject('demo_wrong_base');
+            },
+        ];
+        foreach ($calls as $case => $call) {
+            try {
+                $call();
+                $this->fail("No exception for the $case");
+            } catch (\InvalidArgumentException $exception) {
+                $this->assertStringContainsString('is missing or does not extend', $exception->getMessage(), $case);
+            }
+        }
+    }
+
+    /**
      * A plugin adds a question type: It is listed after the core types, with the missing keys filled in
      * and unknown keys left out, and QuestionType::modelsAttributes() lists it too. Its implementation is
      * kept apart from its description.
@@ -180,6 +219,7 @@ class QuestionTypeRegistryTest extends TestBaseClass
                 'storesLike'      => null,
                 'themeFolder'     => null,
                 'answerFormatter' => null,
+                'exportFormatter' => null,
             ],
             $registry->getImplementation('demo_text')
         );
@@ -371,6 +411,55 @@ class QuestionTypeRegistryTest extends TestBaseClass
     }
 
     /**
+     * A plugin type can give the exported value of its stored answers with a static method, also for a question
+     * that wasn't shown (null). Without one, or when it can't be called, the registry returns null, and the
+     * answer is exported like the answers of the storesLike type.
+     *
+     * @return void
+     */
+    public function testPluginTypeFormatsItsExportedAnswers(): void
+    {
+        $this->subscribeTestPlugin([
+            'demo_text'   => [
+                'storesLike'      => \Question::QT_T_LONG_FREE_TEXT,
+                'exportFormatter' => self::class . '::formatDemoExportAnswer',
+            ],
+            'demo_plain'  => ['storesLike' => \Question::QT_T_LONG_FREE_TEXT],
+            'demo_broken' => [
+                'storesLike'      => \Question::QT_T_LONG_FREE_TEXT,
+                'exportFormatter' => self::class . '::missingMethod',
+            ],
+        ]);
+        $registry = new QuestionTypeRegistry();
+
+        $this->assertSame(
+            'Exported in de of Q12: stored value',
+            $registry->formatExportAnswer('demo_text', 'stored value', 'de', ['fieldname' => 'Q12'])
+        );
+        $this->assertSame(
+            'Exported in de of Q12: not shown',
+            $registry->formatExportAnswer('demo_text', null, 'de', ['fieldname' => 'Q12'])
+        );
+        $this->assertNull($registry->formatExportAnswer('demo_plain', 'stored value', 'de'));
+        $this->assertNull($registry->formatExportAnswer('demo_broken', 'stored value', 'de'));
+        $this->assertNull($registry->formatExportAnswer(\Question::QT_T_LONG_FREE_TEXT, 'stored value', 'de'));
+        $this->assertNull($registry->formatExportAnswer('unknown_type', 'stored value', 'de'));
+    }
+
+    /**
+     * The export formatter of the 'demo_text' type in testPluginTypeFormatsItsExportedAnswers().
+     *
+     * @param string|null $value the stored answer, null if the question wasn't shown
+     * @param string $language the language of the text
+     * @param array $field the field of the answer
+     * @return string the exported value, with the language and the field name
+     */
+    public static function formatDemoExportAnswer(?string $value, string $language, array $field): string
+    {
+        return sprintf('Exported in %s of %s: %s', $language, $field['fieldname'] ?? '', $value ?? 'not shown');
+    }
+
+    /**
      * The answer formatter of the 'demo_text' type in testPluginTypeFormatsItsAnswers().
      *
      * @param string $value the stored answer
@@ -431,8 +520,77 @@ class QuestionTypeRegistryTest extends TestBaseClass
             $this->assertFalse($settings['other']);
             $this->assertSame('1', $settings['hasdefaultvalues'], 'Short free text has default values');
             $this->assertSame('text-short', $settings['class'], 'Settings that are not about the data are kept');
+            $this->assertSame(\Question::QT_S_SHORT_FREE_TEXT, $settings['storesLike'], 'The storage type is kept');
         } finally {
             \QuestionTheme::model()->deleteAllByAttributes(['question_type' => 'demo_settings']);
+            @unlink($themeFolder . '/config.xml');
+            @rmdir($themeFolder);
+            @rmdir(dirname($themeFolder));
+        }
+    }
+
+    /**
+     * When a plugin update changes its type, the installed base theme gets the new settings: Here the type
+     * stored like short free text first, then like multiple short text, which has subquestions.
+     *
+     * @return void
+     */
+    public function testInstalledThemeFollowsAChangedDefinition(): void
+    {
+        $themeFolder = self::$tempFolder . '/question_types/demo_changed';
+        $this->writeThemeFolder($themeFolder, 'demo_changed', []);
+        try {
+            $this->subscribeTestPlugin([
+                'demo_changed' => ['storesLike' => \Question::QT_S_SHORT_FREE_TEXT, 'themeFolder' => $themeFolder],
+            ]);
+            (new QuestionTypeRegistry())->getAll();
+            // The plugin update: Another subscription, like in the next request after the update
+            $this->tearDownTestPlugins();
+            $this->subscribeTestPlugin([
+                'demo_changed' => ['storesLike' => \Question::QT_Q_MULTIPLE_SHORT_TEXT, 'themeFolder' => $themeFolder],
+            ]);
+            (new QuestionTypeRegistry())->getAll();
+
+            $themes = \QuestionTheme::model()->findAllByAttributes(
+                ['question_type' => 'demo_changed', 'extends' => '']
+            );
+            $this->assertCount(1, $themes, 'The theme is updated, not installed again');
+            $settings = json_decode($themes[0]->settings, true);
+            $this->assertSame(\Question::QT_Q_MULTIPLE_SHORT_TEXT, $settings['storesLike']);
+            $this->assertSame('1', $settings['subquestions']);
+        } finally {
+            \QuestionTheme::model()->deleteAllByAttributes(['question_type' => 'demo_changed']);
+            @unlink($themeFolder . '/config.xml');
+            @rmdir($themeFolder);
+            @rmdir(dirname($themeFolder));
+        }
+    }
+
+    /**
+     * Without its plugin, a type keeps the storage type its base theme saved, so its answers can still be
+     * read. A type without base theme, or without storesLike in it, stores itself.
+     *
+     * @return void
+     */
+    public function testStorageTypeIsKeptWithoutThePlugin(): void
+    {
+        $themeFolder = self::$tempFolder . '/question_types/demo_kept';
+        $this->writeThemeFolder($themeFolder, 'demo_kept', []);
+        try {
+            $this->subscribeTestPlugin([
+                'demo_kept' => ['storesLike' => \Question::QT_S_SHORT_FREE_TEXT, 'themeFolder' => $themeFolder],
+            ]);
+            (new QuestionTypeRegistry())->getAll();
+            $this->tearDownTestPlugins();
+
+            $registry = new QuestionTypeRegistry();
+            $this->assertFalse($registry->has('demo_kept'), 'The plugin is gone');
+            $this->assertTrue($registry->hasBaseTheme('demo_kept'));
+            $this->assertSame(\Question::QT_S_SHORT_FREE_TEXT, $registry->getStorageType('demo_kept'));
+            $this->assertFalse($registry->hasBaseTheme('demo_never_installed'));
+            $this->assertSame('demo_never_installed', $registry->getStorageType('demo_never_installed'));
+        } finally {
+            \QuestionTheme::model()->deleteAllByAttributes(['question_type' => 'demo_kept']);
             @unlink($themeFolder . '/config.xml');
             @rmdir($themeFolder);
             @rmdir(dirname($themeFolder));
@@ -501,6 +659,20 @@ class QuestionTypeRegistryTest extends TestBaseClass
             '<questionType>S</questionType>' => '<questionType>' . $code . '</questionType>',
         ];
         file_put_contents($folder . '/config.xml', strtr($xml, $replacements));
+    }
+
+    /**
+     * Remove the subscriptions of the test plugins, like deactivating them.
+     *
+     * @return void
+     */
+    private function tearDownTestPlugins(): void
+    {
+        $pluginManager = \Yii::app()->getPluginManager();
+        foreach ($this->plugins as $plugin) {
+            $pluginManager->unsubscribe($plugin, QuestionTypeRegistry::EVENT);
+        }
+        $this->plugins = [];
     }
 
     /**
