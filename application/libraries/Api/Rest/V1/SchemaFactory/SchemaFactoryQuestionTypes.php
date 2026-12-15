@@ -24,7 +24,7 @@ class SchemaFactoryQuestionTypes
             );
 
         $questionTypeSchema = Schema::object()
-            ->description('Question theme merged with its editor settings from react/questiontypes.xml')
+            ->description('Question theme with the editor settings of its config.xml, or an editor-only question type')
             ->properties(
                 Schema::string('name'),
                 Schema::string('type'),

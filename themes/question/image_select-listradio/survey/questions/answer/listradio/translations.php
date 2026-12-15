@@ -26,3 +26,4 @@ gT('Fix width of the images to this value. Leave empty to not change them.');
 gT('Fix width');
 gT('Fix height of the images to this value. Leave empty to not change them.');
 gT('Fix height');
+gT('List image select (Radio)');

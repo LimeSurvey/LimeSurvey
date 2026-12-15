@@ -10,32 +10,15 @@ use ls\tests\TestBaseClass;
 use QuestionTheme;
 
 /**
- * Tests the question-types REST command: Installed question themes merged with react/questiontypes.xml.
+ * Tests the question-types REST command: Installed question themes with the editor settings of their
+ * config.xml, plus the editor-only question types.
  */
 class QuestionTypeListTest extends TestBaseClass
 {
-    /** @var string|null Temporary directory with a questiontypes.xml */
-    private $directory;
-
-    /**
-     * Removes the temporary directory of the test.
-     *
-     * @return void
-     */
-    public function tearDown(): void
-    {
-        if ($this->directory !== null) {
-            @unlink($this->directory . '/' . ReactQuestionTypeConfig::FILE);
-            @rmdir($this->directory);
-            $this->directory = null;
-        }
-        parent::tearDown();
-    }
-
     /**
      * Runs the command and returns the response data.
      *
-     * @param ReactQuestionTypeConfig|null $config Reader of questiontypes.xml, defaults to the shipped file
+     * @param ReactQuestionTypeConfig|null $config Editor question type configuration, defaults to the real one
      * @return array<string, mixed> Response data with the categories and question types
      */
     private function runCommand(?ReactQuestionTypeConfig $config = null): array
@@ -50,12 +33,36 @@ class QuestionTypeListTest extends TestBaseClass
      * Returns a title as the command returns it: Translated into the current language, not HTML-escaped.
      * The translation catalog can change a text even in English (e.g. "List (Radio)" becomes "List (radio)").
      *
-     * @param string $title Title as written in questiontypes.xml or in the question theme
+     * @param string $title Title as written in the question theme or the editor configuration
      * @return string Expected title
      */
     private function translated(string $title): string
     {
         return gT($title, 'unescaped');
+    }
+
+    /**
+     * Saves a copy of a core question theme as custom theme.
+     *
+     * @param string $coreThemeName Name of the core theme to copy
+     * @param array<string, mixed> $attributes Attributes that differ from the core theme
+     * @return QuestionTheme The saved custom theme
+     */
+    private function saveCustomTheme(string $coreThemeName, array $attributes): QuestionTheme
+    {
+        $coreTheme = QuestionTheme::model()->findByAttributes(
+            ['name' => $coreThemeName],
+            ['order' => 'core_theme DESC, id ASC']
+        );
+        $this->assertNotNull($coreTheme);
+        // Saved as active record, which casts core_theme for the database (tinyint, boolean or bit)
+        $customTheme = new QuestionTheme();
+        $customTheme->setAttributes($coreTheme->getAttributes(), false);
+        $customTheme->id = null;
+        $customTheme->core_theme = 0;
+        $customTheme->setAttributes($attributes, false);
+        $this->assertTrue($customTheme->save(false));
+        return $customTheme;
     }
 
     /**
@@ -80,7 +87,7 @@ class QuestionTypeListTest extends TestBaseClass
     }
 
     /**
-     * The editor title of questiontypes.xml wins, without one the theme title is used.
+     * The editor title of the theme's config.xml wins, without one the theme title is used.
      *
      * @return void
      */
@@ -98,27 +105,27 @@ class QuestionTypeListTest extends TestBaseClass
     }
 
     /**
-     * Listed themes get their category, order and dev-only flag, others have no category.
+     * Themes with editor settings get their category, order and dev-only flag, others have no category.
      *
      * @return void
      */
-    public function testListedThemesGetCategoryAndOrder(): void
+    public function testThemesGetCategoryAndOrderFromTheirConfig(): void
     {
         $data = $this->runCommand();
         $questionTypes = $data['questionTypes'];
 
-        $this->assertSame($this->translated('Ranking & rating'), $data['categories'][2]['title']);
-        $this->assertStringNotContainsString('&amp;', $data['categories'][2]['title'], 'Titles are not HTML-escaped');
+        $this->assertSame((new ReactQuestionTypeConfig())->getCategories(), $data['categories']);
         $this->assertSame('text', $questionTypes['longfreetext']['category']);
-        $this->assertSame(1, $questionTypes['longfreetext']['sortOrder']);
+        $this->assertSame(20, $questionTypes['longfreetext']['sortOrder']);
         $this->assertFalse($questionTypes['longfreetext']['devOnly']);
         $this->assertTrue($questionTypes['ranking']['devOnly']);
-        $this->assertNull($questionTypes['hugefreetext']['category'], 'Themes not listed are not offered in the selector');
+        $this->assertNull($questionTypes['hugefreetext']['category'], 'Themes without editor settings are not offered');
         $this->assertNull($questionTypes['hugefreetext']['sortOrder']);
+        $this->assertFalse($questionTypes['hugefreetext']['devOnly']);
     }
 
     /**
-     * An entry with an explicit type and no question theme is added as editor-only type.
+     * The editor-only types are added with their type, title and flags.
      *
      * @return void
      */
@@ -128,51 +135,77 @@ class QuestionTypeListTest extends TestBaseClass
 
         $this->assertSame('RT', $rating['type']);
         $this->assertSame($this->translated('Rating'), $rating['title']);
+        $this->assertSame('rankingRating', $rating['category']);
         $this->assertTrue($rating['editorOnly']);
         $this->assertTrue($rating['devOnly']);
     }
 
     /**
-     * Every theme of the shipped questiontypes.xml is installed or declares a type (guards typos in the XML).
+     * An editor-only type doesn't replace an installed question theme with the same name.
      *
      * @return void
      */
-    public function testEveryListedThemeIsInstalledOrEditorOnly(): void
+    public function testInstalledThemeWinsOverEditorOnlyTypeWithTheSameName(): void
     {
-        $installed = array_map(function (QuestionTheme $questionTheme) {
-            return $questionTheme->name;
-        }, QuestionTheme::model()->findAll());
+        $config = new class extends ReactQuestionTypeConfig {
+            /**
+             * Returns an editor-only type named like the core theme listradio.
+             *
+             * @return array<string, array<string, mixed>> Editor-only types keyed by name
+             */
+            public function getEditorOnlyTypes(): array
+            {
+                return [
+                    'listradio' => [
+                        'type' => 'XX',
+                        'title' => 'Other',
+                        'category' => 'text',
+                        'sortOrder' => 1,
+                        'devOnly' => true,
+                    ],
+                ];
+            }
+        };
 
-        foreach ((new ReactQuestionTypeConfig())->getThemes() as $name => $theme) {
-            $this->assertTrue(
-                in_array($name, $installed, true) || $theme['type'] !== '',
-                sprintf('%s in questiontypes.xml is not an installed question theme and has no type', $name)
-            );
-        }
+        $listradio = $this->runCommand($config)['questionTypes']['listradio'];
+
+        $this->assertSame('L', $listradio['type']);
+        $this->assertFalse($listradio['editorOnly']);
     }
 
     /**
-     * A listed theme that is not installed and has no type is not returned.
+     * A custom theme whose xml_path is absolute gets the editor settings of its own config.xml.
      *
      * @return void
      */
-    public function testListedThemeWithoutInstallationOrTypeIsSkipped(): void
+    public function testCustomThemeGetsTheSettingsOfItsOwnConfig(): void
     {
-        $this->directory = sys_get_temp_dir() . '/react-question-types-' . uniqid();
-        mkdir($this->directory);
+        $directory = sys_get_temp_dir() . '/react-question-type-theme-' . uniqid();
+        mkdir($directory);
         file_put_contents(
-            $this->directory . '/' . ReactQuestionTypeConfig::FILE,
-            '<questiontypes><categories><category><name>first</name><themes>'
-            . '<theme><name>not_installed_theme</name></theme>'
-            . '<theme><name>listradio</name><title>Custom title</title></theme>'
-            . '</themes></category></categories></questiontypes>'
+            $directory . '/config.xml',
+            '<?xml version="1.0" encoding="UTF-8"?><config><metadata><name>react_test_buttons</name>'
+            . '<questionType>L</questionType><editorCategory>singleChoice</editorCategory>'
+            . '<editorSortOrder>15</editorSortOrder><editorTitle>Test buttons</editorTitle></metadata></config>'
         );
+        $customTheme = $this->saveCustomTheme('bootstrap_buttons', [
+            'name' => 'react_test_buttons',
+            'title' => 'Theme title',
+            'xml_path' => $directory,
+        ]);
 
-        $questionTypes = $this->runCommand(new ReactQuestionTypeConfig($this->directory))['questionTypes'];
+        try {
+            $questionType = $this->runCommand()['questionTypes']['react_test_buttons'];
+        } finally {
+            $customTheme->delete();
+            @unlink($directory . '/config.xml');
+            @rmdir($directory);
+        }
 
-        $this->assertArrayNotHasKey('not_installed_theme', $questionTypes);
-        $this->assertSame($this->translated('Custom title'), $questionTypes['listradio']['title']);
-        $this->assertSame('first', $questionTypes['listradio']['category']);
+        $this->assertSame('singleChoice', $questionType['category']);
+        $this->assertSame(15, $questionType['sortOrder']);
+        $this->assertSame($this->translated('Test buttons'), $questionType['title']);
+        $this->assertFalse($questionType['coreTheme']);
     }
 
     /**
@@ -182,17 +215,11 @@ class QuestionTypeListTest extends TestBaseClass
      */
     public function testCoreThemeWinsOverCustomThemeWithTheSameName(): void
     {
-        $coreTheme = QuestionTheme::model()->findByAttributes(['name' => 'bootstrap_buttons', 'extends' => 'L']);
-        $this->assertNotNull($coreTheme);
-        // Saved as active record, which casts core_theme for the database (tinyint, boolean or bit)
-        $customTheme = new QuestionTheme();
-        $customTheme->setAttributes($coreTheme->getAttributes(), false);
-        $customTheme->id = null;
-        $customTheme->question_type = 'M';
-        $customTheme->extends = 'M';
-        $customTheme->core_theme = 0;
-        $customTheme->title = 'Custom buttons';
-        $this->assertTrue($customTheme->save(false));
+        $customTheme = $this->saveCustomTheme('bootstrap_buttons', [
+            'question_type' => 'M',
+            'extends' => 'M',
+            'title' => 'Custom buttons',
+        ]);
 
         try {
             $questionTypes = $this->runCommand()['questionTypes'];
@@ -202,5 +229,57 @@ class QuestionTypeListTest extends TestBaseClass
 
         $this->assertSame('L', $questionTypes['bootstrap_buttons']['type']);
         $this->assertSame($this->translated('Single choice buttons'), $questionTypes['bootstrap_buttons']['title']);
+    }
+
+    /**
+     * The editor's bundled question types (used in demo mode, storybook, tests and while the API loads) match
+     * what the command returns for a default installation: Same categories, and the same category, order,
+     * title and flags for every question type the selector offers.
+     *
+     * @return void
+     */
+    public function testEditorFixtureMatchesTheCommand(): void
+    {
+        $fixtureFile = \Yii::app()->getConfig('rootdir') . '/editor/src/helpers/data/question-types.json';
+        $fixture = json_decode((string) file_get_contents($fixtureFile), true);
+        $this->assertIsArray($fixture, 'The fixture is valid JSON');
+        $data = $this->runCommand();
+
+        $this->assertSame(array_column($fixture['categories'], 'name'), array_column($data['categories'], 'name'));
+        $this->assertSame(array_column($fixture['categories'], 'icon'), array_column($data['categories'], 'icon'));
+        foreach ($fixture['categories'] as $index => $category) {
+            $this->assertSame($this->translated($category['title']), $data['categories'][$index]['title']);
+        }
+
+        $offeredInFixture = array_filter($fixture['questionTypes'], function (array $questionType) {
+            return $questionType['category'] !== null;
+        });
+        $offeredByCommand = array_filter($data['questionTypes'], function (array $questionType) {
+            return $questionType['category'] !== null;
+        });
+        $this->assertEqualsCanonicalizing(array_keys($offeredInFixture), array_keys($offeredByCommand));
+
+        foreach ($offeredInFixture as $name => $questionType) {
+            $actual = $offeredByCommand[$name];
+            $this->assertSame(
+                [
+                    'type' => $questionType['type'],
+                    'title' => $this->translated($questionType['title']),
+                    'category' => $questionType['category'],
+                    'sortOrder' => $questionType['sortOrder'],
+                    'devOnly' => $questionType['devOnly'],
+                    'editorOnly' => $questionType['editorOnly'],
+                ],
+                [
+                    'type' => $actual['type'],
+                    'title' => $actual['title'],
+                    'category' => $actual['category'],
+                    'sortOrder' => $actual['sortOrder'],
+                    'devOnly' => $actual['devOnly'],
+                    'editorOnly' => $actual['editorOnly'],
+                ],
+                $name
+            );
+        }
     }
 }

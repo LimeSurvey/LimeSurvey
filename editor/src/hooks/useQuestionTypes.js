@@ -9,7 +9,7 @@ import { QuestionTypeService } from 'services'
 import useAuth from './useAuth'
 
 /**
- * Returns the question types of the editor (react/questiontypes.xml merged with the installed question themes):
+ * Returns the question types of the editor (the installed question themes with the editor settings of their config.xml):
  * The categories of the question type selector, and every question theme keyed by theme name.
  * Until the first response, and when the request fails, the question types of a default installation
  * are returned, so that titles can be shown. They don't know which themes an administrator hid, so they

@@ -55,7 +55,7 @@
       },
       "editorOnly": false,
       "category": "singleChoice",
-      "sortOrder": 3,
+      "sortOrder": 40,
       "devOnly": false
     },
     "arrays/10point": {
@@ -115,7 +115,7 @@
       },
       "editorOnly": false,
       "category": "array",
-      "sortOrder": 0,
+      "sortOrder": 10,
       "devOnly": false
     },
     "arrays/column": {
@@ -135,7 +135,7 @@
       },
       "editorOnly": false,
       "category": "array",
-      "sortOrder": 3,
+      "sortOrder": 40,
       "devOnly": false
     },
     "arrays/dualscale": {
@@ -155,7 +155,7 @@
       },
       "editorOnly": false,
       "category": "array",
-      "sortOrder": 4,
+      "sortOrder": 50,
       "devOnly": false
     },
     "arrays/increasesamedecrease": {
@@ -195,7 +195,7 @@
       },
       "editorOnly": false,
       "category": "array",
-      "sortOrder": 2,
+      "sortOrder": 30,
       "devOnly": false
     },
     "arrays/texts": {
@@ -215,7 +215,7 @@
       },
       "editorOnly": false,
       "category": "array",
-      "sortOrder": 1,
+      "sortOrder": 20,
       "devOnly": false
     },
     "arrays/yesnouncertain": {
@@ -255,7 +255,7 @@
       },
       "editorOnly": false,
       "category": "text",
-      "sortOrder": 3,
+      "sortOrder": 40,
       "devOnly": false
     },
     "date": {
@@ -275,7 +275,7 @@
       },
       "editorOnly": false,
       "category": "datesData",
-      "sortOrder": 2,
+      "sortOrder": 30,
       "devOnly": false
     },
     "equation": {
@@ -295,7 +295,7 @@
       },
       "editorOnly": false,
       "category": "number",
-      "sortOrder": 2,
+      "sortOrder": 30,
       "devOnly": false
     },
     "file_upload": {
@@ -315,7 +315,7 @@
       },
       "editorOnly": false,
       "category": "datesData",
-      "sortOrder": 3,
+      "sortOrder": 40,
       "devOnly": false
     },
     "gender": {
@@ -335,7 +335,7 @@
       },
       "editorOnly": false,
       "category": "rankingRating",
-      "sortOrder": 3,
+      "sortOrder": 40,
       "devOnly": false
     },
     "hugefreetext": {
@@ -395,7 +395,7 @@
       },
       "editorOnly": false,
       "category": "singleChoice",
-      "sortOrder": 0,
+      "sortOrder": 10,
       "devOnly": false
     },
     "list_dropdown": {
@@ -435,7 +435,7 @@
       },
       "editorOnly": false,
       "category": "singleChoice",
-      "sortOrder": 1,
+      "sortOrder": 20,
       "devOnly": false
     },
     "longfreetext": {
@@ -455,7 +455,7 @@
       },
       "editorOnly": false,
       "category": "text",
-      "sortOrder": 1,
+      "sortOrder": 20,
       "devOnly": false
     },
     "multiplechoice": {
@@ -475,7 +475,7 @@
       },
       "editorOnly": false,
       "category": "multipleChoice",
-      "sortOrder": 0,
+      "sortOrder": 10,
       "devOnly": false
     },
     "multiplechoice_with_comments": {
@@ -495,7 +495,7 @@
       },
       "editorOnly": false,
       "category": "multipleChoice",
-      "sortOrder": 1,
+      "sortOrder": 20,
       "devOnly": false
     },
     "multiplenumeric": {
@@ -515,7 +515,7 @@
       },
       "editorOnly": false,
       "category": "number",
-      "sortOrder": 1,
+      "sortOrder": 20,
       "devOnly": false
     },
     "multipleshorttext": {
@@ -535,7 +535,7 @@
       },
       "editorOnly": false,
       "category": "text",
-      "sortOrder": 2,
+      "sortOrder": 30,
       "devOnly": false
     },
     "numerical": {
@@ -555,7 +555,7 @@
       },
       "editorOnly": false,
       "category": "number",
-      "sortOrder": 0,
+      "sortOrder": 10,
       "devOnly": false
     },
     "ranking": {
@@ -575,7 +575,7 @@
       },
       "editorOnly": false,
       "category": "rankingRating",
-      "sortOrder": 0,
+      "sortOrder": 10,
       "devOnly": true
     },
     "shortfreetext": {
@@ -595,7 +595,7 @@
       },
       "editorOnly": false,
       "category": "text",
-      "sortOrder": 0,
+      "sortOrder": 10,
       "devOnly": false
     },
     "yesno": {
@@ -615,7 +615,7 @@
       },
       "editorOnly": false,
       "category": "rankingRating",
-      "sortOrder": 4,
+      "sortOrder": 50,
       "devOnly": false
     },
     "bootstrap_dropdown": {
@@ -635,7 +635,7 @@
       },
       "editorOnly": false,
       "category": "singleChoice",
-      "sortOrder": 4,
+      "sortOrder": 50,
       "devOnly": false
     },
     "bootstrap_buttons": {
@@ -655,7 +655,7 @@
       },
       "editorOnly": false,
       "category": "singleChoice",
-      "sortOrder": 5,
+      "sortOrder": 60,
       "devOnly": false
     },
     "bootstrap_buttons_multi": {
@@ -675,7 +675,7 @@
       },
       "editorOnly": false,
       "category": "multipleChoice",
-      "sortOrder": 2,
+      "sortOrder": 30,
       "devOnly": false
     },
     "browserdetect": {
@@ -695,7 +695,7 @@
       },
       "editorOnly": false,
       "category": "datesData",
-      "sortOrder": 1,
+      "sortOrder": 20,
       "devOnly": false
     },
     "image_select-listradio": {
@@ -715,7 +715,7 @@
       },
       "editorOnly": false,
       "category": "singleChoice",
-      "sortOrder": 2,
+      "sortOrder": 30,
       "devOnly": false
     },
     "image_select-multiplechoice": {
@@ -735,7 +735,7 @@
       },
       "editorOnly": false,
       "category": "multipleChoice",
-      "sortOrder": 3,
+      "sortOrder": 40,
       "devOnly": false
     },
     "inputondemand": {
@@ -775,7 +775,7 @@
       },
       "editorOnly": false,
       "category": "rankingRating",
-      "sortOrder": 1,
+      "sortOrder": 20,
       "devOnly": false
     },
     "map": {
@@ -795,7 +795,7 @@
       },
       "editorOnly": false,
       "category": "datesData",
-      "sortOrder": 0,
+      "sortOrder": 10,
       "devOnly": false
     },
     "rating": {
@@ -809,7 +809,7 @@
       "settings": {},
       "editorOnly": true,
       "category": "rankingRating",
-      "sortOrder": 2,
+      "sortOrder": 30,
       "devOnly": true
     }
   }

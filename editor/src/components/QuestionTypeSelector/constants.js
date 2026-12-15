@@ -9,7 +9,7 @@ import {
   QuestionInserterMultipleChoiceIcon,
 } from 'components/icons'
 
-/** Icons a category of react/questiontypes.xml can name */
+/** Icons a category of the question type selector can name (ReactQuestionTypeConfig::getCategories() on the PHP side) */
 const CATEGORY_ICONS = {
   TableIcon,
   QuestionInserterRankIcon,
