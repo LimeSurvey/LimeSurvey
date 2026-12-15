@@ -3804,8 +3804,8 @@ function checkWrongQuestionAttributes($questionId)
 /**
  * Imports the participants of a participant data XML file (.lst) into the participant list of a survey.
  *
- * Only fields named like a participant attribute (attribute_<number>) are created as new columns;
- * other unknown field names are ignored with a warning.
+ * Only fields named like a participant attribute (attribute_<number>) are created as new columns.
+ * Other unknown field names are ignored, with a warning if the name contains "attribute".
  *
  * @param string $sFullFilePath Full path of the participant data XML file
  * @param int $iSurveyID ID of the survey whose participant list receives the participants

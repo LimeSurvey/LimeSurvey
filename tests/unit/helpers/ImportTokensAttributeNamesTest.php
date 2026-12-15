@@ -72,6 +72,22 @@ class ImportTokensAttributeNamesTest extends TestBaseClass
     }
 
     /**
+     * The participant attributes of a survey only include names like attribute_<number>.
+     *
+     * @return void
+     */
+    public function testSurveyTokenAttributesOnlyIncludeValidNames()
+    {
+        $survey = new \Survey();
+        $survey->attributedescriptions = json_encode([
+            'attribute_1' => ['description' => 'Valid'],
+            "attribute_2\n" => ['description' => 'Trailing newline'],
+            'custom_attribute' => ['description' => 'Other name'],
+        ]);
+        $this->assertSame(['attribute_1'], array_keys($survey->getTokenAttributes()));
+    }
+
+    /**
      * The participant data import creates columns for valid attribute names only,
      * and warns about the ignored names.
      *
