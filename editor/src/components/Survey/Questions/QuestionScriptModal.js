@@ -277,7 +277,7 @@ export const QuestionScriptModal = ({
       >
         <Modal.Header closeButton>
           <Modal.Title as="h2" id={titleId}>
-            {t('Edit question using JavaScript')}
+            {t('Edit as JavaScript')}
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
@@ -443,10 +443,7 @@ export const QuestionScriptModal = ({
       >
         <Modal.Header>
           <Modal.Title as="h2" id={fullScreenTitleId}>
-            {format(
-              t('Edit question using JavaScript – %s'),
-              activeLanguageLabel
-            )}
+            {format(t('Edit as JavaScript – %s'), activeLanguageLabel)}
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>

@@ -625,7 +625,7 @@ describe('QuestionScriptModal', () => {
 
       expect(
         await screen.findByRole('heading', {
-          name: 'Edit question using JavaScript – German',
+          name: 'Edit as JavaScript – German',
         })
       ).toBeInTheDocument()
       expect(await screen.findByTestId('full-screen-code')).toHaveValue(
