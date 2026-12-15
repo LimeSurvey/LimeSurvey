@@ -126,6 +126,10 @@ var ThemeScripts = function () {
             clearTimeout($alert.data('alertTimeout'));
             $alert.data('alertTimeout', setTimeout(function () {
                 var text = $question.find('.ls-em-tip.ls-em-error').not('.ls-question-mandatory').first().text().trim();
+                /* Mandatory tips in the alert while the question is not answered: not emptied */
+                if (text === '' && $question.data('mandatoryAlert')) {
+                    return;
+                }
                 /* Only if it changes: the same error is not announced again at each key */
                 if ($alert.text() !== text) {
                     $alert.text(text);
