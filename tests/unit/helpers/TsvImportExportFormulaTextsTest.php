@@ -68,9 +68,22 @@ class TsvImportExportFormulaTextsTest extends TestBaseClass
      * @param mixed $expected The expected masked value
      * @return void
      */
-    public function testMaskFormula($value, $expected): void
+    public function testMaskTsvFormula($value, $expected): void
     {
-        $this->assertSame($expected, MaskFormula($value));
+        $this->assertSame($expected, MaskTsvFormula($value));
+    }
+
+    /**
+     * The participant export keeps masking only values that start with "=", as its import doesn't unmask them.
+     *
+     * @return void
+     */
+    public function testMaskFormulaKeepsParticipantExportMasking(): void
+    {
+        $this->assertSame("'=1+2", MaskFormula('=1+2'));
+        $this->assertSame("'=1+2", MaskFormula("'=1+2"));
+        $this->assertSame('Some text', MaskFormula('Some text'));
+        $this->assertSame('', MaskFormula([]));
     }
 
     /**
@@ -86,7 +99,7 @@ class TsvImportExportFormulaTextsTest extends TestBaseClass
             $this->assertTrue(true);
             return;
         }
-        $this->assertSame($value, unmaskFormula(MaskFormula($value)));
+        $this->assertSame($value, unmaskFormula(MaskTsvFormula($value)));
     }
 
     /**
