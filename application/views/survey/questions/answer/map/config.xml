@@ -24,6 +24,8 @@
         <hasdefaultvalues>1</hasdefaultvalues>
         <assessable>0</assessable>
         <class>map</class>
+        <editorCategory>datesData</editorCategory>
+        <editorSortOrder>10</editorSortOrder>
     </metadata>
 
     <compatibility>

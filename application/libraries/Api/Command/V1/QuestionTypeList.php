@@ -12,16 +12,12 @@ use LimeSurvey\Models\Services\QuestionTypeRegistry;
 use LimeSurvey\Models\Services\ReactQuestionTypeConfig;
 
 /**
- * Returns the question types of the editor: Every installed question theme, merged with the
- * categories, order and editor-specific titles from react/questiontypes.xml. The question types of
- * plugins aren't listed there: Their category and order come from their definition, see
- * QuestionTypeRegistry::IMPLEMENTATION_DEFAULTS.
+ * Returns the question types of the editor: Every installed question theme, with the editor settings
+ * (category, order, editor title) its config.xml declares, plus the editor-only question types. The base
+ * theme of a plugin question type declares its editor settings in its config.xml like a core theme.
  */
 class QuestionTypeList implements CommandInterface
 {
-    /** @var int place of a plugin question type whose definition sets no sort order: After the others */
-    private const PLUGIN_DEFAULT_SORT_ORDER = 1000;
-
     protected ResponseFactory $responseFactory;
     protected ReactQuestionTypeConfig $reactQuestionTypeConfig;
 
@@ -29,7 +25,9 @@ class QuestionTypeList implements CommandInterface
      * Creates the command with its dependencies.
      *
      * @param ResponseFactory $responseFactory Factory of the command response
-     * @param ReactQuestionTypeConfig $reactQuestionTypeConfig Reader of react/questiontypes.xml
+     * @param ReactQuestionTypeConfig $reactQuestionTypeConfig Selector categories, editor-only types and
+     *     reader of the editor settings in the question themes
+     * @return void Nothing, the dependencies are stored on the command
      */
     public function __construct(
         ResponseFactory $responseFactory,
@@ -49,40 +47,25 @@ class QuestionTypeList implements CommandInterface
     {
         return $this->responseFactory->makeSuccess([
             'success' => true,
-            'categories' => $this->getCategories(),
+            'categories' => $this->reactQuestionTypeConfig->getCategories(),
             'questionTypes' => $this->getQuestionTypes(),
         ]);
     }
 
     /**
-     * Returns the selector categories in order, with translated titles.
-     *
-     * @return array<int, array{name: string, title: string, icon: string}> Categories with name, title and icon name
-     */
-    protected function getCategories(): array
-    {
-        return array_map(function (array $category) {
-            $category['title'] = $this->translate($category['title']);
-            return $category;
-        }, $this->reactQuestionTypeConfig->getCategories());
-    }
-
-    /**
-     * Returns every question theme of the question_themes table, plus the editor-only types of
-     * questiontypes.xml, keyed by theme name.
+     * Returns every question theme of the question_themes table, hidden ones included (existing questions
+     * still need their title), plus the editor-only types, keyed by theme name. The themes of a question type
+     * that isn't registered, like the type of a deactivated plugin, are left out.
      *
      * @return array<string, array<string, mixed>> Question types keyed by theme name
      */
     protected function getQuestionTypes(): array
     {
-        $overlays = $this->reactQuestionTypeConfig->getThemes();
-
         $result = [];
         // Before the themes are read: The first call of the registry in a request installs the missing base
         // themes of the plugin question types
         $questionTypeRegistry = new QuestionTypeRegistry();
         $questionTypeRegistry->getAll();
-        $categoryNames = array_column($this->reactQuestionTypeConfig->getCategories(), 'name');
         // A theme name is only unique per extended question type: For a name used twice, the core theme wins
         /** @var \QuestionTheme[] $questionThemes */
         $questionThemes = \QuestionTheme::model()->findAll(['order' => 'core_theme DESC, id ASC']);
@@ -91,16 +74,18 @@ class QuestionTypeList implements CommandInterface
             if (isset($result[$name])) {
                 continue;
             }
-            // The themes of a question type that is gone, like the type of a deactivated plugin
             if (!$questionTypeRegistry->has((string) $questionTheme->question_type)) {
                 continue;
             }
-            $overlay = $overlays[$name]
-                ?? $this->getPluginOverlay($questionTypeRegistry, (string) $questionTheme->question_type, $categoryNames);
+            $editorSettings = $this->reactQuestionTypeConfig->getThemeSettings($this->getConfigFile($questionTheme));
             $settings = json_decode((string) $questionTheme->settings, true);
-            $result[$name] = $this->makeQuestionType($name, $overlay, [
+            $title = $editorSettings !== null && $editorSettings['title'] !== ''
+                ? $editorSettings['title']
+                : (string) $questionTheme->title;
+            $result[$name] = [
+                'name' => $name,
                 'type' => (string) $questionTheme->question_type,
-                'title' => (string) $questionTheme->title,
+                'title' => $this->translate($title),
                 'group' => $this->translate((string) $questionTheme->group),
                 'extends' => (string) $questionTheme->extends,
                 'coreTheme' => (bool) $questionTheme->core_theme,
@@ -108,90 +93,58 @@ class QuestionTypeList implements CommandInterface
                 // An object, also when empty, so that JSON has the same shape for every theme
                 'settings' => (object) (is_array($settings) ? $settings : []),
                 'editorOnly' => false,
-            ]);
+                'category' => $editorSettings['category'] ?? null,
+                'sortOrder' => $editorSettings['sortOrder'] ?? null,
+                'devOnly' => $editorSettings['devOnly'] ?? false,
+            ];
         }
 
-        foreach ($overlays as $name => $overlay) {
-            // Listed themes that are not installed are skipped, unless they are editor-only types
-            if (isset($result[$name]) || $overlay['type'] === '') {
+        foreach ($this->reactQuestionTypeConfig->getEditorOnlyTypes() as $name => $editorOnlyType) {
+            // An installed theme with the same name wins
+            if (isset($result[$name])) {
                 continue;
             }
-            $result[$name] = $this->makeQuestionType($name, $overlay, [
-                'type' => $overlay['type'],
-                'title' => $name,
+            $result[$name] = [
+                'name' => $name,
+                'type' => $editorOnlyType['type'],
+                'title' => $editorOnlyType['title'],
                 'group' => '',
                 'extends' => '',
                 'coreTheme' => true,
                 'visible' => true,
                 'settings' => new \stdClass(),
                 'editorOnly' => true,
-            ]);
+                'category' => $editorOnlyType['category'],
+                'sortOrder' => $editorOnlyType['sortOrder'],
+                'devOnly' => $editorOnlyType['devOnly'],
+            ];
         }
 
         return $result;
     }
 
     /**
-     * Returns the place of a plugin question type in the question type selector, from the editorCategory and
-     * editorSortOrder of its definition, in the form of a questiontypes.xml entry. A category that
-     * questiontypes.xml doesn't have is logged.
+     * Returns the path of a question theme's config.xml. The xml_path of a theme is absolute or relative
+     * to the root directory.
      *
-     * @param QuestionTypeRegistry $questionTypeRegistry The registry of the question types
-     * @param string $type Question type code
-     * @param string[] $categoryNames Names of the categories of questiontypes.xml
-     * @return array{category: string, sortOrder: int, title: string, type: string, devOnly: bool}|null
-     *      The entry, or null for a core type and for a plugin type without a known category
+     * @param \QuestionTheme $questionTheme The question theme
+     * @return string Absolute path of the theme's config.xml
      */
-    private function getPluginOverlay(QuestionTypeRegistry $questionTypeRegistry, string $type, array $categoryNames): ?array
+    private function getConfigFile(\QuestionTheme $questionTheme): string
     {
-        $implementation = $questionTypeRegistry->getImplementation($type);
-        $category = $implementation['editorCategory'] ?? null;
-        if ($category === null) {
-            return null;
+        $xmlPath = \QuestionTheme::getPathRelativeToRootDir((string) $questionTheme->getXmlPath());
+        // getPathRelativeToRootDir uses forward slashes: An absolute path starts with / or a drive letter
+        if (!preg_match('#^(/|[A-Za-z]:/)#', $xmlPath)) {
+            $xmlPath = rtrim((string) \Yii::app()->getConfig('rootdir'), '/\\') . '/' . $xmlPath;
         }
-        if (!in_array($category, $categoryNames, true)) {
-            \Yii::log(
-                sprintf('The editor category "%s" of question type "%s" does not exist', $category, $type),
-                \CLogger::LEVEL_WARNING,
-                'application.api.QuestionTypeList'
-            );
-            return null;
-        }
-
-        return [
-            'category' => $category,
-            'sortOrder' => $implementation['editorSortOrder'] ?? self::PLUGIN_DEFAULT_SORT_ORDER,
-            'title' => '',
-            'type' => $type,
-            'devOnly' => false,
-        ];
-    }
-
-    /**
-     * Merges the questiontypes.xml entry of a theme into its data: The editor title wins over the theme title.
-     *
-     * @param string $name Question theme name
-     * @param array{category: string, sortOrder: int, title: string, type: string, devOnly: bool}|null $overlay
-     * @param array<string, mixed> $data Theme data, with the untranslated theme title
-     * @return array<string, mixed> Question type with translated title, category, sort order and dev-only flag
-     */
-    private function makeQuestionType(string $name, ?array $overlay, array $data): array
-    {
-        $title = $overlay !== null && $overlay['title'] !== '' ? $overlay['title'] : $data['title'];
-
-        return array_merge(['name' => $name], $data, [
-            'title' => $this->translate($title),
-            'category' => $overlay['category'] ?? null,
-            'sortOrder' => $overlay['sortOrder'] ?? null,
-            'devOnly' => $overlay['devOnly'] ?? false,
-        ]);
+        return rtrim($xmlPath, '/') . '/config.xml';
     }
 
     /**
      * Translates a text for React, which escapes on render. An empty text stays empty
      * (gettext would return the catalog header).
      *
-     * @param string $text Text in English, as written in the XML or the question theme
+     * @param string $text Text in English, as written in the question theme
      * @return string Translation into the current language, not HTML-escaped
      */
     private function translate(string $text): string

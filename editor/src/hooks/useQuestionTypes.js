@@ -9,17 +9,20 @@ import { QuestionTypeService } from 'services'
 import useAuth from './useAuth'
 
 /**
- * Returns the question types of the editor (react/questiontypes.xml merged with the installed question themes):
+ * Returns the question types of the editor (the installed question themes with the editor settings of their config.xml):
  * The categories of the question type selector, and every question theme keyed by theme name.
  * Until the first response, and when the request fails, the question types of a default installation
  * are returned, so that titles can be shown. They don't know which themes an administrator hid, so they
- * must not be offered for selection: isLoaded tells whether the question types of this installation are in hand.
+ * must not be offered for selection: isLoaded tells whether the question types of this installation are in hand,
+ * isError whether the request failed after its retries and nothing was loaded, and refetch starts a new request.
  * @returns {{
  *   categories: {name: string, title: string, icon: string}[],
  *   questionTypes: Object<string, {name: string, type: string, title: string, category: ?string, sortOrder: ?number, devOnly: boolean, visible: boolean}>,
  *   getTitle: (themeName: string, fallback?: string) => string,
  *   isFetching: boolean,
  *   isLoaded: boolean,
+ *   isError: boolean,
+ *   refetch: Function,
  * }}
  */
 export const useQuestionTypes = () => {
@@ -35,7 +38,12 @@ export const useQuestionTypes = () => {
     [auth]
   )
 
-  const { data, isFetching } = useQuery({
+  const {
+    data,
+    isFetching,
+    isError: isRequestError,
+    refetch,
+  } = useQuery({
     queryKey: [STATES.QUESTION_TYPES, language],
     queryFn: () => questionTypeService.getQuestionTypes(),
     // Demo mode and storybook have no backend: They use the default question types below
@@ -49,6 +57,8 @@ export const useQuestionTypes = () => {
   const hasServerData = !!(data?.categories && data?.questionTypes)
   // Demo mode and storybook have no administrator, so the default question types are the complete list
   const isLoaded = isDemoMode || hasServerData
+  // A failed refetch keeps the question types already loaded: Only a failure without them is an error
+  const isError = !isLoaded && isRequestError
 
   const { categories, questionTypes } = useMemo(
     () => (hasServerData ? data : getDefaultQuestionTypes(language)),
@@ -60,5 +70,13 @@ export const useQuestionTypes = () => {
     [questionTypes]
   )
 
-  return { categories, questionTypes, getTitle, isFetching, isLoaded }
+  return {
+    categories,
+    questionTypes,
+    getTitle,
+    isFetching,
+    isLoaded,
+    isError,
+    refetch,
+  }
 }

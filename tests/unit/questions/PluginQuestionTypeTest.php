@@ -12,6 +12,7 @@ use LimeSurvey\Models\Services\ReactQuestionTypeConfig;
  * A question type added by a plugin works through the whole backend: The test plugin adds 'registry_test_text',
  * which reuses the classes of short free text and stores its answers like it. Its base question theme is
  * installed from its theme folder, a copy of the short free text config.xml with the type 'registry_test_text'.
+ * Like a core theme, this config.xml declares where the new editor offers the type.
  */
 class PluginQuestionTypeTest extends TestBaseClass
 {
@@ -120,7 +121,8 @@ class PluginQuestionTypeTest extends TestBaseClass
     }
 
     /**
-     * The new editor offers the type in the category and at the place its definition names.
+     * The new editor offers the type in the category and at the place the config.xml of its base theme names,
+     * with the title of the theme.
      *
      * @return void
      */
@@ -130,6 +132,7 @@ class PluginQuestionTypeTest extends TestBaseClass
 
         $this->assertSame('text', $questionType['category']);
         $this->assertSame(5, $questionType['sortOrder']);
+        $this->assertSame('Demo text', $questionType['title']);
     }
 
     /**
@@ -498,7 +501,8 @@ class PluginQuestionTypeTest extends TestBaseClass
 
     /**
      * Write the theme folder of the test type: The config.xml of short free text, with the name, title,
-     * type and CSS class of the test type, and without the validation setting in the general settings.
+     * type, CSS class and place in the new editor of the test type, without the editor title of short free
+     * text and without the validation setting in the general settings.
      *
      * @param string $folder the theme folder
      * @return void
@@ -518,12 +522,16 @@ class PluginQuestionTypeTest extends TestBaseClass
                 '<questionType>S</questionType>',
                 '<class>text-short</class>',
                 '<attribute>preg</attribute>',
+                '<editorSortOrder>10</editorSortOrder>',
+                '<editorTitle>Short text</editorTitle>',
             ],
             [
                 '<name>' . self::TYPE . '</name>',
                 '<title>Demo text</title>',
                 '<questionType>' . self::TYPE . '</questionType>',
                 '<class>demo-text</class>',
+                '',
+                '<editorSortOrder>5</editorSortOrder>',
                 '',
             ],
             $xml
@@ -572,8 +580,6 @@ class PluginQuestionTypeTest extends TestBaseClass
                         'storesLike'      => \Question::QT_S_SHORT_FREE_TEXT,
                         'themeFolder'     => $this->themeFolder,
                         'answerFormatter' => PluginQuestionTypeTest::class . '::formatAnswer',
-                        'editorCategory'  => 'text',
-                        'editorSortOrder' => 5,
                     ],
                 ]);
             }

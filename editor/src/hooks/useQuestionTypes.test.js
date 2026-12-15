@@ -81,6 +81,7 @@ describe('useQuestionTypes', () => {
     expect(result.current.getTitle('shortfreetext')).toBe('Texte court')
     expect(result.current.getTitle('unknown', 'Fallback')).toBe('Fallback')
     expect(result.current.isLoaded).toBe(true)
+    expect(result.current.isError).toBe(false)
     expect(mockGet).toHaveBeenCalledWith('questionTypes', expect.anything())
   })
 
@@ -92,6 +93,7 @@ describe('useQuestionTypes', () => {
     expect(result.current.categories).toEqual(questionTypesData.categories)
     expect(result.current.getTitle('shortfreetext')).toBe('Short text')
     expect(result.current.isLoaded).toBe(false)
+    expect(result.current.isError).toBe(false)
   })
 
   it('returns the default question types as loaded in demo mode', () => {
@@ -125,6 +127,34 @@ describe('useQuestionTypes', () => {
     expect(result.current.questionTypes).toEqual(
       questionTypesData.questionTypes
     )
+    expect(result.current.isLoaded).toBe(false)
+    expect(result.current.isError).toBe(true)
+  })
+
+  it('loads the question types after a failed request on refetch', async () => {
+    mockGet.mockRejectedValueOnce(new Error('Network Error'))
+    const { result } = render()
+    await waitFor(() => expect(result.current.isError).toBe(true))
+
+    mockGet.mockResolvedValueOnce({ data: serverData })
+    await result.current.refetch()
+
+    await waitFor(() => expect(result.current.isLoaded).toBe(true))
+    expect(result.current.isError).toBe(false)
+    expect(result.current.getTitle('shortfreetext')).toBe('Texte court')
+  })
+
+  it('returns the default question types of the new language when its request fails', async () => {
+    mockGet.mockResolvedValueOnce({ data: serverData })
+    const { result, rerender } = render()
+    await waitFor(() => expect(result.current.isLoaded).toBe(true))
+
+    mockGet.mockRejectedValueOnce(new Error('Network Error'))
+    mockLanguage = 'de'
+    rerender()
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(result.current.getTitle('shortfreetext')).toBe('Kurzer Text')
     expect(result.current.isLoaded).toBe(false)
   })
 

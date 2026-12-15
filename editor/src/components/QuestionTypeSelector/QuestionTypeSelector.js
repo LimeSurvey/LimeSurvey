@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import ListGroup from 'react-bootstrap/ListGroup'
+import Button from 'react-bootstrap/Button'
 import classNames from 'classnames'
 import Container from 'react-bootstrap/Container'
 import Row from 'react-bootstrap/Row'
@@ -8,9 +9,14 @@ import Col from 'react-bootstrap/Col'
 import { ClockArrowIcon, AddIcon } from 'components/icons'
 import { Input } from 'components/UIComponents'
 import searchIcon from 'assets/icons/search-icon.svg'
-import { useQuestionTypes } from 'hooks'
+import { useAppState, useQuestionTypes } from 'hooks'
+import { STATES } from 'helpers'
 
-import { getQuestionGroupItem, getQuestionItemsList } from './constants'
+import {
+  getQuestionGroupItem,
+  getQuestionItemsList,
+  QUESTION_TYPE_RETRY_BUTTON_ID,
+} from './constants'
 
 /**
  * Lists the question types grouped by category, with a search field.
@@ -19,6 +25,7 @@ import { getQuestionGroupItem, getQuestionItemsList } from './constants'
  * @param {boolean} props.disableAddingQuestions Whether the items can't be selected
  * @param {boolean} props.attributeTypeSelector Whether the selector is shown in the question settings
  * @param {string} [props.onlyType] Lists only the themes of this question type, e.g. in an active survey
+ * @returns {JSX.Element} The question type selector.
  */
 export const QuestionTypeSelector = ({
   callBack,
@@ -26,6 +33,12 @@ export const QuestionTypeSelector = ({
   attributeTypeSelector = false,
   onlyType,
 }) => {
+  const [hasCreatePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
+  )
+  // In the inserter, adding a question needs the content create permission.
+  // The question type setting locks its field itself.
+  const canAddQuestions = attributeTypeSelector || hasCreatePermission
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedItemIndex, setSelectedItemIndex] = useState(-1)
   const searchInputRef = useRef(null)
@@ -33,16 +46,22 @@ export const QuestionTypeSelector = ({
   const listItemRef = useRef(null)
   const [searchedQuestionTypeOrGroup, setSearchedQuestionTypeOrGroup] =
     useState([])
-  const { categories, questionTypes, isLoaded } = useQuestionTypes()
+  const { categories, questionTypes, isLoaded, isError, refetch } =
+    useQuestionTypes()
   // Until the question types of this installation are loaded, the default ones are shown:
   // They may contain themes an administrator hid, so they can't be selected yet
   const isAddingDisabled = disableAddingQuestions || !isLoaded
 
-  // getQuestionItemsList leaves out the dev-only question types outside dev mode,
+  // Once loaded, the list can have other items (hidden themes are left out): A kept keyboard selection
+  // could point to another item
+  useEffect(() => {
+    setSelectedItemIndex(-1)
+  }, [isLoaded])
+
+  // getQuestionItemsList leaves out the hidden and, outside dev mode, the dev-only question types,
   // so that the keyboard navigation can't reach them
-  const filteredItemsLists = getQuestionItemsList(
-    categories,
-    questionTypes
+  const filteredItemsLists = (
+    canAddQuestions ? getQuestionItemsList(categories, questionTypes) : []
   ).reduce((result, currentItem) => {
     const filteredItems = currentItem.items.filter(
       (item) =>
@@ -62,7 +81,7 @@ export const QuestionTypeSelector = ({
   }, [])
 
   useEffect(() => {
-    searchInputRef.current.focus({ preventScroll: true })
+    searchInputRef.current?.focus({ preventScroll: true })
 
     const itemsLength = filteredItemsLists.reduce(
       (acc, curr) => acc + curr.items.length,
@@ -206,23 +225,48 @@ export const QuestionTypeSelector = ({
   }
   return (
     <div className="question-type-selector border border-primary rounded border-2 shadow-sm position-relative">
-      <div className="search" style={{ marginBottom: 26, height: 52 }}>
-        <Input
-          value={searchTerm}
-          placeholder={t('Search for a question type')}
-          id="question-type-search"
-          inputRef={searchInputRef}
-          dataTestId={'question-type-search'}
-          Icon={searchIcon}
-          onChange={(e) => {
-            setSearchTerm(e.target.value)
-            setSelectedItemIndex(-1)
-          }}
-          inputClass="question-inserter-search"
-          className="h-100"
-          autoComplete={false}
-        />
-      </div>
+      {canAddQuestions && (
+        <div className="search" style={{ marginBottom: 26, height: 52 }}>
+          <Input
+            value={searchTerm}
+            placeholder={t('Search for a question type')}
+            id="question-type-search"
+            inputRef={searchInputRef}
+            dataTestId={'question-type-search'}
+            Icon={searchIcon}
+            onChange={(e) => {
+              setSearchTerm(e.target.value)
+              setSelectedItemIndex(-1)
+            }}
+            inputClass="question-inserter-search"
+            className="h-100"
+            autoComplete={false}
+          />
+        </div>
+      )}
+      {/* Without the permission to add questions, no question types are listed, so there is nothing to load */}
+      {canAddQuestions && (
+        <div className="px-3" aria-live="polite">
+          {!isLoaded && !isError && (
+            <p className="label-s mb-2">{t('Loading...')}</p>
+          )}
+        </div>
+      )}
+      {canAddQuestions && isError && (
+        <div className="px-3 mb-2 d-flex align-items-center gap-2" role="alert">
+          <span className="label-s">
+            {t('The question types could not be loaded.')}
+          </span>
+          <Button
+            id={QUESTION_TYPE_RETRY_BUTTON_ID}
+            variant="outline-primary"
+            size="sm"
+            onClick={() => refetch()}
+          >
+            {t('Try again')}
+          </Button>
+        </div>
+      )}
       <div ref={listRef} className="list d-flex">
         <div
           style={{ width: '25%', minHeight: '300px' }}
@@ -231,22 +275,25 @@ export const QuestionTypeSelector = ({
           })}
         >
           <div>
-            <ListGroup variant="flush">
-              <ListGroup.Item className="add-question-group">
-                <AddIcon className="text-primary fill-current ms-1" />
-                <span
-                  className="text-primary label-s ms-1"
-                  onClick={() =>
-                    callBack({
-                      type: getQuestionGroupItem().value,
-                      questionThemeName: getQuestionGroupItem().theme,
-                    })
-                  }
-                >
-                  {t('Add question group')}
-                </span>
-              </ListGroup.Item>
-            </ListGroup>
+            {/* Adding a group needs the content create permission */}
+            {hasCreatePermission && (
+              <ListGroup variant="flush">
+                <ListGroup.Item className="add-question-group">
+                  <AddIcon className="text-primary fill-current ms-1" />
+                  <span
+                    className="text-primary label-s ms-1"
+                    onClick={() =>
+                      callBack({
+                        type: getQuestionGroupItem().value,
+                        questionThemeName: getQuestionGroupItem().theme,
+                      })
+                    }
+                  >
+                    {t('Add question group')}
+                  </span>
+                </ListGroup.Item>
+              </ListGroup>
+            )}
             {process.env.REACT_APP_DEV_MODE && (
               <div className="d-flex align-items-center gap-1">
                 <ClockArrowIcon />

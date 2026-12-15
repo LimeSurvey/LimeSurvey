@@ -23,6 +23,8 @@
         <hasdefaultvalues>1</hasdefaultvalues>
         <assessable>1</assessable>
         <class>multiple-opt-comments</class>
+        <editorCategory>multipleChoice</editorCategory>
+        <editorSortOrder>20</editorSortOrder>
     </metadata>
 
     <compatibility>

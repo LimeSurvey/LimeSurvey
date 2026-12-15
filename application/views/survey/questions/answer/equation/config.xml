@@ -22,6 +22,8 @@
         <hasdefaultvalues>0</hasdefaultvalues>
         <assessable>0</assessable>
         <class>equation</class>
+        <editorCategory>number</editorCategory>
+        <editorSortOrder>30</editorSortOrder>
     </metadata>
 
     <compatibility>

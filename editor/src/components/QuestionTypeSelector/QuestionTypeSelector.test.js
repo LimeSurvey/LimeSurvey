@@ -1,21 +1,27 @@
 // Import shared mocks
 import 'tests/mocks'
 
-import { renderWithProviders } from 'tests/testUtils'
+import { renderWithProviders, setAppState } from 'tests/testUtils'
+import { STATES } from 'helpers'
 import { QuestionTypeSelector } from './'
-import { getQuestionItemsList } from './constants'
-import { screen } from '@testing-library/react'
+import { getQuestionItemsList, hasOtherQuestionTheme } from './constants'
+import { act, screen } from '@testing-library/react'
+import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import questionTypesData from 'helpers/data/question-types.json'
 
-// Lets a test simulate that the question types of the installation are still loading
+// Lets a test simulate that the question types of the installation are still loading, or failed to load
 let mockIsLoaded = true
+let mockIsError = false
+const mockRefetch = jest.fn()
 jest.mock('hooks/useQuestionTypes', () => {
   const actual = jest.requireActual('hooks/useQuestionTypes')
   return {
     useQuestionTypes: () => ({
       ...actual.useQuestionTypes(),
       isLoaded: mockIsLoaded,
+      isError: mockIsError,
+      refetch: mockRefetch,
     }),
   }
 })
@@ -145,6 +151,59 @@ describe('getQuestionItemsList', () => {
         process.env.REACT_APP_DEV_MODE = devMode
       }
     }
+  })
+})
+
+describe('hasOtherQuestionTheme', () => {
+  const categories = [{ name: 'first', title: 'First', icon: 'TableIcon' }]
+  const makeType = (name, props) => ({
+    name,
+    type: 'L',
+    title: name,
+    category: 'first',
+    sortOrder: 0,
+    devOnly: false,
+    visible: true,
+    ...props,
+  })
+
+  test('Should be false when the current theme is the only one of its type', () => {
+    expect(
+      hasOtherQuestionTheme('L', 'listradio', categories, {
+        listradio: makeType('listradio'),
+        yesno: makeType('yesno', { type: 'Y' }),
+      })
+    ).toBe(false)
+  })
+
+  test('Should be true when another theme of the type is offered', () => {
+    expect(
+      hasOtherQuestionTheme('L', 'listradio', categories, {
+        listradio: makeType('listradio'),
+        bootstrap_buttons: makeType('bootstrap_buttons'),
+      })
+    ).toBe(true)
+  })
+
+  test('Should be true when the current theme is hidden and one other theme is offered', () => {
+    expect(
+      hasOtherQuestionTheme('L', 'bootstrap_buttons', categories, {
+        'listradio': makeType('listradio'),
+        'bootstrap_buttons': makeType('bootstrap_buttons', { visible: false }),
+        'image_select-listradio': makeType('image_select-listradio', {
+          visible: false,
+        }),
+      })
+    ).toBe(true)
+  })
+
+  test('Should be false when the other themes of the type are hidden', () => {
+    expect(
+      hasOtherQuestionTheme('L', 'listradio', categories, {
+        listradio: makeType('listradio'),
+        bootstrap_buttons: makeType('bootstrap_buttons', { visible: false }),
+      })
+    ).toBe(false)
   })
 })
 
@@ -367,5 +426,124 @@ describe('QuestionTypeSelector while the question types of the installation load
     await userEvent.keyboard('[Enter]')
 
     expect(selected).toBeUndefined()
+  })
+
+  test('Should announce that the question types are loading', () => {
+    const status = screen.getByText('Loading...')
+
+    expect(status.closest('[aria-live="polite"]')).not.toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('QuestionTypeSelector when the question types of the installation could not be loaded', () => {
+  beforeEach(async () => {
+    mockIsLoaded = false
+    mockIsError = true
+    mockRefetch.mockClear()
+    await renderWithProviders(<QuestionTypeSelector callBack={() => {}} />)
+  })
+
+  afterEach(() => {
+    mockIsLoaded = true
+    mockIsError = false
+  })
+
+  test('Should show the error instead of the loading text', () => {
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The question types could not be loaded.'
+    )
+    expect(screen.queryByText('Loading...')).toBeNull()
+    expect(screen.getByTestId('question-type-listradio')).toHaveClass(
+      'disabled'
+    )
+  })
+
+  test('Should load the question types again on Try again', async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(mockRefetch).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('QuestionTypeSelector when the question types of the installation arrive', () => {
+  afterEach(() => {
+    mockIsLoaded = true
+  })
+
+  test('Should clear the keyboard selection', async () => {
+    // Re-renders the selector, which then reads the mocked loading state again
+    let rerenderSelector
+    const Harness = () => {
+      const [, setRenderCount] = useState(0)
+      rerenderSelector = () => setRenderCount((count) => count + 1)
+      return <QuestionTypeSelector callBack={() => {}} />
+    }
+    mockIsLoaded = false
+    await renderWithProviders(<Harness />)
+    await userEvent.keyboard('[ArrowDown][ArrowDown]')
+    expect(document.querySelectorAll('.focus-element')).toHaveLength(1)
+
+    mockIsLoaded = true
+    await act(async () => rerenderSelector())
+
+    expect(document.querySelectorAll('.focus-element')).toHaveLength(0)
+    expect(screen.queryByText('Loading...')).toBeNull()
+  })
+})
+
+describe('QuestionTypeSelector add question group', () => {
+  afterEach(async () => {
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
+  })
+
+  test('is hidden without the content create permission', async () => {
+    await renderWithProviders(<QuestionTypeSelector callBack={jest.fn()} />)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
+
+    expect(screen.queryByText('Add question group')).toBeNull()
+  })
+
+  test('is shown with the content create permission', async () => {
+    await renderWithProviders(<QuestionTypeSelector callBack={jest.fn()} />)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
+
+    expect(screen.getByText('Add question group')).toBeInTheDocument()
+  })
+})
+
+describe('QuestionTypeSelector question types', () => {
+  afterEach(async () => {
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
+  })
+
+  const getQuestionTypes = () =>
+    screen.queryAllByTestId('question-type-selector-label')
+
+  test('are hidden in the inserter without the content create permission', async () => {
+    await renderWithProviders(<QuestionTypeSelector callBack={jest.fn()} />)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
+
+    expect(getQuestionTypes()).toHaveLength(0)
+    expect(screen.queryByTestId('question-type-search')).toBeNull()
+  })
+
+  test('are listed in the inserter with the content create permission only', async () => {
+    await renderWithProviders(<QuestionTypeSelector callBack={jest.fn()} />)
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
+
+    expect(getQuestionTypes().length).toBeGreaterThan(0)
+    expect(screen.getByText('Add question group')).toBeInTheDocument()
+  })
+
+  test('stay listed when the selector shows the question type setting', async () => {
+    await renderWithProviders(
+      <QuestionTypeSelector callBack={jest.fn()} attributeTypeSelector={true} />
+    )
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
+
+    expect(getQuestionTypes().length).toBeGreaterThan(0)
   })
 })

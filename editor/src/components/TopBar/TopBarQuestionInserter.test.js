@@ -3,17 +3,23 @@ import userEvent from '@testing-library/user-event'
 import { cloneDeep } from 'lodash'
 
 import surveyData from 'helpers/data/survey-detail.json'
+import { STATES } from 'helpers/constants/constants'
 import { TopBarQuestionInserter } from './TopBarQuestionInserter'
 
 let mockSurvey = {}
 const mockUpdate = jest.fn()
 const mockAddToBuffer = jest.fn()
 
+// The permissions a test takes away: All others are granted
+let mockRevokedPermissions = []
+
 // Mock the defining files, not the hooks barrel
 jest.mock('hooks/useAppState', () => ({
   // The permissions are loaded independently of the survey
   useAppState: (key, initValue) => [
-    key === 'has_survey_update_permission' ? true : initValue,
+    key.startsWith('has_survey_')
+      ? !mockRevokedPermissions.includes(key)
+      : initValue,
     jest.fn(),
   ],
 }))
@@ -27,7 +33,8 @@ jest.mock('hooks/useFocused', () => ({
   useFocused: () => ({ setFocused: jest.fn(), groupIndex: undefined }),
 }))
 // The question types come from the API: Use the ones of a default installation, plus a plugin question
-// type that stores its answers like a list (radio): Its question theme has the settings of listradio
+// type that stores its answers like a list (radio): Its question theme has the settings of listradio, and
+// its config.xml places it in the single choice category
 jest.mock('hooks/useQuestionTypes', () => {
   const { getDefaultQuestionTypes } = jest.requireActual(
     'helpers/getDefaultQuestionTypes'
@@ -42,8 +49,8 @@ jest.mock('hooks/useQuestionTypes', () => {
           name: 'demo_list',
           type: 'demo_list',
           title: 'Demo list',
-          category: null,
-          sortOrder: null,
+          category: 'singleChoice',
+          sortOrder: 1000,
           devOnly: false,
           visible: true,
           settings: { subquestions: '0', answerscales: '1' },
@@ -61,7 +68,7 @@ jest.mock('plugins/PluginManager', () => ({
   default: {
     getPlugin: (slot) =>
       slot === 'questiontypes:components'
-        ? { demo_list: { view: () => null, category: 'singleChoice' } }
+        ? { demo_list: { view: () => null } }
         : undefined,
   },
 }))
@@ -71,6 +78,7 @@ describe('TopBarQuestionInserter', () => {
 
   beforeEach(() => {
     global.t = (text) => text
+    mockRevokedPermissions = []
     mockUpdate.mockReset()
     mockAddToBuffer.mockReset()
   })
@@ -128,6 +136,34 @@ describe('TopBarQuestionInserter', () => {
       expect(newQuestion.questionThemeName).toBe('demo_list')
       expect(newQuestion.answers).toHaveLength(2)
       expect(newQuestion.subquestions).toHaveLength(0)
+    })
+  })
+
+  describe('Without the permission to add survey content', () => {
+    beforeEach(() => {
+      mockRevokedPermissions = [STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION]
+      mockSurvey = cloneDeep(surveyData.survey)
+      render(<TopBarQuestionInserter surveyID={surveyData.survey.sid} />)
+    })
+
+    test('Should hide adding a question group', () => {
+      expect(screen.queryByText('Add question group')).toBeNull()
+    })
+  })
+
+  describe('With the permission to add survey content only', () => {
+    beforeEach(() => {
+      // Adding a group needs the create permission, not the update one
+      mockRevokedPermissions = [STATES.HAS_SURVEY_UPDATE_PERMISSION]
+      mockSurvey = cloneDeep(surveyData.survey)
+      render(<TopBarQuestionInserter surveyID={surveyData.survey.sid} />)
+    })
+
+    test('Should add a question group', async () => {
+      await userEvent.click(screen.getByText('Add question group'))
+
+      expect(mockUpdate).toHaveBeenCalled()
+      expect(mockAddToBuffer).toHaveBeenCalled()
     })
   })
 })

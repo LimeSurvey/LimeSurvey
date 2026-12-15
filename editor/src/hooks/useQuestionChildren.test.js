@@ -182,9 +182,25 @@ describe('image settings of image select options', () => {
     [IMAGE_OPTION_ALT_ATTRIBUTE]: { en: JSON.stringify({ A1: 'Lime' }) },
   }
 
+  // The save queue only takes changes the user may make
+  const contentPermissionStates = [
+    STATES.HAS_SURVEY_UPDATE_PERMISSION,
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION,
+    STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION,
+  ]
+
+  beforeAll(() => {
+    contentPermissionStates.forEach((state) =>
+      queryClient.setQueryData(['appState', state], true)
+    )
+  })
+
   afterAll(() => {
     queryClient.removeQueries({ queryKey: [STATES.SURVEY] })
     queryClient.removeQueries({ queryKey: [STATES.BUFFER] })
+    contentPermissionStates.forEach((state) =>
+      queryClient.removeQueries({ queryKey: ['appState', state] })
+    )
   })
 
   const renderChildren = (questionThemeName) => {

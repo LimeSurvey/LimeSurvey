@@ -24,7 +24,6 @@ use LimeSurvey\PluginManager\PluginEvent;
  *                 'renderer'       => 'RenderShortFreeText',
  *                 'dataSet'        => 'DataSetShortFreeText',
  *                 'storesLike'     => \Question::QT_S_SHORT_FREE_TEXT,
- *                 'editorCategory' => 'text',
  *             ],
  *         ]);
  *     }
@@ -32,8 +31,8 @@ use LimeSurvey\PluginManager\PluginEvent;
  * The event has the parameter 'language': The plugin writes the descriptions in this language.
  *
  * A definition has two parts: The keys of DEFAULTS describe the type, QuestionType::modelsAttributes()
- * returns them. The keys of IMPLEMENTATION_DEFAULTS say how it is implemented and where the new editor
- * offers it, getImplementation() returns them. Other keys are left out.
+ * returns them. The keys of IMPLEMENTATION_DEFAULTS say how it is implemented, getImplementation()
+ * returns them. Other keys are left out.
  *
  * A plugin type code has 2 to 30 letters, digits or underscores and starts with a letter: Core types use
  * one character, so plugin types can't collide with them, and 30 is the length of the type column of the
@@ -64,12 +63,11 @@ class QuestionTypeRegistry
      *      'dataSet' provides the question data to the editor (extends QuestionBaseDataSet),
      *      'storesLike' is the code of the core type whose answers are stored the same way, see getStorageType(),
      *      'themeFolder' is the folder with the config.xml of the base question theme of the type, absolute or
-     *      relative to the root directory, see getThemeFolder() and installThemes(),
+     *      relative to the root directory, see getThemeFolder() and installThemes(). Like a core theme, this
+     *      config.xml declares where the new editor offers the type (editorCategory, editorSortOrder), see
+     *      ReactQuestionTypeConfig,
      *      'answerFormatter' is a static method ('Class::method') that returns a stored answer as plain text for
-     *      the response view, the notifications and the printable answers, see formatAnswer(),
-     *      'editorCategory' is the name of the category of react/questiontypes.xml in which the question type
-     *      selector of the new editor offers the type, and 'editorSortOrder' (an integer) its place in that
-     *      category: Without a category the new editor doesn't offer the type
+     *      the response view, the notifications and the printable answers, see formatAnswer()
      */
     public const IMPLEMENTATION_DEFAULTS = [
         'import'          => null,
@@ -78,12 +76,7 @@ class QuestionTypeRegistry
         'storesLike'      => null,
         'themeFolder'     => null,
         'answerFormatter' => null,
-        'editorCategory'  => null,
-        'editorSortOrder' => null,
     ];
-
-    /** @var string[] keys of IMPLEMENTATION_DEFAULTS that are integers, the others are strings */
-    private const IMPLEMENTATION_INTEGER_KEYS = ['editorSortOrder'];
 
     /**
      * @var string[] keys of DEFAULTS that depend on how the answers are stored: A plugin type that stores its
@@ -458,19 +451,11 @@ class QuestionTypeRegistry
                 self::IMPLEMENTATION_DEFAULTS,
                 array_intersect_key($definition, self::IMPLEMENTATION_DEFAULTS)
             );
-            $integerKeys = array_flip(self::IMPLEMENTATION_INTEGER_KEYS);
-            $notStrings = array_filter(array_diff_key($implementation, $integerKeys), function ($value) {
+            $notStrings = array_filter($implementation, function ($value) {
                 return $value !== null && !is_string($value);
             });
             if (!empty($notStrings)) {
                 $this->logInvalidType($code, implode(', ', array_keys($notStrings)) . ' must be a string');
-                continue;
-            }
-            $notIntegers = array_filter(array_intersect_key($implementation, $integerKeys), function ($value) {
-                return $value !== null && !is_int($value);
-            });
-            if (!empty($notIntegers)) {
-                $this->logInvalidType($code, implode(', ', array_keys($notIntegers)) . ' must be an integer');
                 continue;
             }
             $storesLike = $implementation['storesLike'];
