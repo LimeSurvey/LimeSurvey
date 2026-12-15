@@ -33,13 +33,14 @@ class TsvImportQuotedNumberTest extends TestBaseClass
     }
 
     /**
-     * Survey settings written as '-1 in a tab-separated-values file are imported as -1.
+     * Survey settings written as '-1 in a tab-separated-values file are imported as -1, texts keep their apostrophe.
      */
     public function testImportAcceptsQuotedNumericSettings()
     {
         Yii::app()->session['loginID'] = 1;
         self::importSurvey(self::$surveysFolder . '/limesurvey_survey_376789_quotas.lss');
         Survey::model()->updateByPk(self::$surveyId, ['tokenlength' => -1, 'questionindex' => -1, 'navigationdelay' => -1]);
+        \SurveyLanguageSetting::model()->updateAll(['surveyls_title' => "'2024"], 'surveyls_survey_id = :sid', [':sid' => self::$surveyId]);
         ob_start();
         tsvSurveyExport(self::$surveyId);
         $tsv = preg_replace("/(\tS\t\t(tokenlength|questionindex|navigationdelay)\t\t)-1\t/", "$1'-1\t", ob_get_clean(), -1, $count);
@@ -55,6 +56,7 @@ class TsvImportQuotedNumberTest extends TestBaseClass
         $this->assertSame(-1, (int) $survey->tokenlength);
         $this->assertSame(-1, (int) $survey->questionindex);
         $this->assertSame(-1, (int) $survey->navigationdelay);
+        $this->assertSame("'2024", $survey->languagesettings[$survey->language]->surveyls_title);
     }
 
     /**

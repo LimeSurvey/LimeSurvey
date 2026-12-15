@@ -4501,7 +4501,7 @@ function TSVImportSurvey($sFullFilePath)
                 break;
             case 'SL':
                 if (isset($row['text'])) {
-                    $surveyls[$row['language']][$row['name']] = tsvUnquoteNumber($row['text']);
+                    $surveyls[$row['language']][$row['name']] = $row['text'];
                 }
                 break;
         }
