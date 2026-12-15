@@ -79,7 +79,6 @@ class ParticipantCopyNewAttributeTest extends TestBaseClass
         \Survey::model()->updateByPk(self::$surveyId, ['lastmodified' => '2020-01-01 00:00:00']);
         $surveyDetailService->saveCache(self::$surveyId, ['participantAttributes' => []]);
         $lastTouched = new \ReflectionProperty(SurveyDetailService::class, 'lastTouched');
-        $lastTouched->setAccessible(true);
         $lastTouched->setValue(null, []);
 
         \Participant::model()->copyCPDBAttributesToTokens(
