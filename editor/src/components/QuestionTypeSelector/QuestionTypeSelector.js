@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import ListGroup from 'react-bootstrap/ListGroup'
+import Button from 'react-bootstrap/Button'
 import classNames from 'classnames'
 import Container from 'react-bootstrap/Container'
 import Row from 'react-bootstrap/Row'
@@ -33,10 +34,17 @@ export const QuestionTypeSelector = ({
   const listItemRef = useRef(null)
   const [searchedQuestionTypeOrGroup, setSearchedQuestionTypeOrGroup] =
     useState([])
-  const { categories, questionTypes, isLoaded } = useQuestionTypes()
+  const { categories, questionTypes, isLoaded, isError, refetch } =
+    useQuestionTypes()
   // Until the question types of this installation are loaded, the default ones are shown:
   // They may contain themes an administrator hid, so they can't be selected yet
   const isAddingDisabled = disableAddingQuestions || !isLoaded
+
+  // Once loaded, the list can have other items (hidden themes are left out): A kept keyboard selection
+  // could point to another item
+  useEffect(() => {
+    setSelectedItemIndex(-1)
+  }, [isLoaded])
 
   // getQuestionItemsList leaves out the dev-only question types outside dev mode,
   // so that the keyboard navigation can't reach them
@@ -223,6 +231,21 @@ export const QuestionTypeSelector = ({
           autoComplete={false}
         />
       </div>
+      <div className="px-3" aria-live="polite">
+        {!isLoaded && !isError && (
+          <p className="label-s mb-2">{t('Loading...')}</p>
+        )}
+      </div>
+      {isError && (
+        <div className="px-3 mb-2 d-flex align-items-center gap-2" role="alert">
+          <span className="label-s">
+            {t('The question types could not be loaded.')}
+          </span>
+          <Button variant="outline-primary" size="sm" onClick={() => refetch()}>
+            {t('Try again')}
+          </Button>
+        </div>
+      )}
       <div ref={listRef} className="list d-flex">
         <div
           style={{ width: '25%', minHeight: '300px' }}

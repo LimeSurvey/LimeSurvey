@@ -4,18 +4,23 @@ import 'tests/mocks'
 import { renderWithProviders } from 'tests/testUtils'
 import { QuestionTypeSelector } from './'
 import { getQuestionItemsList } from './constants'
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
+import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import questionTypesData from 'helpers/data/question-types.json'
 
-// Lets a test simulate that the question types of the installation are still loading
+// Lets a test simulate that the question types of the installation are still loading, or failed to load
 let mockIsLoaded = true
+let mockIsError = false
+const mockRefetch = jest.fn()
 jest.mock('hooks/useQuestionTypes', () => {
   const actual = jest.requireActual('hooks/useQuestionTypes')
   return {
     useQuestionTypes: () => ({
       ...actual.useQuestionTypes(),
       isLoaded: mockIsLoaded,
+      isError: mockIsError,
+      refetch: mockRefetch,
     }),
   }
 })
@@ -319,5 +324,68 @@ describe('QuestionTypeSelector while the question types of the installation load
     await userEvent.keyboard('[Enter]')
 
     expect(selected).toBeUndefined()
+  })
+
+  test('Should announce that the question types are loading', () => {
+    const status = screen.getByText('Loading...')
+
+    expect(status.closest('[aria-live="polite"]')).not.toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('QuestionTypeSelector when the question types of the installation could not be loaded', () => {
+  beforeEach(async () => {
+    mockIsLoaded = false
+    mockIsError = true
+    mockRefetch.mockClear()
+    await renderWithProviders(<QuestionTypeSelector callBack={() => {}} />)
+  })
+
+  afterEach(() => {
+    mockIsLoaded = true
+    mockIsError = false
+  })
+
+  test('Should show the error instead of the loading text', () => {
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The question types could not be loaded.'
+    )
+    expect(screen.queryByText('Loading...')).toBeNull()
+    expect(screen.getByTestId('question-type-listradio')).toHaveClass(
+      'disabled'
+    )
+  })
+
+  test('Should load the question types again on Try again', async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(mockRefetch).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('QuestionTypeSelector when the question types of the installation arrive', () => {
+  afterEach(() => {
+    mockIsLoaded = true
+  })
+
+  test('Should clear the keyboard selection', async () => {
+    // Re-renders the selector, which then reads the mocked loading state again
+    let rerenderSelector
+    const Harness = () => {
+      const [, setRenderCount] = useState(0)
+      rerenderSelector = () => setRenderCount((count) => count + 1)
+      return <QuestionTypeSelector callBack={() => {}} />
+    }
+    mockIsLoaded = false
+    await renderWithProviders(<Harness />)
+    await userEvent.keyboard('[ArrowDown][ArrowDown]')
+    expect(document.querySelectorAll('.focus-element')).toHaveLength(1)
+
+    mockIsLoaded = true
+    await act(async () => rerenderSelector())
+
+    expect(document.querySelectorAll('.focus-element')).toHaveLength(0)
+    expect(screen.queryByText('Loading...')).toBeNull()
   })
 })
