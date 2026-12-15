@@ -107,7 +107,7 @@ var initNavigationMode = function initNavigationMode() {
 
 /**
  * Is the mandatory question answered
- * Each text and select filled, each group of radio checked, one checkbox checked (in each row of an array). Not other, comment and slider. Not in irrelevant subquestions.
+ * Each text and select filled, each group of radio checked, one checkbox checked (in each row of an array). Other text only when Other is selected. Not comment and slider. Not in irrelevant subquestions.
  * @param {jQuery} $question .question-container
  * @return {boolean}
  */
@@ -130,6 +130,13 @@ var isAnswered = function isAnswered($question) {
     } else {
       answered = answered && String($(this).val() || '').trim() !== '';
     }
+  });
+  // Other selected (its radio or box checked, or "-oth-" in the dropdown): Its text is needed too, as on the server
+  $question.find('.other-text-item input:text').filter(isRelevant).each(function () {
+    var otherSelected = $(this).closest('li').find('input:checked').length > 0 || $question.find('.dropdown-item select').filter(function () {
+      return $(this).val() === '-oth-';
+    }).length > 0;
+    answered = answered && (!otherSelected || String($(this).val() || '').trim() !== '');
   });
   return answered;
 };
