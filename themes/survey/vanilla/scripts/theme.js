@@ -126,9 +126,9 @@ var ThemeScripts = function () {
             clearTimeout($alert.data('alertTimeout'));
             $alert.data('alertTimeout', setTimeout(function () {
                 var text = $question.find('.ls-em-tip.ls-em-error').not('.ls-question-mandatory').first().text().trim();
-                /* Mandatory tips in the alert while the question is not answered: not emptied */
+                /* Mandatory tips in the alert while the question is not answered: set again when no other tip is in error */
                 if (text === '' && $question.data('mandatoryAlert')) {
-                    return;
+                    text = $question.data('mandatoryAlert');
                 }
                 /* Only if it changes: the same error is not announced again at each key */
                 if ($alert.text() !== text) {
@@ -149,7 +149,7 @@ var ThemeScripts = function () {
                 return $(this).text().trim();
             }).get().filter(Boolean).join(' ');
             var text = mandatoryText || $question.find('.ls-em-tip.ls-em-error').first().text().trim();
-            $question.data('mandatoryAlert', mandatoryText !== '');
+            $question.data('mandatoryAlert', mandatoryText);
             /* Already set by the ExpressionScript run if the error happened in this page */
             if ($alert.text() !== text) {
                 $alert.text(text);

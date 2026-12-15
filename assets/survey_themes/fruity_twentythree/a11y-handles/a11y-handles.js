@@ -131,10 +131,10 @@ const announceQuestionErrors = function announceQuestionErrors() {
 		// After the classes of the tips are updated (old_template_core_pre.js), once for all the tips changed during the same ExpressionScript run
 		clearTimeout($alert.data('alertTimeout'));
 		$alert.data('alertTimeout', setTimeout(function () {
-			const text = $question.find('.ls-em-tip.ls-em-error').not('.ls-question-mandatory').first().text().trim();
-			// Mandatory tips in the alert while the question is not answered: Not emptied
+			let text = $question.find('.ls-em-tip.ls-em-error').not('.ls-question-mandatory').first().text().trim();
+			// Mandatory tips in the alert while the question is not answered: Set again when no other tip is in error
 			if (text === '' && $question.data('mandatoryAlert')) {
-				return;
+				text = $question.data('mandatoryAlert');
 			}
 			// Only if it changes: The same error is not announced again at each key
 			if ($alert.text() !== text) {
@@ -156,7 +156,7 @@ const announceQuestionErrors = function announceQuestionErrors() {
 			return $(this).text().trim();
 		}).get().filter(Boolean).join(' ');
 		const text = mandatoryText || $question.find('.ls-em-tip.ls-em-error').first().text().trim();
-		$question.data('mandatoryAlert', mandatoryText !== '');
+		$question.data('mandatoryAlert', mandatoryText);
 		// Already set by the ExpressionScript run if the error happened in this page
 		if ($alert.text() !== text) {
 			$alert.text(text);
