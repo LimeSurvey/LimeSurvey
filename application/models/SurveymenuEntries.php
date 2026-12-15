@@ -61,6 +61,7 @@ class SurveymenuEntries extends LSActiveRecord
             array('permission_grade', 'in', 'range' => array_keys(Permission::getPermissionGradeList()), 'allowEmpty' => true),
             array('name', 'unique'),
             array('name, menu_description, language, data, created_at', 'safe'),
+            array('menu_link', 'validateMenuLinkScheme'),
             // The following rule is used by search().
             // @todo Please remove those attributes that should not be searched.
             array('id, menu_id, user_id, ordering, title, name, menu_title, menu_description, menu_icon, menu_icon_type, menu_class, menu_link, action, template, partial, language, permission, permission_grade, classes, data, getdatamethod, changed_at, changed_by, created_at, created_by', 'safe', 'on' => 'search'),
@@ -80,6 +81,36 @@ class SurveymenuEntries extends LSActiveRecord
         );
     }
 
+    /**
+     * Validates that a new or changed link doesn't use a blocked scheme.
+     * Links with a scheme that can run code (javascript:, data:, …) are refused, the side menu would put them in a href.
+     * Other schemes (https:, slack:, …) and routes are allowed.
+     * An unchanged link is kept, so saving another field or reordering the entries still works,
+     * the side menu never uses such a stored link as is.
+     * @param string $attribute the name of the attribute to validate
+     * @return void
+     */
+    public function validateMenuLinkScheme($attribute)
+    {
+        if (!$this->isAttributeModifiedFromStored($attribute)) {
+            return;
+        }
+        // Browsers ignore leading spaces and control characters, and tabs or line breaks inside the scheme
+        $link = preg_replace('/[\t\n\r]/', '', ltrim((string)$this->$attribute, "\x00..\x20"));
+        if (preg_match('/^([a-z][a-z0-9+.-]*):/i', $link, $matches) && in_array(strtolower($matches[1]), SurveymenuEntryData::BLOCKED_LINK_SCHEMES)) {
+            $this->addError($attribute, Yii::t('yii', '{attribute} is not a valid URL.', array('{attribute}' => $this->getAttributeLabel($attribute))));
+        }
+    }
+
+    /**
+     * Adds a menu entry to a survey menu, e.g. for a plugin.
+     * When the entry can't be saved (e.g. a link with a scheme that is not allowed), the validation errors are logged.
+     * @param integer $menuId the ID of the survey menu
+     * @param array $menuEntryArray the settings of the entry: name, title, menu_title, menu_description, menu_icon,
+     *   menu_icon_type, menu_link, linkExternal, hideOnSurveyState, manualParams, addSurveyId, addQuestionGroupId,
+     *   addQuestionId, and optionally permission, permission_grade and pjaxed
+     * @return integer|null the ID of the new entry, null when it was not saved
+     */
     public static function staticAddMenuEntry($menuId, $menuEntryArray)
     {
         $oSurveymenuEntries = new SurveymenuEntries('addByCode');
@@ -121,7 +152,17 @@ class SurveymenuEntries extends LSActiveRecord
         $oSurveymenuEntries->created_at = date('Y-m-d H:i:s');
         $oSurveymenuEntries->created_by = Yii::app()->user->getId();
 
-        $oSurveymenuEntries->save();
+        if (!$oSurveymenuEntries->save()) {
+            Yii::log(
+                sprintf(
+                    'Survey menu entry "%s" was not added: %s',
+                    $oSurveymenuEntries->name,
+                    json_encode($oSurveymenuEntries->getErrors())
+                ),
+                CLogger::LEVEL_ERROR,
+                'application.model.SurveymenuEntries'
+            );
+        }
         return $oSurveymenuEntries->getPrimaryKey();
     }
 
