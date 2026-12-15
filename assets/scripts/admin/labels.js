@@ -258,7 +258,7 @@ function sort_complete(event, ui){
 /**
  * Accessibility of the "Languages" field (Select2 multi-select) of the label set form.
  * The keyboard focus goes to the search field of Select2, so that field is announced as the
- * required "Languages" combobox, with the chosen languages and the error message as description.
+ * required "Languages" field, with the chosen languages and the error message as description.
  * The error message below the field replaces the browser message of the hidden select.
  */
 function init_languages_field() {
@@ -277,17 +277,15 @@ function init_languages_field() {
         return $container.find('.select2-search__field');
     };
     var updateField = function () {
-        // A searchbox can't be announced as required, a combobox can. The search field
-        // controls the list of languages, as a combobox does.
+        // Select2 makes the field (a textarea) a searchbox, which can't be announced as required.
+        // Without the role it is a textbox, which can. Other roles are not allowed on a textarea.
         searchField()
             .attr({
-                'role': 'combobox',
                 'aria-labelledby': 'languageids-label',
                 'aria-required': 'true',
-                'aria-expanded': String($container.hasClass('select2-container--open')),
                 'aria-describedby': 'languageids-chosen languageids-error'
             })
-            .removeAttr('aria-label');
+            .removeAttr('role aria-label');
         // The container that is named by the "Languages" label
         $container.find('.select2-selection').attr('aria-required', 'true');
         $chosen.text($languages.find('option:selected').map(function () {
@@ -310,9 +308,6 @@ function init_languages_field() {
                 $error.text('');
                 searchField().removeAttr('aria-invalid');
             }
-        })
-        .on('select2:open.labellanguages select2:close.labellanguages', function (event) {
-            searchField().attr('aria-expanded', String(event.type === 'select2:open'));
         });
 }
 
