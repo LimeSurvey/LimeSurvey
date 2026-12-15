@@ -653,11 +653,15 @@ export const OptionQuestionEditMode = ({
                     className="ms-auto"
                     questionId={question.qid}
                     code={child.title}
-                    label={L10ns({
-                      prop: childrenInfo.titleKey,
-                      language,
-                      l10ns: child.l10ns,
-                    })}
+                    label={
+                      isImageTheme
+                        ? ''
+                        : L10ns({
+                            prop: childrenInfo.titleKey,
+                            language,
+                            l10ns: child.l10ns,
+                          })
+                    }
                     relevance={child.relevance}
                     onUpdate={(value) =>
                       handleChildRelevanceUpdate({

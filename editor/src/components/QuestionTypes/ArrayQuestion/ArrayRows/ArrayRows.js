@@ -248,10 +248,8 @@ export const ArrayRows = ({
                   handleRelevanceUpdate={(value) =>
                     handleChildRelevanceUpdate({
                       newRelevance: value,
-                      childIndex: subquestions.findIndex(
-                        (subquestion) => subquestion.qid === entity.qid
-                      ),
-                      childArray: subquestions,
+                      childIndex: 0,
+                      childArray: [entity],
                     })
                   }
                   istitleFocused={isTitleFocused}

@@ -91,7 +91,7 @@ describe('ArrayRows subquestion relevance', () => {
     expect(relevanceBoxes()).toHaveLength(0)
   })
 
-  test('passes the position in all subquestions for array texts', async () => {
+  test('passes the changed subquestion for array texts', async () => {
     const subquestions = [
       { qid: 11, title: 'SQ001', relevance: '', scaleId: SCALE_1 },
       { qid: 21, title: 'SC001', relevance: '', scaleId: SCALE_2 },
@@ -115,8 +115,8 @@ describe('ArrayRows subquestion relevance', () => {
 
     expect(handleChildRelevanceUpdate).toHaveBeenCalledWith({
       newRelevance: '0',
-      childIndex: 2,
-      childArray: subquestions,
+      childIndex: 0,
+      childArray: [expect.objectContaining({ qid: 12, title: 'SQ002' })],
     })
   })
 

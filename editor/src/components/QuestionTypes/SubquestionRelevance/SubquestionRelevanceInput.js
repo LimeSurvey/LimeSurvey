@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom'
 import { format } from 'util'
 
 import { ExpandIcon } from 'components/icons'
-import { htmlPopup, RemoveHTMLTagsInString } from 'helpers'
+import { htmlPopup, htmlToPlainText } from 'helpers'
 import { useExpressionScriptValidation } from 'hooks'
 
 import { CONDITION_POPUP_CLASS } from 'components/ConditionDesigner/utils/conditionAlertHelpers'
@@ -27,7 +27,7 @@ export const SubquestionRelevanceInput = ({
 
   const input = useRef(null)
 
-  const plainLabel = RemoveHTMLTagsInString(label).trim()
+  const plainLabel = htmlToPlainText(label).trim()
 
   useEffect(() => {
     const value = relevance ?? ''
@@ -78,7 +78,7 @@ export const SubquestionRelevanceInput = ({
       <button
         type="button"
         className="subquestion-relevance-expand"
-        aria-label={t('Expand relevance equation')}
+        aria-label={format(t('Expand relevance equation for %s'), code)}
         onClick={openEditor}
       >
         <ExpandIcon />

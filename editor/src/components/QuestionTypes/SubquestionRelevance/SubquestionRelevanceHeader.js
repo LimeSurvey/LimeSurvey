@@ -15,7 +15,9 @@ export const SubquestionRelevanceHeader = ({ className = '' }) => {
   const content = useRef(null)
   const titleId = useId()
 
-  const [exampleBefore, exampleAfter = ''] = t('Example: %s').split('%s')
+  const [exampleBefore, exampleAfter = ''] = t(
+    'Example: %s shows this subquestion only if SQ001 was checked in Q1.'
+  ).split('%s')
   const [filterBefore, filterTerm = '', filterAfter = ''] = t(
     'To show only the options checked in another question, use %sArray filter%s in Question settings › Advanced › Logic. No equation needed.'
   ).split('%s')
@@ -72,15 +74,13 @@ export const SubquestionRelevanceHeader = ({ className = '' }) => {
                 )}
               </p>
               <p>{t('“1” means “always show”. That’s the default.')}</p>
-              <p className="mb-0">
+              <p>
                 {exampleBefore}
                 <code className="subquestion-relevance-help-example">
                   {RELEVANCE_EXAMPLE}
                 </code>
-                {exampleAfter}
-              </p>
-              <p>
-                {t('shows this subquestion only if SQ001 was checked in Q1.')}
+                <br />
+                {exampleAfter.trim()}
               </p>
               <p>
                 {filterBefore}

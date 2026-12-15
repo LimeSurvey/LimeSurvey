@@ -69,7 +69,7 @@ describe('ArrayColumnsTitles subquestion relevance', () => {
     expect(relevanceBoxes()).toHaveLength(0)
   })
 
-  test('passes a changed relevance with the position of the subquestion', async () => {
+  test('passes a changed relevance with its subquestion', async () => {
     const handleChildRelevanceUpdate = jest.fn()
     await renderTitles({
       subquestions: columnSubquestions,
@@ -85,8 +85,8 @@ describe('ArrayColumnsTitles subquestion relevance', () => {
 
     expect(handleChildRelevanceUpdate).toHaveBeenCalledWith({
       newRelevance: '0',
-      childIndex: 1,
-      childArray: columnSubquestions,
+      childIndex: 0,
+      childArray: [expect.objectContaining({ title: 'SQ002' })],
     })
   })
 

@@ -68,7 +68,7 @@ describe('SubquestionRelevanceInput', () => {
   const openEditor = async () => {
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Expand relevance equation',
+        name: 'Expand relevance equation for SQ001',
       })
     )
     return waitFor(() => screen.getByTestId('expression-script-editor'))
@@ -144,6 +144,26 @@ describe('SubquestionRelevanceInput', () => {
     expect(
       document.getElementById(SUBQUESTION_RELEVANCE_TITLE_ID)
     ).toHaveTextContent('Relevance equation for SQ001: Apples')
+  })
+
+  test('shows a label with HTML entities as plain text', () => {
+    renderInput({ label: '<p>Apples &amp; Pears</p>' })
+
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Relevance equation for SQ001: Apples & Pears',
+      })
+    ).toBeInTheDocument()
+  })
+
+  test('shows a label with $ characters as written', async () => {
+    renderInput({ label: "Pay $' or $& now" })
+
+    await openEditor()
+
+    expect(
+      document.getElementById(SUBQUESTION_RELEVANCE_TITLE_ID)
+    ).toHaveTextContent("Relevance equation for SQ001: Pay $' or $& now")
   })
 
   test('saves the modal only on Apply', async () => {

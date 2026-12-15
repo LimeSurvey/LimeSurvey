@@ -27,7 +27,7 @@ export const SubquestionRelevanceOverlay = ({
         <h2 id={SUBQUESTION_RELEVANCE_TITLE_ID}>
           {beforeCode}
           <span className="subquestion-relevance-overlay-code">{code}</span>
-          {afterCode.replace('%s', label)}
+          {afterCode.replace('%s', () => label)}
         </h2>
       </div>
       <p className="condition-designer-overlay-message">
