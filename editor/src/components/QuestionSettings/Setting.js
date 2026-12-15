@@ -8,7 +8,7 @@ import {
   useQuestionTypes,
 } from 'hooks'
 import { DateLimitInput, SettingsWrapper } from 'components/UIComponents'
-import { getQuestionThemesOfType } from 'components/QuestionTypeSelector'
+import { hasOtherQuestionTheme } from 'components/QuestionTypeSelector'
 
 import { TooltipContainer } from '../TooltipContainer/TooltipContainer'
 
@@ -322,8 +322,12 @@ export const Setting = ({
         // An active survey keeps the question type: Its theme can only be changed if it has others
         const isThemeLockedWhenActive =
           attribute.attributePath === 'questionThemeName' &&
-          getQuestionThemesOfType(question?.type, categories, questionTypes)
-            .length < 2
+          !hasOtherQuestionTheme(
+            question?.type,
+            question?.questionThemeName,
+            categories,
+            questionTypes
+          )
 
         const isDisabledWhenActive =
           ATTRIBUTES_DISABLED_WHEN_ACTIVE.includes(attribute.attributePath) ||

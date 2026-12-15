@@ -4,7 +4,7 @@ import 'tests/mocks'
 import { renderWithProviders, setAppState } from 'tests/testUtils'
 import { STATES } from 'helpers'
 import { QuestionTypeSelector } from './'
-import { getQuestionItemsList } from './constants'
+import { getQuestionItemsList, hasOtherQuestionTheme } from './constants'
 import { act, screen } from '@testing-library/react'
 import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
@@ -103,6 +103,59 @@ describe('getQuestionItemsList', () => {
         process.env.REACT_APP_DEV_MODE = devMode
       }
     }
+  })
+})
+
+describe('hasOtherQuestionTheme', () => {
+  const categories = [{ name: 'first', title: 'First', icon: 'TableIcon' }]
+  const makeType = (name, props) => ({
+    name,
+    type: 'L',
+    title: name,
+    category: 'first',
+    sortOrder: 0,
+    devOnly: false,
+    visible: true,
+    ...props,
+  })
+
+  test('Should be false when the current theme is the only one of its type', () => {
+    expect(
+      hasOtherQuestionTheme('L', 'listradio', categories, {
+        listradio: makeType('listradio'),
+        yesno: makeType('yesno', { type: 'Y' }),
+      })
+    ).toBe(false)
+  })
+
+  test('Should be true when another theme of the type is offered', () => {
+    expect(
+      hasOtherQuestionTheme('L', 'listradio', categories, {
+        listradio: makeType('listradio'),
+        bootstrap_buttons: makeType('bootstrap_buttons'),
+      })
+    ).toBe(true)
+  })
+
+  test('Should be true when the current theme is hidden and one other theme is offered', () => {
+    expect(
+      hasOtherQuestionTheme('L', 'bootstrap_buttons', categories, {
+        'listradio': makeType('listradio'),
+        'bootstrap_buttons': makeType('bootstrap_buttons', { visible: false }),
+        'image_select-listradio': makeType('image_select-listradio', {
+          visible: false,
+        }),
+      })
+    ).toBe(true)
+  })
+
+  test('Should be false when the other themes of the type are hidden', () => {
+    expect(
+      hasOtherQuestionTheme('L', 'listradio', categories, {
+        listradio: makeType('listradio'),
+        bootstrap_buttons: makeType('bootstrap_buttons', { visible: false }),
+      })
+    ).toBe(false)
   })
 })
 
