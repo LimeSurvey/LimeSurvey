@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Editor } from '@tinymce/tinymce-react'
 import {
   decodeExpressionsFromEditor,
@@ -45,6 +45,20 @@ export const TinyMCE = ({
   const codeToQuestionRef = useRef(codeToQuestion)
   const attributeDescriptionsRef = useRef(attributeDescriptions)
   const editorValueRef = useRef(editorValue)
+  // Rerenders the plugin slot with the typed text. Text that shared/isEditorCommand marks as an editor command
+  // isn't saved, so no new value from outside rerenders the editor.
+  // A counter, as the typed text can equal the text of an earlier render.
+  const [, rerenderPluginSlot] = useReducer((count) => count + 1, 0)
+
+  // Replaces the text from outside the editor (HTML popup, editor plugin). Typing doesn't update editorValue, so
+  // when the new text equals it (e.g. "/" replaced by the text it had before), the state doesn't change and
+  // the editor would keep showing the typed text: its content is set directly.
+  const setText = (newValue) => {
+    setEditorValue(newValue)
+    editorRef.current?.setContent(encodeExpressionsForEditor(newValue))
+    handleOnChange(newValue, { typed: false })
+    editorValueRef.current = newValue
+  }
 
   const openHtmlEditorRef = useRef()
   // If we don't use a ref, the value will be outdated and things will break.
@@ -74,12 +88,7 @@ export const TinyMCE = ({
       containerClass: 'html-editor-popup',
     }).then((result) => {
       if (result.isConfirmed) {
-        const newHtmlContent =
-          document.getElementById('code-mirror').dataset.value
-
-        setEditorValue(newHtmlContent)
-        handleOnChange(newHtmlContent)
-        editorValueRef.current = newHtmlContent
+        setText(document.getElementById('code-mirror').dataset.value)
       }
     })
   }
@@ -96,15 +105,14 @@ export const TinyMCE = ({
     const newValue = decodeExpressionsFromEditor(content)
     handleOnChange(newValue)
     editorValueRef.current = newValue
+    rerenderPluginSlot()
   }
 
   const updateTitle = (newValue) => {
     if (firstLoad || disabled) {
       return
     }
-    setEditorValue(newValue)
-    handleOnChange(newValue)
-    editorValueRef.current = newValue
+    setText(newValue)
   }
 
   const normalizeContent = () => {
@@ -215,6 +223,8 @@ export const TinyMCE = ({
       />
       <PluginSlot
         slotName={PLUGIN_SLOTS.CONTENT_EDITOR}
+        // Tells the plugin which field it belongs to (e.g. "question-content-editor" for the question title).
+        testId={testId}
         value={editorValueRef.current}
         onChange={updateTitle}
         focused={isFocused}

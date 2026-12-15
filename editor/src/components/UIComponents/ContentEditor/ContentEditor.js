@@ -4,6 +4,7 @@ import { useAppState } from 'hooks'
 import { RemoveHTMLTagsInString, STATES } from 'helpers'
 import { getTooltipMessages } from 'helpers/options'
 import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
+import { isEditorCommand } from 'shared/isEditorCommand'
 
 import { TinyMCE } from './TinyMCE/TinyMCE'
 import { ContentEditable } from './ContentEditable'
@@ -78,7 +79,9 @@ export const ContentEditor = ({
     return validationErrors?.error
   }
 
-  const handleOnChange = (changeValue) => {
+  // typed is false for a text set from outside the editor (e.g. the HTML popup or an editor plugin): it is saved
+  // even when it starts like an editor command.
+  const handleOnChange = (changeValue, { typed = true } = {}) => {
     setValueIsEmpty(!RemoveHTMLTagsInString(value).trim())
 
     if (setErrors && !focus) {
@@ -86,7 +89,12 @@ export const ContentEditor = ({
       setErrors(errors)
     }
 
-    if (changeValue == value) {
+    // A typed command (e.g. "/" of an editor plugin) isn't content: the field keeps its saved text until the command
+    // replaces it.
+    // A saved text that starts like a command (e.g. an imported one) is content: edits of it are saved.
+    const isTypedCommand =
+      typed && isEditorCommand(changeValue) && !isEditorCommand(value)
+    if (changeValue == value || isTypedCommand) {
       return
     }
 

@@ -13,6 +13,7 @@ import {
 } from 'helpers'
 import { PluginSlot } from 'plugins/PluginSlot'
 import { PLUGIN_SLOTS } from 'plugins/slots'
+import { isEditorCommand } from 'shared/isEditorCommand'
 
 export const ContentEditable = ({
   onFocus,
@@ -31,12 +32,12 @@ export const ContentEditable = ({
   const [isFocused, setIsFocused] = useState(false)
   const inputRef = useRef(null)
 
-  const onChange = (value) => {
+  const onChange = (value, options) => {
     const parsedValue = decodeExpressionsFromEditor(
       RemoveHTMLTagsInString(removePlaceholderBadges(value), ['br', 'p'])
     )
     setQuestionTitle(parsedValue)
-    handleOnChange(parsedValue)
+    handleOnChange(parsedValue, options)
   }
 
   const handleFocus = () => {
@@ -55,8 +56,12 @@ export const ContentEditable = ({
     onBlur()
   }
 
+  // A typed editor command (e.g. "/") isn't saved, so it is kept while the editor plugin it opened has the focus.
+  const isCommand =
+    isEditorCommand(questionTitle?.toString() ?? '') && !isEditorCommand(value)
+
   useEffect(() => {
-    if (isFocused) {
+    if (isFocused || isCommand) {
       return
     }
 
@@ -90,8 +95,12 @@ export const ContentEditable = ({
       />
       <PluginSlot
         slotName={PLUGIN_SLOTS.CONTENT_EDITOR}
-        value={value}
-        onChange={onChange}
+        // Tells the plugin which field it belongs to (e.g. "question-content-editor" for the question title).
+        testId={testId}
+        // While editing, the typed text: if an editor command is registered (shared/isEditorCommand) and typed,
+        // it isn't saved, so value doesn't have it.
+        value={isFocused || isCommand ? questionTitle : value}
+        onChange={(newValue) => onChange(newValue, { typed: false })}
         focused={isFocused}
       />
     </>
