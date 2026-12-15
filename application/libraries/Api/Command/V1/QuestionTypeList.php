@@ -25,6 +25,7 @@ class QuestionTypeList implements CommandInterface
      * @param ResponseFactory $responseFactory Factory of the command response
      * @param ReactQuestionTypeConfig $reactQuestionTypeConfig Selector categories, editor-only types and
      *     reader of the editor settings in the question themes
+     * @return void Nothing, the dependencies are stored on the command
      */
     public function __construct(
         ResponseFactory $responseFactory,
