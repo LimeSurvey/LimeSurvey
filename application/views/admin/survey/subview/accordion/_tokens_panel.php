@@ -26,12 +26,14 @@ App()->getClientScript()->registerScript(
     
     function alertPrivacy()
     {
-        if ($('#tokenanswerspersistence_opt1').is(':checked') == true) {
+        // Checked by value: the ids of the switch options only count their position
+        if ($('input[name=\"anonymized\"][value=\"Y\"]').is(':checked') && $('input[name=\"tokenanswerspersistence\"][value=\"Y\"]').is(':checked')) {
             const modal = new bootstrap.Modal(document.getElementById('alertPrivacy1'), {});
             modal.show();
-            document.getElementById('anonymized').value = '0';
+            // Both can't be used together: switch anonymized responses back off
+            $('input[name=\"anonymized\"][value=\"N\"]').prop('checked', true);
         }
-        else if ($('#anonymized_1').is(':checked') == true) {
+        else if ($('input[name=\"anonymized\"][value=\"Y\"]').is(':checked')) {
             const modal = new bootstrap.Modal(document.getElementById('alertPrivacy2'), {});
             modal.show();
         }
