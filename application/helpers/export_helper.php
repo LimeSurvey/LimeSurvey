@@ -3551,11 +3551,11 @@ function surveyGetThemeConfiguration($iSurveyId = null, $oXml = null, $bInherit 
 
 function MaskFormula($sValue)
 {
-    if (isset($sValue[0]) && $sValue[0] == '=') {
-        $sValue = "'" . $sValue;
-    }
     if (is_array($sValue) && empty($sValue)) {
-        $sValue = '';
+        return '';
+    }
+    if (is_string($sValue) && preg_match("/^'*=/", $sValue)) {
+        $sValue = "'" . $sValue;
     }
     return $sValue;
 }
