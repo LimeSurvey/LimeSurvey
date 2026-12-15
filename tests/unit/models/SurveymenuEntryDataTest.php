@@ -64,12 +64,15 @@ class SurveymenuEntryDataTest extends TestBaseClass
 
         $entryData = $this->applyData('ftp://files.example.org/', '{"render":{"link":{"external":1,"data":{}}}}');
         $this->assertSame('ftp://files.example.org/', $entryData->linkCreator());
+
+        $entryData = $this->applyData('slack://channel?team=T123&id=C123', '{"render":{"link":{"external":1,"data":{}}}}');
+        $this->assertSame('slack://channel?team=T123&id=C123', $entryData->linkCreator());
     }
 
     /**
-     * An external link with a scheme that is not allowed is never used as is.
+     * An external link with a blocked scheme is never used as is.
      * @dataProvider unsafeLinkProvider
-     * @param string $link the link with a scheme that is not allowed
+     * @param string $link the link with a blocked scheme
      * @return void
      */
     public function testExternalLinkWithUnsafeSchemeIsNotKept($link)
@@ -99,9 +102,9 @@ class SurveymenuEntryDataTest extends TestBaseClass
     }
 
     /**
-     * The menu entry refuses links with a scheme that is not allowed.
+     * The menu entry refuses links with a blocked scheme.
      * @dataProvider unsafeLinkProvider
-     * @param string $link the link with a scheme that is not allowed
+     * @param string $link the link with a blocked scheme
      * @return void
      */
     public function testMenuEntryRefusesUnsafeScheme($link)
@@ -113,12 +116,24 @@ class SurveymenuEntryDataTest extends TestBaseClass
     }
 
     /**
-     * The menu entry accepts routes and URLs with an allowed scheme.
+     * The menu entry accepts routes and URLs with any scheme that is not blocked, including the links of apps.
      * @return void
      */
     public function testMenuEntryAcceptsRoutesAndAllowedUrls()
     {
-        foreach (['', 'surveyAdministration/view', 'https://www.example.org/path?a=1', 'HTTP://www.example.org', '//www.example.org', 'ftp://files.example.org/', 'sftp://files.example.org/'] as $link) {
+        $links = [
+            '',
+            'surveyAdministration/view',
+            'https://www.example.org/path?a=1',
+            'HTTP://www.example.org',
+            '//www.example.org',
+            'ftp://files.example.org/',
+            'sftp://files.example.org/',
+            'slack://channel?team=T123&id=C123',
+            'msteams://teams.microsoft.com/l/channel/1',
+            'mailto:survey@example.org',
+        ];
+        foreach ($links as $link) {
             $menuEntry = new \SurveymenuEntries();
             $menuEntry->menu_link = $link;
             $menuEntry->validate(['menu_link']);
@@ -187,7 +202,7 @@ class SurveymenuEntryDataTest extends TestBaseClass
     }
 
     /**
-     * Links with a scheme that must not be used in the side menu.
+     * Links with a blocked scheme, which must not be used in the side menu.
      * @return array the links, one per data set
      */
     public static function unsafeLinkProvider()
@@ -198,6 +213,7 @@ class SurveymenuEntryDataTest extends TestBaseClass
             [' javascript://comment'],
             ["java\tscript://comment"],
             ['data://text/html,test'],
+            ['data:text/html,test'],
             ['vbscript://comment'],
         ];
     }
