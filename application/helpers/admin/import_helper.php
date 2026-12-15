@@ -3855,6 +3855,9 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
                 $results['warnings'][] = sprintf(gT("Ignored invalid participant attribute name: %s"), CHtml::encode($sField));
             }
         }
+        // Make the new columns known, otherwise their values are not saved
+        Yii::app()->db->schema->getTable($survey->tokensTableName, true);
+        Token::model($iSurveyID)->refreshMetaData();
     }
 
     switchMSSQLIdentityInsert('tokens_' . $iSurveyID, true);

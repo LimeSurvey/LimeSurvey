@@ -96,14 +96,16 @@ class ImportTokensAttributeNamesTest extends TestBaseClass
     public function testImportCreatesValidAttributeColumnsOnly()
     {
         $surveyId = self::$surveyId;
-        $fieldNames = ['firstname', 'token', 'attribute_1', 'attribute_7', 'attribute_7_old', 'custom_attribute'];
+        $fieldNames = ['tid', 'firstname', 'token', 'attribute_1', 'attribute_7', 'attribute_7_old', 'custom_attribute'];
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'
             . '<document><LimeSurveyDocType>Tokens</LimeSurveyDocType><DBVersion>495</DBVersion>'
             . '<tokens><fields>';
         foreach ($fieldNames as $fieldName) {
             $xml .= '<fieldname>' . htmlspecialchars($fieldName) . '</fieldname>';
         }
+        // Exported participant data always contains the tid, and MSSQL needs it (identity insert)
         $xml .= '</fields><rows><row>'
+            . '<tid><![CDATA[1000]]></tid>'
             . '<firstname><![CDATA[Imported participant]]></firstname>'
             . '<token><![CDATA[attrnametest1]]></token>'
             . '<attribute_7><![CDATA[Imported value]]></attribute_7>'
@@ -118,6 +120,9 @@ class ImportTokensAttributeNamesTest extends TestBaseClass
         $this->assertNotContains('attribute_7_old', $columns);
         $this->assertNotContains('custom_attribute', $columns);
         $this->assertSame(1, $results['tokens']);
+        $participant = \TokenDynamic::model($surveyId)->findByAttributes(['token' => 'attrnametest1']);
+        $this->assertNotNull($participant);
+        $this->assertSame('Imported value', $participant->attribute_7);
         $this->assertCount(2, $results['warnings']);
         $this->assertStringContainsString('attribute_7_old', $results['warnings'][0]);
         $this->assertStringContainsString('custom_attribute', $results['warnings'][1]);
