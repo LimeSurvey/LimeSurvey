@@ -35,6 +35,9 @@ const setAppState = (key, value) =>
 const getAllGroupsContainer = () =>
   document.querySelector('[data-rfd-droppable-id="all-groups"]')
 
+const getDragHandles = (prefix) =>
+  document.querySelectorAll(`[data-rfd-drag-handle-draggable-id^="${prefix}"]`)
+
 const getGroupRows = () =>
   screen.getAllByTestId('survey-structure-question-group')
 
@@ -97,11 +100,44 @@ describe('SurveyStructure', () => {
     expect(getAllGroupsContainer()).toHaveStyle({ cursor: 'auto' })
   })
 
-  test('Should show not-allowed cursor without survey update permission', async () => {
+  // Reordering is a change of the survey content: Without the permission,
+  // the rows can't be picked up at all, instead of snapping back on drop
+  test('Should let the groups and questions be dragged with survey update permission', async () => {
+    await renderWithProviders(<SurveyStructure />)
+    await userEvent.click(
+      within(getGroupRows()[0]).getByTestId('sidebar-row-toggler-button')
+    )
+
+    await waitFor(() =>
+      expect(getDragHandles('question-').length).toBeGreaterThan(0)
+    )
+    expect(getDragHandles('questionGroupStructure-').length).toBe(
+      Survey.questionGroups.length
+    )
+  })
+
+  test('Should not let the groups and questions be dragged without survey update permission', async () => {
+    await renderWithProviders(<SurveyStructure />)
+    await userEvent.click(
+      within(getGroupRows()[0]).getByTestId('sidebar-row-toggler-button')
+    )
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
+
+    await waitFor(() =>
+      expect(getDragHandles('questionGroupStructure-')).toHaveLength(0)
+    )
+    expect(getDragHandles('question-')).toHaveLength(0)
+    // The rows are still there, only not draggable
+    expect(getGroupRows()).toHaveLength(Survey.questionGroups.length)
+  })
+
+  // The rows can't be picked up then: Nothing is being dropped, e.g. in the
+  // gap between two groups
+  test('Should use the default cursor without survey update permission', async () => {
     await renderWithProviders(<SurveyStructure />)
     await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
 
-    expect(getAllGroupsContainer()).toHaveStyle({ cursor: 'not-allowed' })
+    expect(getAllGroupsContainer()).toHaveStyle({ cursor: 'auto' })
   })
 
   test('Should show not-allowed cursor while dragging a question out of its group on an active survey', async () => {
@@ -378,5 +414,43 @@ describe('SurveyStructure', () => {
 
       await dropQuestionInGroup(1, 1, 0, 0)
     })
+  })
+})
+
+describe('SurveyStructure group actions by permission', () => {
+  afterEach(async () => {
+    await setAppState(STATES.IS_SURVEY_ACTIVE, false)
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, true)
+  })
+
+  const openFirstGroupMenu = async ({ update, create, del }) => {
+    await renderWithProviders(<SurveyStructure />)
+    await setAppState(STATES.IS_SURVEY_ACTIVE, false)
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, update)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, create)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, del)
+    const [toggle] = await screen.findAllByRole('button', {
+      name: 'Question group menu',
+    })
+    await userEvent.click(toggle)
+  }
+
+  // Deleting a group only needs the content delete permission
+  test('Should ask to delete a group with only the delete permission', async () => {
+    await openFirstGroupMenu({ update: false, create: false, del: true })
+
+    await userEvent.click(screen.getByText('Delete group'))
+
+    expect(await screen.findByText('Delete question group')).toBeInTheDocument()
+  })
+
+  // Duplicating adds a group and copies its questions and their order, which
+  // needs the update permission as well
+  test('Should not offer duplicating a group without the update permission', async () => {
+    await openFirstGroupMenu({ update: false, create: true, del: false })
+
+    expect(screen.queryByText('Duplicate group')).toBeNull()
   })
 })
