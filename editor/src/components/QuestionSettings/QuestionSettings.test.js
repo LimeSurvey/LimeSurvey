@@ -28,7 +28,16 @@ jest.mock('react-router-dom', () => ({
 // jest.requireActual('hooks') copies exports that are not defined yet due to
 // circular imports (useAuth imports useAuthService from the barrel)
 jest.mock('hooks/useAppState', () => ({
-  useAppState: (key, initValue) => [mockAppState[key] ?? initValue, jest.fn()],
+  // A test's own values first; the user has every survey permission, and other
+  // states keep their initial value
+  useAppState: (key, initValue) => {
+    if (key in mockAppState) {
+      return [mockAppState[key], jest.fn()]
+    }
+    return key.startsWith('has_survey_')
+      ? [true, jest.fn()]
+      : [initValue, jest.fn()]
+  },
 }))
 jest.mock('hooks/useSurvey', () => ({
   useSurvey: () => ({ survey: mockSurvey, update: mockUpdate, language: 'en' }),
