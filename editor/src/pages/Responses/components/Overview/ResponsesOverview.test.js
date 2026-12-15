@@ -11,7 +11,8 @@ import { ResponsesOverview } from './ResponsesOverview'
 // The charts and the table don't load in Jest, and aren't shown on an error
 jest.mock('../ChartRenderer', () => ({ ChartRenderer: () => null }))
 jest.mock('../ResponsesStatistics', () => ({
-  getDataWithPercentages: (data) => data,
+  // Returns the chart rows, as the real function does
+  getDataWithPercentages: (data) => data?.data ?? [],
   statisticsGraphs: {},
 }))
 // Records the questions the overview table gets

@@ -33,3 +33,37 @@ export const wrapPlaceholdersInBadges = (text = '') => {
 export const removePlaceholderBadges = (text = '') => {
   return text.replace(PLACEHOLDER_BADGE_REGEX, '$1')
 }
+
+const EXPRESSION_REGEX = /\{(?!\s)[^{}]*(?<!\s)\}/g
+const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;' }
+const CHARS = { '&amp;': '&', '&lt;': '<', '&gt;': '>' }
+
+// Quoted values can use any attribute name. Require known names for unquoted
+// and boolean attributes to distinguish comparisons such as {Q1 <b and Q2 > 3}.
+const TAG_NAMES = 'a|b|br|div|em|font|i|img|p|s|small|span|strong|sub|sup|u'
+const ATTRIBUTE_NAMES =
+  'align|alt|border|class|color|dir|download|face|height|hidden|href|id|lang|name|rel|size|src|style|target|title|width|(?:aria|data)-[\\w-]+'
+const QUOTED_ATTRIBUTE = `[^\\s"'<>/=]+\\s*=\\s*(?:"[^"<>]*"|'[^'<>]*')`
+const UNQUOTED_ATTRIBUTE = `(?:${ATTRIBUTE_NAMES})(?:\\s*=\\s*[^\\s"'<>=\`]+)?`
+const HTML_TAG_REGEX = new RegExp(
+  `(<\\/?(?:${TAG_NAMES})(?:\\s+(?:${QUOTED_ATTRIBUTE}|${UNQUOTED_ATTRIBUTE}))*\\s*\\/?>)`,
+  'i'
+)
+const OPERATOR_REGEX = /&(?![a-z][a-z\d]*;|#\d+;|#x[\da-f]+;)|<|>/gi
+
+export const encodeExpressionsForEditor = (text = '') =>
+  text.replace(EXPRESSION_REGEX, (expression) =>
+    expression
+      .split(HTML_TAG_REGEX)
+      .map((part, index) =>
+        index % 2
+          ? part
+          : part.replace(OPERATOR_REGEX, (char) => ENTITIES[char])
+      )
+      .join('')
+  )
+
+export const decodeExpressionsFromEditor = (text = '') =>
+  text.replace(EXPRESSION_REGEX, (expression) =>
+    expression.replace(/&(?:lt|gt|amp);/g, (entity) => CHARS[entity])
+  )

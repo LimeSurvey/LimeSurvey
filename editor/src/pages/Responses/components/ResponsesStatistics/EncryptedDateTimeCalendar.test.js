@@ -13,6 +13,8 @@ jest.mock('hooks', () => ({
   ...jest.requireActual('hooks'),
   useDateTimeValues: jest.fn(),
   useAppState: jest.fn(),
+  useUserDateFormat: (fallback) => fallback,
+  useUserDateFnsFormat: () => 'PP',
 }))
 
 const BUTTON = 'Decrypt response data and show statistics'

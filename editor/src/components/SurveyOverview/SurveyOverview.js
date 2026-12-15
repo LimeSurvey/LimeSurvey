@@ -8,12 +8,19 @@ import {
   SurveyDatabaseAlert,
   TooltipContainer,
 } from 'components'
-import { ACCESS_MODES, PAGES, STATES, SURVEY_MENU_TITLES } from 'helpers'
+import {
+  ACCESS_MODES,
+  PAGES,
+  STATES,
+  SURVEY_MENU_TITLES,
+  dayJsHelper,
+} from 'helpers'
 import {
   useAppState,
   useCanViewResults,
   useStatisticsAtGlance,
   useSurveyArchive,
+  useUserDateFormat,
 } from 'hooks'
 import { getActivationTip } from 'components/PublishSettings/getActivationTip'
 import { getSharingPanels } from 'shared/getSharingPanels'
@@ -68,6 +75,7 @@ export const SurveyOverview = ({
       survey?.hasResponsesTable === true,
   })
   const surveyTitle = survey?.languageSettings?.[survey?.language]?.title
+  const userDateFormat = useUserDateFormat()
   const dateCreated = new Date(survey.dateCreated)
 
   useEffect(() => {
@@ -273,7 +281,11 @@ export const SurveyOverview = ({
                   className="survey-overview-content-editor"
                 />
               </div>
-              <div className="reg12">{dateCreated.toLocaleDateString()}</div>
+              <div className="reg12">
+                {userDateFormat
+                  ? dayJsHelper(dateCreated).format(userDateFormat)
+                  : dateCreated.toLocaleDateString()}
+              </div>
             </div>
             <div>
               {canEditSurvey && (
