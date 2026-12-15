@@ -14,10 +14,18 @@ import {
   canSeeSurveyPage,
   getSurveyMenuEntries,
 } from 'helpers/surveyPagePermissions'
-import { useAppState, useAuth, useFocused, useSurvey } from 'hooks'
-import { useEffect, useMemo, useState } from 'react'
+import {
+  useAppState,
+  useAuth,
+  useFocused,
+  useQuestionTypes,
+  useSurvey,
+} from 'hooks'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { UserSettingsService } from 'services'
+
+import { getQuestionItemsList } from 'components/QuestionTypeSelector/constants'
 
 import { getTutorialQuestionTypeClick } from './getTutorialQuestionTypeClick'
 
@@ -58,6 +66,17 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
   const [permissions] = useAppState(STATES.USER_PERMISSIONS)
   const { surveyMenus } = useSurvey(surveyId)
   const auth = useAuth()
+  const { categories, questionTypes } = useQuestionTypes()
+  // Read when a question type is clicked: The click handler of a step is bound when the step starts
+  const isMultipleChoiceOfferedRef = useRef(true)
+  isMultipleChoiceOfferedRef.current = getQuestionItemsList(
+    categories,
+    questionTypes
+  ).some((category) =>
+    category.items.some(
+      (item) => item.theme === getQuestionTypeInfo().MULTIPLE_CHOICE.theme
+    )
+  )
 
   const navigate = useNavigate()
   const surveyPanels = getSurveyPanels()
@@ -139,7 +158,8 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
       onHighlightAreaClick: async (_, __, ___, event) => {
         const click = getTutorialQuestionTypeClick(
           event.target,
-          `question-type-${getQuestionTypeInfo().MULTIPLE_CHOICE.theme}-item`
+          `question-type-${getQuestionTypeInfo().MULTIPLE_CHOICE.theme}-item`,
+          isMultipleChoiceOfferedRef.current
         )
 
         if (click === 'block') {

@@ -23,10 +23,11 @@ const renderItems = (items) => {
     </div>`
 }
 
-const click = (id) =>
+const click = (id, isMultipleChoiceOffered = true) =>
   getTutorialQuestionTypeClick(
     document.getElementById(id),
-    MULTIPLE_CHOICE_ITEM_ID
+    MULTIPLE_CHOICE_ITEM_ID,
+    isMultipleChoiceOffered
   )
 
 describe('getTutorialQuestionTypeClick', () => {
@@ -58,8 +59,15 @@ describe('getTutorialQuestionTypeClick', () => {
   test('Should continue on any offered question type when multiple choice is hidden', () => {
     renderItems([{ theme: 'listradio' }, { theme: 'yesno', disabled: true }])
 
-    expect(click('question-type-listradio-item-span')).toBe('continue')
-    expect(click('question-type-yesno-item')).toBe('block')
+    expect(click('question-type-listradio-item-span', false)).toBe('continue')
+    expect(click('question-type-yesno-item', false)).toBe('block')
+  })
+
+  test('Should block other question types when a search removed the multiple choice item', () => {
+    // Multiple choice is offered, but the search left only the list question types on the page
+    renderItems([{ theme: 'listradio' }])
+
+    expect(click('question-type-listradio-item-span')).toBe('block')
   })
 
   test('Should let the Try again button through', () => {
@@ -68,14 +76,15 @@ describe('getTutorialQuestionTypeClick', () => {
     expect(
       getTutorialQuestionTypeClick(
         document.querySelector(`#${QUESTION_TYPE_RETRY_BUTTON_ID} span`),
-        MULTIPLE_CHOICE_ITEM_ID
+        MULTIPLE_CHOICE_ITEM_ID,
+        true
       )
     ).toBe('allow')
   })
 
   test('Should block a click without an element', () => {
-    expect(getTutorialQuestionTypeClick(null, MULTIPLE_CHOICE_ITEM_ID)).toBe(
-      'block'
-    )
+    expect(
+      getTutorialQuestionTypeClick(null, MULTIPLE_CHOICE_ITEM_ID, true)
+    ).toBe('block')
   })
 })
