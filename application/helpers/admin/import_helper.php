@@ -2182,6 +2182,10 @@ function getArchivedRankingValue(array $rankColumns, $storedValue, bool $encrypt
         }
     }
     $codes = array_map('decryptArchivedRankingItem', $codes);
+    if (in_array(null, $codes, true)) {
+        // An item can't be decrypted, so the answer can't be read
+        return null;
+    }
     $value = json_encode($codes);
     return $encrypted ? Yii::app()->sodium->encrypt($value) : $value;
 }
@@ -2210,6 +2214,8 @@ function decodeArchivedRankingValue(string $storedValue)
  * Returns whether a value has the form of an encrypted value: base64 and at least as long as the shortest encrypted
  * value (the 16 byte MAC plus one byte of data)
  *
+ * Item codes have at most 20 characters, so an item code never has this form.
+ *
  * @param string $value The value
  * @return bool Whether the value can be an encrypted value
  */
@@ -2221,8 +2227,10 @@ function isEncryptedRankingValue(string $value): bool
 /**
  * Returns the plain item code of an archived ranking item, which may be encrypted on its own
  *
+ * An item that has the form of an encrypted value but can't be decrypted was encrypted with another key.
+ *
  * @param mixed $item The archived item code
- * @return mixed The decrypted item code, or the item as it is if it isn't encrypted
+ * @return mixed The decrypted item code, the item as it is if it isn't encrypted, or null if it can't be decrypted
  */
 function decryptArchivedRankingItem($item)
 {
@@ -2232,7 +2240,7 @@ function decryptArchivedRankingItem($item)
     try {
         $decryptedItem = Yii::app()->sodium->decrypt($item);
     } catch (\Throwable $e) {
-        return $item;
+        return null;
     }
     return $decryptedItem !== '' ? $decryptedItem : $item;
 }

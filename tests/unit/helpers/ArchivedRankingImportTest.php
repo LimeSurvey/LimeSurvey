@@ -129,6 +129,25 @@ class ArchivedRankingImportTest extends TestBaseClass
     }
 
     /**
+     * A ranking with an encrypted item that can't be decrypted isn't imported, in any of the archive forms
+     *
+     * @return void
+     */
+    public function testSkipsRankingWithUndecryptableItem(): void
+    {
+        // Valid base64 of the length of an encrypted value, which can't be decrypted with the current key
+        $undecryptable = base64_encode(str_repeat('x', 40));
+        $readable = \Yii::app()->sodium->encrypt('SQ001');
+        foreach ([true, false] as $encrypted) {
+            $this->assertNull(getArchivedRankingValue([$readable, $undecryptable], null, $encrypted));
+            $this->assertNull(getArchivedRankingValue([], json_encode([$readable, $undecryptable]), $encrypted));
+            $this->assertNull(
+                getArchivedRankingValue([], \Yii::app()->sodium->encrypt(json_encode([$undecryptable])), $encrypted)
+            );
+        }
+    }
+
+    /**
      * An item code "0" in a rank column is kept
      *
      * @return void
