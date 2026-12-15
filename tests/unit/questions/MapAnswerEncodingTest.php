@@ -128,7 +128,6 @@ class MapAnswerEncodingTest extends TestBaseClass
         );
         // Short free text only has map settings if a custom question theme defines them
         $attributes = new \ReflectionProperty(\QuestionBaseRenderer::class, 'aQuestionAttributes');
-        $attributes->setAccessible(true);
         $attributes->setValue($renderer, array_merge(
             $attributes->getValue($renderer),
             ['location_mapservice' => $mapService, 'location_mapzoom' => 11, 'location_mapheight' => 300]
