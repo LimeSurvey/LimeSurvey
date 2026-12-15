@@ -114,12 +114,18 @@ class InvalidParticipantColumnNamesTest extends TestBaseClass
      */
     public function testResponseViewLeavesOutInvalidParticipantColumn()
     {
-        $criteria = SurveyDynamic::model(self::$surveyId)->addTokenCriteria(new \CDbCriteria());
-        $criteria->addCondition('id = ' . (int) self::$responseId);
-        $this->assertNotContains(self::INVALID_COLUMN, $criteria->select);
+        $model = SurveyDynamic::model(self::$surveyId);
+        try {
+            $criteria = $model->addTokenCriteria(new \CDbCriteria());
+            $criteria->addCondition('id = ' . (int) self::$responseId);
+            $this->assertNotContains(self::INVALID_COLUMN, $criteria->select);
 
-        $response = SurveyDynamic::model(self::$surveyId)->find($criteria);
-        $this->assertNotNull($response);
-        $this->assertSame('Ana', $response->tokens->decrypt()->firstname);
+            $response = SurveyDynamic::model(self::$surveyId)->find($criteria);
+            $this->assertNotNull($response);
+            $this->assertSame('Ana', $response->tokens->decrypt()->firstname);
+        } finally {
+            // The shared static model keeps the loaded survey relation, even for the survey of the next test
+            unset($model->survey);
+        }
     }
 }
