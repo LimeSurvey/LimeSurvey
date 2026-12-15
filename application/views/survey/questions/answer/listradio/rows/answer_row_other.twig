@@ -36,13 +36,7 @@
             aria-labelledby="label-id-{{ name }} answer{{ name }}othertext{{ otherSuffixId }}"
             />
 
-            <label for="SOTH{{ name }}" class="control-label label-radio" id="label-id-{{ name }}">
-                {% if EMothertext|trim is not empty %}
-                    {{ EMothertext }}
-                {% else %}
-                    <span class="visually-hidden">{{ gT("Other:") }}</span>
-                {% endif %}
-            </label>
+            <label for="SOTH{{ name }}" class="control-label label-radio" id="label-id-{{ name }}">{{ EMothertext }}</label>
         </div>
 
         <!-- comment -->
