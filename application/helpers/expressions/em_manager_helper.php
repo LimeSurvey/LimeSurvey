@@ -9539,8 +9539,9 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             }
             $file->name = sanitize_filename($file->name, false, false, true);
             $file->filename = get_absolute_path($file->filename);
-            // Only a single pending upload file (futmp_…), never the temp directory itself or a subdirectory
-            $isPendingUpload = strpos($file->filename, 'futmp_') === 0
+            // Only a single pending upload file (futmp_…, or a name a plugin gave it during an upload
+            // of this session), never the temp directory itself or a subdirectory
+            $isPendingUpload = (strpos($file->filename, 'futmp_') === 0 || in_array($file->filename, $sessionUploads, true))
                 && basename($file->filename) === $file->filename
                 && is_file($tmpDir . $file->filename);
             if ($isPendingUpload) {

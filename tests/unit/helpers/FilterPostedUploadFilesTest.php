@@ -94,6 +94,35 @@ class FilterPostedUploadFilesTest extends TestBaseClass
     }
 
     /**
+     * @testdox A pending upload a plugin renamed during an upload of this session is moved into the response
+     */
+    public function testPluginRenamedPendingUploadIsMoved()
+    {
+        file_put_contents($this->tmpDir . 'fu_custom', 'content');
+
+        $kept = $this->filter('[{"name":"a.txt","filename":"fu_custom","size":1}]', [], ['fu_custom']);
+
+        $this->assertCount(1, $kept);
+        $this->assertNotSame('fu_custom', $kept[0]->filename);
+        $this->assertStringStartsWith('fu_', $kept[0]->filename);
+        $this->assertFileExists($this->targetDir . $kept[0]->filename);
+        $this->assertFileDoesNotExist($this->tmpDir . 'fu_custom');
+    }
+
+    /**
+     * @testdox A temp file with another name is not moved when it was not uploaded in this session
+     */
+    public function testUnregisteredTempFileIsNotMoved()
+    {
+        file_put_contents($this->tmpDir . 'fu_custom', 'content');
+
+        $kept = $this->filter('[{"name":"a.txt","filename":"fu_custom","size":1}]');
+
+        $this->assertSame([], $kept);
+        $this->assertFileExists($this->tmpDir . 'fu_custom');
+    }
+
+    /**
      * @testdox A saved file of the response is kept, a foreign saved file name is dropped
      */
     public function testOnlyOwnSavedFilesAreKept()

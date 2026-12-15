@@ -685,7 +685,7 @@ class SurveySessionState
     /**
      * Removes a saved upload file (fu_…) from the stored answer of whichever of
      * this response's file upload questions holds it, keeping the session answer
-     * in step after the file has been deleted from disk.
+     * and its file count (…_Cfilecount) in step after the file has been deleted from disk.
      *
      * @param string $filename
      * @param string[] $uploadFieldNames field names of this survey's file upload questions
@@ -708,6 +708,8 @@ class SurveySessionState
             if (count($kept) !== count($files)) {
                 // Match the submit path: '' (not '[]') for an empty list, so a mandatory question still validates as unanswered
                 $this->setFieldValue($fieldName, empty($kept) ? '' : ls_json_encode($kept));
+                // Keep the companion count in step: the upload modal parses the answer whenever the count is positive
+                $this->setFieldValue($fieldName . '_Cfilecount', count($kept));
             }
         }
     }

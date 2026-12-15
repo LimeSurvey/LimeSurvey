@@ -557,13 +557,24 @@ class SurveySessionStateTest extends TestCase
 
         $uploadFields = ['1X2X3'];
 
+        $state->setFieldValue('1X2X3_Cfilecount', 2);
+
         $state->removeSavedUploadFile('fu_a', $uploadFields);
         $this->assertSame([['filename' => 'fu_b']], json_decode($state->getFieldValue('1X2X3'), true));
+        $this->assertSame(1, $state->getFieldValue('1X2X3_Cfilecount'));
         $this->assertSame('[{"filename":"fu_a"}]', $state->getFieldValue('1X2X4'));
+        $this->assertFalse($state->hasFieldValue('1X2X4_Cfilecount'));
 
         // Removing the last file empties the field to '' (matches the submit path, so mandatory still validates as unanswered)
+        // and sets the count to 0, so the upload modal does not try to list files from the empty answer
         $state->removeSavedUploadFile('fu_b', $uploadFields);
         $this->assertSame('', $state->getFieldValue('1X2X3'));
+        $this->assertSame(0, $state->getFieldValue('1X2X3_Cfilecount'));
+
+        // An unknown file changes neither the answer nor the count
+        $state->removeSavedUploadFile('fu_missing', $uploadFields);
+        $this->assertSame('', $state->getFieldValue('1X2X3'));
+        $this->assertSame(0, $state->getFieldValue('1X2X3_Cfilecount'));
     }
 
     /**
