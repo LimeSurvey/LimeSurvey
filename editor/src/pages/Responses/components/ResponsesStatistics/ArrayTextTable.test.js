@@ -93,6 +93,43 @@ describe('ArrayTextTable with numbers', () => {
     expect(widths).toEqual(['', '200px', '200px', '200px'])
   })
 
+  test('rechecks for a cut-off header when its label changes', () => {
+    const widths = {
+      scrollWidth: function () {
+        return this.textContent.length * 10
+      },
+      clientWidth: () => 200,
+    }
+    Object.entries(widths).forEach(([name, get]) =>
+      Object.defineProperty(HTMLElement.prototype, name, {
+        configurable: true,
+        get,
+      })
+    )
+
+    try {
+      const { container, rerender } = renderTable({ numeric: true })
+      const focusable = () =>
+        container.querySelectorAll(
+          '.responses-statistics-array-numbers-header[tabindex="0"]'
+        ).length
+      expect(focusable()).toBe(0)
+
+      mockResponses({
+        columns: [
+          { ...columns[0], secondary: 'Price per unit in euros' },
+          ...columns.slice(1),
+        ],
+      })
+      rerender(
+        <ArrayTextTable surveyId={1} questionCode="Q1" fields={[]} numeric />
+      )
+      expect(focusable()).toBe(1)
+    } finally {
+      Object.keys(widths).forEach((name) => delete HTMLElement.prototype[name])
+    }
+  })
+
   test('shows the empty state when no response answered the question', () => {
     mockResponses({ rows: [] })
     renderTable({ numeric: true })

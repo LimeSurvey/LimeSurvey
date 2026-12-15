@@ -38,15 +38,19 @@ const TruncatedHeader = ({ label, children }) => {
 
   useEffect(() => {
     const element = ref.current
-    if (!element || typeof ResizeObserver === 'undefined') {
+    if (!element) {
       return
     }
-    const observer = new ResizeObserver(() =>
+    const measure = () =>
       setIsTruncated(element.scrollWidth > element.clientWidth)
-    )
+    measure()
+    if (typeof ResizeObserver === 'undefined') {
+      return
+    }
+    const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [])
+  }, [label])
 
   return (
     <TooltipContainer tip={label} showTip={isTruncated}>
