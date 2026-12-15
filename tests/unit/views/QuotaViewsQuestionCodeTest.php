@@ -148,5 +148,7 @@ class QuotaViewsQuestionCodeTest extends TestBaseClass
 
         $this->assertStringNotContainsString(self::CODE, $html);
         $this->assertStringContainsString(\CHtml::encode(self::CODE) . ' - ', $html);
+        $this->assertStringNotContainsString('&amp;amp;', $html);
+        $this->assertStringNotContainsString('&amp;lt;', $html);
     }
 }
