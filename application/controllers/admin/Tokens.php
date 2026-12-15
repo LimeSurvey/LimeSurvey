@@ -2350,7 +2350,8 @@ class Tokens extends SurveyCommonAction
                         // Parse first line (header) from CSV
                         $buffer = removeBOM($buffer);
                         // We allow all field except tid because this one is really not needed.
-                        $aAllowedFieldNames = Token::model($iSurveyId)->tableSchema->getColumnNames();
+                        // Columns with names that are not plain identifiers are not allowed: the names go into queries.
+                        $aAllowedFieldNames = filterPlainColumnNames(Token::model($iSurveyId)->tableSchema->getColumnNames());
                         if (($kTid = array_search('tid', $aAllowedFieldNames)) !== false) {
                             unset($aAllowedFieldNames[$kTid]);
                         }

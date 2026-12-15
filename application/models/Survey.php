@@ -800,8 +800,10 @@ class Survey extends LSActiveRecord implements PermissionInterface
     /**
      * Returns the additional token attributes
      *
+     * Only attributes named attribute_<number> are returned.
+     *
      * @access public
-     * @return array
+     * @return array Attribute settings (description, mandatory, encrypted, …) indexed by attribute name
      */
     public function getTokenAttributes()
     {
@@ -853,7 +855,7 @@ class Survey extends LSActiveRecord implements PermissionInterface
         }
         $aCompleteData = array();
         foreach ($allKnowAttributes as $sKey => $aValues) {
-            if (preg_match("/^attribute_[0-9]{1,}$/", (string) $sKey)) { // Select only extra attributes here
+            if (preg_match("/^attribute_[0-9]{1,}$/D", (string) $sKey)) { // Select only extra attributes here
                 if (!is_array($aValues)) {
                     $aValues = array();
                 }
