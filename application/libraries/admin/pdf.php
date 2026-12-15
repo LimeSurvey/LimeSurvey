@@ -12,527 +12,678 @@
 * See COPYRIGHT.php for copyright notices and details.
 *
 */
-# override the default TCPDF config file
-if (!defined('K_TCPDF_EXTERNAL_CONFIG')) {
-    define('K_TCPDF_EXTERNAL_CONFIG', true);
-}
 
-if (!defined('K_PATH_CACHE')) {
-    define('K_PATH_CACHE', Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR);
-}
-
-# include TCPDF
-require(APPPATH . 'config/tcpdf' . EXT);
+use LimeSurvey\Libraries\Pdf\PdfEngine;
 
 Yii::import('application.helpers.pdfHelper');
 
 /**
-* page format
-*/
-(!defined('PDF_PAGE_FORMAT')) ? (define('PDF_PAGE_FORMAT', $tcpdf['page_format'] ?? 'A4')) : '';
-
-/**
-* page orientation (P=portrait, L=landscape)
-*/
-(!defined('PDF_PAGE_ORIENTATION')) ? (define('PDF_PAGE_ORIENTATION', $tcpdf['page_orientation'] ?? 'P')) : '';
-
-/**
-* document creator
-*/
-(!defined('PDF_CREATOR')) ? (define('PDF_CREATOR', $tcpdf['creator'] ?? 'TCPDF')) : '';
-
-/**
-* document author
-*/
-(!defined('PDF_AUTHOR')) ? (define('PDF_AUTHOR', $tcpdf['author'] ?? 'TCPDF')) : '';
-
-/**
-* header title
-*/
-(!defined('PDF_HEADER_TITLE')) ? (define('PDF_HEADER_TITLE', $tcpdf['header_title'] ?? 'TCPDF Example')) : '';
-
-/**
-* header description string
-*/
-(!defined('PDF_HEADER_STRING')) ? (define('PDF_HEADER_STRING', $tcpdf['header_string'] ?? "by Nicola Asuni - Tecnick.com\nwww.tcpdf.org")) : '';
-
-/**
-* image logo
-*/
-(!defined('PDF_HEADER_LOGO')) ? (define('PDF_HEADER_LOGO', $tcpdf['header_logo'] ?? 'tcpdf_logo.jpg')) : '';
-
-/**
-* header logo image width [mm]
-*/
-(!defined('PDF_HEADER_LOGO_WIDTH')) ? (define('PDF_HEADER_LOGO_WIDTH', $tcpdf['header_logo_width'] ?? 30)) : '';
-
-/**
-*  document unit of measure [pt=point, mm=millimeter, cm=centimeter, in=inch]
-*/
-(!defined('PDF_UNIT')) ? (define('PDF_UNIT', $tcpdf['page_unit'] ?? 'mm')) : '';
-
-/**
-* header margin
-*/
-(!defined('PDF_MARGIN_HEADER')) ? (define('PDF_MARGIN_HEADER', $tcpdf['header_margin'] ?? 5)) : '';
-
-/**
-* footer margin
-*/
-(!defined('PDF_MARGIN_FOOTER')) ? (define('PDF_MARGIN_FOOTER', $tcpdf['footer_margin'] ?? 10)) : '';
-
-/**
-* top margin
-*/
-(!defined('PDF_MARGIN_TOP')) ? (define('PDF_MARGIN_TOP', $tcpdf['margin_top'] ?? 27)) : '';
-
-/**
-* bottom margin
-*/
-(!defined('PDF_MARGIN_BOTTOM')) ? (define('PDF_MARGIN_BOTTOM', $tcpdf['margin_bottom'] ?? 25)) : '';
-
-/**
-* left margin
-*/
-(!defined('PDF_MARGIN_LEFT')) ? (define('PDF_MARGIN_LEFT', $tcpdf['margin_left'] ?? 15)) : '';
-
-/**
-* right margin
-*/
-(!defined('PDF_MARGIN_RIGHT')) ? (define('PDF_MARGIN_RIGHT', $tcpdf['margin_right'] ?? 15)) : '';
-
-/**
-* default main font name
-*/
-(!defined('PDF_FONT_NAME_MAIN')) ? (define('PDF_FONT_NAME_MAIN', $tcpdf['page_font'] ?? 'helvetica')) : '';
-
-/**
-* default main font size
-*/
-(!defined('PDF_FONT_SIZE_MAIN')) ? (define('PDF_FONT_SIZE_MAIN', $tcpdf['page_font_size'] ?? 10)) : '';
-
-/**
-* default data font name
-*/
-(!defined('PDF_FONT_NAME_DATA')) ? (define('PDF_FONT_NAME_DATA', $tcpdf['data_font'] ?? 'helvetica')) : '';
-
-/**
-* default data font size
-*/
-(!defined('PDF_FONT_SIZE_DATA')) ? (define('PDF_FONT_SIZE_DATA', $tcpdf['data_font_size'] ?? 8)) : '';
-
-/**
-* default monospaced font name
-*/
-(!defined('PDF_FONT_MONOSPACED')) ? (define('PDF_FONT_MONOSPACED', $tcpdf['mono_font'] ?? 'courier')) : '';
-
-/**
-* ratio used to adjust the conversion of pixels to user units
-*/
-(!defined('PDF_IMAGE_SCALE_RATIO')) ? (define('PDF_IMAGE_SCALE_RATIO', $tcpdf['image_scale'] ?? 1.25)) : '';
-
-/**
-* magnification factor for titles
-*/
-(!defined('HEAD_MAGNIFICATION')) ? (define('HEAD_MAGNIFICATION', 1.1)) : ''; // never used in TCPDF 6.
-
-/**
-* height of cell respect font height
-*/
-(!defined('K_CELL_HEIGHT_RATIO')) ? (define('K_CELL_HEIGHT_RATIO', $tcpdf['cell_height_ratio'] ?? 1.25)) : '';
-
-/**
-* title magnification respect main font size
-*/
-(!defined('K_TITLE_MAGNIFICATION')) ? (define('K_TITLE_MAGNIFICATION', 1.3)) : ''; // never used in TCPDF 6.
-
-/**
-* reduction factor for small font
-*/
-(!defined('K_SMALL_RATIO')) ? (define('K_SMALL_RATIO', $tcpdf['small_font_ratio'] ?? 2 / 3)) : '';
-
-/**
-* set to true to enable the special procedure used to avoid the overlapping of symbols on Thai language
-*/
-(!defined('K_THAI_TOPCHARS')) ? (define('K_THAI_TOPCHARS', $tcpdf['thai_top_chars'] ?? true)) : '';
-
-/**
-* if true allows to call TCPDF methods using HTML syntax
-* IMPORTANT: For security reason, disable this feature if you are printing user HTML content.
-*/
-(!defined('K_TCPDF_CALLS_IN_HTML')) ? (define('K_TCPDF_CALLS_IN_HTML', $tcpdf['tcpdf_in_html'] ?? true)) : '';
-
-
-/************************************************************
-* TCPDF - CodeIgniter Integration
-* Library file
-* ----------------------------------------------------------
-* @author Jonathon Hill http://jonathonhill.net
-* @version 1.0
-* @package tcpdf_ci
-***********************************************************/
-class pdf extends TCPDF
+ * PDF document of LimeSurvey, built on tc-lib-pdf.
+ *
+ * tc-lib-pdf places every piece of content at an absolute position and returns
+ * the PDF code for it. This class adds what the PDF exports of LimeSurvey need on
+ * top of that: a cursor, page margins and automatic page breaks, cells with borders
+ * and background, the page header and footer and transactions.
+ *
+ * By default the document is a tagged PDF (PDF/UA), see $config['pdfconformance']:
+ * text and HTML content get their structure tags from the engine, all graphics
+ * drawn by this class are marked as artifacts.
+ *
+ * The engine is available with getEngine() for everything this class does not cover.
+ */
+class pdf
 {
-    protected $cMargin;
+    /**
+     * Font families tc-lib-pdf can only reference, not embed.
+     * A tagged PDF needs embedded fonts, so these fonts switch the tagging off.
+     */
+    private const FONT_TYPE_NOT_EMBEDDED = 'cidfont0';
 
     /**
-     * TCPDF system constants that map to settings in our config file
+     * The tc-lib-pdf engine, created when it is first needed
      *
-     * @var array
-     * @access private
+     * @var PdfEngine|null
      */
-    private $cfg_constant_map = array(
-        'K_PATH_MAIN'   => 'base_directory',
-        'K_PATH_URL'    => 'base_url',
-        'K_PATH_FONTS'  => 'fonts_directory',
-        'K_PATH_CACHE'  => 'cache_directory',
-        'K_PATH_IMAGES' => 'image_directory',
-        'K_BLANK_IMAGE' => 'blank_image',
-        'K_SMALL_RATIO' => 'small_font_ratio',
-    );
-
+    protected $engine = null;
 
     /**
-     * Settings from our APPPATH/config/tcpdf.php file
+     * Settings from application/config/pdf.php
+     *
+     * @var array<string, mixed>
+     */
+    protected $pdfConfig = array();
+
+    /**
+     * Requested conformance mode of the engine, for example "pdfua", an empty string for a plain PDF
+     *
+     * @var string
+     */
+    protected $conformance = '';
+
+    /**
+     * Document information: title, author, subject, keywords, creator
+     *
+     * @var array<string, string>
+     */
+    protected $documentInfo = array('title' => '', 'author' => '', 'subject' => '', 'keywords' => '', 'creator' => '');
+
+    /**
+     * Language settings: a_meta_charset, a_meta_dir, a_meta_language, w_page
+     *
+     * @var array<string, string>
+     */
+    protected $languageArray = array();
+
+    /**
+     * Whether the text direction of the document is right-to-left
+     *
+     * @var bool
+     */
+    protected $rtl = false;
+
+    /**
+     * Display mode of the viewer set with SetDisplayMode(): zoom, layout and mode, null for the default
+     *
+     * @var array{0: string|int, 1: string, 2: string}|null
+     */
+    protected $displayMode = null;
+
+    /**
+     * Definition files of the fonts looked up so far: font key => path, null for a font which is not installed
+     *
+     * @var array<string, string|null>
+     */
+    protected $fontFiles = array();
+
+    /**
+     * Fonts which are not installed and the fonts used instead: requested family => used family
+     *
+     * @var array<string, string>
+     */
+    protected $fontReplacements = array();
+
+    /**
+     * Page orientation of new pages: P or L
+     *
+     * @var string
+     */
+    protected $pageOrientation = 'P';
+
+    /**
+     * Page format of new pages, for example A4
+     *
+     * @var string
+     */
+    protected $pageFormat = 'A4';
+
+    /**
+     * Width of the current page in mm
+     *
+     * @var float
+     */
+    protected $pageWidth = 210.0;
+
+    /**
+     * Height of the current page in mm
+     *
+     * @var float
+     */
+    protected $pageHeight = 297.0;
+
+    /**
+     * Left page margin in mm
+     *
+     * @var float
+     */
+    protected $leftMargin = 15.0;
+
+    /**
+     * Top page margin in mm
+     *
+     * @var float
+     */
+    protected $topMargin = 27.0;
+
+    /**
+     * Right page margin in mm
+     *
+     * @var float
+     */
+    protected $rightMargin = 15.0;
+
+    /**
+     * Distance from the bottom of the page at which a page break is triggered, in mm
+     *
+     * @var float
+     */
+    protected $breakMargin = 10.0;
+
+    /**
+     * Whether a new page is started when the content reaches the bottom margin
+     *
+     * @var bool
+     */
+    protected $autoPageBreak = true;
+
+    /**
+     * Distance of the header from the top of the page in mm
+     *
+     * @var float
+     */
+    protected $headerMargin = 5.0;
+
+    /**
+     * Distance of the footer from the bottom of the page in mm
+     *
+     * @var float
+     */
+    protected $footerMargin = 10.0;
+
+    /**
+     * Whether the page header is printed
+     *
+     * @var bool
+     */
+    protected $printHeader = true;
+
+    /**
+     * Whether the page footer is printed
+     *
+     * @var bool
+     */
+    protected $printFooter = true;
+
+    /**
+     * Header data: logo (file name), logo_width, title, string
+     *
+     * @var array<string, mixed>
+     */
+    protected $headerData = array('logo' => '', 'logo_width' => 0, 'title' => '', 'string' => '');
+
+    /**
+     * Header font: family, style, size in points
      *
      * @var array
-     * @access private
      */
-    private $_config = array();
+    protected $headerFont = array('dejavusans', '', 10);
+
+    /**
+     * Footer font: family, style, size in points
+     *
+     * @var array
+     */
+    protected $footerFont = array('dejavusans', '', 8);
+
+    /**
+     * Horizontal cursor position in mm
+     *
+     * @var float
+     */
+    protected $x = 0.0;
+
+    /**
+     * Vertical cursor position in mm
+     *
+     * @var float
+     */
+    protected $y = 0.0;
+
+    /**
+     * Font family of the current font
+     *
+     * @var string
+     */
+    protected $fontFamily = 'dejavusans';
+
+    /**
+     * Style of the current font: any combination of B, I, U and D
+     *
+     * @var string
+     */
+    protected $fontStyle = '';
+
+    /**
+     * Size of the current font in points
+     *
+     * @var float
+     */
+    protected $fontSizePt = 12.0;
+
+    /**
+     * Family, style and size of the font last selected in the engine
+     *
+     * @var string
+     */
+    protected $appliedFont = '';
+
+    /**
+     * Metrics of the font last selected in the engine
+     *
+     * @var array<string, mixed>
+     */
+    protected $fontMetric = array();
+
+    /**
+     * Whether only the used characters of a font are embedded
+     *
+     * @var bool
+     */
+    protected $fontSubsetting = true;
+
+    /**
+     * Text colour in web notation
+     *
+     * @var string
+     */
+    protected $textColor = '#000000';
+
+    /**
+     * Fill colour in web notation
+     *
+     * @var string
+     */
+    protected $fillColor = '#ffffff';
+
+    /**
+     * Line colour in web notation
+     *
+     * @var string
+     */
+    protected $drawColor = '#000000';
+
+    /**
+     * Line width in mm
+     *
+     * @var float
+     */
+    protected $lineWidth = 0.2;
+
+    /**
+     * Dash pattern of lines, an empty array for solid lines
+     *
+     * @var array<int, float>
+     */
+    protected $lineDash = array();
+
+    /**
+     * Line cap style: butt, round or square
+     *
+     * @var string
+     */
+    protected $lineCap = 'butt';
+
+    /**
+     * Line join style: miter, round or bevel
+     *
+     * @var string
+     */
+    protected $lineJoin = 'miter';
+
+    /**
+     * Inner space of cells in mm: L, T, R, B
+     *
+     * @var array<string, float>
+     */
+    protected $cellPaddings = array('L' => 1.0, 'T' => 0.0, 'R' => 1.0, 'B' => 0.0);
+
+    /**
+     * Outer space of cells in mm: L, T, R, B
+     *
+     * @var array<string, float>
+     */
+    protected $cellMargins = array('L' => 0.0, 'T' => 0.0, 'R' => 0.0, 'B' => 0.0);
+
+    /**
+     * Height of a line in relation to the font size
+     *
+     * @var float
+     */
+    protected $cellHeightRatio = 1.25;
+
+    /**
+     * State saved by startTransaction(), null when no transaction is open
+     *
+     * @var array|null
+     */
+    protected $transaction = null;
 
     /**
      * Base font size for answer PDF export
      *
-     * @var int
-     * @access private
+     * @var float
      */
-    private $_ibaseAnswerFontSize = 12;
+    protected $baseAnswerFontSize = 12;
 
     /**
      * Cell height for answer PDF export
      *
-     * @var int
-     * @access private
+     * @var float
      */
-    private $_iCellHeight = 6;
+    protected $answerCellHeight = 6;
 
     /**
      * Survey Information (preventing from passing to methods every time)
      *
      * @var array
-     * @access private
      */
-    private $_aSurveyInfo = array();
+    protected $answerSurveyInfo = array();
 
     /**
-     * Set _config for pdf
-     * @access public
-     * @param mixed $tcpdf
-     * @return
-     */
-    public function setConfig($tcpdf)
-    {
-        $this->_config = $tcpdf;
-    }
-
-
-    /**
-     * Override _putXMP function to ensure version doesn't appear in metadata
-     * Put XMP data object and return ID.
-     * @return int The object ID.
-     * @since 5.9.121 (2011-09-28)
-     * @protected
-     */
-    protected function _putXMP()
-    {
-        $oid = $this->_newobj();
-        // store current isunicode value
-        $prev_isunicode = $this->isunicode;
-        $this->isunicode = true;
-        $prev_encrypted = $this->encrypted;
-        $this->encrypted = false;
-        // set XMP data
-        $xmp = '<?xpacket begin="' . TCPDF_FONTS::unichr(0xfeff, $this->isunicode) . '" id="W5M0MpCehiHzreSzNTczkc9d"?>' . "\n";
-        $xmp .= '<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Adobe XMP Core 4.2.1-c043 52.372728, 2009/01/18-15:08:04">' . "\n";
-        $xmp .= "\t" . '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' . "\n";
-        $xmp .= "\t\t" . '<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">' . "\n";
-        $xmp .= "\t\t\t" . '<dc:format>application/pdf</dc:format>' . "\n";
-        $xmp .= "\t\t\t" . '<dc:title>' . "\n";
-        $xmp .= "\t\t\t\t" . '<rdf:Alt>' . "\n";
-        $xmp .= "\t\t\t\t\t" . '<rdf:li xml:lang="x-default">' . TCPDF_STATIC::_escapeXML($this->title) . '</rdf:li>' . "\n";
-        $xmp .= "\t\t\t\t" . '</rdf:Alt>' . "\n";
-        $xmp .= "\t\t\t" . '</dc:title>' . "\n";
-        $xmp .= "\t\t\t" . '<dc:creator>' . "\n";
-        $xmp .= "\t\t\t\t" . '<rdf:Seq>' . "\n";
-        $xmp .= "\t\t\t\t\t" . '<rdf:li>' . TCPDF_STATIC::_escapeXML($this->author) . '</rdf:li>' . "\n";
-        $xmp .= "\t\t\t\t" . '</rdf:Seq>' . "\n";
-        $xmp .= "\t\t\t" . '</dc:creator>' . "\n";
-        $xmp .= "\t\t\t" . '<dc:description>' . "\n";
-        $xmp .= "\t\t\t\t" . '<rdf:Alt>' . "\n";
-        $xmp .= "\t\t\t\t\t" . '<rdf:li xml:lang="x-default">' . TCPDF_STATIC::_escapeXML($this->subject) . '</rdf:li>' . "\n";
-        $xmp .= "\t\t\t\t" . '</rdf:Alt>' . "\n";
-        $xmp .= "\t\t\t" . '</dc:description>' . "\n";
-        $xmp .= "\t\t\t" . '<dc:subject>' . "\n";
-        $xmp .= "\t\t\t\t" . '<rdf:Bag>' . "\n";
-        $xmp .= "\t\t\t\t\t" . '<rdf:li>' . TCPDF_STATIC::_escapeXML($this->keywords) . '</rdf:li>' . "\n";
-        $xmp .= "\t\t\t\t" . '</rdf:Bag>' . "\n";
-        $xmp .= "\t\t\t" . '</dc:subject>' . "\n";
-        $xmp .= "\t\t" . '</rdf:Description>' . "\n";
-        // convert doc creation date format
-        $dcdate = TCPDF_STATIC::getFormattedDate($this->doc_creation_timestamp);
-        $doccreationdate = substr($dcdate, 0, 4) . '-' . substr($dcdate, 4, 2) . '-' . substr($dcdate, 6, 2);
-        $doccreationdate .= 'T' . substr($dcdate, 8, 2) . ':' . substr($dcdate, 10, 2) . ':' . substr($dcdate, 12, 2);
-        $doccreationdate .= substr($dcdate, 14, 3) . ':' . substr($dcdate, 18, 2);
-        $doccreationdate = TCPDF_STATIC::_escapeXML($doccreationdate);
-        // convert doc modification date format
-        $dmdate = TCPDF_STATIC::getFormattedDate($this->doc_modification_timestamp);
-        $docmoddate = substr($dmdate, 0, 4) . '-' . substr($dmdate, 4, 2) . '-' . substr($dmdate, 6, 2);
-        $docmoddate .= 'T' . substr($dmdate, 8, 2) . ':' . substr($dmdate, 10, 2) . ':' . substr($dmdate, 12, 2);
-        $docmoddate .= substr($dmdate, 14, 3) . ':' . substr($dmdate, 18, 2);
-        $docmoddate = TCPDF_STATIC::_escapeXML($docmoddate);
-        $xmp .= "\t\t" . '<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/">' . "\n";
-        $xmp .= "\t\t\t" . '<xmp:CreateDate>' . $doccreationdate . '</xmp:CreateDate>' . "\n";
-        $xmp .= "\t\t\t" . '<xmp:CreatorTool>' . $this->creator . '</xmp:CreatorTool>' . "\n";
-        $xmp .= "\t\t\t" . '<xmp:ModifyDate>' . $docmoddate . '</xmp:ModifyDate>' . "\n";
-        $xmp .= "\t\t\t" . '<xmp:MetadataDate>' . $doccreationdate . '</xmp:MetadataDate>' . "\n";
-        $xmp .= "\t\t" . '</rdf:Description>' . "\n";
-        $xmp .= "\t\t" . '<rdf:Description rdf:about="" xmlns:pdf="http://ns.adobe.com/pdf/1.3/">' . "\n";
-        $xmp .= "\t\t\t" . '<pdf:Keywords>' . TCPDF_STATIC::_escapeXML($this->keywords) . '</pdf:Keywords>' . "\n";
-        $xmp .= "\t\t\t" . '<pdf:Producer>' . TCPDF_STATIC::_escapeXML("LimeSurvey") . '</pdf:Producer>' . "\n";
-        $xmp .= "\t\t" . '</rdf:Description>' . "\n";
-        $xmp .= "\t\t" . '<rdf:Description rdf:about="" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/">' . "\n";
-        $uuid = 'uuid:' . substr($this->file_id, 0, 8) . '-' . substr($this->file_id, 8, 4) . '-' . substr($this->file_id, 12, 4) . '-' . substr($this->file_id, 16, 4) . '-' . substr($this->file_id, 20, 12);
-        $xmp .= "\t\t\t" . '<xmpMM:DocumentID>' . $uuid . '</xmpMM:DocumentID>' . "\n";
-        $xmp .= "\t\t\t" . '<xmpMM:InstanceID>' . $uuid . '</xmpMM:InstanceID>' . "\n";
-        $xmp .= "\t\t" . '</rdf:Description>' . "\n";
-        if ($this->pdfa_mode) {
-            $xmp .= "\t\t" . '<rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">' . "\n";
-            $xmp .= "\t\t\t" . '<pdfaid:part>' . $this->pdfa_version . '</pdfaid:part>' . "\n";
-            $xmp .= "\t\t\t" . '<pdfaid:conformance>B</pdfaid:conformance>' . "\n";
-            $xmp .= "\t\t" . '</rdf:Description>' . "\n";
-        }
-        // XMP extension schemas
-        $xmp .= "\t\t" . '<rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">' . "\n";
-        $xmp .= "\t\t\t" . '<pdfaExtension:schemas>' . "\n";
-        $xmp .= "\t\t\t\t" . '<rdf:Bag>' . "\n";
-        $xmp .= "\t\t\t\t\t" . '<rdf:li rdf:parseType="Resource">' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '<pdfaSchema:namespaceURI>http://ns.adobe.com/pdf/1.3/</pdfaSchema:namespaceURI>' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '<pdfaSchema:prefix>pdf</pdfaSchema:prefix>' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '<pdfaSchema:schema>Adobe PDF Schema</pdfaSchema:schema>' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '<pdfaSchema:property>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t" . '<rdf:Seq>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t" . '<rdf:li rdf:parseType="Resource">' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:category>internal</pdfaProperty:category>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:description>Adobe PDF Schema</pdfaProperty:description>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:name>InstanceID</pdfaProperty:name>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:valueType>URI</pdfaProperty:valueType>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t" . '</rdf:li>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t" . '</rdf:Seq>' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '</pdfaSchema:property>' . "\n";
-        $xmp .= "\t\t\t\t\t" . '</rdf:li>' . "\n";
-        $xmp .= "\t\t\t\t\t" . '<rdf:li rdf:parseType="Resource">' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '<pdfaSchema:namespaceURI>http://ns.adobe.com/xap/1.0/mm/</pdfaSchema:namespaceURI>' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '<pdfaSchema:prefix>xmpMM</pdfaSchema:prefix>' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '<pdfaSchema:schema>XMP Media Management Schema</pdfaSchema:schema>' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '<pdfaSchema:property>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t" . '<rdf:Seq>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t" . '<rdf:li rdf:parseType="Resource">' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:category>internal</pdfaProperty:category>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:description>UUID based identifier for specific incarnation of a document</pdfaProperty:description>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:name>InstanceID</pdfaProperty:name>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:valueType>URI</pdfaProperty:valueType>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t" . '</rdf:li>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t" . '</rdf:Seq>' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '</pdfaSchema:property>' . "\n";
-        $xmp .= "\t\t\t\t\t" . '</rdf:li>' . "\n";
-        $xmp .= "\t\t\t\t\t" . '<rdf:li rdf:parseType="Resource">' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '<pdfaSchema:namespaceURI>http://www.aiim.org/pdfa/ns/id/</pdfaSchema:namespaceURI>' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '<pdfaSchema:prefix>pdfaid</pdfaSchema:prefix>' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '<pdfaSchema:schema>PDF/A ID Schema</pdfaSchema:schema>' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '<pdfaSchema:property>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t" . '<rdf:Seq>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t" . '<rdf:li rdf:parseType="Resource">' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:category>internal</pdfaProperty:category>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:description>Part of PDF/A standard</pdfaProperty:description>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:name>part</pdfaProperty:name>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:valueType>Integer</pdfaProperty:valueType>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t" . '</rdf:li>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t" . '<rdf:li rdf:parseType="Resource">' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:category>internal</pdfaProperty:category>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:description>Amendment of PDF/A standard</pdfaProperty:description>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:name>amd</pdfaProperty:name>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:valueType>Text</pdfaProperty:valueType>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t" . '</rdf:li>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t" . '<rdf:li rdf:parseType="Resource">' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:category>internal</pdfaProperty:category>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:description>Conformance level of PDF/A standard</pdfaProperty:description>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:name>conformance</pdfaProperty:name>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t\t" . '<pdfaProperty:valueType>Text</pdfaProperty:valueType>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t\t" . '</rdf:li>' . "\n";
-        $xmp .= "\t\t\t\t\t\t\t" . '</rdf:Seq>' . "\n";
-        $xmp .= "\t\t\t\t\t\t" . '</pdfaSchema:property>' . "\n";
-        $xmp .= "\t\t\t\t\t" . '</rdf:li>' . "\n";
-        $xmp .= "\t\t\t\t" . '</rdf:Bag>' . "\n";
-        $xmp .= "\t\t\t" . '</pdfaExtension:schemas>' . "\n";
-        $xmp .= "\t\t" . '</rdf:Description>' . "\n";
-        $xmp .= $this->custom_xmp_rdf;
-        $xmp .= "\t" . '</rdf:RDF>' . "\n";
-        $xmp .= $this->custom_xmp;
-        $xmp .= '</x:xmpmeta>' . "\n";
-        $xmp .= '<?xpacket end="w"?>';
-        $out = '<< /Type /Metadata /Subtype /XML /Length ' . strlen($xmp) . ' >> stream' . "\n" . $xmp . "\n" . 'endstream' . "\n" . 'endobj';
-        // restore previous isunicode value
-        $this->isunicode = $prev_isunicode;
-        $this->encrypted = $prev_encrypted;
-        $this->_out($out);
-        return $oid;
-    }
-
-    /**
-     * Override _putinfo function to ensure version doesn't appear in PDF metadata
-     * Adds some Metadata information (Document Information Dictionary)
-     * (see Chapter 14.3.3 Document Information Dictionary of PDF32000_2008.pdf Reference)
-     * @return int object id
-     * @protected
-     */
-    protected function _putinfo()
-    {
-        $oid = $this->_newobj();
-        $out = '<<';
-        // store current isunicode value
-        $prev_isunicode = $this->isunicode;
-        if ($this->docinfounicode) {
-            $this->isunicode = true;
-        }
-        if (!TCPDF_STATIC::empty_string($this->title)) {
-            // The document's title.
-            $out .= ' /Title ' . $this->_textstring($this->title, $oid);
-        }
-        if (!TCPDF_STATIC::empty_string($this->author)) {
-            // The name of the person who created the document.
-            $out .= ' /Author ' . $this->_textstring($this->author, $oid);
-        }
-        if (!TCPDF_STATIC::empty_string($this->subject)) {
-            // The subject of the document.
-            $out .= ' /Subject ' . $this->_textstring($this->subject, $oid);
-        }
-        if (!TCPDF_STATIC::empty_string($this->keywords)) {
-            // Keywords associated with the document.
-            $out .= ' /Keywords ' . $this->_textstring($this->keywords, $oid);
-        }
-        if (!TCPDF_STATIC::empty_string($this->creator)) {
-            // If the document was converted to PDF from another format, the name of the conforming product that created the original document from which it was converted.
-            $out .= ' /Creator ' . $this->_textstring($this->creator, $oid);
-        }
-        // restore previous isunicode value
-        $this->isunicode = $prev_isunicode;
-        // default producer
-        $out .= ' /Producer ' . $this->_textstring('LimeSurvey', $oid);
-        // The date and time the document was created, in human-readable form
-        $out .= ' /CreationDate ' . $this->_datestring(0, $this->doc_creation_timestamp);
-        // The date and time the document was most recently modified, in human-readable form
-        $out .= ' /ModDate ' . $this->_datestring(0, $this->doc_modification_timestamp);
-        // A name object indicating whether the document has been modified to include trapping information
-        $out .= ' /Trapped /False';
-        $out .= ' >>';
-        $out .= "\n" . 'endobj';
-        $this->_out($out);
-        return $oid;
-    }
-
-    /**
-     * Initialize and configure TCPDF with the settings in our config file
-     *
+     * Initialize the document with the settings of application/config/pdf.php.
      */
     public function __construct()
     {
+        $this->pdfConfig = pdfHelper::getPdfConfig();
 
-        # load the config file
-        require(APPPATH . 'config/tcpdf' . EXT);
-        $this->_config = $tcpdf;
-        unset($tcpdf);
-
-        # set the TCPDF system constants
-        foreach ($this->cfg_constant_map as $const => $cfgkey) {
-            if (!defined($const)) {
-                define($const, $this->_config[$cfgkey]);
-                #echo sprintf("Defining: %s = %s\n<br />", $const, $this->_config[$cfgkey]);
-            }
+        if (!defined('K_PATH_FONTS')) {
+            // tc-lib-pdf looks for the font files in this directory and its subdirectories
+            define('K_PATH_FONTS', $this->pdfConfig['fonts_directory']);
         }
 
-        # initialize TCPDF
-        parent::__construct(
-            $this->_config['page_orientation'],
-            $this->_config['page_unit'],
-            $this->_config['page_format'],
-            $this->_config['unicode'],
-            $this->_config['encoding'],
-            $this->_config['enable_disk_cache']
-        );
+        $this->conformance = (string) Yii::app()->getConfig('pdfconformance', 'pdfua');
+        $this->pageOrientation = $this->pdfConfig['page_orientation'];
+        $this->pageFormat = $this->pdfConfig['page_format'];
 
+        $this->SetMargins($this->pdfConfig['margin_left'], $this->pdfConfig['margin_top'], $this->pdfConfig['margin_right']);
 
-        # margin settings
-        $this->SetMargins($this->_config['margin_left'], $this->_config['margin_top'], $this->_config['margin_right']);
+        $this->printHeader = (bool) $this->pdfConfig['header_on'];
+        $this->setHeaderFont(array($this->pdfConfig['header_font'], '', $this->pdfConfig['header_font_size']));
+        $this->setHeaderMargin($this->pdfConfig['header_margin']);
 
-        # header settings
-        $this->print_header = $this->_config['header_on'];
-        #$this->print_header = FALSE;
-        $this->setHeaderFont(array($this->_config['header_font'], '', $this->_config['header_font_size']));
-        $this->setHeaderMargin($this->_config['header_margin']);
-        //$this->SetHeaderData();
-        //$this->SetHeaderData(
-        //  $this->_config['header_logo'],
-        //  $this->_config['header_logo_width'],
-        //  $this->_config['header_title'],
-        //  $this->_config['header_string']
-        //);
+        $this->printFooter = (bool) $this->pdfConfig['footer_on'];
+        $this->setFooterFont(array($this->pdfConfig['footer_font'], '', $this->pdfConfig['footer_font_size']));
+        $this->setFooterMargin($this->pdfConfig['footer_margin']);
 
-        # footer settings
-        $this->print_footer = $this->_config['footer_on'];
-        $this->setFooterFont(array($this->_config['footer_font'], '', $this->_config['footer_font_size']));
-        $this->setFooterMargin($this->_config['footer_margin']);
+        $this->SetAutoPageBreak($this->pdfConfig['page_break_auto'], $this->pdfConfig['footer_margin']);
+        $this->setCellHeightRatio($this->pdfConfig['cell_height_ratio']);
 
-        # page break
-        $this->SetAutoPageBreak($this->_config['page_break_auto'], $this->_config['footer_margin']);
+        $this->documentInfo['author'] = (string) $this->pdfConfig['author'];
+        $this->documentInfo['creator'] = (string) $this->pdfConfig['creator'];
+        $this->fontFamily = (string) $this->pdfConfig['page_font'];
+        $this->fontSizePt = (float) $this->pdfConfig['page_font_size'];
+    }
 
-        # cell settings
-        $this->cMargin = $this->_config['cell_padding'];
-        $this->setCellHeightRatio($this->_config['cell_height_ratio']);
+    // ------------------------------------------------------------------
+    // Engine
+    // ------------------------------------------------------------------
 
-        # document properties
-        $this->author = $this->_config['author'];
-        $this->creator = $this->_config['creator'];
-
-        # font settings
-        #$this->SetFont($this->_config['page_font'], '', $this->_config['page_font_size']);
-
-        # image settings
-        $this->setImageScale($this->_config['image_scale']);
+    /**
+     * Returns the tc-lib-pdf engine of the document.
+     *
+     * The engine is created on the first call. Use it for everything this class does not cover.
+     * Content added to a page directly must be marked as an artifact or tagged by the caller.
+     *
+     * @return PdfEngine
+     */
+    public function getEngine()
+    {
+        if ($this->engine === null) {
+            $this->engine = $this->createEngine($this->getEngineMode($this->fontFamily));
+        }
+        return $this->engine;
     }
 
     /**
-     * Loads a font, without the bold and italic styles the font can not print in the language of the PDF.
+     * Whether the document is a tagged (accessible) PDF.
      *
-     * Every font selection of TCPDF goes through this method, including the fonts of HTML content.
-     *
-     * @see TCPDF::AddFont()
-     * @see pdfHelper::removeUnsupportedFontStyles()
-     * @param string $family Font family, an empty string keeps the current family
-     * @param string $style Font style: Empty for regular, or any combination of B, I, U, D and O
-     * @param string $fontfile The font definition file, by default built from the family and style
-     * @param mixed $subset Whether to embed only a subset of the font
-     * @return array|false The font data, or false in case of error
+     * @return bool
      */
-    public function AddFont($family, $style = '', $fontfile = '', $subset = 'default')
+    public function isTagged()
     {
-        if (empty($fontfile)) {
-            $style = pdfHelper::removeUnsupportedFontStyles(
-                $this->getDocumentLanguage(),
-                empty($family) ? $this->FontFamily : $family,
-                $style
-            );
+        return $this->getEngine()->isTagged();
+    }
+
+    /**
+     * Returns the conformance mode the engine is created with for a font.
+     *
+     * A tagged PDF needs embedded fonts. The fonts of Chinese, Japanese and Korean
+     * (cid0cs, cid0ct, cid0jp, cid0kr) can not be embedded, so documents in these fonts are plain PDFs.
+     *
+     * @param string $family Font family of the document
+     * @return string The mode, an empty string for a plain PDF
+     */
+    protected function getEngineMode($family)
+    {
+        if ($this->conformance === '' || !$this->isEmbeddableFont($family)) {
+            return '';
         }
-        return parent::AddFont($family, $style, $fontfile, $subset);
+        return $this->conformance;
+    }
+
+    /**
+     * Creates the tc-lib-pdf engine and applies the document settings.
+     *
+     * @param string $mode Conformance mode, an empty string for a plain PDF
+     * @return PdfEngine
+     */
+    protected function createEngine($mode)
+    {
+        $engine = new PdfEngine($mode, $this->fontSubsetting, $this->getReadablePaths());
+        $engine->setCreator($this->documentInfo['creator']);
+        $engine->setAuthor($this->documentInfo['author']);
+        $engine->setTitle($this->documentInfo['title']);
+        $engine->setSubject($this->documentInfo['subject']);
+        $engine->setKeywords($this->documentInfo['keywords']);
+        // The title is shown in the title bar of the viewer, a requirement of PDF/UA
+        $engine->setViewerPreferences(array('DisplayDocTitle' => true));
+        if (!empty($this->languageArray)) {
+            $engine->setLanguageArray($this->languageArray);
+        }
+        // A tagged PDF needs the language of the document
+        $engine->setLanguage((string) ($this->languageArray['a_meta_language'] ?? Yii::app()->language));
+        $engine->setFontStyleLanguage((string) $this->getDocumentLanguage());
+        $engine->setRTL($this->rtl);
+        $engine->setLineHeightRatio((float) $this->cellHeightRatio);
+        if ($this->displayMode !== null) {
+            $engine->setDisplayMode($this->displayMode[0], $this->displayMode[1], $this->displayMode[2]);
+        }
+        if ($mode !== '' && !empty($this->pdfConfig['mono_font']) && $this->isEmbeddableFont($this->pdfConfig['mono_font'])) {
+            // The default font of <code> and <pre> is the core font Courier, which is not embedded
+            $engine->setHTMLMonospaceFont($this->pdfConfig['mono_font']);
+        }
+        $engine->enableDefaultPageContent(true);
+        $this->appliedFont = '';
+        $this->fontMetric = array();
+        return $engine;
+    }
+
+    /**
+     * Returns the directories the engine may read images from.
+     *
+     * tc-lib-pdf only reads local files below a list of trusted directories.
+     *
+     * @return string[]
+     */
+    protected function getReadablePaths()
+    {
+        $paths = array(
+            $this->pdfConfig['fonts_directory'],
+            Yii::app()->getConfig('tempdir'),
+            Yii::app()->getConfig('uploaddir'),
+            Yii::app()->getConfig('rootdir') . DIRECTORY_SEPARATOR . 'themes',
+            Yii::app()->getConfig('rootdir') . DIRECTORY_SEPARATOR . 'assets',
+        );
+        return array_values(array_filter($paths, function ($path) {
+            return is_string($path) && $path !== '' && is_dir($path);
+        }));
+    }
+
+    /**
+     * Whether tc-lib-pdf can embed a font in the document.
+     *
+     * @param string $family Font family
+     * @return bool
+     */
+    protected function isEmbeddableFont($family)
+    {
+        $file = $this->getFontDefinitionFile($family);
+        if ($file === null) {
+            return true;
+        }
+        $definition = json_decode((string) file_get_contents($file), true);
+        return !(is_array($definition) && strtolower((string) ($definition['type'] ?? '')) === self::FONT_TYPE_NOT_EMBEDDED);
+    }
+
+    /**
+     * Returns the definition file of a font.
+     *
+     * tc-lib-pdf looks for the file in the fonts directory and in its subdirectories.
+     *
+     * @param string $family Font family
+     * @return string|null Path of the file, null if the font is not installed
+     */
+    protected function getFontDefinitionFile($family)
+    {
+        // Same form as the font keys of tc-lib-pdf: lower case, no spaces
+        $key = (string) preg_replace('/[^a-z0-9_]/', '', strtolower((string) $family));
+        if ($key === '') {
+            return null;
+        }
+        if (!array_key_exists($key, $this->fontFiles)) {
+            $fontsDirectory = rtrim((string) $this->pdfConfig['fonts_directory'], '/\\');
+            $directories = array_merge(array($fontsDirectory), (array) glob($fontsDirectory . DIRECTORY_SEPARATOR . '*', GLOB_ONLYDIR));
+            $this->fontFiles[$key] = null;
+            foreach ($directories as $directory) {
+                $file = $directory . DIRECTORY_SEPARATOR . $key . '.json';
+                if (is_readable($file)) {
+                    $this->fontFiles[$key] = $file;
+                    break;
+                }
+            }
+        }
+        return $this->fontFiles[$key];
+    }
+
+    /**
+     * Returns a font family the document can use.
+     *
+     * A font which is not installed would stop the PDF with an error, for example a font of the
+     * former PDF library which is still set in $config['pdfdefaultfont'] or $config['alternatepdffontfile'].
+     * The default font is used instead, and the missing font is written to the log.
+     *
+     * @param string $family Requested font family
+     * @return string The font family in lower case, or the default font if the requested one is not installed
+     */
+    protected function getUsableFont($family)
+    {
+        $family = strtolower((string) $family);
+        // tc-lib-pdf replaces the generic families by core fonts
+        if ($family === '' || preg_match('/^(serif|sans-?serif|monospace|cursive|fantasy)\b/', $family)) {
+            return $family;
+        }
+        if (isset($this->fontReplacements[$family])) {
+            // Already written to the log
+            return $this->fontReplacements[$family];
+        }
+        if ($this->getFontDefinitionFile($family) !== null) {
+            return $family;
+        }
+        $defaultFont = strtolower((string) $this->pdfConfig['page_font']);
+        if ($this->getFontDefinitionFile($defaultFont) === null) {
+            // Nothing to fall back to: the engine reports the missing font
+            return $family;
+        }
+        Yii::log(
+            sprintf('The PDF font "%s" is not installed in %s. The font "%s" is used instead.', $family, $this->pdfConfig['fonts_directory'], $defaultFont),
+            CLogger::LEVEL_WARNING,
+            'application.libraries.admin.pdf'
+        );
+        $this->fontReplacements[$family] = $defaultFont;
+        return $defaultFont;
+    }
+
+    // ------------------------------------------------------------------
+    // Document settings
+    // ------------------------------------------------------------------
+
+    /**
+     * Sets the title of the document.
+     *
+     * @param string $title The title, shown in the title bar of the viewer
+     * @return void
+     */
+    public function SetTitle($title)
+    {
+        $this->documentInfo['title'] = (string) $title;
+        if ($this->engine !== null) {
+            $this->engine->setTitle((string) $title);
+        }
+    }
+
+    /**
+     * Sets the author of the document.
+     *
+     * @param string $author Name of the author
+     * @return void
+     */
+    public function SetAuthor($author)
+    {
+        $this->documentInfo['author'] = (string) $author;
+        if ($this->engine !== null) {
+            $this->engine->setAuthor((string) $author);
+        }
+    }
+
+    /**
+     * Sets the subject of the document.
+     *
+     * @param string $subject The subject
+     * @return void
+     */
+    public function SetSubject($subject)
+    {
+        $this->documentInfo['subject'] = (string) $subject;
+        if ($this->engine !== null) {
+            $this->engine->setSubject((string) $subject);
+        }
+    }
+
+    /**
+     * Sets the keywords of the document.
+     *
+     * @param string $keywords Keywords, separated by spaces
+     * @return void
+     */
+    public function SetKeywords($keywords)
+    {
+        $this->documentInfo['keywords'] = (string) $keywords;
+        if ($this->engine !== null) {
+            $this->engine->setKeywords((string) $keywords);
+        }
+    }
+
+    /**
+     * Sets the application that created the document.
+     *
+     * @param string $creator Name of the application which created the document
+     * @return void
+     */
+    public function SetCreator($creator)
+    {
+        $this->documentInfo['creator'] = (string) $creator;
+        if ($this->engine !== null) {
+            $this->engine->setCreator((string) $creator);
+        }
+    }
+
+    /**
+     * Sets the language of the document and the text direction.
+     *
+     * @param array<string, string> $language a_meta_charset, a_meta_dir (ltr or rtl), a_meta_language, w_page
+     * @return void
+     */
+    public function setLanguageArray($language)
+    {
+        $this->languageArray = (array) $language;
+        $this->rtl = (($this->languageArray['a_meta_dir'] ?? 'ltr') === 'rtl');
+        if ($this->engine !== null) {
+            $this->engine->setLanguageArray($this->languageArray);
+            if (!empty($this->languageArray['a_meta_language'])) {
+                $this->engine->setLanguage((string) $this->languageArray['a_meta_language']);
+            }
+            $this->engine->setFontStyleLanguage((string) $this->getDocumentLanguage());
+            $this->engine->setRTL($this->rtl);
+        }
     }
 
     /**
@@ -542,362 +693,2393 @@ class pdf extends TCPDF
      */
     protected function getDocumentLanguage()
     {
-        return $this->l['a_meta_language'] ?? null;
+        return $this->languageArray['a_meta_language'] ?? null;
     }
 
     /**
+     * Whether the text direction of the document is right-to-left.
      *
-     *
-     * @param string $text
-     * @param $format
-     * @deprecated
-     * @return void
+     * @return bool
      */
-    public function intopdf($text, $format = '')
+    public function getRTL()
     {
-        $text = $this->delete_html($text);
-        $oldformat = $this->FontStyle;
-        $this->SetFont('', $format, $this->FontSizePt);
-        $this->Write(5, $text);
-        $this->ln(5);
-        $this->SetFont('', $oldformat, $this->FontSizePt);
+        return $this->rtl;
     }
 
     /**
+     * Sets the page format of new pages.
      *
-     * Writes a big title in the page + description
-     * @param $title
-     * @param $description
+     * @param string $format Page format, for example A4
+     * @param string $orientation Page orientation: P or L, an empty string keeps the orientation
      * @return void
      */
-    public function titleintopdf($title, $description = '')
+    public function setPageFormat($format, $orientation = '')
     {
-        if (!empty($title)) {
-            $title = $this->delete_html($title);
-            $oldsize = $this->FontSizePt;
-            $this->SetFontSize($oldsize + 4);
-            $this->Line(5, $this->y, ($this->w - 5), $this->y);
-            $this->ln(3);
-            $this->MultiCell('', '', $title, '', 'C', 0);
-            if (!empty($description) && isset($description)) {
-                $description = $this->delete_html($description);
-                $this->ln(7);
-                $this->SetFontSize($oldsize + 2);
-                $this->MultiCell('', '', $description, '', 'C', 0);
-                $this->ln(2);
-            } else {
-                $this->ln(4);
-            }
-            $this->Line(5, $this->y, ($this->w - 5), $this->y);
-            $this->ln(5);
-            $this->SetFontSize($oldsize);
+        if (!empty($format)) {
+            $this->pageFormat = trim((string) $format);
+        }
+        if (!empty($orientation)) {
+            $this->pageOrientation = (strtoupper(substr((string) $orientation, 0, 1)) === 'L') ? 'L' : 'P';
+        }
+        $this->updatePageSize();
+    }
+
+    /**
+     * Sets the page orientation of new pages.
+     *
+     * @param string $orientation Page orientation: P or L
+     * @param bool|string $autopagebreak Whether automatic page breaks are on, an empty string keeps the setting
+     * @param float|string $bottommargin Bottom margin in mm, an empty string keeps the margin
+     * @return void
+     */
+    public function setPageOrientation($orientation, $autopagebreak = '', $bottommargin = '')
+    {
+        if (!empty($orientation)) {
+            $this->pageOrientation = (strtoupper(substr((string) $orientation, 0, 1)) === 'L') ? 'L' : 'P';
+        }
+        $this->updatePageSize();
+        if ($autopagebreak !== '' || $bottommargin !== '') {
+            $this->SetAutoPageBreak(
+                $autopagebreak === '' ? $this->autoPageBreak : (bool) $autopagebreak,
+                $bottommargin === '' ? $this->breakMargin : (float) $bottommargin
+            );
         }
     }
+
     /**
+     * Returns the page orientation of new pages.
      *
-     * Creates a Table with equal cell width and Bold text. Used as Head for equalTable()
-     * @param $array(0=>)
-     * @return void
+     * @return string P or L
      */
-    public function tablehead($array)
+    public function getPageOrientation()
     {
-        //$maxwidth = array();
-        $maxwidth = $this->getEqualWidth($array);
-        $oldStyle = $this->FontStyle;
-        $this->SetFont($this->FontFamily, 'B', $this->FontSizePt);
-        $arraySize = sizeof($array);
-        for ($a = 0; $a < $arraySize; $a++) {
-            for ($b = 0; $b < sizeof($array[$a]); $b++) {
-                $this->Cell($maxwidth, 4, $this->delete_html($array[$a][$b]), 0, 0, 'L');
-            }
-            $this->ln();
-        }
-        $this->ln(5);
-        $this->SetFont($this->FontFamily, $oldStyle, $this->FontSizePt);
+        return $this->pageOrientation;
     }
+
     /**
+     * Calculates the page size from the page format and orientation.
      *
-     * Creates a Table with equal cell width.
-     * @param $array - table array( 0=> array("td", "td", "td"),
-     *                              1=> array("td", "td", "td"))
-     * @param integer $modulo - fills each second row with a light-grey for better visibility. Default is on turn off with 0
      * @return void
      */
-    public function equalTable($array, $modulo = 1)
+    protected function updatePageSize()
     {
-        $maxwidth = $this->getEqualWidth($array);
-        $this->SetFillColor(220, 220, 220);
-        $arraySize = sizeof($array);
-        for ($a = 0; $a < $arraySize; $a++) {
-            if ($modulo) {
-                if ($a % 2 === 0) {
-                    $fill = 0;
-                } else {
-                    $fill = 1;
-                }
-            } else {
-                $fill = 0;
-            }
-            for ($b = 0; $b < sizeof($array[$a]); $b++) {
-                $this->Cell($maxwidth, 4, $this->delete_html($array[$a][$b]), 0, 0, 'L', $fill);
-            }
-            $this->ln();
+        try {
+            $size = $this->getEngine()->page->getPageFormatSize($this->pageFormat, $this->pageOrientation, 'mm');
+            $this->pageWidth = (float) $size[0];
+            $this->pageHeight = (float) $size[1];
+        } catch (\Com\Tecnick\Pdf\Page\Exception $exception) {
+            // Unknown page format: keep the current page size
+            $this->pageFormat = 'A4';
         }
-        $this->ln(5);
     }
+
     /**
+     * Sets the page margins.
      *
-     * Creates a table using the full width of page
-     * @param $array Table array( 0=> array("td", "td", "td"),
-     *                              1=> array("td", "td", "td"))
-     * @param $modulo Fills each second row with a light-grey for better visibility. Default is off, turn on with 1
+     * @param float $left Left margin in mm
+     * @param float $top Top margin in mm
+     * @param float|int $right Right margin in mm, -1 for the same as the left margin
      * @return void
      */
-    public function tableintopdf($array, $modulo = 1)
+    public function SetMargins($left, $top, $right = -1)
     {
-        $maxwidth = array();
-        $maxwidth = $this->getFullWidth($array);
+        $this->leftMargin = (float) $left;
+        $this->topMargin = (float) $top;
+        $this->rightMargin = ($right == -1) ? (float) $left : (float) $right;
+        $this->updateHeaderFooter();
+    }
 
-        $this->SetFillColor(220, 220, 220);
-        $arraySize = sizeof($array);
-        for ($a = 0; $a < $arraySize; $a++) {
-            if ($modulo) {
-                if ($a % 2 === 0) {
-                    $fill = 0;
-                } else {
-                    $fill = 1;
-                }
-            } else {
-                $fill = 0;
-            }
-            $subArraySize = sizeof($array[$a]);
-            for ($b = 0; $b < $subArraySize; $b++) {
-                //echo $maxwidth[$b]." max $b.Spalte<br/>";
-                $this->Cell($maxwidth[$b], 4, $this->delete_html($array[$a][$b]), 0, 0, 'L', $fill);
-            }
-            $this->ln();
+    /**
+     * Returns the page margins.
+     *
+     * @return array<string, float> left, right, top, bottom, header, footer
+     */
+    public function getMargins()
+    {
+        return array(
+            'left' => $this->leftMargin,
+            'right' => $this->rightMargin,
+            'top' => $this->topMargin,
+            'bottom' => $this->breakMargin,
+            'header' => $this->headerMargin,
+            'footer' => $this->footerMargin,
+        );
+    }
+
+    /**
+     * Sets the distance of the header from the top of the page.
+     *
+     * @param float $margin Distance in mm
+     * @return void
+     */
+    public function setHeaderMargin($margin = 10)
+    {
+        $this->headerMargin = (float) $margin;
+        $this->updateHeaderFooter();
+    }
+
+    /**
+     * Sets the distance of the footer from the bottom of the page.
+     *
+     * @param float $margin Distance in mm
+     * @return void
+     */
+    public function setFooterMargin($margin = 10)
+    {
+        $this->footerMargin = (float) $margin;
+        $this->updateHeaderFooter();
+    }
+
+    /**
+     * Switches automatic page breaks on or off.
+     *
+     * @param bool $auto Whether a new page is started when the content reaches the bottom margin
+     * @param float $margin Distance from the bottom of the page at which a page break is triggered, in mm
+     * @return void
+     */
+    public function SetAutoPageBreak($auto, $margin = 0)
+    {
+        $this->autoPageBreak = (bool) $auto;
+        $this->breakMargin = (float) $margin;
+    }
+
+    /**
+     * Switches the page header on or off.
+     *
+     * @param bool $enabled Whether it is printed on the pages added afterwards
+     * @return void
+     */
+    public function setPrintHeader($enabled = true)
+    {
+        $this->printHeader = (bool) $enabled;
+        $this->updateHeaderFooter();
+    }
+
+    /**
+     * Switches the page footer on or off.
+     *
+     * @param bool $enabled Whether it is printed on the pages added afterwards
+     * @return void
+     */
+    public function setPrintFooter($enabled = true)
+    {
+        $this->printFooter = (bool) $enabled;
+        $this->updateHeaderFooter();
+    }
+
+    /**
+     * Sets the content of the page header.
+     *
+     * @param string $logo File name of the logo, an empty string for no logo
+     * @param float $logoWidth Width of the logo in mm
+     * @param string $title Title, printed in bold
+     * @param string $string Text printed below the title
+     * @return void
+     */
+    public function SetHeaderData($logo = '', $logoWidth = 0, $title = '', $string = '')
+    {
+        $this->headerData = array(
+            'logo' => (string) $logo,
+            'logo_width' => (float) $logoWidth,
+            'title' => (string) $title,
+            'string' => (string) $string,
+        );
+        $this->updateHeaderFooter();
+    }
+
+    /**
+     * Returns the content of the page header.
+     *
+     * @return array<string, mixed> logo, logo_width, title, string
+     */
+    public function getHeaderData()
+    {
+        return $this->headerData;
+    }
+
+    /**
+     * Sets the font of the page header.
+     *
+     * @param array $font Family, style and size in points
+     * @return void
+     */
+    public function setHeaderFont($font)
+    {
+        $this->headerFont = array($this->getUsableFont($font[0]), (string) ($font[1] ?? ''), (float) ($font[2] ?? 10));
+        $this->updateHeaderFooter();
+    }
+
+    /**
+     * Returns the font of the page header.
+     *
+     * @return array Family, style and size in points
+     */
+    public function getHeaderFont()
+    {
+        return $this->headerFont;
+    }
+
+    /**
+     * Sets the font of the page footer.
+     *
+     * @param array $font Family, style and size in points
+     * @return void
+     */
+    public function setFooterFont($font)
+    {
+        $this->footerFont = array($this->getUsableFont($font[0]), (string) ($font[1] ?? ''), (float) ($font[2] ?? 8));
+        $this->updateHeaderFooter();
+    }
+
+    /**
+     * Passes the header and footer settings to the engine. They apply to the pages added afterwards.
+     *
+     * @return void
+     */
+    protected function updateHeaderFooter()
+    {
+        if ($this->engine === null) {
+            return;
         }
-        $this->ln(5);
+        $engine = $this->engine;
+        $engine->setPrintHeader($this->printHeader);
+        $engine->setPrintFooter($this->printFooter);
+        $engine->setHeaderFontData($this->headerFont[0], $this->headerFont[1], (float) $this->headerFont[2]);
+        $engine->setFooterFontData($this->footerFont[0], $this->footerFont[1], (float) $this->footerFont[2]);
+        $engine->setHeaderFooterMargins($this->headerMargin, $this->footerMargin, $this->leftMargin, $this->rightMargin);
+        $engine->setPageLabel((string) ($this->languageArray['w_page'] ?? ''));
+
+        $logo = 0;
+        $logoWidth = 0.0;
+        $logoHeight = 0.0;
+        $logoFile = (string) $this->headerData['logo'];
+        if ($logoFile !== '' && is_readable($logoFile) && (float) $this->headerData['logo_width'] > 0) {
+            $size = @getimagesize($logoFile);
+            if (!empty($size[0]) && !empty($size[1])) {
+                try {
+                    $logo = $engine->image->add('@' . file_get_contents($logoFile));
+                    $logoWidth = (float) $this->headerData['logo_width'];
+                    $logoHeight = $logoWidth * $size[1] / $size[0];
+                } catch (\Exception $exception) {
+                    // An image tc-lib-pdf can not read: print the header without logo
+                    $logo = 0;
+                }
+            }
+        }
+        $engine->setHeaderContent($logo, $logoWidth, $logoHeight, (string) $this->headerData['title'], (string) $this->headerData['string']);
     }
+
     /**
+     * Sets the inner space of cells.
      *
-     * creates a table with a bold head using the full width of page
-     * @param $head - head array( 0=> array("th", "th", "th"))
-     * @param $table - table array( 0=> array("td", "td", "td"),
-     *                              1=> array("td", "td", "td"))
-     * @param $modulo - fills each second row with a light-grey for better visibility. Default is on, turn off with 0
+     * @param float|string $left Left padding in mm, an empty string keeps the value
+     * @param float|string $top Top padding in mm, an empty string keeps the value
+     * @param float|string $right Right padding in mm, an empty string keeps the value
+     * @param float|string $bottom Bottom padding in mm, an empty string keeps the value
      * @return void
      */
-    public function headTable($head, $table, $modulo = 1)
+    public function setCellPaddings($left = '', $top = '', $right = '', $bottom = '')
     {
-        $array = array_merge_recursive($head, $table);
-        //print_r($array);
-        $maxwidth = array();
-        $maxwidth = $this->getFullWidth($array);
-
-        $this->SetFillColor(220, 220, 220);
-        $iHeight = 0;
-        $arraySize = sizeof($array);
-        for ($a = 0; $a < $arraySize; $a++) {
-            if ($modulo) {
-                if ($a % 2 === 0) {
-                    $fill = 1;
-                } else {
-                    $fill = 0;
-                }
-            } else {
-                $fill = 0;
+        foreach (array('L' => $left, 'T' => $top, 'R' => $right, 'B' => $bottom) as $side => $value) {
+            if ($value !== '' && $value !== null && $value >= 0) {
+                $this->cellPaddings[$side] = (float) $value;
             }
-            for ($b = 0; $b < sizeof($array[$a]); $b++) {
-                $bEndOfCell = 0;
-                if ($b == sizeof($array[$a]) - 1) {
-                    $bEndOfCell = 1;
+        }
+    }
+
+    /**
+     * Sets the outer space of cells.
+     *
+     * @param float|string $left Left margin in mm, an empty string keeps the value
+     * @param float|string $top Top margin in mm, an empty string keeps the value
+     * @param float|string $right Right margin in mm, an empty string keeps the value
+     * @param float|string $bottom Bottom margin in mm, an empty string keeps the value
+     * @return void
+     */
+    public function setCellMargins($left = '', $top = '', $right = '', $bottom = '')
+    {
+        foreach (array('L' => $left, 'T' => $top, 'R' => $right, 'B' => $bottom) as $side => $value) {
+            if ($value !== '' && $value !== null && $value >= 0) {
+                $this->cellMargins[$side] = (float) $value;
+            }
+        }
+    }
+
+    /**
+     * Sets the height of a line in relation to the font size.
+     *
+     * @param float $ratio The ratio, for example 1.25
+     * @return void
+     */
+    public function setCellHeightRatio($ratio)
+    {
+        $this->cellHeightRatio = (float) $ratio;
+        if ($this->engine !== null) {
+            $this->engine->setLineHeightRatio((float) $ratio);
+        }
+    }
+
+    /**
+     * Sets the display mode of the viewer.
+     *
+     * The mode is kept in this class, so it is not lost when the engine is created again for another font.
+     *
+     * @param string|int $zoom fullpage, fullwidth, real, default or a zoom factor
+     * @param string $layout Page layout, for example SinglePage or OneColumn
+     * @param string $mode Page mode, for example UseNone or UseOutlines
+     * @return void
+     */
+    public function SetDisplayMode($zoom, $layout = 'SinglePage', $mode = 'UseNone')
+    {
+        $this->displayMode = array($zoom, (string) $layout, (string) $mode);
+        if ($this->engine !== null) {
+            $this->engine->setDisplayMode($zoom, (string) $layout, (string) $mode);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Fonts and colours
+    // ------------------------------------------------------------------
+
+    /**
+     * Selects the font of the following text.
+     *
+     * The bold and italic styles a font can not print in the language of the PDF are dropped,
+     * see pdfHelper::removeUnsupportedFontStyles(). A font which is not installed is replaced
+     * by the default font, see getUsableFont().
+     *
+     * @param string $family Font family, an empty string keeps the current family
+     * @param string $style Font style: Empty for regular, or any combination of B, I, U and D
+     * @param float|null $size Font size in points, null or 0 keeps the current size
+     * @return void
+     */
+    public function SetFont($family, $style = '', $size = null)
+    {
+        if (!empty($family)) {
+            $family = $this->getUsableFont($family);
+            if ($this->engine !== null && $this->engine->isTagged() && !$this->isEmbeddableFont($family)) {
+                if (count($this->engine->page->getPages()) > 0) {
+                    throw new \RuntimeException(sprintf('The font %s can not be embedded and can not be used in a tagged PDF.', $family));
                 }
+                // No page yet: a plain PDF can use the font
+                $this->engine = $this->createEngine('');
+                $this->updateHeaderFooter();
+            }
+            $this->fontFamily = $family;
+        }
+        $this->fontStyle = strtoupper((string) pdfHelper::removeUnsupportedFontStyles($this->getDocumentLanguage(), $this->fontFamily, $style));
+        if (!empty($size)) {
+            $this->fontSizePt = (float) $size;
+        }
+    }
 
-                if ($a == 0) {
-                    $oldStyle = $this->FontStyle;
-                    $this->SetFont($this->FontFamily, 'B', $this->FontSizePt);
+    /**
+     * Sets the size of the current font.
+     *
+     * @param float $size Font size in points
+     * @return void
+     */
+    public function SetFontSize($size)
+    {
+        $this->fontSizePt = (float) $size;
+    }
 
-                    if ($maxwidth[$b] > 140) {
-                        $maxwidth[$b] = 130;
-                    }
-                    if ($maxwidth[$b] < 25) {
-                        $maxwidth[$b] = 25;
-                    }
-                    $this->MultiCell($maxwidth[$b], 6, $this->delete_html($array[$a][$b]), 0, 'L', 1, $bEndOfCell);
+    /**
+     * Loads a font, so that HTML content can use it.
+     *
+     * @param string $family Font family
+     * @param string $style Font style: Empty for regular, or any combination of B and I
+     * @return void
+     */
+    public function AddFont($family, $style = '')
+    {
+        $current = array($this->fontFamily, $this->fontStyle);
+        $this->SetFont($family, $style);
+        $this->useFont();
+        $this->fontFamily = $current[0];
+        $this->fontStyle = $current[1];
+    }
 
-                    $this->SetFont($this->FontFamily, $oldStyle, $this->FontSizePt);
-                } else {
-                    if ($a == 1) {
-                        $this->SetFillColor(240, 240, 240);
-                    }
-                    //echo $maxwidth[$b]." max $b.Spalte<br/>";
+    /**
+     * Returns the family of the current font.
+     *
+     * @return string
+     */
+    public function getFontFamily()
+    {
+        return $this->fontFamily;
+    }
 
-                    if ($maxwidth[$b] > 140) {
-                        $maxwidth[$b] = 130;
-                    }
-                    if ($b == 0) {
-                        $iHeight = $this->getStringHeight($maxwidth[$b], $this->delete_html($array[$a][$b]));
-                        $this->MultiCell($maxwidth[$b], $iHeight, $this->delete_html($array[$a][$b]), 0, 'L', $fill, $bEndOfCell);
-                    } else {
-                        $iLines = $this->getStringHeight($maxwidth[$b], $this->delete_html($array[$a][$b]));
-                        if ($iLines > $iHeight) {
-                            $iHeight = $iLines;
+    /**
+     * Returns the style of the current font.
+     *
+     * @return string
+     */
+    public function getFontStyle()
+    {
+        return $this->fontStyle;
+    }
+
+    /**
+     * Returns the size of the current font in points.
+     *
+     * @return float
+     */
+    public function getFontSizePt()
+    {
+        return $this->fontSizePt;
+    }
+
+    /**
+     * Whether the current font contains a character.
+     *
+     * @param string|int $char The character or its Unicode code point
+     * @return bool
+     */
+    public function isCharDefined($char)
+    {
+        $this->useFont();
+        return $this->getEngine()->font->isCharDefined(is_int($char) ? $char : mb_ord((string) $char, 'UTF-8'));
+    }
+
+    /**
+     * Sets whether only the used characters of a font are embedded.
+     *
+     * @param bool $enable Whether only the used characters are embedded
+     * @return void
+     */
+    public function setFontSubsetting($enable = true)
+    {
+        $this->fontSubsetting = (bool) $enable;
+    }
+
+    /**
+     * Selects the current font in the engine and returns its metrics.
+     *
+     * @return array<string, mixed> Font metrics of tc-lib-pdf; "out" is the PDF code that selects the font
+     */
+    protected function useFont()
+    {
+        $engine = $this->getEngine();
+        $style = str_replace(array('U', 'D', 'O'), '', $this->fontStyle);
+        $key = $this->fontFamily . '|' . $style . '|' . $this->fontSizePt;
+        if ($key !== $this->appliedFont || empty($this->fontMetric)) {
+            $this->fontMetric = $engine->font->insert(
+                $engine->pon,
+                $this->fontFamily,
+                $style,
+                (float) $this->fontSizePt,
+                null,
+                null,
+                '',
+                $this->fontSubsetting
+            );
+            $this->appliedFont = $key;
+        }
+        return $this->fontMetric;
+    }
+
+    /**
+     * Returns the height of a line of text in the current font, without cell paddings.
+     *
+     * @return float Height in mm
+     */
+    protected function getLineHeight()
+    {
+        return ($this->fontSizePt / 72 * 25.4) * $this->cellHeightRatio;
+    }
+
+    /**
+     * Returns the space tc-lib-pdf has to add between two lines to get the line height of this class.
+     *
+     * @return float Space in mm
+     */
+    protected function getLineSpace()
+    {
+        $font = $this->useFont();
+        return max(0.0, $this->getLineHeight() - $this->getEngine()->toUnit((float) $font['height']));
+    }
+
+    /**
+     * Converts a colour to web notation.
+     *
+     * @param mixed $col1 Gray level or red component (0-255), an array of components, or a colour in web notation
+     * @param int $col2 Green component, -1 for a gray level
+     * @param int $col3 Blue component, -1 for a gray level
+     * @return string Colour in web notation, for example #ff0000
+     */
+    protected function getColorString($col1, $col2 = -1, $col3 = -1)
+    {
+        if (is_array($col1)) {
+            $components = array_values($col1);
+            $col1 = $components[0] ?? 0;
+            $col2 = $components[1] ?? -1;
+            $col3 = $components[2] ?? -1;
+        }
+        if (is_string($col1) && !is_numeric($col1)) {
+            return $col1;
+        }
+        if ($col2 == -1 || $col3 == -1) {
+            $col2 = $col1;
+            $col3 = $col1;
+        }
+        return sprintf(
+            '#%02x%02x%02x',
+            max(0, min(255, (int) $col1)),
+            max(0, min(255, (int) $col2)),
+            max(0, min(255, (int) $col3))
+        );
+    }
+
+    /**
+     * Sets the colour of backgrounds and filled shapes.
+     *
+     * @param mixed $col1 Gray level or red component (0-255), or an array of components
+     * @param int $col2 Green component
+     * @param int $col3 Blue component
+     * @return void
+     */
+    public function SetFillColor($col1 = 0, $col2 = -1, $col3 = -1)
+    {
+        $this->fillColor = $this->getColorString($col1, $col2, $col3);
+    }
+
+    /**
+     * Sets the colour of text.
+     *
+     * @param mixed $col1 Gray level or red component (0-255), or an array of components
+     * @param int $col2 Green component
+     * @param int $col3 Blue component
+     * @return void
+     */
+    public function SetTextColor($col1 = 0, $col2 = -1, $col3 = -1)
+    {
+        $this->textColor = $this->getColorString($col1, $col2, $col3);
+    }
+
+    /**
+     * Sets the colour of lines and borders.
+     *
+     * @param mixed $col1 Gray level or red component (0-255), or an array of components
+     * @param int $col2 Green component
+     * @param int $col3 Blue component
+     * @return void
+     */
+    public function SetDrawColor($col1 = 0, $col2 = -1, $col3 = -1)
+    {
+        $this->drawColor = $this->getColorString($col1, $col2, $col3);
+    }
+
+    /**
+     * Sets the width of lines and borders.
+     *
+     * @param float $width Width in mm
+     * @return void
+     */
+    public function SetLineWidth($width)
+    {
+        $this->lineWidth = (float) $width;
+    }
+
+    /**
+     * Returns the width of lines and borders.
+     *
+     * @return float Width in mm
+     */
+    public function GetLineWidth()
+    {
+        return $this->lineWidth;
+    }
+
+    /**
+     * Sets the style of lines and borders.
+     *
+     * @param array<string, mixed> $style width (mm), cap, join, dash (0 for solid, or a pattern like "1" or "3,2") and color
+     * @return void
+     */
+    public function SetLineStyle($style)
+    {
+        if (!is_array($style)) {
+            return;
+        }
+        if (isset($style['width'])) {
+            $this->lineWidth = (float) $style['width'];
+        }
+        if (isset($style['cap']) && in_array($style['cap'], array('butt', 'round', 'square'))) {
+            $this->lineCap = $style['cap'];
+        }
+        if (isset($style['join']) && in_array($style['join'], array('miter', 'round', 'bevel'))) {
+            $this->lineJoin = $style['join'];
+        }
+        if (isset($style['dash'])) {
+            $this->lineDash = array();
+            if (!empty($style['dash'])) {
+                foreach (explode(',', (string) $style['dash']) as $length) {
+                    // The lengths of the pattern are in points
+                    $this->lineDash[] = (float) $length / 72 * 25.4;
+                }
+            }
+        }
+        if (isset($style['color']) && is_array($style['color'])) {
+            $this->drawColor = $this->getColorString($style['color']);
+        }
+    }
+
+    /**
+     * Returns the current line style in the format of tc-lib-pdf.
+     *
+     * @param string|null $fillColor Fill colour in web notation, null for the current fill colour
+     * @return array<string, mixed>
+     */
+    protected function getGraphStyle($fillColor = null)
+    {
+        return array(
+            'lineWidth' => $this->lineWidth,
+            'lineCap' => $this->lineCap,
+            'lineJoin' => $this->lineJoin,
+            'dashArray' => $this->lineDash,
+            'dashPhase' => 0,
+            'lineColor' => $this->drawColor,
+            'fillColor' => $fillColor ?? $this->fillColor,
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // Pages and cursor
+    // ------------------------------------------------------------------
+
+    /**
+     * Starts a new page.
+     *
+     * @param string $orientation Page orientation: P or L, an empty string for the current orientation
+     * @param string $format Page format, for example A4, an empty string for the current format
+     * @return void
+     */
+    public function AddPage($orientation = '', $format = '')
+    {
+        if (!empty($orientation) || !empty($format)) {
+            $this->setPageFormat($format, $orientation);
+        }
+        $engine = $this->getEngine();
+        $this->updateHeaderFooter();
+        $font = $this->useFont();
+        $page = $engine->addPage(array(
+            'format' => $this->pageFormat,
+            'orientation' => $this->pageOrientation,
+            'autobreak' => true,
+            'margin' => array(
+                'PL' => $this->leftMargin,
+                'PR' => $this->rightMargin,
+                'CT' => $this->topMargin,
+                'CB' => $this->breakMargin,
+            ),
+        ));
+        $this->pageWidth = (float) $page['width'];
+        $this->pageHeight = (float) $page['height'];
+        $engine->page->addContent($font['out']);
+        $this->x = $this->leftMargin;
+        $this->y = $this->topMargin;
+    }
+
+    /**
+     * Returns the number of the current page, starting with 1.
+     *
+     * @return int 0 if the document has no page yet
+     */
+    public function getPage()
+    {
+        if ($this->engine === null || count($this->engine->page->getPages()) == 0) {
+            return 0;
+        }
+        return $this->engine->page->getPageId() + 1;
+    }
+
+    /**
+     * Returns the number of pages of the document.
+     *
+     * @return int
+     */
+    public function getNumPages()
+    {
+        return ($this->engine === null) ? 0 : count($this->engine->page->getPages());
+    }
+
+    /**
+     * Moves to the last page of the document.
+     *
+     * @return void
+     */
+    public function lastPage()
+    {
+        $pages = $this->getNumPages();
+        if ($pages > 0) {
+            $this->getEngine()->setCurrentPage($pages - 1);
+        }
+    }
+
+    /**
+     * Returns the width of the page.
+     *
+     * @return float Width in mm
+     */
+    public function getPageWidth()
+    {
+        return $this->pageWidth;
+    }
+
+    /**
+     * Returns the height of the page.
+     *
+     * @return float Height in mm
+     */
+    public function getPageHeight()
+    {
+        return $this->pageHeight;
+    }
+
+    /**
+     * Returns the vertical position below which a page break is triggered.
+     *
+     * @return float Position in mm
+     */
+    protected function getPageBreakTrigger()
+    {
+        return $this->pageHeight - $this->breakMargin;
+    }
+
+    /**
+     * Returns the horizontal cursor position.
+     *
+     * @return float Position in mm
+     */
+    public function GetX()
+    {
+        return $this->x;
+    }
+
+    /**
+     * Returns the vertical cursor position.
+     *
+     * @return float Position in mm
+     */
+    public function GetY()
+    {
+        return $this->y;
+    }
+
+    /**
+     * Sets the horizontal cursor position.
+     *
+     * @param float $x Position in mm, a negative value is measured from the right edge of the page
+     * @param bool $rtloff Not used, kept for the calls of the queXML PDF export
+     * @return void
+     */
+    public function SetX($x, $rtloff = false)
+    {
+        $this->x = ($x >= 0) ? (float) $x : $this->pageWidth + (float) $x;
+    }
+
+    /**
+     * Sets the vertical cursor position.
+     *
+     * @param float $y Position in mm, a negative value is measured from the bottom edge of the page
+     * @param bool $resetx Whether the horizontal position is set to the left margin
+     * @param bool $rtloff Not used, kept for the calls of the queXML PDF export
+     * @return void
+     */
+    public function SetY($y, $resetx = true, $rtloff = false)
+    {
+        if ($resetx) {
+            $this->x = $this->leftMargin;
+        }
+        $this->y = ($y >= 0) ? (float) $y : $this->pageHeight + (float) $y;
+    }
+
+    /**
+     * Sets the cursor position.
+     *
+     * @param float $x Horizontal position in mm
+     * @param float $y Vertical position in mm
+     * @param bool $rtloff Not used, kept for the calls of the queXML PDF export
+     * @return void
+     */
+    public function SetXY($x, $y, $rtloff = false)
+    {
+        $this->SetY($y, false);
+        $this->SetX($x);
+    }
+
+    /**
+     * Moves the cursor to the start of the next line.
+     *
+     * @param float|string $height Height of the line break in mm, an empty string for the height of a line of text
+     * @return void
+     */
+    public function Ln($height = '')
+    {
+        $this->x = $this->leftMargin;
+        $this->y += ($height === '' || $height === null) ? $this->getLineHeight() : (float) $height;
+    }
+
+    /**
+     * Called when content reaches the bottom margin: tells whether a new page is started.
+     *
+     * Child classes can override the method to handle page breaks themselves.
+     *
+     * @return bool
+     */
+    public function AcceptPageBreak()
+    {
+        return $this->autoPageBreak;
+    }
+
+    /**
+     * Starts a new page if content of the given height does not fit on the current page.
+     *
+     * @param float $height Height of the content in mm
+     * @param float|null $y Vertical position of the content in mm, null for the cursor position
+     * @return bool Whether a new page was started
+     */
+    protected function checkPageBreak($height = 0, $y = null)
+    {
+        if ($y === null) {
+            $y = $this->y;
+        }
+        if (($y + $height) > ($this->getPageBreakTrigger() + 0.0001) && $this->AcceptPageBreak()) {
+            $x = $this->x;
+            $this->AddPage();
+            $this->x = $x;
+            return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------
+    // Transactions
+    // ------------------------------------------------------------------
+
+    /**
+     * Saves the state of the document, to return to it with rollbackTransaction().
+     *
+     * Only one transaction can be open: a new transaction commits the open one.
+     *
+     * @return void
+     */
+    public function startTransaction()
+    {
+        $state = get_object_vars($this);
+        unset($state['transaction'], $state['engine']);
+        $this->transaction = array(
+            'state' => $state,
+            'engine' => $this->engine,
+            'snapshot' => ($this->engine === null) ? null : $this->engine->takeSnapshot(),
+        );
+    }
+
+    /**
+     * Keeps the changes made since startTransaction().
+     *
+     * @return void
+     */
+    public function commitTransaction()
+    {
+        $this->transaction = null;
+    }
+
+    /**
+     * Returns to the state of the document saved by startTransaction().
+     *
+     * @param bool $self Not used: the object itself is always restored
+     * @return $this
+     */
+    public function rollbackTransaction($self = false)
+    {
+        if ($this->transaction === null) {
+            return $this;
+        }
+        $transaction = $this->transaction;
+        $this->transaction = null;
+        foreach ($transaction['state'] as $property => $value) {
+            $this->$property = $value;
+        }
+        $this->engine = $transaction['engine'];
+        if ($this->engine !== null && $transaction['snapshot'] !== null) {
+            $this->engine->restoreSnapshot($transaction['snapshot']);
+        }
+        return $this;
+    }
+
+    // ------------------------------------------------------------------
+    // Drawing
+    // ------------------------------------------------------------------
+
+    /**
+     * Adds graphics to the current page. In a tagged PDF they are marked as an artifact.
+     *
+     * @param string $content PDF code
+     * @return void
+     */
+    protected function addGraphics($content)
+    {
+        if ($content === '') {
+            return;
+        }
+        $engine = $this->getEngine();
+        $engine->addArtifactContent(
+            $engine->graph->getStartTransform() . $content . $engine->graph->getStopTransform(),
+            $engine->page->getPageId()
+        );
+    }
+
+    /**
+     * Draws a line.
+     *
+     * @param float $x1 Horizontal position of the first point in mm
+     * @param float $y1 Vertical position of the first point in mm
+     * @param float $x2 Horizontal position of the second point in mm
+     * @param float $y2 Vertical position of the second point in mm
+     * @param array<string, mixed> $style Line style, see SetLineStyle(). The style stays set.
+     * @return void
+     */
+    public function Line($x1, $y1, $x2, $y2, $style = array())
+    {
+        if (!empty($style)) {
+            $this->SetLineStyle($style);
+        }
+        $this->addGraphics($this->getEngine()->graph->getLine((float) $x1, (float) $y1, (float) $x2, (float) $y2, $this->getGraphStyle()));
+    }
+
+    /**
+     * Draws a rectangle.
+     *
+     * @param float $x Horizontal position of the upper left corner in mm
+     * @param float $y Vertical position of the upper left corner in mm
+     * @param float $width Width in mm
+     * @param float $height Height in mm
+     * @param string $style D for the border (default), F for the background, DF for both
+     * @param array|null $borderStyle Line style of the border, see SetLineStyle()
+     * @param array|null $fillColor Fill colour as an array of components. The colour stays set.
+     * @return void
+     */
+    public function Rect($x, $y, $width, $height, $style = '', $borderStyle = array(), $fillColor = array())
+    {
+        if (strpos((string) $style, 'F') !== false && !empty($fillColor)) {
+            $this->SetFillColor($fillColor);
+        }
+        if (!empty($borderStyle) && isset($borderStyle['all'])) {
+            $this->SetLineStyle($borderStyle['all']);
+        }
+        $mode = $this->getPaintMode($style);
+        $this->addGraphics($this->getEngine()->graph->getBasicRect((float) $x, (float) $y, (float) $width, (float) $height, $mode, $this->getGraphStyle()));
+    }
+
+    /**
+     * Draws a polygon.
+     *
+     * @param float[] $points Positions of the corners in mm: x0, y0, x1, y1, ...
+     * @param string $style D for the border (default), F for the background, DF for both
+     * @param array $lineStyle Line style of the border, see SetLineStyle()
+     * @param array $fillColor Fill colour as an array of components. The colour stays set.
+     * @return void
+     */
+    public function Polygon($points, $style = '', $lineStyle = array(), $fillColor = array())
+    {
+        if (strpos((string) $style, 'F') !== false && !empty($fillColor)) {
+            $this->SetFillColor($fillColor);
+        }
+        if (!empty($lineStyle) && isset($lineStyle['all'])) {
+            $this->SetLineStyle($lineStyle['all']);
+        }
+        $points = array_map('floatval', array_values($points));
+        // Close the path
+        $points[] = $points[0];
+        $points[] = $points[1];
+        $graphStyle = $this->getGraphStyle();
+        $this->addGraphics($this->getEngine()->graph->getPolygon($points, $this->getPaintMode($style), array('all' => $graphStyle)));
+    }
+
+    /**
+     * Converts a drawing style to the path painting operator of PDF.
+     *
+     * @param string $style D, F, DF or FD
+     * @return string S (stroke), f (fill) or B (both)
+     */
+    protected function getPaintMode($style)
+    {
+        $style = strtoupper((string) $style);
+        $fill = strpos($style, 'F') !== false;
+        $draw = strpos($style, 'D') !== false || $style === '';
+        if ($fill && $draw) {
+            return 'B';
+        }
+        return $fill ? 'f' : 'S';
+    }
+
+    /**
+     * Returns the PDF code of the background and the border of a cell.
+     *
+     * @param float $x Horizontal position in mm
+     * @param float $y Vertical position in mm
+     * @param float $width Width in mm
+     * @param float $height Height in mm
+     * @param mixed $border 0 for no border, 1 for a frame, a string with the sides (L, T, R, B)
+     *                      or an array of sides => line style, see SetLineStyle()
+     * @param bool $fill Whether the background is painted in the fill colour
+     * @return string PDF code
+     */
+    protected function getCellBox($x, $y, $width, $height, $border, $fill)
+    {
+        $graph = $this->getEngine()->graph;
+        $out = '';
+        if ($fill) {
+            $style = $this->getGraphStyle();
+            $style['lineWidth'] = 0;
+            $out .= $graph->getBasicRect($x, $y, $width, $height, 'f', $style);
+        }
+        if (empty($border)) {
+            return $out;
+        }
+        if (!is_array($border)) {
+            $border = array((($border === 1 || $border === '1' || $border === true) ? 'LTRB' : (string) $border) => array());
+        }
+        foreach ($border as $sides => $sideStyle) {
+            $style = $this->getGraphStyle();
+            if (is_array($sideStyle)) {
+                if (isset($sideStyle['width'])) {
+                    $style['lineWidth'] = (float) $sideStyle['width'];
+                }
+                if (isset($sideStyle['dash'])) {
+                    $style['dashArray'] = array();
+                    if (!empty($sideStyle['dash'])) {
+                        foreach (explode(',', (string) $sideStyle['dash']) as $length) {
+                            $style['dashArray'][] = (float) $length / 72 * 25.4;
                         }
-                        $this->MultiCell($maxwidth[$b], $iHeight, $this->delete_html($array[$a][$b]), 0, 'L', $fill, $bEndOfCell);
                     }
                 }
+                if (isset($sideStyle['color']) && is_array($sideStyle['color'])) {
+                    $style['lineColor'] = $this->getColorString($sideStyle['color']);
+                }
+                if (isset($sideStyle['cap'])) {
+                    $style['lineCap'] = $sideStyle['cap'];
+                }
+            }
+            $sides = strtoupper((string) $sides);
+            if (strpos($sides, 'L') !== false) {
+                $out .= $graph->getLine($x, $y, $x, $y + $height, $style);
+            }
+            if (strpos($sides, 'T') !== false) {
+                $out .= $graph->getLine($x, $y, $x + $width, $y, $style);
+            }
+            if (strpos($sides, 'R') !== false) {
+                $out .= $graph->getLine($x + $width, $y, $x + $width, $y + $height, $style);
+            }
+            if (strpos($sides, 'B') !== false) {
+                $out .= $graph->getLine($x, $y + $height, $x + $width, $y + $height, $style);
             }
         }
-        $this->ln(5);
+        return $out;
     }
-    public function getminwidth($array)
-    {
-        $width = array();
-        $arraySize = sizeof($array);
-        for ($i = 0; $i < $arraySize; $i++) {
-            for ($j = 0; $j < sizeof($array[$i]); $j++) {
-                $stringWidth = 0;
-                $chars = str_split((string) $this->delete_html($array[$i][$j]), 1);
-                foreach ($chars as $char) {
-                    $stringWidth = $stringWidth + $this->GetCharWidth($char);
 
-                    //echo $stringWidth.": ".$char."<br/>";
-                }
-                if ($stringWidth != 0 && $stringWidth < 8) {
-                    $stringWidth = $stringWidth * 3;
-                }
-                if (!isset($width[$j]) || $stringWidth > $width[$j]) {
-                    $width[$j] = $stringWidth;
-                }
-            }
-        }
-        return $width;
-    }
-    public function getmaxwidth($array)
-    {
-        $arraySize = sizeof($array);
-        for ($i = 0; $i < $arraySize; $i++) {
-            for ($j = 0; $j < sizeof($array[$i]); $j++) {
-                if (($i - 1) >= 0) {
-                    if (strlen((string) $this->delete_html($array[($i - 1)][$j])) < strlen((string) $this->delete_html($array[$i][$j]))) {
-                        $width[$j] = strlen((string) $this->delete_html($array[$i][$j]));
-                    }
-                } else {
-                    $width[$j] = strlen((string) $this->delete_html($array[$i][$j]));
-                }
-            }
-        }
-        return ($width);
-    }
     /**
+     * Returns the cell settings of tc-lib-pdf for the paddings of this class.
      *
-     * Gets the width for columns in a table based on their Stringlength and the width of the page...
-     * @param $array
-     * @return array with column width
+     * @return array<string, mixed> Margins and paddings in points
      */
-    public function getFullWidth($array)
+    protected function getEngineCell()
     {
-        $maxlength = array();
-        $width = array();
-        $width = $this->getminwidth($array);
-
-        $margins = $this->getMargins();
-        $deadSpace = $margins['left'] + $margins['right'];
-        $fullWidth = ($this->GetLineWidth() * 1000) - $deadSpace;
-        $factor = $fullWidth / array_sum($width);
-
-        $arraySize = sizeof($width);
-        for ($i = 0; $i < $arraySize; $i++) {
-            $maxlength[$i] = $factor * $width[$i];
-        }
-        return $maxlength;
+        $engine = $this->getEngine();
+        return array(
+            'margin' => array('T' => 0.0, 'R' => 0.0, 'B' => 0.0, 'L' => 0.0),
+            'padding' => array(
+                'T' => $engine->toPoints($this->cellPaddings['T']),
+                'R' => $engine->toPoints($this->cellPaddings['R']),
+                'B' => $engine->toPoints($this->cellPaddings['B']),
+                'L' => $engine->toPoints($this->cellPaddings['L']),
+            ),
+            'borderpos' => PdfEngine::BORDERPOS_DEFAULT,
+        );
     }
-    /**
-     *
-     * gets the width for each column in tables, based on pagewidth and count of columns.
-     * Good for static tables with equal value String-length
-     * @param $array
-     * @return mixed
-     */
-    public function getEqualWidth($array)
-    {
-        $margins = $this->getMargins();
-        $deadSpace = $margins['left'] + $margins['right'];
 
-        $width = ($this->GetLineWidth() * 1000) - $deadSpace;
-        $count = 0;
-        $arraySize = sizeof($array);
-        for ($i = 0; $i < $arraySize; $i++) {
-            for ($j = 0; $j < sizeof($array[$i]); $j++) {
-                if (sizeof($array[$i]) > $count) {
-                    $count = sizeof($array[$i]);
-                }
-            }
+    /**
+     * Returns the PDF code of a text and the height the text needs.
+     *
+     * In a tagged PDF the text is tagged as a paragraph of the current page,
+     * so the code has to be added to the current page.
+     *
+     * @param string $text The text
+     * @param float $x Horizontal position of the cell in mm
+     * @param float $y Vertical position of the cell in mm
+     * @param float $width Width of the cell in mm
+     * @param float $height Height of the cell in mm, 0 for the height of the text
+     * @param string $align Horizontal alignment: L, C, R or J, an empty string for the default of the text direction
+     * @param string $valign Vertical alignment: T, C or B
+     * @param bool $fit Whether the font size is reduced until the text fits into the cell
+     * @return array{0: string, 1: float} PDF code and height in mm, including the cell paddings
+     */
+    protected function getTextBox($text, $x, $y, $width, $height, $align, $valign, $fit = false)
+    {
+        $text = (string) $text;
+        if ($text === '') {
+            return array('', 0.0);
+        }
+        $engine = $this->getEngine();
+        $font = $this->useFont();
+        $content = $engine->getTextCell(
+            txt: $text,
+            posx: (float) $x,
+            posy: (float) $y,
+            width: (float) $width,
+            height: (float) $height,
+            offset: 0,
+            linespace: $this->getLineSpace(),
+            valign: $valign,
+            halign: $align,
+            cell: $this->getEngineCell(),
+            underline: strpos($this->fontStyle, 'U') !== false,
+            linethrough: strpos($this->fontStyle, 'D') !== false,
+            drawcell: false,
+            fit: ($fit && $height > 0) ? 'F' : ''
+        );
+        $box = $engine->getLastCellBBox();
+        $textHeight = (float) ($box['h'] ?? 0);
+        if ($content === '') {
+            return array('', $textHeight);
+        }
+        // The engine does not tag the text of getTextCell(): without a tag screen readers skip it
+        $content = $engine->tagTextContent($content);
+        $content = $engine->graph->getStartTransform()
+            . $font['out']
+            . $engine->color->getPdfFillColor($this->textColor)
+            . $content
+            . $engine->graph->getStopTransform();
+        return array($content, $textHeight);
+    }
+
+    /**
+     * Measures a text in a cell of the given width. Nothing is printed.
+     *
+     * @param string $text The text
+     * @param float $width Width of the cell in mm
+     * @return array{0: float, 1: int} Height of the cell in mm, including the cell paddings, and the number of lines
+     */
+    protected function measureText($text, $width)
+    {
+        $text = (string) $text;
+        $padding = $this->cellPaddings['T'] + $this->cellPaddings['B'];
+        if ($text === '') {
+            return array($this->getLineHeight() + $padding, 1);
+        }
+        $engine = $this->getEngine();
+        $font = $this->useFont();
+        $lineSpace = $this->getLineSpace();
+        // The text is only measured: it must not leave tags in the document
+        $tagging = $engine->suspendPdfUaTagging();
+        $engine->getTextCell(
+            txt: $text,
+            posx: 0,
+            posy: 0,
+            width: (float) $width,
+            height: 0,
+            offset: 0,
+            linespace: $lineSpace,
+            valign: 'T',
+            halign: 'L',
+            cell: $this->getEngineCell(),
+            drawcell: false
+        );
+        $engine->resumePdfUaTagging($tagging);
+        $box = $engine->getLastTextBBox();
+        $fontHeight = $engine->toUnit((float) $font['height']);
+        $lines = 1;
+        if (($fontHeight + $lineSpace) > 0) {
+            $lines = max(1, (int) round(((float) ($box['h'] ?? 0) + $lineSpace) / ($fontHeight + $lineSpace)));
+        }
+        return array(($lines * $this->getLineHeight()) + $padding, $lines);
+    }
+
+    /**
+     * Returns the height a text needs in a cell of the given width.
+     *
+     * @param float $width Width of the cell in mm, 0 for the width up to the right margin
+     * @param string $text The text
+     * @return float Height in mm, including the cell paddings
+     */
+    public function getStringHeight($width, $text)
+    {
+        if (empty($width)) {
+            $width = $this->pageWidth - $this->rightMargin - $this->x;
+        }
+        return $this->measureText($text, $width)[0];
+    }
+
+    /**
+     * Returns the number of lines a text needs in a cell of the given width.
+     *
+     * @param string $text The text
+     * @param float $width Width of the cell in mm, 0 for the width up to the right margin
+     * @return int
+     */
+    public function getNumLines($text, $width = 0)
+    {
+        if (empty($width)) {
+            $width = $this->pageWidth - $this->rightMargin - $this->x;
+        }
+        return $this->measureText($text, $width)[1];
+    }
+
+    /**
+     * Returns the width of a text in the current font.
+     *
+     * @param string $text The text
+     * @return float Width in mm
+     */
+    public function GetStringWidth($text)
+    {
+        $this->useFont();
+        return $this->getEngine()->getTextWidth((string) $text);
+    }
+
+    /**
+     * Prints a cell with one line of text at the cursor position.
+     *
+     * @param float $width Width in mm, 0 for the width up to the right margin
+     * @param float $height Height in mm
+     * @param string $text The text
+     * @param mixed $border Border, see getCellBox()
+     * @param int $ln Where the cursor goes afterwards: 0 to the right, 1 to the start of the next line, 2 below
+     * @param string $align Horizontal alignment: L, C or R, an empty string for the default of the text direction
+     * @param bool $fill Whether the background is painted in the fill colour
+     * @param string $link Not used
+     * @param int $stretch Not used
+     * @param bool $ignoreMinHeight Whether the cell can be lower than a line of text
+     * @param string $calign Not used
+     * @param string $valign Vertical alignment of the text: T, M or C (middle), B
+     * @return void
+     */
+    public function Cell($width, $height = 0, $text = '', $border = 0, $ln = 0, $align = '', $fill = false, $link = '', $stretch = 0, $ignoreMinHeight = false, $calign = 'T', $valign = 'M')
+    {
+        $width = (float) $width;
+        $height = (float) $height;
+        if (!$ignoreMinHeight) {
+            $height = max($height, $this->getLineHeight() + $this->cellPaddings['T'] + $this->cellPaddings['B']);
+        }
+        $this->checkPageBreak($height + $this->cellMargins['T'] + $this->cellMargins['B']);
+        if ($width <= 0) {
+            $width = $this->pageWidth - $this->rightMargin - $this->x;
+        }
+        $x = $this->x + $this->cellMargins['L'];
+        $y = $this->y + $this->cellMargins['T'];
+        $this->addGraphics($this->getCellBox($x, $y, $width, $height, $border, $fill));
+        if ((string) $text !== '') {
+            list($content) = $this->getTextBox($text, $x, $y, $width, $height, $align, $this->getEngineVAlign($valign));
+            $this->getEngine()->page->addContent($content);
+        }
+        $this->moveCursorAfterCell($ln, $x, $y, $width, $height);
+    }
+
+    /**
+     * Prints a cell with text of one or more lines.
+     *
+     * @param float $width Width in mm, 0 for the width up to the right margin
+     * @param float $height Minimum height in mm
+     * @param string $text The text
+     * @param mixed $border Border, see getCellBox()
+     * @param string $align Horizontal alignment: L, C, R or J
+     * @param bool $fill Whether the background is painted in the fill colour
+     * @param int $ln Where the cursor goes afterwards: 0 to the right, 1 to the start of the next line, 2 below
+     * @param float|string $x Horizontal position in mm, an empty string for the cursor position
+     * @param float|string $y Vertical position in mm, an empty string for the cursor position
+     * @param bool $reseth Not used
+     * @param int $stretch Not used
+     * @param bool $ishtml Whether the text is HTML
+     * @param bool $autopadding Not used
+     * @param float $maxh Maximum height in mm, 0 for no limit
+     * @param string $valign Vertical alignment of the text: T, M or B
+     * @param bool $fitcell Whether the font size is reduced until the text fits into the maximum height
+     * @return void
+     */
+    public function MultiCell($width, $height, $text, $border = 0, $align = 'J', $fill = false, $ln = 1, $x = '', $y = '', $reseth = true, $stretch = 0, $ishtml = false, $autopadding = true, $maxh = 0, $valign = 'T', $fitcell = false)
+    {
+        if ($ishtml) {
+            $this->writeHTMLCell($width, $height, $x, $y, $text, $border, $ln, $fill, $reseth, $align, $autopadding);
+            return;
+        }
+        if ($x !== '' && $x !== null) {
+            $this->SetX($x);
+        }
+        if ($y !== '' && $y !== null) {
+            $this->SetY($y, false);
+        }
+        $width = (float) $width;
+        $height = (float) $height;
+        $maxh = (float) $maxh;
+        if ($width <= 0) {
+            $width = $this->pageWidth - $this->rightMargin - $this->x;
+        }
+        $text = (string) $text;
+        $posX = $this->x + $this->cellMargins['L'];
+
+        if ($maxh > 0) {
+            // A cell of a fixed height: the text is aligned in it, and made smaller if it has to fit
+            $cellHeight = max($height, $maxh);
+            $this->checkPageBreak($cellHeight);
+            $posY = $this->y + $this->cellMargins['T'];
+            $this->addGraphics($this->getCellBox($posX, $posY, $width, $cellHeight, $border, $fill));
+            list($content) = $this->getTextBox($text, $posX, $posY, $width, $cellHeight, $align, $this->getEngineVAlign($valign), $fitcell);
+            $this->getEngine()->page->addContent($content);
+            $this->moveCursorAfterCell($ln, $posX, $posY, $width, $cellHeight);
+            return;
         }
 
-        if ($count != 0) {
-            return ($width / $count);
+        $cellHeight = max($height, $this->getStringHeight($width, $text));
+        $pageHeight = $this->getPageBreakTrigger() - $this->topMargin;
+        if ($cellHeight > $pageHeight && $this->autoPageBreak && $this->AcceptPageBreak()) {
+            // Longer than a page: the engine breaks the text over the pages
+            $this->writeLongText($text, $posX, $width, $align);
+            if ($ln == 1) {
+                $this->x = $this->leftMargin;
+            }
+            return;
+        }
+        $this->checkPageBreak($cellHeight);
+        $posY = $this->y + $this->cellMargins['T'];
+        $this->addGraphics($this->getCellBox($posX, $posY, $width, $cellHeight, $border, $fill));
+        list($content) = $this->getTextBox($text, $posX, $posY, $width, 0, $align, 'T');
+        $this->getEngine()->page->addContent($content);
+        $this->moveCursorAfterCell($ln, $posX, $posY, $width, $cellHeight);
+    }
+
+    /**
+     * Prints text which is longer than a page. The engine starts new pages as needed.
+     *
+     * @param string $text The text
+     * @param float $x Horizontal position in mm
+     * @param float $width Width in mm
+     * @param string $align Horizontal alignment: L, C, R or J
+     * @return void
+     */
+    protected function writeLongText($text, $x, $width, $align)
+    {
+        $engine = $this->getEngine();
+        $font = $this->useFont();
+        $engine->page->addContent($font['out'] . $engine->color->getPdfFillColor($this->textColor));
+        $engine->addTextCellXY(
+            txt: (string) $text,
+            pid: -1,
+            posx: (float) $x,
+            posy: $this->y,
+            width: (float) $width,
+            height: 0,
+            offset: 0,
+            linespace: $this->getLineSpace(),
+            valign: 'T',
+            halign: $align,
+            cell: $this->getEngineCell(),
+            drawcell: false
+        );
+        $box = $engine->getLastBBox();
+        $this->y = (float) $box['y'] + (float) $box['h'] + $this->cellPaddings['B'];
+        $engine->page->addContent($engine->color->getPdfFillColor('#000000'));
+    }
+
+    /**
+     * Prints text at the cursor position and moves the cursor to the end of the text.
+     *
+     * @param float $height Line height in mm, not used: the height comes from the font size
+     * @param string $text The text
+     * @return void
+     */
+    public function Write($height, $text)
+    {
+        $this->MultiCell(0, 0, $text, 0, $this->rtl ? 'R' : 'L', false, 2);
+    }
+
+    /**
+     * Converts a vertical alignment of this class to the one of tc-lib-pdf.
+     *
+     * @param string $valign T, M, C or B
+     * @return string T, C or B
+     */
+    protected function getEngineVAlign($valign)
+    {
+        $valign = strtoupper((string) $valign);
+        if ($valign === 'M' || $valign === 'C') {
+            return 'C';
+        }
+        return ($valign === 'B') ? 'B' : 'T';
+    }
+
+    /**
+     * Moves the cursor after a cell was printed.
+     *
+     * @param int $ln 0 to the right of the cell, 1 to the start of the next line, 2 below the cell
+     * @param float $x Horizontal position of the cell in mm
+     * @param float $y Vertical position of the cell in mm
+     * @param float $width Width of the cell in mm
+     * @param float $height Height of the cell in mm
+     * @return void
+     */
+    protected function moveCursorAfterCell($ln, $x, $y, $width, $height)
+    {
+        if ($ln == 1) {
+            $this->x = $this->leftMargin;
+            $this->y = $y + $height + $this->cellMargins['B'];
+        } elseif ($ln == 2) {
+            $this->x = $x - $this->cellMargins['L'];
+            $this->y = $y + $height + $this->cellMargins['B'];
         } else {
-            return false;
+            $this->x = $x + $width + $this->cellMargins['R'];
+            $this->y = $y - $this->cellMargins['T'];
         }
     }
 
+    // ------------------------------------------------------------------
+    // HTML
+    // ------------------------------------------------------------------
 
     /**
-     * Output PDF to the browser to download. Used to replace TCPDF Output
-     * function to ensure cache control is set to no-store
+     * Prepares HTML for the engine.
      *
-     * @param $name string Filename to output
+     * @param string $html The HTML
+     * @return string The HTML with local image files, the line height of plain text and the text direction
+     */
+    protected function prepareHtml($html)
+    {
+        $html = $this->localizeImageSources((string) $html);
+        // The lines of HTML content get the same height as the lines of plain text
+        $attributes = ' style="line-height:' . round($this->cellHeightRatio, 3) . ';"';
+        if ($this->rtl) {
+            $attributes .= ' dir="rtl"';
+        }
+        return '<div' . $attributes . '>' . (string) $html . '</div>';
+    }
+
+    /**
+     * Replaces the URLs of images of this installation with the paths of the image files.
+     *
+     * The engine does not load images from URLs. It reads local files from the upload, themes
+     * and assets directories only, see getReadablePaths(). All other images are left out of the PDF.
+     *
+     * @param string $html The HTML
+     * @return string The HTML with file paths instead of the URLs of this installation
+     */
+    protected function localizeImageSources($html)
+    {
+        if (stripos($html, '<img') === false) {
+            return $html;
+        }
+        $rootDir = rtrim((string) Yii::app()->getConfig('rootdir'), '/\\');
+        $prefixes = array();
+        try {
+            // Without a host, for example on the command line, there is no absolute URL: asking for it raises a PHP warning
+            if (!empty($_SERVER['HTTP_HOST']) || !empty($_SERVER['SERVER_NAME'])) {
+                $prefixes[] = rtrim((string) Yii::app()->getBaseUrl(true), '/') . '/';
+            }
+            $prefixes[] = rtrim((string) Yii::app()->getBaseUrl(false), '/') . '/';
+        } catch (\Throwable $exception) {
+            // No web request: only the public URL and root relative URLs can be resolved
+        }
+        $publicUrl = (string) Yii::app()->getConfig('publicurl');
+        if ($publicUrl !== '') {
+            array_unshift($prefixes, rtrim($publicUrl, '/') . '/');
+        }
+        $prefixes = array_unique(array_filter($prefixes, function ($prefix) {
+            return $prefix !== '/';
+        }));
+        $prefixes[] = '/';
+        $replaced = preg_replace_callback(
+            '/(<img\b[^>]*?\bsrc\s*=\s*)(["\'])(.*?)\2/is',
+            function ($matches) use ($rootDir, $prefixes) {
+                $source = html_entity_decode(trim($matches[3]), ENT_QUOTES, 'UTF-8');
+                if ($source === '' || stripos($source, 'data:') === 0) {
+                    return $matches[0];
+                }
+                foreach ($prefixes as $prefix) {
+                    if (strpos($source, $prefix) !== 0) {
+                        continue;
+                    }
+                    $path = (string) parse_url(substr($source, strlen($prefix)), PHP_URL_PATH);
+                    $file = realpath($rootDir . DIRECTORY_SEPARATOR . rawurldecode($path));
+                    if ($path !== '' && $file !== false && is_file($file)) {
+                        return $matches[1] . $matches[2] . htmlspecialchars($file, ENT_QUOTES, 'UTF-8') . $matches[2];
+                    }
+                }
+                return $matches[0];
+            },
+            $html
+        );
+        return $replaced ?? $html;
+    }
+
+    /**
+     * Whether HTML has content to print: text, images or lines.
+     *
+     * @param string $html The HTML
+     * @return bool
+     */
+    protected function hasHtmlContent($html)
+    {
+        $html = preg_replace('#<style\b[^>]*>.*?</style>#is', '', (string) $html);
+        if (preg_match('#<(img|hr|input|svg)\b#i', (string) $html)) {
+            return true;
+        }
+        $text = html_entity_decode(strip_tags((string) $html), ENT_QUOTES, 'UTF-8');
+        return trim(str_replace("\xC2\xA0", ' ', $text)) !== '';
+    }
+
+    /**
+     * Prints a cell with HTML content.
+     *
+     * The cell is kept on one page. If it does not fit on the current page it starts
+     * on a new page; a cell longer than a page is broken over the pages by the engine.
+     *
+     * @param float $width Width in mm, 0 for the width up to the right margin
+     * @param float $height Minimum height in mm
+     * @param float|string $x Horizontal position in mm, an empty string for the cursor position
+     * @param float|string $y Vertical position in mm, an empty string for the cursor position
+     * @param string $html The HTML
+     * @param mixed $border Border, see getCellBox()
+     * @param int $ln Where the cursor goes afterwards: 0 to the right, 1 to the start of the next line, 2 below
+     * @param bool $fill Whether the background is painted in the fill colour
+     * @param bool $reseth Not used
+     * @param string $align Horizontal alignment: L, C or R, an empty string for the default
+     * @param bool $autopadding Not used
+     * @param string $valign Vertical position of content which is lower than the cell: T (top), M (middle) or B (bottom)
+     * @return void
+     */
+    public function writeHTMLCell($width, $height, $x, $y, $html = '', $border = 0, $ln = 0, $fill = false, $reseth = true, $align = '', $autopadding = true, $valign = 'T')
+    {
+        if ($x !== '' && $x !== null) {
+            $this->SetX($x);
+        }
+        if ($y !== '' && $y !== null) {
+            $this->SetY($y, false);
+        }
+        $width = (float) $width;
+        $height = (float) $height;
+        if ($width <= 0) {
+            $width = $this->pageWidth - $this->rightMargin - $this->x;
+        }
+        $posX = $this->x + $this->cellMargins['L'];
+        $html = (string) $html;
+
+        if (!$this->hasHtmlContent($html)) {
+            // Nothing to print: only the background and the border of the cell
+            $this->checkPageBreak($height);
+            $posY = $this->y + $this->cellMargins['T'];
+            $this->addGraphics($this->getCellBox($posX, $posY, $width, $height, $border, $fill));
+            $this->moveCursorAfterCell($ln, $posX, $posY, $width, $height);
+            return;
+        }
+
+        $engine = $this->getEngine();
+        $align = strtoupper((string) $align);
+        if (in_array($align, array('L', 'C', 'R', 'J'))) {
+            $alignments = array('L' => 'left', 'C' => 'center', 'R' => 'right', 'J' => 'justify');
+            $html = '<div style="text-align:' . $alignments[$align] . '">' . $html . '</div>';
+        }
+        $html = $this->prepareHtml($html);
+        $cell = $this->getEngineCell();
+        $font = $this->useFont();
+        $fontSelection = $font['out'] . $engine->color->getPdfFillColor($this->textColor);
+
+        // Measure the content. It must not leave tags or links in the document: the cell may move to a new page.
+        $contentHeight = $engine->measureHtmlCellHeight($html, $posX, $this->y + $this->cellMargins['T'], $width, $cell);
+        $cellHeight = max($height, $contentHeight);
+
+        $pageHeight = $this->getPageBreakTrigger() - $this->topMargin;
+        if ($cellHeight > $pageHeight && $this->autoPageBreak && $this->AcceptPageBreak()) {
+            // Longer than a page: the engine breaks the content over the pages
+            $engine->page->addContent($fontSelection);
+            $engine->addHTMLCell($html, $posX, $this->y + $this->cellMargins['T'], $width, 0, $cell);
+            $end = $engine->getLastHTMLCellEnd();
+            $this->y = (float) $end['y'] + $this->cellMargins['B'];
+            if ($ln == 1) {
+                $this->x = $this->leftMargin;
+            }
+            return;
+        }
+        $this->checkPageBreak($cellHeight);
+        $posY = $this->y + $this->cellMargins['T'];
+        $this->addGraphics($this->getCellBox($posX, $posY, $width, $cellHeight, $border, $fill));
+        $contentY = $posY;
+        $valign = $this->getEngineVAlign($valign);
+        if ($valign === 'C') {
+            $contentY += max(0.0, ($cellHeight - $contentHeight) / 2);
+        } elseif ($valign === 'B') {
+            $contentY += max(0.0, $cellHeight - $contentHeight);
+        }
+        $engine->page->addContent($fontSelection . $engine->getHTMLCell($html, $posX, $contentY, $width, 0, $cell));
+        $this->moveCursorAfterCell($ln, $posX, $posY, $width, $cellHeight);
+    }
+
+    /**
+     * Prints HTML over the full width of the page. The engine starts new pages as needed.
+     *
+     * @param string $html The HTML
+     * @param bool $ln Whether the cursor moves to the start of the next line afterwards
+     * @param bool $fill Not used
+     * @param bool $reseth Not used
+     * @param bool $cell Whether the cell paddings are applied
+     * @param string $align Horizontal alignment: L, C or R, an empty string for the default
+     * @return void
+     */
+    public function writeHTML($html, $ln = true, $fill = false, $reseth = false, $cell = false, $align = '')
+    {
+        $engine = $this->getEngine();
+        $html = (string) $html;
+        $align = strtoupper((string) $align);
+        if (in_array($align, array('L', 'C', 'R', 'J'))) {
+            $alignments = array('L' => 'left', 'C' => 'center', 'R' => 'right', 'J' => 'justify');
+            $html = '<div style="text-align:' . $alignments[$align] . '">' . $html . '</div>';
+        }
+        $html = $this->prepareHtml($html);
+        $font = $this->useFont();
+        $engine->page->addContent($font['out'] . $engine->color->getPdfFillColor($this->textColor));
+        $engine->addHTMLCell(
+            $html,
+            $this->leftMargin,
+            $this->y,
+            $this->pageWidth - $this->leftMargin - $this->rightMargin,
+            0,
+            $cell ? $this->getEngineCell() : null
+        );
+        $end = $engine->getLastHTMLCellEnd();
+        $this->y = (float) $end['y'];
+        $this->x = $this->leftMargin;
+    }
+
+    /**
+     * Prints a complete HTML page, as the print answers page of a survey theme.
+     *
+     * Only the body of the page is printed. The style sheets of the page are made for browsers,
+     * so they are dropped: the PDF gets the styles of getHtmlPageStyle(). Style attributes are kept.
+     *
+     * @param string $html The HTML page
+     * @return void
+     */
+    public function writeHtmlPage($html)
+    {
+        $html = $this->getHtmlPageBody((string) $html);
+        $this->writeHTML($this->getHtmlPageStyle() . $html, true, false, false, false, '');
+    }
+
+    /**
+     * Returns the part of an HTML page which is printed in the PDF.
+     *
+     * The body is taken, without comments and without the elements a PDF can not show: style sheets,
+     * scripts, forms and their controls. The elements are searched as plain text: a regular expression
+     * over a whole element fails on a big page (PCRE limits), which would leave an empty PDF.
+     *
+     * @param string $html The HTML page
+     * @return string The HTML to print
+     */
+    protected function getHtmlPageBody($html)
+    {
+        $html = (string) $html;
+        if (preg_match('#<body\b[^>]*>#i', $html, $matches, PREG_OFFSET_CAPTURE)) {
+            $start = $matches[0][1] + strlen($matches[0][0]);
+            $end = strripos($html, '</body');
+            $html = ($end !== false && $end >= $start) ? substr($html, $start, $end - $start) : substr($html, $start);
+        }
+        // Comments first: they may contain tags
+        $html = $this->removeHtmlParts($html, '<!--', '-->');
+        foreach (array('style', 'script', 'noscript', 'head', 'title', 'form', 'button', 'select', 'textarea', 'svg') as $tag) {
+            $html = $this->removeHtmlElements($html, $tag);
+        }
+        return preg_replace('#<(link|meta|input)\b[^>]*>#i', '', $html) ?? $html;
+    }
+
+    /**
+     * Removes all parts of a text between a start and an end mark, with the marks.
+     *
+     * @param string $html The text
+     * @param string $startMark Start of a part, for example the start of a comment
+     * @param string $endMark End of a part. A part without an end goes to the end of the text.
+     * @return string The text without the parts
+     */
+    protected function removeHtmlParts($html, $startMark, $endMark)
+    {
+        $result = '';
+        $offset = 0;
+        while (($start = strpos($html, $startMark, $offset)) !== false) {
+            $result .= substr($html, $offset, $start - $offset);
+            $end = strpos($html, $endMark, $start + strlen($startMark));
+            if ($end === false) {
+                return $result;
+            }
+            $offset = $end + strlen($endMark);
+        }
+        return $result . substr($html, $offset);
+    }
+
+    /**
+     * Removes all elements of one tag name from HTML, with their content.
+     *
+     * @param string $html The HTML
+     * @param string $tag Tag name, for example "script"
+     * @return string The HTML without the elements. An element without an end tag goes to the end of the HTML.
+     */
+    protected function removeHtmlElements($html, $tag)
+    {
+        $result = '';
+        $offset = 0;
+        $pattern = '#<' . preg_quote($tag, '#') . '(?=[\s>/])[^>]*>#i';
+        while (preg_match($pattern, $html, $matches, PREG_OFFSET_CAPTURE, $offset) === 1) {
+            $start = $matches[0][1];
+            $result .= substr($html, $offset, $start - $offset);
+            $end = stripos($html, '</' . $tag, $start + strlen($matches[0][0]));
+            if ($end === false) {
+                return $result;
+            }
+            $close = strpos($html, '>', $end);
+            if ($close === false) {
+                return $result;
+            }
+            $offset = $close + 1;
+        }
+        return $result . substr($html, $offset);
+    }
+
+    /**
+     * Returns the styles of the HTML pages printed with writeHtmlPage().
+     *
+     * @return string A style element
+     */
+    protected function getHtmlPageStyle()
+    {
+        $size = $this->fontSizePt;
+        return '<style>'
+            . 'h1 {font-size:' . round($size * 1.5, 1) . 'pt; font-weight:bold; margin-top:0; margin-bottom:4mm;}'
+            . 'h2 {font-size:' . round($size * 1.3, 1) . 'pt; font-weight:bold; margin-top:4mm; margin-bottom:2mm;}'
+            . 'h3 {font-size:' . round($size * 1.15, 1) . 'pt; font-weight:bold; margin-top:3mm; margin-bottom:1mm;}'
+            . 'small {font-size:' . round($size * 0.8, 1) . 'pt;}'
+            . 'div.question-container-printanswers {margin-top:4mm;}'
+            . 'th {font-weight:bold; text-align:left;}'
+            . 'td, th {padding:0.5mm 1mm;}'
+            . '</style>';
+    }
+
+    // ------------------------------------------------------------------
+    // Images, barcodes and bookmarks
+    // ------------------------------------------------------------------
+
+    /**
+     * Prints an image.
+     *
+     * With automatic page breaks an image which is higher than a page is made smaller, and an image
+     * which does not fit on the rest of the page is printed at the top of a new page.
+     *
+     * @param string $file File name of the image, or "@" followed by the image data
+     * @param float|string $x Horizontal position in mm, an empty string for the cursor position
+     * @param float|string $y Vertical position in mm, an empty string for the cursor position
+     * @param float $width Width in mm, 0 to calculate it from the height
+     * @param float $height Height in mm, 0 to calculate it from the width
+     * @param string $type Not used
+     * @param string $link Not used
+     * @param string $align Not used
+     * @param bool $resize Not used
+     * @param int $dpi Not used
+     * @param string $palign Position on the page: L at the left margin, C centred, R at the right margin, an empty string for $x
+     * @param bool $ismask Not used
+     * @param mixed $imgmask Not used
+     * @param mixed $border Not used
+     * @param mixed $fitbox Not used
+     * @param bool $hidden Not used
+     * @param bool $fitonpage Not used
+     * @param bool $alt Not used
+     * @param array $altimgs Not used
+     * @param string $description Text alternative of the image for screen readers. Without it the image is an artifact.
+     * @return void
+     */
+    public function Image($file, $x = '', $y = '', $width = 0, $height = 0, $type = '', $link = '', $align = '', $resize = false, $dpi = 300, $palign = '', $ismask = false, $imgmask = false, $border = 0, $fitbox = false, $hidden = false, $fitonpage = false, $alt = false, $altimgs = array(), $description = '')
+    {
+        $file = (string) $file;
+        if ($file === '') {
+            return;
+        }
+        if ($file[0] !== '@') {
+            if (!is_readable($file)) {
+                return;
+            }
+            $file = '@' . file_get_contents($file);
+        }
+        $size = @getimagesizefromstring(substr($file, 1));
+        if (empty($size[0]) || empty($size[1])) {
+            return;
+        }
+        $width = (float) $width;
+        $height = (float) $height;
+        if ($width <= 0 && $height <= 0) {
+            // 72 dpi, as the image scale of 1
+            $width = $size[0] / 72 * 25.4;
+        }
+        if ($width <= 0) {
+            $width = $height * $size[0] / $size[1];
+        }
+        if ($height <= 0) {
+            $height = $width * $size[1] / $size[0];
+        }
+        if ($this->autoPageBreak) {
+            $printableHeight = $this->getPageBreakTrigger() - $this->topMargin;
+            if ($printableHeight > 0 && $height > $printableHeight) {
+                $width = $width * $printableHeight / $height;
+                $height = $printableHeight;
+            }
+        }
+        $posX = ($x === '' || $x === null) ? $this->x : (float) $x;
+        $posY = ($y === '' || $y === null) ? $this->y : (float) $y;
+        if ($this->checkPageBreak($height, $posY)) {
+            $posY = $this->y;
+        }
+        $palign = strtoupper((string) $palign);
+        if ($palign === 'C') {
+            $posX = ($this->pageWidth - $width) / 2;
+        } elseif ($palign === 'R') {
+            $posX = $this->pageWidth - $this->rightMargin - $width;
+        } elseif ($palign === 'L') {
+            $posX = $this->leftMargin;
+        }
+
+        $engine = $this->getEngine();
+        $imageId = $engine->image->add($file);
+        $content = $engine->image->getSetImage($imageId, $posX, $posY, $width, $height, $this->pageHeight);
+        $pageId = $engine->page->getPageId();
+        if ((string) $description !== '' && $engine->isTagged()) {
+            // The box of the figure is in points, measured from the bottom left corner of the page
+            $engine->addTaggedFigureContent(
+                $content,
+                $pageId,
+                (string) $description,
+                array(
+                    $engine->toPoints($posX),
+                    $engine->toPoints($this->pageHeight - $posY - $height),
+                    $engine->toPoints($posX + $width),
+                    $engine->toPoints($this->pageHeight - $posY),
+                )
+            );
+        } else {
+            $engine->addArtifactContent($content, $pageId);
+        }
+        $this->y = $posY + $height;
+    }
+
+    /**
+     * Prints a linear barcode.
+     *
+     * @param string $code The value of the barcode
+     * @param string $type Type of the barcode, for example I25, CODABAR or C128
+     * @param float|string $x Horizontal position in mm, an empty string for the cursor position
+     * @param float|string $y Vertical position in mm, an empty string for the cursor position
+     * @param float $width Width of the area in mm
+     * @param float $height Height in mm
+     * @param float|string $xres Width of the smallest bar in mm, an empty string for 0.4 mm
+     * @param array $style align (L, C or R: position in the area), stretch (fill the width of the area) and bgcolor
+     * @param string $align Where the cursor goes afterwards: N to the start of the next line, B to the bottom right of the area
+     * @return void
+     */
+    public function write1DBarcode($code, $type, $x = '', $y = '', $width = 0, $height = 0, $xres = '', $style = array(), $align = '')
+    {
+        $posX = ($x === '' || $x === null) ? $this->x : (float) $x;
+        $posY = ($y === '' || $y === null) ? $this->y : (float) $y;
+        $width = (float) $width;
+        $height = (float) $height;
+        $engine = $this->getEngine();
+        $barcode = $engine->barcode->getBarcodeObj((string) $type, (string) $code, -1, -1, 'black', array(0, 0, 0, 0));
+        $data = $barcode->getArray();
+        $columns = max(1, (int) $data['ncols']);
+        $moduleWidth = ($xres === '' || $xres === null || $xres <= 0) ? 0.4 : (float) $xres;
+        $barcodeWidth = $columns * $moduleWidth;
+        if (!empty($style['stretch']) || $barcodeWidth > $width) {
+            $barcodeWidth = $width;
+            $moduleWidth = $width / $columns;
+        }
+        $position = strtoupper((string) ($style['align'] ?? ''));
+        if ($position === 'R') {
+            $startX = $posX + $width - $barcodeWidth;
+        } elseif ($position === 'L') {
+            $startX = $posX;
+        } else {
+            $startX = $posX + (($width - $barcodeWidth) / 2);
+        }
+
+        $out = '';
+        if (!empty($style['bgcolor']) && is_array($style['bgcolor'])) {
+            $background = $this->getGraphStyle($this->getColorString($style['bgcolor']));
+            $background['lineWidth'] = 0;
+            $out .= $engine->graph->getBasicRect($posX, $posY, $width, $height, 'f', $background);
+        }
+        $bars = $this->getGraphStyle('#000000');
+        $bars['lineWidth'] = 0;
+        $out .= $engine->graph->getStyleCmd($bars);
+        foreach ($barcode->getBarsArrayXYWH() as $bar) {
+            $out .= $engine->graph->getBasicRect(
+                $startX + ((float) $bar[0] * $moduleWidth),
+                $posY,
+                (float) $bar[2] * $moduleWidth,
+                $height,
+                'f'
+            );
+        }
+        $this->addGraphics($out);
+
+        if (strtoupper((string) $align) === 'N') {
+            $this->x = $this->leftMargin;
+            $this->y = $posY + $height;
+        } else {
+            $this->x = $posX + $width;
+            $this->y = $posY + $height;
+        }
+    }
+
+    /**
+     * Adds a bookmark for the current position.
+     *
+     * @param string $text Title of the bookmark
+     * @param int $level Level of the bookmark, 0 for the top level
+     * @param float $y Vertical position in mm, -1 for the cursor position
+     * @return void
+     */
+    public function Bookmark($text, $level = 0, $y = -1)
+    {
+        $this->getEngine()->setBookmark(
+            (string) $text,
+            '',
+            (int) $level,
+            -1,
+            0,
+            ($y == -1) ? $this->y : (float) $y
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // Output
+    // ------------------------------------------------------------------
+
+    /**
+     * Returns the PDF document.
+     *
+     * @param string $name File name of the document. It is the title of a document without title.
+     * @return string
+     */
+    public function getPdfString($name = '')
+    {
+        if ($this->getNumPages() == 0) {
+            $this->AddPage();
+        }
+        if ($this->documentInfo['title'] === '') {
+            // A tagged PDF needs a title
+            $title = pathinfo((string) $name, PATHINFO_FILENAME);
+            $this->SetTitle($title !== '' ? $title : (string) Yii::app()->getConfig('sitename'));
+        }
+        return $this->getEngine()->getOutPDFString();
+    }
+
+    /**
+     * Sends the PDF to the browser, saves it or returns it.
+     *
+     * @param string $name File name
+     * @param string $dest I: show in the browser, D: download, F: save to the file $name, S: return the document
+     * @return string The document for S, an empty string otherwise
+     */
+    public function Output($name = 'doc.pdf', $dest = 'I')
+    {
+        $dest = strtoupper((string) $dest);
+        $document = $this->getPdfString($name);
+        switch ($dest) {
+            case 'S':
+                return $document;
+            case 'F':
+                file_put_contents($name, $document);
+                return '';
+            case 'D':
+                $this->sendDocument($name, $document, true);
+                return '';
+            default:
+                $this->sendDocument($name, $document, false);
+                return '';
+        }
+    }
+
+    /**
+     * Output PDF to the browser to download, with cache control set to no-store.
+     *
+     * @param string $name Filename to output
+     * @return void
      */
     public function write_out($name)
     {
-        if ($this->state < 3) {
-            $this->Close();
-        }
+        $this->sendDocument($name, $this->getPdfString($name), true);
+    }
 
-        // download PDF as file
-        if (ob_get_contents()) {
-            $this->Error('Some data has already been output, can\'t send PDF file');
+    /**
+     * Sends the PDF to the browser. Sensitive data: the document must not be stored in a cache.
+     *
+     * @param string $name File name
+     * @param string $document The PDF document
+     * @param bool $download Whether the browser downloads the document instead of showing it
+     * @return void
+     * @throws \RuntimeException if output was sent already
+     */
+    protected function sendDocument($name, $document, $download)
+    {
+        if (ob_get_contents() || headers_sent()) {
+            throw new \RuntimeException('Some data has already been output, can\'t send PDF file');
         }
-        header('Content-Description: File Transfer');
-        if (headers_sent()) {
-            $this->Error('Some data has already been output to browser, can\'t send PDF file');
-        }
+        $name = basename((string) $name);
         header('Cache-Control: no-store, no-cache, private, must-revalidate, post-check=0, pre-check=0, max-age=1');
         header('Pragma: no-cache');
         header('Expires: Sat, 26 Jul 1997 05:00:00 GMT'); // Date in the past
         header('Last-Modified: ' . gmdate('D, d M Y H:i:s') . ' GMT');
-        // force download dialog
-        if (strpos(php_sapi_name(), 'cgi') === false) {
-            header('Content-Type: application/force-download');
-            header('Content-Type: application/octet-stream', false);
-            header('Content-Type: application/download', false);
-            header('Content-Type: application/pdf', false);
+        header('Content-Type: application/pdf');
+        if ($download) {
+            header('Content-Description: File Transfer');
+            header('Content-Disposition: attachment; filename="' . rawurlencode($name) . '"; '
+                . 'filename*=UTF-8\'\'' . rawurlencode($name));
+            header('Content-Transfer-Encoding: binary');
         } else {
-            header('Content-Type: application/pdf');
+            header('Content-Disposition: inline; filename="' . rawurlencode($name) . '"; '
+                . 'filename*=UTF-8\'\'' . rawurlencode($name));
         }
-        // use the Content-Disposition header to supply a recommended filename
-        header('Content-Disposition: attachment; filename="' . rawurlencode(basename($name)) . '"; ' .
-            'filename*=UTF-8\'\'' . rawurlencode(basename($name)));
-        header('Content-Transfer-Encoding: binary');
-        TCPDF_STATIC::sendOutputData($this->getBuffer(), $this->bufferlen);
+        header('Content-Length: ' . strlen($document));
+        echo $document;
     }
 
+    // ------------------------------------------------------------------
+    // Content of the LimeSurvey exports
+    // ------------------------------------------------------------------
+
+    /**
+     * Removes HTML tags and decodes HTML entities.
+     *
+     * @param string $text The text
+     * @return string
+     */
     public function delete_html($text)
     {
         $text = html_entity_decode((string) $text, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401, 'UTF-8');
         $text = str_replace("\t", ' ', $text);
         return strip_tags($text);
     }
+
     /**
+     * Returns text as HTML, without tags and with special characters escaped.
      *
+     * @param string $text Text which may contain HTML
+     * @return string
+     */
+    protected function getPlainHtml($text)
+    {
+        return nl2br(htmlspecialchars(trim((string) $this->delete_html($text)), ENT_QUOTES, 'UTF-8'));
+    }
+
+    /**
+     * Prints HTML over the full width of the page at the cursor position.
+     *
+     * @param string $html The HTML
+     * @return void
+     */
+    protected function writeHtmlBlock($html)
+    {
+        $this->x = $this->leftMargin;
+        $this->writeHTMLCell(0, 0, '', '', $html, 0, 1, false, true, '');
+    }
+
+    /**
+     * Prints a line of text.
+     *
+     * @param string $text The text
+     * @param string $format Font style
+     * @deprecated
+     * @return void
+     */
+    public function intopdf($text, $format = '')
+    {
+        $text = $this->delete_html($text);
+        $oldformat = $this->fontStyle;
+        $this->SetFont('', $format, $this->fontSizePt);
+        $this->Write(5, $text);
+        $this->Ln(5);
+        $this->SetFont('', $oldformat, $this->fontSizePt);
+    }
+
+    /**
+     * Writes a big title in the page + description
+     *
+     * @param string $title The title
+     * @param string $description Text printed below the title
+     * @return void
+     */
+    public function titleintopdf($title, $description = '')
+    {
+        if (empty($title)) {
+            return;
+        }
+        $titleSize = $this->fontSizePt + 4;
+        $descriptionSize = $this->fontSizePt + 2;
+        $this->Line(5, $this->y, ($this->pageWidth - 5), $this->y);
+        $this->Ln(3);
+        $html = '<h2 style="text-align:center;font-weight:normal;font-size:' . $titleSize . 'pt;margin:0;">'
+            . $this->getPlainHtml($title) . '</h2>';
+        $this->writeHtmlBlock($html);
+        if (!empty($description)) {
+            $this->Ln(4);
+            $html = '<p style="text-align:center;font-size:' . $descriptionSize . 'pt;margin:0;">'
+                . $this->getPlainHtml($description) . '</p>';
+            $this->writeHtmlBlock($html);
+            $this->Ln(2);
+        } else {
+            $this->Ln(4);
+        }
+        $this->Line(5, $this->y, ($this->pageWidth - 5), $this->y);
+        $this->Ln(5);
+    }
+
+    /**
+     * Returns the HTML of a table.
+     *
+     * @param array $head Rows of the table head: array(0 => array("th", "th", "th"))
+     * @param array $rows Rows of the table: array(0 => array("td", "td", "td"), 1 => array("td", "td", "td"))
+     * @param float[] $widths Widths of the columns in mm
+     * @param bool $striped Whether every second row gets a light gray background
+     * @param bool $bold Whether the text of the table is bold
+     * @return string
+     */
+    protected function getTableHtml($head, $rows, $widths, $striped, $bold = false)
+    {
+        $padding = 'padding:0.6mm 1mm;';
+        $columns = count($widths);
+        $html = '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;">';
+        if (!empty($head)) {
+            $html .= '<thead>';
+            foreach ($head as $row) {
+                $html .= '<tr style="background-color:#dcdcdc;">';
+                $row = array_values((array) $row);
+                for ($column = 0; $column < $columns; $column++) {
+                    $html .= '<th style="width:' . round($widths[$column], 2) . 'mm;text-align:left;font-weight:bold;' . $padding . '">'
+                        . $this->getPlainHtml($row[$column] ?? '') . '</th>';
+                }
+                $html .= '</tr>';
+            }
+            $html .= '</thead>';
+        }
+        $html .= '<tbody>';
+        $rowNumber = 0;
+        foreach ($rows as $row) {
+            $background = ($striped && $rowNumber % 2 === 1) ? ' style="background-color:#f0f0f0;"' : '';
+            $html .= '<tr' . $background . '>';
+            $row = array_values((array) $row);
+            for ($column = 0; $column < $columns; $column++) {
+                $html .= '<td style="width:' . round($widths[$column], 2) . 'mm;' . ($bold ? 'font-weight:bold;' : '') . $padding . '">'
+                    . $this->getPlainHtml($row[$column] ?? '') . '</td>';
+            }
+            $html .= '</tr>';
+            $rowNumber++;
+        }
+        $html .= '</tbody></table>';
+        return $html;
+    }
+
+    /**
+     * Prints a table at the cursor position.
+     *
+     * @param array $head Rows of the table head
+     * @param array $rows Rows of the table
+     * @param float[] $widths Widths of the columns in mm
+     * @param bool $striped Whether every second row gets a light gray background
+     * @param bool $bold Whether the text of the table is bold
+     * @return void
+     */
+    protected function writeTable($head, $rows, $widths, $striped, $bold = false)
+    {
+        if (empty($widths) || (empty($head) && empty($rows))) {
+            return;
+        }
+        $this->x = $this->leftMargin;
+        // A table can be longer than a page: the engine breaks it between the rows and repeats the head
+        $this->checkPageBreak($this->getLineHeight() * 3);
+        $this->writeHTML($this->getTableHtml($head, $rows, $widths, $striped, $bold), true, false, false, false, '');
+        $this->Ln(5);
+    }
+
+    /**
+     * Creates a Table with equal cell width and Bold text. Used as Head for equalTable()
+     *
+     * @param array $array Rows of the table
+     * @return void
+     */
+    public function tablehead($array)
+    {
+        $width = $this->getEqualWidth($array);
+        if (empty($width)) {
+            return;
+        }
+        $this->writeTable(array(), $array, array_fill(0, $this->getColumnCount($array), $width), false, true);
+    }
+
+    /**
+     * Creates a Table with equal cell width.
+     *
+     * @param array $array Table array( 0=> array("td", "td", "td"),
+     *                                  1=> array("td", "td", "td"))
+     * @param integer $modulo Fills each second row with a light-grey for better visibility. Default is on turn off with 0
+     * @return void
+     */
+    public function equalTable($array, $modulo = 1)
+    {
+        $width = $this->getEqualWidth($array);
+        if (empty($width)) {
+            return;
+        }
+        $this->writeTable(array(), $array, array_fill(0, $this->getColumnCount($array), $width), (bool) $modulo);
+    }
+
+    /**
+     * Creates a table using the full width of page
+     *
+     * @param array $array Table array( 0=> array("td", "td", "td"),
+     *                                  1=> array("td", "td", "td"))
+     * @param integer $modulo Fills each second row with a light-grey for better visibility. Default is on, turn off with 0
+     * @return void
+     */
+    public function tableintopdf($array, $modulo = 1)
+    {
+        $this->writeTable(array(), $array, $this->getFullWidth($array), (bool) $modulo);
+    }
+
+    /**
+     * Creates a table with a bold head using the full width of page
+     *
+     * @param array $head Head array( 0=> array("th", "th", "th"))
+     * @param array $table Table array( 0=> array("td", "td", "td"),
+     *                                  1=> array("td", "td", "td"))
+     * @param integer $modulo Fills each second row with a light-grey for better visibility. Default is on, turn off with 0
+     * @return void
+     */
+    public function headTable($head, $table, $modulo = 1)
+    {
+        $array = array_merge(array_values((array) $head), array_values((array) $table));
+        $this->writeTable($head, $table, $this->getFullWidth($array), (bool) $modulo);
+    }
+
+    /**
+     * Returns the number of columns of a table.
+     *
+     * @param array $array Rows of the table
+     * @return int
+     */
+    protected function getColumnCount($array)
+    {
+        $count = 0;
+        foreach ($array as $row) {
+            $count = max($count, count((array) $row));
+        }
+        return $count;
+    }
+
+    /**
+     * Returns the width the text of every column of a table needs.
+     *
+     * @param array $array Rows of the table
+     * @return float[] Widths in mm
+     */
+    public function getminwidth($array)
+    {
+        $width = array();
+        foreach ($array as $row) {
+            foreach (array_values((array) $row) as $column => $text) {
+                $stringWidth = $this->GetStringWidth((string) $this->delete_html($text));
+                if ($stringWidth != 0 && $stringWidth < 8) {
+                    $stringWidth = $stringWidth * 3;
+                }
+                if (!isset($width[$column]) || $stringWidth > $width[$column]) {
+                    $width[$column] = $stringWidth;
+                }
+            }
+        }
+        ksort($width);
+        return $width;
+    }
+
+    /**
+     * Returns the number of characters of the longest text of every column of a table.
+     *
+     * @param array $array Rows of the table
+     * @return int[]
+     */
+    public function getmaxwidth($array)
+    {
+        $width = array();
+        foreach ($array as $row) {
+            foreach (array_values((array) $row) as $column => $text) {
+                $width[$column] = max($width[$column] ?? 0, strlen((string) $this->delete_html($text)));
+            }
+        }
+        return $width;
+    }
+
+    /**
+     * Returns the width of the page between the left and the right margin.
+     *
+     * @return float Width in mm
+     */
+    protected function getContentWidth()
+    {
+        return $this->pageWidth - $this->leftMargin - $this->rightMargin;
+    }
+
+    /**
+     * Gets the width for columns in a table based on their Stringlength and the width of the page...
+     *
+     * @param array $array Rows of the table
+     * @return float[] Widths of the columns in mm
+     */
+    public function getFullWidth($array)
+    {
+        $width = $this->getminwidth($array);
+        $sum = array_sum($width);
+        $fullWidth = $this->getContentWidth();
+        if ($sum <= 0) {
+            $columns = max(1, count($width));
+            return array_fill(0, $columns, $fullWidth / $columns);
+        }
+        // A very long text must not leave the other columns without space
+        $minimum = min(25, $fullWidth / count($width));
+        $widths = array();
+        foreach ($width as $column => $columnWidth) {
+            $widths[$column] = max($minimum, $columnWidth / $sum * $fullWidth);
+        }
+        $factor = $fullWidth / array_sum($widths);
+        foreach ($widths as $column => $columnWidth) {
+            $widths[$column] = $columnWidth * $factor;
+        }
+        return $widths;
+    }
+
+    /**
+     * Gets the width for each column in tables, based on pagewidth and count of columns.
+     * Good for static tables with equal value String-length
+     *
+     * @param array $array Rows of the table
+     * @return float|false Width of a column in mm, false for a table without columns
+     */
+    public function getEqualWidth($array)
+    {
+        $count = $this->getColumnCount($array);
+        if ($count == 0) {
+            return false;
+        }
+        return $this->getContentWidth() / $count;
+    }
+
+    /**
      * Create Answer PDF document, set metadata and set title
+     *
      * @param array $aSurveyInfo - Survey Information (preventing from passing to methods every time)
      * @param array $aPdfLanguageSettings - Pdf language settings
      * @param string $sSiteName - LimeSurvey site name (header and metadata)
      * @param string $sSurveyName - Survey name (header, metadata and title),
-     * @param string $sDefaultHeaderString - TCPDF header string
+     * @param string $sDefaultHeaderString - Header string
      * @return void
      */
     public function initAnswerPDF($aSurveyInfo, $aPdfLanguageSettings, $sSiteName, $sSurveyName, $sDefaultHeaderString = '')
@@ -906,16 +3088,18 @@ class pdf extends TCPDF
             $sDefaultHeaderString = $sSurveyName;
         }
 
-        $this->_aSurveyInfo = $aSurveyInfo;
+        $this->answerSurveyInfo = $aSurveyInfo;
         $this->SetAuthor($sSiteName);
         $this->SetTitle($sSurveyName);
         $this->SetSubject($sSurveyName);
         $this->SetKeywords($sSurveyName);
 
-        $this->SetFont($aPdfLanguageSettings['pdffont']);
-        $this->_ibaseAnswerFontSize = $aPdfLanguageSettings['pdffontsize'];
-        $this->_iCellHeight = ceil($this->_ibaseAnswerFontSize / 2);
         $this->setLanguageArray($aPdfLanguageSettings['lg']);
+        $this->SetFont($aPdfLanguageSettings['pdffont']);
+        $this->baseAnswerFontSize = (float) $aPdfLanguageSettings['pdffontsize'];
+        $this->answerCellHeight = ceil($this->baseAnswerFontSize / 2);
+        $this->setHeaderFont(array($aPdfLanguageSettings['pdffont'], '', $this->headerFont[2]));
+        $this->setFooterFont(array($aPdfLanguageSettings['pdffont'], '', $this->footerFont[2]));
 
         $this->addHeader($aPdfLanguageSettings, $sSiteName, $sDefaultHeaderString);
         $this->AddPage();
@@ -925,46 +3109,55 @@ class pdf extends TCPDF
     }
 
     /**
+     * Returns HTML content cleaned for the PDF.
      *
+     * @param string $html The HTML
+     * @return string
+     */
+    protected function getPurifiedHtml($html)
+    {
+        $purifier = new CHtmlPurifier();
+        return html_entity_decode((string) stripJavaScript($purifier->purify($html)), ENT_COMPAT);
+    }
+
+    /**
      * Add title to pdf
+     *
      * @param string $sTitle - Title
      * @param string $sSubtitle - Subtitle
      * @return void
      */
     public function addTitle($sTitle, $sSubtitle = "")
     {
-        if (Yii::app()->getConfig('pdfshowsurveytitle') == 'Y') {
-            if (!empty($sTitle)) {
-                $this->ln(1);
-                $this->SetFontSize($this->_ibaseAnswerFontSize + 6);
-                $oPurifier = new CHtmlPurifier();
-                $sTitleHTML = html_entity_decode((string) stripJavaScript($oPurifier->purify($sTitle)), ENT_COMPAT);
-                $this->WriteHTMLCell(0, $this->_iCellHeight, $this->getX(), $this->getY(), $sTitleHTML, 0, 1, false, true, 'C');
-                if (!empty($sSubtitle)) {
-                    $this->ln(1);
-                    $this->SetFontSize($this->_ibaseAnswerFontSize + 2);
-                    $sSubtitleHTML = html_entity_decode((string) stripJavaScript($oPurifier->purify($sSubtitle)), ENT_COMPAT);
-                    $this->WriteHTMLCell(0, $this->_iCellHeight, $this->getX(), $this->getY(), $sSubtitleHTML, 0, 1, false, true, 'C');
-                }
-                $this->ln(6);
-                $this->SetFontSize($this->_ibaseAnswerFontSize);
-            }
+        if (Yii::app()->getConfig('pdfshowsurveytitle') != 'Y' || empty($sTitle)) {
+            return;
         }
+        $this->Ln(1);
+        $html = '<h1 style="text-align:center;font-weight:normal;font-size:' . ($this->baseAnswerFontSize + 6) . 'pt;margin:0;">'
+            . $this->getPurifiedHtml($sTitle) . '</h1>';
+        $this->writeHtmlBlock($html);
+        if (!empty($sSubtitle)) {
+            $this->Ln(1);
+            $html = '<p style="text-align:center;font-size:' . ($this->baseAnswerFontSize + 2) . 'pt;margin:0;">'
+                . $this->getPurifiedHtml($sSubtitle) . '</p>';
+            $this->writeHtmlBlock($html);
+        }
+        $this->Ln(6);
+        $this->SetFontSize($this->baseAnswerFontSize);
     }
 
     /**
-     *
      * Add header to pdf
+     *
      * @param array $aPdfLanguageSettings - Pdf language settings
      * @param string $sSiteName - LimeSurvey site name (header and metadata)
-     * @param string $sDefaultHeaderString - TCPDF header string
+     * @param string $sDefaultHeaderString - Header string
      * @return void
      */
     public function addHeader($aPdfLanguageSettings, $sSiteName, $sDefaultHeaderString)
     {
-        $oTemplate = null;
-        if (!empty($this->_aSurveyInfo['sid'])) {
-            $oTemplate = Template::getInstance(null, $this->_aSurveyInfo['sid']);
+        if (!empty($this->answerSurveyInfo['sid'])) {
+            $oTemplate = Template::getInstance(null, $this->answerSurveyInfo['sid']);
         } else {
             $oTemplate = Template::getLastInstance();
         }
@@ -985,122 +3178,38 @@ class pdf extends TCPDF
             }
 
             $this->SetHeaderData($sLogoFileName, Yii::app()->getConfig('pdflogowidth'), $sHeaderTitle, $sHeaderString);
-            $this->SetHeaderFont(array($aPdfLanguageSettings['pdffont'], '', $this->_ibaseAnswerFontSize - 2));
-            $this->SetFooterFont(array($aPdfLanguageSettings['pdffont'], '', $this->_ibaseAnswerFontSize - 2));
-        }
-    }
-
-    public function Header()
-    {
-        if ($this->header_xobjid === false) {
-            // start a new XObject Template
-            $this->header_xobjid = $this->startTemplate($this->w, $this->tMargin);
-            $headerfont = $this->getHeaderFont();
-            $headerdata = $this->getHeaderData();
-            $this->y = $this->header_margin;
-            if ($this->rtl) {
-                $this->x = $this->w - $this->original_rMargin;
-            } else {
-                $this->x = $this->original_lMargin;
-            }
-
-            if (($headerdata['logo']) and ($headerdata['logo'] != K_BLANK_IMAGE)) {
-                $imgtype = TCPDF_IMAGES::getImageFileType(K_PATH_IMAGES . $headerdata['logo']);
-                if (($imgtype == 'eps') or ($imgtype == 'ai')) {
-                    $this->ImageEps($headerdata['logo'], '', '', $headerdata['logo_width']);
-                } elseif ($imgtype == 'svg') {
-                    $this->ImageSVG($headerdata['logo'], '', '', $headerdata['logo_width']);
-                } else {
-                    $this->Image($headerdata['logo'], '', '', $headerdata['logo_width']);
-                }
-                $imgy = $this->getImageRBY();
-            } else {
-                $imgy = $this->y;
-            }
-            $cell_height = $this->getCellHeight($headerfont[2] / $this->k);
-            // set starting margin for text data cell
-            if ($this->getRTL()) {
-                $header_x = $this->original_rMargin + ($headerdata['logo_width'] * 1.1);
-            } else {
-                $header_x = $this->original_lMargin + ($headerdata['logo_width'] * 1.1);
-            }
-            $cw = $this->w - $this->original_lMargin - $this->original_rMargin - ($headerdata['logo_width'] * 1.1);
-            $this->SetTextColorArray($this->header_text_color);
-            // header title
-            $this->SetFont($headerfont[0], 'B', $headerfont[2] + 1);
-            $this->SetX($header_x);
-            $this->Cell($cw, $cell_height, $headerdata['title'], 0, 1, '', 0, '', 0);
-            // header string
-            $this->SetFont($headerfont[0], $headerfont[1], $headerfont[2]);
-            $this->SetX($header_x);
-            $this->MultiCell($cw, $cell_height, $headerdata['string'], 0, '', 0, 1, '', '', true, 0, false, true, 0, 'T', false);
-            // print an ending header line
-            $this->SetLineStyle(array('width' => 0.85 / $this->k, 'cap' => 'butt', 'join' => 'miter', 'dash' => 0, 'color' => $headerdata['line_color']));
-            $this->SetY((2.835 / $this->k) + max($imgy, $this->y));
-            if ($this->rtl) {
-                $this->SetX($this->original_rMargin);
-            } else {
-                $this->SetX($this->original_lMargin);
-            }
-            $this->Cell(($this->w - $this->original_lMargin - $this->original_rMargin), 0, '', 'T', 0, 'C');
-            $this->endTemplate();
-        }
-        // print header template
-        $x = 0;
-        $dx = 0;
-        if (!$this->header_xobj_autoreset and $this->booklet and (($this->page % 2) == 0)) {
-            // adjust margins for booklet mode
-            $dx = ($this->original_lMargin - $this->original_rMargin);
-        }
-        if ($this->rtl) {
-            $x = $this->w + $dx;
-        } else {
-            $x = 0 + $dx;
-        }
-        $this->printTemplate($this->header_xobjid, $x, 0, 0, 0, '', '', false);
-        if ($this->header_xobj_autoreset) {
-            // reset header xobject template at each page
-            $this->header_xobjid = false;
+            $this->setHeaderFont(array($aPdfLanguageSettings['pdffont'], '', $this->baseAnswerFontSize - 2));
+            $this->setFooterFont(array($aPdfLanguageSettings['pdffont'], '', $this->baseAnswerFontSize - 2));
         }
     }
 
     /**
-     *
      * Add GID text to PDF
-     * @param $sGroupName - Group name
+     *
+     * @param string $sGroupName - Group name
      * @param string $sGroupDescription - Group description
-     * @param $bAllowBreakPage - Allow break cell in two pages
+     * @param bool $bAllowBreakPage - Not used: the group title is kept on one page if it fits on a page
      * @return void
      */
     public function addGidAnswer($sGroupName, $sGroupDescription, $bAllowBreakPage = false)
     {
-        $oPurifier = new CHtmlPurifier();
-        $sGroupName = html_entity_decode((string) stripJavaScript($oPurifier->purify($sGroupName)), ENT_COMPAT);
-        $sGroupDescription = html_entity_decode((string) stripJavaScript($oPurifier->purify($sGroupDescription)), ENT_COMPAT);
-        $sData['thissurvey'] = $this->_aSurveyInfo;
-        $sGroupName = templatereplace($sGroupName, array(), $sData, '', $this->_aSurveyInfo['anonymized'] == "Y", null, array(), true);
-        $sGroupDescription = templatereplace($sGroupDescription, array(), $sData, '', $this->_aSurveyInfo['anonymized'] == "Y", null, array(), true);
+        $sData = array('thissurvey' => $this->answerSurveyInfo);
+        $isAnonymized = ($this->answerSurveyInfo['anonymized'] ?? 'N') == "Y";
+        $sGroupName = templatereplace($this->getPurifiedHtml($sGroupName), array(), $sData, '', $isAnonymized, null, array(), true);
+        $sGroupDescription = templatereplace($this->getPurifiedHtml($sGroupDescription), array(), $sData, '', $isAnonymized, null, array(), true);
 
-        $startPage = $this->getPage();
-        $this->startTransaction();
-        $this->ln(6);
-        $this->SetFontSize($this->_ibaseAnswerFontSize + 4);
-        $this->WriteHTMLCell(0, $this->_iCellHeight, $this->getX(), $this->getY(), $sGroupName, 0, 1, false, true, 'C');
-        $this->ln(2);
-        $this->SetFontSize($this->_ibaseAnswerFontSize + 2);
-        $this->WriteHTMLCell(0, $this->_iCellHeight, $this->getX(), $this->getY(), $sGroupDescription, 0, 1, false, true, 'L');
-        $this->ln(2);
-        if ($this->getPage() != $startPage && !$bAllowBreakPage) {
-            $this->rollbackTransaction(true);
-            $this->AddPage();
-            $this->addGidAnswer($sGroupName, $sGroupDescription, true); // Second param = true avoid an endless loop if a cell is longer than a page
-        } else {
-            $this->commitTransaction();
+        $html = '<h2 style="text-align:center;font-weight:normal;font-size:' . ($this->baseAnswerFontSize + 4) . 'pt;margin:0;">'
+            . $sGroupName . '</h2>';
+        if ($this->hasHtmlContent($sGroupDescription)) {
+            $html .= '<div style="font-size:' . ($this->baseAnswerFontSize + 2) . 'pt;margin-top:2mm;">' . $sGroupDescription . '</div>';
         }
+        $this->Ln(6);
+        $this->writeHtmlBlock($html);
+        $this->Ln(4);
+        $this->SetFontSize($this->baseAnswerFontSize);
     }
 
     /**
-     *
      * Add answer to PDF
      *
      * @param string $sQuestion - Question field text array
@@ -1108,60 +3217,62 @@ class pdf extends TCPDF
      * @param boolean $bReplaceExpressions - Try to replace LimeSurvey Expressions. This is false when exporting answers PDF from admin GUI
      *                               because we can not interpret expressions so just purify.
      *                               TODO: Find a universal valid method to interpret expressions
-     * @param boolean $bAllowBreakPage - Allow break cell in two pages
+     * @param boolean $bAllowBreakPage - Not used: the question is kept on one page if it fits on a page
      * @return void
      */
     public function addAnswer($sQuestion, $sResponse, $bReplaceExpressions = true, $bAllowBreakPage = false)
     {
-        $bYiiQuestionBorder = 1;
-        $bQuestionFill = 1;
-        $bQuestionBorder = 1;
-        $bResponseBorder = 1;
-        $bYiiQuestionFill = Yii::app()->getConfig('bPdfQuestionFill');
-        if ($bYiiQuestionFill == 0) {
-            $bQuestionFill = 0;
-        }
-        $bYiiQuestionBorder = Yii::app()->getConfig('bPdfQuestionBorder');
-        if ($bYiiQuestionBorder == 0) {
-            $bQuestionBorder = 0;
-        }
+        $bQuestionFill = (Yii::app()->getConfig('bPdfQuestionFill') != 0);
+        $bQuestionBorder = (Yii::app()->getConfig('bPdfQuestionBorder') != 0);
+        $bResponseBorder = (Yii::app()->getConfig('bPdfResponseBorder') != '0');
+        $isQuestionBold = (Yii::app()->getConfig('bPdfQuestionBold') == '1');
 
-        $bYiiResponseBorder = Yii::app()->getConfig('bPdfResponseBorder');
-        if ($bYiiResponseBorder == '0') {
-            $bResponseBorder = 0;
-        }
-
-        $oPurifier = new CHtmlPurifier();
-        $sQuestionHTML = str_replace('-oth-', '', $sQuestion); // Copied from Writer::stripTagsFull. Really necessary?
-        $sQuestionHTML = html_entity_decode((string) stripJavaScript($oPurifier->purify($sQuestionHTML)), ENT_COMPAT);
+        $sQuestionHTML = str_replace('-oth-', '', (string) $sQuestion); // Copied from Writer::stripTagsFull. Really necessary?
+        $sQuestionHTML = $this->getPurifiedHtml($sQuestionHTML);
         if ($bReplaceExpressions) {
-            $sData = array();
-            $sData['thissurvey'] = $this->_aSurveyInfo;
-            $sQuestionHTML = templatereplace($sQuestionHTML, array(), $sData, '', $this->_aSurveyInfo['anonymized'] == "Y", null, array(), true);
+            $sData = array('thissurvey' => $this->answerSurveyInfo);
+            $sQuestionHTML = templatereplace($sQuestionHTML, array(), $sData, '', ($this->answerSurveyInfo['anonymized'] ?? 'N') == "Y", null, array(), true);
         }
         $sResponse = flattenText($sResponse, false, true, 'UTF-8', false);
-        $startPage = $this->getPage();
-        $this->startTransaction();
-        $bYiiQuestionBold = Yii::app()->getConfig('bPdfQuestionBold');
-        if ($bYiiQuestionBold == '1') {
-            $sFontFamily = $this->getFontFamily();
-            $this->SetFont($sFontFamily, 'B', $this->_ibaseAnswerFontSize);
-        } else {
-            $this->SetFontSize($this->_ibaseAnswerFontSize);
+
+        $this->SetFont('', $isQuestionBold ? 'B' : '', $this->baseAnswerFontSize);
+        $this->x = $this->leftMargin;
+
+        // Keep the question and its answer on one page
+        $questionWidth = $this->getContentWidth();
+        $blockHeight = $this->measureHtmlCell($sQuestionHTML, $questionWidth, $this->answerCellHeight);
+        $this->SetFont('', '', $this->baseAnswerFontSize);
+        $blockHeight += max($this->answerCellHeight, $this->getStringHeight($questionWidth, $sResponse)) + 2;
+        if ($blockHeight <= ($this->getPageBreakTrigger() - $this->topMargin)) {
+            $this->checkPageBreak($blockHeight);
         }
-        $this->WriteHTMLCell(0, $this->_iCellHeight, $this->getX(), $this->getY(), $sQuestionHTML, $bQuestionBorder, 1, $bQuestionFill, true, 'L');
-        if ($bYiiQuestionBold == '1') {
-            $this->SetFont($sFontFamily, '', $this->_ibaseAnswerFontSize);
+
+        // A single line is lower than the cell: it is centred vertically
+        $this->SetFont('', $isQuestionBold ? 'B' : '', $this->baseAnswerFontSize);
+        $this->writeHTMLCell(0, $this->answerCellHeight, $this->leftMargin, $this->y, $sQuestionHTML, $bQuestionBorder ? 1 : 0, 1, $bQuestionFill, true, '', true, 'M');
+        $this->SetFont('', '', $this->baseAnswerFontSize);
+        $fixedHeight = ($this->getStringHeight($questionWidth, $sResponse) < $this->answerCellHeight) ? $this->answerCellHeight : 0;
+        $this->MultiCell(0, $this->answerCellHeight, $sResponse, $bResponseBorder ? 1 : 0, '', false, 1, $this->leftMargin, $this->y, true, 0, false, true, $fixedHeight, 'M');
+        $this->Ln(2);
+    }
+
+    /**
+     * Returns the height an HTML cell needs. Nothing is printed.
+     *
+     * @param string $html The HTML
+     * @param float $width Width of the cell in mm
+     * @param float $minHeight Minimum height of the cell in mm
+     * @return float Height in mm
+     */
+    protected function measureHtmlCell($html, $width, $minHeight = 0)
+    {
+        if (!$this->hasHtmlContent($html)) {
+            return (float) $minHeight;
         }
-        $this->MultiCell(0, $this->_iCellHeight, $sResponse, $bResponseBorder, 'L', 0, 1, '', '', true);
-        $this->ln(2);
-        if ($this->getPage() != $startPage && !$bAllowBreakPage) {
-            $this->rollbackTransaction(true);
-            $this->AddPage();
-            $this->addAnswer($sQuestion, $sResponse, $bReplaceExpressions, true); // "Last param = true" prevents an endless loop if a cell is longer than a page
-        } else {
-            $this->commitTransaction();
-        }
+        $engine = $this->getEngine();
+        $this->useFont();
+        $contentHeight = $engine->measureHtmlCellHeight($this->prepareHtml($html), $this->leftMargin, $this->topMargin, (float) $width, $this->getEngineCell());
+        return max((float) $minHeight, $contentHeight);
     }
 
     /**

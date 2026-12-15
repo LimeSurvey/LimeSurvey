@@ -111,7 +111,6 @@ class SurveyController extends LSYii_Controller
             'printanswers' => 'application.controllers.printanswers',
             'register' => 'application.controllers.register',
             'statistics_user' => 'application.controllers.statistics_user',
-            'tcpdf_check' => 'application.controllers.tcpdf_check',
             'uploader' => 'application.controllers.uploader',
             'verification' => 'application.controllers.verification',
             'captcha' => array(

@@ -1967,7 +1967,8 @@ class userstatistics_helper
                             $this->pdf->AddPage('P', 'A4');
 
                             $this->pdf->titleintopdf($pdfTitle, $titleDesc);
-                            $this->pdf->Image($tempdir . "/" . $cachefilename, 0, 70, 180, 0, '', Yii::app()->getController()->createUrl("surveyAdministration/view/surveyid/" . $surveyid), 'B', true, 150, 'C', false, false, 0, true);
+                            // The chart shows the numbers of the table before it: the title is its text alternative
+                            $this->pdf->Image($tempdir . "/" . $cachefilename, 0, 70, 180, 0, palign: 'C', description: sprintf(gT("Chart: %s", 'unescaped'), $this->pdf->delete_html($pdfTitle)));
 
                             break;
                         case 'html':
@@ -2148,7 +2149,6 @@ class userstatistics_helper
          * pdf Config
          */
         if ($outputType == 'pdf') {
-            //require_once('classes/tcpdf/mypdf.php');
             Yii::import('application.libraries.admin.pdf', true);
             Yii::import('application.helpers.pdfHelper');
             $aPdfLanguageSettings = pdfHelper::getPdfLanguageSettings($language);
@@ -2159,7 +2159,6 @@ class userstatistics_helper
             $surveyInfo = getSurveyInfo($surveyid, $language);
 
             // set document information
-            $this->pdf->SetCreator(PDF_CREATOR);
             $this->pdf->SetAuthor('LimeSurvey');
             $this->pdf->SetTitle(sprintf(gT("Statistics survey %s"), $surveyid));
             $this->pdf->SetSubject($surveyInfo['surveyls_title']);
@@ -2168,16 +2167,13 @@ class userstatistics_helper
             $this->pdf->setLanguageArray($aPdfLanguageSettings['lg']);
 
             // set header and footer fonts
-            $this->pdf->setHeaderFont(array($aPdfLanguageSettings['pdffont'], '', PDF_FONT_SIZE_MAIN));
-            $this->pdf->setFooterFont(array($aPdfLanguageSettings['pdffont'], '', PDF_FONT_SIZE_DATA));
+            $pdfConfig = pdfHelper::getPdfConfig();
+            $this->pdf->setHeaderFont(array($aPdfLanguageSettings['pdffont'], '', $pdfConfig['page_font_size']));
+            $this->pdf->setFooterFont(array($aPdfLanguageSettings['pdffont'], '', $pdfConfig['data_font_size']));
 
             // set default header data
-            // Since png crashes some servers (and we can not try/catch that) we use .gif (or .jpg) instead
-            $headerlogo = 'statistics.gif';
-            $this->pdf->SetHeaderData($headerlogo, 10, gT("Quick statistics", 'unescaped'), gT("Survey") . " " . $surveyid . " '" . flattenText($surveyInfo['surveyls_title'], false, true, 'UTF-8') . "'");
+            $this->pdf->SetHeaderData('', 0, gT("Quick statistics", 'unescaped'), gT("Survey") . " " . $surveyid . " '" . flattenText($surveyInfo['surveyls_title'], false, true, 'UTF-8') . "'");
             $this->pdf->SetFont($aPdfLanguageSettings['pdffont'], '', $aPdfLanguageSettings['pdffontsize']);
-            // set default monospaced font
-            $this->pdf->SetDefaultMonospacedFont(PDF_FONT_MONOSPACED);
         }
         if ($outputType == 'xls') {
             /**

@@ -148,9 +148,6 @@ class PrintanswersController extends LSYii_Controller
             $aData['aSurveyInfo']['trackUrlPageName'] = 'printanswers';
             Yii::app()->twigRenderer->renderTemplateFromFile('layout_printanswers.twig', $aData, false);
         } elseif ($sExportType == 'pdf') {
-            // Get images for TCPDF from template directory
-            define('K_PATH_IMAGES', Template::getTemplatePath($aSurveyInfo['template']) . DIRECTORY_SEPARATOR);
-
             Yii::import('application.libraries.admin.pdf', true);
             Yii::import('application.helpers.pdfHelper');
             $aPdfLanguageSettings = pdfHelper::getPdfLanguageSettings(App()->language);
@@ -170,10 +167,10 @@ class PrintanswersController extends LSYii_Controller
             $html = Yii::app()->twigRenderer->renderTemplateFromFile('layout_printanswers.twig', $aData, true);
             //filter all scripts
             $html = preg_replace("/<script>[^<]*<\/script>/", '', (string) $html);
-            // Replace icons with text: TCPDF can not print icon fonts
+            // Replace icons with text: the PDF library can not print icon fonts
             $html = pdfHelper::replaceIconsWithText((string) $html);
 
-            $oPDF->writeHTML($html, true, false, true, false, '');
+            $oPDF->writeHtmlPage($html);
 
             header("Cache-Control: must-revalidate, no-store, no-cache"); // Don't store in cache because it is sensitive data
 

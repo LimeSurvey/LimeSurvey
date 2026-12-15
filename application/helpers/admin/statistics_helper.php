@@ -3274,7 +3274,8 @@ class statistics_helper
                             }
 
                             $this->pdf->titleintopdf($pdfTitle, $titleDesc);
-                            $this->pdf->Image($tempdir . "/" . $cachefilename, 0, $newPageNeeded ? 70 : 190, 180, 0, '', Yii::app()->getController()->createUrl("surveyAdministration/view/surveyid/" . $surveyid), 'B', true, 150, 'C', false, false, 0, true);
+                            // The chart shows the numbers of the table before it: the title is its text alternative
+                            $this->pdf->Image($tempdir . "/" . $cachefilename, 0, $newPageNeeded ? 70 : 190, 180, 0, palign: 'C', description: sprintf(gT("Chart: %s", 'unescaped'), $this->pdf->delete_html($pdfTitle)));
 
                             break;
                         case 'html':
@@ -3812,7 +3813,6 @@ class statistics_helper
          * pdf Config
          */
         if ($outputType == 'pdf') {
-            //require_once('classes/tcpdf/mypdf.php');
             Yii::import('application.libraries.admin.pdf', true);
             Yii::import('application.helpers.pdfHelper');
             $aPdfLanguageSettings = pdfHelper::getPdfLanguageSettings($language);

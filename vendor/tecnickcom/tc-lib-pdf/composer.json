@@ -1,0 +1,108 @@
+{
+  "name": "tecnickcom/tc-lib-pdf",
+  "description": "PHP PDF Library",
+  "type": "library",
+  "homepage": "https://tcpdf.org",
+  "license": "LGPL-3.0-or-later",
+  "keywords": [
+    "tc-lib-pdf",
+    "TCPDF",
+    "PDF",
+    "PDFD32000-2008",
+    "document"
+  ],
+  "authors": [
+    {
+      "name": "Nicola Asuni",
+      "email": "info@tecnick.com",
+      "role": "lead"
+    }
+  ],
+  "funding": [
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/tecnickcom"
+    }
+  ],
+  "require": {
+    "php": "^8.2",
+    "ext-ctype": "*",
+    "ext-filter": "*",
+    "ext-hash": "*",
+    "ext-json": "*",
+    "ext-mbstring": "*",
+    "ext-openssl": "*",
+    "ext-pcre": "*",
+    "ext-xml": "*",
+    "ext-zlib": "*",
+    "tecnickcom/tc-lib-barcode": "^2.17",
+    "tecnickcom/tc-lib-color": "^3.2",
+    "tecnickcom/tc-lib-pdf-image": "^3.16",
+    "tecnickcom/tc-lib-pdf-font": "^4.13",
+    "tecnickcom/tc-lib-file": "^3.9",
+    "tecnickcom/tc-lib-pdf-encrypt": "^2.12",
+    "tecnickcom/tc-lib-pdf-sign": "^2.0",
+    "tecnickcom/tc-lib-unicode-data": "^3.1",
+    "tecnickcom/tc-lib-unicode": "^3.4",
+    "tecnickcom/tc-lib-pdf-page": "^4.19",
+    "tecnickcom/tc-lib-pdf-graph": "^2.19",
+    "tecnickcom/tc-lib-pdf-parser": "^3.16"
+  },
+  "suggest": {
+    "ext-curl": "Required to contact a Timestamp Authority (RFC 3161) when timestamping signatures",
+    "ext-intl": "Enables Unicode NFC normalization of the PDF file name"
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true,
+  "require-dev": {
+    "ext-gd": "*",
+    "carthage-software/mago": "1.65.1",
+    "pdepend/pdepend": "^3.1",
+    "phpunit/phpunit": "^11.5 || ^12.5 || ^13.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Com\\Tecnick\\Pdf\\": "src"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Test\\": "test"
+    }
+  },
+  "archive": {
+    "exclude": [
+      "/examples"
+    ]
+  },
+  "support": {
+    "issues": "https://github.com/tecnickcom/tc-lib-pdf/issues",
+    "source": "https://github.com/tecnickcom/tc-lib-pdf"
+  },
+  "scripts": {
+    "test": "@php vendor/bin/phpunit --stderr --no-coverage --display-skipped test",
+    "test:coverage": "@php -d xdebug.mode=coverage vendor/bin/phpunit --stderr --display-skipped --coverage-clover=target/coverage/coverage.xml --coverage-html=target/coverage test",
+    "analyse": ["@analyse:src", "@analyse:test"],
+    "analyse:src": "vendor/bin/mago --config mago.src.toml analyze -m warning src resources/autoload.php",
+    "analyse:test": "vendor/bin/mago --config mago.test.toml analyze -m warning test",
+    "cs-check": ["@cs-check:src", "@cs-check:test", "@cs-check:example"],
+    "cs-check:src": "vendor/bin/mago --config mago.src.toml lint -m warning src resources/autoload.php",
+    "cs-check:test": "vendor/bin/mago --config mago.test.toml lint -m warning test",
+    "cs-check:example": "vendor/bin/mago --config mago.examples.toml lint -m warning examples resources/bench",
+    "fmt-check": ["@fmt-check:src", "@fmt-check:test", "@fmt-check:example"],
+    "fmt-check:src": "vendor/bin/mago --config mago.src.toml fmt --check src resources/autoload.php",
+    "fmt-check:test": "vendor/bin/mago --config mago.test.toml fmt --check test",
+    "fmt-check:example": "vendor/bin/mago --config mago.examples.toml fmt --check examples resources/bench",
+    "cs-fix": ["@cs-fix:src", "@cs-fix:test", "@cs-fix:example"],
+    "cs-fix:src": "vendor/bin/mago --config mago.src.toml fmt src resources/autoload.php",
+    "cs-fix:test": "vendor/bin/mago --config mago.test.toml fmt test",
+    "cs-fix:example": "vendor/bin/mago --config mago.examples.toml fmt examples resources/bench",
+    "report": "mkdir -p target/report && vendor/bin/pdepend --jdepend-xml=target/report/dependencies.xml --summary-xml=target/report/metrics.xml --jdepend-chart=target/report/dependencies.svg --overview-pyramid=target/report/overview-pyramid.svg --ignore=vendor ./src",
+    "check-deps": ["@composer validate --strict --no-check-lock", "@composer audit"],
+    "qa": ["@check-deps", "@fmt-check", "@cs-check", "@analyse", "@test"],
+    "fonts": "@php vendor/tecnickcom/tc-lib-pdf-font/util/build_fonts.php",
+    "post-install-cmd": ["@fonts"],
+    "post-update-cmd": ["@fonts"]
+  }
+}
+
