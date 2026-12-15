@@ -109,6 +109,12 @@ class UploaderFieldNamesTest extends TestBaseClass
             '/uploaddir/surveys/' . self::$surveyId . '/files/',
             $method->invoke(null, 'fu_own', $sessionState, '/tmpdir', '/uploaddir', $survey, ['Q1'])
         );
+        // A file a plugin stored under a fu_ name during an upload of this session is accepted
+        $sessionState->addSessionUpload('fu_plugin');
+        $this->assertSame(
+            '/uploaddir/surveys/' . self::$surveyId . '/files/',
+            $method->invoke(null, 'fu_plugin', $sessionState, '/tmpdir', '/uploaddir', $survey, ['Q1'])
+        );
         // A saved file of another response is refused
         $this->assertHttpException(403, function () use ($method, $sessionState, $survey) {
             $method->invoke(null, 'fu_foreign', $sessionState, '/tmpdir', '/uploaddir', $survey, ['Q1']);
@@ -129,17 +135,21 @@ class UploaderFieldNamesTest extends TestBaseClass
         file_put_contents($fileDir . 'fu_present', 'content');
         $sessionState = new SurveySessionState(self::$surveyId);
         $sessionState->setFieldValue('Q1', '[{"filename":"fu_present"},{"filename":"fu_missing"}]');
+        $sessionState->addSessionUpload('fu_present');
+        $sessionState->addSessionUpload('fu_missing');
         $method = new ReflectionMethod(UploaderController::class, 'deleteUploadFile');
 
         try {
-            // The file is gone from disk and from the answer
+            // The file is gone from disk, from the answer and from the uploads of this session
             $this->assertTrue($method->invoke(null, $fileDir, 'fu_present', $sessionState, ['Q1']));
             $this->assertFileDoesNotExist($fileDir . 'fu_present');
             $this->assertSame([['filename' => 'fu_missing']], json_decode($sessionState->getFieldValue('Q1'), true));
+            $this->assertFalse($sessionState->isSessionUpload('fu_present'));
 
             // The delete fails (here: no such file), so the file stays in the answer and can be retried
             $this->assertFalse($method->invoke(null, $fileDir, 'fu_missing', $sessionState, ['Q1']));
             $this->assertSame([['filename' => 'fu_missing']], json_decode($sessionState->getFieldValue('Q1'), true));
+            $this->assertTrue($sessionState->isSessionUpload('fu_missing'));
         } finally {
             @unlink($fileDir . 'fu_present');
             rmdir($fileDir);

@@ -297,6 +297,8 @@ class UploaderController extends SurveyController
             }
             /* Plugin already move file : return status */
             if (!$moveFile) {
+                // The plugin stored the file under a name of its own: trust it on view, delete and submit
+                $sessionState->addSessionUpload((string) $randfilename);
                 $return = array(
                     "success"  => true,
                     "size"     => $size,
@@ -321,6 +323,8 @@ class UploaderController extends SurveyController
                 Yii::app()->end();
             }
             if (move_uploaded_file($uploadfile_tmp_name, $randfileloc)) {
+                // A plugin may have renamed the pending file: trust the returned name on submit
+                $sessionState->addSessionUpload((string) $randfilename);
                 $return = array(
                     "success"  => true,
                     "size"     => $size,
@@ -462,9 +466,11 @@ class UploaderController extends SurveyController
      * Resolves the directory holding a requested upload file, after checking
      * that the current session is allowed to access it.
      *
-     * Saved files (fu_…) must belong to the response loaded in this session, so
-     * one participant can no longer download or delete the files of another even
-     * though the fu_… names are exposed in the response export. Pending files
+     * Saved files (fu_…) must belong to the response loaded in this session, or
+     * have been uploaded in this session (a beforeProcessFileUpload plugin may store
+     * the file itself under a fu_… name), so one participant can no longer download
+     * or delete the files of another even though the fu_… names are exposed in the
+     * response export. Pending files
      * (futmp_…) carry no such check: their names are never persisted anywhere a
      * third party can read and are 15 CSPRNG characters, so they cannot be
      * guessed, brute-forced or obtained by anyone but the uploading session.
@@ -484,7 +490,7 @@ class UploaderController extends SurveyController
             return $tempdir . '/upload/';
         }
         if (substr((string) $filename, 0, 3) == 'fu_') {
-            if (!$sessionState->ownsSavedUploadFile($filename, $uploadFieldNames)) {
+            if (!$sessionState->ownsSavedUploadFile($filename, $uploadFieldNames) && !$sessionState->isSessionUpload($filename)) {
                 throw new CHttpException(403);
             }
             return "{$uploaddir}/surveys/{$survey->sid}/files/";
@@ -511,6 +517,7 @@ class UploaderController extends SurveyController
         if (substr($filename, 0, 3) == 'fu_') {
             $sessionState->removeSavedUploadFile($filename, $uploadFieldNames);
         }
+        $sessionState->removeSessionUpload($filename);
         return true;
     }
 

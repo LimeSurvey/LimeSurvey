@@ -9455,6 +9455,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                                     $keptFiles = self::filterPostedUploadFiles(
                                         $aFiles,
                                         $previousSavedNames,
+                                        $sessionState->getSessionUploads(),
                                         $LEM->surveyOptions['tempdir'] . 'upload' . DIRECTORY_SEPARATOR,
                                         $LEM->surveyOptions['target']
                                     );
@@ -9516,17 +9517,19 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
 
     /**
      * Keeps only the posted files a file upload answer may hold: pending uploads of this
-     * session (futmp_…), which are moved into the response, and files already saved in
-     * this response. Anything else, including entries that are not a file description,
-     * is dropped.
+     * session (futmp_…), which are moved into the response, files already saved in this
+     * response, and files uploaded in this session under another name (a
+     * beforeProcessFileUpload plugin may store the file itself). Anything else,
+     * including entries that are not a file description, is dropped.
      *
      * @param array $files the decoded posted answer
      * @param string[] $previousSavedNames the saved file names (fu_…) already in this response
+     * @param string[] $sessionUploads the file names returned by successful uploads in this session
      * @param string $tmpDir the temp upload directory, with a trailing separator
      * @param string $targetDir the directory of the survey's saved files, with a trailing separator
      * @return stdClass[] the kept files, with their final file name and a sanitized name and size
      */
-    private static function filterPostedUploadFiles(array $files, array $previousSavedNames, $tmpDir, $targetDir)
+    private static function filterPostedUploadFiles(array $files, array $previousSavedNames, array $sessionUploads, $tmpDir, $targetDir)
     {
         $keptFiles = [];
         foreach ($files as $file) {
@@ -9550,9 +9553,9 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                     echo "Error moving file to target destination";
                 }
                 $file->filename = $destinationFileName;
-            } elseif (!in_array($file->filename, $previousSavedNames, true)) {
-                // Neither a pending upload of this session nor already part of this
-                // response: a foreign file name was injected into the answer, drop it.
+            } elseif (!in_array($file->filename, $previousSavedNames, true) && !in_array($file->filename, $sessionUploads, true)) {
+                // Neither a pending upload, nor already part of this response, nor uploaded
+                // in this session: a foreign file name was injected into the answer, drop it.
                 continue;
             }
             /* Sanitize size */

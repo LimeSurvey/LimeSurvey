@@ -51,12 +51,30 @@ class FilterPostedUploadFilesTest extends TestBaseClass
      *
      * @param string $postedJson the posted answer
      * @param string[] $previousSavedNames the saved file names already in the response
+     * @param string[] $sessionUploads the file names returned by successful uploads in the session
      * @return \stdClass[] the kept files
      */
-    private function filter(string $postedJson, array $previousSavedNames = []): array
+    private function filter(string $postedJson, array $previousSavedNames = [], array $sessionUploads = []): array
     {
         $method = new ReflectionMethod(LimeExpressionManager::class, 'filterPostedUploadFiles');
-        return $method->invoke(null, json_decode($postedJson), $previousSavedNames, $this->tmpDir, $this->targetDir);
+        return $method->invoke(null, json_decode($postedJson), $previousSavedNames, $sessionUploads, $this->tmpDir, $this->targetDir);
+    }
+
+    /**
+     * @testdox A file a plugin stored itself during an upload of this session is kept as is
+     */
+    public function testPluginStoredUploadOfThisSessionIsKept()
+    {
+        $kept = $this->filter(
+            '[{"name":"a.txt","filename":"fu_plugin","size":1},{"name":"b.txt","filename":"plugin_file","size":1},'
+            . '{"name":"c.txt","filename":"fu_foreign","size":1}]',
+            [],
+            ['fu_plugin', 'plugin_file']
+        );
+
+        // Kept under the same name, without moving anything; the foreign name is still dropped
+        $this->assertSame(['fu_plugin', 'plugin_file'], array_column($kept, 'filename'));
+        $this->assertDirectoryDoesNotExist($this->targetDir);
     }
 
     /**

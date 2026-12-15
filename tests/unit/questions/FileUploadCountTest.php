@@ -31,9 +31,10 @@ class FileUploadCountTest extends TestBaseClass
      * @param string $postedAnswer the posted JSON file list
      * @param string $postedCount the posted file count
      * @param string|null $savedAnswer the answer already stored in the session, if any
+     * @param string[] $sessionUploads the file names returned by successful uploads in the session
      * @return array the answer and count values that would be saved
      */
-    private function submitUploadAnswer(string $postedAnswer, string $postedCount, ?string $savedAnswer = null): array
+    private function submitUploadAnswer(string $postedAnswer, string $postedCount, ?string $savedAnswer = null, array $sessionUploads = []): array
     {
         list($question, $group, $sgqa) = self::$testHelper->getSgqa('Q00', self::$surveyId);
         $_POST = [];
@@ -48,8 +49,12 @@ class FileUploadCountTest extends TestBaseClass
             false,
             0
         );
+        $sessionState = new SurveySessionState(self::$surveyId);
         if ($savedAnswer !== null) {
-            (new SurveySessionState(self::$surveyId))->setFieldValue($sgqa, $savedAnswer);
+            $sessionState->setFieldValue($sgqa, $savedAnswer);
+        }
+        foreach ($sessionUploads as $filename) {
+            $sessionState->addSessionUpload($filename);
         }
 
         $_POST['relevance' . $question->qid] = 1;
@@ -95,6 +100,22 @@ class FileUploadCountTest extends TestBaseClass
         );
 
         $this->assertSame(['fu_own'], array_column(json_decode($result['answer'], true), 'filename'));
+        $this->assertSame(1, $result['count']);
+    }
+
+    /**
+     * @testdox A file a plugin stored itself during an upload of this session is kept and counted
+     */
+    public function testPluginStoredUploadIsKeptAndCounted()
+    {
+        $result = $this->submitUploadAnswer(
+            '[{"name":"a.txt","filename":"fu_plugin","size":1},{"name":"b.txt","filename":"fu_foreign","size":1}]',
+            '2',
+            null,
+            ['fu_plugin']
+        );
+
+        $this->assertSame(['fu_plugin'], array_column(json_decode($result['answer'], true), 'filename'));
         $this->assertSame(1, $result['count']);
     }
 

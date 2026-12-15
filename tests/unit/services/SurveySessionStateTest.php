@@ -565,4 +565,25 @@ class SurveySessionStateTest extends TestCase
         $state->removeSavedUploadFile('fu_b', $uploadFields);
         $this->assertSame('', $state->getFieldValue('1X2X3'));
     }
+
+    /**
+     * @testdox Uploads of the session are recorded once and can be forgotten
+     */
+    public function testSessionUploads()
+    {
+        $state = new SurveySessionState(1);
+        $this->assertSame([], $state->getSessionUploads());
+        $this->assertFalse($state->isSessionUpload('fu_plugin'));
+
+        $state->addSessionUpload('fu_plugin');
+        $state->addSessionUpload('futmp_abc_txt');
+        $state->addSessionUpload('fu_plugin');
+        $this->assertSame(['fu_plugin', 'futmp_abc_txt'], $state->getSessionUploads());
+        $this->assertTrue($state->isSessionUpload('fu_plugin'));
+        $this->assertFalse($state->isSessionUpload('fu_other'));
+
+        $state->removeSessionUpload('fu_plugin');
+        $this->assertSame(['futmp_abc_txt'], $state->getSessionUploads());
+        $this->assertFalse($state->isSessionUpload('fu_plugin'));
+    }
 }
