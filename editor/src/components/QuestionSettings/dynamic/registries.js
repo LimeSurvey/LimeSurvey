@@ -1,4 +1,5 @@
 import {
+  DateLimitInput,
   ExpressionScriptEditor,
   Input,
   Select,
@@ -26,6 +27,7 @@ import { QuestionTypeAttribute } from '../attributes/QuestionTypeAttribute'
 export const componentRegistry = {
   Input,
   ExpressionScriptEditor,
+  DateLimitInput,
   Select,
   ToggleButtons,
   ImageAttributes,

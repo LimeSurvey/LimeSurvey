@@ -677,7 +677,7 @@ class Tokens extends SurveyCommonAction
                     if (trim(Yii::app()->request->getPost($attr_name, 'lskeep')) != 'lskeep') {
                         $value = App()->request->getPost($attr_name, '');
                         if ($desc['mandatory'] == 'Y' && trim($value) == '') {
-                            Yii::app()->setFlashMessage(sprintf(gT('%s cannot be left empty.'), $desc['description']), 'error');
+                            Yii::app()->setFlashMessage(sprintf(gT('%s cannot be left empty.'), CHtml::encode($desc['description'])), 'error');
                             $this->getController()->refresh();
                         }
                         $aData[$attr_name] = $attributeService->convertDateAttribute($desc, $value);
@@ -726,7 +726,7 @@ class Tokens extends SurveyCommonAction
     /**
      * Add new token form, also adding new participant.
      *
-     * @param int $iSurveyId
+     * @param int $iSurveyId The survey ID
      * @return void
      * @throws CException
      */
@@ -796,7 +796,7 @@ class Tokens extends SurveyCommonAction
                 }
                 $value = App()->getRequest()->getPost($attr_name, '');
                 if ($desc['mandatory'] == 'Y' && trim($value) == '') {
-                    App()->setFlashMessage(sprintf(gT('%s cannot be left empty.'), $desc['description']), 'error');
+                    App()->setFlashMessage(sprintf(gT('%s cannot be left empty.'), CHtml::encode($desc['description'])), 'error');
                     $this->getController()->refresh();
                 }
                 $aData[$attr_name] = $attributeService->convertDateAttribute(
@@ -856,10 +856,10 @@ class Tokens extends SurveyCommonAction
 
     /**
      * Edit Tokens
-     * @param int $iSurveyId
-     * @param int $iTokenId
+     * @param int $iSurveyId The survey ID
+     * @param int $iTokenId The participant ID
      * @param null $deprecated in 6.5.5, used before to show partial view, move to Yii::app()->request->getIsAjaxRequest()
-     * @return false|null
+     * @return false|null False on an AJAX request without update permission, null otherwise
      */
     public function edit($iSurveyId, $iTokenId, $deprecated = null)
     {
@@ -920,7 +920,7 @@ class Tokens extends SurveyCommonAction
                     $value = $request->getPost($attr_name, '');
                     if ($desc['mandatory'] == 'Y' && trim($value) == '') {
                         /* All this part is disable via JS, no way to submit : issue #19548 https://bugs.limesurvey.org/view.php?id=19548*/
-                        $warningString = sprintf(gT("Notice: Field '%s' (%s) was left empty, even though it is a mandatory attribute."), $desc['description'], $attr_name);
+                        $warningString = sprintf(gT("Notice: Field '%s' (%s) was left empty, even though it is a mandatory attribute."), CHtml::encode($desc['description']), CHtml::encode($attr_name));
                         if ($ajax) {
                             $sOutput .= $warningString . '<br>';
                         } else {
@@ -1020,8 +1020,8 @@ class Tokens extends SurveyCommonAction
 
     /**
      * Add dummy tokens form
-     * @param int $iSurveyId
-     * @param string $subaction
+     * @param int $iSurveyId The survey ID
+     * @param string $subaction 'add' to create the dummy participants, empty to show the form
      * @return void
      * @throws Exception
      */
@@ -1086,7 +1086,7 @@ class Tokens extends SurveyCommonAction
             foreach ($attrfieldnames as $attr_name => $desc) {
                 $value = App()->request->getPost($attr_name, '');
                 if ($desc['mandatory'] == 'Y' && trim($value) == '') {
-                    Yii::app()->setFlashMessage(sprintf(gT('%s cannot be left empty.'), $desc['description']), 'error');
+                    Yii::app()->setFlashMessage(sprintf(gT('%s cannot be left empty.'), CHtml::encode($desc['description'])), 'error');
                     $cntAttributeErrors += 1;
                 }
                 $aData[$attr_name] = $attributeService->convertDateAttribute($desc, $value);
@@ -2254,8 +2254,8 @@ class Tokens extends SurveyCommonAction
     }
 
     /**
-     * import from csv
-     * @param int $iSurveyId
+     * Shows the participant CSV import form and imports an uploaded CSV file.
+     * @param int $iSurveyId The survey the participants are imported into
      * @return void
      */
     public function import($iSurveyId)
@@ -2340,6 +2340,8 @@ class Tokens extends SurveyCommonAction
                 } else {
                     $aFilterDuplicateFields = Yii::app()->request->getPost('filterduplicatefields');
                 }
+                // Used to compare the values as they are saved in the duplicate check
+                $oFilterToken = Token::create($iSurveyId);
                 $sSeparator = Yii::app()->request->getPost('separator');
                 $aMissingAttrFieldName = $aInvalideAttrFieldName = array();
                 foreach ($aTokenListArray as $buffer) {
@@ -2444,17 +2446,36 @@ class Tokens extends SurveyCommonAction
                             continue;
                         }
 
+                        // An invalid address is saved with the email status "invalid": set it before the duplicate check compares it
+                        if ($bAllowInvalidEmail && $aWriteArray['email'] != '' && (empty($aWriteArray['emailstatus']) || strtoupper((string) $aWriteArray['emailstatus']) == "OK")) {
+                            foreach (preg_split("/(,|;)/", $aWriteArray['email']) as $sEmailaddress) {
+                                if (!LimeMailer::validateAddress($sEmailaddress)) {
+                                    $aWriteArray['emailstatus'] = "invalid";
+                                    break;
+                                }
+                            }
+                        }
+
                         if ($bFilterDuplicateToken) {
                             $aParams = array();
                             $oCriteria = new CDbCriteria();
                             $oCriteria->condition = "";
 
-                            // @todo If a field is encrypted, then the condition value also needs to be encrypted before comparison
+                            // Compare the values as they are saved: validation applies the filters of the model
+                            $aCompareFields = array();
                             foreach ($aFilterDuplicateFields as $field) {
-                                if (isset($aWriteArray[$field])) {
-                                    $oCriteria->addCondition("{$field} = :{$field}");
-                                    $aParams[":{$field}"] = $aWriteArray[$field];
+                                if (isset($aWriteArray[$field]) && $oFilterToken->hasAttribute($field)) {
+                                    $oFilterToken->setAttribute($field, $aWriteArray[$field]);
+                                    $aCompareFields[] = $field;
                                 }
+                            }
+                            if (!empty($aCompareFields)) {
+                                $oFilterToken->validate($aCompareFields);
+                            }
+                            // @todo If a field is encrypted, then the condition value also needs to be encrypted before comparison
+                            foreach ($aCompareFields as $field) {
+                                $oCriteria->addCondition("{$field} = :{$field}");
+                                $aParams[":{$field}"] = $oFilterToken->getAttribute($field);
                             }
                             if (!empty($aParams)) {
                                 $oCriteria->params = $aParams;
@@ -2472,9 +2493,6 @@ class Tokens extends SurveyCommonAction
                                 if (!LimeMailer::validateAddress($sEmailaddress)) {
                                     if ($bAllowInvalidEmail) {
                                         $iInvalidEmailCount++;
-                                        if (empty($aWriteArray['emailstatus']) || strtoupper((string) $aWriteArray['emailstatus']) == "OK") {
-                                            $aWriteArray['emailstatus'] = "invalid";
-                                        }
                                     } else {
                                         $bInvalidEmail = true;
                                         $aInvalidEmailList[] = sprintf(gT("Line %s : %s %s (%s)"), $iRecordCount, CHtml::encode($aWriteArray['firstname']), CHtml::encode($aWriteArray['lastname']), CHtml::encode($aWriteArray['email']));
@@ -2580,18 +2598,7 @@ class Tokens extends SurveyCommonAction
         $aData['iSurveyId'] = $iSurveyId;
         $aData['thissurvey'] = getSurveyInfo($iSurveyId);
         $aData['surveyid'] = $iSurveyId;
-        $aTokenTableFields = getTokenFieldsAndNames($iSurveyId);
-        unset($aTokenTableFields['sent']);
-        unset($aTokenTableFields['remindersent']);
-        unset($aTokenTableFields['remindercount']);
-        unset($aTokenTableFields['usesleft']);
-        foreach ($aTokenTableFields as $sKey => $sValue) {
-            if ($sValue['description'] != $sKey) {
-                $sValue['description'] .= ' - ' . $sKey;
-            }
-            $aNewTokenTableFields[$sKey] = $sValue['description'];
-        }
-        $aData['aTokenTableFields'] = $aNewTokenTableFields;
+        $aData['aTokenTableFields'] = $this->getImportDuplicateCheckFields($survey);
 
         // Get default character set from global settings
         $thischaracterset = Yii::app()->getConfig('characterset');
@@ -2607,7 +2614,7 @@ class Tokens extends SurveyCommonAction
     /**
      * Outputs a basic example CSV file showing the expected import structure.
      * Works even when the survey participants table does not exist yet.
-     * @param int $iSurveyId
+     * @param int $iSurveyId The survey the example file is for
      * @return void
      */
     public function exampleImportFile($iSurveyId)
@@ -2624,11 +2631,9 @@ class Tokens extends SurveyCommonAction
 
         // Base columns, mirroring the "CSV input format" description shown on the import page.
         $aHeader = array('firstname', 'lastname', 'email', 'emailstatus', 'token', 'language', 'validfrom', 'validuntil', 'usesleft');
-        // Add attribute columns when a participants table already exists.
-        if ($survey->hasTokensTable) {
-            foreach (getAttributeFieldNames($iSurveyId) as $sAttributeField) {
-                $aHeader[] = $sAttributeField;
-            }
+        // Add the attribute columns, including attributes defined before the participants table exists.
+        foreach ($this->getSurveyAttributeFieldNames($survey) as $sAttributeField) {
+            $aHeader[] = $sAttributeField;
         }
 
         $sLanguage = $survey->language;
@@ -3076,7 +3081,7 @@ class Tokens extends SurveyCommonAction
 
     /**
      * Show dialogs and create a new tokens table
-     * @param int $iSurveyId
+     * @param int $iSurveyId The survey ID
      * @return void
      */
     private function newParticipantTable($iSurveyId)
@@ -3184,7 +3189,8 @@ class Tokens extends SurveyCommonAction
                     Yii::app()->db->createCommand()->renameTable("{{{$archivedTable}}}", "{{tokens_" . (int)$iSurveyId . "}}");
                     $archivedTableSettings->delete();
                     $this->updateEncryption($iSurveyId, $aEncryptionSettings);
-                    Survey::model()->updateByPk($iSurveyId, ['attributedescriptions' => $attributedescriptions]);
+                    // Archives saved before descriptions were filtered may contain HTML in them
+                    Survey::model()->updateByPk($iSurveyId, ['attributedescriptions' => Survey::model()->filterAttributeDescriptions($attributedescriptions)]);
                     // Refresh schema cache just in case the table existed in the past
                     Yii::app()->db->schema->getTable("{{tokens_" . (int)$iSurveyId . "}}", true);
                     //Add any survey_links from the renamed table
@@ -3529,8 +3535,48 @@ class Tokens extends SurveyCommonAction
     }
 
     /**
-     * Verifies and creates token table if it didn't exist
-     * @param Survey $survey
+     * Returns the participant fields offered for duplicate checking on the CSV import page.
+     *
+     * Attributes defined before the participant table exists are included, because the
+     * import creates the table with these attribute columns.
+     *
+     * @param Survey $survey The survey the participants are imported into
+     * @return array<string, string> Field labels, keyed by field name
+     */
+    private function getImportDuplicateCheckFields($survey)
+    {
+        $aTokenTableFields = getTokenFieldsAndNames($survey->sid);
+        if (!$survey->hasTokensTable) {
+            $aSavedAttributes = $survey->tokenAttributes;
+            foreach ($this->getSurveyAttributeFieldNames($survey) as $sFieldName) {
+                $sDescription = $aSavedAttributes[$sFieldName]['description'] ?? '';
+                $aTokenTableFields[$sFieldName] = array(
+                    'description' => empty($sDescription) ? $sFieldName : $sDescription,
+                );
+            }
+        }
+        unset($aTokenTableFields['sent']);
+        unset($aTokenTableFields['remindersent']);
+        unset($aTokenTableFields['remindercount']);
+        unset($aTokenTableFields['usesleft']);
+        $aFieldLabels = array();
+        foreach ($aTokenTableFields as $sKey => $aField) {
+            $sLabel = $aField['description'];
+            if ($sLabel != $sKey) {
+                $sLabel = sprintf(gT('%s - %s'), $sLabel, $sKey);
+            }
+            $aFieldLabels[$sKey] = $sLabel;
+        }
+        return $aFieldLabels;
+    }
+
+    /**
+     * Creates the participant table of a survey if it does not exist yet.
+     *
+     * The schema is refreshed afterwards, so the rest of the request sees the new table
+     * and its attribute columns.
+     *
+     * @param Survey $survey The survey that needs a participant table
      * @return void
      */
     protected function verifyAndCreateTokenTable($survey)
@@ -3543,6 +3589,7 @@ class Tokens extends SurveyCommonAction
         $tokenencryptionoptions['enabled'] = 'Y';
         $survey->tokenencryptionoptions = ls_json_encode($tokenencryptionoptions);
         Token::createTable($survey->sid);
+        Yii::app()->db->schema->refresh();
         LimeExpressionManager::setDirtyFlag();
     }
 }
