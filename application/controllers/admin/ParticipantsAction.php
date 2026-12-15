@@ -1793,7 +1793,8 @@ class ParticipantsAction extends SurveyCommonAction
      * Core attributes can't be edited.
      * Echoes json-encoded array 'success' (array), 'successMessage' (string), or an error (plain text) when
      * neither the default name nor any translation is filled in, the attribute to edit doesn't exist or is a core
-     * attribute, or the attribute doesn't validate (e.g. a default name reserved for a participants table column)
+     * attribute, or the attribute doesn't validate (e.g. a default name reserved for a participants table column,
+     * or a translation for an unknown language)
      * @return void|false False if an exception rolled back the transaction
      */
     public function editAttributeName()
@@ -1832,6 +1833,17 @@ class ParticipantsAction extends SurveyCommonAction
             // Core attributes (firstname, lastname, email) are columns of the participants table, set up elsewhere
             if ($ParticipantAttributeNames->core_attribute === 'Y') {
                 $this->ajaxHelper::outputError(gT('Core attributes can not be edited.', 'unescaped'));
+                return;
+            }
+        }
+
+        // Checked before saving anything: MyISAM tables can't roll back
+        $aStoredLanguages = $operation === 'edit' ? array_column($ParticipantAttributeNames->participant_attribute_names_lang, 'lang') : [];
+        foreach (array_keys(is_array($AttributeNameLanguages) ? $AttributeNameLanguages : []) as $languageCode) {
+            $oNameLang = new ParticipantAttributeNameLang();
+            $oNameLang->lang = (string) $languageCode;
+            if (!in_array((string) $languageCode, $aStoredLanguages, true) && !$oNameLang->validate(['lang'])) {
+                $this->ajaxHelper::outputError($oNameLang->getError('lang'));
                 return;
             }
         }

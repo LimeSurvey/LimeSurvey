@@ -53,10 +53,27 @@ class ParticipantAttributeNameLang extends LSActiveRecord
         // NOTE: you should only define rules for those attributes that will receive user inputs.
         return array(
             array('attribute_name', 'LSYii_FilterValidator', 'filter' => 'strip_tags', 'skipOnEmpty' => true),
+            // Only on insert: Existing rows with an unknown code can still be renamed or deleted
+            array('lang', 'validateLanguage', 'on' => 'insert'),
             // The following rule is used by search().
             // Please remove those attributes that should not be searched.
             array('attribute_id, attribute_name, lang', 'safe', 'on' => 'search'),
         );
+    }
+
+    /**
+     * Validates that the given attribute holds the code of a language supported by LimeSurvey.
+     *
+     * @param string $attribute Name of the attribute to validate
+     * @return void
+     */
+    public function validateLanguage($attribute)
+    {
+        Yii::app()->loadHelper('surveytranslator');
+        $code = $this->$attribute;
+        if ($code !== null && (!is_string($code) || !array_key_exists($code, getLanguageData()))) {
+            $this->addError($attribute, gT('Invalid language', 'unescaped'));
+        }
     }
 
     /** @inheritdoc */

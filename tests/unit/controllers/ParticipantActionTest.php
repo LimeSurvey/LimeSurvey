@@ -528,6 +528,80 @@ class ParticipantActionTest extends TestBaseClass
     }
 
     /**
+     * A translation for an unknown language code is refused and nothing is saved.
+     *
+     * @return void
+     */
+    public function testEditAttributeNameRefusesUnknownLanguage()
+    {
+        $attributeCount = \ParticipantAttributeName::model()->count();
+
+        \Yii::app()->session['loginID'] = 1;
+        $called = $this->runParticipantsAction('editAttributeName', [
+            'oper' => 'new',
+            'ParticipantAttributeName' => [
+                'defaultname' => 'test20980',
+                'attribute_type' => 'TB',
+                'encrypted' => '0',
+                'visible' => '1',
+            ],
+            'ParticipantAttributeNameLanguages' => ['en' => 'Test', '<b>"x"</b> & y' => 'Test'],
+        ]);
+
+        $this->assertEquals('outputError', $called);
+        $this->assertEquals($attributeCount, \ParticipantAttributeName::model()->count());
+    }
+
+    /**
+     * An unknown language code that is already stored is encoded in the attribute modal, and the attribute
+     * can still be saved.
+     *
+     * @return void
+     */
+    public function testStoredUnknownLanguageIsEncodedInAttributeModal()
+    {
+        $code = '<b>"x"</b> & y';
+        $attributeName = $this->createAttributeName('TRUE', 'N');
+        $attributeId = $attributeName->attribute_id;
+        foreach ([$code, 'pap-CW'] as $lang) {
+            \Yii::app()->db->createCommand()->insert('{{participant_attribute_names_lang}}', [
+                'attribute_id' => $attributeId,
+                'attribute_name' => 'Test',
+                'lang' => $lang,
+            ]);
+        }
+
+        \Yii::app()->session['loginID'] = 1;
+        try {
+            $called = $this->runParticipantsAction('openEditAttributeNames', ['attribute_id' => $attributeId], $html);
+
+            $this->assertEquals('output', $called);
+            $this->assertStringContainsString('data-lang="&lt;b&gt;&quot;x&quot;&lt;/b&gt; &amp; y"', $html);
+            $this->assertStringNotContainsString('<b>', $html);
+            $this->assertStringNotContainsString('&amp;amp;', $html);
+
+            $called = $this->runParticipantsAction('editAttributeName', [
+                'oper' => 'edit',
+                'ParticipantAttributeName' => [
+                    'attribute_id' => (string) $attributeId,
+                    'defaultname' => 'switch_test',
+                    'attribute_type' => 'TB',
+                    'encrypted' => '0',
+                    'visible' => '1',
+                ],
+                'ParticipantAttributeNameLanguages' => [$code => 'Renamed'],
+            ]);
+
+            $this->assertEquals('outputSuccess', $called);
+            $translation = \ParticipantAttributeNameLang::model()->findByPk(['attribute_id' => $attributeId, 'lang' => $code]);
+            $this->assertEquals('Renamed', $translation->attribute_name);
+        } finally {
+            \ParticipantAttributeNameLang::model()->deleteAllByAttributes(['attribute_id' => $attributeId]);
+            $attributeName->delete();
+        }
+    }
+
+    /**
      * Creates a custom central participant attribute.
      *
      * @param string $visible 'TRUE' or 'FALSE'
@@ -567,10 +641,11 @@ class ParticipantActionTest extends TestBaseClass
      * Runs a ParticipantsAction method with the given POST data.
      *
      * @param string $action Name of the ParticipantsAction method
-     * @param array<string, string> $post
+     * @param array<string, mixed> $post
+     * @param string|null $output Set to the message passed to AjaxHelper::output(), if it was called
      * @return string|null Name of the called AjaxHelper output method
      */
-    private function runParticipantsAction($action, array $post)
+    private function runParticipantsAction($action, array $post, &$output = null)
     {
         \Yii::import('application.controllers.admin.ParticipantsAction', true);
         \Yii::import('application.helpers.admin.ajax_helper', true);
@@ -578,9 +653,11 @@ class ParticipantActionTest extends TestBaseClass
         $dummyAjaxHelper = new class () extends \ls\ajax\AjaxHelper
         {
             public static $called = null;
+            public static $output = null;
             public static function output($msg)
             {
                 self::$called = 'output';
+                self::$output = $msg;
             }
             public static function outputSuccess($msg)
             {
@@ -598,8 +675,10 @@ class ParticipantActionTest extends TestBaseClass
             }
         };
         $dummyAjaxHelper::$called = null;
+        $dummyAjaxHelper::$output = null;
 
-        $participantController = new \ParticipantsAction('dummy');
+        \Yii::import('application.controllers.AdminController', true);
+        $participantController = new \ParticipantsAction(new \AdminController('admin'), 'participants');
         $participantController->setAjaxHelper($dummyAjaxHelper);
 
         $_POST = $post;
@@ -611,6 +690,7 @@ class ParticipantActionTest extends TestBaseClass
             $_POST = [];
         }
 
+        $output = $dummyAjaxHelper::$output;
         return $dummyAjaxHelper::$called;
     }
 
