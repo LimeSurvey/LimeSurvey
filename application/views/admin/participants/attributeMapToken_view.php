@@ -23,7 +23,7 @@
                     <?php
                     if (!empty($tokenattribute)) {
                         foreach ($tokenattribute as $key => $value) {
-                            echo "<div id='t_" . $value . "' data-name='" . $key . "' class='card token-attribute attribute-item draggable'><div title='" . gT("Drag this attribute to another column to map it to the central participants database") . "' data-name=\"$key\" class=\"card-body\">" . $key . "</div></div>";
+                            echo "<div id='t_" . CHtml::encode($value) . "' data-name='" . CHtml::encode($key) . "' class='card token-attribute attribute-item draggable'><div title='" . gT("Drag this attribute to another column to map it to the central participants database") . "' data-name=\"" . CHtml::encode($key) . "\" class=\"card-body\">" . CHtml::encode($key) . "</div></div>";
                         }
                     }
                     ?>
@@ -72,7 +72,7 @@
                     <div class="notsortable">
                     <?php
                     foreach ($alreadymappedattributename as $key => $value) {
-                        echo "<div title='" . gT("This attribute is automatically mapped") . "' data-name='$value' class=\"already-mapped-attribute\" >" . $alreadymappedattdescription[$value] . "</div>";
+                        echo "<div title='" . gT("This attribute is automatically mapped") . "' data-name='" . CHtml::encode($value) . "' class=\"already-mapped-attribute\" >" . CHtml::encode($alreadymappedattdescription[$value]) . "</div>";
                     }
                     ?>
                     </div>

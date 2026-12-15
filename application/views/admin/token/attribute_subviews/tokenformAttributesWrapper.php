@@ -17,11 +17,11 @@ $batchEdit = isset($batchEdit) && $batchEdit;
                     <input type="checkbox" class="action_check_to_keep_old_value"></input>
                 </label>
             </div>
-                <label class="col-md-3 form-label" for='massedit_<?php echo $attrName; ?>'><?php echo $attrDescription['description'] . ($attrDescription['mandatory'] == 'Y' ? '*' : '') ?>:</label>
+                <label class="col-md-3 form-label" for='massedit_<?php echo $attrName; ?>'><?php echo CHtml::encode($attrDescription['description']) . ($attrDescription['mandatory'] == 'Y' ? '*' : '') ?>:</label>
             <div class="col-md-8">
         <?php else : ?>
             <label class="form-label" for='<?php echo $attrName; ?>'>
-                <?php echo $attrDescription['description'] . ($attrDescription['mandatory'] == 'Y' ? '*' : '') ?>:
+                <?php echo CHtml::encode($attrDescription['description']) . ($attrDescription['mandatory'] == 'Y' ? '*' : '') ?>:
             </label>
             <div class="">
         <?php endif;?>
