@@ -31,21 +31,29 @@ const ColumnHeader = ({ primary, secondary }) => (
 )
 
 const NUMBER_COLUMN_WIDTH = 200
-const HEADER_CELL_PADDING = 40
 
-const TruncatedHeader = ({ label, maxWidth, children }) => {
+const TruncatedHeader = ({ label, children }) => {
   const ref = useRef(null)
   const [isTruncated, setIsTruncated] = useState(false)
+
+  useEffect(() => {
+    const element = ref.current
+    if (!element || typeof ResizeObserver === 'undefined') {
+      return
+    }
+    const observer = new ResizeObserver(() =>
+      setIsTruncated(element.scrollWidth > element.clientWidth)
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   return (
     <TooltipContainer tip={label} showTip={isTruncated}>
       <span
         ref={ref}
         className="responses-statistics-array-numbers-header"
-        style={{ maxWidth }}
-        onMouseEnter={() =>
-          setIsTruncated(ref.current.scrollWidth > ref.current.clientWidth)
-        }
+        tabIndex={isTruncated ? 0 : undefined}
       >
         {children}
       </span>
@@ -124,10 +132,9 @@ export const ArrayTextTable = ({
           id: column.key,
           size: NUMBER_COLUMN_WIDTH,
           meta: { width: NUMBER_COLUMN_WIDTH },
-          header: ({ column: tableColumn }) => (
+          header: (
             <TruncatedHeader
               label={plainLabel(column.primary, column.secondary)}
-              maxWidth={tableColumn.getSize() - HEADER_CELL_PADDING}
             >
               <ColumnHeader
                 primary={column.primary}
