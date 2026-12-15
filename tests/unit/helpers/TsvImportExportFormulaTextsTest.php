@@ -113,12 +113,18 @@ class TsvImportExportFormulaTextsTest extends TestBaseClass
 
         $subquestion = Question::model()->findByAttributes(['sid' => self::$surveyId, 'title' => 'SQ002']);
         QuestionL10n::model()->updateAll(['question' => "'=3+12"], 'qid = :qid', [':qid' => $subquestion->qid]);
+        $question = Question::model()->findByAttributes(['sid' => self::$surveyId, 'title' => 'Q00']);
+        Yii::app()->db->createCommand()->insert(
+            '{{question_attributes}}',
+            ['qid' => $question->qid, 'attribute' => '=custom', 'value' => 'custom value', 'language' => null]
+        );
 
         ob_start();
         tsvSurveyExport(self::$surveyId);
         $tsv = ob_get_clean();
         $this->assertStringContainsString("\t'=1+2\t", $tsv);
         $this->assertStringContainsString("\t''=3+12\t", $tsv);
+        $this->assertStringContainsString("\t'=custom\t", strtok($tsv, "\n") . "\t");
 
         $tsvFile = Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . 'limesurvey_survey_tsv_' . uniqid() . '.txt';
         file_put_contents($tsvFile, $tsv);
@@ -137,5 +143,10 @@ class TsvImportExportFormulaTextsTest extends TestBaseClass
         $this->assertSame('=1+2', $texts['SQ001'] ?? null);
         $this->assertSame("'=3+12", $texts['SQ002'] ?? null);
         $this->assertSame('Please evaluate', $texts['Q00'] ?? null);
+
+        $importedQuestion = Question::model()->findByAttributes(['sid' => self::$tsvSurveyId, 'title' => 'Q00']);
+        $customAttribute = \QuestionAttribute::model()->findByAttributes(['qid' => $importedQuestion->qid, 'attribute' => '=custom']);
+        $this->assertNotNull($customAttribute);
+        $this->assertSame('custom value', $customAttribute->value);
     }
 }

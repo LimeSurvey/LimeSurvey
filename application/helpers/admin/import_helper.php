@@ -4452,6 +4452,7 @@ function TSVImportSurvey($sFullFilePath)
 
     $rowheaders = fgetcsv($tmp, 0, "\t", '"', "\\");
     $rowheaders = array_map('trim', $rowheaders);
+    $rowheaders = array_map('unmaskFormula', $rowheaders);
     // remove BOM from the first header cell, if needed
     $rowheaders[0] = preg_replace("/^\W+/", "", $rowheaders[0]);
     if (preg_match('/class$/', $rowheaders[0])) {
