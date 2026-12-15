@@ -20,6 +20,17 @@ class ReactQuestionTypeConfig
     /** Position of a theme that declares a category but no sort order: After the themes that declare one */
     public const DEFAULT_SORT_ORDER = 1000;
 
+    /** Names of the selector categories, in order: Must match getCategories() */
+    private const CATEGORY_NAMES = [
+        'singleChoice',
+        'multipleChoice',
+        'rankingRating',
+        'datesData',
+        'text',
+        'number',
+        'array',
+    ];
+
     /**
      * @var array<string, array{category: string, sortOrder: int, title: string, devOnly: bool}|null>
      *     Editor settings by config.xml path
@@ -124,7 +135,7 @@ class ReactQuestionTypeConfig
         $metadata = $xml->metadata;
 
         $category = trim((string) $metadata->editorCategory);
-        if (!in_array($category, array_column($this->getCategories(), 'name'), true)) {
+        if (!in_array($category, self::CATEGORY_NAMES, true)) {
             return null;
         }
         $sortOrder = filter_var(trim((string) $metadata->editorSortOrder), FILTER_VALIDATE_INT);

@@ -88,6 +88,22 @@ class ReactQuestionTypeConfigTest extends TestBaseClass
     }
 
     /**
+     * Every selector category is accepted as editor category of a theme, so the list of category names
+     * used for that check matches the categories.
+     *
+     * @return void
+     */
+    public function testEveryCategoryIsAcceptedAsThemeCategory(): void
+    {
+        $config = new ReactQuestionTypeConfig();
+        foreach (array_column($config->getCategories(), 'name') as $categoryName) {
+            $file = $this->writeConfigFile($this->makeConfigXml("<editorCategory>$categoryName</editorCategory>"));
+            $this->assertSame($categoryName, $config->getThemeSettings($file)['category'] ?? null, $categoryName);
+            $this->removeDirectory();
+        }
+    }
+
+    /**
      * Every editor-only type has a type and a category of the selector.
      *
      * @return void
