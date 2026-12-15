@@ -4414,6 +4414,16 @@ function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
 }
 
 /**
+ * Removes the apostrophe a spreadsheet puts before a number to keep it as text, e.g. '-1 becomes -1.
+ * @param string $value Value read from the tab-separated-values file
+ * @return string The value without that apostrophe
+ */
+function tsvUnquoteNumber($value)
+{
+    return substr($value, 0, 1) === "'" && is_numeric(substr($value, 1)) ? substr($value, 1) : $value;
+}
+
+/**
  * Import survey from an TSV file template that does not require assigning of GID or QID values.
  * If ID's are presented, they would be respected and used
  * Multilanguage imports are supported
@@ -4486,15 +4496,12 @@ function TSVImportSurvey($sFullFilePath)
         switch ($row['class']) {
             case 'S':
                 if (isset($row['text']) && $row['name'] != 'datecreated') {
-                    $surveyinfo[$row['name']] = $row['text'];
+                    $surveyinfo[$row['name']] = tsvUnquoteNumber($row['text']);
                 }
                 break;
             case 'SL':
-                /*if (!isset($surveyls[$row['language']])) {
-                    $surveyls[$row['language']] = array($baselang);
-                }*/
                 if (isset($row['text'])) {
-                    $surveyls[$row['language']][$row['name']] = $row['text'];
+                    $surveyls[$row['language']][$row['name']] = tsvUnquoteNumber($row['text']);
                 }
                 break;
         }
