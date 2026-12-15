@@ -71,7 +71,7 @@ class StatisticsOverview implements CommandInterface
      * Retrieves and combines:
      * - Survey statistics
      * - Daily activity data
-     * - Latest responses
+     * - Latest responses, only for users who may read the responses
      *
      * @param Request $request API request containing survey ID and language
      * @return Response Success response with overview data or error response
@@ -91,7 +91,10 @@ class StatisticsOverview implements CommandInterface
             return $this->responseFactory->makeErrorNotFound('Survey not found');
         }
         try {
-            $latestResponses = $this->getLatestResponses($request);
+            // The statistics permission alone doesn't show the responses
+            $latestResponses = $this->permission->hasSurveyPermission($this->surveyId, 'responses', 'read')
+                ? $this->getLatestResponses($request)
+                : ['responses' => [], 'surveyQuestions' => []];
             [$dailyActivity, $overview] = $this->getStatisticsOverviewData();
 
             $data = [
@@ -100,7 +103,10 @@ class StatisticsOverview implements CommandInterface
                 // Daily activity (last 30 days)
                 'dailyActivity' => $dailyActivity,
                 // Latest 10 responses
-                'responses' => $latestResponses,
+                'responses' => $latestResponses['responses'],
+                // The questions of their answers, for the overview's table, as
+                // the responses list sends them. Empty without the responses.
+                'surveyQuestions' => $latestResponses['surveyQuestions'],
             ];
         } catch (InvalidArgumentException $exception) {
             return $this->responseFactory->makeErrorBadRequest($exception->getMessage());
@@ -141,8 +147,10 @@ class StatisticsOverview implements CommandInterface
      * Configures and executes a paginated query to get the most recent
      * survey responses, sorted by ID in descending order.
      *
-     * @param int $size
-     * @return array Transformed array of latest survey responses
+     * @param Request $request The request of the overview, with the survey id.
+     * @param int $size The number of responses.
+     * @return array{responses: array, surveyQuestions: array} The latest responses,
+     *   and the questions their answers belong to, by field name.
      * @throws TransformerException
      */
     private function getLatestResponses(Request $request, $size = 10): array
@@ -152,6 +160,9 @@ class StatisticsOverview implements CommandInterface
         $request->setData('pageSize', $size);
         $data = $responses->process($request);
 
-        return $data['responses'];
+        return [
+            'responses' => $data['responses'],
+            'surveyQuestions' => $data['surveyQuestions'] ?? [],
+        ];
     }
 }

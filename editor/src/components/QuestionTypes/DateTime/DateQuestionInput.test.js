@@ -17,6 +17,8 @@ jest.mock('hooks', () => ({
   useAppState: jest.fn((key) =>
     key === 'site_settings' ? [mockSiteSettings] : [undefined]
   ),
+  useUserDateFormat: (fallback) => fallback,
+  useUserDateFnsFormat: () => 'PP',
 }))
 
 afterEach(() => {

@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { useAppState, useBuffer, useErrors, useSurvey } from 'hooks'
+import {
+  useAppState,
+  useBuffer,
+  useErrors,
+  useSurvey,
+  useToggleQuestionCodes,
+} from 'hooks'
 import {
   RemoveHTMLTagsInString,
   STATES,
@@ -39,8 +45,9 @@ export const TopBar = ({
   const [currentActiveLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
   const [showOverViewModal, setShowOverViewModal] = useState(false)
   const [topbarConfig] = useAppState(STATES.TOPBAR_CONFIG, {})
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION,
+  // The survey code is a survey setting: It needs the settings permission
+  const [hasSurveySettingsUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION,
     false
   )
   const [loadedSurveyId] = useAppState(STATES.LOADED_SURVEY_ID, null, {
@@ -73,7 +80,8 @@ export const TopBar = ({
     return operationsBuffer?.getOperations()?.length
   }, [operationsBuffer.getOperations()?.length])
 
-  const showCode = !!survey.showQNumCode?.showCode
+  // Follows the "View codes" toggle of the top bar menu, not the survey's presentation setting
+  const { areCodesVisible: showCode } = useToggleQuestionCodes()
 
   const onSurveyTitleChange = (title) => {
     let updatedTitle = RemoveHTMLTagsInString(title).replaceAll('&nbsp;', '')
@@ -104,7 +112,10 @@ export const TopBar = ({
       .survey()
       .update({ code: surveyCode })
 
-    addToBuffer(operation)
+    // Refused by the save queue: The saved code stays shown
+    if (!addToBuffer(operation)) {
+      return
+    }
     update({ code: surveyCode })
   }
 
@@ -160,7 +171,7 @@ export const TopBar = ({
           getError={getError}
           showCode={showCode}
           onSurveyCodeSave={onSurveyCodeSave}
-          canEditSurveyCode={hasSurveyUpdatePermission}
+          canEditSurveyCode={hasSurveySettingsUpdatePermission}
         />
         <SurveyNavigation surveyId={surveyId} />
       </div>

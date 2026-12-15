@@ -68,6 +68,11 @@
         "bin-dir": "vendor/bin",
 		"platform": {
 			"php": "8.2.27"
+		},
+		"audit": {
+			"ignore": {
+				"GHSA-w76r-cf73-c2vx": "tecnickcom/tcpdf: Mitigated, the pdf class (application/libraries/admin/pdf.php) only reads images and style sheets from local files of the installation, so TCPDF requests no URLs; there is no TCPDF 6 fix, PR #5699 replaces TCPDF with tc-lib-pdf in develop-major"
+			}
 		}
     },
     "require-dev": {

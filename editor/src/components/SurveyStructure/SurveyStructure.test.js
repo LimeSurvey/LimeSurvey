@@ -35,6 +35,9 @@ const setAppState = (key, value) =>
 const getAllGroupsContainer = () =>
   document.querySelector('[data-rfd-droppable-id="all-groups"]')
 
+const getDragHandles = (prefix) =>
+  document.querySelectorAll(`[data-rfd-drag-handle-draggable-id^="${prefix}"]`)
+
 const getGroupRows = () =>
   screen.getAllByTestId('survey-structure-question-group')
 
@@ -97,11 +100,44 @@ describe('SurveyStructure', () => {
     expect(getAllGroupsContainer()).toHaveStyle({ cursor: 'auto' })
   })
 
-  test('Should show not-allowed cursor without survey update permission', async () => {
+  // Reordering is a change of the survey content: Without the permission,
+  // the rows can't be picked up at all, instead of snapping back on drop
+  test('Should let the groups and questions be dragged with survey update permission', async () => {
+    await renderWithProviders(<SurveyStructure />)
+    await userEvent.click(
+      within(getGroupRows()[0]).getByTestId('sidebar-row-toggler-button')
+    )
+
+    await waitFor(() =>
+      expect(getDragHandles('question-').length).toBeGreaterThan(0)
+    )
+    expect(getDragHandles('questionGroupStructure-').length).toBe(
+      Survey.questionGroups.length
+    )
+  })
+
+  test('Should not let the groups and questions be dragged without survey update permission', async () => {
+    await renderWithProviders(<SurveyStructure />)
+    await userEvent.click(
+      within(getGroupRows()[0]).getByTestId('sidebar-row-toggler-button')
+    )
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
+
+    await waitFor(() =>
+      expect(getDragHandles('questionGroupStructure-')).toHaveLength(0)
+    )
+    expect(getDragHandles('question-')).toHaveLength(0)
+    // The rows are still there, only not draggable
+    expect(getGroupRows()).toHaveLength(Survey.questionGroups.length)
+  })
+
+  // The rows can't be picked up then: Nothing is being dropped, e.g. in the
+  // gap between two groups
+  test('Should use the default cursor without survey update permission', async () => {
     await renderWithProviders(<SurveyStructure />)
     await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
 
-    expect(getAllGroupsContainer()).toHaveStyle({ cursor: 'not-allowed' })
+    expect(getAllGroupsContainer()).toHaveStyle({ cursor: 'auto' })
   })
 
   test('Should show not-allowed cursor while dragging a question out of its group on an active survey', async () => {
@@ -163,6 +199,154 @@ describe('SurveyStructure', () => {
     expect(getQuestionRows()[2]).toBe(firstRow)
 
     await dropItem('question', 'g0', 2, 0)
+  })
+
+  describe('Expand and collapse all groups', () => {
+    const getToggleAllButton = () =>
+      screen.findByTestId('btn-toggle-all-groups')
+
+    const getGroupTogglers = () =>
+      getGroupRows().map((row) =>
+        within(row).getByTestId('sidebar-row-toggler-button')
+      )
+
+    const expectAllGroupsExpanded = (isExpanded) =>
+      waitFor(() =>
+        getGroupTogglers().forEach((toggler) =>
+          expect(toggler).toHaveAttribute('aria-expanded', String(isExpanded))
+        )
+      )
+
+    test('expands every group, then collapses every group', async () => {
+      await renderWithProviders(<SurveyStructure />)
+      const toggleAll = await getToggleAllButton()
+      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all')
+
+      await userEvent.click(toggleAll)
+      await expectAllGroupsExpanded(true)
+      expect(toggleAll).toHaveAttribute('aria-label', 'Collapse all')
+
+      await userEvent.click(toggleAll)
+      await expectAllGroupsExpanded(false)
+      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all')
+    })
+
+    test('expands the rest when only some groups are open', async () => {
+      await renderWithProviders(<SurveyStructure />)
+      const toggleAll = await getToggleAllButton()
+      await userEvent.click(toggleAll)
+      await userEvent.click(toggleAll)
+
+      await userEvent.click(getGroupTogglers()[0])
+      expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'true')
+      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all')
+
+      await userEvent.click(toggleAll)
+      await expectAllGroupsExpanded(true)
+    })
+
+    test('collapses the group of the focused question too, and focusing opens it again', async () => {
+      await renderWithProviders(<SurveyStructure />)
+      const toggleAll = await getToggleAllButton()
+      await userEvent.click(toggleAll)
+      await expectAllGroupsExpanded(true)
+      await userEvent.click(
+        within(
+          document.querySelector('[data-rfd-droppable-id="g0"]')
+        ).getAllByTestId('sidebar-row-question')[0]
+      )
+
+      await userEvent.click(toggleAll)
+      await expectAllGroupsExpanded(false)
+
+      await userEvent.click(
+        within(getGroupRows()[1]).getByText(
+          Survey.questionGroups[1].l10ns.en.groupName
+        )
+      )
+      await waitFor(() =>
+        expect(getGroupTogglers()[1]).toHaveAttribute('aria-expanded', 'true')
+      )
+      expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    test('reopens a collapsed group when the focus comes back to it from outside the groups', async () => {
+      await renderWithProviders(<SurveyStructure />)
+      const groupName = Survey.questionGroups[0].l10ns.en.groupName
+
+      await userEvent.click(within(getGroupRows()[0]).getByText(groupName))
+      await waitFor(() =>
+        expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'true')
+      )
+      await userEvent.click(getGroupTogglers()[0])
+      expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'false')
+
+      await userEvent.click(
+        await screen.findByTestId('survey-structure-header')
+      )
+      await userEvent.click(within(getGroupRows()[0]).getByText(groupName))
+      await waitFor(() =>
+        expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'true')
+      )
+    })
+
+    const setGroupAppKeys = (appKeys) =>
+      act(async () => {
+        queryClient.setQueryData([STATES.SURVEY], ({ survey }) => ({
+          survey: {
+            ...survey,
+            questionGroups: survey.questionGroups.map((questionGroup, index) =>
+              index < appKeys.length
+                ? { ...questionGroup, appKey: appKeys[index] }
+                : questionGroup
+            ),
+          },
+        }))
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+
+    const restoreSurvey = (survey) =>
+      act(async () => {
+        queryClient.setQueryData([STATES.SURVEY], survey)
+      })
+
+    test('keeps a new focused group open when a refresh drops its appKey', async () => {
+      await renderWithProviders(<SurveyStructure />)
+      const originalSurvey = queryClient.getQueryData([STATES.SURVEY])
+
+      await setGroupAppKeys(['new-group'])
+      await userEvent.click(
+        within(getGroupRows()[0]).getByText(
+          Survey.questionGroups[0].l10ns.en.groupName
+        )
+      )
+      await waitFor(() =>
+        expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'true')
+      )
+
+      await setGroupAppKeys([undefined])
+      await waitFor(() =>
+        expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'true')
+      )
+
+      await restoreSurvey(originalSurvey)
+    })
+
+    test('keeps new groups expanded when a refresh drops their appKeys', async () => {
+      await renderWithProviders(<SurveyStructure />)
+      const originalSurvey = queryClient.getQueryData([STATES.SURVEY])
+
+      await setGroupAppKeys(['new-group-1', 'new-group-2'])
+      const toggleAll = await getToggleAllButton()
+      await userEvent.click(toggleAll)
+      await expectAllGroupsExpanded(true)
+
+      await setGroupAppKeys([undefined, undefined])
+      await expectAllGroupsExpanded(true)
+      expect(toggleAll).toHaveAttribute('aria-label', 'Collapse all')
+
+      await restoreSurvey(originalSurvey)
+    })
   })
 
   describe('Dropping does not move the focus to the dragged item', () => {
@@ -230,5 +414,43 @@ describe('SurveyStructure', () => {
 
       await dropQuestionInGroup(1, 1, 0, 0)
     })
+  })
+})
+
+describe('SurveyStructure group actions by permission', () => {
+  afterEach(async () => {
+    await setAppState(STATES.IS_SURVEY_ACTIVE, false)
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, true)
+  })
+
+  const openFirstGroupMenu = async ({ update, create, del }) => {
+    await renderWithProviders(<SurveyStructure />)
+    await setAppState(STATES.IS_SURVEY_ACTIVE, false)
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, update)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, create)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, del)
+    const [toggle] = await screen.findAllByRole('button', {
+      name: 'Question group menu',
+    })
+    await userEvent.click(toggle)
+  }
+
+  // Deleting a group only needs the content delete permission
+  test('Should ask to delete a group with only the delete permission', async () => {
+    await openFirstGroupMenu({ update: false, create: false, del: true })
+
+    await userEvent.click(screen.getByText('Delete group'))
+
+    expect(await screen.findByText('Delete question group')).toBeInTheDocument()
+  })
+
+  // Duplicating adds a group and copies its questions and their order, which
+  // needs the update permission as well
+  test('Should not offer duplicating a group without the update permission', async () => {
+    await openFirstGroupMenu({ update: false, create: true, del: false })
+
+    expect(screen.queryByText('Duplicate group')).toBeNull()
   })
 })

@@ -17,6 +17,17 @@ export const QuestionFooter = ({
 }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
   const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
+  // Deleting needs its own permission: Hidden without it
+  const [hasDeletePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
+  )
+  // A copy is a new question, and the questions after it move down: It needs
+  // the create and the update permission
+  const [hasCreatePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
+  )
+  const [hasUpdatePermission] = useAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION)
+  const canCopy = !!hasCreatePermission && !!hasUpdatePermission
   const { surveyId } = useParams()
   const { addToBuffer } = useBuffer()
   const [showDeleteModal, setShowDeleteModal] = useState(false)
@@ -27,8 +38,11 @@ export const QuestionFooter = ({
 
   const handleConfirmRemove = () => {
     const operation = createBufferOperation(question.qid).question().delete()
-    addToBuffer(operation)
-    handleRemove()
+    // Refused by the save queue, e.g. without the permission: The question
+    // stays on the server, so it stays on the screen as well
+    if (addToBuffer(operation) !== false) {
+      handleRemove()
+    }
     setShowDeleteModal(false)
   }
 
@@ -74,50 +88,54 @@ export const QuestionFooter = ({
         </div>
         {isFocused && (
           <>
-            <TooltipContainer
-              tip={getTooltipMessages().ACTIVE_DISABLED}
-              showTip={isSurveyActive}
-            >
-              <div
-                style={{
-                  opacity: isSurveyActive && 0.3,
-                  cursor: !isSurveyActive && 'pointer',
-                  pointerEvents: (isSurveyActive || !isFocused) && 'none',
-                }}
-                className={classNames({ disabled: !isFocused })}
-                data-testid="question-footer-copy-icon"
-                onClick={handleDuplicate}
+            {canCopy && (
+              <TooltipContainer
+                tip={getTooltipMessages().ACTIVE_DISABLED}
+                showTip={isSurveyActive}
               >
-                <CopyIcon
-                  className={classNames('footer-icon ', {
-                    'active-icon fill-current': isFocused,
-                    'd-none disabled': !isFocused,
-                  })}
-                />
-              </div>
-            </TooltipContainer>
-            <TooltipContainer
-              tip={getTooltipMessages().ACTIVE_DISABLED}
-              showTip={isSurveyActive}
-            >
-              <div
-                style={{
-                  opacity: isSurveyActive && 0.3,
-                  cursor: !isSurveyActive && 'pointer',
-                  pointerEvents: isSurveyActive && 'none',
-                }}
-                onClick={handleRemoveQuestion}
-                data-testid="question-footer-delete-icon"
-                id={'question-footer-delete-icon'}
+                <div
+                  style={{
+                    opacity: isSurveyActive && 0.3,
+                    cursor: !isSurveyActive && 'pointer',
+                    pointerEvents: (isSurveyActive || !isFocused) && 'none',
+                  }}
+                  className={classNames({ disabled: !isFocused })}
+                  data-testid="question-footer-copy-icon"
+                  onClick={handleDuplicate}
+                >
+                  <CopyIcon
+                    className={classNames('footer-icon ', {
+                      'active-icon fill-current': isFocused,
+                      'd-none disabled': !isFocused,
+                    })}
+                  />
+                </div>
+              </TooltipContainer>
+            )}
+            {hasDeletePermission && (
+              <TooltipContainer
+                tip={getTooltipMessages().ACTIVE_DISABLED}
+                showTip={isSurveyActive}
               >
-                <DeleteIcon
-                  className={classNames('footer-icon ', {
-                    'active-icon fill-current': isFocused,
-                    'opacity-0 disabled': !isFocused,
-                  })}
-                />
-              </div>
-            </TooltipContainer>
+                <div
+                  style={{
+                    opacity: isSurveyActive && 0.3,
+                    cursor: !isSurveyActive && 'pointer',
+                    pointerEvents: isSurveyActive && 'none',
+                  }}
+                  onClick={handleRemoveQuestion}
+                  data-testid="question-footer-delete-icon"
+                  id={'question-footer-delete-icon'}
+                >
+                  <DeleteIcon
+                    className={classNames('footer-icon ', {
+                      'active-icon fill-current': isFocused,
+                      'opacity-0 disabled': !isFocused,
+                    })}
+                  />
+                </div>
+              </TooltipContainer>
+            )}
           </>
         )}
       </div>

@@ -1,9 +1,9 @@
 // Import shared mocks
 import 'tests/mocks'
 
-import { renderWithProviders } from 'tests/testUtils'
+import { renderWithProviders, setSurveyUpdatePermission } from 'tests/testUtils'
 import { PrivacyPolicyButtons } from './PrivacyPolicyButtons'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 
@@ -55,5 +55,80 @@ describe('PrivacyPolicyButtons', () => {
 
     await userEvent.click(noButton)
     expect(output.innerHTML).toBe('0')
+  })
+})
+
+describe('PrivacyPolicyButtons permission lock', () => {
+  const getOptions = () => screen.getAllByRole('radio')
+
+  afterEach(async () => {
+    await setSurveyUpdatePermission(true)
+  })
+
+  test('Should lock the options without survey update permission', async () => {
+    await renderWithProviders(
+      <PrivacyPolicyButtons value={0} noPermissionDisabled={true} />
+    )
+    await setSurveyUpdatePermission(false)
+
+    expect(getOptions()).toHaveLength(3)
+    getOptions().forEach((option) => expect(option).toBeDisabled())
+    // The visible buttons are announced as unavailable and skipped by Tab
+    ;['inline-privacy-btn', 'popup-privacy-btn', 'no-privacy-btn'].forEach(
+      (testId) => {
+        expect(screen.getByTestId(testId)).toHaveAttribute(
+          'aria-disabled',
+          'true'
+        )
+        expect(screen.getByTestId(testId)).toHaveAttribute('tabindex', '-1')
+      }
+    )
+  })
+
+  /**
+   * Renders the buttons with an update spy and the given permission.
+   * @param {Function} update The update spy.
+   * @param {boolean} hasPermission Whether the user may update the survey.
+   * @returns {Promise<void>} Resolves after the permission is set.
+   */
+  const renderWithUpdate = async (update, hasPermission) => {
+    // In a wrapper: The test wrapper would replace the update prop of its child
+    await renderWithProviders(
+      <div>
+        <PrivacyPolicyButtons
+          value={0}
+          update={update}
+          noPermissionDisabled={true}
+        />
+      </div>
+    )
+    await setSurveyUpdatePermission(hasPermission)
+  }
+
+  test('Should not change the option on a click without survey update permission', async () => {
+    const update = jest.fn()
+    await renderWithUpdate(update, false)
+
+    fireEvent.click(screen.getByTestId('popup-privacy-btn'))
+
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  test('Should change the option on a click with survey update permission', async () => {
+    const update = jest.fn()
+    await renderWithUpdate(update, true)
+
+    fireEvent.click(screen.getByTestId('popup-privacy-btn'))
+
+    expect(update).toHaveBeenCalledWith(2)
+  })
+
+  test('Should keep the options editable with survey update permission', async () => {
+    await renderWithProviders(
+      <PrivacyPolicyButtons value={0} noPermissionDisabled={true} />
+    )
+    await setSurveyUpdatePermission(true)
+
+    getOptions().forEach((option) => expect(option).toBeEnabled())
   })
 })

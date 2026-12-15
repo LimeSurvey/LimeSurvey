@@ -3802,8 +3802,16 @@ function checkWrongQuestionAttributes($questionId)
 }
 
 /**
- * @param string $sFullFilePath
- * @return mixed
+ * Imports the participants of a participant data XML file (.lst) into the participant list of a survey.
+ *
+ * Only fields named like a participant attribute (attribute_<number>) are created as new columns.
+ * Other unknown field names are ignored, with a warning if the name contains "attribute".
+ *
+ * @param string $sFullFilePath Full path of the participant data XML file
+ * @param int $iSurveyID ID of the survey whose participant list receives the participants
+ * @param bool $sCreateMissingAttributeFields Whether to create missing participant attribute columns
+ * @return array Import results: 'tokens' (number of imported participants), 'tokenfieldscreated',
+ *               'warnings' (list of warning messages) and 'error' if the file is not valid
  */
 function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFields = true)
 {
@@ -3841,10 +3849,15 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
         }
 
         foreach ($aFieldsToCreate as $sField) {
-            if (strpos($sField, 'attribute') !== false) {
+            if (filterForAttributes($sField)) {
                 addColumn($survey->tokensTableName, $sField, 'string');
+            } elseif (strpos($sField, 'attribute') !== false) {
+                $results['warnings'][] = sprintf(gT("Ignored invalid participant attribute name: %s"), CHtml::encode($sField));
             }
         }
+        // Make the new columns known, otherwise their values are not saved
+        Yii::app()->db->schema->getTable($survey->tokensTableName, true);
+        Token::model($iSurveyID)->refreshMetaData();
     }
 
     switchMSSQLIdentityInsert('tokens_' . $iSurveyID, true);

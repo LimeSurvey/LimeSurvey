@@ -47,6 +47,13 @@
   border: 1px solid $grape;
   margin: 3px 14px 3px 14px;
   background-color: $g-200;
+  min-width: 0;
+
+  // Read-only for users without update permission: The selects open on mouse
+  // down, which a disabled fieldset doesn't stop
+  &:disabled .conditions-container {
+    pointer-events: none;
+  }
 }
 
 .conditions-container {

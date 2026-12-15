@@ -393,8 +393,10 @@ abstract class Response extends Dynamic
     /**
      * Return criteria updated with the ones needed for including results from the survey participant list
      *
-     * @param string $condition
-     * @return CDbCriteria
+     * Participant columns whose names are not plain identifiers are left out, because the names go into the query.
+     *
+     * @param CDbCriteria|array|string $condition Criteria for the responses, as accepted by CDbCommandBuilder::createCriteria()
+     * @return CDbCriteria The criteria with the join and the columns of the survey participant list
      */
     public function addTokenCriteria($condition)
     {
@@ -416,7 +418,7 @@ abstract class Response extends Dynamic
 
         $newCriteria->join = "LEFT JOIN {{tokens_" . $this->dynamicId . "}} tokens ON $alias.token = tokens.token";
 
-        $aTokenFields = Yii::app()->db->schema->getTable($this->survey->tokensTableName)->getColumnNames();
+        $aTokenFields = filterPlainColumnNames(Yii::app()->db->schema->getTable($this->survey->tokensTableName)->getColumnNames());
         $aTokenFields = array_diff($aTokenFields, array('token'));
 
         $newCriteria->select = $aTokenFields; // Otherwise we don't get records from the survey participant list
