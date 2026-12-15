@@ -90,7 +90,10 @@ class InvalidParticipantColumnNamesTest extends TestBaseClass
      */
     public function testParticipantListLeavesOutInvalidColumn()
     {
-        $model = \TokenDynamic::model(self::$surveyId);
+        // A new model without filter values: the shared static model may keep values of other tests
+        \TokenDynamic::model(self::$surveyId);
+        $model = new \TokenDynamic(self::$surveyId);
+        $model->unsetAttributes();
         $this->assertArrayNotHasKey(self::INVALID_COLUMN, $model->getCustom_attributes());
 
         $_GET['sort'] = self::INVALID_COLUMN;
