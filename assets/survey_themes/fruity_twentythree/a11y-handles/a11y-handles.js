@@ -128,6 +128,10 @@ const announceQuestionErrors = function announceQuestionErrors() {
 		}
 		const $question = $(this).closest('.question-container');
 		const $alert = $question.find('.ls-question-alert');
+		// Question view changed by the theme (no alert, or the alert of another question inside): Not handled
+		if ($alert.length !== 1) {
+			return;
+		}
 		// After the classes of the tips are updated (old_template_core_pre.js), once for all the tips changed during the same ExpressionScript run
 		clearTimeout($alert.data('alertTimeout'));
 		$alert.data('alertTimeout', setTimeout(function () {
@@ -144,12 +148,16 @@ const announceQuestionErrors = function announceQuestionErrors() {
 	});
 	$(document).on('focusin', '.question-container.input-error', function () {
 		const $question = $(this);
+		const $alert = $question.find('.ls-question-alert');
+		// Question view changed by the theme (no alert, or the alert of another question inside): Not handled
+		if ($alert.length !== 1) {
+			return;
+		}
 		// Once: Not at each focus of an answer
 		if ($question.data('errorAnnounced')) {
 			return;
 		}
 		$question.data('errorAnnounced', true);
-		const $alert = $question.find('.ls-question-alert');
 		// All the mandatory tips, as shown (the generic one, then the specific one: Check an item, Other text…)
 		// div: Not the "Required" span of the question text (asterisk.twig)
 		const mandatoryText = $question.find('div.ls-question-mandatory').map(function () {

@@ -122,6 +122,10 @@ var ThemeScripts = function () {
             }
             var $question = $(this).closest('.question-container');
             var $alert = $question.find('.ls-question-alert');
+            /* Question view changed by the theme (no alert, or the alert of another question inside): not handled */
+            if ($alert.length !== 1) {
+                return;
+            }
             /* After the classes of the tips are updated (survey.js), once for all the tips changed during the same ExpressionScript run */
             clearTimeout($alert.data('alertTimeout'));
             $alert.data('alertTimeout', setTimeout(function () {
@@ -138,12 +142,16 @@ var ThemeScripts = function () {
         });
         $(document).on('focusin', '.question-container.input-error', function () {
             var $question = $(this);
+            var $alert = $question.find('.ls-question-alert');
+            /* Question view changed by the theme (no alert, or the alert of another question inside): not handled */
+            if ($alert.length !== 1) {
+                return;
+            }
             /* Once: not at each focus of an answer */
             if ($question.data('errorAnnounced')) {
                 return;
             }
             $question.data('errorAnnounced', true);
-            var $alert = $question.find('.ls-question-alert');
             /* All the mandatory tips, as shown (the generic one, then the specific one: check an item, Other text…) */
             var mandatoryText = $question.find('.ls-question-mandatory').map(function () {
                 return $(this).text().trim();
