@@ -3413,6 +3413,23 @@ function filterForAttributes(string $fieldname)
 }
 
 /**
+ * Removes the column names that are not plain identifiers (letters, digits and underscores).
+ *
+ * Use it before a list of column names read from the database schema goes into a query.
+ * Columns with other names can only come from crafted imports, and Yii would put names
+ * containing brackets into the query unquoted.
+ *
+ * @param string[] $columnNames Column names, for example from the table schema
+ * @return string[] The plain column names, with their original keys
+ */
+function filterPlainColumnNames(array $columnNames)
+{
+    return array_filter($columnNames, function ($columnName) {
+        return is_string($columnName) && preg_match('/^[A-Za-z0-9_]+$/D', $columnName);
+    });
+}
+
+/**
 * Retrieves the attribute field names from the related survey participant list
 *
 * @param mixed $iSurveyID  The survey ID

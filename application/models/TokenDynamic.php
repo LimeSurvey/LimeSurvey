@@ -578,16 +578,22 @@ class TokenDynamic extends LSActiveRecord
     }
 
     /**
-     * @return array
+     * Returns the columns of the survey participant list that are not standard columns.
+     *
+     * Columns whose names are not plain identifiers are left out, because the names go into queries
+     * (sorting and filtering of the participant list).
+     *
+     * @return CDbColumnSchema[] Column schemas indexed by column name
      */
     // phpcs:ignore
     public function getCustom_attributes()
     {
         $columns = $this->getMetaData()->columns;
         $attributes = array();
+        $plainColumnNames = filterPlainColumnNames(array_keys($columns));
 
         foreach ($columns as $sColName => $oColumn) {
-            if (!in_array($sColName, $this->standardCols)) {
+            if (!in_array($sColName, $this->standardCols) && in_array($sColName, $plainColumnNames, true)) {
                 $attributes[$sColName] = $oColumn;
             }
         }
