@@ -3399,18 +3399,17 @@ function fixCKeditorText($str)
 
 
 /**
- * This is a helper function for getAttributeFieldNames
+ * Checks whether a column name is a participant attribute column (attribute_<number>).
  *
- * @param string $fieldname
- * @return bool
+ * Helper function for getAttributeFieldNames. Other names are rejected, because attribute
+ * column names are used in SQL queries.
+ *
+ * @param string $fieldname Column name to check
+ * @return bool True if the column name is a participant attribute column name
  */
 function filterForAttributes(string $fieldname)
 {
-    if (strpos($fieldname, 'attribute_') === false) {
-        return false;
-    } else {
-        return true;
-    }
+    return (bool) preg_match('/^attribute_\d+$/D', $fieldname);
 }
 
 /**
