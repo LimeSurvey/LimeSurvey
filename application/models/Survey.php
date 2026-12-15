@@ -554,7 +554,10 @@ class Survey extends LSActiveRecord implements PermissionInterface
         );
     }
 
-    /** @inheritdoc */
+    /**
+     * Returns the validation rules of the survey model
+     * @return array The validation rules
+     */
     public function rules()
     {
         return array(
@@ -621,6 +624,8 @@ class Survey extends LSActiveRecord implements PermissionInterface
             array('bouncetime', 'numerical', 'integerOnly' => true, 'allowEmpty' => true),
             array('navigationdelay', 'numerical', 'integerOnly' => true, 'allowEmpty' => true),
             array('template', 'filter', 'filter' => array($this, 'filterTemplateSave')),
+            // Same as the participant attribute editor: Import and RemoteControl must not store HTML in the descriptions
+            array('attributedescriptions', 'filter', 'filter' => array($this, 'filterAttributeDescriptions')),
             array('language', 'LSYii_Validators', 'isLanguage' => true),
             array('language', 'required', 'on' => 'insert'),
             array('language', 'LSYii_FilterValidator', 'filter' => 'trim', 'skipOnEmpty' => true),
@@ -683,6 +688,39 @@ class Survey extends LSActiveRecord implements PermissionInterface
     public static function getInvalidTokenLengthMessage()
     {
         return sprintf(gT('Access code length must be between %d and %d.'), Token::MIN_LENGTH, Token::MAX_LENGTH);
+    }
+
+    /**
+     * Removes HTML tags from the participant attribute descriptions with strip_tags, as the participant attribute
+     * editor does, and makes every description a string. Descriptions without anything like a tag are kept as they
+     * are, like "Age <18", which strip_tags would cut.
+     * @param string|null $attributeDescriptions The JSON-encoded participant attribute settings
+     * @return string|null The attribute settings with tag-free descriptions, unchanged if there was nothing to remove
+     */
+    public function filterAttributeDescriptions($attributeDescriptions)
+    {
+        if (!is_string($attributeDescriptions) || $attributeDescriptions === '') {
+            return $attributeDescriptions;
+        }
+        $attributes = json_decode($attributeDescriptions, true);
+        if (!is_array($attributes)) {
+            return $attributeDescriptions;
+        }
+        $changed = false;
+        foreach ($attributes as $name => $attribute) {
+            if (!is_array($attribute) || !array_key_exists('description', $attribute)) {
+                continue;
+            }
+            $description = is_scalar($attribute['description']) ? (string) $attribute['description'] : '';
+            if (preg_match('/<[a-z!\/?]/i', $description)) {
+                $description = strip_tags($description);
+            }
+            if ($description !== $attribute['description']) {
+                $attributes[$name]['description'] = $description;
+                $changed = true;
+            }
+        }
+        return $changed ? json_encode($attributes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : $attributeDescriptions;
     }
 
     /**

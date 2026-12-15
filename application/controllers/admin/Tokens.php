@@ -677,7 +677,7 @@ class Tokens extends SurveyCommonAction
                     if (trim(Yii::app()->request->getPost($attr_name, 'lskeep')) != 'lskeep') {
                         $value = App()->request->getPost($attr_name, '');
                         if ($desc['mandatory'] == 'Y' && trim($value) == '') {
-                            Yii::app()->setFlashMessage(sprintf(gT('%s cannot be left empty.'), $desc['description']), 'error');
+                            Yii::app()->setFlashMessage(sprintf(gT('%s cannot be left empty.'), CHtml::encode($desc['description'])), 'error');
                             $this->getController()->refresh();
                         }
                         $aData[$attr_name] = $attributeService->convertDateAttribute($desc, $value);
@@ -726,7 +726,7 @@ class Tokens extends SurveyCommonAction
     /**
      * Add new token form, also adding new participant.
      *
-     * @param int $iSurveyId
+     * @param int $iSurveyId The survey ID
      * @return void
      * @throws CException
      */
@@ -796,7 +796,7 @@ class Tokens extends SurveyCommonAction
                 }
                 $value = App()->getRequest()->getPost($attr_name, '');
                 if ($desc['mandatory'] == 'Y' && trim($value) == '') {
-                    App()->setFlashMessage(sprintf(gT('%s cannot be left empty.'), $desc['description']), 'error');
+                    App()->setFlashMessage(sprintf(gT('%s cannot be left empty.'), CHtml::encode($desc['description'])), 'error');
                     $this->getController()->refresh();
                 }
                 $aData[$attr_name] = $attributeService->convertDateAttribute(
@@ -856,10 +856,10 @@ class Tokens extends SurveyCommonAction
 
     /**
      * Edit Tokens
-     * @param int $iSurveyId
-     * @param int $iTokenId
+     * @param int $iSurveyId The survey ID
+     * @param int $iTokenId The participant ID
      * @param null $deprecated in 6.5.5, used before to show partial view, move to Yii::app()->request->getIsAjaxRequest()
-     * @return false|null
+     * @return false|null False on an AJAX request without update permission, null otherwise
      */
     public function edit($iSurveyId, $iTokenId, $deprecated = null)
     {
@@ -920,7 +920,7 @@ class Tokens extends SurveyCommonAction
                     $value = $request->getPost($attr_name, '');
                     if ($desc['mandatory'] == 'Y' && trim($value) == '') {
                         /* All this part is disable via JS, no way to submit : issue #19548 https://bugs.limesurvey.org/view.php?id=19548*/
-                        $warningString = sprintf(gT("Notice: Field '%s' (%s) was left empty, even though it is a mandatory attribute."), $desc['description'], $attr_name);
+                        $warningString = sprintf(gT("Notice: Field '%s' (%s) was left empty, even though it is a mandatory attribute."), CHtml::encode($desc['description']), CHtml::encode($attr_name));
                         if ($ajax) {
                             $sOutput .= $warningString . '<br>';
                         } else {
@@ -1020,8 +1020,8 @@ class Tokens extends SurveyCommonAction
 
     /**
      * Add dummy tokens form
-     * @param int $iSurveyId
-     * @param string $subaction
+     * @param int $iSurveyId The survey ID
+     * @param string $subaction 'add' to create the dummy participants, empty to show the form
      * @return void
      * @throws Exception
      */
@@ -1086,7 +1086,7 @@ class Tokens extends SurveyCommonAction
             foreach ($attrfieldnames as $attr_name => $desc) {
                 $value = App()->request->getPost($attr_name, '');
                 if ($desc['mandatory'] == 'Y' && trim($value) == '') {
-                    Yii::app()->setFlashMessage(sprintf(gT('%s cannot be left empty.'), $desc['description']), 'error');
+                    Yii::app()->setFlashMessage(sprintf(gT('%s cannot be left empty.'), CHtml::encode($desc['description'])), 'error');
                     $cntAttributeErrors += 1;
                 }
                 $aData[$attr_name] = $attributeService->convertDateAttribute($desc, $value);
@@ -3081,7 +3081,7 @@ class Tokens extends SurveyCommonAction
 
     /**
      * Show dialogs and create a new tokens table
-     * @param int $iSurveyId
+     * @param int $iSurveyId The survey ID
      * @return void
      */
     private function newParticipantTable($iSurveyId)
@@ -3189,7 +3189,8 @@ class Tokens extends SurveyCommonAction
                     Yii::app()->db->createCommand()->renameTable("{{{$archivedTable}}}", "{{tokens_" . (int)$iSurveyId . "}}");
                     $archivedTableSettings->delete();
                     $this->updateEncryption($iSurveyId, $aEncryptionSettings);
-                    Survey::model()->updateByPk($iSurveyId, ['attributedescriptions' => $attributedescriptions]);
+                    // Archives saved before descriptions were filtered may contain HTML in them
+                    Survey::model()->updateByPk($iSurveyId, ['attributedescriptions' => Survey::model()->filterAttributeDescriptions($attributedescriptions)]);
                     // Refresh schema cache just in case the table existed in the past
                     Yii::app()->db->schema->getTable("{{tokens_" . (int)$iSurveyId . "}}", true);
                     //Add any survey_links from the renamed table
