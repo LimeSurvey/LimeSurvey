@@ -1307,7 +1307,8 @@ class pdf extends TCPDF
      * Returns the real path of a file the PDF may read: a file in the temporary, upload, themes or assets directory.
      *
      * URLs and root relative URLs of this installation are replaced by the path of the file.
-     * Other URLs, other schemes and files outside these directories are refused.
+     * Other URLs, other schemes, network shares, files uploaded by participants and files outside these directories
+     * are refused.
      *
      * @param string $file Name of the file or URL
      * @return string|null Real path of the file, null when the file is refused or does not exist
@@ -1339,12 +1340,32 @@ class pdf extends TCPDF
                 // realpath() throws a ValueError on null bytes
                 continue;
             }
+            if (preg_match('#^[\\\\/]{2}#', $candidate)) {
+                // A network share on Windows: realpath() would connect to its host
+                continue;
+            }
             $realPath = realpath($candidate);
-            if ($realPath !== false && is_file($realPath) && $this->isInReadableDirectory($realPath)) {
+            if (
+                $realPath !== false
+                && is_file($realPath)
+                && $this->isInReadableDirectory($realPath)
+                && !$this->isParticipantUpload($realPath)
+            ) {
                 return $realPath;
             }
         }
         return null;
+    }
+
+    /**
+     * Whether a file is a file uploaded by a participant, which upload/surveys/.htaccess denies to the web server too.
+     *
+     * @param string $realPath Real path of a file
+     * @return bool True when the file name is the one of a participant upload
+     */
+    protected function isParticipantUpload($realPath)
+    {
+        return preg_match('/^fu_[a-z0-9_]*$/i', basename($realPath)) === 1;
     }
 
     /**

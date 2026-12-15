@@ -249,6 +249,48 @@ class PdfLocalResourcesTest extends TestBaseClass
     }
 
     /**
+     * A path that starts with two slashes is left out: on Windows it is a network share.
+     *
+     * TCPDF puts the document root in front of a protocol relative URL, which leaves '//host/...' once it is removed.
+     *
+     * @return void
+     */
+    public function testPathOfNetworkShareIsLeftOut()
+    {
+        $file = (string) realpath(\Yii::app()->getConfig('tempdir')) . DIRECTORY_SEPARATOR . 'pdf-local-resources-' . uniqid() . '.png';
+        $this->createPng($file);
+        $pdf = $this->createPdf();
+
+        $previousDocumentRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+        $_SERVER['DOCUMENT_ROOT'] = '/srv/document-root-of-test';
+        try {
+            $this->assertFalse($pdf->Image('/srv/document-root-of-test/' . $file));
+            $this->assertFalse($pdf->Image('\\\\' . ltrim($file, '/')));
+        } finally {
+            $_SERVER['DOCUMENT_ROOT'] = $previousDocumentRoot;
+        }
+        $this->assertNotFalse($pdf->Image($file, 10, 10, 5, 5), 'The same file by its path must be found');
+    }
+
+    /**
+     * A file uploaded by a participant is left out, as the web server denies it too.
+     *
+     * @return void
+     */
+    public function testParticipantUploadIsLeftOut()
+    {
+        $uploadDir = \Yii::app()->getConfig('uploaddir');
+        $participantUpload = $uploadDir . DIRECTORY_SEPARATOR . 'fu_' . uniqid();
+        $image = $uploadDir . DIRECTORY_SEPARATOR . 'pdf-local-resources-' . uniqid() . '.png';
+        $this->createPng($participantUpload);
+        $this->createPng($image);
+        $pdf = $this->createPdf();
+
+        $this->assertFalse($pdf->Image($participantUpload, 10, 10, 5, 5, 'PNG'));
+        $this->assertNotFalse($pdf->Image($image, 10, 20, 5, 5), 'An image in the upload directory must be found');
+    }
+
+    /**
      * Returns a PDF with a page.
      *
      * @return \pdf
