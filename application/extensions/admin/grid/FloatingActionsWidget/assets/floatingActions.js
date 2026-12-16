@@ -56,6 +56,57 @@ LS.floatingActions = (function () {
     }
 
     /**
+     * Announces the result of a massive action to screen readers (WCAG 4.1.3 Status Messages).
+     *
+     * The result table replaces the modal body while focus moves to the "Close" button, so the outcome
+     * is not read. It is written to a status region of the modal: Every row for a few items,
+     * the number of items per status for many.
+     *
+     * @param {jQuery} $modal
+     * @param {jQuery} $container  Element that received the injected HTML (e.g. .modal-body-text)
+     */
+    function _announceResults($modal, $container) {
+        var $rows = $container.find('table.table:has(caption.massive-action-results-caption) tbody tr');
+        if (!$rows.length) {
+            return;
+        }
+        var cellText = function (cell) {
+            return $(cell).text().replace(/\s+/g, ' ').trim();
+        };
+        var parts = [];
+        if ($rows.length <= 5) {
+            $rows.each(function () {
+                var $cells = $(this).children('td');
+                parts.push(cellText($cells.eq(1)) + ': ' + cellText($cells.last()));
+            });
+        } else {
+            var counts = {};
+            var order = [];
+            $rows.each(function () {
+                var status = cellText($(this).children('td').last());
+                if (!Object.prototype.hasOwnProperty.call(counts, status)) {
+                    counts[status] = 0;
+                    order.push(status);
+                }
+                counts[status]++;
+            });
+            order.forEach(function (status) {
+                parts.push(status + ': ' + counts[status]);
+            });
+        }
+        var $status = $modal.find('.massive-action-results-status');
+        if (!$status.length) {
+            $status = $('<div class="massive-action-results-status visually-hidden" role="status"></div>');
+            $modal.find('.modal-content').first().append($status);
+        }
+        // Set after the focus change, so the text is read after the name of the focused button
+        $status.text('');
+        window.setTimeout(function () {
+            $status.text(parts.join('. '));
+        }, 300);
+    }
+
+    /**
      * Resolve dotted callback paths (e.g. "LS.CPDB.onClickExport") safely.
      * Returns a function bound to its parent object, or null.
      *
@@ -316,6 +367,7 @@ LS.floatingActions = (function () {
             $modalTitle.text($oldModalTitle);
             $modalBody.empty().append($oldModalBody);
             $modal.find('.modal-footer-results').remove();
+            $modal.find('.massive-action-results-status').text('');
             $modalClose.hide();
             $oldModalButtons.show();
             var modalGridReload = $modal.data('grid-reload');
@@ -393,6 +445,7 @@ LS.floatingActions = (function () {
                         }
                         // The clicked confirm button is hidden now: Keep keyboard focus inside the modal
                         _showResultsFooter($modal, $modalBody, $modalClose).find('button, a').first().trigger('focus');
+                        _announceResults($modal, $modalBody);
                     }
                     if (onSuccess) {
                         var func = _resolveActionCallback(onSuccess);
