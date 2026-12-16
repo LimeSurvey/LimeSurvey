@@ -58,7 +58,6 @@ class ExcelEquationExportTest extends TestBaseClass
     private function transform($writer, $value, FormattingOptions $options)
     {
         $method = new ReflectionMethod($writer, 'transformResponseValue');
-        $method->setAccessible(true);
         return $method->invoke($writer, $value, Question::QT_T_LONG_FREE_TEXT, $options);
     }
 }
