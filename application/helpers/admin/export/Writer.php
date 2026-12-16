@@ -237,7 +237,18 @@ abstract class Writer implements IWriter
                 $value = $oOptions->yValue;
             }
         }
-        // Quote equal signs to prevent CSV injection attacks
+        return $this->maskEquation($value, $oOptions);
+    }
+
+    /**
+     * Quote equal signs to prevent CSV injection attacks
+     *
+     * @param string $value
+     * @param FormattingOptions $oOptions
+     * @return string
+     */
+    protected function maskEquation($value, FormattingOptions $oOptions)
+    {
         if ($oOptions->csvMaskEquations && isset($value[0]) && $value[0] == '=') {
             $value = "'" . $value;
         }
