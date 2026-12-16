@@ -617,7 +617,8 @@ class Participant extends LSActiveRecord
             $oUser = User::model()->findByPk($id['owner_uid']);
             $ownerList[$id['owner_uid']] = $oUser ? $oUser->full_name : gT("(Deleted user)");
         }
-        return TbHtml::dropDownList('Participant[owner_uid]', $selected, $ownerList);
+        // The filter has no visible label: Named like the column
+        return TbHtml::dropDownList('Participant[owner_uid]', $selected, $ownerList, ['aria-label' => gT('Owner')]);
     }
 
     /**

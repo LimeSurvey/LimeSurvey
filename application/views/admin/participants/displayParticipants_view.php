@@ -78,6 +78,7 @@ echo viewHelper::getViewTestTag('displayParticipants');
 
             $this->widget('application.extensions.admin.grid.CLSGridView', [
                 'id'                       => 'list_central_participants',
+                'lsCaption'                => gT('Central participant management'),
                 'dataProvider'             => $model->search(),
                 'columns'                  => $model->columns,
                 'lsShowSelectionBar'       => false,
