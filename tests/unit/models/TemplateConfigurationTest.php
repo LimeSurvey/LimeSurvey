@@ -80,6 +80,31 @@ class TemplateConfigurationTest extends TestBaseClass
     }
 
     /**
+     * Stored theme files outside the theme directory, even percent-encoded, are not added to the theme package.
+     */
+    public function testUnsafeStoredAssetPathsAreNotLoaded()
+    {
+        $configuration = clone \TemplateConfiguration::getInstanceFromTemplateName('vanilla');
+        $configuration->oParentTemplate = null;
+        $configuration->sid = null;
+        $configuration->gsid = null;
+        $configuration->files_js = json_encode(['add' => [
+            'scripts/theme.js',
+            '%2e%2e/%2e%2e/%2e%2e/upload/surveys/1/files/x.js',
+            '%252e%252e/%252e%252e/x.js',
+        ]]);
+        $configuration->files_css = json_encode(['add' => ['css/theme.css', 'css/%2E%2E/%2e%2e/x.css']]);
+
+        $configuration->prepareTemplateRendering('vanilla');
+
+        $package = \Yii::app()->clientScript->packages['survey-template-vanilla'];
+        $this->assertSame(['scripts/theme.js'], array_values($package['js']));
+        $this->assertSame(['css/theme.css'], array_values(array_filter($package['css'], function ($file) {
+            return strpos($file, 'x.css') !== false || $file === 'css/theme.css';
+        })));
+    }
+
+    /**
      * Issue #12795.
      * @throws \CException
      */
@@ -253,6 +278,28 @@ class TemplateConfigurationTest extends TestBaseClass
         // As it, we replace the "false" expected by imageSrc to an "OK".
         $output = \Yii::app()->twigRenderer->convertTwigToHtml('{{ imageSrc(virtualGeneralFile, "files/logo.png") is same as(false) ? "OK" : "" }}', $options, $templateConfiguration);
         $this->assertEquals("OK", $output);
+    }
+
+    /**
+     * imageSrc() percent-encodes the file name, so the URL can be printed in HTML and CSS.
+     * @return void
+     */
+    public function testImageSrcEncodesFileName()
+    {
+        $templateConfiguration = \Template::getInstance('fruity', null, null, false);
+        $generalFilesDir = \Yii::app()->getConfig('userthemerootdir') . DIRECTORY_SEPARATOR . 'generalfiles';
+        $imageFile = $generalFilesDir . DIRECTORY_SEPARATOR . "logo&co's (1).png";
+        copy(\Yii::app()->getConfig('rootdir') . '/themes/survey/fruity/files/logo.png', $imageFile);
+        try {
+            $output = \Yii::app()->twigRenderer->convertTwigToHtml(
+                '{{ imageSrc(logo) }}',
+                ['logo' => "image::generalfiles::logo&co's (1).png"],
+                $templateConfiguration
+            );
+            $this->assertStringEndsWith('/logo%26co%27s%20%281%29.png', $output);
+        } finally {
+            unlink($imageFile);
+        }
     }
 
     /**

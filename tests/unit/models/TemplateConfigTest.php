@@ -92,6 +92,12 @@ class TemplateConfigTest extends TestBaseClass
             'windows drive' => ['C:\\x.js', false],
             'empty' => ['', false],
             'not a string' => [['x.js'], false],
+            'encoded parent directory' => ['%2e%2e/%2e%2e/%2e%2e/upload/surveys/1/files/x.js', false],
+            'encoded parent directory inside' => ['scripts/%2E%2E/%2e./x.js', false],
+            'double encoded parent directory' => ['%252e%252e/x.js', false],
+            'encoded slash' => ['%2f%2fexample.org/x.js', false],
+            'encoded url' => ['https%3A//example.org/x.js', false],
+            'percent in name' => ['css/100%25.css', true],
         ];
     }
 }

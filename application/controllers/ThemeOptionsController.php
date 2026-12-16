@@ -282,7 +282,7 @@ class ThemeOptionsController extends LSBaseController
 
         if (Permission::model()->hasTemplatePermission($model->template_name, 'update') && $this->canUpdateSurveyOrGroupOptions($model)) {
             if (isset($_POST['TemplateConfiguration'])) {
-                $model->attributes = $this->getPostedTemplateConfiguration($model);
+                $model->attributes = $this->getPostedTemplateConfiguration();
                 if ($model->save()) {
                     App()->user->setFlash('success', gT('Theme options saved.'));
                     $this->redirect(array('themeOptions/update/id/' . $model->id));
@@ -324,27 +324,15 @@ class ThemeOptionsController extends LSBaseController
      * Returns the posted theme options without the IDs placing them (id, sid, gsid and template_name),
      * so they can't be moved to another survey, survey group or theme.
      *
-     * The lists of theme files, framework files and packages decide which scripts and stylesheets the survey
-     * loads, so they are only taken from users who may update the theme itself.
+     * The theme file lists may still be changed (the variation and font settings change them), but only the files
+     * inside the theme directory are loaded, see TemplateConfig::removeUnsafeAssetPaths().
      *
-     * @param TemplateConfiguration $model the theme options the posted values will be saved to
      * @return array the posted attributes that may be assigned to the theme options
      */
-    private function getPostedTemplateConfiguration(TemplateConfiguration $model): array
+    private function getPostedTemplateConfiguration(): array
     {
         $data = (array) App()->request->getPost('TemplateConfiguration', []);
         unset($data['id'], $data['sid'], $data['gsid'], $data['template_name']);
-        if (!Permission::model()->hasTemplatePermission($model->template_name, 'update')) {
-            unset(
-                $data['files_css'],
-                $data['files_js'],
-                $data['files_print_css'],
-                $data['cssframework_name'],
-                $data['cssframework_css'],
-                $data['cssframework_js'],
-                $data['packages_to_load']
-            );
-        }
         return $data;
     }
 
@@ -369,7 +357,7 @@ class ThemeOptionsController extends LSBaseController
         $model = TemplateConfiguration::getInstance(null, null, $sid);
 
         if (isset($_POST['TemplateConfiguration'])) {
-            $model->attributes = $this->getPostedTemplateConfiguration($model);
+            $model->attributes = $this->getPostedTemplateConfiguration();
             if ($model->save()) {
                 $surveyDetailService = DI::getContainer()->get(SurveyDetailService::class);
                 $surveyDetailService->removeCache($sid);
@@ -410,7 +398,7 @@ class ThemeOptionsController extends LSBaseController
 
         if (isset($_POST['TemplateConfiguration'])) {
             // The posted options are saved to the configuration loaded above, the posted theme name is not used
-            $model->attributes = $this->getPostedTemplateConfiguration($model);
+            $model->attributes = $this->getPostedTemplateConfiguration();
             if ($model->save()) {
                 App()->user->setFlash('success', gT('Theme options saved.'));
             }

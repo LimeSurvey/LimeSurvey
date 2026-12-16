@@ -1755,7 +1755,10 @@ class TemplateConfiguration extends TemplateConfig
      * Survey themes print option values in HTML (for example in attributes of the body tag), so a value set by a
      * user who may not add scripts must not be able to add markup or leave the attribute. Values that are already
      * encoded are not encoded twice, so saving the options again keeps them unchanged.
+     * Image paths of existing files (like the logo) are kept as they are, so the file is still found: They are
+     * printed through image(), which encodes them.
      * Users who may update the theme are not concerned: They can already change the theme's views.
+     * Runs after sanitizeImagePathsOnJson(), which turns the valid image paths into virtual paths.
      *
      * @param string $attribute the attribute holding the JSON encoded options
      * @param array $params the validator parameters (unused)
@@ -1771,12 +1774,26 @@ class TemplateConfiguration extends TemplateConfig
         if (!is_array($decodedOptions)) {
             return;
         }
+        Yii::import('application.helpers.SurveyThemeHelper');
         array_walk_recursive($decodedOptions, function (&$value) {
-            if (is_string($value)) {
+            if (is_string($value) && !$this->isExistingImageVirtualPath($value)) {
                 $value = htmlspecialchars($value, ENT_QUOTES, 'UTF-8', false);
             }
         });
         $this->$attribute = json_encode($decodedOptions);
+    }
+
+    /**
+     * Checks that a theme option value is exactly the virtual path of an existing file of this theme, of the
+     * general files or of this survey's files (eg. 'image::theme::files/logo.png').
+     *
+     * @param string $value the theme option value
+     * @return boolean true if the value is the virtual path of an existing file
+     */
+    private function isExistingImageVirtualPath(string $value): bool
+    {
+        return SurveyThemeHelper::isVirtualPath($value)
+            && SurveyThemeHelper::getVirtualThemeFilePath($value, $this->template_name, $this->sid) === $value;
     }
 
     /**

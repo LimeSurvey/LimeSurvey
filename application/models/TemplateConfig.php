@@ -1234,14 +1234,23 @@ class TemplateConfig extends CActiveRecord
      * Checks that a file name of a theme's file list stays inside the theme directory.
      *
      * Refuses parent directory segments, absolute paths, URLs (including protocol-relative ones),
-     * Windows drive letters and NUL bytes.
+     * Windows drive letters and NUL bytes, also when they are percent-encoded: The file name is added to a URL,
+     * and browsers read "%2e%2e" as a parent directory segment.
      *
      * @param mixed $sFileName the file name, relative to the theme directory
      * @return boolean true if the file name is a safe relative path
      */
     public static function isSafeAssetPath($sFileName): bool
     {
-        if (!is_string($sFileName) || trim($sFileName) === '') {
+        if (!is_string($sFileName)) {
+            return false;
+        }
+        // Decode until nothing changes, so double encoding can't hide a segment
+        do {
+            $sPrevious = $sFileName;
+            $sFileName = rawurldecode($sFileName);
+        } while ($sFileName !== $sPrevious);
+        if (trim($sFileName) === '') {
             return false;
         }
         if (strpos($sFileName, "\0") !== false || strpos($sFileName, ':') !== false) {
