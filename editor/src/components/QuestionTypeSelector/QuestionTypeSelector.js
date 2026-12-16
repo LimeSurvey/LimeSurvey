@@ -48,15 +48,16 @@ export const QuestionTypeSelector = ({
     useState([])
   const { categories, questionTypes, isLoaded, isError, refetch } =
     useQuestionTypes()
-  // Until the question types of this installation are loaded, the default ones are shown:
-  // They may contain themes an administrator hid, so they can't be selected yet
-  const isAddingDisabled = disableAddingQuestions || !isLoaded
+  // Until the question types of this installation are loaded, the default ones are shown: They may
+  // contain themes an administrator hid, so they can't be selected yet. If they could not be loaded,
+  // the default ones can be selected, so that questions can still be added
+  const isAddingDisabled = disableAddingQuestions || (!isLoaded && !isError)
 
   // Once loaded, the list can have other items (hidden themes are left out): A kept keyboard selection
   // could point to another item
   useEffect(() => {
     setSelectedItemIndex(-1)
-  }, [isLoaded])
+  }, [isLoaded, isError])
 
   // getQuestionItemsList leaves out the hidden and, outside dev mode, the dev-only question types,
   // so that the keyboard navigation can't reach them

@@ -389,11 +389,20 @@ describe('QuestionTypeSelector while the question types of the installation load
 })
 
 describe('QuestionTypeSelector when the question types of the installation could not be loaded', () => {
+  let selected
+
   beforeEach(async () => {
     mockIsLoaded = false
     mockIsError = true
     mockRefetch.mockClear()
-    await renderWithProviders(<QuestionTypeSelector callBack={() => {}} />)
+    selected = undefined
+    await renderWithProviders(
+      <QuestionTypeSelector
+        callBack={(value) => {
+          selected = value
+        }}
+      />
+    )
   })
 
   afterEach(() => {
@@ -406,9 +415,15 @@ describe('QuestionTypeSelector when the question types of the installation could
       'The question types could not be loaded.'
     )
     expect(screen.queryByText('Loading...')).toBeNull()
-    expect(screen.getByTestId('question-type-listradio')).toHaveClass(
-      'disabled'
-    )
+  })
+
+  test('Should offer the default question types, so that questions can still be added', async () => {
+    const item = screen.getByTestId('question-type-listradio')
+    expect(item).not.toHaveClass('disabled')
+
+    await userEvent.click(item)
+
+    expect(selected).toBeDefined()
   })
 
   test('Should load the question types again on Try again', async () => {
