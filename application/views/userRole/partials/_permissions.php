@@ -16,7 +16,7 @@ Yii::app()->getController()->renderPartial(
     ["id" => "RoleControl--modalform"]
 ) ?>
 
-<div class="modal-body selector--edit-permissions-container">
+<div class="modal-body overflow-auto selector--edit-permissions-container">
     <input type='hidden' name='ptid' value='<?php echo (isset($oModel) ? $oModel->ptid : ''); ?>' />
     <table id='RoleControl--permissions-table' class='activecell table table-striped'>
         <caption class="visually-hidden"><?php eT('Edit permissions'); ?></caption>

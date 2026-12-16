@@ -35,14 +35,17 @@ echo viewHelper::getViewTestTag('roles');
                     'lsShowSelectionBar' => false,
                     'ajaxType' => 'POST',
                     'ajaxUpdate' => 'RoleControl--identity-gridPanel',
-                    'afterAjaxUpdate' => 'LS.RoleControl.bindButtons',
+                    'lsAfterAjaxUpdate' => [
+                        'LS.RoleControl.bindButtons();',
+                        'LS.RoleControl.restoreFocus(true);',
+                    ],
                     'lsPageSizeCurrentValue' => $pageSize,
                 ]
             );
             ?>
         </div>
     </div>
-    <div id='RoleControl-action-modal' class="modal fade RoleControl--selector--modal" tabindex="-1" role="dialog" aria-labelledby="modalTitle-addedit modalTitle-addedit-dialogsr" aria-label="<?= CHtml::encode(gT('Loading...')) ?>" aria-modal="true">
+    <div id='RoleControl-action-modal' class="modal fade RoleControl--selector--modal" tabindex="-1" role="dialog" aria-label="<?= CHtml::encode(gT('Loading...')) ?>" aria-modal="true">
         <div id="userrole-modal-dialog" class="modal-dialog modal-lg" role="document">
             <div class="modal-content">
             </div>
