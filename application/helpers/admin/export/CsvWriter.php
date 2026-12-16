@@ -1,7 +1,5 @@
 <?php
 
-use LimeSurvey\Helpers\SpreadsheetFormulaHelper;
-
 class CsvWriter extends Writer
 {
     private $output;
@@ -34,9 +32,19 @@ class CsvWriter extends Writer
         $this->hasOutputHeader = false;
     }
 
+    /**
+     * Prepares the export: Sets the file name and opens the file when writing to a file.
+     *
+     * @param SurveyObj $survey The survey to export
+     * @param string $sLanguageCode The export language
+     * @param FormattingOptions $oOptions The export options
+     * @return void
+     */
     public function init(SurveyObj $survey, $sLanguageCode, FormattingOptions $oOptions)
     {
         parent::init($survey, $sLanguageCode, $oOptions);
+        // For isSpreadsheetFormula(): RemoteControl and the REST API do not load the export helper
+        Yii::app()->loadHelper('export');
         $this->csvFilename = "results-survey" . $survey->id . ".csv";
         if ($oOptions->output == 'file') {
             $this->file = fopen($this->filename, 'w');
@@ -53,7 +61,7 @@ class CsvWriter extends Writer
      */
     protected function maskEquation($value, FormattingOptions $oOptions)
     {
-        if ($oOptions->csvMaskEquations && SpreadsheetFormulaHelper::isFormula($value)) {
+        if ($oOptions->csvMaskEquations && isSpreadsheetFormula($value)) {
             $value = "'" . $value;
         }
         return $value;

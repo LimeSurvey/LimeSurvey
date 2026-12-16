@@ -2628,7 +2628,7 @@ function tokensExport($iSurveyID)
             if (Yii::app()->request->getPost('maskequations')) {
                 foreach ($brow as $attribute => $value) {
                     // Values are trimmed on output below: Check the trimmed value
-                    if (\LimeSurvey\Helpers\SpreadsheetFormulaHelper::isFormula(trim((string) $value))) {
+                    if (isSpreadsheetFormula(trim((string) $value))) {
                         $brow[$attribute] = "'" . $value;
                     }
                 }
@@ -3553,6 +3553,23 @@ function surveyGetThemeConfiguration($iSurveyId = null, $oXml = null, $bInherit 
     }
 }
 
+/**
+ * Returns whether a spreadsheet (Excel, LibreOffice, Google Sheets...) would run the value as a formula
+ * when it opens an exported file such as a CSV file (CSV injection, see
+ * https://owasp.org/www-community/attacks/CSV_Injection).
+ *
+ * Numeric values (for example "-5" or "+1") are not formulas: They stay numbers.
+ *
+ * @param mixed $value The exported value
+ * @return boolean True if the value is a string starting with =, +, -, @, a tab or a carriage return, and is not a number
+ */
+function isSpreadsheetFormula($value)
+{
+    if (!is_string($value) || $value === '' || is_numeric($value)) {
+        return false;
+    }
+    return in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true);
+}
 
 function MaskFormula($sValue)
 {

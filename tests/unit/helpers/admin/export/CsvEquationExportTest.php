@@ -4,7 +4,6 @@ namespace ls\tests\unit\helpers\admin\export;
 
 use ExportSurveyResultsService;
 use FormattingOptions;
-use LimeSurvey\Helpers\SpreadsheetFormulaHelper;
 use ls\tests\TestBaseClass;
 use Plugin;
 use Question;
@@ -75,10 +74,10 @@ class CsvEquationExportTest extends TestBaseClass
     public function testIsFormula()
     {
         foreach (['=1+1', '+1+1', '-1+1', '@SUM(1+1)', "\t=1+1", "\r=1+1"] as $value) {
-            $this->assertTrue(SpreadsheetFormulaHelper::isFormula($value), $value);
+            $this->assertTrue(isSpreadsheetFormula($value), $value);
         }
         foreach (['-5', '+1', '-1.5', '42', 'Plain text', 'a=1+1', '', null, 5] as $value) {
-            $this->assertFalse(SpreadsheetFormulaHelper::isFormula($value), var_export($value, true));
+            $this->assertFalse(isSpreadsheetFormula($value), var_export($value, true));
         }
     }
 
