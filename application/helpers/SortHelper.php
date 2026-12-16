@@ -58,6 +58,7 @@ class SortHelper
      * Set the language when construct
      *
      * @param string $language LimeSurvey language code used to pick the collation locale
+     * @return void
      */
     private function __construct($language)
     {
@@ -70,8 +71,13 @@ class SortHelper
             }
             self::$collator = new \Collator($locale);
             // ICU only has lowercase rules of its own for a few languages (e.g. Turkish), others use the general rules
-            self::$lowercaser = \Transliterator::create(\Locale::getPrimaryLanguage($locale) . '-Lower')
-                ?: \Transliterator::create('Any-Lower');
+            try {
+                self::$lowercaser = \Transliterator::create(\Locale::getPrimaryLanguage($locale) . '-Lower');
+            } catch (\IntlException $e) {
+                // Thrown instead of returning null when intl.use_exceptions is on
+                self::$lowercaser = null;
+            }
+            self::$lowercaser = self::$lowercaser ?: \Transliterator::create('Any-Lower');
         } else {
             Yii::log(
                 "For better alphabetical ordering : you need php-intl.",

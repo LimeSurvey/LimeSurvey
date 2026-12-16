@@ -103,6 +103,25 @@ class SortHelperTest extends TestBaseClass
     }
 
     /**
+     * A language without lowercase rules of its own falls back to the general rules, also when
+     * intl throws exceptions instead of returning null.
+     *
+     * @testdox The helper works when intl throws exceptions
+     * @requires extension intl
+     * @return void
+     */
+    public function testIntlExceptions(): void
+    {
+        $previous = ini_set('intl.use_exceptions', '1');
+        try {
+            $sorter = SortHelper::getInstance('en');
+            $this->assertTrue($sorter->isEqualIgnoringCase('Banana', 'BANANA'));
+        } finally {
+            ini_set('intl.use_exceptions', (string) $previous);
+        }
+    }
+
+    /**
      * Without php-intl, case variants of non-ASCII letters are compared as equal and sorted next to each other.
      *
      * @testdox Without php-intl, strings are compared lowercased
