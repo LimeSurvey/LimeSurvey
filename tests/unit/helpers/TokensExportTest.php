@@ -73,6 +73,37 @@ class TokensExportTest extends TestBaseClass
     }
 
     /**
+     * With "Quote equations", values that a spreadsheet would run as a formula get an apostrophe,
+     * and without it, they are exported unchanged.
+     *
+     * @see https://bugs.limesurvey.org/view.php?id=20957
+     */
+    public function testQuoteEquations()
+    {
+        $values = [
+            'p1@mail.com' => ['firstname' => '=1+1', 'lastname' => '-1+1'],
+            'p2@mail.com' => ['firstname' => '@SUM(1+1)', 'lastname' => ' +1+1'],
+        ];
+        foreach (\Token::model(self::$surveyId)->findAll() as $participant) {
+            $participant->decrypt();
+            $participant->setAttributes($values[$participant->email], false);
+            // Without validation: An earlier test sets a language that is not a survey language
+            $this->assertTrue($participant->encryptSave(false));
+        }
+
+        $_POST = ['maskequations' => '1'];
+        $output = $this->export();
+        $this->assertStringContainsString('"\'=1+1","\'-1+1","p1@mail.com"', $output);
+        // The leading space is trimmed on output, so the value still needs the apostrophe
+        $this->assertStringContainsString('"\'@SUM(1+1)","\' +1+1","p2@mail.com"', $output);
+
+        $_POST = [];
+        $output = $this->export();
+        $this->assertStringContainsString('"=1+1","-1+1","p1@mail.com"', $output);
+        $this->assertStringContainsString('"@SUM(1+1)","+1+1","p2@mail.com"', $output);
+    }
+
+    /**
      * Deleting exported participants deletes only the participants matching an encrypted email filter.
      */
     public function testDeleteFilteredByPartOfEncryptedEmail()

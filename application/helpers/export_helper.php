@@ -2474,7 +2474,7 @@ function questionGetXMLStructure($xml, $gid, $qid)
  * Outputs the survey participants as CSV, filtered by the options posted from the export dialog,
  * and deletes the exported participants if requested
  *
- * @param integer $iSurveyID
+ * @param integer $iSurveyID The survey ID
  * @return void
  */
 function tokensExport($iSurveyID)
@@ -2626,7 +2626,12 @@ function tokensExport($iSurveyID)
                 $surveyLink = $oSurvey->getSurveyUrl($language, ['token' => $brow['token']]);
             }
             if (Yii::app()->request->getPost('maskequations')) {
-                $brow = array_map('MaskFormula', $brow);
+                foreach ($brow as $attribute => $value) {
+                    // Values are trimmed on output below: Check the trimmed value
+                    if (\LimeSurvey\Helpers\SpreadsheetFormulaHelper::isFormula(trim((string) $value))) {
+                        $brow[$attribute] = "'" . $value;
+                    }
+                }
             }
             if (trim((string) $brow['validfrom']) != '') {
                 $datetimeobj = new Date_Time_Converter($brow['validfrom'], "Y-m-d H:i:s");
