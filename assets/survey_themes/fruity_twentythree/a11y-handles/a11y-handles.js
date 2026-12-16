@@ -70,12 +70,12 @@ const initNavigationMode = function initNavigationMode() {
 
 /**
  * Is the mandatory question answered
- * Each text, date and select filled, each group of radio checked, one checkbox checked (in each row of an array). Other text only when its box is checked. Not comment and slider. Not in irrelevant subquestions.
+ * Each text, date and select filled, each group of radio checked, one checkbox checked (in each row of an array). Other text only when its box is checked. Not comment, not the input of the slider widget (…slid: the value is in the other input). Not in irrelevant subquestions.
  * @param {jQuery} $question .question-container
  * @return {boolean}
  */
 const isAnswered = function isAnswered($question) {
-	const requiredSelector = '.text-item:not(.other-text-item):not(.slider-item):not(.comment-item) input:text,' +
+	const requiredSelector = '.text-item:not(.other-text-item):not(.comment-item) input:text:not([name$="slid"]),' +
 		'.text-item:not(.other-text-item):not(.comment-item) textarea,.dropdown-item select,.radio-item input:radio,.checkbox-item input:checkbox,' +
 		'.date-item input.date-control,select.list-question-select';
 	const isRelevant = function () {
