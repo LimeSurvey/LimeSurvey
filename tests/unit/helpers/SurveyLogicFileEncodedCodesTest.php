@@ -51,12 +51,14 @@ class SurveyLogicFileEncodedCodesTest extends TestBaseClass
             self::assertSame(1, substr_count($xml, $search), "Fixture part not found: $search");
             $xml = str_replace($search, $replace, $xml);
         }
+        // Use its own survey ID: Other tests import the same file, and subquestions are cached by survey ID
+        $xml = str_replace('208421', '920986', $xml);
 
         // Import it as a survey archive (.lsa), which keeps invalid question codes
         $archivePath = tempnam(Yii::app()->getConfig('tempdir'), 'lsa') . '.lsa';
         $zip = new ZipArchive();
         $zip->open($archivePath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-        $zip->addFromString('survey_archive_208421.lss', $xml);
+        $zip->addFromString('survey_archive_920986.lss', $xml);
         $zip->close();
         Survey::model()->resetCache();
         try {
