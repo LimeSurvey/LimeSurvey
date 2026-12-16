@@ -561,7 +561,10 @@ $(function () {
         if (!imgTitle || !imgSrc) {
             return;
         }
-        imgTitle = imgTitle.split('/').pop();
+        if (imgTitle === 'inherit') {
+            imgTitle = String($imageSelect.data('inheritvalue') || '');
+        }
+        imgTitle = imgTitle.replace(/^image::\w+::/, '').split('/').pop();
         // The option the image belongs to (e.g. "Logo file") is part of the dialog title and of the
         // alternative text: A file name alone like "logo.png" does not say what the image is used for
         var optionLabel = $.trim($('label[for="' + $imageSelect.attr('id') + '"]').first().text());
