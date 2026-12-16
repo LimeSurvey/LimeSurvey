@@ -175,12 +175,35 @@ var ThemeScripts = function () {
     };
 
     /**
+     * Is the mandatory ranking question answered, as ExpressionScript: Each rank filled, only one if min or max answers is set (data-ranking-limited of answer.twig, each rank if the view does not have it)
+     * @param {jQuery} $question .question-container.ranking
+     * @return {boolean}
+     */
+    var isRankingAnswered = function isRankingAnswered($question) {
+        var $ranks = $question.find('.select-item select');
+        var ranked = $ranks.filter(function () {
+            return String($(this).val() || '') !== '';
+        }).length;
+        if ($question.find('[data-ranking-limited="1"]').length) {
+            return ranked > 0;
+        }
+        // Irrelevant choices (array filter) can not be ranked: Not more ranks than relevant choices
+        var $choices = $question.find('.ls-choice');
+        var relevantChoices = $choices.length ? $choices.not('.ls-irrelevant').length : $ranks.length;
+        return ranked >= Math.min($ranks.length, relevantChoices);
+    };
+
+    /**
      * Is the mandatory question answered
+     * Ranking: see isRankingAnswered
      * Each text, date and select filled, each group of radio checked, one checkbox checked (in each row of an array). Other text only when its box is checked. Not comment, not the input of the slider widget (…slid: the value is in the other input). Not in irrelevant subquestions.
      * @param {jQuery} $question .question-container
      * @return {boolean}
      */
     var isAnswered = function isAnswered($question) {
+        if ($question.hasClass('ranking')) {
+            return isRankingAnswered($question);
+        }
         var requiredSelector = '.text-item:not(.other-text-item):not(.comment-item) input:text:not([name$="slid"]),' +
             '.text-item:not(.other-text-item):not(.comment-item) textarea,.dropdown-item select,.radio-item input:radio,.checkbox-item input:checkbox,' +
             '.date-item input.date-control,select.list-question-select';
