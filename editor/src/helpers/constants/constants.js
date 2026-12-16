@@ -94,6 +94,8 @@ export const STATES = {
   HAS_RESPONSES_EXPORT_PERMISSION: 'has_responses_export_permission',
   HAS_RESPONSES_DELETE_PERMISSION: 'has_responses_delete_permission',
   HAS_STATISTICS_READ_PERMISSION: 'has_statistics_read_permission',
+  HAS_SCRIPT_UPDATE_PERMISSION: 'has_script_update_permission',
+  SHOW_SCRIPT_EDIT: 'show_script_edit',
   SURVEY_REQUEST_UTC_TIMESTAMP: 'survey_request_utc_timestamp',
   SURVEY_PERMISSIONS_HASH: 'survey_permissions_hash',
   REQUESTED_SURVEY_ID: 'requested_survey_id',
@@ -129,6 +131,7 @@ export const EFFECTIVE_PERMISSION_STATES = {
   responsesExport: STATES.HAS_RESPONSES_EXPORT_PERMISSION,
   responsesDelete: STATES.HAS_RESPONSES_DELETE_PERMISSION,
   statisticsRead: STATES.HAS_STATISTICS_READ_PERMISSION,
+  scriptUpdate: STATES.HAS_SCRIPT_UPDATE_PERMISSION,
 }
 
 export const TUTORIALS = {
