@@ -125,6 +125,9 @@ class NotificationController extends SurveyCommonAction
             return '';
         }
 
+        // The survey ID can come straight from the request: Only keep a valid integer
+        $surveyId = ((int) $surveyId) ?: null;
+
         $data = array();
         $data['surveyId'] = (int) $surveyId;
         $data['showLoader'] = $showLoader;
