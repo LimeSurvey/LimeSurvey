@@ -8,13 +8,13 @@
  * @var vtip : string to show
  * @var qInfo : from ExpressionManager
  * List item : the list is in help.twig
- * Icon and hidden text shown only when the tip is in error (ls-em-error), see survey.css : state not given by color only
+ * State not given by color only : icon and hidden text shown only in error (ls-em-error, see survey.css), hidden text set from data-error-text only in error (triggerEmClassChange in survey.js)
  */
 #}
 {% if not hideTip %}
 <li id='{{ coreId }}' class='ls-question-message {{ coreClass }}'>
    <span class='fa fa-exclamation-triangle ri-alert-fill ls-em-tip-icon' aria-hidden="true"></span>
    {{ vtip }}
-   <span class='visually-hidden ls-em-tip-state'>{{ gT("(Invalid)") }}</span>
+   <span class='visually-hidden ls-em-tip-state' data-error-text='{{ gT("(Invalid)") }}'></span>
 </li>
 {% endif %}

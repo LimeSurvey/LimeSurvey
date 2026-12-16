@@ -213,9 +213,13 @@ export function triggerEmClassChange(){
     /* The tips */
     $(document).on('classChangeError','.ls-em-tip', function(event){
         $(this).removeClass("ls-em-success").addClass("ls-em-error text-danger");
+        /* Hidden state text (em_tip.twig) : only in error */
+        var $state = $(this).find('.ls-em-tip-state');
+        $state.text($state.attr('data-error-text') || '');
     });
     $(document).on('classChangeGood','.ls-em-tip', function(event){
         $(this).removeClass("ls-em-error text-danger").addClass("ls-em-success");
+        $(this).find('.ls-em-tip-state').text('');
     });
     /* The dynamic sum */
     $(document).on('classChangeError','.dynamic-total', function(event){

@@ -182,6 +182,6 @@ box-shadow: 0 0 0 #fff;
   .ls-column-count-16{column-count:16}
 }
 
-/* Question tips : state not given by color only, icon and hidden text only in error. Icon keeps its place : the text does not move */
+/* Question tips : state not given by color only, icon and hidden text only in error, hidden text also set by triggerEmClassChange. Icon keeps its place : the text does not move */
 .ls-em-tip:not(.ls-em-error) .ls-em-tip-icon{visibility:hidden}
 .ls-em-tip:not(.ls-em-error) .ls-em-tip-state{display:none}
