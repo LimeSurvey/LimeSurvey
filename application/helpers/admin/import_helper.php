@@ -2090,6 +2090,61 @@ function copyFromOneTableToTheOther($source, $destination, $preserveIDs = false)
 }
 
 /**
+ * Returns the rank columns that archived response tables made before LimeSurvey 7 have for the ranking questions of
+ * the survey (Q<qid>_S<sqid>, one per subquestion), with the column of their question in the survey's response table.
+ *
+ * @param Survey $survey Survey whose ranking questions are mapped
+ * @return array<string,string> Question column names (Q<qid>) indexed by rank column name
+ */
+function getRankingColumnMap(Survey $survey): array
+{
+    $rankingMap = [];
+    foreach ($survey->questions as $question) {
+        if (!$question->parent_qid && $question->type === Question::QT_R_RANKING) {
+            foreach ($question->subquestions as $subquestion) {
+                $rankingMap["Q{$question->qid}_S{$subquestion->qid}"] = "Q{$question->qid}";
+            }
+        }
+    }
+    return $rankingMap;
+}
+
+/**
+ * Builds the answers of ranking questions from the rank columns (Q<qid>_S<sqid>) of an archived response table
+ * made before LimeSurvey 7, which stores a ranking answer as one JSON list in the question's column.
+ * Encrypted ranks are decrypted, and the JSON list is encrypted if the question's column is encrypted.
+ *
+ * @param LSActiveRecord $archivedResponse Response of the archived response table
+ * @param array<string,string> $rankingMap Question column names indexed by rank column name, see getRankingColumnMap()
+ * @param string[] $archivedEncryptedAttributes Encrypted column names of the archived response table
+ * @param string[] $encryptedAttributes Encrypted column names of the survey's response table
+ * @return array<string,string> Ranking answers indexed by question column name
+ */
+function getArchivedRankingAnswers($archivedResponse, array $rankingMap, array $archivedEncryptedAttributes, array $encryptedAttributes): array
+{
+    $ranks = [];
+    foreach ($rankingMap as $rankColumn => $questionColumn) {
+        // Not empty(): an answer code "0" is a valid rank
+        if (!isset($archivedResponse[$rankColumn]) || $archivedResponse[$rankColumn] === '') {
+            continue;
+        }
+        $value = $archivedResponse[$rankColumn];
+        if (in_array($rankColumn, $archivedEncryptedAttributes, true)) {
+            $value = $archivedResponse->decryptSingle($value);
+        }
+        $ranks[$questionColumn][] = $value;
+    }
+    $answers = [];
+    foreach ($ranks as $questionColumn => $values) {
+        $answers[$questionColumn] = json_encode($values);
+        if (in_array($questionColumn, $encryptedAttributes, true)) {
+            $answers[$questionColumn] = $archivedResponse->encryptSingle($answers[$questionColumn]);
+        }
+    }
+    return $answers;
+}
+
+/**
  * Recovers archived survey responses
  *
  * @param int $surveyId survey ID
@@ -2115,7 +2170,7 @@ function recoverSurveyResponses(int $surveyId, string $archivedResponseTableName
     $archivedTableSettings = ArchivedTableSettings::model()->findByAttributes(['tbl_name' => $tbl_name, 'tbl_type' => 'response']);
     $archivedEncryptedAttributes = [];
     if ($archivedTableSettings) {
-        $archivedEncryptedAttributes = json_decode($archivedTableSettings->properties, true);
+        $archivedEncryptedAttributes = (array) json_decode((string) $archivedTableSettings->properties, true);
     }
     $archivedResponses = new CDataProviderIterator(new CActiveDataProvider($pluginDynamicArchivedResponseModel), 500);
 
@@ -2124,14 +2179,7 @@ function recoverSurveyResponses(int $surveyId, string $archivedResponseTableName
     $batchData = [];
     $batchModels = [];
     $survey = Survey::model()->findByPk($surveyId);
-    $rankingMap = [];
-    foreach ($survey->questions as $q) {
-        if ((!$q->parent_qid) && ($q->type === Question::QT_R_RANKING)) {
-            foreach ($q->subquestions as $s) {
-                $rankingMap["Q{$s->parent_qid}_S{$s->qid}"] = "Q{$s->parent_qid}";
-            }
-        }
-    }
+    $rankingMap = getRankingColumnMap($survey);
     foreach ($archivedResponses as $archivedResponse) {
         $dataRow = [];
         // Using plugindynamic model because I dont trust surveydynamic.
@@ -2157,20 +2205,9 @@ function recoverSurveyResponses(int $surveyId, string $archivedResponseTableName
             $dataRow[$target] = $targetResponse->{$target};
         }
 
-        $rankingJSONs = [];
-
-        foreach ($rankingMap as $oldFieldName => $newFieldName) {
-            if (!empty($archivedResponse[$oldFieldName])) {
-                if (!isset($rankingJSONs[$newFieldName])) {
-                    $rankingJSONs[$newFieldName] = [];
-                }
-
-                $rankingJSONs[$newFieldName][] = $archivedResponse[$oldFieldName];
-            }
-        }
-
-        foreach ($rankingJSONs as $newFieldName => $value) {
-            $dataRow[$newFieldName] = json_encode($value);
+        $rankingAnswers = getArchivedRankingAnswers($archivedResponse, $rankingMap, $archivedEncryptedAttributes, $encryptedAttributes);
+        foreach ($rankingAnswers as $newFieldName => $value) {
+            $dataRow[$newFieldName] = $value;
         }
         $additionalFields = [
             'token',
