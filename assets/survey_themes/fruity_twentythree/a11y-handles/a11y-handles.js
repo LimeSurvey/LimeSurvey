@@ -69,6 +69,36 @@ const initNavigationMode = function initNavigationMode() {
 };
 
 /**
+ * Is the answer not in an irrelevant subquestion (filter of jQuery)
+ * @return {boolean}
+ */
+const isRelevant = function isRelevant() {
+	return !$(this).closest('.ls-irrelevant').length;
+};
+
+/**
+ * Is the mandatory list with comment question answered, as ExpressionScript: An item checked or selected, the comment is not needed
+ * @param {jQuery} $question .question-container.list-with-comment
+ * @return {boolean}
+ */
+const isListWithCommentAnswered = function isListWithCommentAnswered($question) {
+	return $question.find('.radio-item input:radio').is(':checked') ||
+		String($question.find('select.list-question-select').val() || '') !== '';
+};
+
+/**
+ * Is the mandatory multiple choice with comments question answered, as ExpressionScript: An item checked or the Other text filled (Other has no checkbox), the comments are not needed
+ * @param {jQuery} $question .question-container.multiple-opt-comments
+ * @return {boolean}
+ */
+const isMultipleChoiceWithCommentsAnswered = function isMultipleChoiceWithCommentsAnswered($question) {
+	return $question.find('.checkbox-item input:checkbox').filter(isRelevant).is(':checked') ||
+		$question.find('.other-text-item input:text').filter(isRelevant).filter(function () {
+			return String($(this).val() || '').trim() !== '';
+		}).length > 0;
+};
+
+/**
  * Is the mandatory ranking question answered, as ExpressionScript: Each rank filled, only one if min or max answers is set (data-ranking-limited of answer.twig, each rank if the view does not have it)
  * @param {jQuery} $question .question-container.ranking
  * @return {boolean}
@@ -89,7 +119,7 @@ const isRankingAnswered = function isRankingAnswered($question) {
 
 /**
  * Is the mandatory question answered
- * Ranking: see isRankingAnswered
+ * Ranking, list with comment, multiple choice with comments: see their own function
  * Each text, date and select filled, each group of radio checked, one checkbox checked (in each row of an array). Other text only when its box is checked. Not comment, not the input of the slider widget (…slid: the value is in the other input). Not in irrelevant subquestions.
  * @param {jQuery} $question .question-container
  * @return {boolean}
@@ -98,12 +128,15 @@ const isAnswered = function isAnswered($question) {
 	if ($question.hasClass('ranking')) {
 		return isRankingAnswered($question);
 	}
+	if ($question.hasClass('list-with-comment')) {
+		return isListWithCommentAnswered($question);
+	}
+	if ($question.hasClass('multiple-opt-comments')) {
+		return isMultipleChoiceWithCommentsAnswered($question);
+	}
 	const requiredSelector = '.text-item:not(.other-text-item):not(.comment-item) input:text:not([name$="slid"]),' +
 		'.text-item:not(.other-text-item):not(.comment-item) textarea,.dropdown-item select,.radio-item input:radio,.checkbox-item input:checkbox,' +
 		'.date-item input.date-control,select.list-question-select';
-	const isRelevant = function () {
-		return !$(this).closest('.ls-irrelevant').length;
-	};
 	let answered = true;
 	$question.find(requiredSelector).filter(isRelevant).each(function () {
 		const name = this.name;
