@@ -522,4 +522,79 @@ class SurveySessionStateTest extends TestCase
         $this->assertNull($state->getRefUrl());
         $this->assertFalse($state->hasFieldArray());
     }
+
+    /**
+     * @testdox ownsSavedUploadFile only trusts fu_ names stored in real upload fields
+     */
+    public function testOwnsSavedUploadFileIsScopedToUploadFields()
+    {
+        $state = new SurveySessionState(1);
+        // A genuine upload answer, and a free-text answer crafted to look like a file list
+        $state->setFieldValue('1X2X3', '[{"filename":"fu_own"}]');
+        $state->setFieldValue('1X2X4', '[{"filename":"fu_victim"}]');
+
+        $uploadFields = ['1X2X3'];
+
+        // Own file, stored in an upload field, is accepted
+        $this->assertTrue($state->ownsSavedUploadFile('fu_own', $uploadFields));
+        // A foreign name injected into a non-upload answer must NOT grant ownership (the IDOR bypass)
+        $this->assertFalse($state->ownsSavedUploadFile('fu_victim', $uploadFields));
+        // Unknown name is rejected
+        $this->assertFalse($state->ownsSavedUploadFile('fu_missing', $uploadFields));
+        // Without upload fields nothing is owned
+        $this->assertFalse($state->ownsSavedUploadFile('fu_own', []));
+    }
+
+    /**
+     * @testdox removeSavedUploadFile drops a file only from an upload field and empties to ''
+     */
+    public function testRemoveSavedUploadFileScopedAndEmptiesToString()
+    {
+        $state = new SurveySessionState(1);
+        $state->setFieldValue('1X2X3', '[{"filename":"fu_a"},{"filename":"fu_b"}]');
+        // A free-text answer that happens to name the same file must be left untouched
+        $state->setFieldValue('1X2X4', '[{"filename":"fu_a"}]');
+
+        $uploadFields = ['1X2X3'];
+
+        $state->setFieldValue('1X2X3_Cfilecount', 2);
+
+        $state->removeSavedUploadFile('fu_a', $uploadFields);
+        $this->assertSame([['filename' => 'fu_b']], json_decode($state->getFieldValue('1X2X3'), true));
+        $this->assertSame(1, $state->getFieldValue('1X2X3_Cfilecount'));
+        $this->assertSame('[{"filename":"fu_a"}]', $state->getFieldValue('1X2X4'));
+        $this->assertFalse($state->hasFieldValue('1X2X4_Cfilecount'));
+
+        // Removing the last file empties the field to '' (matches the submit path, so mandatory still validates as unanswered)
+        // and sets the count to 0, so the upload modal does not try to list files from the empty answer
+        $state->removeSavedUploadFile('fu_b', $uploadFields);
+        $this->assertSame('', $state->getFieldValue('1X2X3'));
+        $this->assertSame(0, $state->getFieldValue('1X2X3_Cfilecount'));
+
+        // An unknown file changes neither the answer nor the count
+        $state->removeSavedUploadFile('fu_missing', $uploadFields);
+        $this->assertSame('', $state->getFieldValue('1X2X3'));
+        $this->assertSame(0, $state->getFieldValue('1X2X3_Cfilecount'));
+    }
+
+    /**
+     * @testdox Uploads of the session are recorded once and can be forgotten
+     */
+    public function testSessionUploads()
+    {
+        $state = new SurveySessionState(1);
+        $this->assertSame([], $state->getSessionUploads());
+        $this->assertFalse($state->isSessionUpload('fu_plugin'));
+
+        $state->addSessionUpload('fu_plugin');
+        $state->addSessionUpload('futmp_abc_txt');
+        $state->addSessionUpload('fu_plugin');
+        $this->assertSame(['fu_plugin', 'futmp_abc_txt'], $state->getSessionUploads());
+        $this->assertTrue($state->isSessionUpload('fu_plugin'));
+        $this->assertFalse($state->isSessionUpload('fu_other'));
+
+        $state->removeSessionUpload('fu_plugin');
+        $this->assertSame(['futmp_abc_txt'], $state->getSessionUploads());
+        $this->assertFalse($state->isSessionUpload('fu_plugin'));
+    }
 }
