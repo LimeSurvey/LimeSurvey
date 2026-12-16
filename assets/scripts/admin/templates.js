@@ -227,10 +227,21 @@ function makeEditorSearchBoxAccessible(searchBox, lang)
             control.click();
         }
     }, true);
-    searchBox.addEventListener('click', function () {
-        window.setTimeout(syncToggles, 0);
+    new MutationObserver(syncToggles).observe(searchBox, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class', 'style']
     });
 }
+
+$(document).off('keydown.themeEditorDelete').on('keydown.themeEditorDelete', 'a.selector--ConfirmModal[role="button"]', function (event) {
+    if (event.key === ' ' || event.key === 'Spacebar') {
+        event.preventDefault();
+        if (!event.originalEvent.repeat) {
+            this.click();
+        }
+    }
+});
 
 // Creates a toolbar.
 function createToolbar(element, editor)
