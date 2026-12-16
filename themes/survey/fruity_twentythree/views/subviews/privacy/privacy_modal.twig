@@ -87,7 +87,9 @@ Show the privacy message and the data security message will be available in a mo
     $(document).on('keydown', 'a.show-policy[role="button"]', function (event) {
         if (event.key === ' ' || event.key === 'Spacebar') {
             event.preventDefault();
-            this.click();
+            if (!event.repeat) {
+                this.click();
+            }
         }
     });
 </script>
