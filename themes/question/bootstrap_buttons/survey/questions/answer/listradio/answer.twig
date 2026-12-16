@@ -18,13 +18,11 @@
 {% set max_buttons_row_value = question_template_attribute.max_buttons_row|default('') %}
 {% set buttons_cols_class = max_buttons_row_value in buttons_per_row_map|keys ? 'bootstrap-buttons-cols-' ~ buttons_per_row_map[max_buttons_row_value] : '' %}
 {{ sTimer }}
-<div>
-    <div role="radiogroup" aria-labelledby="ls-question-text-{{ name }}" aria-describedby="ls-question-help-{{ name }} ls-question-validation-{{ name }}">
+<div role="radiogroup" aria-labelledby="ls-question-text-{{ name }}" aria-describedby="ls-question-help-{{ name }} ls-question-validation-{{ name }}">
     <ul class="{{coreClass}} list-unstyled bootstrap-buttons-list {{ buttons_cols_class }}" data-bs-toggle="buttons">
     {# rows/answer_row.php #}
     {{ sRows }}
     </ul>
-    </div>
 
     {# Value for expression manager javascript (use id) ; no need to submit #}
     {{ C.Html.hiddenField("java"~name,value,({
