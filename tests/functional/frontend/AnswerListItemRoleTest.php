@@ -18,7 +18,6 @@ class AnswerListItemRoleTest extends TestBaseClassWeb
     public function tearDown(): void
     {
         if (self::$testSurvey) {
-            self::$testHelper->deactivateSurvey(self::$surveyId);
             self::$testSurvey->delete();
             self::$testSurvey = null;
         }
