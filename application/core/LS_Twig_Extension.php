@@ -313,14 +313,10 @@ class LS_Twig_Extension extends AbstractExtension
     }
 
     /**
-     * Publishes an image of the theme, of the general files or of the survey files, and returns its URL.
-     *
-     * The file name is percent-encoded in the URL, so the URL can be printed in HTML attributes and in CSS
-     * (eg. url('...')) whatever characters the file name holds.
-     *
-     * @param string $sImagePath the image path relative to the template root, or a virtual path (eg. 'image::theme::files/logo.png')
-     * @param string|false $default an alternative image if the provided one can't be found
-     * @return string|false the URL of the published image, false if the image can't be found
+     * Returns the URL of a theme image.
+     * @param string $sImagePath the image path
+     * @param string|false $default the image used if it can't be found
+     * @return string|false the URL, or false
      */
     public static function imageSrc($sImagePath, $default = false)
     {
@@ -354,7 +350,6 @@ class LS_Twig_Extension extends AbstractExtension
         }
 
         $sUrlImgAsset = App()->assetManager->publish($sFullPath);
-        // The asset manager adds the file name as it is
         $iFileNamePos = strrpos($sUrlImgAsset, '/') + 1;
         return substr($sUrlImgAsset, 0, $iFileNamePos) . rawurlencode(substr($sUrlImgAsset, $iFileNamePos));
     }

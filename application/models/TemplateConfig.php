@@ -274,9 +274,9 @@ class TemplateConfig extends CActiveRecord
     // For list, so no "setConfiguration" before
 
     /**
-     * @param string|null $sCustomMessage
-     * @throws CException
-     * @todo document me
+     * Shows a theme configuration error in the browser console.
+     * @param string|null $sCustomMessage the message, with "\n" (backslash and n) for line breaks
+     * @return void
      */
     public function throwConsoleError($sCustomMessage = null)
     {
@@ -291,7 +291,11 @@ class TemplateConfig extends CActiveRecord
             $sMessage .= $sCustomMessage;
         }
 
-        App()->clientScript->registerScript('error_' . $this->sTemplateName, "throw Error(\"$sMessage\");");
+        $sMessage = json_encode(
+            str_replace('\\n', "\n", $sMessage),
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE
+        );
+        App()->clientScript->registerScript('error_' . $this->sTemplateName, "throw Error($sMessage);");
     }
 
 
@@ -1234,8 +1238,7 @@ class TemplateConfig extends CActiveRecord
      * Checks that a file name of a theme's file list stays inside the theme directory.
      *
      * Refuses parent directory segments, absolute paths, URLs (including protocol-relative ones),
-     * Windows drive letters and NUL bytes, also when they are percent-encoded: The file name is added to a URL,
-     * and browsers read "%2e%2e" as a parent directory segment.
+     * Windows drive letters and control characters, also percent-encoded.
      *
      * @param mixed $sFileName the file name, relative to the theme directory
      * @return boolean true if the file name is a safe relative path
@@ -1245,15 +1248,16 @@ class TemplateConfig extends CActiveRecord
         if (!is_string($sFileName)) {
             return false;
         }
-        // Decode until nothing changes, so double encoding can't hide a segment
-        do {
-            $sPrevious = $sFileName;
+        for ($i = 0; $i < 5 && strpos($sFileName, '%') !== false; $i++) {
             $sFileName = rawurldecode($sFileName);
-        } while ($sFileName !== $sPrevious);
+        }
+        if ($sFileName !== rawurldecode($sFileName)) {
+            return false;
+        }
         if (trim($sFileName) === '') {
             return false;
         }
-        if (strpos($sFileName, "\0") !== false || strpos($sFileName, ':') !== false) {
+        if (preg_match('/[\x00-\x1F\x7F]/', $sFileName) || strpos($sFileName, ':') !== false) {
             return false;
         }
         $sNormalized = str_replace('\\', '/', $sFileName);

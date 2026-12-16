@@ -62,6 +62,27 @@ class TemplateConfigTest extends TestBaseClass
     }
 
     /**
+     * A file name in a theme configuration error stays inside the script string.
+     */
+    public function testThrowConsoleErrorEncodesMessage()
+    {
+        $configuration = new \TemplateConfiguration();
+        $configuration->sTemplateName = 'consoleerrortest';
+        $configuration->throwConsoleError("Can't find file 'Test <b>\"quoted\"</b> & more.js' \\n");
+
+        $script = null;
+        foreach (Yii::app()->clientScript->scripts as $scripts) {
+            $script = $scripts['error_consoleerrortest'] ?? $script;
+        }
+        $this->assertNotNull($script, 'The error script was not registered');
+        $this->assertStringNotContainsString('"quoted"', $script);
+        $this->assertStringNotContainsString('<b>', $script);
+        $this->assertMatchesRegularExpression('/^throw Error\((.*)\);$/s', $script);
+        $message = json_decode(substr($script, strlen('throw Error('), -2));
+        $this->assertStringContainsString("Can't find file 'Test <b>\"quoted\"</b> & more.js' \n", $message);
+    }
+
+    /**
      * Theme file names may only point inside the theme directory.
      * @dataProvider assetPathProvider
      * @param mixed $fileName The file name from the theme configuration
@@ -98,6 +119,12 @@ class TemplateConfigTest extends TestBaseClass
             'encoded slash' => ['%2f%2fexample.org/x.js', false],
             'encoded url' => ['https%3A//example.org/x.js', false],
             'percent in name' => ['css/100%25.css', true],
+            'space in name' => ['css/my theme.css', true],
+            'line break in parent directory' => ["scripts/.\n./.\n./upload/x.js", false],
+            'tab in parent directory' => ["scripts/.\t./x.js", false],
+            'encoded carriage return in parent directory' => ['scripts/.%0D./x.js', false],
+            'nul byte' => ["scripts/x.js\0.css", false],
+            'encoded more than five times' => ['%25252525252e%25252525252e/x.js', false],
         ];
     }
 }

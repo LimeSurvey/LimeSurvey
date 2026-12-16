@@ -105,6 +105,45 @@ class TemplateConfigurationTest extends TestBaseClass
     }
 
     /**
+     * A relative image path found in a parent theme is not HTML-encoded for a user without theme permission.
+     */
+    public function testImagePathOfParentThemeIsNotEncoded()
+    {
+        $imageFile = \Yii::app()->getConfig('rootdir') . "/themes/survey/vanilla/files/logo&co's.png";
+        copy(\Yii::app()->getConfig('rootdir') . '/themes/survey/vanilla/files/logo.png', $imageFile);
+        $userName = 'theme_option_editor_' . uniqid();
+        $user = self::createUserWithPermissions([
+            'users_name' => $userName,
+            'full_name' => $userName,
+            'email' => $userName . '@example.org',
+            'lang' => 'auto',
+            'password' => 'testpassword123',
+        ], ['surveys' => ['create' => 'on']]);
+        $filterXssHtml = \Yii::app()->getConfig('filterxsshtml');
+        \Yii::app()->setConfig('filterxsshtml', true);
+        \Yii::app()->user->setId($user->uid);
+        try {
+            $configuration = new \TemplateConfiguration();
+            $configuration->template_name = 'fruity';
+            $configuration->options = json_encode([
+                'brandlogofile' => "./files/logo&co's.png",
+                'thememode' => "light & <b>dark</b>",
+            ]);
+            $configuration->validate(['options']);
+
+            $options = json_decode($configuration->options, true);
+            $this->assertSame("./files/logo&co's.png", $options['brandlogofile']);
+            $this->assertSame('light &amp; &lt;b&gt;dark&lt;/b&gt;', $options['thememode']);
+        } finally {
+            \Yii::app()->setConfig('filterxsshtml', $filterXssHtml);
+            \Yii::app()->user->setId(1);
+            \Permission::model()->deleteAllByAttributes(['uid' => $user->uid]);
+            $user->delete();
+            unlink($imageFile);
+        }
+    }
+
+    /**
      * Issue #12795.
      * @throws \CException
      */

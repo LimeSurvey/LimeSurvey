@@ -324,10 +324,7 @@ class ThemeOptionsController extends LSBaseController
      * Returns the posted theme options without the IDs placing them (id, sid, gsid and template_name),
      * so they can't be moved to another survey, survey group or theme.
      *
-     * The theme file lists may still be changed (the variation and font settings change them), but only the files
-     * inside the theme directory are loaded, see TemplateConfig::removeUnsafeAssetPaths().
-     *
-     * @return array the posted attributes that may be assigned to the theme options
+     * @return array
      */
     private function getPostedTemplateConfiguration(): array
     {
