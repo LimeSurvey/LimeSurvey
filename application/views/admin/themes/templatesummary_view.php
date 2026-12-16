@@ -260,10 +260,9 @@ Yii::app()->getClientScript()->registerScript('editorfiletype', "editorfiletype 
                         <?php } ?>
                     </div>
                     <div>
-                        <?php // Opens a dialog and does not navigate: a button ?>
-                        <a href="#" role="button" class="ls-link" data-bs-toggle="modal" data-bs-target="#fileHelp">
+                        <button type="button" class="btn btn-link p-0 text-start" data-bs-toggle="modal" data-bs-target="#fileHelp">
                             <?php eT('Tip: How to embed a picture in your theme?'); ?>
-                        </a>
+                        </button>
                     </div>
                 </div>
             </div>
