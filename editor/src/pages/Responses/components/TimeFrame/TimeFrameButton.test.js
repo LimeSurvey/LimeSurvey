@@ -6,6 +6,13 @@ import userEvent from '@testing-library/user-event'
 import { toDayKey } from '../ResponsesStatistics/dateTimeUtils'
 import { TimeFrameButton } from './TimeFrameButton'
 
+// The user's date format preference is unknown: The picker shows its fallback format
+jest.mock('hooks', () => ({
+  ...jest.requireActual('hooks'),
+  useUserDateFormat: (fallback) => fallback,
+  useUserDateFnsFormat: () => 'PP',
+}))
+
 describe('TimeFrameButton', () => {
   beforeAll(() => {
     globalThis.t = (text) => text
