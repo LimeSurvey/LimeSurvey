@@ -127,7 +127,7 @@ export var TemplateCoreClass = function () {
             $('.ls-em-tip').each(function () {
                 $(this).on('classChangeError', function () {
                     /* If user choose hide-tip : leave it */
-                    let parent = $(this).parent('div.hide-tip');
+                    let parent = $(this).closest('div.hide-tip');
                     if (parent.hasClass('hide-tip')) {
                         parent.removeClass('hide-tip', 1);
                         parent.addClass('tip-was-hidden', 1);
@@ -142,7 +142,7 @@ export var TemplateCoreClass = function () {
 
                 $(this).on('classChangeGood', function () {
                     /* If user choose hide-tip : hide it again once no other tip in the same block is still in error */
-                    let parent = $(this).parent('div.ls-questionhelp');
+                    let parent = $(this).closest('div.ls-questionhelp');
                     parent.removeClass('text-danger');
                     parent.addClass('text-info');
                     if (parent.hasClass('tip-was-hidden') && parent.find('.ls-em-tip.ls-em-error').not(this).length === 0) {
