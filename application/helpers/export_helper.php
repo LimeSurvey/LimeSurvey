@@ -2880,7 +2880,7 @@ function tsvSurveyExport($surveyid)
     $out = fopen('php://output', 'w');
     fputcsv(
         stream: $out,
-        fields: array_map('MaskFormula', array_keys($fields)),
+        fields: array_map('MaskTsvFormula', array_keys($fields)),
         separator: chr(9),
         escape: "\\"
     );
@@ -2907,7 +2907,7 @@ function tsvSurveyExport($surveyid)
         $tsv_output['text'] = str_replace(array("\n", "\r"), '', (string) $value);
         fputcsv(
             stream: $out,
-            fields: array_map('MaskFormula', $tsv_output),
+            fields: array_map('MaskTsvFormula', $tsv_output),
             separator: chr(9),
             escape: "\\"
         );
@@ -2945,7 +2945,7 @@ function tsvSurveyExport($surveyid)
             $tsv_output['language'] = $current_language;
             fputcsv(
                 stream: $out,
-                fields: array_map('MaskFormula', $tsv_output),
+                fields: array_map('MaskTsvFormula', $tsv_output),
                 separator: chr(9),
                 escape: "\\"
             );
@@ -3217,7 +3217,7 @@ function tsvSurveyExport($surveyid)
                 $tsv_output['language'] = $language;
                 fputcsv(
                     stream: $out,
-                    fields: array_map('MaskFormula', $tsv_output),
+                    fields: array_map('MaskTsvFormula', $tsv_output),
                     separator: chr(9),
                     escape: "\\"
                 );
@@ -3273,7 +3273,7 @@ function tsvSurveyExport($surveyid)
                         }
                         fputcsv(
                             stream: $out,
-                            fields: array_map('MaskFormula', $tsv_output),
+                            fields: array_map('MaskTsvFormula', $tsv_output),
                             separator: chr(9),
                             escape: "\\"
                         );
@@ -3288,7 +3288,7 @@ function tsvSurveyExport($surveyid)
                                 $tsv_output['name'] = $member['code'];
                                 fputcsv(
                                     stream: $out,
-                                    fields: array_map('MaskFormula', $tsv_output),
+                                    fields: array_map('MaskTsvFormula', $tsv_output),
                                     separator: chr(9),
                                     escape: "\\"
                                 );
@@ -3308,7 +3308,7 @@ function tsvSurveyExport($surveyid)
                                 $tsv_output['text'] = !empty($condition['value']) ? $condition['value'] : '';
                                 fputcsv(
                                     stream: $out,
-                                    fields: array_map('MaskFormula', $tsv_output),
+                                    fields: array_map('MaskTsvFormula', $tsv_output),
                                     separator: chr(9),
                                     escape: "\\"
                                 );
@@ -3338,7 +3338,7 @@ function tsvSurveyExport($surveyid)
                                 }
                                 fputcsv(
                                     stream: $out,
-                                    fields: array_map('MaskFormula', $tsv_output),
+                                    fields: array_map('MaskTsvFormula', $tsv_output),
                                     separator: chr(9),
                                     escape: "\\"
                                 );
@@ -3359,7 +3359,7 @@ function tsvSurveyExport($surveyid)
                                 $tsv_output['language'] = $answer['language'];
                                 fputcsv(
                                     stream: $out,
-                                    fields: array_map('MaskFormula', $tsv_output),
+                                    fields: array_map('MaskTsvFormula', $tsv_output),
                                     separator: chr(9),
                                     escape: "\\"
                                 );
@@ -3388,7 +3388,7 @@ function tsvSurveyExport($surveyid)
             $tsv_output['language'] = $assessment['language'];
             fputcsv(
                 stream: $out,
-                fields: array_map('MaskFormula', $tsv_output),
+                fields: array_map('MaskTsvFormula', $tsv_output),
                 separator: chr(9),
                 escape: "\\"
             );
@@ -3409,7 +3409,7 @@ function tsvSurveyExport($surveyid)
             $tsv_output['same_default'] = $quota['autoload_url'];
             fputcsv(
                 stream: $out,
-                fields: array_map('MaskFormula', $tsv_output),
+                fields: array_map('MaskTsvFormula', $tsv_output),
                 separator: chr(9),
                 escape: "\\"
             );
@@ -3428,7 +3428,7 @@ function tsvSurveyExport($surveyid)
                         $tsv_output['language'] = $ls['quotals_language'];
                         fputcsv(
                             stream: $out,
-                            fields: array_map('MaskFormula', $tsv_output),
+                            fields: array_map('MaskTsvFormula', $tsv_output),
                             separator: chr(9),
                             escape: "\\"
                         );
@@ -3556,6 +3556,17 @@ function MaskFormula($sValue)
     }
     if (is_array($sValue) && empty($sValue)) {
         $sValue = '';
+    }
+    return $sValue;
+}
+
+function MaskTsvFormula($sValue)
+{
+    if (is_array($sValue) && empty($sValue)) {
+        return '';
+    }
+    if (is_string($sValue) && preg_match("/^'*=/", $sValue)) {
+        $sValue = "'" . $sValue;
     }
     return $sValue;
 }
