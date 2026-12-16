@@ -8,33 +8,45 @@ use LimeSurvey\Helpers\Update\Update_726;
  * DB update 726 deletes the archives of respondents' uploaded files that earlier versions left in the
  * upload folder of a survey
  *
+ * The tests use a temporary upload folder, so the uploads of the installation that runs them are not touched.
+ *
  * @see https://bugs.limesurvey.org/view.php?id=20990
  */
 class LeftoverFileArchivesUpdateTest extends TestBaseClass
 {
-    /** @var string The upload folder of a survey that does not exist */
-    private static $surveyDir;
+    /** @var string The upload folder configured before the test */
+    private $originalUploadDir;
+
+    /** @var string The temporary upload folder used by the test */
+    private $tempUploadDir;
+
+    /** @var string The upload folder of the test survey, inside the temporary upload folder */
+    private $surveyDir;
 
     /**
-     * Sets the upload folder used by the tests
+     * Points the upload folder to a new temporary folder
      *
      * @return void
      */
-    public static function setUpBeforeClass(): void
+    protected function setUp(): void
     {
-        parent::setUpBeforeClass();
-        self::$surveyDir = \Yii::app()->getConfig('uploaddir') . DIRECTORY_SEPARATOR . 'surveys' . DIRECTORY_SEPARATOR . '199990';
+        parent::setUp();
+        $this->originalUploadDir = \Yii::app()->getConfig('uploaddir');
+        $this->tempUploadDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ls-leftoverarchivestest-' . uniqid();
+        $this->surveyDir = $this->tempUploadDir . DIRECTORY_SEPARATOR . 'surveys' . DIRECTORY_SEPARATOR . '199990';
+        \Yii::app()->setConfig('uploaddir', $this->tempUploadDir);
     }
 
     /**
-     * Removes the upload folder of the test survey
+     * Restores the original upload folder and removes the temporary one
      *
      * @return void
      */
     protected function tearDown(): void
     {
-        if (is_dir(self::$surveyDir)) {
-            rmdirr(self::$surveyDir);
+        \Yii::app()->setConfig('uploaddir', $this->originalUploadDir);
+        if (is_dir($this->tempUploadDir)) {
+            rmdirr($this->tempUploadDir);
         }
         parent::tearDown();
     }
@@ -46,7 +58,7 @@ class LeftoverFileArchivesUpdateTest extends TestBaseClass
      */
     public function testDeletesOnlyLeftoverArchives()
     {
-        $filesDir = self::$surveyDir . DIRECTORY_SEPARATOR . 'files';
+        $filesDir = $this->surveyDir . DIRECTORY_SEPARATOR . 'files';
         $this->assertTrue(mkdir($filesDir, 0777, true));
         $leftovers = [
             'Files_for_survey_199990.zip',
