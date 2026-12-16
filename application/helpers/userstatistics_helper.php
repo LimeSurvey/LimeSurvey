@@ -37,237 +37,6 @@ function getQuestionMapData($sField, $qsid)
     return $d;
 }
 
-/** Builds the list of addon SQL select statements
- *   that builds the query result set
- *
- *   @param array    $allfields   An array containing the names of the fields/answers we want to display in the statistics summary
- *   @param integer  $surveyid
- *   @param string   $language    The language to use
- *
- *   @return array $selects array of individual select statements that can be added/appended to
- *                          the 'where' portion of a SQL statement to restrict the result set
- *                          ie: array("`FIELDNAME`='Y'", "`FIELDNAME2`='Hello'");
- *
- */
-function buildSelects($allfields, $surveyid, $language)
-{
-
-    //Create required variables
-    $selects = array();
-    $aQuestionMap = array();
-    $survey = Survey::model()->findByPk($surveyid);
-
-    $fieldmap = createFieldMap($survey, "full", false, false, $language);
-    foreach ($fieldmap as $field) {
-        if (isset($field['qid']) && $field['qid'] != '') {
-                    $aQuestionMap[] = 'Q' . $field['qid'];
-        }
-    }
-
-    // Security (bug #20648): the response table columns are the only identifiers
-    // that may be used in the filter query. Every POST key is validated against
-    // this list before being passed to quoteColumnName(), which does not escape
-    // identifier quoting characters and is not injection-safe on its own.
-    $validColumns = array();
-    $responseSchema = SurveyDynamic::model($surveyid)->getTableSchema();
-    if ($responseSchema !== null) {
-        foreach ($responseSchema->getColumnNames() as $columnName) {
-            $validColumns[strtolower($columnName)] = $columnName;
-        }
-    }
-
-    // Quotes a response-table column for a filter condition and rejects any
-    // identifier that is not a real column, so quoteColumnName() (which does not
-    // escape identifier quotes) cannot be abused for SQL injection (bug #20648).
-    $quoteColumn = function ($column) use ($validColumns) {
-        $key = strtolower((string) $column);
-        if (!isset($validColumns[$key])) {
-            throw new InvalidArgumentException('Statistics filter references an unknown column.');
-        }
-        return Yii::app()->db->quoteColumnName($validColumns[$key]);
-    };
-
-    // creates array of post variable names
-    for (reset($_POST); $key = key($_POST); next($_POST)) {
-        $postvars[] = $key;
-    }
-
-    /*
-    * Iterate through postvars to create "nice" data for SQL later.
-    *
-    * Remember there might be some filters applied which have to be put into an SQL statement
-    *
-    * This foreach iterates through the name ($key) of each post value and builds a SELECT
-    * statement out of it. It returns an array called $selects[] which will have a select query
-    * for each filter chosen. ie: $select[0]="`74X71X428EXP` ='Y'";
-    *
-    * This array is used later to build the overall query used to limit the number of responses
-    *
-    */
-    if (isset($postvars)) {
-        foreach ($postvars as $pv) {
-            // Reset per iteration so a value from a previous key cannot leak in.
-            $firstletter = '';
-            //Only do this if there is actually a value for the $pv
-
-            if (
-                in_array($pv, $allfields) || in_array(substr($pv, 1), $aQuestionMap) || in_array($pv, $aQuestionMap)
-                || (
-                (
-                    $pv[0] == 'D' || $pv[0] == 'N' || $pv[0] == 'K'
-                )
-                && (in_array(substr($pv, 1, strlen($pv) - 2), $aQuestionMap) || in_array(substr($pv, 1, strlen($pv) - 3), $aQuestionMap) || in_array(substr($pv, 1, strlen($pv) - 5), $aQuestionMap))
-                )
-            ) {
-                    $firstletter = substr($pv, 0, 1);
-            }
-                /*
-                * these question types WON'T be handled here:
-                * M = Multiple choice
-                * T - Long free text
-                * Q - Multiple short text
-                * D - Date
-                * N - Numerical input
-                * | - File Upload
-                * K - Multiple numerical input
-                */
-            try {
-                if (
-                    $pv != "sid" && $pv != "display" && $firstletter != "M" && $firstletter != "P" && $firstletter != "T" &&
-                    $firstletter != "Q" && $firstletter != "J" && $firstletter != "D" && $firstletter != "N" && $firstletter != "K" && $firstletter != "|" &&
-                    $pv != "summary" && substr($pv, 0, 2) != "id" && substr($pv, 0, 9) != "datestamp"
-                ) {
-                    //pull out just the fieldnames
-                    //put together some SQL here
-                    $thisquestion = $quoteColumn($pv) . " IN (";
-
-                    $db = Yii::app()->db;
-                    foreach ($_POST[$pv] as $condition) {
-                        $thisquestion .= "{$db->quoteValue($condition)}, ";
-                    }
-
-                    $thisquestion = substr($thisquestion, 0, -2)
-                    . ")";
-
-                    //we collect all the to be selected data in this array
-                    $selects[] = $thisquestion;
-                } elseif ($firstletter == "M" || $firstletter == "P") {
-                    //M - Multiple choice
-                    //P - Multiple choice with comments
-                    $mselects = array();
-                    //create a list out of the $pv array
-                    $qid = ($pv[1] === 'Q') ? substr($pv, 2) : $pv;
-
-                    $aresult = Question::model()->findAll(array('order' => 'question_order', 'condition' => 'parent_qid=:parent_qid AND scale_id=0', 'params' => array(":parent_qid" => $qid)));
-                    foreach ($aresult as $arow) {
-                        // only add condition if answer has been chosen
-                        if (in_array($arow['title'], $_POST[$pv])) {
-                            $mselects[] = $quoteColumn(substr($pv, 1, strlen($pv)) . "_S" . $arow['qid']) . " = 'Y'";
-                        }
-                    }
-                    /* If there are multiple conditions generated from this multiple choice question, join them using the boolean "OR" */
-                    if ($mselects) {
-                        $thismulti = implode(" OR ", $mselects);
-                        $selects[] = "($thismulti)";
-                        unset($mselects);
-                    }
-                } elseif ($firstletter == "N" || $firstletter == "K") {
-                    //N - Numerical input
-                    //K - Multiple numerical input
-                    //value greater than
-                    if (substr($pv, strlen($pv) - 1, 1) == "G" && $_POST[$pv] != "") {
-                        $selects[] = $quoteColumn(substr($pv, 1, -1)) . " > " . sanitize_int($_POST[$pv]);
-                    }
-
-                    //value less than
-                    if (substr($pv, strlen($pv) - 1, 1) == "L" && $_POST[$pv] != "") {
-                        $selects[] = $quoteColumn(substr($pv, 1, -1)) . " < " . sanitize_int($_POST[$pv]);
-                    }
-                } elseif ($firstletter == "|") {
-                    //| - File Upload Question Type
-                    // no. of files greater than
-                    if (substr($pv, strlen($pv) - 1, 1) == "G" && $_POST[$pv] != "") {
-                                            $selects[] = $quoteColumn(substr($pv, 1, -1) . "_Cfilecount") . " > " . sanitize_int($_POST[$pv]);
-                    }
-
-                    // no. of files less than
-                    if (substr($pv, strlen($pv) - 1, 1) == "L" && $_POST[$pv] != "") {
-                                            $selects[] = $quoteColumn(substr($pv, 1, -1) . "_Cfilecount") . " < " . sanitize_int($_POST[$pv]);
-                    }
-                } elseif (substr($pv, 0, 2) == "id") {
-                    //"id" is a built in field, the unique database id key of each response row
-                    if (substr($pv, strlen($pv) - 1, 1) == "G" && $_POST[$pv] != "") {
-                        $selects[] = $quoteColumn(substr($pv, 0, -1)) . " > " . sanitize_int($_POST[$pv]);
-                    }
-                    if (substr($pv, strlen($pv) - 1, 1) == "L" && $_POST[$pv] != "") {
-                        $selects[] = $quoteColumn(substr($pv, 0, -1)) . " < " . sanitize_int($_POST[$pv]);
-                    }
-                } elseif (($firstletter == "T" || $firstletter == "Q" || $firstletter == "J") && $_POST[$pv] != "") {
-                    //T - Long free text
-                    //Q - Multiple short text
-                    $selectSubs = array();
-                    $postValue = is_array($_POST[$pv]) ? implode(' OR ', $_POST[$pv]) : (string) $_POST[$pv];
-                    //We interpret and * and % as wildcard matches, and use ' OR ' and , as the separators
-                    $pvParts = explode(",", str_replace('*', '%', str_replace(' OR ', ',', $postValue)));
-                    $columnName = ($pv[1] === 'Q') ? substr($pv, 1) : $pv;
-                    if (is_array($pvParts) and count($pvParts)) {
-                        foreach ($pvParts as $pvPart) {
-                            $selectSubs[] = $quoteColumn($columnName) . " LIKE " . App()->db->quoteValue($pvPart);
-                        }
-                        if (count($selectSubs)) {
-                            $selects[] = ' (' . implode(' OR ', $selectSubs) . ') ';
-                        }
-                    }
-                } elseif ($firstletter == "D" && $_POST[$pv] != "") {
-                    //D - Date
-                    //Date equals
-                    if (substr($pv, -2) == "eq") {
-                        $selects[] = $quoteColumn(substr($pv, 1, strlen($pv) - 3)) . " = " . App()->db->quoteValue($_POST[$pv]);
-                    } else {
-                        //date less than
-                        if (substr($pv, -4) == "less") {
-                            $selects[] = $quoteColumn(substr($pv, 1, strlen($pv) - 5)) . " >= " . App()->db->quoteValue($_POST[$pv]);
-                        }
-
-                        //date greater than
-                        if (substr($pv, -4) == "more") {
-                            $selects[] = $quoteColumn(substr($pv, 1, strlen($pv) - 5)) . " <= " . App()->db->quoteValue($_POST[$pv]);
-                        }
-                    }
-                } elseif (substr($pv, 0, 9) == "datestamp") {
-                    //check for datestamp of given answer
-                    //timestamp equals
-                    $formatdata = getDateFormatData(Yii::app()->session['dateformat']);
-                    if (substr($pv, -1, 1) == "E" && !empty($_POST[$pv])) {
-                        $datetimeobj = new Date_Time_Converter($_POST[$pv], $formatdata['phpdate'] . ' H:i');
-                        $sDateValue = $datetimeobj->convert("Y-m-d");
-
-                        $selects[] = Yii::app()->db->quoteColumnName('datestamp') . " >= " . App()->db->quoteValue($sDateValue . " 00:00:00") . " and " . Yii::app()->db->quoteColumnName('datestamp') . " <= " . App()->db->quoteValue($sDateValue . " 23:59:59");
-                    } else {
-                        //timestamp less than
-                        if (substr($pv, -1, 1) == "L" && !empty($_POST[$pv])) {
-                            $datetimeobj = new Date_Time_Converter($_POST[$pv], $formatdata['phpdate'] . ' H:i');
-                            $sDateValue = $datetimeobj->convert("Y-m-d H:i:s");
-                            $selects[] = Yii::app()->db->quoteColumnName('datestamp') . " < " . App()->db->quoteValue($sDateValue);
-                        }
-
-                        //timestamp greater than
-                        if (substr($pv, -1, 1) == "G" && !empty($_POST[$pv])) {
-                            $datetimeobj = new Date_Time_Converter($_POST[$pv], $formatdata['phpdate'] . ' H:i');
-                            $sDateValue = $datetimeobj->convert("Y-m-d H:i:s");
-                            $selects[] = Yii::app()->db->quoteColumnName('datestamp') . " > " . App()->db->quoteValue($sDateValue);
-                        }
-                    }
-                }
-            } catch (InvalidArgumentException $e) {
-                // bug #20648: ignore filters that reference a column outside the response table.
-            }
-        }
-    }    //end foreach -> loop through filter options to create SQL
-
-    return $selects;
-}
-
 /**
 * Simple function to square a value
 *
@@ -1234,7 +1003,7 @@ class userstatistics_helper
         $sColumnName = null;
         // Initialize $qqid from $outputs['parentqid'] (set by buildOutputList).
         $qqid = $outputs['parentqid'] ?? "";
-        // $TotalIncomplete is set later when noncompleted filter is NOT active; default to 0.
+        // $TotalIncomplete is set later for questions other than multiple choice; default to 0.
         $TotalIncomplete = 0;
         if ($usegraph == 1) {
             //for creating graphs we need some more scripts which are included here
@@ -1665,67 +1434,42 @@ class userstatistics_helper
         //if ((self::completionFilterState() != "complete") and ($outputs['qtype'] != "M") and ($outputs['qtype'] != "P"))
         //error_log("TIBO ".print_r($showaggregated_indice_table,true));
         if (($outputs['qtype'] != Question::QT_M_MULTIPLE_CHOICE) and ($outputs['qtype'] != Question::QT_P_MULTIPLE_CHOICE_WITH_COMMENTS)) {
-            //is the checkbox "Don't consider NON completed responses (only works when Filter incomplete answers is Disable)" checked?
-            //if (isset($_POST[''noncompleted']) and ($_POST['noncompleted'] == "on") && (isset(Yii::app()->getConfig('showaggregateddata')) && Yii::app()->getConfig('showaggregateddata') == 0))
-            // TIBO: TODO WE MUST SKIP THE FOLLOWING SECTION FOR TYPE A and 5 when
-            // showaggreagated data is set and set to 1
-            if (isset($_POST['noncompleted']) and ($_POST['noncompleted'] == "on")) {
-                //counter
-                $i = 0;
+            // The public statistics always count the not completed or not displayed answers,
+            // the request cannot change this (bug #20936).
+            //calculate total number of incompleted records
+            $TotalIncomplete = max(($results - $TotalCompleted), 0); // don't show negative number
 
-                while (isset($gdata[$i])) {
-                    if (isset($showaggregated_indice_table[$i]) && $showaggregated_indice_table[$i] == "aggregated") {
-                        // do nothing, we don't rewrite aggregated results
-                        // or at least I don't know how !!! (lemeur)
-                    } else {
-                        //we want to have some "real" data here
-                        if ($gdata[$i] != "N/A") {
-                            //calculate percentage
-                            $gdata[$i] = ($grawdata[$i] / $TotalCompleted) * 100;
-                        }
-                    }
-
-                    //increase counter
-                    $i++;
-                }    //end while (data available)
-                //end if -> noncompleted checked
+            //output
+            if ((self::completionFilterState() != "complete")) {
+                $fname = gT("Not completed or not displayed");
             } else {
-                //noncompleted is NOT checked
-                //calculate total number of incompleted records
-                $TotalIncomplete = max(($results - $TotalCompleted), 0); // don't show negative number
+                $fname = gT("Not displayed");
+            }
 
-                //output
-                if ((self::completionFilterState() != "complete")) {
-                    $fname = gT("Not completed or not displayed");
-                } else {
-                    $fname = gT("Not displayed");
-                }
+            //we need some data
+            if ($results > 0) {
+                //calculate percentage
+                $gdata[] = ($TotalIncomplete / $results) * 100;
+            } else {
+                //no data :(
+                $gdata[] = "N/A";
+            }
 
-                //we need some data
-                if ($results > 0) {
-                    //calculate percentage
-                    $gdata[] = ($TotalIncomplete / $results) * 100;
-                } else {
-                    //no data :(
-                    $gdata[] = "N/A";
-                }
+            //put data of incompleted records into array
+            $grawdata[] = $TotalIncomplete;
 
-                //put data of incompleted records into array
-                $grawdata[] = $TotalIncomplete;
+            //put question title ("Not completed") into array
+            $label[] = $fname;
 
-                //put question title ("Not completed") into array
-                $label[] = $fname;
+            //put the code ("Not completed") into the array
+            $justcode[] = $fname;
 
-                //put the code ("Not completed") into the array
-                $justcode[] = $fname;
-
-                //edit labels and put them into another array
-                if ((self::completionFilterState() != "complete")) {
-                    $lbl[gT("Not completed or not displayed")] = $TotalIncomplete;
-                } else {
-                    $lbl[gT("Not displayed")] = $TotalIncomplete;
-                }
-            }    //end else -> noncompleted NOT checked
+            //edit labels and put them into another array
+            if ((self::completionFilterState() != "complete")) {
+                $lbl[gT("Not completed or not displayed")] = $TotalIncomplete;
+            } else {
+                $lbl[gT("Not displayed")] = $TotalIncomplete;
+            }
         }
 
         // For multiple choice question type, we have to check non completed with ALL sub question set to NULL
@@ -1740,42 +1484,25 @@ class userstatistics_helper
                 $criteria->addCondition("submitdate IS NOT NULL");
             }
             $multiNotDisplayed = SurveyDynamic::model($surveyid)->count($criteria);
-            if (isset($_POST['noncompleted']) and ($_POST['noncompleted'] == "on")) {
-                //counter
-                $i = 0;
-                while (isset($gdata[$i])) {
-                    //we want to have some "real" data here
-                    if ($gdata[$i] != "N/A") {
-                        //calculate percentage
-                        if ($results > $multiNotDisplayed) {
-                            $gdata[$i] = ($grawdata[$i] / ($results - $multiNotDisplayed)) * 100;
-                        } else {
-                            $gdata[$i] = "N/A";
-                        }
-                    }
-                    $i++;
+            // Add a line with not displayed %
+            if ($multiNotDisplayed > 0) {
+                if ((self::completionFilterState() != "complete")) {
+                    $fname = gT("Not completed or not displayed");
+                } else {
+                    $fname = gT("Not displayed");
                 }
-            } else {
-                // Add a line with not displayed %
-                if ($multiNotDisplayed > 0) {
-                    if ((self::completionFilterState() != "complete")) {
-                        $fname = gT("Not completed or not displayed");
-                    } else {
-                        $fname = gT("Not displayed");
-                    }
-                    $label[] = $fname;
-                    $lbl[$fname] = $multiNotDisplayed;
-                    //we need some data
-                    if ($results > 0) {
-                        //calculate percentage
-                        $gdata[] = ($multiNotDisplayed / $results) * 100;
-                    } else {
-                        //no data :(
-                        $gdata[] = "N/A";
-                    }
-                    //put data of incompleted records into array
-                    $grawdata[] = $multiNotDisplayed;
+                $label[] = $fname;
+                $lbl[$fname] = $multiNotDisplayed;
+                //we need some data
+                if ($results > 0) {
+                    //calculate percentage
+                    $gdata[] = ($multiNotDisplayed / $results) * 100;
+                } else {
+                    //no data :(
+                    $gdata[] = "N/A";
                 }
+                //put data of incompleted records into array
+                $grawdata[] = $multiNotDisplayed;
             }
         }
 
@@ -1864,7 +1591,7 @@ class userstatistics_helper
                     $aggregated = true;
 
                     // $grawdata[5] = "No answer" count (6th alist entry for QT_5_POINT_CHOICE: choices 1-5 + No answer).
-                    // $TotalIncomplete = "Not completed/Not displayed" count (appended separately, 0 when noncompleted filter is active).
+                    // $TotalIncomplete = "Not completed/Not displayed" count (appended separately).
                     // Both are excluded from the denominator when calculating answered-only percentages.
                     $noAnswerCount = $grawdata[5] ?? 0;
 
@@ -2288,24 +2015,22 @@ class userstatistics_helper
     }
 
     /**
-     * Generates statistics
+     * Generates the public statistics of all responses, without any filter
      *
-     * @param int $surveyid The survey ID
-     * @param mixed $allfields
-     * @param mixed $q2show
-     * @param integer $usegraph
+     * @param int $surveyid The survey ID, checked by the caller (public statistics enabled)
+     * @param array $allfields Field names of the questions shown in the public statistics (not used anymore, kept for compatibility)
+     * @param array|string $q2show Field names to show (array or "+"-separated string), or 'all' for every question of the survey
+     * @param integer $usegraph 1 to show graphs, 0 otherwise
      * @param string $outputType Optional - Can be xls, html or pdf - Defaults to pdf
      * @param string $pdfOutput Sets the target for the PDF output: DD=File download , F=Save file to local disk
+     * @param string|null $sLanguageCode Language of the output, null for the survey base language
      * @param boolean $browse  Show browse buttons
-     * @return string|null
+     * @return string|null The HTML output, the file name of a saved xls or pdf file, the pdf content, or null
      */
     public function generate_statistics($surveyid, $allfields, $q2show = 'all', $usegraph = 0, $outputType = 'pdf', $pdfOutput = 'I', $sLanguageCode = null, $browse = true)
     {
-        if (!isset($surveyid)) {
-            $surveyid = (int) returnGlobal('sid');
-        } else {
-            $surveyid = (int) $surveyid;
-        }
+        // The survey comes from the caller only, never from the request (bug #20936).
+        $surveyid = (int) $surveyid;
 
         $survey = Survey::model()->findByPk($surveyid);
 
@@ -2414,18 +2139,9 @@ class userstatistics_helper
                 //$allfields[]=$myField;
             }
         } else {
-            // This gets all the 'to be shown questions' from the POST and puts these into an array
-            if (!is_array($q2show)) {
-                $summary = returnGlobal('summary');
-            } else {
-                $summary = $q2show;
-            }
-
-            //print_r($_POST);
-            //if $summary isn't an array we create one
-            if (isset($summary) && !is_array($summary)) {
-                $summary = explode("+", (string) $summary);
-            }
+            // The questions to show come from the caller only, never from the request (bug #20936).
+            // A string is a list of field names separated by "+".
+            $summary = is_array($q2show) ? $q2show : explode("+", (string) $q2show);
         }
 
         /**
@@ -2489,8 +2205,6 @@ class userstatistics_helper
         /**
          * Start generating
          */
-        $selects = buildSelects($allfields, $surveyid, $language);
-
         //count number of answers
         $query = "SELECT count(*) FROM {{responses_$surveyid}}";
 
@@ -2502,23 +2216,10 @@ class userstatistics_helper
         }
         $total = Yii::app()->db->createCommand($query)->queryScalar();
 
-        //are there any filters that have to be taken care of?
-        if (isset($selects) && $selects) {
-            //Save the filters to session for use in browsing text & other features (statistics.php function listcolumn())
-            Yii::app()->session['statistics_selects_' . $surveyid] = $selects;
-            //filter incomplete answers?
-            if (self::completionFilterState() == "complete" || self::completionFilterState() == "incomplete") {
-                $query .= " AND ";
-            } else {
-                $query .= " WHERE ";
-            }
-
-            //add filter criteria to SQL
-            $query .= implode(" AND ", $selects);
-        }
-
-        //get me some data Scotty
-        $results = Yii::app()->db->createCommand($query)->queryScalar();
+        // Security (bug #20936): the public statistics have no filter form and never
+        // apply request filters, otherwise a visitor could filter on non-public
+        // questions or response fields and read individual answers from the counts.
+        $results = $total;
 
         if ($total) {
             $percent = sprintf("%01.2f", ($results / $total) * 100);
@@ -2570,10 +2271,10 @@ class userstatistics_helper
                 }
                 $sOutputHTML .= "<tr><td>&nbsp</td></tr>";
                 if ($outputType == 'html' && $browse === true && Permission::model()->hasSurveyPermission($surveyid, 'responses', 'read')) {
-                    //add a buttons to browse results
+                    //add a buttons to browse results, without statistics filter as none is applied here (bug #20936)
                     $sOutputHTML .= "<tr><td clospan='2' style='text-align:center'>";
-                    $sOutputHTML .= CHtml::link(gT("Browse"), ["responses/browse", 'surveyId' => $surveyid, 'statfilter' => 1], array('class' => 'button btn-link'));
-                    $sOutputHTML .= CHtml::link(gT("Export"), ["admin/export", "sa" => 'exportresults', 'surveyid' => $surveyid, 'statfilter' => 1], array('class' => 'button btn-link'));
+                    $sOutputHTML .= CHtml::link(gT("Browse"), ["responses/browse", 'surveyId' => $surveyid], array('class' => 'button btn-link'));
+                    $sOutputHTML .= CHtml::link(gT("Export"), ["admin/export", "sa" => 'exportresults', 'surveyid' => $surveyid], array('class' => 'button btn-link'));
                     $sOutputHTML .= "</td></tr>";
                 }
                 $sOutputHTML .= "</table></div>\n";
@@ -2583,16 +2284,8 @@ class userstatistics_helper
                 break;
         }
 
-        //put everything from $selects array into a string connected by AND
-        //This string ($sql) can then be passed on to other functions so you can
-        //browse these results
-        if (isset($selects) && $selects) {
-            $sql = implode(" AND ", $selects);
-        }
-
-        if (!isset($sql) || !$sql) {
-            $sql = null;
-        }
+        // No filter is applied to the public statistics (bug #20936).
+        $sql = null;
 
         /* Show Summary results
         * The $summary array contains each fieldname that we want to display statistics for
@@ -2770,7 +2463,7 @@ class userstatistics_helper
     }
 
     /**
-     * Returns a simple list of values in a particular column, that meet the requirements of the SQL
+     * Returns a simple list of the non-empty values in a particular column, without any statistics filter
      *
      * @param int    $surveyid   Survey ID
      * @param string $column     Response table column to list
@@ -2801,12 +2494,8 @@ class userstatistics_helper
             $search['condition'] .= " AND submitdate is not null";
         }
 
-        //Look for any selects/filters set in the original statistics query, and apply them to the column listing
-        if (isset(Yii::app()->session['statistics_selects_' . $surveyid]) && is_array(Yii::app()->session['statistics_selects_' . $surveyid])) {
-            foreach (Yii::app()->session['statistics_selects_' . $surveyid] as $sql) {
-                $search['condition'] .= " AND $sql";
-            }
-        }
+        // The public statistics never apply filters (bug #20936), so the filters the
+        // admin statistics store in the session are not used here either.
 
         if ($sortby != '') {
             if ($sDBDriverName == 'sqlsrv' || $sDBDriverName == 'mssql' || $sDBDriverName == 'dblib') {

@@ -51,7 +51,13 @@ class MultipleChoiceProcessor extends AbstractQuestionProcessor
 
         if ($hasOther) {
             $legend[] = 'other';
-            $dataItems[] = ['key' => 'other', 'title' => gT('Other', 'unescaped'), 'value' => $counts[$otherField], 'field' => $otherField];
+            $dataItems[] = [
+                'key' => 'other',
+                'title' => gT('Other', 'unescaped'),
+                'value' => $counts[$otherField],
+                'field' => $otherField,
+                'otherAnswers' => $this->groupOtherAnswers($otherField),
+            ];
         }
 
         return [

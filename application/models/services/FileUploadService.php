@@ -225,7 +225,7 @@ class FileUploadService
         $newFileName = $fileName;
         $counter = 1;
 
-        while (file_exists($path . $newFileName)) {
+        while (file_exists($path . '/' . $newFileName)) {
             $newFileName = $baseName . "($counter)" . $extension;
             $counter++;
         }

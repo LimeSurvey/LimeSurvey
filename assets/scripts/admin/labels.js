@@ -267,28 +267,30 @@ function move_label_with_keyboard(event) {
     var $row = $handle.closest('tr');
     var up = event.key === 'ArrowUp';
     var $target = up ? $row.prev('tr') : $row.next('tr');
-    if ($target.length) {
-        var aRowInfo = $row.attr('id').split('_'); // row, language, row number
-        var aTargetInfo = $target.attr('id').split('_');
-        $(".tab-pane").each(function (divindex, divelement) {
-            var div_language = $(".lslanguage", divelement).val();
-            if (typeof (div_language) == "undefined") {
-                return;
-            }
-            var $langRow = $("#row_" + div_language + "_" + aRowInfo[2]);
-            var $langTarget = $("#row_" + div_language + "_" + aTargetInfo[2]);
-            if ($langRow.length && $langTarget.length) {
-                if (up) {
-                    $langRow.insertBefore($langTarget);
-                } else {
-                    $langRow.insertAfter($langTarget);
-                }
-            }
-        });
-        fix_highlighting();
-        // Moving the row in the DOM drops the focus
-        $handle.trigger('focus');
+    // First row up or last row down: nothing moves, so nothing is announced
+    if (!$target.length) {
+        return;
     }
+    var aRowInfo = $row.attr('id').split('_'); // row, language, row number
+    var aTargetInfo = $target.attr('id').split('_');
+    $(".tab-pane").each(function (divindex, divelement) {
+        var div_language = $(".lslanguage", divelement).val();
+        if (typeof (div_language) == "undefined") {
+            return;
+        }
+        var $langRow = $("#row_" + div_language + "_" + aRowInfo[2]);
+        var $langTarget = $("#row_" + div_language + "_" + aTargetInfo[2]);
+        if ($langRow.length && $langTarget.length) {
+            if (up) {
+                $langRow.insertBefore($langTarget);
+            } else {
+                $langRow.insertAfter($langTarget);
+            }
+        }
+    });
+    fix_highlighting();
+    // Moving the row in the DOM drops the focus
+    $handle.trigger('focus');
     var $status = $('#label-move-status');
     if ($status.length) {
         // One pass with a callback: a code containing "$&" or a placeholder is inserted as it is
