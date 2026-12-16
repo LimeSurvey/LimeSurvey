@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Draggable } from '@hello-pangea/dnd'
-import { useParams } from 'react-router-dom'
 import classNames from 'classnames'
 import { max } from 'lodash'
 
@@ -13,11 +12,16 @@ import {
   SCALE_2,
   STATES,
 } from 'helpers'
-import { useAppState, useSurvey } from 'hooks'
+import {
+  useAppState,
+  useToggleQuestionCodes,
+  useToggleSubquestionRelevance,
+} from 'hooks'
 import { ContentEditor, DragAndDrop } from 'components'
 import { getDisplayAttributes } from 'components/QuestionSettings/attributes'
 import { getQuestionTypeInfo } from 'components/QuestionTypes/getQuestionTypeInfo'
 import { ARRAY_ROW_LABEL_INSET } from '../arrayLayout'
+import { SubquestionRelevanceHeader } from '../../SubquestionRelevance'
 
 import { ArrayColumnTitle } from './ArrayColumnTitle'
 
@@ -50,16 +54,19 @@ export const ArrayColumnsTitles = ({
   showNoAnswer = false,
   handleChildCodeUpdate = () => {},
   handleChildAssessmentValueUpdate = () => {},
+  handleChildRelevanceUpdate = () => {},
   showAssessmentValue = false,
   isTitleFocused,
 }) => {
+  const { isRelevanceVisible } = useToggleSubquestionRelevance()
   const [isReorderingAnswers, setIsReorderingAnswers] = useState(false)
   const [headerValue, setHeaderValue] = useState('')
-  const { surveyId } = useParams()
   const answersContainerRef = useRef(null)
+  const relevanceHeaderRef = useRef(null)
+  const [relevanceHeaderOffset, setRelevanceHeaderOffset] = useState(0)
 
   const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
-  const { survey } = useSurvey(surveyId)
+  const { areCodesVisible } = useToggleQuestionCodes()
 
   const isArrayByColumn =
     questionThemeName === getQuestionTypeInfo().ARRAY_COLUMN.theme
@@ -69,8 +76,10 @@ export const ArrayColumnsTitles = ({
     questionThemeName === getQuestionTypeInfo().ARRAY_NUMBERS.theme
   const isArrayPointChoice =
     questionThemeName === getQuestionTypeInfo().ARRAY.theme
-
-  const showQNumCode = survey.showQNumCode
+  const showRelevanceHeader =
+    isRelevanceVisible &&
+    isFocused &&
+    scaleId === (isArrayDualScale ? SCALE_2 : SCALE_1)
 
   const handleHeaderChange = (value) => {
     setHeaderValue(value)
@@ -170,6 +179,23 @@ export const ArrayColumnsTitles = ({
     setHighestHeight(highestHeight, scaleId)
   }
 
+  useLayoutEffect(() => {
+    const header = relevanceHeaderRef.current
+    const field = header?.parentElement?.querySelector(
+      '.subquestion-relevance-container'
+    )
+    if (!field || isReorderingAnswers) {
+      return
+    }
+
+    const offset = Math.round(
+      field.getBoundingClientRect().left - header.getBoundingClientRect().left
+    )
+    if (offset !== relevanceHeaderOffset) {
+      setRelevanceHeaderOffset(offset)
+    }
+  })
+
   const handleOnDragEnd = (dragResult) => {
     setIsReorderingAnswers(false)
 
@@ -224,11 +250,19 @@ export const ArrayColumnsTitles = ({
               scaleId === SCALE_1
                 ? highestSubquestionWidth +
                   ARRAY_ROW_LABEL_INSET +
-                  (isFocused && showQNumCode?.showNumber ? 90 : 0)
+                  (isFocused && areCodesVisible ? 90 : 0)
                 : 0,
           }}
         ></div>
         <div style={{ marginTop: '20px' }}>
+          {showRelevanceHeader && isArrayByColumn && (
+            <div
+              ref={relevanceHeaderRef}
+              style={{ paddingLeft: relevanceHeaderOffset }}
+            >
+              <SubquestionRelevanceHeader className="justify-content-start array-column-relevance-header" />
+            </div>
+          )}
           {isArrayDualScale && (
             <div
               style={{ minHeight: max(headersHeight) }}
@@ -289,6 +323,17 @@ export const ArrayColumnsTitles = ({
                         showAssessmentValue={
                           showAssessmentValue &&
                           entitiesInfo.entity === Entities.answer
+                        }
+                        showRelevance={
+                          isRelevanceVisible && isFocused && isArrayByColumn
+                        }
+                        relevance={entity.relevance}
+                        handleRelevanceUpdate={(value) =>
+                          handleChildRelevanceUpdate({
+                            newRelevance: value,
+                            childIndex: 0,
+                            childArray: [entity],
+                          })
                         }
                         assessmentValue={entity.assessmentValue}
                         assessmentScaleNumber={
@@ -354,6 +399,9 @@ export const ArrayColumnsTitles = ({
                   }
                 />
               </div>
+            )}
+            {showRelevanceHeader && !isArrayByColumn && (
+              <SubquestionRelevanceHeader className="array-relevance-header align-self-end" />
             )}
           </div>
         </div>

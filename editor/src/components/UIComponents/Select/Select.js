@@ -1,15 +1,14 @@
-import React, { useEffect, useState, useMemo } from 'react'
-import { Form } from 'react-bootstrap'
-import ReactSelect from 'react-select'
+import React, { useState, useMemo } from 'react'
+import ReactSelect, { components as selectComponents } from 'react-select'
 import CreatableSelect from 'react-select/creatable'
 import { format } from 'util'
 import classNames from 'classnames'
-import { useQueryClient } from '@tanstack/react-query'
 
-import { useAppState } from '../../../hooks'
-import { RemoveHTMLTagsInString, STATES } from '../../../helpers'
+import { RemoveHTMLTagsInString } from '../../../helpers'
 import { getTooltipMessages } from 'helpers/options'
 import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
+import { useAreaUpdatePermission } from 'providers/PermissionArea'
+import { SettingLabel, useSettingLabelIds } from '../SettingLabel/SettingLabel'
 
 // the reason for using "==" instead of "===" is that sometimes the backend returns numbers and sometimes strings, we want to make sure it works in both cases
 // till we have a backend that is consistent in the types it returns, we need to keep this logic here
@@ -18,6 +17,7 @@ const optionFilter = (options, fieldName, value) =>
 
 export const Select = ({
   labelText,
+  helpText = '',
   options = [],
   className = '',
   dataTestId = '',
@@ -43,7 +43,27 @@ export const Select = ({
   isClearable = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false)
-  const [canUseAppState, setCanUseAppState] = useState(false)
+  // The permission of the field's area, by default the survey content
+  const hasSurveyUpdatePermission = useAreaUpdatePermission()
+  const settingIds = useSettingLabelIds(helpText)
+  // Adds the help text to the description react-select gives its input itself
+  const SelectInput = useMemo(
+    () =>
+      settingIds.describedBy
+        ? (props) => (
+            <selectComponents.Input
+              {...props}
+              aria-describedby={[
+                props['aria-describedby'],
+                settingIds.describedBy,
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            />
+          )
+        : selectComponents.Input,
+    [settingIds.describedBy]
+  )
 
   options = useMemo(
     () =>
@@ -54,28 +74,14 @@ export const Select = ({
     [options]
   )
 
-  useEffect(() => {
-    try {
-      useQueryClient()
-      setCanUseAppState(true)
-    } catch (error) {
-      setCanUseAppState(false)
-    }
-  }, [])
-
-  const [isSurveyActive] = canUseAppState
-    ? useAppState(STATES.IS_SURVEY_ACTIVE)
-    : [true]
-  const [hasSurveyUpdatePermission] = canUseAppState
-    ? useAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION)
-    : [true]
-
-  const permissionDisabled =
-    (isSurveyActive && activeDisabled) ||
-    (!hasSurveyUpdatePermission && noPermissionDisabled) ||
-    noAccessDisabled
+  // Callers pass activeDisabled already resolved against the survey's active
+  // state, so it locks the select on its own.
+  const isPermissionMissing =
+    (!hasSurveyUpdatePermission && noPermissionDisabled) || noAccessDisabled
+  const permissionDisabled = activeDisabled || isPermissionMissing
+  // Deactivating the survey wouldn't unlock it: A missing permission comes first
   const toolTip =
-    isSurveyActive && activeDisabled
+    activeDisabled && !isPermissionMissing
       ? getTooltipMessages().ACTIVE_DISABLED
       : getTooltipMessages().NO_PERMISSION
 
@@ -149,10 +155,19 @@ export const Select = ({
       })}
       data-testid={dataTestId}
     >
-      {labelText && <Form.Label htmlFor="select">{labelText}</Form.Label>}
+      {labelText && (
+        <SettingLabel
+          labelText={labelText}
+          helpText={helpText}
+          className=""
+          htmlFor={settingIds.fieldId}
+          helpId={settingIds.helpId}
+        />
+      )}
       <TooltipContainer tip={toolTip} showTip={permissionDisabled}>
         <SelectComponent
           {...creatableProps}
+          inputId={settingIds.fieldId}
           classNames={{
             control: () => 'select',
             menu: () => menuClassName,
@@ -170,6 +185,7 @@ export const Select = ({
           formatOptionLabel={formatOptionLabel}
           components={{
             IndicatorSeparator: () => null,
+            Input: SelectInput,
           }}
           theme={(theme) => ({
             ...theme,
@@ -226,5 +242,8 @@ export const Select = ({
     </div>
   )
 }
+
+// Shows the lock tooltip itself, so Setting doesn't add a second one
+Select.handlesLockTooltip = true
 
 export const selectName = Select.name

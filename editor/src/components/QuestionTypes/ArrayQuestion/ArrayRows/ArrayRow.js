@@ -1,10 +1,10 @@
 import React from 'react'
 import classNames from 'classnames'
-import { useParams } from 'react-router-dom'
 import { SubquestionCodeInput } from '../../subquestionCodeComponents'
+import { SubquestionRelevanceInput } from '../../SubquestionRelevance'
 import { AssessmentValueInput } from '../../AssessmentValueInput'
 import { DragIcon, CloseCircleFillIcon } from 'components/icons'
-import { useAppState, useSurvey } from 'hooks'
+import { useAppState, useToggleQuestionCodes } from 'hooks'
 import {
   TooltipContainer,
   ContentEditor,
@@ -42,18 +42,18 @@ export const ArrayRow = ({
   showAssessmentValue = false,
   assessmentValue,
   handleAssessmentValueUpdate = () => {},
+  showRelevance = false,
+  relevance,
+  handleRelevanceUpdate = () => {},
   isTitleFocused,
   id = '',
 }) => {
-  const { surveyId } = useParams()
-
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
-  const { survey } = useSurvey(surveyId)
-  const showQNumCode = survey.showQNumCode
+  const { areCodesVisible } = useToggleQuestionCodes()
   const isArrayByColumn =
     questionThemeName === getQuestionTypeInfo().ARRAY_COLUMN.theme
   const showCode =
-    isFocused && showQuestionCode && showQNumCode?.showNumber && scaleId < 1
+    isFocused && showQuestionCode && areCodesVisible && scaleId < 1
 
   return (
     <div>
@@ -114,7 +114,7 @@ export const ArrayRow = ({
             minWidth: showContentEditor
               ? highestWidth +
                 ARRAY_ROW_LABEL_INSET +
-                (isNoAnswer && isFocused && showQNumCode?.showNumber ? 90 : 0)
+                (isNoAnswer && isFocused && areCodesVisible ? 90 : 0)
               : '100px',
             maxWidth: !showContentEditor && '100px',
             display: showContentEditor ? 'flex' : 'none',
@@ -206,6 +206,16 @@ export const ArrayRow = ({
               </React.Fragment>
             ))}
         </div>
+        {showRelevance && !isNoAnswer && (
+          <SubquestionRelevanceInput
+            className="array-row-relevance"
+            questionId={qid}
+            code={code}
+            label={titleValue}
+            relevance={relevance}
+            onUpdate={handleRelevanceUpdate}
+          />
+        )}
         {showAssessmentValue && !isNoAnswer && (
           <div className="array-row-assessment-value">
             <AssessmentValueInput

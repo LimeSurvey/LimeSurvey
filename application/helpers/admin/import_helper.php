@@ -12,7 +12,6 @@
 * See COPYRIGHT.php for copyright notices and details.
 */
 
-use LimeSurvey\Helpers\questionHelper;
 use LimeSurvey\Models\Services\SurveyAccessModeService;
 
 /**
@@ -515,7 +514,8 @@ function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $suppo
 
     // Import questionattributes --------------------------------------------------------------
     if (isset($xml->question_attributes)) {
-        $aAllAttributes = questionHelper::getAttributesDefinitions();
+        // Only needed to copy the translatable attributes of files older than DB version 156 to each language
+        $aAllAttributes = $iDBVersion < 156 ? QuestionAttribute::getAllAttributesSettings() : [];
 
         /** @var array<integer,array<string,mixed>> List of "answer order" related attributes, grouped by qid */
         $answerOrderAttributes = [];
@@ -1134,7 +1134,8 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
 
     // Import questionattributes --------------------------------------------------------------
     if (isset($xml->question_attributes)) {
-        $aAllAttributes = questionHelper::getAttributesDefinitions();
+        // Only needed to copy the translatable attributes of files older than DB version 156 to each language
+        $aAllAttributes = $iDBVersion < 156 ? QuestionAttribute::getAllAttributesSettings() : [];
         /** @var array<string,mixed> List of "answer order" related attributes */
         $answerOrderAttributes = [];
         importQuestionThemeAttributes($xml, $aQIDReplacements, $aLanguagesSupported);
@@ -3197,7 +3198,8 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
 
     // Import questionattributes -------------------------------------------------
     if (isset($xml->question_attributes)) {
-        $aAllAttributes = questionHelper::getAttributesDefinitions();
+        // Only needed to copy the translatable attributes of files older than DB version 156 to each language
+        $aAllAttributes = $iDBVersion < 156 ? QuestionAttribute::getAllAttributesSettings() : [];
         /** @var array<integer,array<string,mixed>> List of "answer order" related attributes, grouped by qid */
         $answerOrderAttributes = [];
         importQuestionThemeAttributes($xml, $aQIDReplacements);
@@ -3800,8 +3802,16 @@ function checkWrongQuestionAttributes($questionId)
 }
 
 /**
- * @param string $sFullFilePath
- * @return mixed
+ * Imports the participants of a participant data XML file (.lst) into the participant list of a survey.
+ *
+ * Only fields named like a participant attribute (attribute_<number>) are created as new columns.
+ * Other unknown field names are ignored, with a warning if the name contains "attribute".
+ *
+ * @param string $sFullFilePath Full path of the participant data XML file
+ * @param int $iSurveyID ID of the survey whose participant list receives the participants
+ * @param bool $sCreateMissingAttributeFields Whether to create missing participant attribute columns
+ * @return array Import results: 'tokens' (number of imported participants), 'tokenfieldscreated',
+ *               'warnings' (list of warning messages) and 'error' if the file is not valid
  */
 function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFields = true)
 {
@@ -3839,10 +3849,15 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
         }
 
         foreach ($aFieldsToCreate as $sField) {
-            if (strpos($sField, 'attribute') !== false) {
+            if (filterForAttributes($sField)) {
                 addColumn($survey->tokensTableName, $sField, 'string');
+            } elseif (strpos($sField, 'attribute') !== false) {
+                $results['warnings'][] = sprintf(gT("Ignored invalid participant attribute name: %s"), CHtml::encode($sField));
             }
         }
+        // Make the new columns known, otherwise their values are not saved
+        Yii::app()->db->schema->getTable($survey->tokensTableName, true);
+        Token::model($iSurveyID)->refreshMetaData();
     }
 
     switchMSSQLIdentityInsert('tokens_' . $iSurveyID, true);
@@ -4468,7 +4483,7 @@ function TSVImportSurvey($sFullFilePath)
     $questions = array();
     $attributes = array();
     $seenAttributes = array();
-    $aAllAttributes = questionHelper::getAttributesDefinitions();
+    $aAllAttributes = QuestionAttribute::getAllAttributesSettings();
     $subquestions = array();
     $defaultvalues = array();
     $answers = array();
@@ -4712,7 +4727,8 @@ function TSVImportSurvey($sFullFilePath)
             case 'SQ':
                 $sqname = ($row['name'] ?? 'SQ' . $sqseq);
                 $sqid = '';
-                if ($qtype == Question::QT_O_LIST_WITH_COMMENT || $qtype == Question::QT_VERTICAL_FILE_UPLOAD) {;   // these are fake rows to show naming of comment and filecount fields
+                if ($qtype == Question::QT_O_LIST_WITH_COMMENT || $qtype == Question::QT_VERTICAL_FILE_UPLOAD) {
+                    ;   // these are fake rows to show naming of comment and filecount fields
                 } elseif ($sqname == 'other' && $lastother == "Y") {
                     // If last question have other to Y : it's not a real SQ row
                     if ($qtype == Question::QT_EXCLAMATION_LIST_DROPDOWN || $qtype == Question::QT_L_LIST) {

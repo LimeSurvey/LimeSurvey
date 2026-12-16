@@ -94,10 +94,12 @@ class QuickMenu {
         const tooltip = UIHelpers.reConvertHTML(menuItem.menu_description);
         const target = menuItem.link_external ? '_blank' : '_self';
 
-        let html = '<a href="' + menuItem.link + '"' +
+        let html = '<a href="' + UIHelpers.escapeHtml(menuItem.link) + '"' +
             ' title="' + tooltip + '"' +
             ' target="' + target + '"' +
             ' data-bs-toggle="tooltip"' +
+            // Beside the button (Bootstrap mirrors it for RTL), so it does not cover the neighbouring buttons
+            ' data-bs-placement="right"' +
             ' class="btn ' + classes + '"' +
             ' data-menu-item-id="' + menuItem.id + '">';
 

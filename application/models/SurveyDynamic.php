@@ -35,6 +35,9 @@ class SurveyDynamic extends LSActiveRecord
     /** @var  boolean $bHaveToken */
     protected $bHaveToken;
 
+    /** @var TokenDynamic|null The participant of this response once it was decrypted, see getDecryptedParticipant() */
+    private $decryptedParticipant;
+
     /**
      * @inheritdoc
      * @return SurveyDynamic
@@ -58,6 +61,8 @@ class SurveyDynamic extends LSActiveRecord
 
         //We need to refresh if we changed sid
         if ($refresh === true) {
+            // The model is shared by all surveys: Forget whether the previous survey had a participant table
+            $model->bHaveToken = null;
             $model->refreshMetaData();
         }
 
@@ -190,8 +195,10 @@ class SurveyDynamic extends LSActiveRecord
     /**
      * Return criteria updated with the ones needed for including results from the survey participant list
      *
-     * @param string $condition
-     * @return CDbCriteria
+     * Participant columns whose names are not plain identifiers are left out, because the names go into the query.
+     *
+     * @param CDbCriteria|array|string $condition Criteria for the responses, as accepted by CDbCommandBuilder::createCriteria()
+     * @return CDbCriteria The criteria with the join and the columns of the survey participant list
      */
     public function addTokenCriteria($condition)
     {
@@ -213,7 +220,7 @@ class SurveyDynamic extends LSActiveRecord
 
         $newCriteria->join = "LEFT JOIN {{tokens_" . self::$sid . "}} tokens ON $alias.token = tokens.token";
 
-        $aTokenFields = Yii::app()->db->schema->getTable($this->survey->tokensTableName)->getColumnNames();
+        $aTokenFields = filterPlainColumnNames(Yii::app()->db->schema->getTable($this->survey->tokensTableName)->getColumnNames());
         $aTokenFields = array_diff($aTokenFields, array('token'));
 
         $newCriteria->select = $aTokenFields; // Otherwise we don't get records from the survey participant list
@@ -602,42 +609,56 @@ class SurveyDynamic extends LSActiveRecord
 
 
     /**
-     * @return string
+     * Returns the participant of this response, decrypted.
+     * A participant must not be decrypted twice, so this is done only once,
+     * whichever participant column of the responses list is shown first.
+     *
+     * @return TokenDynamic|null Null if the response has no participant
+     */
+    private function getDecryptedParticipant()
+    {
+        $participant = $this->tokens;
+        if (!is_object($participant)) {
+            return null;
+        }
+        if ($participant !== $this->decryptedParticipant) {
+            $participant->decrypt();
+            $this->decryptedParticipant = $participant;
+        }
+        return $participant;
+    }
+
+    /**
+     * Returns the first name of the participant, for the responses list
+     *
+     * @return string|null Null if the response has no participant
      */
     public function getFirstNameForGrid()
     {
-        // decrypt token information ( if needed )
-        $tokens = $this->tokens;
-        if (is_object($tokens)) {
-            if (!empty($tokens)) {
-                $tokens->decrypt();
-            }
-            return $tokens->firstname;
-        }
+        $participant = $this->getDecryptedParticipant();
+        return $participant === null ? null : $participant->firstname;
     }
 
     /**
-     * @return string
+     * Returns the last name of the participant, for the responses list
+     *
+     * @return string|null Null if the response has no participant
      */
     public function getLastNameForGrid()
     {
-        // Last name is already decrypted in getFirstNameForGrid method, if we do it again it would try to decrypt it again ( and fail )
-        $tokens = $this->tokens;
-        if (is_object($tokens)) {
-            return $tokens->lastname;
-        }
+        $participant = $this->getDecryptedParticipant();
+        return $participant === null ? null : $participant->lastname;
     }
 
     /**
-     * @return string
+     * Returns the email address of the participant, for the responses list
+     *
+     * @return string|null Null if the response has no participant
      */
     public function getEmailForGrid()
     {
-        // decrypt token information ( if needed )
-        $tokens = $this->tokens;
-        if (is_object($tokens)) {
-            return $tokens->email;
-        }
+        $participant = $this->getDecryptedParticipant();
+        return $participant === null ? null : $participant->email;
     }
 
     /**
@@ -704,7 +725,7 @@ class SurveyDynamic extends LSActiveRecord
         );
 
         // Join the survey participant list and filter tokens if needed
-        if ($this->bHaveToken && $this->survey->anonymized != 'Y') {
+        if ($this->getbHaveToken() && $this->survey->anonymized != 'Y') {
             $this->joinWithToken($criteria, $sort);
         }
 

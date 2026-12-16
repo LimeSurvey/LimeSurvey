@@ -9,6 +9,7 @@ import {
   Entities,
   getInfoFromObjectByIndex,
   getTooltipMessages,
+  runWithSyncQueryNotifications,
   STATES,
   Toast,
 } from 'helpers'
@@ -35,6 +36,7 @@ export const RankingAdvancedQuestion = ({
   onValueChange = () => {},
   isTitleFocused,
   handleChildCodeUpdate,
+  handleChildRelevanceUpdate,
 }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
 
@@ -48,7 +50,13 @@ export const RankingAdvancedQuestion = ({
       return
     }
 
-    handleOnChildDragEnd(dropResult, rankingSubquestions, Entities.subquestion)
+    runWithSyncQueryNotifications(() =>
+      handleOnChildDragEnd(
+        dropResult,
+        rankingSubquestions,
+        Entities.subquestion
+      )
+    )
   }
 
   const handleResponseAnswer = (dropResult) => {
@@ -125,7 +133,10 @@ export const RankingAdvancedQuestion = ({
     <DragDropContext onDragEnd={handleOnDragEnd}>
       <div
         data-testid="ranking-advanced-question"
-        className={'ranking-advanced-question gap-3 d-flex flex-wrap w-100'}
+        className={classNames(
+          'ranking-advanced-question gap-3 d-flex flex-wrap w-100',
+          { 'is-editing': isFocused }
+        )}
       >
         <Droppable
           key={SUBQUESTIONS_DROPPALE_ID}
@@ -146,6 +157,7 @@ export const RankingAdvancedQuestion = ({
                 setSubQuestionsHeight={setSubquestionsHeight}
                 language={language}
                 handleCodeUpdate={handleChildCodeUpdate}
+                handleRelevanceUpdate={handleChildRelevanceUpdate}
                 isTitleFocused={isTitleFocused}
               />
               {provided.placeholder}

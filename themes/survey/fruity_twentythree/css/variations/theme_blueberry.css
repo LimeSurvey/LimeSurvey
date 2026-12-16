@@ -12105,7 +12105,8 @@ Responsive navbar-brand image CSS
     max-width: 350px;
     max-height: 70vh;
   }
-  #survey-nav #main-dropdown li a {
+  #survey-nav #main-dropdown li a,
+  #survey-nav #main-dropdown li button {
     font-size: 0.7em !important;
   }
 }
@@ -12118,7 +12119,8 @@ Responsive navbar-brand image CSS
   padding: 0;
   margin: 0 1rem;
 }
-#survey-nav .dropdown-menu > li > a {
+#survey-nav .dropdown-menu > li > a,
+#survey-nav .dropdown-menu > li > button {
   text-decoration: none;
   font-weight: 400;
   font-size: 0.9975rem;
@@ -12175,14 +12177,18 @@ Responsive navbar-brand image CSS
 #survey-nav .navbar-toggler .ri-more-fill {
   color: #6e748c;
 }
-#survey-nav .dropdown-menu > li > a {
+#survey-nav .dropdown-menu > li > a,
+#survey-nav .dropdown-menu > li > button {
   color: #1e1e1e;
 }
 #survey-nav .dropdown-menu > li > a:hover,
 #survey-nav .dropdown-menu > li > a:focus,
 #survey-nav .dropdown-menu > li > a:active,
 #survey-nav .dropdown-menu > li > a.active,
-#survey-nav .dropdown-menu > .active > a {
+#survey-nav .dropdown-menu > .active > a,
+#survey-nav .dropdown-menu > li > button:hover,
+#survey-nav .dropdown-menu > li > button:focus,
+#survey-nav .dropdown-menu > li > button:active {
   color: #000;
 }
 #survey-nav #main-dropdown .list-group-item {
@@ -14164,27 +14170,64 @@ input[type=checkbox]:checked:after,
 }
 
 body.error-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
   margin: 0;
   padding: 0;
   background: #ffffff;
-  height: 100vh;
-  font-family: Arial, Helvetica, sans-serif;
+  color: #1e1e1e;
 }
-body.error-page .container {
+body.error-page .error-container {
   display: flex;
-  height: 90%;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 3rem 1rem;
+}
+body.error-page .error-main {
+  flex: 0 1 514px;
+  min-width: 0;
+}
+body.error-page .error-illustration {
+  flex: 0 1 507px;
+  min-width: 0;
+  height: auto;
+}
+body.error-page .error-tagline {
+  margin: 0 0 16px;
+  font-weight: 600;
+  font-size: 1.14rem;
+  line-height: 20px;
+  color: #6e748c;
+}
+body.error-page .error-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
 }
 body.error-page .error-title {
+  margin: 16px 0 24px;
+  font-family: "IBMPlexSerif", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   font-weight: 600;
   font-size: 2.85rem;
   line-height: 52px;
   letter-spacing: -0.017em;
+  color: #1e1e1e;
 }
-body.error-page .error-title p {
-  color: #1e1e1e !important;
+body.error-page .error-tagline p,
+body.error-page .error-tagline ul,
+body.error-page .error-title p,
+body.error-page .error-title ul {
+  margin: 0;
+}
+body.error-page .error-tagline .text-danger,
+body.error-page .error-title .text-danger {
+  color: inherit !important;
 }
 body.error-page .error-content {
-  font-style: normal;
   font-weight: 400;
   font-size: 1.2825rem;
   line-height: 24px;
@@ -14195,6 +14238,23 @@ body.error-page .error-link {
   font-weight: 400;
   font-size: 1.2825rem;
   line-height: 24px;
+}
+body.error-page .error-trace {
+  margin-top: 24px;
+  max-height: 50vh;
+  overflow: auto;
+  font-size: 0.855rem;
+}
+@media (max-width: 991.98px) {
+  body.error-page .error-illustration {
+    display: none;
+  }
+}
+@media (max-width: 768px) {
+  body.error-page .error-title {
+    font-size: 1.71rem;
+    line-height: 32px;
+  }
 }
 
 .date-timepicker-group .input-group-addon {
@@ -15795,14 +15855,17 @@ body > .bootstrap-select .dropdown-menu {
 .dropdown-menu .divider {
   background-color: #eeeff7;
 }
-.dropdown-menu:not(.inner) > li > a {
+.dropdown-menu:not(.inner) > li > a,
+.dropdown-menu:not(.inner) > li > button {
   color: #6e748c;
 }
-.dropdown-menu:not(.inner) > li > a:hover {
+.dropdown-menu:not(.inner) > li > a:hover,
+.dropdown-menu:not(.inner) > li > button:hover {
   color: #ffffff;
   background-color: #5076FF !important;
 }
-.dropdown-menu:not(.inner) > li > a:focus {
+.dropdown-menu:not(.inner) > li > a:focus,
+.dropdown-menu:not(.inner) > li > button:focus {
   color: #ffffff;
   background-color: #5076FF !important;
 }

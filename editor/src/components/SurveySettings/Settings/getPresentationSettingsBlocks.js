@@ -148,7 +148,6 @@ export const getPresentationSettingsBlocks = () => ({
           id: 'presentation-language',
           mainText: t('Language'),
           childComponent: Select,
-          noPermissionDisabled: true,
           childOnNewLine: true,
           dataTestId: 'presentation-language',
         },

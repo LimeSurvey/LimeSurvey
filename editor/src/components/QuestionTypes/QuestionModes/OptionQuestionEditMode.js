@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Button } from 'react-bootstrap'
-import { useParams } from 'react-router-dom'
 import { Draggable } from '@hello-pangea/dnd'
 import { PlusLg } from 'react-bootstrap-icons'
 import classNames from 'classnames'
 import {
   useAppState,
   useBuffer,
-  useSurvey,
   useChildKeyboardShortcuts,
+  useToggleQuestionCodes,
+  useToggleSubquestionRelevance,
 } from 'hooks'
 import {
   createBufferOperation,
@@ -24,6 +24,10 @@ import { CloseCircleFillIcon, DragIcon } from 'components/icons'
 import { ImageChoice } from 'components/QuestionTypes/ImageChoice'
 import { singleChoiceThemes } from '../singleChoiceThemes'
 import { SubquestionCodeInput } from '../subquestionCodeComponents'
+import {
+  SubquestionRelevanceHeader,
+  SubquestionRelevanceInput,
+} from '../SubquestionRelevance'
 import { AssessmentValueInput } from '../AssessmentValueInput'
 import {
   applyImageSettings,
@@ -57,6 +61,8 @@ import {
  * @param {Function} handleChildCodeUpdate called when an option code changes
  * @param {Function} handleChildAssessmentValueUpdate called when an assessment
  *   value changes
+ * @param {Function} handleChildRelevanceUpdate called when a subquestion
+ *   relevance changes
  * @param {Object[]} _children the answers or subquestions
  * @param {boolean} isTitleFocused whether the question title has the focus
  * @returns {JSX.Element} the options in edit mode
@@ -72,12 +78,11 @@ export const OptionQuestionEditMode = ({
   language,
   handleChildCodeUpdate,
   handleChildAssessmentValueUpdate,
+  handleChildRelevanceUpdate,
   _children = [],
   isTitleFocused,
 }) => {
   const { questionThemeName, showAssessmentValue } = question
-  const { surveyId } = useParams()
-  const { survey } = useSurvey(surveyId)
   const { addToBuffer } = useBuffer()
   // "Apply to all" waits for the other images to load. Meanwhile, options can
   // be changed, renamed or deleted: The save uses the question as it is then.
@@ -117,6 +122,8 @@ export const OptionQuestionEditMode = ({
     }
     return false
   }
+  const { areCodesVisible } = useToggleQuestionCodes()
+  const { isRelevanceVisible } = useToggleSubquestionRelevance()
   const isSingleChoiceTheme = singleChoiceThemes.includes(questionThemeName)
   const isImageTheme = getImageSelectThemes().includes(questionThemeName)
 
@@ -531,6 +538,10 @@ export const OptionQuestionEditMode = ({
 
   return (
     <div>
+      {isFocused &&
+        isRelevanceVisible &&
+        !isSingleChoiceTheme &&
+        _children.length > 0 && <SubquestionRelevanceHeader />}
       <DragAndDrop
         className="children-parent edit-mode"
         onDragEnd={handleOnDragEnd}
@@ -543,141 +554,166 @@ export const OptionQuestionEditMode = ({
             index={index}
           >
             {(provided, snapshot) => (
-              <div className="w-100">
+              // A direct child of the list: The drag library measures this
+              // element and inserts its placeholder next to it.
+              <div
+                ref={provided.innerRef}
+                {...provided.draggableProps}
+                style={getSubquestionStyle(provided.draggableProps.style)}
+                className={classNames('child', {
+                  'focus-element': snapshot.isDragging,
+                })}
+                data-testid="child-option"
+              >
                 <div
-                  ref={provided.innerRef}
-                  {...provided.draggableProps}
-                  style={getSubquestionStyle(provided.draggableProps.style)}
-                  className={classNames('child', {
-                    'focus-element': snapshot.isDragging,
-                  })}
-                  data-testid="child-option"
+                  onClick={() =>
+                    handleChildDelete(
+                      child[childrenInfo.idKey],
+                      _children,
+                      childrenInfo.entity
+                    )
+                  }
+                  data-testid="remove-subquestion-button"
+                  className="remove-option-button-parent"
                 >
-                  <div
-                    onClick={() =>
-                      handleChildDelete(
-                        child[childrenInfo.idKey],
-                        _children,
-                        childrenInfo.entity
-                      )
-                    }
-                    data-testid="remove-subquestion-button"
-                    className="remove-option-button-parent"
-                  >
-                    <CloseCircleFillIcon
-                      className={classNames(
-                        'text-danger fill-current cursor-pointer edit-mode-remove-option remove-option-button',
-                        {
-                          'd-none': !isFocused || isSurveyActive,
-                        }
-                      )}
-                    />
-                  </div>
-                  <div
-                    className="question-drag-handle"
-                    {...provided.dragHandleProps}
-                  >
-                    <DragIcon
-                      className={classNames('text-secondary fill-current', {
-                        'd-none': !isFocused,
-                      })}
-                    />
-                  </div>
-                  {survey.showQNumCode?.showNumber && (
-                    <SubquestionCodeInput
-                      isSurveyActive={isSurveyActive}
-                      code={isSingleChoiceTheme ? child.code : child.title}
-                      onChange={(e) =>
-                        handleChildCodeUpdate({
-                          newCode: e.target.value,
-                          childIndex: index,
-                          childArray: _children,
-                          entityType: childrenInfo.entity,
-                          entityTitleKey: childrenInfo.titleKey,
-                        })
+                  <CloseCircleFillIcon
+                    className={classNames(
+                      'text-danger fill-current cursor-pointer edit-mode-remove-option remove-option-button',
+                      {
+                        'd-none': !isFocused || isSurveyActive,
                       }
-                    />
-                  )}
-                  <div
-                    data-testid="child-ui-component"
-                    className="child-ui-component"
-                  >
-                    <UiComponentToRender
-                      placeholder={
-                        isSingleChoiceTheme
-                          ? t('Answer option')
-                          : t('Subquestion')
-                      }
-                      className="text-secondary choice"
-                      value={L10ns({
-                        prop: childrenInfo.titleKey,
-                        language,
-                        l10ns: child.l10ns,
-                      })}
-                      update={(value) =>
-                        handleOptionUpdate(child, index, value)
-                      }
-                      key={`uicomponent-${child.appKey || child[childrenInfo.idKey]}-questionmode`}
-                      index={index}
-                      code={isSingleChoiceTheme ? child.code : child.title}
-                      // Images can only be uploaded, deleted and edited with
-                      // permission to edit the question: Otherwise they are
-                      // only shown.
-                      isFocused={isImageTheme ? isFocused : true}
-                      idPrefix={isSingleChoiceTheme ? 'a' : 'q'}
-                      id={child[childrenInfo.idKey]}
-                      onKeyDown={getKeyDownHandler(
-                        child[childrenInfo.idKey],
-                        index
-                      )}
-                      // Focus newly created child as long as question title is not focused.
-                      focus={
-                        hasTempId(child[childrenInfo.idKey]) && !isTitleFocused
-                      }
-                      showToolbar={true}
-                      {...getImageOptionProps(child)}
-                    />
-                  </div>
-                  {showAssessmentValue && (
-                    <AssessmentValueInput
-                      assessmentValue={child.assessmentValue}
-                      answerCode={child.code}
-                      onChange={(e) =>
-                        handleChildAssessmentValueUpdate({
-                          newAssessmentValue: e.target.value,
-                          childIndex: index,
-                          childArray: _children,
-                        })
-                      }
-                    />
-                  )}
+                    )}
+                  />
                 </div>
+                <div
+                  className="question-drag-handle"
+                  {...provided.dragHandleProps}
+                >
+                  <DragIcon
+                    className={classNames('text-secondary fill-current', {
+                      'd-none': !isFocused,
+                    })}
+                  />
+                </div>
+                {areCodesVisible && (
+                  <SubquestionCodeInput
+                    isSurveyActive={isSurveyActive}
+                    code={isSingleChoiceTheme ? child.code : child.title}
+                    onChange={(e) =>
+                      handleChildCodeUpdate({
+                        newCode: e.target.value,
+                        childIndex: index,
+                        childArray: _children,
+                        entityType: childrenInfo.entity,
+                        entityTitleKey: childrenInfo.titleKey,
+                      })
+                    }
+                  />
+                )}
+                <div
+                  data-testid="child-ui-component"
+                  className="child-ui-component"
+                >
+                  <UiComponentToRender
+                    placeholder={
+                      isSingleChoiceTheme
+                        ? t('Answer option')
+                        : t('Subquestion')
+                    }
+                    className="text-secondary choice"
+                    value={L10ns({
+                      prop: childrenInfo.titleKey,
+                      language,
+                      l10ns: child.l10ns,
+                    })}
+                    update={(value) => handleOptionUpdate(child, index, value)}
+                    key={`uicomponent-${child.appKey || child[childrenInfo.idKey]}-questionmode`}
+                    index={index}
+                    code={isSingleChoiceTheme ? child.code : child.title}
+                    // Images can only be uploaded, deleted and edited with
+                    // permission to edit the question: Otherwise they are
+                    // only shown.
+                    isFocused={isImageTheme ? isFocused : true}
+                    idPrefix={isSingleChoiceTheme ? 'a' : 'q'}
+                    id={child[childrenInfo.idKey]}
+                    onKeyDown={getKeyDownHandler(
+                      child[childrenInfo.idKey],
+                      index
+                    )}
+                    // Focus newly created child as long as question title is not focused.
+                    focus={
+                      hasTempId(child[childrenInfo.idKey]) && !isTitleFocused
+                    }
+                    showToolbar={true}
+                    {...getImageOptionProps(child)}
+                  />
+                </div>
+                {isFocused && isRelevanceVisible && !isSingleChoiceTheme && (
+                  <SubquestionRelevanceInput
+                    className="ms-auto"
+                    questionId={question.qid}
+                    code={child.title}
+                    label={
+                      isImageTheme
+                        ? ''
+                        : L10ns({
+                            prop: childrenInfo.titleKey,
+                            language,
+                            l10ns: child.l10ns,
+                          })
+                    }
+                    relevance={child.relevance}
+                    onUpdate={(value) =>
+                      handleChildRelevanceUpdate({
+                        newRelevance: value,
+                        childIndex: index,
+                        childArray: _children,
+                      })
+                    }
+                  />
+                )}
+                {showAssessmentValue && (
+                  <AssessmentValueInput
+                    assessmentValue={child.assessmentValue}
+                    answerCode={child.code}
+                    onChange={(e) =>
+                      handleChildAssessmentValueUpdate({
+                        newAssessmentValue: e.target.value,
+                        childIndex: index,
+                        childArray: _children,
+                      })
+                    }
+                  />
+                )}
               </div>
             )}
           </Draggable>
         ))}
       </DragAndDrop>
-      <div className="add-child-button-container mt-4">
-        <TooltipContainer
-          tip={getTooltipMessages().ACTIVE_DISABLED}
-          showTip={isSurveyActive}
-        >
-          <div>
-            <Button
-              onClick={() => handleChildAdd(_children, childrenInfo.entity)}
-              variant={'outline'}
-              className={
-                'text-primary d-flex add-choice-button align-items-center p-0 gap-2 border-none'
-              }
-              data-testid="add-child-button"
-              disabled={isSurveyActive}
-            >
-              <PlusLg />
-              {isSingleChoiceTheme ? t('Add answer') : t('Add subquestion')}
-            </Button>
-          </div>
-        </TooltipContainer>
-      </div>
+      {/* isFocused includes the survey content update permission */}
+      {isFocused && (
+        <div className="add-child-button-container mt-4">
+          <TooltipContainer
+            tip={getTooltipMessages().ACTIVE_DISABLED}
+            showTip={isSurveyActive}
+          >
+            <div>
+              <Button
+                onClick={() => handleChildAdd(_children, childrenInfo.entity)}
+                variant={'outline'}
+                className={
+                  'text-primary d-flex add-choice-button align-items-center p-0 gap-2 border-none'
+                }
+                data-testid="add-child-button"
+                disabled={isSurveyActive}
+              >
+                <PlusLg />
+                {isSingleChoiceTheme ? t('Add answer') : t('Add subquestion')}
+              </Button>
+            </div>
+          </TooltipContainer>
+        </div>
+      )}
     </div>
   )
 }

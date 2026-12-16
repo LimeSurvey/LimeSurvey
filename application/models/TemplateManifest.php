@@ -1029,14 +1029,22 @@ class TemplateManifest extends TemplateConfiguration
     }
 
     /**
-     * Read the config.xml file of the template and push its contents to $this->config
+     * Read the config.xml file of the template and push its contents to $this->config.
+     * A user theme whose config.xml is in a nested folder (e.g. from a zip with an extra level) is moved up first.
+     *
+     * @return void
      * @throws Exception
      */
     private function readManifest(): void
     {
         $this->xmlFile = $this->path . 'config.xml';
 
-        if (!file_exists(realpath($this->xmlFile)) && $path = SurveyThemeHelper::getNestedThemeConfigPath($this->sTemplateName)) {
+        if (
+            !file_exists(realpath($this->xmlFile))
+            && !$this->isStandard
+            && SurveyThemeHelper::isUserThemeSubfolder($this->sTemplateName)
+            && $path = SurveyThemeHelper::getNestedThemeConfigPath($this->sTemplateName)
+        ) {
             $templateDir = Yii::app()->getConfig("userthemerootdir") . DIRECTORY_SEPARATOR . $this->sTemplateName;
             $tempDir = Yii::app()->getConfig("userthemerootdir") . DIRECTORY_SEPARATOR . $this->sTemplateName . '_tmp';
 

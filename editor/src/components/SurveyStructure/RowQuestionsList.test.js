@@ -1,24 +1,15 @@
 import 'tests/mocks'
 
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DragDropContext } from '@hello-pangea/dnd'
-import { renderWithProviders } from 'tests/testUtils'
+import { renderWithProviders, setAppState } from 'tests/testUtils'
+import { queryClient } from 'queryClient'
+import { STATES } from 'helpers'
 
 import { RowQuestionsList } from './RowQuestionsList'
 
-let mockShowCode = true
-let mockShowNumber = true
-const mockUpdate = jest.fn()
-jest.mock('hooks/useSurvey', () => ({
-  useSurvey: () => ({
-    survey: {
-      ...require('helpers/data/survey-detail.json').survey,
-      showQNumCode: { showCode: mockShowCode, showNumber: mockShowNumber },
-    },
-    update: mockUpdate,
-  }),
-}))
+const APP_STATE_KEY = ['appState', STATES.SHOW_QUESTION_CODES_IN_EDITOR]
 
 const questions = [
   { qid: 1, title: 'Q1', l10ns: { en: { question: 'One' } }, answers: [] },
@@ -42,34 +33,73 @@ const openMenuAndToggle = async () => {
 }
 
 describe('RowQuestionsList question codes toggle', () => {
-  beforeEach(() => {
-    mockShowCode = true
-    mockShowNumber = true
-    mockUpdate.mockClear()
+  afterEach(() => {
+    queryClient.removeQueries({ queryKey: APP_STATE_KEY, exact: true })
   })
 
-  test('hiding codes also hides them in the canvas', async () => {
+  test('shows question codes in the editor', async () => {
+    queryClient.setQueryData(APP_STATE_KEY, false)
     await openMenuAndToggle()
-    expect(mockUpdate).toHaveBeenCalledWith({
-      showQNumCode: { showCode: false, showNumber: false },
-    })
+    expect(queryClient.getQueryData(APP_STATE_KEY)).toBe(true)
   })
 
-  test('showing codes also shows them in the canvas', async () => {
-    mockShowCode = false
-    mockShowNumber = false
+  test('hides question codes in the editor', async () => {
+    queryClient.setQueryData(APP_STATE_KEY, true)
     await openMenuAndToggle()
-    expect(mockUpdate).toHaveBeenCalledWith({
-      showQNumCode: { showCode: true, showNumber: true },
-    })
+    expect(queryClient.getQueryData(APP_STATE_KEY)).toBe(false)
+  })
+})
+
+describe('RowQuestionsList question delete', () => {
+  afterEach(() =>
+    setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, true)
+  )
+
+  /**
+   * Opens the delete confirmation of the question and confirms it.
+   * @param {boolean} hasDeletePermission The delete permission when confirming.
+   * @returns {Promise<jest.Mock>} The list's update callback.
+   */
+  const deleteTheQuestion = async (hasDeletePermission) => {
+    const handleUpdate = jest.fn()
+    await renderWithProviders(
+      <DragDropContext onDragEnd={() => {}}>
+        <RowQuestionsList
+          questions={questions}
+          language="en"
+          groupIndex={0}
+          handleUpdate={handleUpdate}
+        />
+      </DragDropContext>
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Question menu' })
+    )
+    await userEvent.click(
+      screen.getByText('Delete question', { selector: '*:not(.modal-title)' })
+    )
+    // E.g. taken back by a permission reload while the confirmation is open
+    await setAppState(
+      STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION,
+      hasDeletePermission
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    return handleUpdate
+  }
+
+  test('removes the question once its deletion is queued', async () => {
+    const handleUpdate = await deleteTheQuestion(true)
+
+    expect(handleUpdate).toHaveBeenCalledWith([])
   })
 
-  test('the sidebar code state decides the toggle direction', async () => {
-    mockShowCode = false
-    mockShowNumber = true
-    await openMenuAndToggle()
-    expect(mockUpdate).toHaveBeenCalledWith({
-      showQNumCode: { showCode: true, showNumber: true },
-    })
+  test('keeps the question and closes the confirmation when its deletion is refused', async () => {
+    const handleUpdate = await deleteTheQuestion(false)
+
+    expect(handleUpdate).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+    )
   })
 })

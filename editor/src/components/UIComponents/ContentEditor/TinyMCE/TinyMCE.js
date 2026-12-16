@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Editor } from '@tinymce/tinymce-react'
 import {
+  decodeExpressionsFromEditor,
+  encodeExpressionsForEditor,
   htmlPopup,
   RandomNumber,
   removePlaceholderBadges,
@@ -44,6 +46,23 @@ export const TinyMCE = ({
   const attributeDescriptionsRef = useRef(attributeDescriptions)
   const editorValueRef = useRef(editorValue)
 
+  /**
+   * Hands a change on, unless it was refused, e.g. because the permission was
+   * taken away while editing: Nothing was saved then, so the saved text is
+   * shown again.
+   * @param {string} newValue The changed text.
+   * @returns {boolean} Whether the change was accepted.
+   */
+  const applyChange = (newValue) => {
+    if (handleOnChange(newValue) === false) {
+      editorRef.current?.setContent(encodeExpressionsForEditor(value))
+      editorValueRef.current = value
+      return false
+    }
+    editorValueRef.current = newValue
+    return true
+  }
+
   const openHtmlEditorRef = useRef()
   // If we don't use a ref, the value will be outdated and things will break.
   openHtmlEditorRef.current = () => {
@@ -75,9 +94,9 @@ export const TinyMCE = ({
         const newHtmlContent =
           document.getElementById('code-mirror').dataset.value
 
-        setEditorValue(newHtmlContent)
-        handleOnChange(newHtmlContent)
-        editorValueRef.current = newHtmlContent
+        if (applyChange(newHtmlContent)) {
+          setEditorValue(newHtmlContent)
+        }
       }
     })
   }
@@ -86,22 +105,21 @@ export const TinyMCE = ({
     return `${RandomNumber(0, 99999)}-${RandomNumber(0, 99999)}-${RandomNumber(0, 99999)}`
   }, [])
 
-  const onEditorChange = (newValue) => {
+  const onEditorChange = (content) => {
     if (firstLoad || disabled || !isFocused) {
       return
     }
 
-    handleOnChange(newValue)
-    editorValueRef.current = newValue
+    applyChange(decodeExpressionsFromEditor(content))
   }
 
   const updateTitle = (newValue) => {
     if (firstLoad || disabled) {
       return
     }
-    setEditorValue(newValue)
-    handleOnChange(newValue)
-    editorValueRef.current = newValue
+    if (applyChange(newValue)) {
+      setEditorValue(newValue)
+    }
   }
 
   const normalizeContent = () => {
@@ -168,7 +186,7 @@ export const TinyMCE = ({
         onEditorChange={onEditorChange}
         id={id}
         disabled={isDisabled}
-        initialValue={editorValue}
+        initialValue={encodeExpressionsForEditor(editorValue)}
         onFocus={handleOnFocus}
         onBlur={handleOnBlur}
         onMouseEnter={normalizeContent}
@@ -201,6 +219,7 @@ export const TinyMCE = ({
           // Pasted or dropped image files would otherwise be embedded as huge base64 data URIs into the text
           paste_data_images: false,
           verify_html: false,
+          entity_encoding: 'raw',
           disabled,
           toolbar: showToolbar
             ? 'alignmentMenu customBold customItalic customUnderline link toolbarActions'

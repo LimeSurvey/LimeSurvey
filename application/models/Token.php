@@ -60,13 +60,13 @@ use LimeSurvey\PluginManager\PluginEvent;
 abstract class Token extends Dynamic
 {
     /** @var int Minimum token length */
-    const MIN_LENGTH = 5;
+    public const MIN_LENGTH = 5;
 
     /** @var int Maximum token length */
-    const MAX_LENGTH = 36;
+    public const MAX_LENGTH = 36;
 
     /** @var int Default token length */
-    const DEFAULT_LENGTH = 15;
+    public const DEFAULT_LENGTH = 15;
 
     /**
      * Set defaults
@@ -128,26 +128,61 @@ abstract class Token extends Dynamic
         return $result;
     }
 
-    /** @inheritdoc
-     * Delete related SurveyLink at same time
+    /**
+     * @inheritdoc
+     * Deletes the related SurveyLink at the same time
      */
     public function deleteAllByAttributes($attributes, $condition = '', $params = array())
     {
-        $builder = $this->getCommandBuilder();
-        $participantCriteria = $builder->createCriteria($condition, $params);
-        $participantCriteria->select = array('tid','participant_id');
-        $participantCriteria->addCondition('participant_id is not null');
-        $oParticipantToDelete = self::model($this->dynamicId)->findAll($participantCriteria);
+        $linkedTokenIds = $this->findLinkedTokenIds($attributes, $condition, $params);
         $result = parent::deleteAllByAttributes($attributes, $condition, $params);
-        if ($result && !empty($oParticipantToDelete)) {
-            /* Get the participant not deleted : we must not delete survey link */
-            $oParticipantNotDeleted = self::model($this->dynamicId)->findAll($participantCriteria);
-            $tidToDelete = array_diff(CHtml::listData($oParticipantToDelete, 'tid', 'tid'), CHtml::listData($oParticipantNotDeleted, 'tid', 'tid'));
-            if (!empty($tidToDelete)) {
-                SurveyLink::model()->deleteAllByAttributes(array('token_id' => $tidToDelete,'survey_id' => $this->dynamicId));
+        if ($result && !empty($linkedTokenIds)) {
+            // Participants that were not deleted keep their survey link. This is checked by ID, not by the condition:
+            // A participant changed meanwhile (e.g. by a plugin or another request) may not match it any more.
+            foreach (array_chunk($linkedTokenIds, 1000) as $tokenIds) {
+                $deletedTokenIds = array_values(array_diff($tokenIds, $this->findExistingTokenIds($tokenIds)));
+                if (!empty($deletedTokenIds)) {
+                    SurveyLink::model()->deleteAllByAttributes(array('token_id' => $deletedTokenIds, 'survey_id' => $this->dynamicId));
+                }
             }
         }
         return $result;
+    }
+
+    /**
+     * Returns which of the given participants still exist
+     *
+     * @param array $tokenIds Participant IDs (tid)
+     * @return array The IDs of the participants that exist
+     */
+    private function findExistingTokenIds(array $tokenIds)
+    {
+        return $this->getDbConnection()->createCommand()
+            ->select('tid')
+            ->from($this->tableName())
+            ->where(array('in', 'tid', $tokenIds))
+            ->queryColumn();
+    }
+
+    /**
+     * Returns the IDs of the participants matching the attributes and the condition
+     * that are linked to a participant of the central participant database.
+     * Only the participants that deleteAllByAttributes() deletes are read, not all participants of the survey.
+     *
+     * @param array $attributes Attribute values (indexed by attribute names) the participants have to match
+     * @param mixed $condition Query condition or criteria
+     * @param array $params Parameters to be bound to the query
+     * @return array The participant IDs (tid)
+     */
+    private function findLinkedTokenIds($attributes, $condition, $params)
+    {
+        $builder = $this->getCommandBuilder();
+        $table = $this->getTableSchema();
+        $alias = $this->getTableAlias(true, false);
+        $criteria = $builder->createColumnCriteria($table, $attributes, $condition, $params, $alias . '.');
+        $criteria->addCondition($alias . '.participant_id IS NOT NULL');
+        $criteria->select = $alias . '.tid';
+        return $builder->createFindCommand($table, $criteria)->queryColumn();
     }
 
     /**
@@ -268,8 +303,10 @@ abstract class Token extends Dynamic
     }
 
     /**
-     * Generates a token for this object.
-     * @throws CHttpException
+     * Generates a unique access code for this participant.
+     * @param integer|null $iTokenLength the length of the access code, the survey's access code length if empty
+     * @return void
+     * @throws CHttpException if no unique, non-empty access code could be created
      */
     public function generateToken($iTokenLength = null)
     {
@@ -279,7 +316,8 @@ abstract class Token extends Dynamic
 
         $this->token = $this->generateRandomToken($iTokenLength);
         $counter = 0;
-        while (!$this->validate(array('token'))) {
+        // An empty access code (a plugin returned only characters not allowed) passes validation but is not an access code
+        while ($this->token === '' || !$this->validate(array('token'))) {
             $this->token = $this->generateRandomToken($iTokenLength);
             $counter++;
             // This is extremely unlikely.
@@ -292,8 +330,8 @@ abstract class Token extends Dynamic
     /**
      * Creates a random token string without special characters
      *
-     * @param integer $iTokenLength
-     * @return string
+     * @param integer $iTokenLength the length of the access code
+     * @return string the access code, with the characters that are not allowed removed
      */
     private function generateRandomToken($iTokenLength)
     {
@@ -308,7 +346,8 @@ abstract class Token extends Dynamic
         $event->set('oToken', $this);
         $event->set('token', $token);
         App()->pluginManager->dispatchEvent($event);
-        $token = $event->get('token');
+        // A plugin can return characters that are not allowed: remove them, as before they were removed when saved
+        $token = self::sanitizeToken($event->get('token'));
         return $token;
     }
 
@@ -343,8 +382,8 @@ abstract class Token extends Dynamic
     /**
      * Generates a token for all token objects in this survey.
      * Syntax: Token::model(12345)->generateTokens();
-     * @return integer[]
-     * @throws Exception
+     * @return integer[] the number of access codes created and the number of participants without an access code
+     * @throws Exception if not called on the static model
      */
     public function generateTokens()
     {
@@ -373,7 +412,8 @@ abstract class Token extends Dynamic
             $bIsValidToken = false;
             while ($bIsValidToken == false && $invalidtokencount < 50) {
                 $newtoken = $this->generateRandomToken($iTokenLength);
-                if (!isset($existingtokens[$newtoken])) {
+                // An empty access code (a plugin returned only characters not allowed) is not a new access code: try again
+                if ($newtoken !== '' && !isset($existingtokens[$newtoken])) {
                     $existingtokens[$newtoken] = true;
                     $bIsValidToken = true;
                     $invalidtokencount = 0;
@@ -426,9 +466,11 @@ abstract class Token extends Dynamic
     public function rules()
     {
         $aRules = array(
+            /* Refuse a new or changed access code with characters that are not allowed, keep an unchanged one.
+             * Runs before the unique and length checks: they must run on the value that is saved */
+            array('token', 'LSYii_AccessCodeValidator'),
             array('token', 'unique', 'allowEmpty' => true),
             array('token', 'length', 'min' => 0, 'max' => 36),
-            array('token', 'filter', 'filter' => array(self::class, 'sanitizeToken')),
             array('firstname', 'filter', 'filter' => array(self::class, 'sanitizeAttribute')),
             array('lastname', 'filter', 'filter' => array(self::class, 'sanitizeAttribute')),
             array('language', 'LSYii_Validators', 'isLanguage' => true),

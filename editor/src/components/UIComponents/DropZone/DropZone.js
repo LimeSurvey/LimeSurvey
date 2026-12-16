@@ -58,6 +58,9 @@ export const DropZone = forwardRef(
       // several dropzones apart for screen readers.
       imageName = '',
       disabled = false,
+      // Blocks only adding an image: The image can still be deleted, which
+      // only removes the reference to it.
+      uploadDisabled = false,
       previewCover = true,
       // When set, both the empty and the uploaded-image states use this
       // exact height. The uploaded image then fills the full width/height
@@ -88,8 +91,38 @@ export const DropZone = forwardRef(
     // that the focus can go back to the edit button when the editor closes.
     const [isKeyboardEdit, setIsKeyboardEdit] = useState(false)
     const editButtonRef = useRef(null)
+    const deleteButtonRef = useRef(null)
     const [previewUrl, setPreviewUrl] = useState(null)
     const [isLoading, setIsLoading] = useState(false)
+    // URL of a preview image that couldn't be loaded, e.g. its file is
+    // missing: The placeholder is shown instead, and as there is nothing to
+    // edit, the edit button is hidden, but it can still be deleted. Keeping
+    // the URL gives a new image its own chance.
+    const [failedImageUrl, setFailedImageUrl] = useState(null)
+    const isImageMissing = !!previewUrl && failedImageUrl === previewUrl
+    const showEditButton = !!onEdit && !isImageMissing
+    const showPlaceholder = !isValidImg || isImageMissing
+    // Screen readers are told that the placeholder isn't the image.
+    const noImageAlt = imageName
+      ? format(t('No image found for %s'), imageName)
+      : t('No image found')
+
+    /**
+     * Shows the placeholder instead of an image that couldn't be loaded. A
+     * focused edit button is about to be hidden: The focus moves to the
+     * delete button first, so that it doesn't fall back to the page.
+     *
+     * @returns {void}
+     */
+    const handleImageError = () => {
+      if (
+        editButtonRef.current &&
+        document.activeElement === editButtonRef.current
+      ) {
+        deleteButtonRef.current?.focus()
+      }
+      setFailedImageUrl(previewUrl)
+    }
 
     const handleOnMouseHover = () => setIsHovered(true)
     const handleOnMouseLeave = () => setIsHovered(false)
@@ -111,10 +144,13 @@ export const DropZone = forwardRef(
     }
 
     // Hidden buttons can't take the focus back from the closed editor: Focus
-    // the edit button here, while it is still visible.
+    // the edit button here, while it is still visible. If the image couldn't
+    // be loaded in the meantime, the edit button is gone: The delete button
+    // gets the focus instead.
     useEffect(() => {
       if (!isEditing && isKeyboardEdit) {
-        editButtonRef.current?.focus()
+        const button = editButtonRef.current ?? deleteButtonRef.current
+        button?.focus()
         setIsKeyboardEdit(false)
       }
     }, [isEditing])
@@ -173,6 +209,9 @@ export const DropZone = forwardRef(
         }
 
         onChange(response.uploaded.filePath)
+        // A missing image replaced by one with the same name keeps its URL:
+        // The new file gets its own chance to load.
+        setFailedImageUrl(null)
         changePreview(response.uploaded.previewUrl)
         setLoading(false)
       })
@@ -187,6 +226,9 @@ export const DropZone = forwardRef(
     }, [])
 
     const handleDelete = () => {
+      if (disabled) {
+        return
+      }
       // Deleting - does not delete the file from the server
       // - we just remove the reference in the related data
       hideImageButtons()
@@ -199,6 +241,8 @@ export const DropZone = forwardRef(
       errorToast(error.message)
     }
 
+    const isUploadDisabled = disabled || uploadDisabled
+
     const { getRootProps, getInputProps, open } = useDropzone({
       onDropAccepted,
       onDropRejected,
@@ -210,7 +254,7 @@ export const DropZone = forwardRef(
         'image/jpeg': ['.jpg'],
         'image/gif': ['.gif'],
       },
-      disabled: disabled,
+      disabled: isUploadDisabled,
     })
 
     useImperativeHandle(ref, () => ({ open }))
@@ -223,7 +267,7 @@ export const DropZone = forwardRef(
 
     const emptyDropzone = (
       <div
-        className={classNames('dropzone', { disabled: disabled })}
+        className={classNames('dropzone', { disabled: isUploadDisabled })}
         style={fixedHeight ? { height: fixedHeight } : undefined}
       >
         <UploadIcon className="icon" />
@@ -235,10 +279,14 @@ export const DropZone = forwardRef(
       onMouseOver: handleOnMouseHover,
       onMouseLeave: handleOnMouseLeave,
     }
+    // Follows the current lock: It may change while the buttons are shown
+    // Without the upload, the dropzone is no tab stop that could show them:
+    // They stay shown to be reachable.
     const areButtonsShown =
       !isLoading &&
-      (trashIconEnabled || !!onEdit) &&
-      (isHovered || hasFocus || isKeyboardEdit)
+      !disabled &&
+      (trashIconEnabled || showEditButton) &&
+      (isHovered || hasFocus || isKeyboardEdit || uploadDisabled)
 
     // Beside the image, the buttons look like the image buttons of the
     // sidebar (ImageAttributes.js). On the image, they need a light background
@@ -266,7 +314,7 @@ export const DropZone = forwardRef(
             : ['position-absolute', { 'd-none': !areButtonsShown }]
         )}
       >
-        {onEdit && (
+        {showEditButton && (
           <Button
             {...imageButtonProps}
             aria-label={
@@ -279,6 +327,9 @@ export const DropZone = forwardRef(
             onClick={(event) => {
               // Keep the click from opening the file dialog of the dropzone.
               event.stopPropagation()
+              if (disabled) {
+                return
+              }
               // Clicks from the keyboard have no click count. After a mouse
               // click, the buttons are hidden: The editor covers the image, so
               // the mouse leaving it isn't noticed.
@@ -301,6 +352,7 @@ export const DropZone = forwardRef(
                 ? format(t('Delete image %s'), imageName)
                 : t('Delete image')
             }
+            ref={deleteButtonRef}
             onClick={(event) => {
               handleDelete()
               event.stopPropagation()
@@ -323,10 +375,11 @@ export const DropZone = forwardRef(
       >
         {isLoading ? loadingSpinner : null}
         <EditedImage
-          src={isValidImg ? previewUrl : NoImageFound}
-          alt={imageAlt}
-          settings={isValidImg && !fixedHeight ? imageSettings : null}
+          src={showPlaceholder ? NoImageFound : previewUrl}
+          alt={showPlaceholder ? noImageAlt : imageAlt}
+          settings={!showPlaceholder && !fixedHeight ? imageSettings : null}
           height={previewMaxHeight}
+          onError={handleImageError}
           fallbackStyle={
             fixedHeight
               ? {
