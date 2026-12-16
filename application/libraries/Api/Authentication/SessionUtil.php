@@ -8,10 +8,12 @@ use Yii;
 class SessionUtil
 {
     /**
-     * Initializes Yii PHP Session data for a given username.
+     * Initializes Yii PHP Session data for a given username, and switches the application to the language of the
+     * user: The REST controller picks the language before the token is checked, so a request with a token but
+     * without the PHP session of the user would otherwise get the language of the browser.
      *
      * @param string $username The username
-     * @return bool True when the user exists and the session was started
+     * @return bool True if the user exists and the session is initialized, false otherwise
      */
     public function jumpStartSession($username)
     {
@@ -48,6 +50,8 @@ class SessionUtil
             $app->session[$k] = $v;
         }
         $app->user->setId($aUserData['uid']);
+        // Not persisted: REST calls can share the PHP session of the administration
+        $app->setLanguage($userLang, false);
 
         return true;
     }

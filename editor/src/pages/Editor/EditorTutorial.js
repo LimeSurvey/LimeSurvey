@@ -14,10 +14,20 @@ import {
   canSeeSurveyPage,
   getSurveyMenuEntries,
 } from 'helpers/surveyPagePermissions'
-import { useAppState, useAuth, useFocused, useSurvey } from 'hooks'
-import { useEffect, useMemo, useState } from 'react'
+import {
+  useAppState,
+  useAuth,
+  useFocused,
+  useQuestionTypes,
+  useSurvey,
+} from 'hooks'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { UserSettingsService } from 'services'
+
+import { getQuestionItemsList } from 'components/QuestionTypeSelector/constants'
+
+import { getTutorialQuestionTypeClick } from './getTutorialQuestionTypeClick'
 
 // RestClient returns the response data on success, and an error object with
 // httpStatus on failure (httpStatus 0 when no response was received)
@@ -56,6 +66,17 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
   const [permissions] = useAppState(STATES.USER_PERMISSIONS)
   const { surveyMenus } = useSurvey(surveyId)
   const auth = useAuth()
+  const { categories, questionTypes } = useQuestionTypes()
+  // Read when a question type is clicked: The click handler of a step is bound when the step starts
+  const isMultipleChoiceOfferedRef = useRef(true)
+  isMultipleChoiceOfferedRef.current = getQuestionItemsList(
+    categories,
+    questionTypes
+  ).some((category) =>
+    category.items.some(
+      (item) => item.theme === getQuestionTypeInfo().MULTIPLE_CHOICE.theme
+    )
+  )
 
   const navigate = useNavigate()
   const surveyPanels = getSurveyPanels()
@@ -135,16 +156,16 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
       disableNextButton: true,
       onPreviousStep: () => setIsAddingQuestionOrGroup(false),
       onHighlightAreaClick: async (_, __, ___, event) => {
-        const target = event.target
+        const click = getTutorialQuestionTypeClick(
+          event.target,
+          `question-type-${getQuestionTypeInfo().MULTIPLE_CHOICE.theme}-item`,
+          isMultipleChoiceOfferedRef.current
+        )
 
-        if (
-          !target.id?.includes(
-            `question-type-${getQuestionTypeInfo().MULTIPLE_CHOICE.theme}-item`
-          )
-        ) {
+        if (click === 'block') {
           event.preventDefault() // stop default browser action
           event.stopPropagation() // stop bubbling to parent listeners
-        } else {
+        } else if (click === 'continue') {
           await sleep(500)
           setTutorialState((prevState) => {
             return {

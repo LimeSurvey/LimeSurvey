@@ -22,6 +22,8 @@
         <hasdefaultvalues>1</hasdefaultvalues>
         <assessable>0</assessable>
         <class>numeric</class>
+        <editorCategory>number</editorCategory>
+        <editorSortOrder>10</editorSortOrder>
     </metadata>
 
     <compatibility>

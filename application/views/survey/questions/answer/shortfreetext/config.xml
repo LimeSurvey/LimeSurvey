@@ -22,6 +22,9 @@
         <hasdefaultvalues>1</hasdefaultvalues>
         <assessable>0</assessable>
         <class>text-short</class>
+        <editorCategory>text</editorCategory>
+        <editorSortOrder>10</editorSortOrder>
+        <editorTitle>Short text</editorTitle>
     </metadata>
 
     <compatibility>

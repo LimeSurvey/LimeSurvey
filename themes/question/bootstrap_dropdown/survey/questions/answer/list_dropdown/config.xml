@@ -25,6 +25,9 @@
         <hasdefaultvalues>1</hasdefaultvalues>
         <assessable>1</assessable>
         <class>list-dropdown</class>
+        <editorCategory>singleChoice</editorCategory>
+        <editorSortOrder>50</editorSortOrder>
+        <editorTitle>Dropdown</editorTitle>
     </metadata>
 
     <compatibility>

@@ -14,3 +14,4 @@ if (!defined('BASEPATH')) {
  */
 gT('Minimum allowed date: a year (YYYY), a date in YYYY-MM-DD format or an expression without curly braces, e.g. a question code. Write relative dates in quotes, e.g. "today" or "+1 month". For dropdown display: only the year is restricted when the date variable is on a different page.');
 gT('Maximum allowed date: a year (YYYY), a date in YYYY-MM-DD format or an expression without curly braces, e.g. a question code. Write relative dates in quotes, e.g. "today" or "+1 month". For dropdown display: only the year is restricted when the date variable is on a different page.');
+gT('Date/time');

@@ -21,3 +21,4 @@ gT('Small');
 gT('Extra small');
 gT('Choose maximum number of buttons in a row');
 gT('Maximum number of buttons in a row');
+gT('Single choice buttons');
