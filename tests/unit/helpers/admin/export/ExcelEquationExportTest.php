@@ -35,15 +35,18 @@ class ExcelEquationExportTest extends TestBaseClass
         $zip = new ZipArchive();
         $this->assertTrue($zip->open($file));
         $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $styles = $zip->getFromName('xl/styles.xml');
         $zip->close();
         unlink($file);
 
         $this->assertStringNotContainsString('<f>', $sheet);
-        $this->assertStringContainsString('<c r="A1" s="0" t="inlineStr"><is><t>=Heading</t></is></c>', $sheet);
-        $this->assertStringContainsString('<c r="A2" s="0" t="inlineStr"><is><t>=1+1</t></is></c>', $sheet);
-        $this->assertStringContainsString('<c r="B2" s="0" t="inlineStr"><is><t>=SUM(2,3)</t></is></c>', $sheet);
+        $this->assertStringContainsString('<c r="A1" s="1" t="inlineStr"><is><t>=Heading</t></is></c>', $sheet);
+        $this->assertStringContainsString('<c r="A2" s="1" t="inlineStr"><is><t>=1+1</t></is></c>', $sheet);
+        $this->assertStringContainsString('<c r="B2" s="1" t="inlineStr"><is><t>=SUM(2,3)</t></is></c>', $sheet);
         $this->assertStringContainsString('<c r="C2" s="0" t="inlineStr"><is><t>Plain text</t></is></c>', $sheet);
         $this->assertStringContainsString('<c r="D2" s="0" t="n"><v>42</v></c>', $sheet);
+        $this->assertStringContainsString('<numFmt numFmtId="165" formatCode="@" />', $styles);
+        $this->assertMatchesRegularExpression('/<cellXfs count="2">.*<xf [^>]*numFmtId="165"/s', $styles);
     }
 
     public function testExcelExportDoesNotQuoteEquations()
