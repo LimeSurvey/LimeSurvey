@@ -10,19 +10,25 @@ import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import questionTypesData from 'helpers/data/question-types.json'
 
-// Lets a test simulate that the question types of the installation are still loading, or failed to load
+// Lets a test simulate that the question types of the installation are still loading, or failed to load,
+// or that a new list of question types arrived
 let mockIsLoaded = true
 let mockIsError = false
+let mockQuestionTypes = null
 const mockRefetch = jest.fn()
 jest.mock('hooks/useQuestionTypes', () => {
   const actual = jest.requireActual('hooks/useQuestionTypes')
   return {
-    useQuestionTypes: () => ({
-      ...actual.useQuestionTypes(),
-      isLoaded: mockIsLoaded,
-      isError: mockIsError,
-      refetch: mockRefetch,
-    }),
+    useQuestionTypes: () => {
+      const result = actual.useQuestionTypes()
+      return {
+        ...result,
+        questionTypes: mockQuestionTypes ?? result.questionTypes,
+        isLoaded: mockIsLoaded,
+        isError: mockIsError,
+        refetch: mockRefetch,
+      }
+    },
   }
 })
 
@@ -456,6 +462,47 @@ describe('QuestionTypeSelector when the question types of the installation arriv
 
     expect(document.querySelectorAll('.focus-element')).toHaveLength(0)
     expect(screen.queryByText('Loading...')).toBeNull()
+  })
+})
+
+describe('QuestionTypeSelector when a new list of question types arrives', () => {
+  afterEach(() => {
+    mockQuestionTypes = null
+  })
+
+  test('Should clear the keyboard selection, so that Enter does not add another question type', async () => {
+    let selected
+    let rerenderSelector
+    const Harness = () => {
+      const [, setRenderCount] = useState(0)
+      rerenderSelector = () => setRenderCount((count) => count + 1)
+      return (
+        <QuestionTypeSelector
+          callBack={(value) => {
+            selected = value
+          }}
+        />
+      )
+    }
+    await renderWithProviders(<Harness />)
+    await userEvent.keyboard('[ArrowDown]')
+    expect(document.querySelectorAll('.focus-element')).toHaveLength(1)
+
+    // The first offered theme is hidden in the new list, e.g. after a language change: The position of the
+    // selection would now point to the next theme
+    const firstItem = offeredItems[0]
+    mockQuestionTypes = {
+      ...questionTypesData.questionTypes,
+      [firstItem.theme]: {
+        ...questionTypesData.questionTypes[firstItem.theme],
+        visible: false,
+      },
+    }
+    await act(async () => rerenderSelector())
+    await userEvent.keyboard('[Enter]')
+
+    expect(document.querySelectorAll('.focus-element')).toHaveLength(0)
+    expect(selected).toBeUndefined()
   })
 })
 
