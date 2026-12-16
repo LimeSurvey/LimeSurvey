@@ -125,10 +125,11 @@ describe('TopBar', () => {
       await renderWithProviders(<TopBar surveyId={Survey.sid} />)
       await waitFor(() => screen.getByTestId('add-question-button'))
       await act(async () => {
-        queryClient.setQueryData([STATES.SURVEY], (data) => ({
-          ...data,
-          survey: { ...data.survey, showQNumCode: { showCode: true } },
-        }))
+        // The internal title is shown with the "View codes" option
+        queryClient.setQueryData(
+          ['appState', STATES.SHOW_QUESTION_CODES_IN_EDITOR],
+          true
+        )
         queryClient.setQueryData(
           ['appState', STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION],
           canUpdateSettings
@@ -242,6 +243,39 @@ describe('TopBar', () => {
 
     const overviewModalState = await screen.findByTestId('overview-modal-state')
     expect(overviewModalState).toHaveAttribute('data-open', 'false')
+  })
+  test('The internal title badge follows the "View codes" toggle, not the presentation setting', async () => {
+    queryClient.clear()
+    queryClient.setQueryData([STATES.SURVEY], {
+      survey: {
+        ...Survey,
+        code: 'ACME',
+        // Codes shown in the survey itself: must not show the badge
+        showQNumCode: { showNumber: false, showCode: true },
+      },
+    })
+    queryClient.setQueryData(
+      ['appState', STATES.SHOW_QUESTION_CODES_IN_EDITOR],
+      false
+    )
+
+    await renderWithProviders(<TopBar surveyId={Survey.sid} />)
+
+    const badge = await screen.findByTestId('internal-title-badge')
+    expect(badge).toHaveTextContent('')
+
+    await act(async () => {
+      queryClient.setQueryData(
+        ['appState', STATES.SHOW_QUESTION_CODES_IN_EDITOR],
+        true
+      )
+    })
+
+    await waitFor(() =>
+      expect(screen.getByTestId('internal-title-badge')).toHaveTextContent(
+        'ACME'
+      )
+    )
   })
 })
 

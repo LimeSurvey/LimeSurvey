@@ -605,3 +605,11 @@ table {
     }
   }
 }
+
+// Move handle of the label rows (label sets): It is an icon with role="button" and gets no focus style of a button,
+// and the global :focus rule removes its outline, so it gets the same focus colour as the checkboxes
+.label-move-handle:focus-visible {
+    outline        : 2px solid $checkbox-focus-color;
+    outline-offset : 2px;
+    border-radius  : 2px;
+}
