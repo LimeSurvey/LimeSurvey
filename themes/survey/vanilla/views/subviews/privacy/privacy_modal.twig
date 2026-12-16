@@ -75,7 +75,7 @@ $("#datasecurity_accepted").on("change", function() {
 $(document).on('keydown', 'a.show-policy[role="button"]', function (event) {
     if (event.key === ' ' || event.key === 'Spacebar') {
         event.preventDefault();
-        if (!event.repeat) {
+        if (!event.originalEvent.repeat) {
             this.click();
         }
     }
