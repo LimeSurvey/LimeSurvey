@@ -61,9 +61,6 @@
                     array(
                         'id' => 'importlabelresources',
                         'class' => 'form30',
-                        'name' => 'importlabelresources',
-                        // Not a landmark of its own (the name attribute made it one for some screen readers)
-                        'role' => 'presentation',
                         'enctype' => 'multipart/form-data',
                         'onsubmit' => 'return window.LS.validatefilename(this, "' . gT(
                             'Please select a file to import!',
