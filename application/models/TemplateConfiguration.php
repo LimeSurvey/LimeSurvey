@@ -141,6 +141,7 @@ class TemplateConfiguration extends TemplateConfig
             array('files_css, files_js, files_print_css, options, cssframework_css, cssframework_js, packages_to_load',
                 'safe'),
             array('options', 'sanitizeImagePathsOnJson'),
+            array('options', 'encodeOptionValuesForXssFilteredUser'),
             // The following rule is used by search().
             array('id, template_name, sid, gsid, files_css, files_js, files_print_css, options, cssframework_name, cssframework_css, cssframework_js, packages_to_load', 'safe', 'on' => 'search'),
         );
@@ -1749,6 +1750,36 @@ class TemplateConfiguration extends TemplateConfig
     }
 
     /**
+     * HTML-encodes the theme option values when the current user's HTML is filtered for XSS.
+     *
+     * Survey themes print option values in HTML (for example in attributes of the body tag), so a value set by a
+     * user who may not add scripts must not be able to add markup or leave the attribute. Values that are already
+     * encoded are not encoded twice, so saving the options again keeps them unchanged.
+     * Users who may update the theme are not concerned: They can already change the theme's views.
+     *
+     * @param string $attribute the attribute holding the JSON encoded options
+     * @param array $params the validator parameters (unused)
+     * @return void
+     */
+    public function encodeOptionValuesForXssFilteredUser($attribute, $params)
+    {
+        $validator = new LSYii_Validators();
+        if (!$validator->xssfilter || Permission::model()->hasTemplatePermission($this->template_name, 'update')) {
+            return;
+        }
+        $decodedOptions = json_decode((string) $this->$attribute, true);
+        if (!is_array($decodedOptions)) {
+            return;
+        }
+        array_walk_recursive($decodedOptions, function (&$value) {
+            if (is_string($value)) {
+                $value = htmlspecialchars($value, ENT_QUOTES, 'UTF-8', false);
+            }
+        });
+        $this->$attribute = json_encode($decodedOptions);
+    }
+
+    /**
      * Returns the related Template.
      * The template can only be accessed as a relation when this model is stored in the DB. Before
      * saving, $this->template is null. In that case, this method will load the appropriate Template.
@@ -1872,6 +1903,10 @@ class TemplateConfiguration extends TemplateConfig
         //For fruity_twentythree surveytheme we completely replace the variation theme css file:
         // Before changeMotherConfiguration(), so a variation of a mother template is looked up with its rtl name too
         $aCssFiles = $this->replaceVariationFilesWithRtl($aCssFiles);
+
+        // Only files inside the theme may be loaded, whatever the theme options say
+        $aCssFiles = $this->removeUnsafeAssetPaths($aCssFiles);
+        $aJsFiles  = $this->removeUnsafeAssetPaths($aJsFiles);
 
         // Remove/Replace mother template files
         if (

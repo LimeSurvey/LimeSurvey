@@ -1231,6 +1231,55 @@ class TemplateConfig extends CActiveRecord
     }
 
     /**
+     * Checks that a file name of a theme's file list stays inside the theme directory.
+     *
+     * Refuses parent directory segments, absolute paths, URLs (including protocol-relative ones),
+     * Windows drive letters and NUL bytes.
+     *
+     * @param mixed $sFileName the file name, relative to the theme directory
+     * @return boolean true if the file name is a safe relative path
+     */
+    public static function isSafeAssetPath($sFileName): bool
+    {
+        if (!is_string($sFileName) || trim($sFileName) === '') {
+            return false;
+        }
+        if (strpos($sFileName, "\0") !== false || strpos($sFileName, ':') !== false) {
+            return false;
+        }
+        $sNormalized = str_replace('\\', '/', $sFileName);
+        if ($sNormalized[0] === '/') {
+            return false;
+        }
+        return !in_array('..', explode('/', $sNormalized), true);
+    }
+
+    /**
+     * Removes the file names that would load a file from outside the theme directory.
+     *
+     * @param array $aFiles the file names, relative to the theme directory
+     * @return array the safe file names, with their keys
+     */
+    protected function removeUnsafeAssetPaths(array $aFiles): array
+    {
+        foreach ($aFiles as $key => $sFileName) {
+            if (!self::isSafeAssetPath($sFileName)) {
+                Yii::log(
+                    sprintf(
+                        "Ignored theme file '%s' of theme '%s': It is outside the theme directory.",
+                        is_string($sFileName) ? $sFileName : gettype($sFileName),
+                        $this->sTemplateName
+                    ),
+                    CLogger::LEVEL_WARNING,
+                    'application.models.TemplateConfig'
+                );
+                unset($aFiles[$key]);
+            }
+        }
+        return $aFiles;
+    }
+
+    /**
      * From a list of json files in db it will generate a PHP array ready to use by removeFileFromPackage()
      *
      * @var $sType string js or css ?

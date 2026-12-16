@@ -39,6 +39,18 @@ class ThemeOptionsControllerTest extends TestBaseClass
                 $this->renderedPartials[] = $data;
                 return '';
             }
+
+            /**
+             * Renders nothing: The theme options page needs a full HTTP request context.
+             * @param string $view the view name
+             * @param array|null $data the view data
+             * @param bool $return whether the output is returned
+             * @return string an empty string
+             */
+            public function render($view, $data = null, $return = false)
+            {
+                return '';
+            }
         };
         \Yii::app()->setController($this->controller);
     }
@@ -141,6 +153,81 @@ class ThemeOptionsControllerTest extends TestBaseClass
         } finally {
             \Yii::app()->setConfig('userthemerootdir', $originalThemeRootDir);
             rmdirr($themeRootDir);
+        }
+    }
+
+    /**
+     * A survey owner who may not update the theme can't set the theme's file lists,
+     * and the option values they save can't add markup to the survey pages.
+     * @return void
+     */
+    public function testUpdateSurveyByOwnerWithoutThemePermissionIsSanitized()
+    {
+        $user = $this->createTestUser('survey_owner', ['surveys' => ['create' => 'on']]);
+        $model = $this->saveSurveyThemeOptionsAs($user, [
+            'files_js' => json_encode(['add' => ['../../../upload/surveys/1/files/x.js']]),
+            'options' => json_encode(['thememode' => 'light" data-test="<b>quoted</b> & more']),
+        ]);
+
+        $this->assertStringNotContainsString('upload/surveys', (string) $model->files_js, 'The file list of the theme was changed');
+        $options = json_decode((string) $model->options, true);
+        $this->assertSame(
+            'light&quot; data-test=&quot;&lt;b&gt;quoted&lt;/b&gt; &amp; more',
+            $options['thememode'],
+            'The option value was not HTML-encoded'
+        );
+    }
+
+    /**
+     * A user who may update the theme keeps setting its file lists and option values as before.
+     * @return void
+     */
+    public function testUpdateSurveyByThemeEditorKeepsFilesAndOptions()
+    {
+        $user = $this->createTestUser('theme_editor', [
+            'surveys' => ['create' => 'on'],
+            'templates' => ['read' => 'on', 'update' => 'on'],
+        ]);
+        $model = $this->saveSurveyThemeOptionsAs($user, [
+            'files_js' => json_encode(['add' => ['scripts/theme.js', 'scripts/custom.js']]),
+            'options' => json_encode(['thememode' => 'dark & <b>light</b>']),
+        ]);
+
+        $this->assertSame(['add' => ['scripts/theme.js', 'scripts/custom.js']], json_decode((string) $model->files_js, true));
+        $this->assertSame('dark & <b>light</b>', json_decode((string) $model->options, true)['thememode']);
+    }
+
+    /**
+     * Saves the theme options of a survey owned by the given user through the controller, with the HTML filter on.
+     * @param \User $user The survey owner, who saves the options
+     * @param array $postedAttributes The posted TemplateConfiguration attributes
+     * @return TemplateConfiguration The saved theme options, read again from the database
+     */
+    private function saveSurveyThemeOptionsAs(\User $user, array $postedAttributes): TemplateConfiguration
+    {
+        self::importSurvey(self::$surveysFolder . DIRECTORY_SEPARATOR . 'limesurvey_survey_143933.lss');
+        $surveyId = self::$surveyId;
+        \Survey::model()->updateByPk($surveyId, ['owner_id' => $user->uid]);
+        \Survey::model()->resetCache();
+        $filterXssHtml = \Yii::app()->getConfig('filterxsshtml');
+        \Yii::app()->setConfig('filterxsshtml', true);
+        \Yii::app()->user->setId($user->uid);
+        \Yii::app()->session['loginID'] = $user->uid;
+        try {
+            $_GET['surveyid'] = $surveyId;
+            $_POST['TemplateConfiguration'] = $postedAttributes;
+            $this->controller->actionUpdateSurvey();
+            $model = TemplateConfiguration::model()->findByAttributes(['sid' => $surveyId]);
+            $this->assertNotNull($model, 'The survey theme options were not saved');
+            return $model;
+        } finally {
+            unset($_GET['surveyid']);
+            \Yii::app()->setConfig('filterxsshtml', $filterXssHtml);
+            \Yii::app()->user->setId(1);
+            \Yii::app()->session['loginID'] = 1;
+            // No assertion here: It would hide the failure of the test itself
+            self::$testSurvey->delete();
+            self::$testSurvey = null;
         }
     }
 

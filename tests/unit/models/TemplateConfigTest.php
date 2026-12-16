@@ -60,4 +60,38 @@ class TemplateConfigTest extends TestBaseClass
             'Unexpected result. The options were not encoded correctly.'
         );
     }
+
+    /**
+     * Theme file names may only point inside the theme directory.
+     * @dataProvider assetPathProvider
+     * @param mixed $fileName The file name from the theme configuration
+     * @param bool $expected Whether the file name is accepted
+     * @return void
+     */
+    public function testIsSafeAssetPath($fileName, bool $expected)
+    {
+        $this->assertSame($expected, TemplateConfig::isSafeAssetPath($fileName));
+    }
+
+    /**
+     * File names and whether they are accepted.
+     * @return array
+     */
+    public function assetPathProvider(): array
+    {
+        return [
+            'file in theme' => ['scripts/theme.js', true],
+            'variation' => ['css/variations/theme_apple.css', true],
+            'dots in name' => ['css/theme.min..css', true],
+            'parent directory' => ['../../../upload/surveys/1/files/x.js', false],
+            'parent directory inside' => ['scripts/../../x.js', false],
+            'backslashes' => ['scripts\\..\\..\\x.js', false],
+            'absolute path' => ['/var/www/x.js', false],
+            'url' => ['https://example.org/x.js', false],
+            'protocol-relative url' => ['//example.org/x.js', false],
+            'windows drive' => ['C:\\x.js', false],
+            'empty' => ['', false],
+            'not a string' => [['x.js'], false],
+        ];
+    }
 }
