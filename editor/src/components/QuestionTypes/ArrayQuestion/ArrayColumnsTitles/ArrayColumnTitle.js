@@ -1,11 +1,11 @@
 import classNames from 'classnames'
-import { useParams } from 'react-router-dom'
 import { ContentEditor } from 'components'
-import { CloseCircleFillIcon, DragIcon } from 'components/icons'
-import { hasTempId, STATES } from 'helpers'
-import { useAppState, useSurvey } from 'hooks'
-import { SubquestionCodeInput } from '../../subquestionCodeComponents'
+import { CloseCircleFillIcon } from 'components/icons'
+import { canUpdateChildren, Entities, hasTempId, STATES } from 'helpers'
+import { useAppState, useToggleQuestionCodes } from 'hooks'
+import { CodeInput } from '../../codeComponents'
 import { AssessmentValueInput } from '../../AssessmentValueInput'
+import { ChildDragIcon } from '../../ChildDragIcon'
 
 export const ArrayColumnTitle = ({
   isFocused,
@@ -30,9 +30,12 @@ export const ArrayColumnTitle = ({
   id,
 }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
-  const { surveyId } = useParams()
-  const { survey } = useSurvey(surveyId)
-  const showQNumCode = survey.showQNumCode
+  const isAnswer = itemsKey === 'answers'
+  const isChildUpdateAllowed = canUpdateChildren(
+    isAnswer ? Entities.answer : Entities.subquestion,
+    isSurveyActive
+  )
+  const { areCodesVisible } = useToggleQuestionCodes()
 
   return (
     <div>
@@ -45,14 +48,20 @@ export const ArrayColumnTitle = ({
           {...provided.dragHandleProps}
           className={classNames(
             {
-              'disabled opacity-0': !provided.dragHandleProps,
+              'disabled opacity-0': isNoAnswer,
+              'cursor-not-allowed': !isNoAnswer && !isChildUpdateAllowed,
             },
             'd-flex align-items-center action-item-button drag column'
           )}
         >
-          {isFocused && <DragIcon className="text-secondary fill-current" />}
+          {isFocused && (
+            <ChildDragIcon
+              isLocked={!isChildUpdateAllowed}
+              className="text-secondary fill-current"
+            />
+          )}
         </div>
-        {!(isSurveyActive && itemsKey === 'subquestions') && (
+        {isChildUpdateAllowed && (
           <div
             className="cursor-pointer remove-option-button action-item-button remove column"
             onClick={() => removeItem(index)}
@@ -68,20 +77,18 @@ export const ArrayColumnTitle = ({
         <div
           style={{
             minHeight: highestHeight,
-            paddingLeft:
-              isFocused && showQNumCode?.showNumber ? '40px' : dragIconSize,
-            paddingRight:
-              isFocused && showQNumCode?.showNumber ? '40px' : dragIconSize,
-            marginTop:
-              isNoAnswer && isFocused && showQNumCode?.showNumber ? '28px' : 0,
+            paddingLeft: isFocused && areCodesVisible ? '40px' : dragIconSize,
+            paddingRight: isFocused && areCodesVisible ? '40px' : dragIconSize,
+            marginTop: isNoAnswer && isFocused && areCodesVisible ? '28px' : 0,
           }}
         >
           {!isNoAnswer && (
             <div className="array-answer-metadata">
-              {isFocused && showQNumCode?.showNumber && (
-                <SubquestionCodeInput
+              {isFocused && areCodesVisible && (
+                <CodeInput
+                  isAnswerCode={isAnswer}
                   isColumnTitle={true}
-                  isSurveyActive={isSurveyActive}
+                  isEditable={isChildUpdateAllowed}
                   onChange={(e) => handleChildCodeUpdate(e.target.value, index)}
                   code={code}
                 />

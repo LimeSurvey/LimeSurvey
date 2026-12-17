@@ -18,7 +18,7 @@
     .select__value-container > *,
     .select__indicator,
     .select__option {
-      color: $grape;
+      color: $grape-text;
       font-weight: $font-weight-500;
     }
 
@@ -77,7 +77,7 @@
   display: flex;
   align-items: center;
   cursor: pointer;
-  color: $grape;
+  color: $grape-text;
   background: none;
   border: none;
   padding: 0;
@@ -93,6 +93,20 @@
   display: flex;
   justify-content: end;
   gap: 12px;
+
+  button {
+    &:hover {
+      background-color: $g-200;
+      color: $g-900;
+    }
+
+    &:focus {
+      background-color: $g-200;
+      color: $g-900;
+      border-color: $grape;
+      box-shadow: none;
+    }
+  }
 }
 
 .social-cards-wrapper {

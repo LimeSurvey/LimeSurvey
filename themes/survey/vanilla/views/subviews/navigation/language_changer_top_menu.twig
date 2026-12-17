@@ -17,6 +17,7 @@ It's a typical bootstrap dropdown button.
 @see: http://getbootstrap.com/components/#dropdowns
 
 @var array  aSurveyInfo.alanguageChangerDatas.aListLang :  contains the list of available languages for this survey, 'language_code' => 'language name'
+@var array  aSurveyInfo.alanguageChangerDatas.aListLangDetails :  'language_code' => {nativeName, name, lang, dir}, to mark the native name with its own language
 @var string aSurveyInfo.alanguageChangerDatas.sSelected :  the language code of the selected language
 
 The language change is done via javascript
@@ -30,18 +31,23 @@ The language change is done via javascript
 
     <!-- Language Changer, top menu version -->
     <li class="ls-no-js-hidden form-change-lang dropdown nav-item px-2">
-        <a class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" href="#"
-           data-bs-target="#language-dropdown">
+        <button type="button" class="nav-link dropdown-toggle border-0 bg-transparent" data-bs-toggle="dropdown"
+           data-bs-target="#language-dropdown" aria-expanded="false">
             {# NOTE:  {{gT( aLCD.aListLang[aLCD.sSelected] )}}: retrieves the language name of the selected language and translates it #}
             {{ gT("Language:") }} {{ aLCD.aListLang[aLCD.sSelected] }}
-            <span class="caret"></span>
-        </a>
+            <span class="caret" aria-hidden="true"></span>
+        </button>
         <ul class="dropdown-menu dropdown-menu-end" id="language-dropdown">
             {# List of available languages. #}
             {% for value, lang in aLCD.aListLang %}
                 <li class="index-item">
                     <a href='#' data-limesurvey-lang='{{ value }}' class="dropdown-item ls-language-link">
-                        {{ lang }}
+                        {% if aLCD.aListLangDetails[value] is defined %}
+                            {% set langDetails = aLCD.aListLangDetails[value] %}
+                            <span lang="{{ langDetails.lang }}" dir="{{ langDetails.dir }}">{{ langDetails.nativeName }}</span>{% if langDetails.name %} - {{ langDetails.name }}{% endif %}
+                        {% else %}
+                            {{ lang }}
+                        {% endif %}
                     </a>
                 </li>
             {% endfor %}

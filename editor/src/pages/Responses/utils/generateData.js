@@ -15,11 +15,17 @@ import {
 } from 'helpers'
 import { cloneDeep } from 'lodash'
 
-export const generateData = (responses, language, generatedColumns) => {
+// Builds the table rows of the responses, with their dates in the given dayjs date format
+export const generateData = (
+  responses,
+  language,
+  generatedColumns,
+  dateFormat = 'MM-DD-YYYY'
+) => {
   const data = []
   const questions = {}
   const formatDate = (date) =>
-    date ? dayJsHelper(date).format('MM-DD-YYYY HH:mm:ss') : 'N/A'
+    date ? dayJsHelper(date).format(`${dateFormat} HH:mm:ss`) : 'N/A'
 
   responses.forEach((response, index) => {
     data.push({

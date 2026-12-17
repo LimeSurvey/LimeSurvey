@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Draggable } from '@hello-pangea/dnd'
-import { useParams } from 'react-router-dom'
 import classNames from 'classnames'
 import { max } from 'lodash'
 
 import {
+  canUpdateChildren,
   Entities,
   getAttributeValue,
   L10ns,
@@ -13,7 +13,7 @@ import {
   SCALE_2,
   STATES,
 } from 'helpers'
-import { useAppState, useSurvey } from 'hooks'
+import { useAppState, useToggleQuestionCodes } from 'hooks'
 import { ContentEditor, DragAndDrop } from 'components'
 import { getDisplayAttributes } from 'components/QuestionSettings/attributes'
 import { getQuestionTypeInfo } from 'components/QuestionTypes/getQuestionTypeInfo'
@@ -55,11 +55,11 @@ export const ArrayColumnsTitles = ({
 }) => {
   const [isReorderingAnswers, setIsReorderingAnswers] = useState(false)
   const [headerValue, setHeaderValue] = useState('')
-  const { surveyId } = useParams()
   const answersContainerRef = useRef(null)
 
   const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
-  const { survey } = useSurvey(surveyId)
+  const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
+  const { areCodesVisible } = useToggleQuestionCodes()
 
   const isArrayByColumn =
     questionThemeName === getQuestionTypeInfo().ARRAY_COLUMN.theme
@@ -69,8 +69,6 @@ export const ArrayColumnsTitles = ({
     questionThemeName === getQuestionTypeInfo().ARRAY_NUMBERS.theme
   const isArrayPointChoice =
     questionThemeName === getQuestionTypeInfo().ARRAY.theme
-
-  const showQNumCode = survey.showQNumCode
 
   const handleHeaderChange = (value) => {
     setHeaderValue(value)
@@ -215,6 +213,7 @@ export const ArrayColumnsTitles = ({
           setIsReorderingAnswers(true)
         }}
         droppableId={'droppable-subquestions-answers'}
+        surveyActiveDisable={!canUpdateChildren(entitiesInfo.entity, true)}
         className={classNames('d-flex')}
         direction="horizontal"
       >
@@ -224,7 +223,7 @@ export const ArrayColumnsTitles = ({
               scaleId === SCALE_1
                 ? highestSubquestionWidth +
                   ARRAY_ROW_LABEL_INSET +
-                  (isFocused && showQNumCode?.showNumber ? 90 : 0)
+                  (isFocused && areCodesVisible ? 90 : 0)
                 : 0,
           }}
         ></div>
@@ -252,6 +251,9 @@ export const ArrayColumnsTitles = ({
                   key={`${entity.appKey || entity[entitiesInfo.idKey]}-subQuestionAnswerTitle`}
                   draggableId={`${entity.appKey || entity[entitiesInfo.idKey]}-subQuestionAnswerTitle`}
                   index={index}
+                  isDragDisabled={
+                    !canUpdateChildren(entitiesInfo.entity, isSurveyActive)
+                  }
                 >
                   {(provided, snapshot) => (
                     <div
@@ -314,13 +316,13 @@ export const ArrayColumnsTitles = ({
                               entitiesInfo.items[index][entitiesInfo.idKey] ===
                               questionItem[entitiesInfo.idKey]
                           )
+                          // Pass the whole list: The index is taken from it, and a dual scale save has to keep the other scale
                           handleChildCodeUpdate({
                             newCode: value,
                             childIndex: childIndex,
-                            childArray:
-                              isArrayByText || isArrayByNumbers
-                                ? subquestions
-                                : entitiesInfo.items,
+                            childArray: { answers, subquestions }[
+                              entitiesInfo.itemsKey
+                            ],
                             entityType: entitiesInfo.entity,
                             entityTitleKey: entitiesInfo.titleKey,
                           })

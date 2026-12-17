@@ -25,7 +25,10 @@ class PrintableSurvey extends SurveyCommonAction
 {
     /**
      * Show printable survey
-     * @param string $lang
+     * @param int $surveyid The survey ID
+     * @param string|null $lang The language to print, null for the base language
+     * @param bool $bReturn Whether to return the page instead of displaying it
+     * @return string|null The printable survey page if $bReturn is true
      */
     public function index($surveyid, $lang = null, $bReturn = false)
     {
@@ -253,7 +256,7 @@ class PrintableSurvey extends SurveyCommonAction
                                 // cqid == 0  ==> token attribute match
                                 $tokenData = getTokenFieldsAndNames($surveyid);
                                 preg_match('/^{TOKEN:([^}]*)}$/', (string) $distinctrow['cfieldname'], $extractedTokenAttr);
-                                $sExplanation .= "Your " . ($tokenData[strtolower($extractedTokenAttr[1])]['description'] ?? "") . " ";
+                                $sExplanation .= "Your " . CHtml::encode($tokenData[strtolower($extractedTokenAttr[1])]['description'] ?? "") . " ";
                                 if ($distinctrow['method'] == '==') {
                                     $sExplanation .= gT("is") . " ";
                                 } elseif ($distinctrow['method'] == '!=') {
@@ -806,6 +809,7 @@ class PrintableSurvey extends SurveyCommonAction
 
                             // ==================================================================
                         case Question::QT_S_SHORT_FREE_TEXT:  //SHORT TEXT
+                        case Question::QT_J_MAP:
                             $question['type_help'] .= CHtml::tag("div", array("class" => "tip-help"), gT("Please write your answer here:"));
                             $width = (isset($qidattributes['input_size']) && $qidattributes['input_size']) ? $qidattributes['input_size'] : null;
                             $height = (isset($qidattributes['display_rows']) && $qidattributes['display_rows']) ? $qidattributes['display_rows'] : null;

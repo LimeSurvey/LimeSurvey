@@ -32,7 +32,7 @@ class ExcelWriter extends Writer
     {
         parent::init($survey, $sLanguageCode, $oOptions);
 
-        $this->workbook = new XLSXWriter();
+        $this->workbook = new LSXLSXWriter();
         $this->workbook->setTempDir(Yii::app()->getConfig('tempdir'));
         $worksheetName = $survey->languageSettings['surveyls_title'];
         $worksheetName = mb_substr(str_replace(array('*', ':', '/', '\\', '?', '[', ']'), array(' '), (string) $worksheetName), 0, 31, 'utf-8'); // Remove invalid characters
@@ -41,6 +41,14 @@ class ExcelWriter extends Writer
         }
         $this->currentSheet = $worksheetName;
         $this->forceDownload = !($oOptions->output == 'file');
+    }
+
+    /**
+     * Excel cells are always written as text (see LSXLSXWriter), so no quote is added.
+     */
+    protected function maskEquation($value, FormattingOptions $oOptions)
+    {
+        return $value;
     }
 
     protected function outputRecord($headers, $values, FormattingOptions $oOptions, $fieldNames = [])

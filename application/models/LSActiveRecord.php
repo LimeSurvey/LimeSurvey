@@ -19,6 +19,8 @@
  */
 class LSActiveRecord extends CActiveRecord
 {
+    use TwigSandboxIteratorTrait;
+
     /** @var string[] Array of attributes that should be XSS filtered on mass updates */
     protected $xssFilterAttributes = [];
 
@@ -335,6 +337,9 @@ class LSActiveRecord extends CActiveRecord
      * Attribute values are encrypted ( if needed ) to be used for searching purposes
      * @param array $attributes list of attribute values (indexed by attribute names) that the active records should match.
      * An attribute value can be an array which will be used to generate an IN condition.
+     * @param bool $bEncryptedOnly whether to remove the attributes that are not encrypted from the returned array
+     * @param bool $bReplaceValues whether to replace the values of the encrypted attributes with their encrypted values,
+     * if false the values are returned as they are
      * @return array attributes array with encrypted attribute values is returned
      */
     public function encryptAttributeValues($attributes = null, $bEncryptedOnly = false, $bReplaceValues = true)
@@ -352,7 +357,16 @@ class LSActiveRecord extends CActiveRecord
         foreach ($attributes as $key => $attribute) {
             if (in_array($key, $encryptedAttributes)) {
                 if ($bReplaceValues) {
-                    $attributes[$key] = $sodium->encrypt($attributes[$key]);
+                    // A null value is an IS NULL condition: encrypt() would turn it into an empty string
+                    $encryptValue = function ($value) use ($sodium) {
+                        return $value === null ? null : $sodium->encrypt($value);
+                    };
+                    // An array value is an IN condition, so each value is encrypted on its own
+                    if (is_array($attributes[$key])) {
+                        $attributes[$key] = array_map($encryptValue, $attributes[$key]);
+                    } else {
+                        $attributes[$key] = $encryptValue($attributes[$key]);
+                    }
                 }
             } else {
                 if ($bEncryptedOnly) {
@@ -506,11 +520,21 @@ class LSActiveRecord extends CActiveRecord
     public function setEncryptedAttributeLabel(int $surveyId, string $className, string $attributeName)
     {
         $encryptedAttributes = $this->getAllEncryptedAttributes($surveyId, $className);
-        $encryptionNotice = gT("This field is encrypted and can only be searched by exact match. Please enter the exact value you are looking for.");
         if (isset($encryptedAttributes)) {
             if (in_array($attributeName, $encryptedAttributes)) {
-                return ' <span  data-bs-toggle="tooltip" title="' . $encryptionNotice . '" class="ri-key-2-fill text-success"></span>';
+                return $this->getEncryptedAttributeLabelIcon();
             }
         }
+    }
+
+    /**
+     * Returns the encryption symbol shown in a gridview header of an encrypted attribute
+     *
+     * @return string HTML
+     */
+    public function getEncryptedAttributeLabelIcon()
+    {
+        $encryptionNotice = gT("This field is encrypted and can only be searched by exact match. Please enter the exact value you are looking for.");
+        return ' <span  data-bs-toggle="tooltip" title="' . $encryptionNotice . '" class="ri-key-2-fill text-success"></span>';
     }
 }

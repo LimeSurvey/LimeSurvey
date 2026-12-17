@@ -24,6 +24,8 @@ if (!defined('K_PATH_CACHE')) {
 # include TCPDF
 require(APPPATH . 'config/tcpdf' . EXT);
 
+Yii::import('application.helpers.pdfHelper');
+
 /**
 * page format
 */
@@ -506,6 +508,41 @@ class pdf extends TCPDF
 
         # image settings
         $this->setImageScale($this->_config['image_scale']);
+    }
+
+    /**
+     * Loads a font, without the bold and italic styles the font can not print in the language of the PDF.
+     *
+     * Every font selection of TCPDF goes through this method, including the fonts of HTML content.
+     *
+     * @see TCPDF::AddFont()
+     * @see pdfHelper::removeUnsupportedFontStyles()
+     * @param string $family Font family, an empty string keeps the current family
+     * @param string $style Font style: Empty for regular, or any combination of B, I, U, D and O
+     * @param string $fontfile The font definition file, by default built from the family and style
+     * @param mixed $subset Whether to embed only a subset of the font
+     * @return array|false The font data, or false in case of error
+     */
+    public function AddFont($family, $style = '', $fontfile = '', $subset = 'default')
+    {
+        if (empty($fontfile)) {
+            $style = pdfHelper::removeUnsupportedFontStyles(
+                $this->getDocumentLanguage(),
+                empty($family) ? $this->FontFamily : $family,
+                $style
+            );
+        }
+        return parent::AddFont($family, $style, $fontfile, $subset);
+    }
+
+    /**
+     * Returns the language code of the PDF, as set with setLanguageArray().
+     *
+     * @return string|null The language code, null if no language was set
+     */
+    protected function getDocumentLanguage()
+    {
+        return $this->l['a_meta_language'] ?? null;
     }
 
     /**
@@ -1125,5 +1162,361 @@ class pdf extends TCPDF
         } else {
             $this->commitTransaction();
         }
+    }
+
+    /**
+     * Puts an image in the page, from a local file of this installation only.
+     *
+     * TCPDF 6 loads URLs and follows HTTP redirects to any host (GHSA-w76r-cf73-c2vx).
+     * URLs of this installation are replaced by the path of the file, other images are left out.
+     *
+     * @param string $file Name of the file, URL or '@' followed by the image data
+     * @param float|null $x Abscissa of the upper-left corner
+     * @param float|null $y Ordinate of the upper-left corner
+     * @param float $w Width of the image in the page, 0 to compute it
+     * @param float $h Height of the image in the page, 0 to compute it
+     * @param string $type Image format, empty to get it from the file extension
+     * @param mixed $link URL or identifier returned by AddLink()
+     * @param string $align Alignment of the pointer next to the image insertion
+     * @param mixed $resize Whether the image is resized to fit the width and height
+     * @param int $dpi Dot-per-inch resolution used on resize
+     * @param string $palign Alignment of the image on the current line
+     * @param bool $ismask Whether the image is a mask
+     * @param mixed $imgmask Image object returned by this function or false
+     * @param mixed $border Border around the image
+     * @param mixed $fitbox Whether the image is scaled to fit the box
+     * @param bool $hidden Whether the image is hidden
+     * @param bool $fitonpage Whether the image is resized to not exceed the page dimensions
+     * @param bool $alt Whether the image is an alternate image
+     * @param array $altimgs Alternate images
+     * @return int|false Image index, false when the image is left out or can not be read
+     */
+    public function Image($file, $x = null, $y = null, $w = 0, $h = 0, $type = '', $link = '', $align = '', $resize = false, $dpi = 300, $palign = '', $ismask = false, $imgmask = false, $border = 0, $fitbox = false, $hidden = false, $fitonpage = false, $alt = false, $altimgs = array())
+    {
+        $source = $this->getLocalImageSource($file);
+        if ($source === null) {
+            return false;
+        }
+        return parent::Image($source, $x, $y, $w, $h, $type, $link, $align, $resize, $dpi, $palign, $ismask, $imgmask, $border, $fitbox, $hidden, $fitonpage, $alt, $altimgs);
+    }
+
+    /**
+     * Puts an SVG image in the page, from a local file of this installation only.
+     *
+     * @param string $file Name of the file, URL or '@' followed by the SVG data
+     * @param float|null $x Abscissa of the upper-left corner
+     * @param float|null $y Ordinate of the upper-left corner
+     * @param float $w Width of the image in the page, 0 to compute it
+     * @param float $h Height of the image in the page, 0 to compute it
+     * @param mixed $link URL or identifier returned by AddLink()
+     * @param string $align Alignment of the pointer next to the image insertion
+     * @param string $palign Alignment of the image on the current line
+     * @param mixed $border Border around the image
+     * @param bool $fitonpage Whether the image is resized to not exceed the page dimensions
+     * @return mixed Result of TCPDF::ImageSVG(), false when the image is left out
+     */
+    public function ImageSVG($file, $x = null, $y = null, $w = 0, $h = 0, $link = '', $align = '', $palign = '', $border = 0, $fitonpage = false)
+    {
+        $source = $this->getLocalImageSource($file);
+        if ($source === null) {
+            return false;
+        }
+        return parent::ImageSVG($source, $x, $y, $w, $h, $link, $align, $palign, $border, $fitonpage);
+    }
+
+    /**
+     * Puts an EPS or AI image in the page, from a local file of this installation only.
+     *
+     * @param string $file Name of the file, URL or '@' followed by the image data
+     * @param float|null $x Abscissa of the upper-left corner
+     * @param float|null $y Ordinate of the upper-left corner
+     * @param float $w Width of the image in the page, 0 to compute it
+     * @param float $h Height of the image in the page, 0 to compute it
+     * @param mixed $link URL or identifier returned by AddLink()
+     * @param bool $useBoundingBox Whether the bounding box of the image is used
+     * @param string $align Alignment of the pointer next to the image insertion
+     * @param string $palign Alignment of the image on the current line
+     * @param mixed $border Border around the image
+     * @param bool $fitonpage Whether the image is resized to not exceed the page dimensions
+     * @param bool $fixoutvals Whether values outside the bounding box are fixed
+     * @return mixed Result of TCPDF::ImageEps(), false when the image is left out
+     */
+    public function ImageEps($file, $x = null, $y = null, $w = 0, $h = 0, $link = '', $useBoundingBox = true, $align = '', $palign = '', $border = 0, $fitonpage = false, $fixoutvals = false)
+    {
+        $source = $this->getLocalImageSource($file);
+        if ($source === null) {
+            return false;
+        }
+        return parent::ImageEps($source, $x, $y, $w, $h, $link, $useBoundingBox, $align, $palign, $border, $fitonpage, $fixoutvals);
+    }
+
+    /**
+     * Whether a file exists, for local files of this installation only.
+     *
+     * TCPDF calls this before it reads an image; a URL would be requested here.
+     *
+     * @param string $file Name of the file or URL
+     * @return bool True when the file is a local file the PDF may read
+     */
+    protected function fileExists($file)
+    {
+        return $this->getLocalReadableFile((string) $file) !== null;
+    }
+
+    /**
+     * Returns the content of a local file of this installation, as images, SVG and style sheets of HTML content.
+     *
+     * The file is read here, TCPDF_STATIC::fileGetContents() would try URLs built from the request.
+     *
+     * @param string $file Name of the file or URL
+     * @return string|false The content, false when the file is left out or can not be read
+     */
+    protected function getCachedFileContents($file)
+    {
+        $localFile = $this->getLocalReadableFile((string) $file);
+        if ($localFile === null) {
+            return false;
+        }
+        if (!isset($this->fileContentCache[$localFile])) {
+            $this->fileContentCache[$localFile] = file_get_contents($localFile);
+        }
+        return $this->fileContentCache[$localFile];
+    }
+
+    /**
+     * Returns the image argument to pass to TCPDF: image data as it is, a file as its local path.
+     *
+     * Images as external streams ('*' followed by a URL) are left out: the PDF would link to the URL.
+     *
+     * @param mixed $file Name of the file, URL or '@' followed by the image data
+     * @return string|null The image argument, null when the image is left out
+     */
+    protected function getLocalImageSource($file)
+    {
+        $file = (string) $file;
+        if ($file !== '' && $file[0] === '@') {
+            return $file;
+        }
+        if ($file !== '' && $file[0] === '*') {
+            return null;
+        }
+        return $this->getLocalReadableFile($file);
+    }
+
+    /**
+     * Returns the real path of a file the PDF may read: a file in the temporary, upload, themes or assets directory.
+     *
+     * URLs and root relative URLs of this installation are replaced by the path of the file.
+     * Other URLs, other schemes, network shares, files uploaded by participants and files outside these directories
+     * are refused.
+     *
+     * @param string $file Name of the file or URL
+     * @return string|null Real path of the file, null when the file is refused or does not exist
+     */
+    protected function getLocalReadableFile($file)
+    {
+        $file = trim($file);
+        if ($file === '') {
+            return null;
+        }
+        $candidates = array();
+        if (strpos($file, '//') === 0 || preg_match('#^[a-z][a-z0-9+.\-]*://#i', $file)) {
+            $candidates = $this->getLocalPathsOfUrl($file);
+        } elseif (preg_match('#^[a-z][a-z0-9+.\-]+:#i', $file)) {
+            // Other schemes, as data:, php: or file:; a single letter is a Windows drive
+            return null;
+        } else {
+            $candidates[] = $file;
+            if ($file[0] === '/') {
+                $candidates = array_merge(
+                    $candidates,
+                    $this->getPathsWithoutDocumentRoot($file),
+                    $this->getLocalPathsOfUrl($file)
+                );
+            }
+        }
+        foreach ($candidates as $candidate) {
+            if (strpos($candidate, "\0") !== false) {
+                // realpath() throws a ValueError on null bytes
+                continue;
+            }
+            if (preg_match('#^[\\\\/]{2}#', $candidate)) {
+                // A network share on Windows: realpath() would connect to its host
+                continue;
+            }
+            $realPath = realpath($candidate);
+            if (
+                $realPath !== false
+                && is_file($realPath)
+                && $this->isInReadableDirectory($realPath)
+                && !$this->isParticipantUpload($realPath)
+            ) {
+                return $realPath;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether a file is a file uploaded by a participant, which upload/surveys/.htaccess denies to the web server too.
+     *
+     * @param string $realPath Real path of a file
+     * @return bool True when the file name is the one of a participant upload
+     */
+    protected function isParticipantUpload($realPath)
+    {
+        return preg_match('/^fu_[a-z0-9_]*$/i', basename($realPath)) === 1;
+    }
+
+    /**
+     * Returns the path without the document root of the web server in front of it.
+     *
+     * TCPDF puts the document root in front of every absolute path that does not start with it, including the
+     * paths of images next to an SVG file. When the directories of the installation are not below the document
+     * root, the path without it is the actual file.
+     *
+     * @param string $path Absolute path
+     * @return string[] The path without the document root, empty when the path does not start with it
+     */
+    protected function getPathsWithoutDocumentRoot($path)
+    {
+        $documentRoot = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), '/');
+        if ($documentRoot === '' || strpos($path, $documentRoot . '/') !== 0) {
+            return array();
+        }
+        return array(substr($path, strlen($documentRoot)));
+    }
+
+    /**
+     * Returns the local paths a URL of this installation can point to.
+     *
+     * @param string $url Absolute, protocol relative or root relative URL
+     * @return string[] Paths to check, empty when the URL is not one of this installation
+     */
+    protected function getLocalPathsOfUrl($url)
+    {
+        $source = $this->normalizeUrl($url);
+        $hasHost = strpos($source, '//') === 0;
+        $paths = array();
+        foreach ($this->getLocalUrlPrefixes() as $prefix => $directory) {
+            // A root relative prefix must not match the URL of another host
+            if ($hasHost !== (strpos($prefix, '//') === 0) || strpos($source, $prefix) !== 0) {
+                continue;
+            }
+            $path = (string) preg_replace('/[?#].*$/s', '', substr($source, strlen($prefix)));
+            $path = ltrim(rawurldecode($path), '/');
+            if ($path !== '') {
+                $paths[] = $directory . DIRECTORY_SEPARATOR . $path;
+            }
+        }
+        return $paths;
+    }
+
+    /**
+     * Returns the URL prefixes of this installation and the directories they serve, longest prefix first.
+     *
+     * Prefixes have no scheme: '//host/path/' for absolute URLs, '/path/' for root relative URLs.
+     *
+     * @return array<string, string> Directory by URL prefix
+     */
+    protected function getLocalUrlPrefixes()
+    {
+        $directoriesByUrl = array(
+            'uploadurl' => 'uploaddir',
+            'tempurl' => 'tempdir',
+            'userthemerooturl' => 'userthemerootdir',
+            'standardthemerooturl' => 'standardthemerootdir',
+            'publicurl' => 'rootdir',
+        );
+        $hosts = array();
+        if (!empty($_SERVER['HTTP_HOST']) || !empty($_SERVER['SERVER_NAME'])) {
+            try {
+                $hosts[] = rtrim($this->normalizeUrl((string) Yii::app()->getRequest()->getHostInfo()), '/');
+            } catch (\Throwable $exception) {
+                // No web request: only configured absolute URLs and root relative URLs are resolved
+            }
+        }
+        $prefixes = array();
+        foreach ($directoriesByUrl as $urlSetting => $directorySetting) {
+            $url = (string) Yii::app()->getConfig($urlSetting);
+            $directory = (string) Yii::app()->getConfig($directorySetting);
+            if ($url === '' || $directory === '') {
+                continue;
+            }
+            $url = rtrim($this->normalizeUrl($url), '/') . '/';
+            if (strpos($url, '//') === 0) {
+                $prefixes[$url] = $directory;
+                $url = rtrim((string) parse_url('http:' . $url, PHP_URL_PATH), '/') . '/';
+            } else {
+                foreach ($hosts as $host) {
+                    $prefixes[$host . $url] = $directory;
+                }
+            }
+            if (!isset($prefixes[$url])) {
+                $prefixes[$url] = $directory;
+            }
+        }
+        uksort($prefixes, function ($first, $second) {
+            return strlen((string) $second) - strlen((string) $first);
+        });
+        return $prefixes;
+    }
+
+    /**
+     * Removes the scheme of an absolute URL and lowercases its host: 'https://Host/path' becomes '//host/path'.
+     *
+     * @param string $url The URL
+     * @return string The URL without its scheme, a root relative URL unchanged
+     */
+    protected function normalizeUrl($url)
+    {
+        $url = (string) preg_replace('#^[a-z][a-z0-9+.\-]*:(?=//)#i', '', $url);
+        return (string) preg_replace_callback('#^//[^/?\#]*#', function ($matches) {
+            return strtolower($matches[0]);
+        }, $url);
+    }
+
+    /**
+     * Whether a real path is in a directory the PDF may read from.
+     *
+     * @param string $realPath Real path of a file
+     * @return bool True when the file is below one of the readable directories
+     */
+    protected function isInReadableDirectory($realPath)
+    {
+        foreach ($this->getReadableDirectories() as $directory) {
+            if (strpos($realPath, $directory . DIRECTORY_SEPARATOR) === 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns the directories the PDF may read images, SVG and style sheets from, as real paths.
+     *
+     * The temporary directory holds the charts of the statistics and the published assets.
+     *
+     * @return string[] Real paths of the existing readable directories, without a trailing separator
+     */
+    protected function getReadableDirectories()
+    {
+        $rootDir = (string) Yii::app()->getConfig('rootdir');
+        $directories = array(
+            (string) Yii::app()->getConfig('tempdir'),
+            (string) Yii::app()->getConfig('uploaddir'),
+            (string) Yii::app()->getConfig('userthemerootdir'),
+            (string) Yii::app()->getConfig('standardthemerootdir'),
+            $rootDir . DIRECTORY_SEPARATOR . 'themes',
+            $rootDir . DIRECTORY_SEPARATOR . 'assets',
+        );
+        $realDirectories = array();
+        foreach ($directories as $directory) {
+            $realDirectory = $directory === '' ? false : realpath($directory);
+            if ($realDirectory !== false && is_dir($realDirectory)) {
+                $realDirectories[] = rtrim($realDirectory, '/\\');
+            }
+        }
+        return array_values(array_unique($realDirectories));
     }
 }

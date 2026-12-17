@@ -2,6 +2,11 @@
 
 class SurveymenuEntryData extends CFormModel
 {
+    use TwigSandboxIteratorTrait;
+
+    /** @var string[] the schemes a menu entry can't link to, they can run code in the side menu */
+    const BLOCKED_LINK_SCHEMES = ['javascript', 'vbscript', 'data'];
+
     public $rawData = null;
     public $render = null;
     public $link = "surveyAdministration/rendersidemenulink";
@@ -66,13 +71,18 @@ class SurveymenuEntryData extends CFormModel
 
     /**
      * Build the URL of the menu entry.
-     * A full URL (with scheme) set as an external link is used as is, with the link data appended as query parameters.
-     * Any other link is treated as a route.
-     * @return string
+     * A full URL (https://, slack://, …) or a protocol-relative URL set as an external link
+     * is used as is, with the link data appended as query parameters.
+     * Any other link, including one with a blocked scheme (javascript:, data:, …), is treated as a route.
+     * @return string the URL to put in the href of the menu entry
      */
     public function linkCreator()
     {
-        if ($this->linkExternal && preg_match('#^([a-z][a-z0-9+.-]*:)?//#i', (string)$this->link)) {
+        if (
+            $this->linkExternal
+            && preg_match('#^(?:([a-z][a-z0-9+.-]*):)?//#i', (string)$this->link, $matches)
+            && !in_array(strtolower($matches[1] ?? ''), self::BLOCKED_LINK_SCHEMES)
+        ) {
             if (empty($this->linkData)) {
                 return $this->link;
             }

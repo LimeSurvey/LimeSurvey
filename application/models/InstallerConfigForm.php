@@ -31,6 +31,8 @@
  */
 class InstallerConfigForm extends CFormModel
 {
+    use TwigSandboxIteratorTrait;
+
     public const ENGINE_TYPE_MYISAM = 'MYISAM';
     public const ENGINE_TYPE_INNODB = 'INNODB';
 
@@ -360,12 +362,10 @@ class InstallerConfigForm extends CFormModel
             return;
         }
         try {
-            $driverName = $this->db->getDriverName();
-            $serverVersion = $this->db->getServerVersion();
+            $requirement = \LimeSurvey\Helpers\DbVersionHelper::getConnectionRequirement($this->db);
         } catch (\Exception $e) {
             return;
         }
-        $requirement = \LimeSurvey\Helpers\DbVersionHelper::getRequirement($driverName, $serverVersion);
         if (!$requirement['supported']) {
             $this->addError(
                 $attribute,
