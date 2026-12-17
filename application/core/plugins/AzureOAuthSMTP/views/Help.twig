@@ -11,12 +11,12 @@
                     {# Headings of the help text (below the "Help" heading), not just bold text. No <p> around lists. #}
                     <h3 class="h6 fw-bold">{{ gT("Prerequisites:") }}</h3>
                         <ul>
-                            <li>{{ gT("Access LimeSurvey over HTTPS.") }} {{ isHttps ? "<span class='ri-check-fill text-success' role='img' aria-label='" ~ gT("Yes") ~ "'></span>" : "<span class='ri-error-warning-fill text-danger' role='img' aria-label='" ~ gT("Currently not served over HTTPS") ~ "' data-bs-toggle='tooltip' title='" ~ gT("Currently not served over HTTPS") ~ "'></span>" }}</li>
+                            <li>{{ gT("Access LimeSurvey over HTTPS.") }} {{ isHttps ? "<span class='ri-check-fill text-success' role='img' aria-label='" ~ gT("Currently served over HTTPS") ~ "'></span>" : "<span class='ri-error-warning-fill text-danger' role='img' aria-label='" ~ gT("Currently not served over HTTPS") ~ "' data-bs-toggle='tooltip' title='" ~ gT("Currently not served over HTTPS") ~ "'></span>" }}</li>
                         </ul>
                     <h3 class="h6 fw-bold">{{ gT("Instructions:") }}</h3>
                         <ol>
                             <li>
-                                <div>{{ sprintf(gT("Setup the OAuth 2.0 Web Application in %s."), '<a href="https://portal.azure.com/" target="_blank" rel="noopener" class="ls-link">' ~ gT("Azure Portal") ~ ' <span class="ri-external-link-fill" aria-hidden="true"></span><span class="visually-hidden"> (' ~ gT("Link opens in a new tab") ~ ')</span></a>') }}</div>
+                                <div>{{ sprintf(gT("Setup the OAuth 2.0 Web Application in %s."), '<a href="https://portal.azure.com/" target="_blank" rel="noopener" class="ls-link">' ~ gT("Azure Portal") ~ ' <span class="ri-external-link-fill" aria-hidden="true"></span><span class="visually-hidden"> ' ~ gT("Link opens in a new tab") ~ '</span></a>') }}</div>
                                 <div class="text-break"><strong>{{ gT("Redirect URI:") }}</strong> {{ redirectUri }}</div>
                             </li>
                             <li>{{ gT("Activate the plugin.") }}</li>

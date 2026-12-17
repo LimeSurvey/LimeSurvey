@@ -9,6 +9,9 @@
  * On select2:open, the same label reference is also copied to the search field
  * inside the dropdown.
  *
+ * An aria-describedby of the <select> is copied to the combobox as well, so its
+ * description (e.g. a help text) is announced.
+ *
  * Keeps aria-expanded and aria-controls on the combobox in sync when the
  * dropdown opens/closes so screen readers announce the correct state.
  */
@@ -63,14 +66,20 @@
     }
 
     function patchCombobox($select) {
-        var ariaLabelledBy = getLabelledBy($select);
-        var ariaLabel = getLabel($select);
-        if (!ariaLabelledBy && !ariaLabel) {
+        var $combobox = $select.next('.select2-container').find('[role="combobox"]');
+        if (!$combobox.length) {
             return;
         }
 
-        var $combobox = $select.next('.select2-container').find('[role="combobox"]');
-        if (!$combobox.length) {
+        // The hidden <select> may be described (e.g. by a help text): the combobox is what users reach
+        var ariaDescribedBy = $select.attr('aria-describedby');
+        if (ariaDescribedBy) {
+            $combobox.attr('aria-describedby', mergeIdTokens($combobox.attr('aria-describedby'), ariaDescribedBy));
+        }
+
+        var ariaLabelledBy = getLabelledBy($select);
+        var ariaLabel = getLabel($select);
+        if (!ariaLabelledBy && !ariaLabel) {
             return;
         }
 

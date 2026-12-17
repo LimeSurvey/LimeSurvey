@@ -225,8 +225,13 @@ class SettingsWidget extends CWidget
         // Accessibility: the help text is the description of the input, the label gets an id
         // so groups of inputs (e.g. the On/Off buttons of a boolean setting) can be named by it
         $settingId = CHtml::getIdByName($name);
-        if (is_string($metaData['help']) && !isset($metaData['htmlOptions']['aria-describedby'])) {
-            $metaData['htmlOptions']['aria-describedby'] = $settingId . '-help';
+        if (is_string($metaData['help'])) {
+            // Keep a description the plugin set itself and add the help text to it
+            $describedBy = preg_split('/\s+/', (string) ($metaData['htmlOptions']['aria-describedby'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
+            if (!in_array($settingId . '-help', $describedBy, true)) {
+                $describedBy[] = $settingId . '-help';
+            }
+            $metaData['htmlOptions']['aria-describedby'] = implode(' ', $describedBy);
         }
         if (isset($metaData['label']) && !isset($metaData['labelOptions']['id'])) {
             $metaData['labelOptions']['id'] = $settingId . '-label';
