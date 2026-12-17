@@ -154,12 +154,27 @@
                     inputText.focus();
                     cb.checked = true;
                     LEMflagMandOther('{{ myfname }}', true);
+                    restoreOtherText();
                 }
                 updateOtherText();
             }
 
             var el = item.querySelector('.other-text-item');
             if (el) { el.addEventListener('click', handleToggleClick); }
+
+            /* Checking "other" again restores the text that was cleared when it was unchecked */
+            var lastText = inputText.value;
+            inputText.addEventListener('input', function () {
+                lastText = inputText.value;
+            });
+            function restoreOtherText() {
+                if (cb.checked && inputText.value === '' && lastText !== '') {
+                    inputText.value = lastText;
+                    /* Same as typing: updates the answer, the mandatory state and the conditions */
+                    $(inputText).trigger('keyup');
+                }
+            }
+            cb.addEventListener('change', restoreOtherText);
         }());
     </script>
 </li> <!-- Form group ; item row -->
