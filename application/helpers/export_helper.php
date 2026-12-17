@@ -3548,6 +3548,30 @@ function surveyGetThemeConfiguration($iSurveyId = null, $oXml = null, $bInherit 
     }
 }
 
+/**
+ * Returns whether a spreadsheet (Excel, LibreOffice, Google Sheets...) could run the value as a harmful
+ * formula when it opens an exported file such as a CSV file (CSV injection, see
+ * https://owasp.org/www-community/attacks/CSV_Injection).
+ *
+ * Values starting with = always count. Values starting with +, -, @, a tab or a carriage return count only
+ * when they contain more than digits, spaces and number punctuation: Numbers, coordinates and phone numbers
+ * (for example "-5", "-1,5", "-33.8688;151.2093", "+49 170 1234567" or a lone "-") can't call a function
+ * or refer to a cell, so they stay unchanged.
+ *
+ * @param mixed $value The exported value
+ * @return boolean True if the value needs an apostrophe before it
+ */
+function isSpreadsheetFormula($value)
+{
+    if (!is_string($value) || $value === '' || is_numeric($value)) {
+        return false;
+    }
+    if ($value[0] === '=') {
+        return true;
+    }
+    return in_array($value[0], ['+', '-', '@', "\t", "\r"], true)
+        && !preg_match('/^[\d\s.,;+\-\/()]*$/', $value);
+}
 
 function MaskFormula($sValue)
 {
