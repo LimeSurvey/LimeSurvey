@@ -46,7 +46,8 @@ function announceMassiveActionResults($modal, $container) {
     if ($rows.length <= 5) {
         $rows.each(function () {
             var $cells = $(this).children('td');
-            parts.push(cellText($cells.eq(1)) + ': ' + cellText($cells.last()));
+            var $item = $cells.length > 2 ? $cells.eq(1) : $cells.first();
+            parts.push(cellText($item) + ': ' + cellText($cells.last()));
         });
     } else {
         var counts = {};
