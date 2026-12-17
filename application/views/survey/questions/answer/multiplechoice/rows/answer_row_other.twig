@@ -60,6 +60,7 @@
                 />
                 {# Name of the text field after the "Other" label: tells it apart from the checkbox #}
                 <span class="visually-hidden" id="text-{{ myfname }}-other">{{ gT("Your answer") }}</span>
+                <span hidden id="hint-{{ myfname }}-othertext">{{ gT("Typing here selects this option.") }}</span>
             </div>
         </div>
 
@@ -117,6 +118,28 @@
             var cb        = document.getElementById('answer{{ myfname }}cbox');
             var inputText = document.getElementById('answer{{ myfname }}');
             var item      = document.getElementById('javatbd{{ myfname }}');
+            var describedby = inputText.getAttribute('aria-describedby') || '';
+
+            /* The text input is in the tab sequence only when "other" is checked, else it tells that typing selects "other" */
+            /* Set here: without javascript the input stays reachable */
+            function updateOtherText() {
+                if (cb.checked) {
+                    inputText.removeAttribute('tabindex');
+                    if (describedby) {
+                        inputText.setAttribute('aria-describedby', describedby);
+                    } else {
+                        inputText.removeAttribute('aria-describedby');
+                    }
+                } else {
+                    inputText.setAttribute('tabindex', '-1');
+                    inputText.setAttribute('aria-describedby', ('hint-{{ myfname }}-othertext ' + describedby).trim());
+                }
+            }
+            updateOtherText();
+            cb.addEventListener('change', updateOtherText);
+            /* Typing in the text input checks "other" (handler above, on the same events) */
+            inputText.addEventListener('keyup', updateOtherText);
+            inputText.addEventListener('focusout', updateOtherText);
 
             function handleToggleClick(event) {
                 event.stopPropagation();
@@ -132,6 +155,7 @@
                     cb.checked = true;
                     LEMflagMandOther('{{ myfname }}', true);
                 }
+                updateOtherText();
             }
 
             var el = item.querySelector('.other-text-item');
