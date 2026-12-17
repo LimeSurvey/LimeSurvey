@@ -54,8 +54,9 @@ function runActions(targetCreateModal, targetGrid, urls)
                     }
                 });
             });
+            // Opened only now: the dialog is labelled by the title of the loaded form
+            $(targetCreateModal).modal('show');
         });
-        $(targetCreateModal).modal('show');
     };
     return {
         runCreateModal: function () {
