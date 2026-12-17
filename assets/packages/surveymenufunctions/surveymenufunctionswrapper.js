@@ -45,9 +45,9 @@ function runActions(targetCreateModal, targetGrid, urls)
             }
             formRequest = null;
             $('body').css('cursor', '');
-            if (status === 'success') {
-                modalContent.html(response);
-            }
+            // Replaced on every load, empty when it failed: a form loaded before (e.g. while the tab
+            // was left) must not open in its place, with a second submit handler
+            modalContent.html(status === 'success' ? response : '');
             modalContent.find('form').on('submit', function (evt) {
                 evt.preventDefault();
                 var form = $(this);
