@@ -126,6 +126,8 @@
             cb.addEventListener('change', function () {
                 if (cb.checked && inputText.value === '' && lastText !== '') {
                     inputText.value = lastText;
+                    /* The answer of the question first: the conditions see "other" with its text */
+                    $('#java{{ name }}').val('-oth-');
                     /* Same as typing: updates the answer and the conditions */
                     $(inputText).trigger('change');
                 }
