@@ -2,11 +2,14 @@
 
 namespace ls\tests\unit\helpers\admin\export;
 
+use CsvWriter;
 use ExportSurveyResultsService;
 use FormattingOptions;
 use ls\tests\TestBaseClass;
 use Plugin;
 use Question;
+use RDataWriter;
+use ReflectionMethod;
 use SurveyActivator;
 use SurveyDynamic;
 use Token;
@@ -21,6 +24,12 @@ use Yii;
  */
 class CsvEquationExportTest extends TestBaseClass
 {
+    /** @var string[] The answers of the responses, in order: Two formulas, then values that stay unchanged */
+    private const ANSWERS = [
+        '+SUM(1+1)', '-SUM(1+1)',
+        '-5', 'Plain text', '-1,5', '-33.8688;151.2093', '+49 170 1234567', '-'
+    ];
+
     /** @var string Response column of the text question */
     private static $textFieldName;
 
@@ -33,6 +42,7 @@ class CsvEquationExportTest extends TestBaseClass
     {
         parent::setUpBeforeClass();
         Yii::import('application.helpers.admin.export.*', true);
+        Yii::import('application.core.plugins.ExportR.RDataWriter', true);
         Yii::app()->loadHelper('export');
         Yii::app()->loadHelper('admin.exportresults');
         // The core plugin that registers the CSV and JSON writers.
@@ -54,7 +64,7 @@ class CsvEquationExportTest extends TestBaseClass
 
         $textQuestion = Question::model()->findByAttributes(['sid' => self::$surveyId, 'title' => 'dummy']);
         self::$textFieldName = 'Q' . $textQuestion->qid;
-        foreach (['+1+1', '-1+1', '-5', 'Plain text'] as $answer) {
+        foreach (self::ANSWERS as $answer) {
             SurveyDynamic::model(self::$surveyId)->insertRecords([
                 'startlanguage' => 'en',
                 'startdate' => date('Y-m-d H:i:s'),
@@ -67,22 +77,25 @@ class CsvEquationExportTest extends TestBaseClass
     }
 
     /**
-     * Values starting with =, +, -, @, a tab or a carriage return are formulas, unless they are numbers.
+     * Values starting with = are formulas. Values starting with +, -, @, a tab or a carriage return are
+     * formulas only when they contain more than digits, spaces and number punctuation.
      *
      * @return void
      */
     public function testIsFormula()
     {
-        foreach (['=1+1', '+1+1', '-1+1', '@SUM(1+1)', "\t=1+1", "\r=1+1"] as $value) {
+        foreach (['=1+1', '=5', '+SUM(1+1)', '-SUM(1+1)', '@SUM(1+1)', '- none', "\t=1+1", "\r=1+1"] as $value) {
             $this->assertTrue(isSpreadsheetFormula($value), $value);
         }
-        foreach (['-5', '+1', '-1.5', '42', 'Plain text', 'a=1+1', '', null, 5] as $value) {
+        $harmless = ['-5', '+1', '-1.5', '-1,5', '-33.8688;151.2093', '+49 170 1234567', '+49 (0)170 123/4567', '-'];
+        foreach (array_merge($harmless, ['42', 'Plain text', 'a=1+1', '', null, 5]) as $value) {
             $this->assertFalse(isSpreadsheetFormula($value), var_export($value, true));
         }
     }
 
     /**
-     * With the option set, the CSV export quotes formulas in answers and participant columns, but not numbers.
+     * With the option set, the CSV export quotes formulas in answers and participant columns, but not
+     * numbers, coordinates, phone numbers or a lone minus.
      *
      * @return void
      */
@@ -90,10 +103,9 @@ class CsvEquationExportTest extends TestBaseClass
     {
         $rows = $this->exportCsv(true);
         $this->assertSame(['dummy', 'firstname', 'lastname'], $rows[0]);
-        $this->assertSame(["'+1+1", "'=1+1", "'@SUM(1+1)"], $rows[1]);
-        $this->assertSame("'-1+1", $rows[2][0]);
-        $this->assertSame('-5', $rows[3][0]);
-        $this->assertSame('Plain text', $rows[4][0]);
+        $this->assertSame(["'+SUM(1+1)", "'=1+1", "'@SUM(1+1)"], $rows[1]);
+        $this->assertSame("'-SUM(1+1)", $rows[2][0]);
+        $this->assertSame(array_slice(self::ANSWERS, 2), array_column(array_slice($rows, 3), 0));
     }
 
     /**
@@ -104,8 +116,30 @@ class CsvEquationExportTest extends TestBaseClass
     public function testCsvExportWithoutOptionKeepsValues()
     {
         $rows = $this->exportCsv(false);
-        $this->assertSame(['+1+1', '=1+1', '@SUM(1+1)'], $rows[1]);
-        $this->assertSame('-1+1', $rows[2][0]);
+        $this->assertSame(['=1+1', '@SUM(1+1)'], array_slice($rows[1], 1));
+        $this->assertSame(self::ANSWERS, array_column(array_slice($rows, 1), 0));
+    }
+
+    /**
+     * With "Answer codes", the code "-oth-" of the "Other" option is exported unchanged.
+     *
+     * @return void
+     */
+    public function testOtherAnswerCodeIsNotQuoted()
+    {
+        $this->assertSame('-oth-', $this->maskEquation(new CsvWriter(), '-oth-'));
+        $this->assertSame("'-oth-x", $this->maskEquation(new CsvWriter(), '-oth-x'));
+    }
+
+    /**
+     * The R data file is read by R, not by a spreadsheet: Participant columns get no apostrophe, like the answers.
+     *
+     * @return void
+     */
+    public function testRDataFileDoesNotQuoteFormulas()
+    {
+        $this->assertSame('=1+1', $this->maskEquation(new RDataWriter(), '=1+1'));
+        $this->assertSame('@SUM(1+1)', $this->maskEquation(new RDataWriter(), '@SUM(1+1)'));
     }
 
     /**
@@ -119,8 +153,25 @@ class CsvEquationExportTest extends TestBaseClass
         $file = (new ExportSurveyResultsService())->exportResponses(self::$surveyId, 'en', 'json', $options);
         $json = json_decode(file_get_contents($file), true);
         unlink($file);
-        $this->assertSame(['dummy' => '+1+1', 'firstname' => '=1+1', 'lastname' => '@SUM(1+1)'], $json['responses'][0]);
-        $this->assertSame('-1+1', $json['responses'][1]['dummy']);
+        $this->assertSame(
+            ['dummy' => '+SUM(1+1)', 'firstname' => '=1+1', 'lastname' => '@SUM(1+1)'],
+            $json['responses'][0]
+        );
+        $this->assertSame('-SUM(1+1)', $json['responses'][1]['dummy']);
+    }
+
+    /**
+     * Calls the protected maskEquation() of a writer, with "Quote equations for CSV export" set.
+     *
+     * @param CsvWriter $writer The writer
+     * @param string $value The exported value
+     * @return string The value as the writer exports it
+     */
+    private function maskEquation(CsvWriter $writer, $value)
+    {
+        $options = new FormattingOptions();
+        $options->csvMaskEquations = true;
+        return (new ReflectionMethod($writer, 'maskEquation'))->invoke($writer, $value, $options);
     }
 
     /**

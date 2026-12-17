@@ -55,13 +55,15 @@ class CsvWriter extends Writer
      * Put an apostrophe before values that a spreadsheet would run as a formula, when
      * "Quote equations for CSV export" is set, to prevent CSV injection.
      *
+     * The answer code "-oth-" of the "Other" option stays unchanged.
+     *
      * @param string|null $value The exported value
      * @param FormattingOptions $oOptions The export options
      * @return string|null The value, with an apostrophe before it if it would run as a formula
      */
     protected function maskEquation($value, FormattingOptions $oOptions)
     {
-        if ($oOptions->csvMaskEquations && isSpreadsheetFormula($value)) {
+        if ($oOptions->csvMaskEquations && $value !== '-oth-' && isSpreadsheetFormula($value)) {
             $value = "'" . $value;
         }
         return $value;
