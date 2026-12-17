@@ -147,7 +147,8 @@ echo viewHelper::getViewTestTag('surveyMenus');
     var surveyMenuFunctions = function () {
         getBindActionForSurveymenus('#editcreatemenu', 'surveymenu-grid', {
             loadSurveyEntryFormUrl: "<?php echo Yii::app()->urlManager->createUrl('/admin/menus/sa/getsurveymenuform') ?>",
-            deleteEntryUrl: "<?php echo Yii::app()->getController()->createUrl('/admin/menus/sa/delete'); ?>"
+            deleteEntryUrl: "<?php echo Yii::app()->getController()->createUrl('/admin/menus/sa/delete'); ?>",
+            saveErrorMessage: <?php echo json_encode(gT("Something went wrong!")); ?>
         })
     }
     surveyMenuFunctions();
@@ -157,7 +158,8 @@ echo viewHelper::getViewTestTag('surveyMenus');
             loadSurveyEntryFormUrl: "<?php echo Yii::app()->urlManager->createUrl('/admin/menuentries/sa/getsurveymenuentryform') ?>",
             restoreEntriesUrl: "<?php echo Yii::app()->getController()->createUrl('/admin/menuentries/sa/restore'); ?>",
             reorderEntriesUrl: "<?php echo Yii::app()->getController()->createUrl('/admin/menuentries/sa/reorder'); ?>",
-            deleteEntryUrl: "<?php echo Yii::app()->getController()->createUrl('/admin/menuentries/sa/delete'); ?>"
+            deleteEntryUrl: "<?php echo Yii::app()->getController()->createUrl('/admin/menuentries/sa/delete'); ?>",
+            saveErrorMessage: <?php echo json_encode(gT("Something went wrong!")); ?>
         })
     }
     surveyMenuEntryFunctions();
