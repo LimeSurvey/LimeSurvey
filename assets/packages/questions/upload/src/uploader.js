@@ -158,6 +158,20 @@ var uploadHandler = function (qid, options) {
                     return false;
                 }
 
+                /* If the file is larger than the question or the server (PHP) accepts, do not upload it and display an error message:
+                 * a request above the PHP post_max_size would lose all its data, including the CSRF token.
+                 * If a plugin processes uploads, maxUploadSize is only the server limit and the server checks the question's limit.
+                 */
+                var maxUploadSize = parseFloat(options.maxUploadSize);
+                var files = (this._input && this._input.files) ? this._input.files : [];
+                for (var j = 0; j < files.length; j++) {
+                    if (maxUploadSize > 0 && files[j].size / 1024 > maxUploadSize) {
+                        $('#notice').html('<p class="alert alert-danger" role="alert"><span class="fa fa-exclamation-circle ri-error-warning-fill" aria-hidden="true"></span>&nbsp;' + options.uploadLang.errorFileTooBig.replace('%s', maxUploadSize) + '</p>');
+                        fixParentHeigth();
+                        return false;
+                    }
+                }
+
                 // change button text, when user selects file
                 button.text(options.uploadLang.uploading);
 

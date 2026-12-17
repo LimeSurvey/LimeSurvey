@@ -16,7 +16,7 @@ if (isset($data)) {
 if (isset($scripts)) {
     echo $scripts;
 
-    $iSurveyID = App()->request->getParam('surveyid');
+    $iSurveyID = (int) App()->request->getParam('surveyid');
     App()->session['FileManagerContext'] = "edit:survey:{$iSurveyID}";
     initKcfinder();
 }

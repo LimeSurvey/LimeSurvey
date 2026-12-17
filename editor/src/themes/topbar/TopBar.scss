@@ -1,5 +1,5 @@
 .top-bar {
-  background-color: white;
+  background-color: $surface-bg;
   align-items: center;
   position: sticky;
   top: 0;
@@ -28,8 +28,8 @@
 
     .survey-title-content-editor {
       z-index: 100;
-      color: $black;
-      background-color: $white;
+      color: $text-black;
+      background-color: $surface-bg;
       .content-editable {
         padding: 4px 0;
         min-width: fit-content;
@@ -43,20 +43,99 @@
 
     .form-select-top-bar {
       position: absolute;
-      margin-left: 25px;
       border: none;
       outline: none;
-      color: $white;
+      // The select lies under the survey title, which shows the text. Its own text must not be seen:
+      // White text was only hidden on the white page, not in the dark mode
+      color: transparent;
       z-index: 1;
 
-      &:active,
-      &:focus {
-        color: black;
+      option {
+        color: $text-black;
       }
     }
   }
 
   box-shadow: 0 1px 2px -2px gray;
+
+  // internal title plus button shown when survey title is focused
+  .internal-title-plus-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 2px 4px;
+    color: $g-700;
+    border-radius: $border-radius;
+
+    &:hover {
+      background-color: $g-200;
+      color: $black;
+    }
+
+    // Tabbing to the button blurs the title, which hides it: keep it visible while focused
+    &:focus-visible {
+      opacity: 1 !important;
+      pointer-events: auto !important;
+    }
+
+    i::before {
+      font-size: 16px;
+    }
+  }
+
+  // internal title pill badge: one line, cut off with an ellipsis (the tooltip shows
+  // the full title); text-overflow needs a block box, it does nothing on a flex container
+  .internal-title-badge {
+    display: inline-block;
+    vertical-align: middle;
+    white-space: nowrap;
+    max-width: 180px;
+    padding: 2px 8px;
+    margin-right: 4px;
+    background-color: $g-200;
+    border-radius: 37px;
+    cursor: pointer;
+    color: $g-900;
+    background: $g-200;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    @include reg12;
+  }
+
+  .internal-title-form {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 12px;
+    position: absolute;
+    top: calc($top-bar-height);
+    border-radius: 4px;
+    background: $white;
+    height: 154px;
+    width: 280px;
+    box-shadow: 0 2px 6px 0 $elevation-shadow-soft;
+
+    .buttons-container {
+      button {
+        height: 32px;
+        padding: 0 16px;
+      }
+    }
+
+    .close-button {
+      height: 16px;
+      button {
+        padding: 0;
+      }
+    }
+
+    .internal-title-input {
+      margin-bottom: 20px;
+    }
+  }
 
   .top-bar-middle {
     position: absolute;
@@ -74,7 +153,7 @@
     font-style: $font-style-base;
     font-weight: 800;
     font-size: 15px;
-    color: #1e1e1e;
+    color: $g-900;
     font-family: 'IBM Plex Sans', sans-serif;
     line-height: 24px;
     width: auto;
@@ -134,7 +213,7 @@
       .btn-outline-lime-toggle.active,
       .btn-outline-lime-toggle.dropdown-toggle.show,
       .btn-outline-lime-toggle:active {
-        background-color: $white;
+        background-color: $surface-bg;
         color: $g-750;
       }
 
@@ -178,6 +257,11 @@
   flex-shrink: 0;
   border-radius: 3px;
   background: $g-200;
+
+  // The eye icon has no fill of its own: It takes the text colour of the button, which is light in the dark mode
+  svg {
+    fill: currentColor;
+  }
 }
 
 .preview-button-flyout {
@@ -189,7 +273,7 @@
   width: 226px;
   flex-direction: column;
   padding: 8px 12px;
-  background: $white;
+  background: $surface-bg;
   border: 1px solid $g-900;
   border-radius: 2px;
   box-shadow: 0 2px 6px 0 $elevation-shadow-soft;

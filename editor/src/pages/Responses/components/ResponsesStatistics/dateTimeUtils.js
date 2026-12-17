@@ -44,13 +44,14 @@ export const toDayKey = (date) =>
 
 export const getLocaleCode = (language) => getDayPickerLocale(language).code
 
-export const formatDay = (dayKey, localeCode) => {
+// Formats a "YYYY-MM-DD" day in the given date-fns format, the locale's medium date by default
+export const formatDay = (dayKey, localeCode, dateFormat = DATE_FORMAT) => {
   const date = toDate(dayKey)
   if (!date) {
     return ''
   }
 
-  return formatDate(date, DATE_FORMAT, {
+  return formatDate(date, dateFormat, {
     locale: getDayPickerLocale(localeCode),
   })
 }

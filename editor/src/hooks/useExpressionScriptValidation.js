@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 
-import { getApiUrl } from 'helpers'
+import { getApiUrl, isTempId } from 'helpers'
 import { ExpressionScriptValidationService } from 'services'
 
 import useAuth from './useAuth'
@@ -13,12 +13,17 @@ export const useExpressionScriptValidation = (surveyId, questionId) => {
   )
 
   return useCallback(
-    async (expression, signal) => {
-      if (!surveyId || !questionId || !String(expression).trim()) {
+    async (expression, signal, options) => {
+      if (
+        !surveyId ||
+        !questionId ||
+        isTempId(questionId) ||
+        !String(expression).trim()
+      ) {
         return { valid: true, diagnostics: [] }
       }
 
-      return await service.validate(expression, questionId, signal)
+      return await service.validate(expression, questionId, signal, options)
     },
     [questionId, service, surveyId]
   )
