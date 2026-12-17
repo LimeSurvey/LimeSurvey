@@ -103,7 +103,7 @@ export const SurveyHeader = ({
     const operation = createBufferOperation(null)
       .languageSetting()
       .update({
-        [activeLanguage]: updateData[activeLanguage],
+        [activeLanguage]: updated,
       })
 
     addToBuffer(operation)
