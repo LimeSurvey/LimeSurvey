@@ -334,8 +334,10 @@ class SurveymenuEntries extends LSActiveRecord
             case 'fontawesome':
                 return "<i class='fa fa-" . CHtml::encode($data->menu_icon) . "' role='img' aria-label='" . CHtml::encode($data->menu_icon) . "'></i>";
             case 'image':
-                // The alternative text names the icon (file name without path and extension), like the icon name of the font icons
-                return '<img width="60px" src="' . CHtml::encode($data->menu_icon) . '" alt="' . CHtml::encode(pathinfo((string) $data->menu_icon, PATHINFO_FILENAME)) . '" />';
+                // The alternative text names the icon (file name without path, extension, query and fragment), like the icon name of the font icons
+                $imagePath = parse_url((string) $data->menu_icon, PHP_URL_PATH);
+                $imageName = pathinfo(is_string($imagePath) ? $imagePath : (string) $data->menu_icon, PATHINFO_FILENAME);
+                return '<img width="60px" src="' . CHtml::encode($data->menu_icon) . '" alt="' . CHtml::encode($imageName) . '" />';
             case 'remix':
                 return "<i class='icon " . CHtml::encode($data->menu_icon) . "' role='img' aria-label='" . CHtml::encode($data->menu_icon) . "'></i>";
             case '':
