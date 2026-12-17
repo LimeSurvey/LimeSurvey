@@ -66,11 +66,14 @@ LS.floatingActions = (function () {
             return '';
         }
         var statuses = [];
-        $results.find('td.text-success, td.text-danger, td.text-warning').each(function () {
-            var status = normalize($(this).text());
-            if (status && statuses.indexOf(status) === -1) {
-                statuses.push(status);
-            }
+        // Failures first: a partial failure must not be announced as a success when the list is cut
+        $.each(['td.text-danger, td.text-warning', 'td.text-success'], function (index, selector) {
+            $results.find(selector).each(function () {
+                var status = normalize($(this).text());
+                if (status && statuses.indexOf(status) === -1) {
+                    statuses.push(status);
+                }
+            });
         });
         if (statuses.length) {
             // A long list of different error messages is not read out: the results table has them all
