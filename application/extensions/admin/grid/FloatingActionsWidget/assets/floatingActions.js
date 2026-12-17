@@ -67,7 +67,7 @@ LS.floatingActions = (function () {
      */
     function _announceResults($modal, $container) {
         var $rows = $container.find('table.table:has(caption.massive-action-results-caption) tbody tr');
-        if (!$rows.length) {
+        if (!$rows.length || !$modal.hasClass('show')) {
             return;
         }
         var cellText = function (cell) {
@@ -104,7 +104,9 @@ LS.floatingActions = (function () {
         window.clearTimeout($status.data('announceTimer'));
         $status.text('');
         $status.data('announceTimer', window.setTimeout(function () {
-            $status.text(parts.join('. '));
+            if ($modal.hasClass('show')) {
+                $status.text(parts.join('. '));
+            }
         }, 300));
     }
 
