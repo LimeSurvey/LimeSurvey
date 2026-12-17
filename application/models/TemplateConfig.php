@@ -353,7 +353,7 @@ class TemplateConfig extends CActiveRecord
             $aVariationFile = explode('/', (string) $this->aCssFrameworkReplacement[0]);
             $aVariationFile = explode('.', end($aVariationFile));
             $sVariationName = $aVariationFile[0];
-            $aClassAndAttributes['class']['body']  .= ' ' . $sVariationName;
+            $aClassAndAttributes['class']['body']  .= ' ' . CHtml::encode($sVariationName);
         }
 
         $aClassAndAttributes['class']['outerframe'] = ' outerframe ';

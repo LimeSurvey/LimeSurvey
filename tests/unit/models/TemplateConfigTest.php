@@ -83,6 +83,39 @@ class TemplateConfigTest extends TestBaseClass
     }
 
     /**
+     * The variation name added to the body class is HTML-encoded.
+     */
+    public function testVariationNameInBodyClassIsEncoded()
+    {
+        $configuration = new \TemplateConfiguration();
+        $replacement = new \ReflectionProperty(TemplateConfig::class, 'aCssFrameworkReplacement');
+        $replacement->setValue($configuration, ['css/variations/Test "quoted" <b>&more.css']);
+
+        $bodyClass = $configuration->getClassAndAttributes()['class']['body'];
+
+        $this->assertStringContainsString('Test &quot;quoted&quot; &lt;b&gt;&amp;more', $bodyClass);
+        $this->assertStringNotContainsString('"quoted"', $bodyClass);
+        $this->assertStringNotContainsString('<b>', $bodyClass);
+    }
+
+    /**
+     * The CSS framework name in {SURVEYFORMAT} is HTML-encoded.
+     */
+    public function testCssFrameworkNameInSurveyFormatIsEncoded()
+    {
+        $template = new \stdClass();
+        $template->cssFramework = new \stdClass();
+        $template->cssFramework->name = 'Test "quoted" <b>&more';
+        $redata = ['thissurvey' => ['format' => 'G']];
+
+        $output = templatereplace('{SURVEYFORMAT}', [], $redata, null, null, null, [], false, $template);
+
+        $this->assertStringContainsString('Test &quot;quoted&quot; &lt;b&gt;&amp;more-engine', $output);
+        $this->assertStringNotContainsString('"quoted"', $output);
+        $this->assertStringNotContainsString('<b>', $output);
+    }
+
+    /**
      * Theme file names may only point inside the theme directory.
      * @dataProvider assetPathProvider
      * @param mixed $fileName The file name from the theme configuration

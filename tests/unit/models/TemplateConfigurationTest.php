@@ -144,6 +144,80 @@ class TemplateConfigurationTest extends TestBaseClass
     }
 
     /**
+     * The path of an existing image is HTML-encoded for a user without theme permission when its file name
+     * contains markup characters.
+     */
+    public function testImagePathWithMarkupIsEncoded()
+    {
+        $imageFile = \Yii::app()->getConfig('rootdir') . '/themes/survey/vanilla/files/Test "quoted" <b>.png';
+        copy(\Yii::app()->getConfig('rootdir') . '/themes/survey/vanilla/files/logo.png', $imageFile);
+        $userName = 'theme_option_editor_' . uniqid();
+        $user = self::createUserWithPermissions([
+            'users_name' => $userName,
+            'full_name' => $userName,
+            'email' => $userName . '@example.org',
+            'lang' => 'auto',
+            'password' => 'testpassword123',
+        ], ['surveys' => ['create' => 'on']]);
+        $filterXssHtml = \Yii::app()->getConfig('filterxsshtml');
+        \Yii::app()->setConfig('filterxsshtml', true);
+        \Yii::app()->user->setId($user->uid);
+        try {
+            $configuration = new \TemplateConfiguration();
+            $configuration->template_name = 'fruity';
+            $configuration->options = json_encode(['font' => './files/Test "quoted" <b>.png']);
+            $configuration->validate(['options']);
+
+            $options = json_decode($configuration->options, true);
+            $this->assertSame('./files/Test &quot;quoted&quot; &lt;b&gt;.png', $options['font']);
+        } finally {
+            \Yii::app()->setConfig('filterxsshtml', $filterXssHtml);
+            \Yii::app()->user->setId(1);
+            \Permission::model()->deleteAllByAttributes(['uid' => $user->uid]);
+            $user->delete();
+            unlink($imageFile);
+        }
+    }
+
+    /**
+     * The CSS framework name is HTML-encoded for a user without theme permission, and kept for a user with it.
+     */
+    public function testCssFrameworkNameIsEncodedForXssFilteredUser()
+    {
+        $userName = 'theme_option_editor_' . uniqid();
+        $user = self::createUserWithPermissions([
+            'users_name' => $userName,
+            'full_name' => $userName,
+            'email' => $userName . '@example.org',
+            'lang' => 'auto',
+            'password' => 'testpassword123',
+        ], ['surveys' => ['create' => 'on']]);
+        $filterXssHtml = \Yii::app()->getConfig('filterxsshtml');
+        \Yii::app()->setConfig('filterxsshtml', true);
+        $name = 'Test "quoted" <b>&more';
+        try {
+            \Yii::app()->user->setId($user->uid);
+            $configuration = new \TemplateConfiguration();
+            $configuration->template_name = 'fruity';
+            $configuration->cssframework_name = $name;
+            $configuration->validate(['cssframework_name']);
+            $this->assertSame('Test &quot;quoted&quot; &lt;b&gt;&amp;more', $configuration->cssframework_name);
+
+            \Yii::app()->user->setId(1);
+            $configuration = new \TemplateConfiguration();
+            $configuration->template_name = 'fruity';
+            $configuration->cssframework_name = $name;
+            $configuration->validate(['cssframework_name']);
+            $this->assertSame($name, $configuration->cssframework_name);
+        } finally {
+            \Yii::app()->setConfig('filterxsshtml', $filterXssHtml);
+            \Yii::app()->user->setId(1);
+            \Permission::model()->deleteAllByAttributes(['uid' => $user->uid]);
+            $user->delete();
+        }
+    }
+
+    /**
      * Issue #12795.
      * @throws \CException
      */

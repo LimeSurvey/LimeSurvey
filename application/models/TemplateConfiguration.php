@@ -137,6 +137,7 @@ class TemplateConfiguration extends TemplateConfig
                 return sanitize_filename($value, false, false, false);
             }),
             array('template_name', 'length', 'max' => 150),
+            array('cssframework_name', 'encodeValueForXssFilteredUser'),
             array('cssframework_name', 'length', 'max' => 45),
             array('files_css, files_js, files_print_css, options, cssframework_css, cssframework_js, packages_to_load',
                 'safe'),
@@ -1755,6 +1756,8 @@ class TemplateConfiguration extends TemplateConfig
      * Survey themes print option values in HTML (for example in attributes of the body tag), so a value set by a
      * user who may not add scripts must not be able to add markup or leave the attribute. Values that are already
      * encoded are not encoded twice, so saving the options again keeps them unchanged.
+     * Paths of existing images are kept as they are, so they still point to the file, unless they contain markup
+     * characters (", < or >): An uploaded file name must not add markup either.
      * Users who may update the theme are not concerned: They can already change the theme's views.
      *
      * @param string $attribute the attribute holding the JSON encoded options
@@ -1763,8 +1766,7 @@ class TemplateConfiguration extends TemplateConfig
      */
     public function encodeOptionValuesForXssFilteredUser($attribute, $params)
     {
-        $validator = new LSYii_Validators();
-        if (!$validator->xssfilter || Permission::model()->hasTemplatePermission($this->template_name, 'update')) {
+        if (!$this->isXssFilteredForTheme()) {
             return;
         }
         $decodedOptions = json_decode((string) $this->$attribute, true);
@@ -1773,11 +1775,42 @@ class TemplateConfiguration extends TemplateConfig
         }
         Yii::import('application.helpers.SurveyThemeHelper');
         array_walk_recursive($decodedOptions, function (&$value) {
-            if (is_string($value) && !$this->isExistingImagePath($value)) {
+            if (is_string($value) && (strpbrk($value, '"<>') !== false || !$this->isExistingImagePath($value))) {
                 $value = htmlspecialchars($value, ENT_QUOTES, 'UTF-8', false);
             }
         });
         $this->$attribute = json_encode($decodedOptions);
+    }
+
+    /**
+     * HTML-encodes a text attribute when the current user's HTML is filtered for XSS.
+     *
+     * Survey themes print some attributes in HTML (for example the CSS framework name in the body class), so a value
+     * set by a user who may not add scripts must not be able to add markup or leave the attribute. Values that are
+     * already encoded are not encoded twice.
+     *
+     * @param string $attribute the attribute to encode
+     * @param array $params the validator parameters (unused)
+     * @return void
+     */
+    public function encodeValueForXssFilteredUser($attribute, $params)
+    {
+        if (!is_string($this->$attribute) || !$this->isXssFilteredForTheme()) {
+            return;
+        }
+        $this->$attribute = htmlspecialchars($this->$attribute, ENT_QUOTES, 'UTF-8', false);
+    }
+
+    /**
+     * Checks whether the current user's HTML is filtered for XSS in this theme's options.
+     * Users who may update the theme are not filtered: They can already change the theme's views.
+     *
+     * @return boolean
+     */
+    private function isXssFilteredForTheme(): bool
+    {
+        $validator = new LSYii_Validators();
+        return $validator->xssfilter && !Permission::model()->hasTemplatePermission($this->template_name, 'update');
     }
 
     /**
