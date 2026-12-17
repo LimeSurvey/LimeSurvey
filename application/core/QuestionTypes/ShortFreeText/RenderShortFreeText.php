@@ -1,5 +1,7 @@
 <?php
 
+use LimeSurvey\Models\Services\SurveySessionState;
+
 /**
  * RenderClass for Short Free Text Question (including the map/location variants)
  *  * The ia Array contains the following
@@ -191,6 +193,7 @@ class RenderShortFreeText extends QuestionBaseRenderer
      *
      * @param array $aCommonData Values shared by all variants, as built in render()
      * @return string Rendered HTML
+     * @deprecated Use the Map question type (RenderMap). Kept for custom Short Text themes that define location settings.
      */
     private function renderMapService(array $aCommonData)
     {
@@ -262,9 +265,9 @@ class RenderShortFreeText extends QuestionBaseRenderer
             'name'                   => $this->sSGQA,
             'qid'                    => $this->oQuestion->qid,
             'basename'               => $this->sSGQA,
-            'value'                  => $this->getLegacySessionValue($this->sSGQA),
+            'value'                  => htmlspecialchars((string) $this->getLegacySessionValue($this->sSGQA), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
             'kpclass'                => '', // Old class of removed keypad functionality, kept for question theme backward compatibility
-            'currentLocation'        => $currentLocation,
+            'currentLocation'        => htmlspecialchars($currentLocation, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
             'strBuild'               => $strBuild,
             'location_mapservice'    => $this->getQuestionAttribute('location_mapservice'),
             'location_mapzoom'       => $this->getQuestionAttribute('location_mapzoom'),
@@ -283,6 +286,7 @@ class RenderShortFreeText extends QuestionBaseRenderer
      *
      * @param array $aCommonData Values shared by all variants, as built in render()
      * @return string Rendered HTML
+     * @deprecated Use the Map question type (RenderMap). Kept for custom Short Text themes that define location settings.
      */
     private function renderLeafletMap(array $aCommonData)
     {
@@ -338,7 +342,7 @@ class RenderShortFreeText extends QuestionBaseRenderer
             'name' => $this->sSGQA,
             'qid' => $this->oQuestion->qid,
             'basename'               => $this->sSGQA,
-            'value' => $this->getLegacySessionValue($this->sSGQA),
+            'value' => htmlspecialchars((string) $this->getLegacySessionValue($this->sSGQA), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
             'strBuild' => $strBuild,
             'location_mapservice' => $this->getQuestionAttribute('location_mapservice'),
             'location_mapzoom' => $this->getQuestionAttribute('location_mapzoom'),
@@ -346,9 +350,9 @@ class RenderShortFreeText extends QuestionBaseRenderer
             // Legacy quirk: '' (not false) when the tip is hidden
             'questionHelp' => $questionHelp ?? '',
             'question_text_help' => $sQuestionHelpText,
-            'location_value' => ($currentLatLong[0] ?? null) . ' ' . ($currentLatLong[1] ?? null),
-            'currentLat' => $currentLatLong[0] ?? null,
-            'currentLong' => $currentLatLong[1] ?? null,
+            'location_value' => htmlspecialchars(($currentLatLong[0] ?? null) . ' ' . ($currentLatLong[1] ?? null), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+            'currentLat' => htmlspecialchars((string) ($currentLatLong[0] ?? null), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+            'currentLong' => htmlspecialchars((string) ($currentLatLong[1] ?? null), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
             'inputsize'              => $aCommonData['inputsize'],
             'placeholder'            => $aCommonData['placeholder'],
             'withColumn'             => $aCommonData['withColumn']
@@ -398,7 +402,7 @@ class RenderShortFreeText extends QuestionBaseRenderer
      */
     private function getSessionLanguage()
     {
-        return $_SESSION['responses_' . Yii::app()->getConfig('surveyID')]['s_lang'] ?? '';
+        return SurveySessionState::forSurvey((int) Yii::app()->getConfig('surveyID'))->getLanguage() ?? '';
     }
 
     /**
@@ -410,7 +414,7 @@ class RenderShortFreeText extends QuestionBaseRenderer
      */
     private function getLegacySessionValue($sIndex)
     {
-        return $_SESSION['responses_' . Yii::app()->getConfig('surveyID')][$sIndex] ?? null;
+        return SurveySessionState::forSurvey((int) Yii::app()->getConfig('surveyID'))->getFieldValue($sIndex);
     }
 
     /**
@@ -418,6 +422,7 @@ class RenderShortFreeText extends QuestionBaseRenderer
      *
      * @param string $sIPAddress IP address to look up
      * @return array{0: float, 1: float}|false|null [latitude, longitude], false if the lookup failed, null if no API key is set
+     * @deprecated Duplicated in RenderMap, only used by the deprecated map variants.
      */
     private function getLatLongFromIp($sIPAddress)
     {
@@ -429,7 +434,7 @@ class RenderShortFreeText extends QuestionBaseRenderer
                 $lat = (float) $oXML->{'latitude'};
                 $lng = (float) $oXML->{'longitude'};
 
-                return(array($lat, $lng));
+                return (array($lat, $lng));
             } else {
                 return false;
             }

@@ -49,8 +49,11 @@ class StatisticsUserController extends SurveyController
     }
 
     /**
-     * @param int    $surveyid
-     * @param string $language
+     * Shows the public statistics of a survey
+     *
+     * @param int    $surveyid ID of the survey
+     * @param string $language Language code, the base language of the survey is used if it is empty or not a language of the survey
+     * @return void
      *
      * @throws CHttpException
      * @throws CException
@@ -156,7 +159,7 @@ class StatisticsUserController extends SurveyController
         // check if there are any question with public statistics
         if (isset($questions)) {
             $allfields = $this->createSGQA($questions);
-        }// end if -> for removing the error message in case there are no filters
+        } // end if -> for removing the error message in case there are no filters
         $summary = $allfields;
 
         //number of records for this survey
@@ -214,6 +217,8 @@ class StatisticsUserController extends SurveyController
         Yii::app()->getClientScript()->registerScriptFile(Yii::app()->getConfig('generalscripts') . 'statistics_user.js');
         $data['aSurveyInfo']['include_content'] = 'statistics_user';
         $data['aSurveyInfo']['trackUrlPageName'] = 'statistics_user';
+        // The charts load the admin theme: Its dark mode must not reach this page, which has the survey theme
+        AdminTheme::unregisterAppearanceMode();
         // Set template into last instance. Will be picked up later by the renderer
         $oTemplate = Template::model()->getInstance('', $iSurveyID);
         Yii::app()->twigRenderer->renderTemplateFromFile('layout_statistics_user.twig', $data, false);
@@ -271,8 +276,9 @@ class StatisticsUserController extends SurveyController
                         $allfields[] = $SGQidentifier . "_S" . $row->qid;
                     }
                     break;
-                // all "free text" types (T, U, S)  get the same prefix ("T")
+                // all "free text" types (T, U, S, J)  get the same prefix ("T")
                 case Question::QT_S_SHORT_FREE_TEXT: // Short free text
+                case Question::QT_J_MAP:
                 case Question::QT_T_LONG_FREE_TEXT: // Long free text
                 case Question::QT_U_HUGE_FREE_TEXT: // Huge free text
                     $allfields[] = "T" . $SGQidentifier;

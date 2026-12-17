@@ -106,7 +106,14 @@ Yii::app()->getController()->renderPartial(
 
         <div class="ex-form-group mb-3">
             <?php echo $form->labelEx($model, 'permission'); ?>
-            <?php echo $form->dropDownList($model, 'permission', array_merge(['' => 'No restriction'], Permission::getPermissionList()), ['class' => 'form-select']); ?>
+            <?php
+            $aPermissionOptions = array_merge(['' => 'No restriction'], Permission::getPermissionList());
+            // Keep a permission that is not in the list (added by a plugin), else saving the form would remove it
+            if (!empty($model->permission) && !array_key_exists($model->permission, $aPermissionOptions)) {
+                $aPermissionOptions[$model->permission] = $model->permission;
+            }
+            echo $form->dropDownList($model, 'permission', $aPermissionOptions, ['class' => 'form-select']);
+            ?>
             <?php echo $form->error($model, 'permission'); ?>
         </div>
 

@@ -34,6 +34,14 @@ final class CurlVersion
 
     private const HTTP_VERSION_REUSE_MATCH_RESTORED = '8.13.0';
 
+    // libcurl 8.14.0 started failing every transfer on an easy handle that
+    // still wants to rewind the request body of an earlier one (curl commit
+    // 5e95556), and curl_easy_reset() only forgets that from 8.16.0 (curl
+    // commit a93113b), so 8.14.0 through 8.15.x cannot reuse such a handle.
+    private const HANDLE_REUSE_AFTER_REWIND_REGRESSION = '8.14.0';
+
+    private const HANDLE_REUSE_AFTER_REWIND_RESTORED = '8.16.0';
+
     // CURL_HTTP_VERSION_2_PRIOR_KNOWLEDGE restricts the ALPN offer to h2 only
     // since libcurl 8.10.0, and connection reuse matching stopped handing
     // lower-version connections to prior-knowledge transfers in 8.14.0; below
@@ -47,6 +55,10 @@ final class CurlVersion
     // plaintext HTTP proxy, and 7.50.2 through 7.51 reject it at connect time.
     private const HTTPS_PROXY_VERSION = '7.52.0';
 
+    // curl 7.31.0 started to strip proxy userinfo that has an empty username;
+    // older libcurl leaves it in place, finds no host, and skips the proxy.
+    private const PROXY_EMPTY_USERNAME_VERSION = '7.31.0';
+
     private const HANDLER_SHARING_VERSION = '7.35.0';
 
     private const SSL_SESSION_SHARING_VERSION = '8.6.0';
@@ -55,6 +67,11 @@ final class CurlVersion
     // CURL_LOCK_DATA_CONNECT; older share objects can only hold DNS, TLS
     // session, and cookie data, never connections.
     private const SHARE_CONNECTION_CACHE_VERSION = '7.57.0';
+
+    // curl 7.83.1 started comparing CURLOPT_SSL_OPTIONS when matching
+    // connections and TLS sessions for reuse (CVE-2022-27782); older libcurl
+    // can reuse either across requests with different SSL options.
+    private const SSL_OPTIONS_REUSE_MATCH_VERSION = '7.83.1';
 
     // curl 7.83.1 added proxy TLS-SRP to the connection-reuse match
     // (CVE-2022-27782); the proxy client certificate was matched from 7.52.0,
@@ -140,6 +157,15 @@ final class CurlVersion
             || \version_compare($version, self::HTTP_VERSION_REUSE_MATCH_RESTORED, '>=');
     }
 
+    public static function supportsHandleReuseAfterPendingRewind(): bool
+    {
+        $version = self::getVersion();
+
+        return $version !== null
+            && (\version_compare($version, self::HANDLE_REUSE_AFTER_REWIND_REGRESSION, '<')
+                || \version_compare($version, self::HANDLE_REUSE_AFTER_REWIND_RESTORED, '>='));
+    }
+
     public static function supportsConnectionCaps(): bool
     {
         $version = self::getVersion();
@@ -184,6 +210,14 @@ final class CurlVersion
         return $versionInfo !== null
             && \version_compare($versionInfo['version'], self::HTTPS_PROXY_VERSION, '>=')
             && 0 !== ($httpsProxyFeature & $versionInfo['features']);
+    }
+
+    public static function supportsProxyEmptyUsername(): bool
+    {
+        $version = self::getVersion();
+
+        return $version !== null
+            && \version_compare($version, self::PROXY_EMPTY_USERNAME_VERSION, '>=');
     }
 
     public static function supportsNtlm(): bool
@@ -242,6 +276,14 @@ final class CurlVersion
         // An undetectable libcurl version is treated as capable so the
         // opaque share safeguards fail closed.
         return $version === null || \version_compare($version, self::SHARE_CONNECTION_CACHE_VERSION, '>=');
+    }
+
+    public static function supportsSslOptionsReuseMatching(): bool
+    {
+        $version = self::getVersion();
+
+        return $version !== null
+            && \version_compare($version, self::SSL_OPTIONS_REUSE_MATCH_VERSION, '>=');
     }
 
     public static function supportsProxyTlsCredentialAwareConnectionReuse(): bool

@@ -1,16 +1,15 @@
 import React from 'react'
 import classNames from 'classnames'
-import { useParams } from 'react-router-dom'
-import { SubquestionCodeInput } from '../../subquestionCodeComponents'
+import { CodeInput } from '../../codeComponents'
 import { AssessmentValueInput } from '../../AssessmentValueInput'
 import { DragIcon, CloseCircleFillIcon } from 'components/icons'
-import { useAppState, useSurvey } from 'hooks'
+import { useAppState, useToggleQuestionCodes } from 'hooks'
 import {
   TooltipContainer,
   ContentEditor,
   getQuestionTypeInfo,
 } from 'components'
-import { hasTempId, STATES } from 'helpers'
+import { canUpdateChildren, Entities, hasTempId, STATES } from 'helpers'
 import { getTooltipMessages } from 'helpers/options'
 import { ArraySubQuestionRadioAnswers } from './ArraySubQuestionRadioAnswers'
 import { ArraySubQuestionTextAnswers } from './ArraySubQuestionTextAnswers'
@@ -45,15 +44,17 @@ export const ArrayRow = ({
   isTitleFocused,
   id = '',
 }) => {
-  const { surveyId } = useParams()
-
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
-  const { survey } = useSurvey(surveyId)
-  const showQNumCode = survey.showQNumCode
+  const isAnswer = itemsKey === 'answers'
+  const isChildUpdateAllowed = canUpdateChildren(
+    isAnswer ? Entities.answer : Entities.subquestion,
+    isSurveyActive
+  )
+  const { areCodesVisible } = useToggleQuestionCodes()
   const isArrayByColumn =
     questionThemeName === getQuestionTypeInfo().ARRAY_COLUMN.theme
   const showCode =
-    isFocused && showQuestionCode && showQNumCode?.showNumber && scaleId < 1
+    isFocused && showQuestionCode && areCodesVisible && scaleId < 1
 
   return (
     <div>
@@ -65,7 +66,7 @@ export const ArrayRow = ({
           }
         )}
       >
-        {!(isSurveyActive && itemsKey === 'subquestions') && (
+        {isChildUpdateAllowed && (
           <div
             className="cursor-pointer remove-option-button action-item-button remove row"
             onClick={removeItem}
@@ -81,8 +82,9 @@ export const ArrayRow = ({
         )}
         <div className="array-question-code">
           {showCode && (
-            <SubquestionCodeInput
-              isSurveyActive={isSurveyActive}
+            <CodeInput
+              isAnswerCode={isAnswer}
+              isEditable={isChildUpdateAllowed}
               code={code}
               onChange={(e) => handleCodeUpdate(e.target.value, index)}
             />
@@ -90,19 +92,19 @@ export const ArrayRow = ({
         </div>
 
         <TooltipContainer
-          showTip={isSurveyActive}
+          showTip={!isChildUpdateAllowed}
           tip={getTooltipMessages().ACTIVE_DISABLED}
         >
           <div
             className={classNames('action-item-button drag row', {
-              'cursor-not-allowed': isSurveyActive,
+              'cursor-not-allowed': !isChildUpdateAllowed,
             })}
           >
             <div
               {...provided.dragHandleProps}
               className={classNames({
                 'd-none': !isFocused || !showContentEditor || isNoAnswer,
-                'disabled': isSurveyActive,
+                'disabled': !isChildUpdateAllowed,
               })}
             >
               <DragIcon className="text-secondary fill-current" />
@@ -114,7 +116,7 @@ export const ArrayRow = ({
             minWidth: showContentEditor
               ? highestWidth +
                 ARRAY_ROW_LABEL_INSET +
-                (isNoAnswer && isFocused && showQNumCode?.showNumber ? 90 : 0)
+                (isNoAnswer && isFocused && areCodesVisible ? 90 : 0)
               : '100px',
             maxWidth: !showContentEditor && '100px',
             display: showContentEditor ? 'flex' : 'none',

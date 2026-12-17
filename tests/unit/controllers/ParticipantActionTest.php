@@ -420,6 +420,342 @@ class ParticipantActionTest extends TestBaseClass
     }
 
     /**
+     * A new attribute can't get the name of a participants table column: the user gets an error and nothing is saved.
+     *
+     * @return void
+     */
+    public function testEditAttributeNameRefusesReservedName()
+    {
+        $attributeCount = \ParticipantAttributeName::model()->count();
+
+        \Yii::app()->session['loginID'] = 1;
+        $called = $this->runParticipantsAction('editAttributeName', [
+            'oper' => 'new',
+            'ParticipantAttributeName' => [
+                'defaultname' => 'Email',
+                'attribute_type' => 'TB',
+                'encrypted' => '0',
+                'visible' => '1',
+            ],
+            'ParticipantAttributeNameLanguages' => ['en' => 'Email'],
+        ]);
+
+        $this->assertEquals('outputError', $called);
+        $this->assertEquals($attributeCount, \ParticipantAttributeName::model()->count());
+    }
+
+    /**
+     * Core attributes can't be edited with editAttributeName, which would turn them into custom attributes.
+     *
+     * @return void
+     */
+    public function testEditAttributeNameRefusesCoreAttribute()
+    {
+        $coreAttribute = new \ParticipantAttributeName();
+        $coreAttribute->setAttributes([
+            'attribute_type' => 'TB',
+            'defaultname' => 'test20955core',
+            'visible' => 'TRUE',
+            'encrypted' => 'N',
+            'core_attribute' => 'Y',
+        ], false);
+        $this->assertTrue($coreAttribute->save(false), 'Saved core attribute');
+        $attributeId = (int) $coreAttribute->attribute_id;
+
+        \Yii::app()->session['loginID'] = 1;
+        try {
+            $called = $this->runParticipantsAction('editAttributeName', [
+                'oper' => 'edit',
+                'ParticipantAttributeName' => [
+                    'attribute_id' => (string) $attributeId,
+                    'defaultname' => 'test20955core',
+                    'attribute_type' => 'TB',
+                    'encrypted' => '1',
+                    'visible' => '1',
+                ],
+            ]);
+
+            $this->assertEquals('outputError', $called);
+            $attribute = \ParticipantAttributeName::model()->findByPk($attributeId);
+            $this->assertEquals('Y', $attribute->core_attribute);
+            $this->assertEquals('N', $attribute->encrypted);
+        } finally {
+            \Yii::app()->db->createCommand()->delete(
+                '{{participant_attribute_names}}',
+                'attribute_id = :attribute_id',
+                [':attribute_id' => $attributeId]
+            );
+        }
+    }
+
+    /**
+     * Copying survey participants to the central database stops before creating anything when a new attribute
+     * gets the name of a participants table column, and tells the user why.
+     *
+     * @return void
+     */
+    public function testAddToCentralRefusesReservedNewAttributeName()
+    {
+        // Keep the survey another test may have imported, tearDownAfterClass() deletes only the tracked one
+        $previousSurvey = self::$testSurvey;
+        $previousSurveyId = self::$surveyId;
+        self::importSurvey(self::$surveysFolder . '/survey_archive_993688_participantBlacklist.lsa');
+        $survey = self::$testSurvey;
+        $attributeCount = \ParticipantAttributeName::model()->count();
+
+        \Yii::app()->session['loginID'] = 1;
+        try {
+            ob_start();
+            $this->runParticipantsAction('addToCentral', [
+                'surveyid' => (string) self::$surveyId,
+                'newarr' => ['attribute_1' => 'test20955ok', 'attribute_2' => 'Email'],
+                'mapped' => [],
+                'overwriteauto' => 'false',
+                'overwriteman' => 'false',
+                'createautomap' => 'false',
+            ]);
+            $output = ob_get_clean();
+
+            $this->assertStringContainsString('alert-danger', $output);
+            $this->assertStringContainsString('&quot;Email&quot;', $output);
+            $this->assertEquals($attributeCount, \ParticipantAttributeName::model()->count());
+        } finally {
+            \Yii::app()->session['loginID'] = 1;
+            $this->assertTrue($survey->delete(), 'Deleted the imported survey');
+            self::$testSurvey = $previousSurvey;
+            self::$surveyId = $previousSurveyId;
+        }
+    }
+
+    /**
+     * A translation with an invalid language code is refused and nothing is saved.
+     *
+     * @return void
+     */
+    public function testEditAttributeNameRefusesInvalidLanguage()
+    {
+        $attributeCount = \ParticipantAttributeName::model()->count();
+
+        \Yii::app()->session['loginID'] = 1;
+        $called = $this->runParticipantsAction('editAttributeName', [
+            'oper' => 'new',
+            'ParticipantAttributeName' => [
+                'defaultname' => 'test20980',
+                'attribute_type' => 'TB',
+                'encrypted' => '0',
+                'visible' => '1',
+            ],
+            'ParticipantAttributeNameLanguages' => ['en' => 'Test', '<b>"x"</b> & y' => 'Test'],
+        ]);
+
+        $this->assertEquals('outputError', $called);
+        $this->assertEquals($attributeCount, \ParticipantAttributeName::model()->count());
+    }
+
+    /**
+     * An interface language LimeSurvey has no language data for can be used for new attributes.
+     *
+     * @dataProvider unlistedLanguageProvider
+     * @param string $code
+     * @return void
+     */
+    public function testUnlistedInterfaceLanguageCanBeUsedForNewAttributes($code)
+    {
+        $adminLanguage = \Yii::app()->session['adminlang'];
+        \Yii::app()->session['loginID'] = 1;
+        \Yii::app()->session['adminlang'] = $code;
+        $attributeIds = [];
+        try {
+            $called = $this->runParticipantsAction('editAttributeName', [
+                'oper' => 'new',
+                'ParticipantAttributeName' => [
+                    'defaultname' => 'test20980modal',
+                    'attribute_type' => 'TB',
+                    'encrypted' => '0',
+                    'visible' => '1',
+                ],
+                'ParticipantAttributeNameLanguages' => [$code => 'Test'],
+            ]);
+            $attribute = \ParticipantAttributeName::model()->findByAttributes(['defaultname' => 'test20980modal']);
+            $this->assertEquals('outputSuccess', $called);
+            $this->assertNotNull($attribute);
+            $attributeIds[] = $attribute->attribute_id;
+
+            $attributeIds[] = \ParticipantAttributeName::model()->storeAttributeCSV([
+                'attribute_type' => 'TB',
+                'defaultname' => 'test20980csv',
+                'visible' => 'FALSE',
+            ]);
+            $service = new \LimeSurvey\Models\Services\ParticipantAttributeService(
+                new \ParticipantAttributeName(),
+                new \ParticipantAttributeNameLang(),
+                new \ParticipantAttributeValue()
+            );
+            $attributeIds[] = $service->saveParticipantAttribute(['type' => 'TB', 'encrypted' => 'N'], 'test20980copy');
+
+            foreach ($attributeIds as $attributeId) {
+                $this->assertNotNull(
+                    \ParticipantAttributeNameLang::model()->findByPk(['attribute_id' => $attributeId, 'lang' => $code])
+                );
+            }
+        } finally {
+            \Yii::app()->session['adminlang'] = $adminLanguage;
+            foreach (['test20980modal', 'test20980csv', 'test20980copy'] as $name) {
+                foreach (\ParticipantAttributeName::model()->findAllByAttributes(['defaultname' => $name]) as $attribute) {
+                    \ParticipantAttributeNameLang::model()->deleteAllByAttributes(['attribute_id' => $attribute->attribute_id]);
+                    $attribute->delete();
+                }
+            }
+        }
+    }
+
+    /**
+     * Well-formed language codes that are not in getLanguageData().
+     *
+     * @return array<string, string[]>
+     */
+    public static function unlistedLanguageProvider()
+    {
+        return [
+            'shipped translation' => ['ga'],
+            'code with region' => ['en-US'],
+        ];
+    }
+
+    /**
+     * The deprecated saveAttribute action refuses an invalid language code before saving anything.
+     *
+     * @dataProvider invalidLanguagePostProvider
+     * @param array<string, mixed> $post
+     * @return void
+     */
+    public function testSaveAttributeRefusesInvalidLanguage(array $post)
+    {
+        $attributeName = $this->createAttributeName('TRUE', 'N');
+        $controller = \Yii::app()->getController();
+        \Yii::app()->session['loginID'] = 1;
+        \Yii::app()->setController(new class ('admin') extends \CController {
+            /**
+             * Ends the action like the real redirect, without sending anything.
+             *
+             * @param string|array $url Ignored
+             * @param bool $terminate Ignored
+             * @param int $statusCode Ignored
+             * @return void
+             * @throws \CHttpException Always
+             */
+            public function redirect($url, $terminate = true, $statusCode = 302)
+            {
+                throw new \CHttpException(302);
+            }
+        });
+        $_GET['aid'] = $attributeName->attribute_id;
+        try {
+            $this->runParticipantsAction('saveAttribute', $post + [
+                'attribute_type' => 'TB',
+                'defaultname' => 'test20980changed',
+                'visible' => 'TRUE',
+            ]);
+
+            $attribute = \ParticipantAttributeName::model()->findByPk($attributeName->attribute_id);
+            $this->assertEquals('switch_test', $attribute->defaultname);
+            $this->assertCount(0, $attribute->participant_attribute_names_lang);
+        } finally {
+            unset($_GET['aid']);
+            \Yii::app()->setController($controller);
+            \ParticipantAttributeNameLang::model()->deleteAllByAttributes(['attribute_id' => $attributeName->attribute_id]);
+            $attributeName->delete();
+        }
+    }
+
+    /**
+     * The two ways to submit a translation to the saveAttribute action.
+     *
+     * @return array<string, array>
+     */
+    public static function invalidLanguagePostProvider()
+    {
+        return [
+            'lang' => [['lang' => ['<b>x</b>' => 'Test']]],
+            'langdata' => [['langdata' => '<b>x</b>', 'attname' => 'Test']],
+        ];
+    }
+
+    /**
+     * An invalid language code that is already stored is encoded in the attribute modal, and submitting
+     * the fields of the modal saves the attribute.
+     *
+     * @dataProvider storedInvalidLanguageProvider
+     * @param string $code
+     * @param string $encodedCode
+     * @return void
+     */
+    public function testStoredInvalidLanguageIsEncodedInAttributeModal($code, $encodedCode)
+    {
+        $attributeName = $this->createAttributeName('TRUE', 'N');
+        $attributeId = $attributeName->attribute_id;
+        foreach ([$code, 'pap-CW'] as $lang) {
+            \Yii::app()->db->createCommand()->insert('{{participant_attribute_names_lang}}', [
+                'attribute_id' => $attributeId,
+                'attribute_name' => 'Test',
+                'lang' => $lang,
+            ]);
+        }
+
+        \Yii::app()->session['loginID'] = 1;
+        try {
+            $called = $this->runParticipantsAction('openEditAttributeNames', ['attribute_id' => $attributeId], $html);
+
+            $this->assertEquals('output', $called);
+            $this->assertStringContainsString('data-lang="' . $encodedCode . '"', $html);
+            $this->assertStringNotContainsString('<b>', $html);
+            $this->assertStringNotContainsString('&amp;amp;', $html);
+
+            // Submit the language fields like a browser, so PHP parses their names
+            $document = new \DOMDocument();
+            @$document->loadHTML('<?xml encoding="UTF-8">' . $html);
+            $fields = [];
+            foreach ((new \DOMXPath($document))->query('//*[@id="languagesList"]/*[@data-lang]//input') as $input) {
+                $value = $input->getAttribute('type') === 'hidden' ? $input->getAttribute('value') : 'Renamed';
+                $fields[] = urlencode($input->getAttribute('name')) . '=' . urlencode($value);
+            }
+            parse_str(implode('&', $fields), $post);
+            $called = $this->runParticipantsAction('editAttributeName', $post + [
+                'oper' => 'edit',
+                'ParticipantAttributeName' => [
+                    'attribute_id' => (string) $attributeId,
+                    'defaultname' => 'switch_test',
+                    'attribute_type' => 'TB',
+                    'encrypted' => '0',
+                    'visible' => '1',
+                ],
+            ]);
+
+            $this->assertEquals('outputSuccess', $called);
+            $this->assertEquals(2, \ParticipantAttributeNameLang::model()->countByAttributes(['attribute_id' => $attributeId]));
+            $translation = \ParticipantAttributeNameLang::model()->findByPk(['attribute_id' => $attributeId, 'lang' => $code]);
+            $this->assertEquals('Renamed', $translation->attribute_name);
+        } finally {
+            \ParticipantAttributeNameLang::model()->deleteAllByAttributes(['attribute_id' => $attributeId]);
+            $attributeName->delete();
+        }
+    }
+
+    /**
+     * Stored language codes that are not valid, and how they look HTML-encoded.
+     *
+     * @return array<string, string[]>
+     */
+    public static function storedInvalidLanguageProvider()
+    {
+        return [
+            'special characters' => ['<b>"x"</b> & y', '&lt;b&gt;&quot;x&quot;&lt;/b&gt; &amp; y'],
+            'bracket' => ['a]b', 'a]b'],
+            'empty' => ['', ''],
+        ];
+    }
+
+    /**
      * Creates a custom central participant attribute.
      *
      * @param string $visible 'TRUE' or 'FALSE'
@@ -459,10 +795,11 @@ class ParticipantActionTest extends TestBaseClass
      * Runs a ParticipantsAction method with the given POST data.
      *
      * @param string $action Name of the ParticipantsAction method
-     * @param array<string, string> $post
+     * @param array<string, mixed> $post
+     * @param string|null $output Set to the message passed to AjaxHelper::output(), if it was called
      * @return string|null Name of the called AjaxHelper output method
      */
-    private function runParticipantsAction($action, array $post)
+    private function runParticipantsAction($action, array $post, &$output = null)
     {
         \Yii::import('application.controllers.admin.ParticipantsAction', true);
         \Yii::import('application.helpers.admin.ajax_helper', true);
@@ -470,9 +807,11 @@ class ParticipantActionTest extends TestBaseClass
         $dummyAjaxHelper = new class () extends \ls\ajax\AjaxHelper
         {
             public static $called = null;
+            public static $output = null;
             public static function output($msg)
             {
                 self::$called = 'output';
+                self::$output = $msg;
             }
             public static function outputSuccess($msg)
             {
@@ -490,8 +829,10 @@ class ParticipantActionTest extends TestBaseClass
             }
         };
         $dummyAjaxHelper::$called = null;
+        $dummyAjaxHelper::$output = null;
 
-        $participantController = new \ParticipantsAction('dummy');
+        \Yii::import('application.controllers.AdminController', true);
+        $participantController = new \ParticipantsAction(new \AdminController('admin'), 'participants');
         $participantController->setAjaxHelper($dummyAjaxHelper);
 
         $_POST = $post;
@@ -503,6 +844,7 @@ class ParticipantActionTest extends TestBaseClass
             $_POST = [];
         }
 
+        $output = $dummyAjaxHelper::$output;
         return $dummyAjaxHelper::$called;
     }
 

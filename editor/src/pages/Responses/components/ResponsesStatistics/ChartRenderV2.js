@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import classNames from 'classnames'
 import { Card } from 'react-bootstrap'
 
@@ -7,6 +7,7 @@ import {
   isRankingQuestion,
   QT_1_ARRAY_DUAL,
   QT_COLON_ARRAY_NUMBERS,
+  QT_D_DATE,
   QT_K_MULTIPLE_NUMERICAL,
   QT_N_NUMERICAL,
   QT_Q_MULTIPLE_SHORT_TEXT,
@@ -22,6 +23,9 @@ import { ArrayTextTable } from './ArrayTextTable.js'
 import { ResponsesGrid } from './ResponsesGrid.js'
 import { MultiFieldResponsesGrid } from './MultiFieldResponsesGrid.js'
 import { FileUploadTable } from './FileUploadTable.js'
+import { DateTimeCalendar } from './DateTimeCalendar.js'
+import { EncryptedDateTimeCalendar } from './EncryptedDateTimeCalendar.js'
+import { DateTimeTable } from './DateTimeTable.js'
 import {
   BarChart,
   PieChart,
@@ -40,11 +44,14 @@ import {
   TEXT_QUESTION_TYPES,
   getSegmentedCategories,
   getStatisticsGraphsForType,
+  hasOtherAnswers,
+  isOtherItem,
   statisticsGraphs,
   VALUE_TYPE,
   wrapTerm,
 } from './ChartsUtils.js'
 import { QuestionComments } from './QuestionComments.js'
+import { OtherAnswersList } from './OtherAnswersList.js'
 import { CommentsModal } from './CommentsModal.js'
 import {
   ChartOrientationMenu,
@@ -53,6 +60,7 @@ import {
 } from './ChartOrientationMenu.js'
 
 const VIEW = {
+  CALENDAR: 'calendar',
   BAR_CHART: 'bar-chart',
   STACKED_BAR: 'stacked-bar',
   GROUPED_BAR: 'grouped-bar',
@@ -69,6 +77,42 @@ const VIEW = {
 
 const VIEWS = [
   {
+    value: VIEW.CALENDAR,
+    graphType: statisticsGraphs.CALENDAR,
+    label: () => t('Calendar'),
+    icon: () => <i className="ri-calendar-line"></i>,
+    supports: ({ hasDate }) => hasDate,
+    render: ({
+      data,
+      surveyId,
+      question,
+      filters,
+      filterSet,
+      calendarState,
+      onCalendarStateChange,
+    }) =>
+      question?.encrypted ? (
+        <EncryptedDateTimeCalendar
+          surveyId={surveyId}
+          question={question}
+          filters={filters}
+          filterSet={filterSet}
+          calendarState={calendarState}
+          onCalendarStateChange={onCalendarStateChange}
+        />
+      ) : (
+        <DateTimeCalendar
+          surveyId={surveyId}
+          question={question}
+          filters={filters}
+          filterSet={filterSet}
+          stats={data?.[0]?.stats}
+          calendarState={calendarState}
+          onCalendarStateChange={onCalendarStateChange}
+        />
+      ),
+  },
+  {
     value: VIEW.BAR_CHART,
     graphType: statisticsGraphs.BAR_CHART,
     label: () => t('Bar chart'),
@@ -81,6 +125,9 @@ const VIEWS = [
       question,
       hasComments,
       onViewComments,
+      onViewOther,
+      isOtherOpen,
+      otherListId,
       orientation,
     }) => {
       if (isRanking) {
@@ -93,6 +140,9 @@ const VIEWS = [
           isImage={isImage}
           hasComments={hasComments}
           onViewComments={onViewComments}
+          onViewOther={onViewOther}
+          isOtherOpen={isOtherOpen}
+          otherListId={otherListId}
           orientation={orientation}
         />
       )
@@ -140,8 +190,22 @@ const VIEWS = [
     // Comment types keep only Bar/Table/Comments in the quick toggle; pie moves
     // to the meatball menu.
     menuOnly: ({ hasComments }) => hasComments,
-    render: ({ data, valueType, isImage }) => (
-      <PieChart data={data} valueType={valueType} isImage={isImage} />
+    render: ({
+      data,
+      valueType,
+      isImage,
+      onViewOther,
+      isOtherOpen,
+      otherListId,
+    }) => (
+      <PieChart
+        data={data}
+        valueType={valueType}
+        isImage={isImage}
+        onViewOther={onViewOther}
+        isOtherOpen={isOtherOpen}
+        otherListId={otherListId}
+      />
     ),
   },
   {
@@ -240,8 +304,23 @@ const VIEWS = [
       question,
       filters,
       filterSet,
+      onViewOther,
+      isOtherOpen,
+      otherListId,
+      isDate,
+      calendarState,
+      onCalendarStateChange,
     }) =>
-      isFileUpload ? (
+      isDate ? (
+        <DateTimeTable
+          surveyId={surveyId}
+          question={question}
+          filters={filters}
+          filterSet={filterSet}
+          calendarState={calendarState}
+          onCalendarStateChange={onCalendarStateChange}
+        />
+      ) : isFileUpload ? (
         <FileUploadTable
           surveyId={surveyId}
           questionId={question?.qid}
@@ -261,7 +340,14 @@ const VIEWS = [
           scaleHeaders={question?.scaleHeaders}
         />
       ) : (
-        <StatisticsTable data={data} isImage={isImage} valueType={valueType} />
+        <StatisticsTable
+          data={data}
+          isImage={isImage}
+          valueType={valueType}
+          onViewOther={onViewOther}
+          isOtherOpen={isOtherOpen}
+          otherListId={otherListId}
+        />
       ),
   },
   {
@@ -281,6 +367,8 @@ const VIEWS = [
     ),
   },
 ]
+
+const OTHER_ANSWERS_VIEWS = [VIEW.BAR_CHART, VIEW.PIE_CHART, VIEW.TABLE]
 
 const HIDDEN_CHARTS_STORAGE_KEY = 'responses-statistics-hidden-charts'
 
@@ -324,6 +412,7 @@ const getDefaultView = (availableViews, viewContext, chartType) => {
     // Ranking opens on the table; only the table breaks down the ranked places.
     viewContext.isRanking && VIEW.TABLE,
     ...(GRAPH_VIEWS[chartType] ?? []),
+    viewContext.isDate && VIEW.CALENDAR,
     viewContext.isArrayText && VIEW.TABLE,
     viewContext.isArray && !viewContext.isArrayNumbers && VIEW.STACKED_BAR,
     viewContext.isNumerical && VIEW.TABLE,
@@ -347,6 +436,15 @@ const getDefaultView = (availableViews, viewContext, chartType) => {
  *
  * Multiple short text questions show a response list that fetches its own data,
  * so an empty `data` array does not suppress that list.
+ *
+ * @param {Object} props
+ * @param {Object} props.data Chart data.
+ * @param {number} props.index Card index.
+ * @param {number|string} props.surveyId Survey id.
+ * @param {string} props.chartId Chart id.
+ * @param {Object} props.question Question metadata.
+ * @param {string} props.valueType Count or percentage.
+ * @param {Object} props.filters Active statistics filters.
  */
 export const ChartRendererV2 = ({
   data,
@@ -363,8 +461,13 @@ export const ChartRendererV2 = ({
   const isMultipleShortText = question?.type === QT_Q_MULTIPLE_SHORT_TEXT
   const isRanking = isRankingQuestion(question?.themeName)
   const isFileUpload = question?.type === QT_VERTICAL_FILE_UPLOAD
+  const isDate = question?.type === QT_D_DATE
   const availableGraphTypes = getStatisticsGraphsForType(question?.type)
   const [commentsAnswer, setCommentsAnswer] = useState(null)
+  const [isOtherAnswersOpen, setIsOtherAnswersOpen] = useState(false)
+  const otherListId = useId()
+  const otherItem = (data ?? []).find(isOtherItem)
+  const [calendarState, setCalendarState] = useState({})
   const cardRef = useRef(null)
   const isImage = isImageTheme(question?.themeName)
   const hasComments = isCommentQuestionType(question?.type)
@@ -374,8 +477,9 @@ export const ChartRendererV2 = ({
   const isText = TEXT_QUESTION_TYPES.includes(question?.type)
   const isArrayNumbers = question?.type === QT_COLON_ARRAY_NUMBERS
   const isDualScale = question?.type === QT_1_ARRAY_DUAL
+  const hasDate = question?.hasDate !== false
   const effectiveValueType =
-    isArrayNumbers || isRanking ? VALUE_TYPE.COUNT : valueType
+    isArrayNumbers || isRanking || isDate ? VALUE_TYPE.COUNT : valueType
   // No responses for this question when every answer option has a zero count.
   // Array text bypasses this — its table loads its own per-response data.
   const hasResponses =
@@ -392,13 +496,14 @@ export const ChartRendererV2 = ({
     isArrayNumbers,
     isNumerical,
     isMultiNumerical,
+    isDate,
   }
 
   // `supports` narrows views that share a graph type to the data shape they render.
   const availableViews = VIEWS.filter(
     ({ graphType, supports }) =>
       availableGraphTypes.includes(graphType) &&
-      (!supports || supports({ isDualScale }))
+      (!supports || supports({ isDualScale, hasDate }))
   )
   const [view, setView] = useState(() =>
     getDefaultView(availableViews, viewContext, question?.chartType)
@@ -450,7 +555,15 @@ export const ChartRendererV2 = ({
     filters,
     orientation,
     filterSet,
+    isDate,
+    calendarState,
+    onCalendarStateChange: setCalendarState,
     onViewComments: setCommentsAnswer,
+    onViewOther: otherItem
+      ? () => setIsOtherAnswersOpen((isOpen) => !isOpen)
+      : undefined,
+    isOtherOpen: isOtherAnswersOpen,
+    otherListId,
   }
 
   const storageKey = getStorageKey(surveyId, chartId, index)
@@ -539,6 +652,17 @@ export const ChartRendererV2 = ({
               </div>
             )}
             <div>{activeView?.render(renderContext)}</div>
+            {isOtherAnswersOpen &&
+              hasOtherAnswers(otherItem) &&
+              OTHER_ANSWERS_VIEWS.includes(activeView?.value) && (
+                <OtherAnswersList
+                  id={otherListId}
+                  item={otherItem}
+                  onViewComments={
+                    hasComments ? () => setCommentsAnswer('other') : undefined
+                  }
+                />
+              )}
             {toggleOptions.length > 1 && (
               <div className="responses-statistics-chart-toggle">
                 <ToggleButtons
