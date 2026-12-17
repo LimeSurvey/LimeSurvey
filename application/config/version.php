@@ -13,7 +13,7 @@
  */
 
 $config['versionnumber'] = '7.15.1';
-$config['dbversionnumber'] = 726;
+$config['dbversionnumber'] = 727;
 $config['buildnumber'] = '';
 $config['updatable'] = true;
 $config['templateapiversion']  = 3;
