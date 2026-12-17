@@ -136,7 +136,8 @@
                 }
             }
             updateOtherText();
-            cb.addEventListener('change', updateOtherText);
+            /* jQuery: also gets the change the theme triggers when an exclusive option unchecks "other" */
+            $(cb).on('change', updateOtherText);
             /* Typing in the text input checks "other" (handler above, on the same events) */
             inputText.addEventListener('keyup', updateOtherText);
             inputText.addEventListener('focusout', updateOtherText);
