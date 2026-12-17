@@ -324,21 +324,20 @@ class SurveymenuEntries extends LSActiveRecord
     }
 
     /**
-     * Return menu icon
-     * @param $data
+     * Returns the HTML of the menu icon of a menu entry, with the icon name as its accessible name.
+     * @param SurveymenuEntries $data the menu entry
+     * @return string the icon HTML, empty if the entry has no icon type
      **/
     public static function returnMenuIcon($data)
     {
         switch ($data->menu_icon_type) {
             case 'fontawesome':
-                return "<i class='fa fa-" . CHtml::encode($data->menu_icon) . "' aria-hidden='true'></i>"
-                    . "<span class='visually-hidden'>" . CHtml::encode($data->menu_icon) . "</span>";
+                return "<i class='fa fa-" . CHtml::encode($data->menu_icon) . "' role='img' aria-label='" . CHtml::encode($data->menu_icon) . "'></i>";
             case 'image':
                 // The alternative text names the icon (file name without path and extension), like the icon name of the font icons
                 return '<img width="60px" src="' . CHtml::encode($data->menu_icon) . '" alt="' . CHtml::encode(pathinfo((string) $data->menu_icon, PATHINFO_FILENAME)) . '" />';
             case 'remix':
-                return "<i class='icon " . CHtml::encode($data->menu_icon) . "' aria-hidden='true'></i>"
-                    . "<span class='visually-hidden'>" . CHtml::encode($data->menu_icon) . "</span>";
+                return "<i class='icon " . CHtml::encode($data->menu_icon) . "' role='img' aria-label='" . CHtml::encode($data->menu_icon) . "'></i>";
             case '':
                 return "";
             default:
@@ -502,7 +501,7 @@ class SurveymenuEntries extends LSActiveRecord
             ],
             [
                 'name'   => 'user_id',
-                'value'  => '$data->user_id ? CHtml::encode($data->user->full_name) : "<i class=\'ri-subtract-fill\' aria-hidden=\'true\'></i><span class=\'visually-hidden\'>" . gT("None") . "</span>"',
+                'value'  => '$data->user_id ? CHtml::encode($data->user->full_name) : "<i class=\'ri-subtract-fill\' role=\'img\' aria-label=\'" . gT("None") . "\'></i>"',
                 'type'   => 'raw',
                 'filter' => $this->getUserOptions()
             ],
