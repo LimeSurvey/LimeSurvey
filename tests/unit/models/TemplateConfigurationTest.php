@@ -416,6 +416,43 @@ class TemplateConfigurationTest extends TestBaseClass
     }
 
     /**
+     * imageSrc() finds an image whose markup characters were HTML-encoded in the theme options.
+     * @return void
+     */
+    public function testImageSrcFindsImageWithEncodedFileName()
+    {
+        $templateConfiguration = \Template::getInstance('fruity', null, null, false);
+        $generalFile = \Yii::app()->getConfig('userthemerootdir') . '/generalfiles/Test "quoted" <b>.png';
+        $themeFile = \Yii::app()->getConfig('rootdir') . '/themes/survey/vanilla/files/Test "quoted" <b>.png';
+        copy(\Yii::app()->getConfig('rootdir') . '/themes/survey/fruity/files/logo.png', $generalFile);
+        copy(\Yii::app()->getConfig('rootdir') . '/themes/survey/fruity/files/logo.png', $themeFile);
+        try {
+            $output = \Yii::app()->twigRenderer->convertTwigToHtml(
+                '{{ imageSrc(virtual) }}|{{ imageSrc(relative) }}',
+                [
+                    'virtual' => 'image::generalfiles::Test &quot;quoted&quot; &lt;b&gt;.png',
+                    'relative' => './files/Test &quot;quoted&quot; &lt;b&gt;.png',
+                ],
+                $templateConfiguration
+            );
+            $urls = explode('|', $output);
+            $this->assertCount(2, $urls);
+            foreach ($urls as $url) {
+                $this->assertStringEndsWith('/Test%20%22quoted%22%20%3Cb%3E.png', $url);
+            }
+            // Saving the options again keeps the image instead of marking it as invalid
+            \Yii::import('application.helpers.SurveyThemeHelper');
+            $this->assertSame(
+                'image::generalfiles::Test "quoted" <b>.png',
+                \SurveyThemeHelper::sanitizePathInOption('image::generalfiles::Test &quot;quoted&quot; &lt;b&gt;.png', 'fruity')
+            );
+        } finally {
+            unlink($generalFile);
+            unlink($themeFile);
+        }
+    }
+
+    /**
      * Issue #19572: A survey level configuration of a theme other than the survey theme
      * (e.g. set by a plugin in beforeSurveyPage) must inherit from the survey group
      * configuration of that same theme, not from the one of the survey theme.

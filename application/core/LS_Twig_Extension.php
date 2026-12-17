@@ -329,6 +329,14 @@ class LS_Twig_Extension extends AbstractExtension
             // If it's not a virtual path, only paths relative to a theme (and within the theme) are allowed.
             // Recurrence on templates to find the file
             $oTemplate = self::getTemplateForRessource($sImagePath);
+            if (!$oTemplate) {
+                // Theme options of survey owners keep markup characters of image file names HTML-encoded
+                $sDecodedPath = htmlspecialchars_decode((string) $sImagePath, ENT_QUOTES);
+                if ($sDecodedPath !== (string) $sImagePath) {
+                    $sImagePath = $sDecodedPath;
+                    $oTemplate = self::getTemplateForRessource($sImagePath);
+                }
+            }
 
             if ($oTemplate) {
                 $sFullPath = $oTemplate->path . $sImagePath;
