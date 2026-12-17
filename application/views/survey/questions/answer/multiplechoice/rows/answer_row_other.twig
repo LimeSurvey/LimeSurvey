@@ -49,15 +49,17 @@
                     id="answer{{ myfname }}"
                     value="{{ sValue }}"
                     {% if othertextRight is defined and othertextRight|length > 0 %}
-                        aria-labelledby="{% if othertext is not empty %}label-{{ myfname }}-other {% endif %}suffix-{{ myfname }}-other"
+                        aria-labelledby="{% if othertext is not empty %}label-{{ myfname }}-other {% endif %}text-{{ myfname }}-other suffix-{{ myfname }}-other"
                     {% else %}
-                        aria-labelledby="label-{{ myfname }}-other"
+                        aria-labelledby="label-{{ myfname }}-other text-{{ myfname }}-other"
                     {% endif %}
                     {% if otherMandatoryTipId %} aria-describedby="{{ otherMandatoryTipId }}" {% endif %}
                     {% if otherInvalid %} aria-invalid="true" {% endif %}
                     {% if otherInputSize %} size="{{ otherInputSize }}" {% endif %}
                     {% if otherMaxLength %} maxlength="{{ otherMaxLength }}" {% endif %}
                 />
+                {# Name of the text field after the "Other" label: tells it apart from the checkbox #}
+                <span class="visually-hidden" id="text-{{ myfname }}-other">{{ gT("Your answer") }}</span>
             </div>
         </div>
 
