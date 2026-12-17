@@ -105,8 +105,7 @@ App()->getClientScript()->registerScript(
 <!--                        <input type="hidden" id="show_logo-url" data-url="--><?php //echo App()->createUrl('homepageSettings/toggleShowLogoStatus'); ?><!--"/>-->
 <!--                    </div>-->
 
-                    <?php // Label of the On/Off button group (there is no single field it could be a <label> for) ?>
-                    <span class="col-md-4 col-form-label" id="show_last_survey_and_question-label"><?php eT("Show last visited survey and question:"); ?> </span>
+                    <label class="col-md-4 col-form-label" id="show_last_survey_and_question-label"><?php eT("Show last visited survey and question:"); ?> </label>
                     <div class="col-md-2">
                         <?php $this->widget('ext.ButtonGroupWidget.ButtonGroupWidget', [
                             'name'          => 'show_last_survey_and_question',
