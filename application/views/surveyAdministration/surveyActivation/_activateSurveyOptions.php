@@ -40,8 +40,8 @@ $optionsOnOff = ['Y' => gT('On'), 'N' => gT('Off')];
     <!-- Anonymized responses -->
     <div class='col-md-6'>
         <div class="ex-form-group mb-3">
-            <?php // Label of the radio button group below (there is no single field it could be a <label> for) ?>
-            <span class="form-label" id="activate-anonymized-label"><?php eT("Anonymized responses"); ?></span>
+            <?php // Names the radio button group below through aria-labelledby (no "for": the group has no single field) ?>
+            <label class="form-label" id="activate-anonymized-label"><?php eT("Anonymized responses"); ?></label>
             <?php // A button, so the tooltip is also shown with the keyboard (on focus); its text is the name of the button ?>
             <button type="button" class="btn btn-sm btn-link p-0 align-baseline text-body"
                data-bs-toggle="tooltip"
@@ -65,8 +65,8 @@ $optionsOnOff = ['Y' => gT('On'), 'N' => gT('Off')];
     <!-- Date Stamp -->
     <div class='col-md-6'>
         <div class="ex-form-group mb-3">
-            <?php // Label of the radio button group below (there is no single field it could be a <label> for) ?>
-            <span class="form-label" id="activate-datestamp-label"><?php eT("Date stamp"); ?></span>
+            <?php // Names the radio button group below through aria-labelledby (no "for": the group has no single field) ?>
+            <label class="form-label" id="activate-datestamp-label"><?php eT("Date stamp"); ?></label>
             <?php // A button, so the tooltip is also shown with the keyboard (on focus); its text is the name of the button ?>
             <button type="button" class="btn btn-sm btn-link p-0 align-baseline text-body"
                data-bs-toggle="tooltip"
@@ -90,8 +90,8 @@ $optionsOnOff = ['Y' => gT('On'), 'N' => gT('Off')];
 <div class="row">
     <div class='col-md-6'>
         <div class="ex-form-group mb-3">
-            <?php // Label of the radio button group below (there is no single field it could be a <label> for) ?>
-            <span class="form-label" id="activate-ipaddr-label"><?php eT("Save IP address"); ?></span>
+            <?php // Names the radio button group below through aria-labelledby (no "for": the group has no single field) ?>
+            <label class="form-label" id="activate-ipaddr-label"><?php eT("Save IP address"); ?></label>
             <?php // A button, so the tooltip is also shown with the keyboard (on focus); its text is the name of the button ?>
             <button type="button" class="btn btn-sm btn-link p-0 align-baseline text-body"
                data-bs-toggle="tooltip"
@@ -112,8 +112,8 @@ $optionsOnOff = ['Y' => gT('On'), 'N' => gT('Off')];
     </div>
     <div class='col-md-6'>
         <div class="ex-form-group mb-3">
-            <?php // Label of the radio button group below (there is no single field it could be a <label> for) ?>
-            <span class="form-label" id="activate-ipanonymize-label"><?php eT("Anonymize IP address"); ?></span>
+            <?php // Names the radio button group below through aria-labelledby (no "for": the group has no single field) ?>
+            <label class="form-label" id="activate-ipanonymize-label"><?php eT("Anonymize IP address"); ?></label>
             <?php // A button, so the tooltip is also shown with the keyboard (on focus); its text is the name of the button ?>
             <button type="button" class="btn btn-sm btn-link p-0 align-baseline text-body"
                data-bs-toggle="tooltip"
@@ -137,8 +137,8 @@ $optionsOnOff = ['Y' => gT('On'), 'N' => gT('Off')];
 <div class="row">
     <div class='col-md-6'>
         <div class="ex-form-group mb-3">
-            <?php // Label of the radio button group below (there is no single field it could be a <label> for) ?>
-            <span class="form-label" id="activate-savetimings-label"><?php eT("Save timings"); ?></span>
+            <?php // Names the radio button group below through aria-labelledby (no "for": the group has no single field) ?>
+            <label class="form-label" id="activate-savetimings-label"><?php eT("Save timings"); ?></label>
             <?php // A button, so the tooltip is also shown with the keyboard (on focus); its text is the name of the button ?>
             <button type="button" class="btn btn-sm btn-link p-0 align-baseline text-body"
                data-bs-toggle="tooltip"
@@ -159,8 +159,8 @@ $optionsOnOff = ['Y' => gT('On'), 'N' => gT('Off')];
     </div>
     <div class='col-md-6'>
         <div class="ex-form-group mb-3">
-            <?php // Label of the radio button group below (there is no single field it could be a <label> for) ?>
-            <span class="form-label" id="activate-refurl-label"><?php eT("Save referrer URL"); ?></span>
+            <?php // Names the radio button group below through aria-labelledby (no "for": the group has no single field) ?>
+            <label class="form-label" id="activate-refurl-label"><?php eT("Save referrer URL"); ?></label>
             <?php // A button, so the tooltip is also shown with the keyboard (on focus); its text is the name of the button ?>
             <button type="button" class="btn btn-sm btn-link p-0 align-baseline text-body"
                data-bs-toggle="tooltip"
@@ -183,8 +183,8 @@ $optionsOnOff = ['Y' => gT('On'), 'N' => gT('Off')];
 <div class="row">
     <div class='col-md-6'>
         <div class="ex-form-group mb-3">
-            <?php // Label of the radio button group below (there is no single field it could be a <label> for) ?>
-            <span class="form-label" id="activate-savequotaexit-label"><?php eT("Save quota exit"); ?></span>
+            <?php // Names the radio button group below through aria-labelledby (no "for": the group has no single field) ?>
+            <label class="form-label" id="activate-savequotaexit-label"><?php eT("Save quota exit"); ?></label>
             <?php // A button, so the tooltip is also shown with the keyboard (on focus); its text is the name of the button ?>
             <button type="button" class="btn btn-sm btn-link p-0 align-baseline text-body"
                data-bs-toggle="tooltip"
