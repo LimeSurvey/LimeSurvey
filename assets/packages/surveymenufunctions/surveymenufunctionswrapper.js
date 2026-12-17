@@ -26,10 +26,28 @@ function runActions(targetCreateModal, targetGrid, urls)
         alert.trigger('focus');
     };
 
+    // The request for the form of the dialog that is still loading
+    var formRequest = null;
+
     var _editCreateModal = function (callback, postData) {
         postData = postData || {};
         var modalContent = $(targetCreateModal).find('.modal-content');
-        modalContent.load(urls.loadSurveyEntryFormUrl, postData, function (response, status, xhr) {
+        // The dialog only opens once its form has loaded: a click on another entry meanwhile wins,
+        // so the dialog never opens with the form of an entry clicked before
+        if (formRequest) {
+            formRequest.abort();
+        }
+        $('body').css('cursor', 'progress');
+        formRequest = $.post(urls.loadSurveyEntryFormUrl, postData);
+        formRequest.always(function (response, status) {
+            if (status === 'abort') {
+                return;
+            }
+            formRequest = null;
+            $('body').css('cursor', '');
+            if (status === 'success') {
+                modalContent.html(response);
+            }
             modalContent.find('form').on('submit', function (evt) {
                 evt.preventDefault();
                 var form = $(this);
