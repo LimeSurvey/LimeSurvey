@@ -72,6 +72,11 @@ function runActions(targetCreateModal, targetGrid, urls)
                     }
                 });
             });
+            // The admin may have left the tab of the dialog while the form loaded (e.g. for the survey menus tab):
+            // opened in the hidden tab, its backdrop would block the visible page
+            if (!$(targetCreateModal).parent().is(':visible')) {
+                return;
+            }
             // Opened only now: the dialog is labelled by the title of the loaded form
             $(targetCreateModal).modal('show');
         });
