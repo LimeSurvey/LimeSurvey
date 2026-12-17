@@ -138,6 +138,8 @@
             updateOtherText();
             /* jQuery: also gets the change the theme triggers when an exclusive option unchecks "other" */
             $(cb).on('change', updateOtherText);
+            /* The automatic exclusive option unchecks "other" without a change event: check again when the row is enabled or disabled */
+            $(item).on('relevance:on relevance:off', updateOtherText);
             /* Typing in the text input checks "other" (handler above, on the same events) */
             inputText.addEventListener('keyup', updateOtherText);
             inputText.addEventListener('focusout', updateOtherText);
