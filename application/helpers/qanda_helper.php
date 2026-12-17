@@ -295,6 +295,14 @@ function validation_message($ia, $show)
 }
 
 // TMSW Validation -> EM
+/**
+ * Set the message of the mandatory popup for the question, if the question is not answered.
+ * Called for every question on the page: The message of the previous questions is kept in global variables.
+ *
+ * @param array $ia The question info array (qid, sgqa, title, text, type, gid, mandatory, ...)
+ * @param array|null $notanswered The list of not answered subquestions of the page, null if not checked
+ * @return array|false Array of the popup type ('Y', 'S' or false) and the popup message (string or false), false if $notanswered is not an array
+ */
 function mandatory_popup($ia, $notanswered = null)
 {
     global $mandatorypopup, $popup;
@@ -305,6 +313,14 @@ function mandatory_popup($ia, $notanswered = null)
         unset($notanswered);
     }
     if (isset($notanswered) && is_array($notanswered)) {
+        // Only a question that is not answered may set the message: An answered mandatory question must leave it untouched
+        $qinfo = LimeExpressionManager::GetQuestionStatus($ia[0]);
+        if (empty($qinfo['mandViolation'])) {
+            return array(
+                isset($mandatorypopup) ? $mandatorypopup : false,
+                isset($popup) ? $popup : false
+            );
+        }
         //ADD WARNINGS TO QUESTIONS IF THEY WERE MANDATORY BUT NOT ANSWERED
         //POPUP WARNING
         // This function is called for every question on the page, so only soft ('S') and hard ('Y')
