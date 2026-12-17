@@ -70,10 +70,11 @@ function announceMassiveActionResults($modal, $container) {
         $modal.find('.modal-content').first().append($status);
     }
     // Set after the focus change, so the text is read after the name of the focused button
+    window.clearTimeout($status.data('announceTimer'));
     $status.text('');
-    window.setTimeout(function () {
+    $status.data('announceTimer', window.setTimeout(function () {
         $status.text(parts.join('. '));
-    }, 300);
+    }, 300));
 }
 
 /**
@@ -256,7 +257,9 @@ var onClickListAction =  function (e) {
     $modal.on('hidden.bs.modal', function (e) {
         $modalTitle.text($oldModalTitle);               // the modal title
         $modalBody.empty().append($oldModalBody);       // modal body
-        $modal.find('.massive-action-results-status').text('');
+        var $status = $modal.find('.massive-action-results-status');
+        window.clearTimeout($status.data('announceTimer'));
+        $status.text('');
         $modalClose.hide();                             // Hide the 'close' button
         $oldModalButtons.show();                        // Show the 'Yes/No' buttons
 

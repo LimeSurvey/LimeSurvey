@@ -101,10 +101,11 @@ LS.floatingActions = (function () {
             $modal.find('.modal-content').first().append($status);
         }
         // Set after the focus change, so the text is read after the name of the focused button
+        window.clearTimeout($status.data('announceTimer'));
         $status.text('');
-        window.setTimeout(function () {
+        $status.data('announceTimer', window.setTimeout(function () {
             $status.text(parts.join('. '));
-        }, 300);
+        }, 300));
     }
 
     /**
@@ -368,7 +369,9 @@ LS.floatingActions = (function () {
             $modalTitle.text($oldModalTitle);
             $modalBody.empty().append($oldModalBody);
             $modal.find('.modal-footer-results').remove();
-            $modal.find('.massive-action-results-status').text('');
+            var $status = $modal.find('.massive-action-results-status');
+            window.clearTimeout($status.data('announceTimer'));
+            $status.text('');
             $modalClose.hide();
             $oldModalButtons.show();
             var modalGridReload = $modal.data('grid-reload');
