@@ -42,10 +42,6 @@
                 <!-- Prepended extra menus from plugins -->
                 <?php $this->renderPartial("application.libraries.MenuObjects.views._extraMenu", ['extraMenus' => $extraMenus, 'middleSection' => true, 'prependedMenu' => true]); ?>
 
-                <!-- Render the modal for importing a survey -->
-                <?php App()->getClientScript()->registerScriptFile(Yii::app()->getConfig('adminscripts') . 'importSurveyFileUpload.js', LSYii_ClientScript::POS_BEGIN); ?>
-                <?php $this->renderPartial("/surveyAdministration/partial/_modalImportSurvey", []);?>
-
                 <?php App()->getClientScript()->registerScriptFile(Yii::app()->getConfig('adminscripts') . 'copySurvey.js', LSYii_ClientScript::POS_BEGIN); ?>
 
                 <li class="nav-item d-flex" id="surveys-menu-item"><a
@@ -115,3 +111,7 @@
     </div>
 </div>
 </header>
+
+<!-- Render the modal for importing a survey (outside of the menu list, which may only contain list items) -->
+<?php App()->getClientScript()->registerScriptFile(Yii::app()->getConfig('adminscripts') . 'importSurveyFileUpload.js', LSYii_ClientScript::POS_BEGIN); ?>
+<?php $this->renderPartial("/surveyAdministration/partial/_modalImportSurvey", []); ?>

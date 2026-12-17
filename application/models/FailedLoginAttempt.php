@@ -73,6 +73,17 @@ class FailedLoginAttempt extends LSActiveRecord
     }
 
     /**
+     * Deletes the attempts of one type from all IP addresses
+     *
+     * @param string $attemptType The attempt type ('login' or 'token')
+     * @return int The number of deleted rows
+     */
+    public function deleteAllAttempts(string $attemptType): int
+    {
+        return $this->deleteAllByAttributes(['is_frontend' => ($attemptType === self::TYPE_TOKEN)]);
+    }
+
+    /**
      * Check if an IP address is allowed to log in or not
      *
      * @param string $attemptType  The attempt type ('login' or 'token')
