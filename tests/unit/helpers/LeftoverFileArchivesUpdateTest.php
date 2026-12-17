@@ -19,7 +19,8 @@ class LeftoverFileArchivesUpdateTest extends TestBaseClass
     public function testDeletesOnlyLeftoverArchives()
     {
         $originalUploadDir = \Yii::app()->getConfig('uploaddir');
-        $testDir = sys_get_temp_dir() . '/ls-leftoverarchivestest-' . uniqid();
+        // Special characters in the path must be taken literally
+        $testDir = sys_get_temp_dir() . '/ls[prod]-leftoverarchivestest-' . uniqid();
         $filesDir = $testDir . '/upload/surveys/199990/files/';
         $this->assertTrue(mkdir($filesDir, 0777, true));
         $leftovers = ['Files_for_survey_199990.zip', 'Files_for_survey_199990_response_12.zip'];

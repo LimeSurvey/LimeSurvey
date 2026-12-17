@@ -15,13 +15,19 @@ class Update_726 extends DatabaseUpdateBase
     #[\Override]
     public function up()
     {
-        $archives = glob(\Yii::app()->getConfig('uploaddir') . '/surveys/*/files/Files_for_survey_*.zip') ?: [];
-        foreach ($archives as $archive) {
-            if (!preg_match('/^Files_for_survey_\d+(_response_\d+)?\.zip$/', basename($archive))) {
+        $surveysDir = \Yii::app()->getConfig('uploaddir') . '/surveys';
+        foreach (@scandir($surveysDir) ?: [] as $surveyId) {
+            if (!ctype_digit($surveyId)) {
                 continue;
             }
-            if (!@unlink($archive)) {
-                \Yii::log("Could not delete the leftover archive $archive", \CLogger::LEVEL_ERROR, 'application.db.update');
+            $filesDir = "$surveysDir/$surveyId/files";
+            foreach (@scandir($filesDir) ?: [] as $fileName) {
+                if (!preg_match('/^Files_for_survey_\d+(_response_\d+)?\.zip$/', $fileName)) {
+                    continue;
+                }
+                if (!@unlink("$filesDir/$fileName")) {
+                    \Yii::log("Could not delete the leftover archive $filesDir/$fileName", \CLogger::LEVEL_ERROR, 'application.db.update');
+                }
             }
         }
     }
