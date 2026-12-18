@@ -35,7 +35,7 @@ App()->getClientScript()->registerScript(
                     'application.extensions.admin.grid.CLSGridView',
                     [
                         'id' => 'boxes-grid',
-                        'lsCaption' => gT('Dashboard buttons'),
+                        'lsCaption' => gT('Dashboard buttons', 'unescaped'),
                         'dataProvider' => $dataProviderBox->search(),
                         'lsPageSizeCurrentValue' => Yii::app()->user->getState('pageSize', Yii::app()->params['defaultPageSize']),
                         'columns' => [
