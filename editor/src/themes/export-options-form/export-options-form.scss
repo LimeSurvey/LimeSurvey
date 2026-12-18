@@ -116,4 +116,73 @@
       color: $g-900;
     }
   }
+
+  .export-advanced-options-toggle,
+  .export-participant-fields-toggle-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: -0.017em;
+  }
+
+  .export-participant-fields-toggle-all {
+    font-weight: 400;
+    color: $grape-text;
+
+    &:hover,
+    &:focus {
+      color: $grape-text;
+    }
+  }
+
+  .export-advanced-options-toggle {
+    font-weight: 600;
+    color: $g-900;
+    text-decoration: none;
+
+    i {
+      font-size: 20px;
+    }
+  }
+
+  .export-participant-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-self: stretch;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    // The flex gap doesn't apply to a legend, so it gets its own spacing
+    legend {
+      float: none;
+      width: auto;
+      margin-bottom: 8px;
+    }
+
+    // The checkbox itself is styled for all modals in modal.scss
+    .export-participant-field {
+      display: flex;
+      align-items: center;
+      min-width: 140px;
+      min-height: 24px;
+
+      label {
+        margin-bottom: 0;
+        font-family: 'IBM Plex Sans', sans-serif;
+        font-style: normal;
+        font-weight: 400;
+        font-size: 14px;
+        line-height: 20px;
+        letter-spacing: -0.017em;
+        color: $g-900;
+      }
+    }
+  }
 }

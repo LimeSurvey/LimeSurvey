@@ -66,6 +66,7 @@ export const STATES = {
   USER_PERMISSIONS: 'user_permissions',
   HAS_RESPONSES_READ_PERMISSION: 'has_responses_read_permission',
   HAS_RESPONSES_UPDATE_PERMISSION: 'has_responses_update_permission',
+  HAS_PARTICIPANTS_READ_PERMISSION: 'has_participants_read_permission',
   SURVEY_REQUEST_UTC_TIMESTAMP: 'survey_request_utc_timestamp',
   REQUESTED_SURVEY_ID: 'requested_survey_id',
   LOADED_SURVEY_ID: 'loaded_survey_id',

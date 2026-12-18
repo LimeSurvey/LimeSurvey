@@ -88,6 +88,7 @@ $rest['v1/survey-responses-export/$id'] = [
             'language' => ['type' => 'string'],
             'type' => ['type' => 'string'],
             'filterSet' => ['type' => 'array'],
+            'participantFields' => ['type' => 'array'],
         ],
         'responses' => [
             'success' => [
