@@ -33,6 +33,7 @@ export const ArrayQuestion = ({
   handleOnChildDragEnd,
   handleChildCodeUpdate,
   handleChildAssessmentValueUpdate,
+  handleChildRelevanceUpdate,
   isTitleFocused,
 }) => {
   const { addToBuffer } = useBuffer()
@@ -182,6 +183,7 @@ export const ArrayQuestion = ({
               headersHeight={headersHeight}
               showNoAnswer={showNoAnswer && isArrayPointChoice}
               handleChildCodeUpdate={handleChildCodeUpdate}
+              handleChildRelevanceUpdate={handleChildRelevanceUpdate}
               handleChildAssessmentValueUpdate={
                 handleChildAssessmentValueUpdate
               }
@@ -210,7 +212,9 @@ export const ArrayQuestion = ({
               handleUpdateL10ns={handleUpdateL10ns}
               setVerticalEntitiesInfo={setVerticalEntitiesInfo}
               showNoAnswer={showNoAnswer}
+              showRelevanceColumn={!isArrayDualScale}
               handleChildCodeUpdate={handleChildCodeUpdate}
+              handleChildRelevanceUpdate={handleChildRelevanceUpdate}
               handleChildAssessmentValueUpdate={
                 handleChildAssessmentValueUpdate
               }
@@ -301,6 +305,7 @@ export const ArrayQuestion = ({
                 handleUpdateL10ns={handleUpdateL10ns}
                 setVerticalEntitiesInfo={setVerticalEntitiesInfo}
                 handleChildLUpdate={handleChildLUpdate}
+                handleChildRelevanceUpdate={handleChildRelevanceUpdate}
                 istitleFocused={isTitleFocused}
               />
             </div>

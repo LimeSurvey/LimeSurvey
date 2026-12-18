@@ -2,7 +2,15 @@ import { useEffect, useRef } from 'react'
 import { Draggable } from '@hello-pangea/dnd'
 import classNames from 'classnames'
 import { SubquestionCodeInput } from '../subquestionCodeComponents'
-import { useToggleQuestionCodes, useAppState } from 'hooks'
+import {
+  SubquestionRelevanceHeader,
+  SubquestionRelevanceInput,
+} from '../SubquestionRelevance'
+import {
+  useToggleQuestionCodes,
+  useToggleSubquestionRelevance,
+  useAppState,
+} from 'hooks'
 import { Entities, hasTempId, STATES } from 'helpers'
 import { ContentEditor } from 'components/UIComponents'
 import { CloseCircleFillIcon, DragIcon } from 'components/icons'
@@ -17,10 +25,12 @@ export const RankingAdvancedQuestionSubquestions = ({
   qid,
   language,
   handleCodeUpdate,
+  handleRelevanceUpdate = () => {},
   isTitleFocused,
 }) => {
   const subquestionsRef = useRef(null)
   const { areCodesVisible } = useToggleQuestionCodes()
+  const { isRelevanceVisible } = useToggleSubquestionRelevance()
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
 
   useEffect(() => {
@@ -59,6 +69,9 @@ export const RankingAdvancedQuestionSubquestions = ({
 
   return (
     <div>
+      {isFocused && isRelevanceVisible && subquestions.length > 0 && (
+        <SubquestionRelevanceHeader />
+      )}
       {subquestions.map((subquestion, index) => {
         return (
           // Keyed by the subquestion, not its position: A reorder moves the
@@ -108,45 +121,67 @@ export const RankingAdvancedQuestionSubquestions = ({
                           }
                         />
                       )}
-                      <ContentEditor
-                        key={`Ranking-Advanced-Subquestion-${qid}`}
-                        value={L10ns({
-                          l10ns: subquestion.l10ns,
-                          language,
-                          prop: 'question',
-                        })}
-                        update={(value) =>
-                          handleSubquestionUpdate(value, index)
-                        }
-                        placeholder={t('Subquestion option')}
-                        className={classNames(
-                          'choice ranking-advanced-subquestion-content-editor',
-                          {
-                            'focus-element': snapshot.isDragging,
+                      <div className="ranking-advanced-subquestion-editor position-relative d-flex align-items-center">
+                        <ContentEditor
+                          key={`Ranking-Advanced-Subquestion-${qid}`}
+                          value={L10ns({
+                            l10ns: subquestion.l10ns,
+                            language,
+                            prop: 'question',
+                          })}
+                          update={(value) =>
+                            handleSubquestionUpdate(value, index)
                           }
-                        )}
-                        // Focus the child if it's a new child and also if the question is not a new question.
-                        focus={
-                          hasTempId(subquestion.qid) &&
-                          !hasTempId(qid) &&
-                          !isTitleFocused
-                        }
-                        testId="ranking-advanced-subquestion-content-editor"
-                        showToolbar={true}
-                      />
-                    </div>
-                    <div
-                      {...provided.dragHandleProps}
-                      style={{
-                        position: 'absolute',
-                        right: '0',
-                        transform: 'translate(-50%, -50%)',
-                        height: '14px',
-                        width: '14px',
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <DragIcon />
+                          placeholder={t('Subquestion option')}
+                          className={classNames(
+                            'choice ranking-advanced-subquestion-content-editor',
+                            {
+                              'focus-element': snapshot.isDragging,
+                            }
+                          )}
+                          // Focus the child if it's a new child and also if the question is not a new question.
+                          focus={
+                            hasTempId(subquestion.qid) &&
+                            !hasTempId(qid) &&
+                            !isTitleFocused
+                          }
+                          testId="ranking-advanced-subquestion-content-editor"
+                          showToolbar={true}
+                        />
+                        <div
+                          {...provided.dragHandleProps}
+                          style={{
+                            position: 'absolute',
+                            right: '0',
+                            transform: 'translate(-50%, -50%)',
+                            height: '14px',
+                            width: '14px',
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <DragIcon />
+                        </div>
+                      </div>
+                      {isFocused && isRelevanceVisible && (
+                        <SubquestionRelevanceInput
+                          className="ms-auto"
+                          questionId={qid}
+                          code={subquestion.title}
+                          label={L10ns({
+                            l10ns: subquestion.l10ns,
+                            language,
+                            prop: 'question',
+                          })}
+                          relevance={subquestion.relevance}
+                          onUpdate={(value) =>
+                            handleRelevanceUpdate({
+                              newRelevance: value,
+                              childIndex: index,
+                              childArray: subquestions,
+                            })
+                          }
+                        />
+                      )}
                     </div>
                   </div>
                 </div>

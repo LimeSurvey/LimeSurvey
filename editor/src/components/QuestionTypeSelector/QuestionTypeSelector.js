@@ -48,21 +48,29 @@ export const QuestionTypeSelector = ({
     useState([])
   const { categories, questionTypes, isLoaded, isError, refetch } =
     useQuestionTypes()
-  // Until the question types of this installation are loaded, the default ones are shown:
-  // They may contain themes an administrator hid, so they can't be selected yet
-  const isAddingDisabled = disableAddingQuestions || !isLoaded
-
-  // Once loaded, the list can have other items (hidden themes are left out): A kept keyboard selection
-  // could point to another item
-  useEffect(() => {
-    setSelectedItemIndex(-1)
-  }, [isLoaded])
+  // Until the question types of this installation are loaded, the default ones are shown: They may
+  // contain themes an administrator hid, so they can't be selected yet. If they could not be loaded,
+  // the default ones can be selected, so that questions can still be added
+  const isAddingDisabled = disableAddingQuestions || (!isLoaded && !isError)
 
   // getQuestionItemsList leaves out the hidden and, outside dev mode, the dev-only question types,
   // so that the keyboard navigation can't reach them
-  const filteredItemsLists = (
-    canAddQuestions ? getQuestionItemsList(categories, questionTypes) : []
-  ).reduce((result, currentItem) => {
+  const offeredItemsLists = canAddQuestions
+    ? getQuestionItemsList(categories, questionTypes)
+    : []
+  // The offered question types, in their order: They change once the question types of this installation
+  // are loaded (hidden themes are left out), or with a new list, e.g. after a language change
+  const offeredItemsKey = offeredItemsLists
+    .flatMap((list) => list.items.map((item) => `${item.value}:${item.theme}`))
+    .join(',')
+
+  // The keyboard selection is a position in the list: When the list changes, it could point to another
+  // question type, which Enter would then add
+  useEffect(() => {
+    setSelectedItemIndex(-1)
+  }, [isLoaded, isError, offeredItemsKey])
+
+  const filteredItemsLists = offeredItemsLists.reduce((result, currentItem) => {
     const filteredItems = currentItem.items.filter(
       (item) =>
         item.label.toLowerCase().includes(searchTerm.toLowerCase()) &&

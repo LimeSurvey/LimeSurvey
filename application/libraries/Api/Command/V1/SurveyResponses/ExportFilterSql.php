@@ -51,7 +51,7 @@ class ExportFilterSql
         array $resolvedFilters
     ): string {
         return $this->combineSqlFilters(
-            $this->buildLegacySqlFilter($responsesTable, $filters),
+            $this->buildLegacySqlFilter($surveyId, $responsesTable, $filters),
             $this->buildFilterSetSqlFilter($surveyId, $responsesTable, $resolvedFilters)
         );
     }
@@ -101,17 +101,18 @@ class ExportFilterSql
      * The column filters, built as for the native export and turned into a
      * plain condition.
      *
-     * @param string $responsesTable
-     * @param array $filters
-     * @return string
+     * @param int $surveyId The exported survey, so contain filters on encrypted columns match decrypted answers
+     * @param string $responsesTable The survey's responses table, as {{...}} or real name
+     * @param array $filters Column filters, as the responses list sends them
+     * @return string The SQL condition, or an empty string without filters
      */
-    private function buildLegacySqlFilter(string $responsesTable, array $filters): string
+    private function buildLegacySqlFilter(int $surveyId, string $responsesTable, array $filters): string
     {
         if (empty($filters)) {
             return '';
         }
 
-        $criteria = $this->exportSurvey->setFilters($filters)->buildFilterCriteria();
+        $criteria = $this->exportSurvey->setFilters($filters)->buildFilterCriteria($surveyId);
         if ($criteria === null || empty($criteria->condition)) {
             return '';
         }
