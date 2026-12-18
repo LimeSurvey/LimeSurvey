@@ -1,9 +1,11 @@
 {#
 /**
  * This file render the help message when validating
- * @var $message
+ * @var $message : the tips, list items of em_tip.twig and error_tip.twig
  */
 #}
 <div class="ls-questionhelp {{ classes }}" role="alert" {% if id %} id="{{ id }}" {% endif %} >
-    {{ message }}
+    <ul class="list-unstyled mb-0">
+        {{ message }}
+    </ul>
 </div>
