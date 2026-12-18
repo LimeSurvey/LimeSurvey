@@ -15,11 +15,13 @@
 <!-- 5 point choice -->
 <!-- answer -->
 
-<ul class="{{coreClass}} list-unstyled list-group list-group-horizontal" role="radiogroup" aria-labelledby="ls-question-text-{{ name }}" aria-describedby="ls-question-help-{{ name }} ls-question-validation-{{ name }}">
+<div role="radiogroup" aria-labelledby="ls-question-text-{{ name }}" aria-describedby="ls-question-help-{{ name }} ls-question-validation-{{ name }}">
+<ul class="{{coreClass}} list-unstyled list-group list-group-horizontal">
     {% for aRow in aRows %}
         {% include './survey/questions/answer/5pointchoice/rows/item_row.twig' with aRow %}
     {% endfor %}
 </ul>
+</div>
 
 {#/* Value for expression manager javascript (use id) ; no need to submit */#}
 <input type="hidden" name="java{{name}}" id="java{{name}}" disabled value="{{ sessionValue }}" />
