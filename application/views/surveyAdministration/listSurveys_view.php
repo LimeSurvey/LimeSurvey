@@ -33,7 +33,7 @@ echo viewHelper::getViewTestTag('listSurveys');
                     <?php
                     $this->widget('application.extensions.admin.grid.CLSGridView', [
                         'id'               => 'surveygroups--gridview',
-                        'lsCaption'        => gT('List of survey groups'),
+                        'lsCaption'        => gT('List of survey groups', 'unescaped'),
                         'dataProvider'     => $groupModel->search(),
                         'lsAfterAjaxUpdate'          => [],
                         'columns'          => $groupModel->columns,
