@@ -22,17 +22,21 @@ class AdvancedSettingsCategoryTest extends TestBaseClass
         foreach ($toggles as $toggle) {
             $selector = $toggle->getAttribute('data-bs-target') ?: $toggle->getAttribute('href');
             $this->assertMatchesRegularExpression(
-                '/^(#-?[_a-z\x80-\xff][\w\x80-\xff-]*|\[id="[^"\\\\]+"\])$/i',
+                '/^(#-?[_a-z\x80-\xff][\w\x80-\xff-]*|\[id="([^"\\\\]|\\\\.)+"\])$/i',
                 $selector,
                 'The collapse target is not a valid id selector.'
             );
-            $id = $selector[0] === '#' ? substr($selector, 1) : substr($selector, 5, -2);
+            $id = $selector[0] === '#' ? substr($selector, 1) : stripslashes(substr($selector, 5, -2));
             $targets = 0;
             foreach ($xpath->query('//*[contains(@class, "collapse")]/@id') as $attribute) {
                 $targets += $attribute->value === $id ? 1 : 0;
             }
             $this->assertSame(1, $targets, "The selector $selector does not match exactly one element.");
         }
+        $this->assertSame(
+            'advancedSettings[' . strtolower($category) . '][test_attribute]',
+            $xpath->query('//input')->item(0)->getAttribute('name')
+        );
     }
 
     public function categoryProvider(): array
@@ -42,6 +46,8 @@ class AdvancedSettingsCategoryTest extends TestBaseClass
             'space' => ['Custom options'],
             'parentheses' => ['Test (category)'],
             'apostrophe' => ["Tester's options"],
+            'double quotes' => ['Test "category"'],
+            'backslash' => ['Test\\category'],
             'dot, colon and ampersand' => ['1. Size: width & height'],
             'non-latin letters' => ['Настройки'],
         ];

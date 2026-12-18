@@ -1,29 +1,32 @@
 <div id="advanced-options-container">
 <?php foreach ($advancedSettings as $category => $settings) : ?>
-    <?php // Themes and plugins can use any category name: "#id" is not always a valid selector, [id="..."] is. ?>
-    <div class="accordion-item panel-advancedquestionsettings border-top-0 rounded-0" id="<?= CHtml::getIdByName($category); ?>">
-        <h2 class="accordion-header" id="<?= CHtml::getIdByName($category); ?>-heading">
+    <?php
+    // Themes and plugins can use any category name: "#id" is not always a valid selector, [id="..."] is.
+    $categoryId = CHtml::getIdByName($category);
+    ?>
+    <div class="accordion-item panel-advancedquestionsettings border-top-0 rounded-0" id="<?= CHtml::encode($categoryId); ?>">
+        <h2 class="accordion-header" id="<?= CHtml::encode($categoryId); ?>-heading">
             <button
                 class="selector--questionEdit-collapse accordion-button collapsed rounded-0"
-                id="button-collapse-<?= CHtml::getIdByName($category); ?>"
+                id="button-collapse-<?= CHtml::encode($categoryId); ?>"
                 role="button"
                 type="button"
                 data-bs-toggle="collapse"
-                data-bs-target="[id=&quot;collapse-<?= CHtml::getIdByName($category); ?>&quot;]"
+                data-bs-target="[id=&quot;collapse-<?= CHtml::encode(addslashes($categoryId)); ?>&quot;]"
                 data-bs-parent="#accordion"
-                href="#collapse-<?= CHtml::getIdByName($category); ?>"
+                href="#collapse-<?= CHtml::encode($categoryId); ?>"
                 aria-expanded="false"
-                aria-controls="collapse-<?= CHtml::getIdByName($category); ?>"
+                aria-controls="collapse-<?= CHtml::encode($categoryId); ?>"
             >
                 <?= gT($category); ?>
             </button>
         </h2>
         <div
-            id="collapse-<?= CHtml::getIdByName($category); ?>"
+            id="collapse-<?= CHtml::encode($categoryId); ?>"
             class="accordion-collapse collapse"
             data-bs-parent="#accordion"
             role="tabpanel"
-            aria-labelledby="<?= CHtml::getIdByName($category); ?>-heading"
+            aria-labelledby="<?= CHtml::encode($categoryId); ?>-heading"
         >
             <div class="accordion-body">
                 <?php foreach ($settings as $setting) : ?>
