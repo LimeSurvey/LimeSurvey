@@ -175,8 +175,8 @@
         </cssframework>
     </options>
     <optionsOrderReact>
-        <brandlogo category="Logo"/>
-        <brandlogofile category="Logo"/>
+        <brandlogo category="Branding options"/>
+        <brandlogofile category="Branding options"/>
         <font category="Appearance"/>
         <fontcolor category="Appearance"/>
         <bodybackgroundcolor category="Appearance"/>
