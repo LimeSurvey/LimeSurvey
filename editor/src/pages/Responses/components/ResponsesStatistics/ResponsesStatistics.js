@@ -5,6 +5,7 @@ import { useStatistics } from 'hooks'
 import { useIsInViewport } from 'hooks/useInViewport'
 
 import { ResponsesHeader } from '../../ResponsesHeader'
+import { ActiveFilters } from '../ActiveFilters'
 import { TAB_KEYS } from '../../utils'
 import { VALUE_TYPE } from './ChartsUtils'
 import { StatisticsContainer } from './StatisticsContainer.js'
@@ -21,6 +22,12 @@ export const ResponsesStatistics = ({
   questionOptions = [],
   appliedFilters = [],
   setAppliedFilters,
+  filtersExpanded,
+  setFiltersExpanded,
+  onRemoveFilter,
+  timeFrame,
+  setTimeFrame,
+  onClearTimeFrame,
   filterSet = [],
   onFilterError,
 }) => {
@@ -86,6 +93,8 @@ export const ResponsesStatistics = ({
           questionOptions={questionOptions}
           appliedFilters={appliedFilters}
           setAppliedFilters={setAppliedFilters}
+          timeFrame={timeFrame}
+          setTimeFrame={setTimeFrame}
         />
         <ToggleButtons
           id="statistics-value-type"
@@ -94,6 +103,17 @@ export const ResponsesStatistics = ({
           toggleOptions={valueTypeOptions}
         />
       </div>
+      <ActiveFilters
+        className="responses-statistics-active-filters"
+        appliedFilters={appliedFilters}
+        questionOptions={questionOptions}
+        survey={survey}
+        expanded={filtersExpanded}
+        setExpanded={setFiltersExpanded}
+        onRemove={onRemoveFilter}
+        timeFrame={timeFrame}
+        onClearTimeFrame={onClearTimeFrame}
+      />
       {renderContent()}
       <div ref={loadMoreRef} className="responses-statistics-load-more">
         {isFetchingNextPage && <span className="loader"></span>}
