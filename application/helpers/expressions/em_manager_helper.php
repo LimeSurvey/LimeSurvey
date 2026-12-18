@@ -1002,12 +1002,6 @@ class LimeExpressionManager
             $aDictionary = LimeExpressionManager::getLEMqcode2sgqa($surveyId);
             if (!is_null($aDictionary)) {
                 $aDictionary = array_flip($aDictionary);
-                // A question code that is also the field name of another question (code "Q12" and the question
-                // with qid 12) would refer to that other question: keep the field name for these
-                $aFieldNames = $aDictionary;
-                $aDictionary = array_filter($aDictionary, function ($code) use ($aFieldNames) {
-                    return !isset($aFieldNames[$code]);
-                });
             }
         }
         $query = LimeExpressionManager::getConditionsForEM($surveyId, $qid);
