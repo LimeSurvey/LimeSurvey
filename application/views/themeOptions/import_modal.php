@@ -7,8 +7,10 @@
      */
 
 $fileMaxSizeHintId = $importModal . '-file-max-size-hint';
+$importModalTitleId = $importModal . '-title';
 ?>
-<div class="modal fade" tabindex="-1" role="dialog" id="<?php echo $importModal;?>">
+<div class="modal fade" tabindex="-1" role="dialog" aria-modal="true" id="<?php echo $importModal;?>"
+     aria-labelledby="<?php echo CHtml::encode($importModalTitleId . ' ' . $importModalTitleId . '-dialogsr'); ?>">
     <div class="modal-dialog">
         <div class="modal-content">
             <?php echo CHtml::form(
@@ -24,7 +26,7 @@ $fileMaxSizeHintId = $importModal . '-file-max-size-hint';
             <?php
             Yii::app()->getController()->renderPartial(
                 '/layouts/partial_modals/modal_header',
-                ['modalTitle' => gT("Upload and install theme file")]
+                ['modalTitle' => gT("Upload and install theme file"), 'modalTitleId' => $importModalTitleId]
             );
             ?>
                 <div class="modal-body">
@@ -33,9 +35,11 @@ $fileMaxSizeHintId = $importModal . '-file-max-size-hint';
                     <?php if (isset($themeType)) : ?>
                         <input type='hidden' name='theme' value='<?php echo $themeType; ?>'/>
                     <?php endif; ?>
+                    <p class="note"><?php echo sprintf(gT('Fields with %s are required.'), '<span class="required">*</span>'); ?></p>
                     <div class="mb-3">
                         <label for='the_file' class="form-label">
                             <?php eT("Select theme ZIP file:") ?>
+                            <span class="required" aria-hidden="true">*</span>
                         </label>
                         <input
                             id='the_file'
@@ -43,6 +47,7 @@ $fileMaxSizeHintId = $importModal . '-file-max-size-hint';
                             name='the_file'
                             type="file"
                             accept='.zip'
+                            required
                             <?php if (isFileUploadSizeLimited()) : ?>
                             aria-describedby="<?php echo CHtml::encode($fileMaxSizeHintId); ?>"
                             <?php endif; ?>

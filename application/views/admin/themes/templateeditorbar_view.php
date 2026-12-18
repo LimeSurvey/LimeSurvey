@@ -120,7 +120,7 @@ $importModal = false;
             if (Permission::model()->hasGlobalPermission('templates', 'create')) {
                 $message .= ' ' . sprintf(
                     gT('If you want to modify it %s you can extend it%s.'),
-                    "<a href='#' title=\"" . gT("Extend theme") . "\""
+                    "<a href='#' role='button' class='alert-link' title=\"" . gT("Extend theme") . "\""
                     . " onclick=\"javascript: copyprompt('" . gT("Please enter the name for the new theme:") . "', '" . gT("extends_") . "$templatename', '$templatename', 'copy')\">",
                     '</a>'
                 );
