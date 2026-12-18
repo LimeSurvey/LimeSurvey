@@ -44,6 +44,7 @@ var UserManagement = function () {
 
     var triggerModalClose = function () {
         $('#UserManagement-action-modal').find('.modal-content').empty();
+        nameModal();
         $.fn.yiiGridView.update('usermanagement--identity-gridPanel', {});
         $('#UserManagement-action-modal').modal('hide');
     };
@@ -54,8 +55,25 @@ var UserManagement = function () {
      *                           otherwise it could be 'modal-lg' or 'modal-sm' defining the size of
      *                           modal view
      */
+    /**
+     * Name the modal by the title of its content. Without content (closed, loading) the reference
+     * would point to elements that do not exist, then the aria-label of the modal names it.
+     */
+    var nameModal = function () {
+        var modal = $('#UserManagement-action-modal');
+        var ids = ['UserManagement-action-modal-title', 'UserManagement-action-modal-title-dialogsr'].filter(function (id) {
+            return modal.find('#' + id).length > 0;
+        });
+        if (ids.length) {
+            modal.attr('aria-labelledby', ids.join(' '));
+        } else {
+            modal.removeAttr('aria-labelledby');
+        }
+    };
+
     var startModalLoader = function (modalSize) {
         $('#UserManagement-action-modal').find('.modal-content').html(loaderHtml);
+        nameModal();
         let modalDialog = $('#usermanagement-modal-doalog');
         if(modalSize===''){
             modalDialog.removeClass('modal-lg');
@@ -148,6 +166,7 @@ var UserManagement = function () {
                     {
                         $('#UserManagement--modalform').off('submit.USERMANAGERMODAL');
                         $('#UserManagement-action-modal').find('.modal-content').html(result.html);
+                        nameModal();
                         if (!result.hasOwnProperty('html')) {
                             var isDelete = /\/deleteUser/.test($('#UserManagement--modalform').attr('action'));
                             if (isDelete) {
@@ -599,6 +618,7 @@ var UserManagement = function () {
         var modal = $('#UserManagement-action-modal');
         var hasFocus = modal[0] === document.activeElement || $.contains(modal[0], document.activeElement);
         modal.find('.modal-content').html(html);
+        nameModal();
         $('#UserManagement-action-modal-status').text(
             hasFocus ? $('#UserManagement-action-modal-title').text().trim() : ''
         );
