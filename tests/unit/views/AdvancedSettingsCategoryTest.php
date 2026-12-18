@@ -39,6 +39,28 @@ class AdvancedSettingsCategoryTest extends TestBaseClass
         );
     }
 
+    /**
+     * Each label of the on/off switch belongs to its own radio button.
+     *
+     * @dataProvider categoryProvider
+     */
+    public function testSwitchLabelsMatchTheirRadioButton(string $category): void
+    {
+        $xpath = $this->renderCategory($category, 'switch');
+
+        $ids = [];
+        foreach ($xpath->query('//input[@type="radio"]/@id') as $id) {
+            $ids[] = $id->value;
+        }
+        $labels = [];
+        foreach ($xpath->query('//label[contains(@class, "btn")]/@for') as $for) {
+            $labels[] = $for->value;
+        }
+        $baseName = 'advancedSettings[' . strtolower($category) . '][test_attribute]';
+        $this->assertSame([$baseName . '_1', $baseName . '_0'], $ids);
+        $this->assertSame($ids, $labels);
+    }
+
     public function categoryProvider(): array
     {
         return [
@@ -53,12 +75,12 @@ class AdvancedSettingsCategoryTest extends TestBaseClass
         ];
     }
 
-    private function renderCategory(string $category): \DOMXPath
+    private function renderCategory(string $category, string $inputType = 'text'): \DOMXPath
     {
         $setting = [
             'name' => 'test_attribute',
             'category' => $category,
-            'inputtype' => 'text',
+            'inputtype' => $inputType,
             'caption' => 'Test attribute',
             'help' => 'Help of the test attribute',
             'i18n' => false,
