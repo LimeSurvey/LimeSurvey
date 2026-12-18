@@ -30,6 +30,8 @@ use LimeSurvey\PluginManager\PluginEvent;
  *
  * The event has the parameter 'language': The plugin writes the descriptions in this language.
  *
+ * Every plugin type stores its answers like a core text type ('storesLike', see STORAGE_TYPES).
+ *
  * A definition has two parts: The keys of DEFAULTS describe the type, QuestionType::modelsAttributes()
  * returns them. The keys of IMPLEMENTATION_DEFAULTS say how it is implemented, getImplementation()
  * returns them. Other keys are left out.
@@ -61,7 +63,8 @@ class QuestionTypeRegistry
      *      'import' is the Yii alias of the folder with the classes, imported before they are used,
      *      'renderer' renders the question in the survey (extends QuestionBaseRenderer),
      *      'dataSet' provides the question data to the editor (extends QuestionBaseDataSet),
-     *      'storesLike' is the code of the core type whose answers are stored the same way, see getStorageType(),
+     *      'storesLike' is the code of the core type whose answers are stored the same way, required and one of
+     *      STORAGE_TYPES, see getStorageType(),
      *      'themeFolder' is the folder with the config.xml of the base question theme of the type, absolute or
      *      relative to the root directory, see getThemeFolder() and installThemes(). Like a core theme, this
      *      config.xml declares where the new editor offers the type (editorCategory, editorSortOrder), see
@@ -79,6 +82,19 @@ class QuestionTypeRegistry
         'themeFolder'     => null,
         'answerFormatter' => null,
         'exportFormatter' => null,
+    ];
+
+    /**
+     * @var string[] the core types a plugin type can store its answers like ('storesLike'): The text types, whose
+     *      answers core handles through the field map alone. Other core types have more code of their own that
+     *      checks the type of the question, e.g. a ranking when responses are saved, entered, imported and
+     *      exported, so the answers of a plugin type stored like them would break there. Another core type can be
+     *      added once all its code uses getStorageType(), with tests.
+     */
+    public const STORAGE_TYPES = [
+        \Question::QT_S_SHORT_FREE_TEXT,
+        \Question::QT_T_LONG_FREE_TEXT,
+        \Question::QT_U_HUGE_FREE_TEXT,
     ];
 
     /**
@@ -167,8 +183,7 @@ class QuestionTypeRegistry
     /**
      * Return the core question type whose answers are stored like the answers of this question type: The
      * response columns, the expression manager, the exports and the statistics handle the question like a
-     * question of that type. For a core type, an unknown type and a plugin type without 'storesLike', it's
-     * the type itself.
+     * question of that type. For a core type and an unknown type, it's the type itself.
      *
      * A type that no active plugin adds, e.g. the type of a deactivated plugin, keeps the 'storesLike' its
      * base question theme saved when the plugin was active: The response table still has the columns of
@@ -181,7 +196,7 @@ class QuestionTypeRegistry
     {
         $implementations = $this->getPluginTypes()['implementations'];
         if (isset($implementations[$code])) {
-            return $implementations[$code]['storesLike'] ?? $code;
+            return $implementations[$code]['storesLike'];
         }
         if (isset(\QuestionType::coreImplementations()[$code])) {
             return $code;
@@ -428,11 +443,7 @@ class QuestionTypeRegistry
             $value = $definition[$key];
             $themeSettings[$key] = is_bool($value) ? ($value ? '1' : false) : (string) $value;
         }
-        if ($implementation['storesLike'] !== null) {
-            $themeSettings[self::THEME_STORES_LIKE_KEY] = $implementation['storesLike'];
-        } else {
-            unset($themeSettings[self::THEME_STORES_LIKE_KEY]);
-        }
+        $themeSettings[self::THEME_STORES_LIKE_KEY] = $implementation['storesLike'];
         return (string) json_encode($themeSettings);
     }
 
@@ -577,18 +588,19 @@ class QuestionTypeRegistry
                 continue;
             }
             $storesLike = $implementation['storesLike'];
-            if ($storesLike !== null && !in_array($storesLike, $coreCodes, true)) {
-                $this->logInvalidType($code, 'storesLike must be the code of a core question type');
+            if (!in_array($storesLike, self::STORAGE_TYPES, true)) {
+                $this->logInvalidType(
+                    $code,
+                    'storesLike must be one of the core question types ' . implode(', ', self::STORAGE_TYPES)
+                );
                 continue;
             }
             // Only the known keys: QuestionType::applyToQuestion() sets each key as a model property
-            $definition = array_merge(self::DEFAULTS, array_intersect_key($definition, self::DEFAULTS));
-            if ($storesLike !== null) {
-                $definition = array_merge(
-                    $definition,
-                    array_intersect_key($this->getCoreTypes('')[$storesLike], array_flip(self::DATA_KEYS))
-                );
-            }
+            $definition = array_merge(
+                self::DEFAULTS,
+                array_intersect_key($definition, self::DEFAULTS),
+                array_intersect_key($this->getCoreTypes('')[$storesLike], array_flip(self::DATA_KEYS))
+            );
             $definitions[$code] = $definition + ['code' => $code];
             $implementations[$code] = $implementation;
         }

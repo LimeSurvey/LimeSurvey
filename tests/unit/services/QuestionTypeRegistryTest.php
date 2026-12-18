@@ -142,11 +142,16 @@ class QuestionTypeRegistryTest extends TestBaseClass
     public function testMissingOrWrongClassesAreInvalidArguments(): void
     {
         $this->subscribeTestPlugin([
-            'demo_missing'    => ['renderer' => 'RenderMissingDemoClass', 'dataSet' => 'DataSetMissingDemoClass'],
+            'demo_missing'    => [
+                'renderer'   => 'RenderMissingDemoClass',
+                'dataSet'    => 'DataSetMissingDemoClass',
+                'storesLike' => \Question::QT_S_SHORT_FREE_TEXT,
+            ],
             'demo_wrong_base' => [
-                'import'   => 'questiontypes.ShortFreeText.*',
-                'renderer' => 'DataSetShortFreeText',
-                'dataSet'  => 'RenderShortFreeText',
+                'import'     => 'questiontypes.ShortFreeText.*',
+                'renderer'   => 'DataSetShortFreeText',
+                'dataSet'    => 'RenderShortFreeText',
+                'storesLike' => \Question::QT_S_SHORT_FREE_TEXT,
             ],
         ]);
         $question = new \Question();
@@ -176,8 +181,8 @@ class QuestionTypeRegistryTest extends TestBaseClass
 
     /**
      * A plugin adds a question type: It is listed after the core types, with the missing keys filled in
-     * and unknown keys left out, and QuestionType::modelsAttributes() lists it too. Its implementation is
-     * kept apart from its description.
+     * (the data related ones from its storage type) and unknown keys left out, and
+     * QuestionType::modelsAttributes() lists it too. Its implementation is kept apart from its description.
      *
      * @return void
      */
@@ -185,12 +190,12 @@ class QuestionTypeRegistryTest extends TestBaseClass
     {
         $this->subscribeTestPlugin([
             'demo_text' => [
-                'description'  => 'Demo text',
-                'group'        => 'Text questions',
-                'subquestions' => 1,
-                'class'        => 'demo-text',
-                'renderer'     => 'RenderDemoText',
-                'unknownKey'   => 'left out',
+                'description' => 'Demo text',
+                'group'       => 'Text questions',
+                'class'       => 'demo-text',
+                'renderer'    => 'RenderDemoText',
+                'storesLike'  => \Question::QT_S_SHORT_FREE_TEXT,
+                'unknownKey'  => 'left out',
             ],
         ]);
         $registry = new QuestionTypeRegistry();
@@ -201,9 +206,9 @@ class QuestionTypeRegistryTest extends TestBaseClass
             [
                 'description'      => 'Demo text',
                 'group'            => 'Text questions',
-                'subquestions'     => 1,
+                'subquestions'     => 0,
                 'other'            => false,
-                'hasdefaultvalues' => 0,
+                'hasdefaultvalues' => 1,
                 'assessable'       => 0,
                 'answerscales'     => 0,
                 'class'            => 'demo-text',
@@ -216,14 +221,14 @@ class QuestionTypeRegistryTest extends TestBaseClass
                 'import'          => null,
                 'renderer'        => 'RenderDemoText',
                 'dataSet'         => null,
-                'storesLike'      => null,
+                'storesLike'      => \Question::QT_S_SHORT_FREE_TEXT,
                 'themeFolder'     => null,
                 'answerFormatter' => null,
                 'exportFormatter' => null,
             ],
             $registry->getImplementation('demo_text')
         );
-        $this->assertSame('demo_text', $registry->getStorageType('demo_text'), 'Without storesLike, the type stores itself');
+        $this->assertSame(\Question::QT_S_SHORT_FREE_TEXT, $registry->getStorageType('demo_text'));
         $this->assertTrue($registry->has('demo_text'));
         $this->assertArrayHasKey('demo_text', \QuestionType::modelsAttributes());
         $this->assertSame('demo-text', \Question::getQuestionClass('demo_text'));
@@ -238,21 +243,22 @@ class QuestionTypeRegistryTest extends TestBaseClass
     public function testPluginTypeStoresLikeCoreType(): void
     {
         $this->subscribeTestPlugin([
-            'demo_list' => [
-                'description'  => 'Demo list',
-                'subquestions' => 1,
-                'storesLike'   => \Question::QT_L_LIST,
+            'demo_long' => [
+                'description'      => 'Demo long text',
+                'subquestions'     => 1,
+                'hasdefaultvalues' => 0,
+                'storesLike'       => \Question::QT_T_LONG_FREE_TEXT,
             ],
         ]);
         $registry = new QuestionTypeRegistry();
 
-        $list = $registry->get(\Question::QT_L_LIST);
-        $demoList = $registry->get('demo_list');
+        $longText = $registry->get(\Question::QT_T_LONG_FREE_TEXT);
+        $demoLong = $registry->get('demo_long');
         foreach (['subquestions', 'other', 'hasdefaultvalues', 'assessable', 'answerscales'] as $key) {
-            $this->assertSame($list[$key], $demoList[$key], "'$key' is the one of the list question");
+            $this->assertSame($longText[$key], $demoLong[$key], "'$key' is the one of the long free text question");
         }
-        $this->assertSame('Demo list', $demoList['description']);
-        $this->assertSame(\Question::QT_L_LIST, $registry->getStorageType('demo_list'));
+        $this->assertSame('Demo long text', $demoLong['description']);
+        $this->assertSame(\Question::QT_T_LONG_FREE_TEXT, $registry->getStorageType('demo_long'));
         $this->assertSame(\Question::QT_S_SHORT_FREE_TEXT, $registry->getStorageType(\Question::QT_S_SHORT_FREE_TEXT));
         $this->assertSame('unknown_type', $registry->getStorageType('unknown_type'));
     }
@@ -275,22 +281,39 @@ class QuestionTypeRegistryTest extends TestBaseClass
     }
 
     /**
-     * Plugin question types with an invalid code or definition are left out.
+     * Plugin question types with an invalid code or definition are left out. A plugin type must store its answers
+     * like a core text type: Core handles the answers of other core types with code that checks the type of the
+     * question, e.g. a ranking when responses are saved, which a plugin type stored like them would break.
      *
      * @return void
      */
     public function testInvalidPluginTypesAreLeftOut(): void
     {
         $invalidCodes = ['Z', '1digit_first', 'has space', str_repeat('a', 31)];
-        $pluginTypes = array_fill_keys($invalidCodes, ['description' => 'Invalid code']);
+        $pluginTypes = array_fill_keys(
+            $invalidCodes,
+            ['description' => 'Invalid code', 'storesLike' => \Question::QT_S_SHORT_FREE_TEXT]
+        );
         $pluginTypes['no_array'] = 'Not an array';
-        $pluginTypes['bad_renderer'] = ['renderer' => ['not', 'a', 'class name']];
-        $pluginTypes['bad_storage'] = ['storesLike' => 'demo_text'];
-        $pluginTypes[str_repeat('a', 30)] = ['description' => 'Longest valid code'];
+        $pluginTypes['bad_renderer'] = [
+            'renderer'   => ['not', 'a', 'class name'],
+            'storesLike' => \Question::QT_S_SHORT_FREE_TEXT,
+        ];
+        $pluginTypes['no_storage'] = ['description' => 'Without storesLike'];
+        $pluginTypes['plugin_storage'] = ['storesLike' => 'demo_text'];
+        $pluginTypes['ranking_storage'] = ['storesLike' => \Question::QT_R_RANKING];
+        $pluginTypes['list_storage'] = ['storesLike' => \Question::QT_L_LIST];
+        $pluginTypes['multi_storage'] = ['storesLike' => \Question::QT_M_MULTIPLE_CHOICE];
+        $pluginTypes[str_repeat('a', 30)] = [
+            'description' => 'Longest valid code',
+            'storesLike'  => \Question::QT_S_SHORT_FREE_TEXT,
+        ];
+        $pluginTypes['long_storage'] = ['storesLike' => \Question::QT_T_LONG_FREE_TEXT];
+        $pluginTypes['huge_storage'] = ['storesLike' => \Question::QT_U_HUGE_FREE_TEXT];
         $this->subscribeTestPlugin($pluginTypes);
 
         $this->assertSame(
-            [str_repeat('a', 30)],
+            [str_repeat('a', 30), 'long_storage', 'huge_storage'],
             array_keys(array_diff_key((new QuestionTypeRegistry())->getAll(), \QuestionType::coreModelsAttributes()))
         );
     }
@@ -302,8 +325,12 @@ class QuestionTypeRegistryTest extends TestBaseClass
      */
     public function testFirstPluginWinsForTheSameCode(): void
     {
-        $this->subscribeTestPlugin(['demo_text' => ['description' => 'First plugin']]);
-        $this->subscribeTestPlugin(['demo_text' => ['description' => 'Second plugin']]);
+        $this->subscribeTestPlugin(
+            ['demo_text' => ['description' => 'First plugin', 'storesLike' => \Question::QT_S_SHORT_FREE_TEXT]]
+        );
+        $this->subscribeTestPlugin(
+            ['demo_text' => ['description' => 'Second plugin', 'storesLike' => \Question::QT_S_SHORT_FREE_TEXT]]
+        );
 
         $this->assertSame('First plugin', (new QuestionTypeRegistry())->get('demo_text')['description']);
     }
@@ -333,7 +360,12 @@ class QuestionTypeRegistryTest extends TestBaseClass
         $dispatches = 0;
         $this->subscribeTestPlugin(function (string $language) use (&$dispatches) {
             $dispatches++;
-            return ['demo_text' => ['description' => 'Demo text ' . $language]];
+            return [
+                'demo_text' => [
+                    'description' => 'Demo text ' . $language,
+                    'storesLike'  => \Question::QT_S_SHORT_FREE_TEXT,
+                ],
+            ];
         });
         $registry = new QuestionTypeRegistry();
         $language = \Yii::app()->getLanguage();
@@ -359,7 +391,12 @@ class QuestionTypeRegistryTest extends TestBaseClass
     public function testPluginTypesAreDescribedInTheRequestedLanguage(): void
     {
         $this->subscribeTestPlugin(function (string $language) {
-            return ['demo_text' => ['description' => 'Demo text ' . $language]];
+            return [
+                'demo_text' => [
+                    'description' => 'Demo text ' . $language,
+                    'storesLike'  => \Question::QT_S_SHORT_FREE_TEXT,
+                ],
+            ];
         });
         $registry = new QuestionTypeRegistry();
         $language = \Yii::app()->getLanguage();
@@ -481,9 +518,15 @@ class QuestionTypeRegistryTest extends TestBaseClass
     public function testThemeFolderIsAbsolute(): void
     {
         $this->subscribeTestPlugin([
-            'demo_relative' => ['themeFolder' => 'tests/tmp/missing_theme_folder'],
-            'demo_absolute' => ['themeFolder' => '/var/missing_theme_folder'],
-            'demo_none'     => [],
+            'demo_relative' => [
+                'themeFolder' => 'tests/tmp/missing_theme_folder',
+                'storesLike'  => \Question::QT_S_SHORT_FREE_TEXT,
+            ],
+            'demo_absolute' => [
+                'themeFolder' => '/var/missing_theme_folder',
+                'storesLike'  => \Question::QT_S_SHORT_FREE_TEXT,
+            ],
+            'demo_none'     => ['storesLike' => \Question::QT_S_SHORT_FREE_TEXT],
         ]);
         $registry = new QuestionTypeRegistry();
         $rootDir = str_replace('\\', '/', dirname(\Yii::app()->getBasePath()));
@@ -531,7 +574,8 @@ class QuestionTypeRegistryTest extends TestBaseClass
 
     /**
      * When a plugin update changes its type, the installed base theme gets the new settings: Here the type
-     * stored like short free text first, then like multiple short text, which has subquestions.
+     * stored like short free text first, then like long free text. Data related settings that an older version
+     * wrote differently are corrected too.
      *
      * @return void
      */
@@ -544,10 +588,14 @@ class QuestionTypeRegistryTest extends TestBaseClass
                 'demo_changed' => ['storesLike' => \Question::QT_S_SHORT_FREE_TEXT, 'themeFolder' => $themeFolder],
             ]);
             (new QuestionTypeRegistry())->getAll();
+            $theme = \QuestionTheme::model()->findByAttributes(['question_type' => 'demo_changed', 'extends' => '']);
+            $settings = json_decode($theme->settings, true);
+            $settings['subquestions'] = '1';
+            \QuestionTheme::model()->updateByPk($theme->id, ['settings' => json_encode($settings)]);
             // The plugin update: Another subscription, like in the next request after the update
             $this->tearDownTestPlugins();
             $this->subscribeTestPlugin([
-                'demo_changed' => ['storesLike' => \Question::QT_Q_MULTIPLE_SHORT_TEXT, 'themeFolder' => $themeFolder],
+                'demo_changed' => ['storesLike' => \Question::QT_T_LONG_FREE_TEXT, 'themeFolder' => $themeFolder],
             ]);
             (new QuestionTypeRegistry())->getAll();
 
@@ -556,8 +604,8 @@ class QuestionTypeRegistryTest extends TestBaseClass
             );
             $this->assertCount(1, $themes, 'The theme is updated, not installed again');
             $settings = json_decode($themes[0]->settings, true);
-            $this->assertSame(\Question::QT_Q_MULTIPLE_SHORT_TEXT, $settings['storesLike']);
-            $this->assertSame('1', $settings['subquestions']);
+            $this->assertSame(\Question::QT_T_LONG_FREE_TEXT, $settings['storesLike']);
+            $this->assertSame('0', $settings['subquestions']);
         } finally {
             \QuestionTheme::model()->deleteAllByAttributes(['question_type' => 'demo_changed']);
             @unlink($themeFolder . '/config.xml');

@@ -6,13 +6,13 @@ use LimeSurvey\Models\Services\QuestionTypeRegistry;
 
 /**
  * Conditions on a question of a type added by a plugin are converted to relevance like conditions on the core
- * type that stores its answers the same way: The test plugin adds 'registry_test_multi', which stores its answers
- * like multiple choice.
+ * type that stores its answers the same way: The test plugin adds 'registry_test_text', which stores its answers
+ * like short free text.
  */
 class PluginQuestionTypeConditionsTest extends TestBaseClass
 {
     /** @var string the question type code of the test plugin */
-    private const TYPE = 'registry_test_multi';
+    private const TYPE = 'registry_test_text';
 
     /** @var int the survey ID of the imported fixture: Not the one of the other tests that import it */
     private const SURVEY_ID = 731908;
@@ -20,15 +20,15 @@ class PluginQuestionTypeConditionsTest extends TestBaseClass
     /** @var \PluginBase the test plugin */
     private static $plugin;
 
-    /** @var \Question the multiple choice question the condition depends on */
+    /** @var \Question the short free text question the condition depends on */
     private static $sourceQuestion;
 
     /** @var int the ID of the question with the condition */
     private static $qid;
 
     /**
-     * Subscribe the test plugin, import the survey and add a condition on the multiple choice question: The
-     * list question is shown if the first option of the multiple choice question is checked.
+     * Subscribe the test plugin, import the survey and add a condition on the short free text question: The
+     * list question is shown if the answer to the short free text question is "yes".
      *
      * @return void
      */
@@ -48,7 +48,7 @@ class PluginQuestionTypeConditionsTest extends TestBaseClass
             self::SURVEY_ID
         );
         self::$sourceQuestion = \Question::model()->findByAttributes(
-            ['sid' => self::$surveyId, 'parent_qid' => 0, 'title' => 'MultipleChoice']
+            ['sid' => self::$surveyId, 'parent_qid' => 0, 'title' => 'ShortText']
         );
         $listQuestion = \Question::model()->findByAttributes(
             ['sid' => self::$surveyId, 'parent_qid' => 0, 'title' => 'ListRadio']
@@ -59,7 +59,7 @@ class PluginQuestionTypeConditionsTest extends TestBaseClass
             'cqid'       => self::$sourceQuestion->qid,
             'cfieldname' => self::$surveyId . 'X' . self::$sourceQuestion->gid . 'X' . self::$sourceQuestion->qid,
             'method'     => '==',
-            'value'      => 'SQ001',
+            'value'      => 'yes',
             'scenario'   => 1,
         ]);
     }
@@ -89,8 +89,8 @@ class PluginQuestionTypeConditionsTest extends TestBaseClass
     }
 
     /**
-     * The condition "first option checked" becomes the same relevance as on a multiple choice question, which
-     * checks the field of the option, not a comparison of the question with the option code.
+     * The condition "answer is yes" becomes the same relevance as on a short free text question: a comparison of
+     * the answer with the text.
      *
      * @return void
      */
@@ -102,20 +102,17 @@ class PluginQuestionTypeConditionsTest extends TestBaseClass
         try {
             $pluginRelevance = \LimeExpressionManager::ConvertConditionsToRelevance(self::$surveyId, self::$qid);
         } finally {
-            $this->setSourceQuestionType(\Question::QT_M_MULTIPLE_CHOICE);
+            $this->setSourceQuestionType(\Question::QT_S_SHORT_FREE_TEXT);
         }
 
-        $option = \Question::model()->findByAttributes(
-            ['parent_qid' => self::$sourceQuestion->qid, 'title' => 'SQ001']
-        );
-        $optionField = 'Q' . self::$sourceQuestion->qid . '_S' . $option->qid;
         $this->assertIsArray($coreRelevance);
-        $this->assertStringContainsString($optionField . '.NAOK == "Y"', $coreRelevance[self::$qid]);
+        $sourceField = self::$surveyId . 'X' . self::$sourceQuestion->gid . 'X' . self::$sourceQuestion->qid;
+        $this->assertStringContainsString($sourceField . '.NAOK == "yes"', $coreRelevance[self::$qid]);
         $this->assertSame($coreRelevance, $pluginRelevance);
     }
 
     /**
-     * Change the type of the multiple choice question in the database, without the side effects of saving the
+     * Change the type of the short free text question in the database, without the side effects of saving the
      * model (question theme, attributes).
      *
      * @param string $type the new question type
@@ -129,7 +126,7 @@ class PluginQuestionTypeConditionsTest extends TestBaseClass
     }
 
     /**
-     * Create the test plugin: It adds the test type, implemented by the multiple choice classes.
+     * Create the test plugin: It adds the test type, implemented by the short free text classes.
      *
      * @return \PluginBase the test plugin
      */
@@ -157,12 +154,12 @@ class PluginQuestionTypeConditionsTest extends TestBaseClass
             {
                 $this->getEvent()->append('questionTypes', [
                     $this->questionType => [
-                        'description' => 'Demo multiple choice',
-                        'group'       => 'Multiple choice questions',
-                        'import'      => 'questiontypes.MultipleChoice.*',
-                        'renderer'    => 'RenderMultipleChoice',
-                        'dataSet'     => 'DataSetMultipleChoice',
-                        'storesLike'  => \Question::QT_M_MULTIPLE_CHOICE,
+                        'description' => 'Demo short text',
+                        'group'       => 'Text questions',
+                        'import'      => 'questiontypes.ShortFreeText.*',
+                        'renderer'    => 'RenderShortFreeText',
+                        'dataSet'     => 'DataSetShortFreeText',
+                        'storesLike'  => \Question::QT_S_SHORT_FREE_TEXT,
                     ],
                 ]);
             }
