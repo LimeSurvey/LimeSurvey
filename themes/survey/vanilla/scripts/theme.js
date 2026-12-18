@@ -98,7 +98,176 @@ var ThemeScripts = function () {
         });
     };
 
+    /**
+     * Error of a question announced when it happens: the first tip in error of the question is set in its empty role alert (question.twig), empty if none.
+     * The tips get classChangeError or classChangeGood at each ExpressionScript run (each key, each click), the first run at page load included:
+     * ignored until the first action of the participant on the page (capture: before any other handler, whatever the order of the scripts).
+     * Question in error after a failed submit (input-error set by the server): when the focus first enters it, its mandatory tips (no event) or its first tip in error are set.
+     */
+    var announceQuestionErrors = function announceQuestionErrors() {
+        var initialRun = true;
+        var actionEvents = ['keydown', 'mousedown', 'touchstart'];
+        var endInitialRun = function () {
+            initialRun = false;
+            actionEvents.forEach(function (eventName) {
+                document.removeEventListener(eventName, endInitialRun, true);
+            });
+        };
+        actionEvents.forEach(function (eventName) {
+            document.addEventListener(eventName, endInitialRun, true);
+        });
+        $(document).on('classChangeError classChangeGood', '.ls-em-tip', function () {
+            if (initialRun) {
+                return;
+            }
+            var $question = $(this).closest('.question-container');
+            var $alert = $question.find('.ls-question-alert');
+            /* Question view changed by the theme (no alert, or the alert of another question inside): not handled */
+            if ($alert.length !== 1) {
+                return;
+            }
+            /* After the classes of the tips are updated (survey.js), once for all the tips changed during the same ExpressionScript run */
+            clearTimeout($alert.data('alertTimeout'));
+            $alert.data('alertTimeout', setTimeout(function () {
+                var text = $question.find('.ls-em-tip.ls-em-error').not('.ls-question-mandatory').first().text().trim();
+                /* Mandatory tips in the alert while the question is not answered: set again when no other tip is in error */
+                if (text === '' && $question.data('mandatoryAlert')) {
+                    text = $question.data('mandatoryAlert');
+                }
+                /* Only if it changes: the same error is not announced again at each key */
+                if ($alert.text() !== text) {
+                    $alert.text(text);
+                }
+            }, 0));
+        });
+        $(document).on('focusin', '.question-container.input-error', function () {
+            var $question = $(this);
+            var $alert = $question.find('.ls-question-alert');
+            /* Question view changed by the theme (no alert, or the alert of another question inside): not handled */
+            if ($alert.length !== 1) {
+                return;
+            }
+            /* Once: not at each focus of an answer */
+            if ($question.data('errorAnnounced')) {
+                return;
+            }
+            $question.data('errorAnnounced', true);
+            /* All the mandatory tips, as shown (the generic one, then the specific one: check an item, Other text…) */
+            var mandatoryText = $question.find('.ls-question-mandatory').map(function () {
+                return $(this).text().trim();
+            }).get().filter(Boolean).join(' ');
+            var text = mandatoryText || $question.find('.ls-em-tip.ls-em-error').first().text().trim();
+            $question.data('mandatoryAlert', mandatoryText);
+            /* Already set by the ExpressionScript run if the error happened in this page */
+            if ($alert.text() !== text) {
+                $alert.text(text);
+            }
+        });
+        /* Mandatory tip in the alert: no ExpressionScript event when the question is answered, emptied then (except a tip in error) */
+        $(document).on('input change', '.question-container', function () {
+            var $question = $(this);
+            if (!$question.data('mandatoryAlert') || !isAnswered($question)) {
+                return;
+            }
+            $question.data('mandatoryAlert', false);
+            $question.find('.ls-question-alert').text($question.find('.ls-em-tip.ls-em-error').first().text().trim());
+        });
+    };
+
+    /**
+     * Is the answer not in an irrelevant subquestion (filter of jQuery)
+     * @return {boolean}
+     */
+    var isRelevant = function isRelevant() {
+        return !$(this).closest('.ls-irrelevant').length;
+    };
+
+    /**
+     * Is the mandatory list with comment question answered, as ExpressionScript: An item checked or selected, the comment is not needed
+     * @param {jQuery} $question .question-container.list-with-comment
+     * @return {boolean}
+     */
+    var isListWithCommentAnswered = function isListWithCommentAnswered($question) {
+        return $question.find('.radio-item input:radio').is(':checked') ||
+            String($question.find('select.list-question-select').val() || '') !== '';
+    };
+
+    /**
+     * Is the mandatory multiple choice with comments question answered, as ExpressionScript: An item checked or the Other text filled (Other has no checkbox), the comments are not needed
+     * @param {jQuery} $question .question-container.multiple-opt-comments
+     * @return {boolean}
+     */
+    var isMultipleChoiceWithCommentsAnswered = function isMultipleChoiceWithCommentsAnswered($question) {
+        return $question.find('.checkbox-item input:checkbox').filter(isRelevant).is(':checked') ||
+            $question.find('.other-text-item input:text').filter(isRelevant).filter(function () {
+                return String($(this).val() || '').trim() !== '';
+            }).length > 0;
+    };
+
+    /**
+     * Is the mandatory ranking question answered, as ExpressionScript: Each rank filled, only one if min or max answers is set (data-ranking-limited of answer.twig, each rank if the view does not have it)
+     * @param {jQuery} $question .question-container.ranking
+     * @return {boolean}
+     */
+    var isRankingAnswered = function isRankingAnswered($question) {
+        var $ranks = $question.find('.select-item select');
+        var ranked = $ranks.filter(function () {
+            return String($(this).val() || '') !== '';
+        }).length;
+        if ($question.find('[data-ranking-limited="1"]').length) {
+            return ranked > 0;
+        }
+        // Irrelevant choices (array filter) can not be ranked: Not more ranks than relevant choices
+        var $choices = $question.find('.ls-choice');
+        var relevantChoices = $choices.length ? $choices.not('.ls-irrelevant').length : $ranks.length;
+        return ranked >= Math.min($ranks.length, relevantChoices);
+    };
+
+    /**
+     * Is the mandatory question answered
+     * Ranking, list with comment, multiple choice with comments: see their own function
+     * Each text, date and select filled, each group of radio checked, one checkbox checked (in each row of an array). Other text only when its box is checked. Not comment, not the input of the slider widget (…slid: the value is in the other input). Not in irrelevant subquestions.
+     * @param {jQuery} $question .question-container
+     * @return {boolean}
+     */
+    var isAnswered = function isAnswered($question) {
+        if ($question.hasClass('ranking')) {
+            return isRankingAnswered($question);
+        }
+        if ($question.hasClass('list-with-comment')) {
+            return isListWithCommentAnswered($question);
+        }
+        if ($question.hasClass('multiple-opt-comments')) {
+            return isMultipleChoiceWithCommentsAnswered($question);
+        }
+        var requiredSelector = '.text-item:not(.other-text-item):not(.comment-item) input:text:not([name$="slid"]),' +
+            '.text-item:not(.other-text-item):not(.comment-item) textarea,.dropdown-item select,.radio-item input:radio,.checkbox-item input:checkbox,' +
+            '.date-item input.date-control,select.list-question-select';
+        var answered = true;
+        $question.find(requiredSelector).filter(isRelevant).each(function () {
+            var name = this.name;
+            if ($(this).is(':radio')) {
+                answered = answered && $question.find(':radio').filter(function () { return this.name === name; }).is(':checked');
+            } else if ($(this).is(':checkbox')) {
+                /* As ExpressionScript: one box checked in each row of an array, else in the question */
+                var $group = $(this).closest('tr', $question[0]);
+                answered = answered && ($group.length ? $group : $question).find('.checkbox-item input:checkbox').filter(isRelevant).is(':checked');
+            } else {
+                var value = String($(this).val() || '').trim();
+                /* Date in dropdowns: "INVALID" while a part is missing (date.js) */
+                answered = answered && value !== '' && !($(this).is('.date-control') && value === 'INVALID');
+            }
+        });
+        /* Other box checked (multiple choice): its text is needed too, as on the server. In a list, the text of Other is only checked by its ExpressionScript validation (other_comment_mandatory) */
+        $question.find('.other-text-item input:text').filter(isRelevant).each(function () {
+            var otherChecked = $(this).closest('li').find('input:checkbox:checked').length > 0;
+            answered = answered && (!otherChecked || String($(this).val() || '').trim() !== '');
+        });
+        return answered;
+    };
+
     var init = function () {
+        announceQuestionErrors();
 
         /**
          * Code included inside this will only run once the page Document Object Model (DOM) is ready for JavaScript code to execute

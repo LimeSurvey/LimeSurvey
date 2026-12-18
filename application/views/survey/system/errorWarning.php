@@ -7,13 +7,13 @@
 
 ?>
 <?php if (count($aErrors) > 1) : ?>
-<ul class='<?php echo $class ?? "" ?> text-danger list-unstyled inherit-sizes' role='alert'>
+<ul class='<?php echo $class ?? "" ?> text-danger list-unstyled inherit-sizes'>
     <?php foreach ($aErrors as $key => $error) : ?>
     <li><?php echo $error; ?></li>
     <?php endforeach; ?>
 </ul>
 <?php else : ?>
-<p class='<?php echo $class ?? "" ?> text-danger inherit-sizes' role='alert'>
+<p class='<?php echo $class ?? "" ?> text-danger inherit-sizes'>
     <?php echo reset($aErrors); ?>
 </p>
 <?php endif; ?>
