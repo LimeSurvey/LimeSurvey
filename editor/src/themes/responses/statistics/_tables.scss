@@ -83,6 +83,28 @@
   margin-bottom: 24px;
 }
 
+.responses-statistics-array-numbers-table .ls-table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.responses-statistics-array-numbers-table
+  .ls-table__header-content
+  > span:has(.responses-statistics-array-numbers-header) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.responses-statistics-array-numbers-header {
+  display: block;
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
 .responses-statistics-array-text-cell {
   display: -webkit-box;
   -webkit-box-orient: vertical;
