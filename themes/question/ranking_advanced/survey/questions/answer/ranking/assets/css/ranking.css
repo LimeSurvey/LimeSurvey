@@ -51,6 +51,70 @@
     max-height: calc(100% - 1.5em);
 }
 
+/* Buttons visualization: the items keep the width of their content with the buttons to rank without drag-and-drop
+   Not for the items hidden by a filter (.ls-hidden) */
+.ranking-advanced-style .sortable-list .btn.ls-rank-item-body:not(.ls-hidden) {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    vertical-align: top;
+}
+
+/* Buttons to rank without drag-and-drop (see ranking-accessibility.js): below the content of the block,
+   the block gets higher by the height of the buttons to keep the size of its content */
+.ranking-advanced-style .display_block_group .sortable-block.ls-rank-item {
+    padding-bottom: calc(max(1.5rem, 24px) + 0.5rem);
+}
+/* Narrow lists (small phones): the three buttons of a ranked block don't fit in one row, the block gets room for two
+   Two limits, the wider one counts: in px for the minimum size of the buttons (24px),
+   in rem for the buttons that grow with a font size above 16px */
+.ranking-advanced-style .display_block_group {
+    container-type: inline-size;
+}
+@container (max-width: 332px) {
+    .ranking-advanced-style .sortable-rank .sortable-block.ls-rank-item {
+        padding-bottom: calc(2 * max(1.5rem, 24px) + 0.625rem);
+    }
+}
+@container (max-width: 20.75rem) {
+    .ranking-advanced-style .sortable-rank .sortable-block.ls-rank-item {
+        padding-bottom: calc(2 * max(1.5rem, 24px) + 0.625rem);
+    }
+}
+.ranking-advanced-style .display_block_group .sortable-block-content.ls-rank-item-body {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0.25rem;
+}
+.ranking-advanced-style .display_block_group .ls-rank-item-label {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+}
+.ranking-advanced-style .display_block_group .ls-rank-item-label img {
+    max-height: 100%;
+    object-fit: contain;
+}
+.ranking-advanced-style .display_block_group .ls-rank-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.125rem;
+    margin: 0 0 0.25rem;
+}
+.ranking-advanced-style .display_block_group .ls-rank-action {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+/* The blocks are side by side: a better rank is before, not above */
+.ranking-advanced-style .display_block_group .ls-rank-action-up svg,
+.ranking-advanced-style .display_block_group .ls-rank-action-down svg {
+    transform: rotate(-90deg);
+}
+[dir="rtl"] .ranking-advanced-style .display_block_group .ls-rank-action-up svg,
+[dir="rtl"] .ranking-advanced-style .display_block_group .ls-rank-action-down svg {
+    transform: rotate(90deg);
+}
+
 /* Style for the bubbles */
 .ranking-advanced-style .display_bubble_group{
     position: relative;

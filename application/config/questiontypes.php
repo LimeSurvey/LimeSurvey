@@ -35,7 +35,22 @@ return array(
             'scripts/ranking.js',
         ),
         'depends' => array(
-            'jquery','jquery-actual',
+            'jquery','jquery-actual','question-ranking-accessibility',
+        )
+    ),
+    /* ranking question: buttons to rank without drag-and-drop, also used by the ranking_advanced question theme */
+    'question-ranking-accessibility' => array(
+        'devBaseUrl'  => 'assets/packages/questions/ranking/',
+        'basePath' => 'core.questions.ranking',
+        'position' => CClientScript::POS_BEGIN,
+        'css' => array(
+            'css/ranking-accessibility.css',
+        ),
+        'js' => array(
+            'scripts/ranking-accessibility.js',
+        ),
+        'depends' => array(
+            'jquery',
         )
     ),
     /* numeric slider question : numerci question type with slider */

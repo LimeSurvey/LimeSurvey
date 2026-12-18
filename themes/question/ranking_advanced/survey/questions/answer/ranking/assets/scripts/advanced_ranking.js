@@ -35,7 +35,16 @@ var AdvancedRankingQuestion = function (options) {
     };
 
     //define HTML snippets
-    var screenReader = "<div class='visually-hidden'>" + $('#question' + questionId + ' .em_default').html() + "</div><div aria-hidden='true'>" + LSvar.lang.rankadvancedhelp + "</div>"
+    var helpTip = "<div>" + LSvar.lang.rankadvancedhelp + "</div><div>" + LSvar.lang.rankbuttonshelp + "</div>";
+
+    // Buttons to rank without drag-and-drop: keyboard, screen reader, single click or tap
+    var accessibility = RankingAccessibility({
+        questionId: questionId,
+        maxAnswers: max_answers,
+        onChange: function () {
+            updateDragDropRank();
+        }
+    });
 
     //define functions
     var createSorting = function(){
@@ -86,9 +95,9 @@ var AdvancedRankingQuestion = function (options) {
         $(window).on('resize.advancedRanking' + questionId, fixChoiceListHeight);
     },
     fixScreenReaderCompatibility = function(){
-        // Hide the default answers list but display for media oral or screen reader
-        // We are in javascript, then default tip can be replaced
-        $('#question' + questionId + ' .em_default').html(screenReader);
+        // The lists are used by everybody, the dropdowns only keep the values: the default tip (about the dropdowns) can be replaced
+        $('#question' + questionId + ' .em_default').html(helpTip);
+        accessibility.init();
         $('#question' + questionId + ' .answers-list').on("change", ".select-item", 
             {source: false}, 
             function (event, data) {
@@ -160,6 +169,7 @@ var AdvancedRankingQuestion = function (options) {
         $('#sortable-rank-' + questionId + ' .answer-item.sortable-item.ls-choice').removeClass("text-error");
         $('#sortable-choice-' + questionId + ' .answer-item.sortable-item.ls-choice').removeClass("text-error");
         $('#sortable-rank-' + questionId + ' .answer-item.sortable-item.ls-choice:gt(' + (max_answers * 1 - 1) + ')').addClass("text-error");
+        accessibility.refresh();
     },
 
     sortableAlert = function() {
