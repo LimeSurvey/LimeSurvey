@@ -125,7 +125,7 @@ if (typeof PreviewModalScript === 'function') {
           if(/modal/.test(this.options.viewType)){
               $(this.modalItem).on('hide.bs.modal', ()=>{ this.onModalClosed();});
               $(this.modalItem).on('shown.bs.modal', ()=>{ this.onModalShown();});
-              $(`.selector__Item--select-${this.widgetsJsName}:not(.disabled)`).on('click', (ev)=>{this.selectItemClick(ev);});
+              $(`.selector__Item--select-${this.widgetsJsName}:not(.disabled)`).on('click', (ev)=>{ev.preventDefault(); this.selectItemClick(ev);});
               $(`.selector__Item--select-${this.widgetsJsName}:not(.disabled)`).on('keydown', (ev) => {
                   if (ev.key === ' ') {
                       ev.preventDefault();
