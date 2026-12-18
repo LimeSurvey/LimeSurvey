@@ -289,7 +289,7 @@ class QuestionTypeRegistryTest extends TestBaseClass
      */
     public function testInvalidPluginTypesAreLeftOut(): void
     {
-        $invalidCodes = ['Z', '1digit_first', 'has space', str_repeat('a', 31)];
+        $invalidCodes = ['Z', '1digit_first', 'has space', str_repeat('a', 31), "demo_newline\n"];
         $pluginTypes = array_fill_keys(
             $invalidCodes,
             ['description' => 'Invalid code', 'storesLike' => \Question::QT_S_SHORT_FREE_TEXT]
@@ -333,6 +333,36 @@ class QuestionTypeRegistryTest extends TestBaseClass
         );
 
         $this->assertSame('First plugin', (new QuestionTypeRegistry())->get('demo_text')['description']);
+    }
+
+    /**
+     * A plugin can ask the registry while it adds its question types, e.g. for the CSS class of a core type: It
+     * gets the core types, and the event isn't dispatched again.
+     *
+     * @return void
+     */
+    public function testPluginCanAskTheRegistryDuringTheEvent(): void
+    {
+        $dispatches = 0;
+        $classDuringEvent = null;
+        $typesDuringEvent = null;
+        $this->subscribeTestPlugin(
+            function () use (&$dispatches, &$classDuringEvent, &$typesDuringEvent) {
+                $dispatches++;
+                $classDuringEvent = \Question::getQuestionClass(\Question::QT_S_SHORT_FREE_TEXT);
+                $typesDuringEvent = array_keys((new QuestionTypeRegistry())->getAll());
+                return ['demo_text' => ['description' => 'Demo text', 'storesLike' => \Question::QT_S_SHORT_FREE_TEXT]];
+            }
+        );
+
+        $this->assertTrue((new QuestionTypeRegistry())->has('demo_text'));
+        $this->assertSame(1, $dispatches);
+        $this->assertSame('text-short', $classDuringEvent);
+        $this->assertSame(
+            array_keys(\QuestionType::coreModelsAttributes()),
+            $typesDuringEvent,
+            'During the event, the registry has the core types only'
+        );
     }
 
     /**
@@ -417,8 +447,8 @@ class QuestionTypeRegistryTest extends TestBaseClass
 
     /**
      * A plugin type can give the text of its stored answers with a static method. Without one, or when it
-     * can't be called, the registry returns null, and the answer is shown like the answers of the storesLike
-     * type.
+     * can't be called or fails, the registry returns null, and the answer is shown like the answers of the
+     * storesLike type.
      *
      * @return void
      */
@@ -434,6 +464,10 @@ class QuestionTypeRegistryTest extends TestBaseClass
                 'storesLike'      => \Question::QT_T_LONG_FREE_TEXT,
                 'answerFormatter' => self::class . '::missingMethod',
             ],
+            'demo_failing' => [
+                'storesLike'      => \Question::QT_T_LONG_FREE_TEXT,
+                'answerFormatter' => self::class . '::failingFormatter',
+            ],
         ]);
         $registry = new QuestionTypeRegistry();
 
@@ -443,14 +477,15 @@ class QuestionTypeRegistryTest extends TestBaseClass
         );
         $this->assertNull($registry->formatAnswer('demo_plain', 'stored value', 'de'));
         $this->assertNull($registry->formatAnswer('demo_broken', 'stored value', 'de'));
+        $this->assertNull($registry->formatAnswer('demo_failing', 'stored value', 'de'), 'A failing formatter is ignored');
         $this->assertNull($registry->formatAnswer(\Question::QT_T_LONG_FREE_TEXT, 'stored value', 'de'));
         $this->assertNull($registry->formatAnswer('unknown_type', 'stored value', 'de'));
     }
 
     /**
      * A plugin type can give the exported value of its stored answers with a static method, also for a question
-     * that wasn't shown (null). Without one, or when it can't be called, the registry returns null, and the
-     * answer is exported like the answers of the storesLike type.
+     * that wasn't shown (null). Without one, or when it can't be called or fails, the registry returns null, and
+     * the answer is exported like the answers of the storesLike type.
      *
      * @return void
      */
@@ -466,6 +501,10 @@ class QuestionTypeRegistryTest extends TestBaseClass
                 'storesLike'      => \Question::QT_T_LONG_FREE_TEXT,
                 'exportFormatter' => self::class . '::missingMethod',
             ],
+            'demo_failing' => [
+                'storesLike'      => \Question::QT_T_LONG_FREE_TEXT,
+                'exportFormatter' => self::class . '::failingFormatter',
+            ],
         ]);
         $registry = new QuestionTypeRegistry();
 
@@ -479,6 +518,10 @@ class QuestionTypeRegistryTest extends TestBaseClass
         );
         $this->assertNull($registry->formatExportAnswer('demo_plain', 'stored value', 'de'));
         $this->assertNull($registry->formatExportAnswer('demo_broken', 'stored value', 'de'));
+        $this->assertNull(
+            $registry->formatExportAnswer('demo_failing', 'stored value', 'de'),
+            'A failing formatter is ignored'
+        );
         $this->assertNull($registry->formatExportAnswer(\Question::QT_T_LONG_FREE_TEXT, 'stored value', 'de'));
         $this->assertNull($registry->formatExportAnswer('unknown_type', 'stored value', 'de'));
     }
@@ -494,6 +537,17 @@ class QuestionTypeRegistryTest extends TestBaseClass
     public static function formatDemoExportAnswer(?string $value, string $language, array $field): string
     {
         return sprintf('Exported in %s of %s: %s', $language, $field['fieldname'] ?? '', $value ?? 'not shown');
+    }
+
+    /**
+     * The formatter of the 'demo_failing' types in the formatter tests: It fails like a plugin with a bug.
+     *
+     * @return string never, it throws
+     * @throws \RuntimeException always
+     */
+    public static function failingFormatter(): string
+    {
+        throw new \RuntimeException('The demo formatter failed');
     }
 
     /**
@@ -639,6 +693,72 @@ class QuestionTypeRegistryTest extends TestBaseClass
             $this->assertSame('demo_never_installed', $registry->getStorageType('demo_never_installed'));
         } finally {
             \QuestionTheme::model()->deleteAllByAttributes(['question_type' => 'demo_kept']);
+            @unlink($themeFolder . '/config.xml');
+            @rmdir($themeFolder);
+            @rmdir(dirname($themeFolder));
+        }
+    }
+
+    /**
+     * When a parallel request installed the base theme of a plugin type in the meantime, the theme isn't installed
+     * again as a theme that extends the type: There stays one base theme.
+     *
+     * @return void
+     */
+    public function testParallelInstallKeepsOneBaseTheme(): void
+    {
+        $themeFolder = self::$tempFolder . '/question_types/demo_parallel';
+        $this->writeThemeFolder($themeFolder, 'demo_parallel', []);
+        try {
+            $this->subscribeTestPlugin([
+                'demo_parallel' => ['storesLike' => \Question::QT_S_SHORT_FREE_TEXT, 'themeFolder' => $themeFolder],
+            ]);
+            $registry = new QuestionTypeRegistry();
+            // The first request installs the base theme
+            $registry->getAll();
+            // The parallel request had not found it, and installs it too
+            $method = new \ReflectionMethod(QuestionTypeRegistry::class, 'installTheme');
+            $method->setAccessible(true);
+            $method->invoke(
+                $registry,
+                'demo_parallel',
+                $themeFolder,
+                $registry->get('demo_parallel'),
+                $registry->getImplementation('demo_parallel')
+            );
+
+            $themes = \QuestionTheme::model()->findAllByAttributes(['question_type' => 'demo_parallel']);
+            $this->assertCount(1, $themes);
+            $this->assertSame('', (string) $themes[0]->extends);
+        } finally {
+            \QuestionTheme::model()->deleteAllByAttributes(['question_type' => 'demo_parallel']);
+            @unlink($themeFolder . '/config.xml');
+            @rmdir($themeFolder);
+            @rmdir(dirname($themeFolder));
+        }
+    }
+
+    /**
+     * The base theme of a plugin type is not installed from a theme folder outside the root directory: The
+     * installed theme stores its path relative to the root directory, and its question attributes are read from
+     * there. The type itself stays registered.
+     *
+     * @return void
+     */
+    public function testThemeFolderOutsideTheRootIsNotInstalled(): void
+    {
+        $themeFolder = sys_get_temp_dir() . '/ls_question_types_' . uniqid() . '/demo_outside';
+        $this->writeThemeFolder($themeFolder, 'demo_outside', []);
+        try {
+            $this->subscribeTestPlugin([
+                'demo_outside' => ['storesLike' => \Question::QT_S_SHORT_FREE_TEXT, 'themeFolder' => $themeFolder],
+            ]);
+            $registry = new QuestionTypeRegistry();
+
+            $this->assertTrue($registry->has('demo_outside'));
+            $this->assertFalse($registry->hasBaseTheme('demo_outside'));
+        } finally {
+            \QuestionTheme::model()->deleteAllByAttributes(['question_type' => 'demo_outside']);
             @unlink($themeFolder . '/config.xml');
             @rmdir($themeFolder);
             @rmdir(dirname($themeFolder));

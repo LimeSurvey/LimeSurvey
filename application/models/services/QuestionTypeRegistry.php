@@ -66,7 +66,8 @@ class QuestionTypeRegistry
      *      'storesLike' is the code of the core type whose answers are stored the same way, required and one of
      *      STORAGE_TYPES, see getStorageType(),
      *      'themeFolder' is the folder with the config.xml of the base question theme of the type, absolute or
-     *      relative to the root directory, see getThemeFolder() and installThemes(). Like a core theme, this
+     *      relative to the root directory, and inside it: The installed theme stores its path relative to the
+     *      root directory, see getThemeFolder() and installThemes(). Like a core theme, this
      *      config.xml declares where the new editor offers the type (editorCategory, editorSortOrder), see
      *      ReactQuestionTypeConfig,
      *      'answerFormatter' is a static method ('Class::method') that returns a stored answer as plain text for
@@ -111,7 +112,7 @@ class QuestionTypeRegistry
     private const DATA_KEYS = ['subquestions', 'other', 'hasdefaultvalues', 'assessable', 'answerscales'];
 
     /** @var string pattern of a valid plugin question type code */
-    private const PLUGIN_CODE_PATTERN = '/^[A-Za-z][A-Za-z0-9_]{1,29}$/';
+    private const PLUGIN_CODE_PATTERN = '/^[A-Za-z][A-Za-z0-9_]{1,29}\z/';
 
     /** @var array<string, array> the core type definitions per language, see getCoreTypes() */
     private static array $coreTypes = [];
@@ -122,6 +123,13 @@ class QuestionTypeRegistry
      *      collected once per request and language, and again when the subscriptions to the event change
      */
     private static ?array $pluginTypes = null;
+
+    /**
+     * @var bool true while the plugins are asked for their question types: A plugin that asks the registry
+     *      during the event (e.g. for the CSS class of a core type) gets the core types only, instead of
+     *      dispatching the event again and again
+     */
+    private static bool $collectingPluginTypes = false;
 
     /**
      * @var array<string, string> type code => storage type, for the types that no active plugin adds, read from
@@ -246,26 +254,12 @@ class QuestionTypeRegistry
      * @param string $language the language of the text
      * @param array $field the field of the answer, from createFieldMap()
      * @return string|null the answer as plain text (not HTML), or null to show the answer like an answer of the
-     *      'storesLike' type: for a type without 'answerFormatter', or when it returns no string
+     *      'storesLike' type: for a type without 'answerFormatter', or when it can't be called, fails or returns
+     *      no string
      */
     public function formatAnswer(string $code, string $value, string $language, array $field = []): ?string
     {
-        $formatter = $this->getPluginTypes()['implementations'][$code]['answerFormatter'] ?? null;
-        if ($formatter === null) {
-            return null;
-        }
-        // The formatter may be one of the classes of the type
-        \LoadQuestionTypes::load($code);
-        if (!is_callable($formatter)) {
-            \Yii::log(
-                sprintf('The answer formatter "%s" of question type "%s" can not be called', $formatter, $code),
-                \CLogger::LEVEL_WARNING,
-                'application.services.QuestionTypeRegistry'
-            );
-            return null;
-        }
-        $text = call_user_func($formatter, $value, $language, $field);
-        return is_string($text) ? $text : null;
+        return $this->callFormatter('answerFormatter', $code, [$value, $language, $field]);
     }
 
     /**
@@ -278,26 +272,62 @@ class QuestionTypeRegistry
      * @param string $language the language of the text
      * @param array $field the field of the answer, from createFieldMap()
      * @return string|null the value to export (plain text), or null to export the answer like an answer of
-     *      the 'storesLike' type: for a type without 'exportFormatter', or when it returns no string
+     *      the 'storesLike' type: for a type without 'exportFormatter', or when it can't be called, fails or
+     *      returns no string
      */
     public function formatExportAnswer(string $code, ?string $value, string $language, array $field = []): ?string
     {
-        $formatter = $this->getPluginTypes()['implementations'][$code]['exportFormatter'] ?? null;
+        return $this->callFormatter('exportFormatter', $code, [$value, $language, $field]);
+    }
+
+    /**
+     * Call a formatter of a plugin question type ('answerFormatter' or 'exportFormatter'). A formatter that
+     * can't be called or that fails is logged, and the answer is shown or exported like an answer of the
+     * 'storesLike' type: An error in a plugin must not break the response view, a notification or an export.
+     *
+     * @param string $key the implementation key of the formatter
+     * @param string $code the question type code
+     * @param array $arguments the arguments of the formatter: the stored answer, the language and the field
+     * @return string|null the text of the formatter, or null if the type has no formatter, it can't be called,
+     *      it fails or it returns no string
+     */
+    private function callFormatter(string $key, string $code, array $arguments): ?string
+    {
+        $formatter = $this->getPluginTypes()['implementations'][$code][$key] ?? null;
         if ($formatter === null) {
             return null;
         }
         // The formatter may be one of the classes of the type
         \LoadQuestionTypes::load($code);
         if (!is_callable($formatter)) {
-            \Yii::log(
-                sprintf('The export formatter "%s" of question type "%s" can not be called', $formatter, $code),
-                \CLogger::LEVEL_WARNING,
-                'application.services.QuestionTypeRegistry'
-            );
+            $this->logFormatterProblem($key, $formatter, $code, 'can not be called');
             return null;
         }
-        $text = call_user_func($formatter, $value, $language, $field);
+        try {
+            $text = call_user_func_array($formatter, $arguments);
+        } catch (\Throwable $exception) {
+            $this->logFormatterProblem($key, $formatter, $code, 'failed: ' . $exception->getMessage());
+            return null;
+        }
         return is_string($text) ? $text : null;
+    }
+
+    /**
+     * Log a formatter of a plugin question type that can't be used.
+     *
+     * @param string $key the implementation key of the formatter, 'answerFormatter' or 'exportFormatter'
+     * @param string $formatter the formatter, 'Class::method'
+     * @param string $code the question type code
+     * @param string $problem what went wrong
+     * @return void
+     */
+    private function logFormatterProblem(string $key, string $formatter, string $code, string $problem): void
+    {
+        \Yii::log(
+            sprintf('The %s "%s" of question type "%s" %s', $key, $formatter, $code, $problem),
+            \CLogger::LEVEL_WARNING,
+            'application.services.QuestionTypeRegistry'
+        );
     }
 
     /**
@@ -319,7 +349,8 @@ class QuestionTypeRegistry
     /**
      * Return the valid question types added by plugins, with the missing keys filled in. The event is
      * dispatched once per request and language, because the plugins translate the descriptions into the
-     * language of its 'language' parameter, and again when the subscriptions to it change.
+     * language of its 'language' parameter, and again when the subscriptions to it change. While the event runs,
+     * there are no plugin types, see $collectingPluginTypes.
      *
      * @param string|null $language the language of the descriptions, empty for the current language: The
      *      implementations don't depend on it
@@ -330,7 +361,7 @@ class QuestionTypeRegistry
     {
         /** @var \LimeSurvey\PluginManager\PluginManager|null $pluginManager */
         $pluginManager = App()->getComponent('pluginManager');
-        if (!$pluginManager) {
+        if (!$pluginManager || self::$collectingPluginTypes) {
             // The console application can run without plugins
             return ['definitions' => [], 'implementations' => []];
         }
@@ -343,7 +374,12 @@ class QuestionTypeRegistry
         if (!isset(self::$pluginTypes['languages'][$language])) {
             $event = new PluginEvent(self::EVENT);
             $event->set('language', $language);
-            $pluginManager->dispatchEvent($event);
+            self::$collectingPluginTypes = true;
+            try {
+                $pluginManager->dispatchEvent($event);
+            } finally {
+                self::$collectingPluginTypes = false;
+            }
             self::$pluginTypes['languages'][$language] = $this->validatePluginTypes(
                 (array) $event->get('questionTypes')
             );
@@ -397,29 +433,55 @@ class QuestionTypeRegistry
             );
         }
         foreach ($themeFolders as $code => $themeFolder) {
-            try {
-                $metaData = \QuestionTheme::getQuestionMetaData($themeFolder);
-                if ((string) $metaData['questionType'] !== (string) $code) {
-                    $this->logThemeNotInstalled($code, 'its config.xml is for question type ' . $metaData['questionType']);
-                    continue;
-                }
-                $metaData['coreTheme'] = 1;
-                $metaData['settings'] = $this->getThemeSettings(
-                    (string) $metaData['settings'],
-                    $pluginTypes['definitions'][$code],
-                    $pluginTypes['implementations'][$code]
-                );
-                $theme = new \QuestionTheme();
-                $theme->setAttributes(\QuestionTheme::getMetaDataArray($metaData), false);
-                if ($theme->save()) {
-                    $this->removeDuplicateThemes((string) $code);
-                } elseif (!$this->hasBaseTheme((string) $code)) {
-                    // Not when a parallel request installed it in the meantime
-                    $this->logThemeNotInstalled($code, json_encode($theme->errors));
-                }
-            } catch (\Exception $exception) {
-                $this->logThemeNotInstalled($code, $exception->getMessage());
+            $this->installTheme(
+                (string) $code,
+                $themeFolder,
+                $pluginTypes['definitions'][$code],
+                $pluginTypes['implementations'][$code]
+            );
+        }
+    }
+
+    /**
+     * Install the base question theme of a plugin type from its theme folder, see installThemes(). Errors are
+     * logged.
+     *
+     * @param string $code the question type code
+     * @param string $themeFolder the absolute theme folder
+     * @param array $definition the question type definition, see validatePluginTypes()
+     * @param array $implementation the question type implementation, see validatePluginTypes()
+     * @return void
+     */
+    private function installTheme(string $code, string $themeFolder, array $definition, array $implementation): void
+    {
+        // The installed theme stores the path relative to the root directory, and its question attributes are
+        // read from there
+        if (\QuestionTheme::getPathRelativeToRootDir($themeFolder) === $themeFolder) {
+            $this->logThemeNotInstalled($code, 'its theme folder ' . $themeFolder . ' is outside the root directory');
+            return;
+        }
+        try {
+            $metaData = \QuestionTheme::getQuestionMetaData($themeFolder);
+            if ((string) $metaData['questionType'] !== $code) {
+                $this->logThemeNotInstalled($code, 'its config.xml is for question type ' . $metaData['questionType']);
+                return;
             }
+            // Always the base theme: When a parallel request installed it in the meantime, getQuestionMetaData()
+            // makes it a theme that extends the type. Saved as base theme, it is refused as a duplicate name, or
+            // removed by removeDuplicateThemes()
+            $metaData['extends'] = '';
+            $metaData['coreTheme'] = 1;
+            $metaData['settings'] = $this->getThemeSettings((string) $metaData['settings'], $definition, $implementation);
+            $theme = new \QuestionTheme();
+            $theme->setAttributes(\QuestionTheme::getMetaDataArray($metaData), false);
+            if ($theme->save()) {
+                $this->removeDuplicateThemes($code);
+            } elseif (!$this->hasBaseTheme($code)) {
+                // Not when a parallel request installed it in the meantime
+                $this->logThemeNotInstalled($code, json_encode($theme->errors));
+            }
+        } catch (\Exception $exception) {
+            $this->logThemeNotInstalled($code, $exception->getMessage());
         }
     }
 
