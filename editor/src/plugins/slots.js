@@ -16,4 +16,6 @@ export const PLUGIN_SLOTS = {
   TRANSLATIONS_PANEL: 'translations:panel:content',
   FEEDBACK_FORM_OPEN: 'feedback:form:open',
   CONTENT_EDITOR: 'content:editor:extra', // extra logic for editable content ( contentEditable & tinymce)
+  SURVEY_SETTING_ITEM: 'surveysettings:item',
+  SURVEY_SETTINGS_BLOCK: 'surveysettings:block',
 }

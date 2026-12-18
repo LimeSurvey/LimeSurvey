@@ -16,33 +16,45 @@ export const SettingItem = ({
   globalStates,
   noAccessDisabled = false,
 }) => {
+  // extraProps come from a SURVEY_SETTING_ITEM plugin
+  const renderSetting = (extraProps = {}) => (
+    <Component
+      options={setting.selectOptions ? setting.selectOptions(globalStates) : []}
+      {...setting.props}
+      value={formattedValue}
+      defaultValue={formattedValue}
+      previewUrl={previewUrl}
+      update={(value, _setting = setting) =>
+        updateSurveySetting(_setting, value)
+      }
+      activeDisabled={active && setting.props.activeDisabled}
+      noPermissionDisabled={setting.props.noPermissionDisabled}
+      noAccessDisabled={noAccessDisabled}
+      disabled={setting.disabled}
+      overlayMessage={setting.overlayMessage}
+      setting={setting}
+      surveyId={sid}
+      rerenderSettings={rerenderSettings}
+      setRerenderSettings={setRerenderSettings}
+      {...extraProps}
+    />
+  )
+
   return (
     <div
       className={classNames('mb-2 survey-setting', {
         'survey-border-top': !setting.noBorderTop,
       })}
     >
-      <Component
-        options={
-          setting.selectOptions ? setting.selectOptions(globalStates) : []
-        }
-        {...setting.props}
-        value={formattedValue}
-        defaultValue={formattedValue}
-        previewUrl={previewUrl}
-        update={(value, _setting = setting) =>
-          updateSurveySetting(_setting, value)
-        }
-        activeDisabled={active && setting.props.activeDisabled}
-        noPermissionDisabled={setting.props.noPermissionDisabled}
-        noAccessDisabled={noAccessDisabled}
-        disabled={setting.disabled}
-        overlayMessage={setting.overlayMessage}
-        setting={setting}
-        surveyId={sid}
-        rerenderSettings={rerenderSettings}
-        setRerenderSettings={setRerenderSettings}
-      />
+      {pluginManager.hasPlugin(PLUGIN_SLOTS.SURVEY_SETTING_ITEM) ? (
+        <PluginSlot
+          slotName={PLUGIN_SLOTS.SURVEY_SETTING_ITEM}
+          setting={setting}
+          renderSetting={renderSetting}
+        />
+      ) : (
+        renderSetting()
+      )}
     </div>
   )
 }

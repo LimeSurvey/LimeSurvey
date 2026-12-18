@@ -4,7 +4,12 @@ import { DropZone } from 'components/UIComponents'
 import { Entities } from 'helpers'
 import { useFileService } from 'hooks'
 
-const ThemeOptionsImageUpload = ({ previewUrl, update, setting }) => {
+const ThemeOptionsImageUpload = ({
+  previewUrl,
+  update,
+  setting,
+  disabled = false,
+}) => {
   const EMPTY_ZONE_TEXT = t('Drop image here or click here to select a file')
   const { fileService } = useFileService()
 
@@ -71,6 +76,8 @@ const ThemeOptionsImageUpload = ({ previewUrl, update, setting }) => {
         onChange={onChange}
         onDelete={onDelete}
         previewCover={false}
+        disabled={disabled}
+        trashIconEnabled={!disabled}
       />
     </div>
   )
