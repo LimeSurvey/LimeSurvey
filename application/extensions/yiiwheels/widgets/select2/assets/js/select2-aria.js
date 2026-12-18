@@ -107,7 +107,6 @@
     function patchCombobox($select) {
         patchMultipleSelection($select);
 
-
         var ariaLabelledBy = getLabelledBy($select);
         var ariaLabel = getLabel($select);
         if (!ariaLabelledBy && !ariaLabel) {
@@ -155,7 +154,7 @@
         $combobox.attr('aria-expanded', isOpen ? 'true' : 'false');
 
         // Select2 sets the state on the selection box, which is not the combobox in a multiple select
-        $select.next('.select2-container').find('.select2-selection--multiple').not($combobox).removeAttr('aria-expanded');
+        $select.next('.select2-container').find('.select2-selection--multiple').not($combobox).removeAttr('aria-expanded aria-owns');
 
         var resultsId = getResultsId($select);
         if (!resultsId) {
