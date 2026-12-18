@@ -8,7 +8,11 @@ jest.mock('react-router-dom', () => ({
   ...jest.requireActual('react-router-dom'),
   useNavigate: () => jest.fn(),
 }))
-jest.mock('hooks', () => ({ useAuth: () => ({ restHeaders: {} }) }))
+// The user's date format isn't loaded here: The component's fallback format is used
+jest.mock('hooks', () => ({
+  useAuth: () => ({ restHeaders: {} }),
+  useUserDateFormat: (fallback) => fallback,
+}))
 jest.mock('helpers', () => ({
   ...jest.requireActual('helpers'),
   getApiUrl: () => '/rest/v1',
