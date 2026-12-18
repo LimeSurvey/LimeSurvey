@@ -21,6 +21,7 @@ $labelAttr .= CHtml::getIdByName($inputBaseName) . '"';
             <a
                 role="button"
                 data-bs-toggle="collapse"
+                data-bs-target="[id=&quot;help-<?= $selectorId; ?>&quot;]"
                 href="#help-<?= CHtml::getIdByName($inputBaseName); ?>"
             ><i
                 class="ri-information-fill"
