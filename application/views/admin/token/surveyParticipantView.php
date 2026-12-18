@@ -2,7 +2,7 @@
 /**
  * @var AdminController $this
  * @var Survey $oSurvey
- * @var array $queries
+ * @var array|null $queries
  */
 
 // DO NOT REMOVE This is for automated testing to validate we see that page
@@ -11,6 +11,7 @@ echo viewHelper::getViewTestTag('surveyParticipantsIndex');
 ?>
 <div class='side-body survey-response-page'>
     <h1> <?= gT("Survey participants") ?> </h1>
+    <?php if ($queries !== null) : ?>
     <div class="mt-4">
         <div class="accordion">
             <div class="accordion-item">
@@ -86,6 +87,7 @@ echo viewHelper::getViewTestTag('surveyParticipantsIndex');
             </div>
         </div>
     </div>
+    <?php endif; ?>
     <h2 class="summary-title mt-4 pb-2 mb-3"><?php ($model || !empty($emptyGridDataProvider)) && eT("All participants"); ?></h2>
     <div class='side-body'>
         <input type='hidden' id="dateFormatDetails" name='dateFormatDetails' value='<?php echo json_encode($dateformatdetails); ?>' />
