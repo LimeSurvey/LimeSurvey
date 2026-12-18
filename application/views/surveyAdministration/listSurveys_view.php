@@ -13,8 +13,8 @@ echo viewHelper::getViewTestTag('listSurveys');
 <div class="ls-space list-surveys">
     <ul class="nav nav-tabs" id="surveysystem" role="tablist">
         <?php // The list items are only containers of the tabs: without a role they are announced as items outside of a list ?>
-        <li class="nav-item" role="presentation"><a class="nav-link active" id="surveys-tab" href="#surveys" aria-controls="surveys" role="tab" data-bs-toggle="tab"><?php eT('Survey list'); ?></a></li>
-        <li class="nav-item" role="presentation"><a class="nav-link" id="surveygroups-tab" href="#surveygroups" aria-controls="surveygroups" role="tab" data-bs-toggle="tab"><?php eT('Survey groups'); ?></a></li>
+        <li class="nav-item" role="presentation"><a class="nav-link active" id="surveys-tab" href="#surveys" aria-controls="surveys" aria-selected="true" role="tab" data-bs-toggle="tab"><?php eT('Survey list'); ?></a></li>
+        <li class="nav-item" role="presentation"><a class="nav-link" id="surveygroups-tab" href="#surveygroups" aria-controls="surveygroups" aria-selected="false" role="tab" data-bs-toggle="tab"><?php eT('Survey groups'); ?></a></li>
     </ul>
     <div class="tab-content">
         <div id="surveys" class="tab-pane show active" role="tabpanel" aria-labelledby="surveys-tab">

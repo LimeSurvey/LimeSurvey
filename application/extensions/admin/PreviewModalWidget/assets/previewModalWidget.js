@@ -126,10 +126,10 @@ if (typeof PreviewModalScript === 'function') {
               $(this.modalItem).on('hide.bs.modal', ()=>{ this.onModalClosed();});
               $(this.modalItem).on('shown.bs.modal', ()=>{ this.onModalShown();});
               $(`.selector__Item--select-${this.widgetsJsName}:not(.disabled)`).on('click', (ev)=>{ev.preventDefault(); this.selectItemClick(ev);});
-              $(`.selector__Item--select-${this.widgetsJsName}:not(.disabled)`).on('keydown', (ev) => {
+              $(`.selector__Item--select-${this.widgetsJsName}[role="button"]:not(.disabled)`).on('keydown', (ev) => {
                   if (ev.key === ' ') {
                       ev.preventDefault();
-                      if (!ev.originalEvent.repeat) {
+                      if (!(ev.originalEvent && ev.originalEvent.repeat)) {
                           ev.currentTarget.click();
                       }
                   }
