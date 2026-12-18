@@ -183,7 +183,8 @@ abstract class Writer implements IWriter
     public function getLongAnswer(SurveyObj $oSurvey, FormattingOptions $oOptions, $fieldName, $sValue)
     {
         return $this->transformResponseValue(
-            $oSurvey->getFullAnswer($fieldName, $sValue, $this->translator, $this->languageCode),
+            $this->getPluginExportAnswer($oSurvey, $fieldName, $sValue)
+                ?? $oSurvey->getFullAnswer($fieldName, $sValue, $this->translator, $this->languageCode),
             $oSurvey->fieldMap[$fieldName]['type'],
             $oOptions,
             $fieldName
@@ -202,10 +203,36 @@ abstract class Writer implements IWriter
     public function getShortAnswer(SurveyObj $oSurvey, FormattingOptions $oOptions, $fieldName, $sValue)
     {
         return $this->transformResponseValue(
-            $oSurvey->getShortAnswer($fieldName, $sValue),
+            $this->getPluginExportAnswer($oSurvey, $fieldName, $sValue)
+                ?? $oSurvey->getShortAnswer($fieldName, $sValue),
             $oSurvey->fieldMap[$fieldName]['type'],
             $oOptions,
             $fieldName
+        );
+    }
+
+    /**
+     * Returns the exported value of an answer to a question of a plugin question type that sets an
+     * 'exportFormatter' (see QuestionTypeRegistry::formatExportAnswer()), the same for answer codes and full
+     * answers: e.g. a short text instead of the image data of a signature.
+     *
+     * @param SurveyObj $survey the exported survey
+     * @param string $fieldName the field name of the answer
+     * @param string|null $value the stored answer, null if the question wasn't shown
+     * @return string|null the value to export, or null to export the answer like the answers of core types
+     */
+    private function getPluginExportAnswer(SurveyObj $survey, $fieldName, $value)
+    {
+        $field = $survey->fieldMap[$fieldName] ?? [];
+        // Only the fields of plugin types have the question type next to the type that stores the answers
+        if (!isset($field['questiontype'])) {
+            return null;
+        }
+        return (new \LimeSurvey\Models\Services\QuestionTypeRegistry())->formatExportAnswer(
+            (string) $field['questiontype'],
+            $value === null ? null : (string) $value,
+            (string) $this->languageCode,
+            $field
         );
     }
 

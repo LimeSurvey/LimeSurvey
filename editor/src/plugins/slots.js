@@ -16,4 +16,10 @@ export const PLUGIN_SLOTS = {
   TRANSLATIONS_PANEL: 'translations:panel:content',
   FEEDBACK_FORM_OPEN: 'feedback:form:open',
   CONTENT_EDITOR: 'content:editor:extra', // extra logic for editable content ( contentEditable & tinymce)
+  // The editor entries of question types added by plugins, keyed by question theme name:
+  // { [questionThemeName]: { view, edit, preview, cell } }. The components show the question (see
+  // getQuestionComponent()), the optional cell component its answers in the responses table (see
+  // getPluginCellComponent()). Only components: The backend sends the category and sort order of the type
+  // in the question type selector (see getQuestionItemsList())
+  QUESTION_TYPES: 'questiontypes:components',
 }

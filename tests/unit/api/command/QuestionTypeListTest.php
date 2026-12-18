@@ -235,7 +235,7 @@ class QuestionTypeListTest extends TestBaseClass
      * The editor's bundled question types (used in demo mode, storybook, tests and while the API loads) match
      * what the command returns for a default installation: Same categories, and the same category, order,
      * title and flags for every question type the selector offers. Custom themes installed in the test
-     * database are left out, they are not part of a default installation.
+     * database and the base themes of plugin types are left out, they are not part of a default installation.
      *
      * @return void
      */
@@ -256,7 +256,10 @@ class QuestionTypeListTest extends TestBaseClass
             return $questionType['category'] !== null;
         });
         $offeredByCommand = array_filter($data['questionTypes'], function (array $questionType) {
-            return $questionType['category'] !== null && $questionType['coreTheme'];
+            // The base themes of plugin types are core themes too, but not part of a default installation
+            $isPluginType = !$questionType['editorOnly']
+                && !isset(\QuestionType::coreImplementations()[$questionType['type']]);
+            return $questionType['category'] !== null && $questionType['coreTheme'] && !$isPluginType;
         });
         $this->assertEqualsCanonicalizing(array_keys($offeredInFixture), array_keys($offeredByCommand));
 

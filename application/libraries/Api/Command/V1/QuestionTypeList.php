@@ -8,11 +8,13 @@ use LimeSurvey\Api\Command\{
     Response\Response,
     Response\ResponseFactory
 };
+use LimeSurvey\Models\Services\QuestionTypeRegistry;
 use LimeSurvey\Models\Services\ReactQuestionTypeConfig;
 
 /**
  * Returns the question types of the editor: Every installed question theme, with the editor settings
- * (category, order, editor title) its config.xml declares, plus the editor-only question types.
+ * (category, order, editor title) its config.xml declares, plus the editor-only question types. The base
+ * theme of a plugin question type declares its editor settings in its config.xml like a core theme.
  */
 class QuestionTypeList implements CommandInterface
 {
@@ -52,13 +54,18 @@ class QuestionTypeList implements CommandInterface
 
     /**
      * Returns every question theme of the question_themes table, hidden ones included (existing questions
-     * still need their title), plus the editor-only types, keyed by theme name.
+     * still need their title), plus the editor-only types, keyed by theme name. The themes of a question type
+     * that isn't registered, like the type of a deactivated plugin, are left out.
      *
      * @return array<string, array<string, mixed>> Question types keyed by theme name
      */
     protected function getQuestionTypes(): array
     {
         $result = [];
+        // Before the themes are read: The first call of the registry in a request installs the missing base
+        // themes of the plugin question types
+        $questionTypeRegistry = new QuestionTypeRegistry();
+        $questionTypeRegistry->getAll();
         // A theme name is only unique per extended question type: For a name used twice, the core theme wins
         /** @var \QuestionTheme[] $questionThemes */
         $questionThemes = \QuestionTheme::model()->findAll(['order' => 'core_theme DESC, id ASC']);
@@ -67,15 +74,15 @@ class QuestionTypeList implements CommandInterface
             if (isset($result[$name])) {
                 continue;
             }
+            if (!$questionTypeRegistry->has((string) $questionTheme->question_type)) {
+                continue;
+            }
             $editorSettings = $this->reactQuestionTypeConfig->getThemeSettings($this->getConfigFile($questionTheme));
             $settings = json_decode((string) $questionTheme->settings, true);
-            $title = $editorSettings !== null && $editorSettings['title'] !== ''
-                ? $editorSettings['title']
-                : (string) $questionTheme->title;
             $result[$name] = [
                 'name' => $name,
                 'type' => (string) $questionTheme->question_type,
-                'title' => $this->translate($title),
+                'title' => $this->getTitle($questionTheme, $editorSettings, $questionTypeRegistry),
                 'group' => $this->translate((string) $questionTheme->group),
                 'extends' => (string) $questionTheme->extends,
                 'coreTheme' => (bool) $questionTheme->core_theme,
@@ -111,6 +118,37 @@ class QuestionTypeList implements CommandInterface
         }
 
         return $result;
+    }
+
+    /**
+     * Returns the title of a question theme in the current language. The base theme of a plugin question type
+     * gets the description of the type, which the plugin translates with its own translations (core doesn't
+     * have its texts). Other themes get the editor title of their config.xml, or else their title, translated
+     * with the core translations.
+     *
+     * @param \QuestionTheme $questionTheme The question theme
+     * @param array<string, mixed>|null $editorSettings The editor settings of its config.xml, see
+     *     ReactQuestionTypeConfig::getThemeSettings()
+     * @param QuestionTypeRegistry $questionTypeRegistry The registry of the question types
+     * @return string The title, not HTML-escaped
+     */
+    private function getTitle(
+        \QuestionTheme $questionTheme,
+        ?array $editorSettings,
+        QuestionTypeRegistry $questionTypeRegistry
+    ): string {
+        $type = (string) $questionTheme->question_type;
+        if ((string) $questionTheme->extends === '' && !isset(\QuestionType::coreImplementations()[$type])) {
+            $description = (string) ($questionTypeRegistry->get($type)['description'] ?? '');
+            if ($description !== '') {
+                // The descriptions are HTML, like the core ones in the classic editor: React escapes on render
+                return html_entity_decode($description, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+        }
+        $title = $editorSettings !== null && $editorSettings['title'] !== ''
+            ? $editorSettings['title']
+            : (string) $questionTheme->title;
+        return $this->translate($title);
     }
 
     /**
