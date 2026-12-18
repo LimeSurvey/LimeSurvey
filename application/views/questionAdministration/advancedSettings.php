@@ -1,5 +1,6 @@
 <div id="advanced-options-container">
 <?php foreach ($advancedSettings as $category => $settings) : ?>
+    <?php // Themes and plugins can use any category name: "#id" is not always a valid selector, [id="..."] is. ?>
     <div class="accordion-item panel-advancedquestionsettings border-top-0 rounded-0" id="<?= CHtml::getIdByName($category); ?>">
         <h2 class="accordion-header" id="<?= CHtml::getIdByName($category); ?>-heading">
             <button
@@ -8,7 +9,7 @@
                 role="button"
                 type="button"
                 data-bs-toggle="collapse"
-                data-bs-target="#collapse-<?= CHtml::getIdByName($category); ?>"
+                data-bs-target="[id=&quot;collapse-<?= CHtml::getIdByName($category); ?>&quot;]"
                 data-bs-parent="#accordion"
                 href="#collapse-<?= CHtml::getIdByName($category); ?>"
                 aria-expanded="false"
