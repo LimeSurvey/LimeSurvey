@@ -21,6 +21,7 @@ class ExcelEquationExportTest extends TestBaseClass
     {
         parent::setUpBeforeClass();
         Yii::import('application.helpers.admin.export.*', true);
+        Yii::app()->loadHelper('export');
     }
 
     public function testValuesStartingWithEqualSignAreWrittenAsText()

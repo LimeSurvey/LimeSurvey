@@ -29,6 +29,18 @@ class RDataWriter extends CsvWriter
     }
 
     /**
+     * The R data file is read by R, not opened in a spreadsheet, so no value gets an apostrophe.
+     *
+     * @param string|null $value The exported value
+     * @param \FormattingOptions $oOptions The export options
+     * @return string|null The value, unchanged
+     */
+    protected function maskEquation($value, \FormattingOptions $oOptions)
+    {
+        return $value;
+    }
+
+    /**
      * Perform response transformation, for example F/M for female/male will be mapped to 1/2 values
      *
      * @param string $value
