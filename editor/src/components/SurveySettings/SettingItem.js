@@ -1,4 +1,7 @@
 import classNames from 'classnames'
+import pluginManager from 'plugins/PluginManager'
+import { PluginSlot } from 'plugins/PluginSlot'
+import { PLUGIN_SLOTS } from 'plugins/slots'
 
 /**
  * Component for rendering a single survey setting item

@@ -1,6 +1,7 @@
 import { SURVEY_MENU_TITLES } from 'helpers'
 import { SurveySettingBlock } from '../SurveySettingBlock'
 import { useMemo } from 'react'
+import pluginManager from 'plugins/PluginManager'
 import { PluginSlot } from 'plugins/PluginSlot'
 import { PLUGIN_SLOTS } from 'plugins/slots'
 
