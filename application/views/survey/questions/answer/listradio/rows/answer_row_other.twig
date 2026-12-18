@@ -117,6 +117,21 @@
                     // if preClickChecked was true, deselect-singlechoice.js handles it
                 });
             });
+
+            /* Checking "other" again restores the text that was cleared when another option was chosen */
+            var lastText = inputText.value;
+            inputText.addEventListener('input', function () {
+                lastText = inputText.value;
+            });
+            cb.addEventListener('change', function () {
+                if (cb.checked && inputText.value === '' && lastText !== '') {
+                    inputText.value = lastText;
+                    /* The answer of the question first: the conditions see "other" with its text */
+                    $('#java{{ name }}').val('-oth-');
+                    /* Same as typing: updates the answer and the conditions */
+                    $(inputText).trigger('change');
+                }
+            });
         }());
     </script>
 </li>
