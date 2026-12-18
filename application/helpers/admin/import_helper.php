@@ -3802,8 +3802,16 @@ function checkWrongQuestionAttributes($questionId)
 }
 
 /**
- * @param string $sFullFilePath
- * @return mixed
+ * Imports the participants of a participant data XML file (.lst) into the participant list of a survey.
+ *
+ * Only fields named like a participant attribute (attribute_<number>) are created as new columns.
+ * Other unknown field names are ignored, with a warning if the name contains "attribute".
+ *
+ * @param string $sFullFilePath Full path of the participant data XML file
+ * @param int $iSurveyID ID of the survey whose participant list receives the participants
+ * @param bool $sCreateMissingAttributeFields Whether to create missing participant attribute columns
+ * @return array Import results: 'tokens' (number of imported participants), 'tokenfieldscreated',
+ *               'warnings' (list of warning messages) and 'error' if the file is not valid
  */
 function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFields = true)
 {
@@ -3841,10 +3849,15 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
         }
 
         foreach ($aFieldsToCreate as $sField) {
-            if (strpos($sField, 'attribute') !== false) {
+            if (filterForAttributes($sField)) {
                 addColumn($survey->tokensTableName, $sField, 'string');
+            } elseif (strpos($sField, 'attribute') !== false) {
+                $results['warnings'][] = sprintf(gT("Ignored invalid participant attribute name: %s"), CHtml::encode($sField));
             }
         }
+        // Make the new columns known, otherwise their values are not saved
+        Yii::app()->db->schema->getTable($survey->tokensTableName, true);
+        Token::model($iSurveyID)->refreshMetaData();
     }
 
     switchMSSQLIdentityInsert('tokens_' . $iSurveyID, true);
@@ -4413,6 +4426,14 @@ function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
     return $results;
 }
 
+function unmaskFormula(string $value): string
+{
+    if (preg_match("/^'+=/", $value)) {
+        return substr($value, 1);
+    }
+    return $value;
+}
+
 /**
  * Import survey from an TSV file template that does not require assigning of GID or QID values.
  * If ID's are presented, they would be respected and used
@@ -4431,6 +4452,7 @@ function TSVImportSurvey($sFullFilePath)
 
     $rowheaders = fgetcsv($tmp, 0, "\t", '"', "\\");
     $rowheaders = array_map('trim', $rowheaders);
+    $rowheaders = array_map('unmaskFormula', $rowheaders);
     // remove BOM from the first header cell, if needed
     $rowheaders[0] = preg_replace("/^\W+/", "", $rowheaders[0]);
     if (preg_match('/class$/', $rowheaders[0])) {
@@ -4447,6 +4469,7 @@ function TSVImportSurvey($sFullFilePath)
             if (preg_match('/^".*"$/', (string) $val)) {
                 $val = str_replace('""', '"', substr((string) $val, 1, -1));
             }
+            $val = unmaskFormula((string) $val);
             if (mb_strlen((string) $val) > 0) {
                 $rowarray[$rowheaders[$i]] = $val;
             }
