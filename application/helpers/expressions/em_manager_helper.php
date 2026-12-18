@@ -3518,6 +3518,8 @@ class LimeExpressionManager
         $q2subqInfo = [];
 
         $this->multiflexiAnswers = [];
+        // JavaScript aliases set from a question code: a field name (Q<qid>) of another question can't replace them
+        $codeAliases = [];
         foreach ($fieldmap as $fielddata) {
             if (!isset($fielddata['fieldname']) || !preg_match('#^Q\d+#', $fielddata['fieldname'])) {
                 continue;   // not an SGQA value
@@ -4080,15 +4082,17 @@ class LimeExpressionManager
             $this->jsVar2qid[$jsVarName] = $questionNum;
             $this->qcode2sgq[$fielddata['title']] = 'Q' . $questionNum;
 
-            // Create JavaScript arrays
-            if (!isset($this->alias2varName[$varName])) {
+            // Create JavaScript arrays, a question code takes precedence over the same field name of another question
+            if (!isset($codeAliases[$varName])) {
                 $this->alias2varName[$varName] = ['jsName' => $jsVarName, 'jsPart' => "'" . $varName . "':'" . $jsVarName . "'"];
+                $codeAliases[$varName] = true;
             }
             if (!isset($this->alias2varName[$sgqa])) {
                 $this->alias2varName[$sgqa] = ['jsName' => $jsVarName, 'jsPart' => "'" . $sgqa . "':'" . $jsVarName . "'"];
             }
-            if (!isset($this->alias2varName[$fielddata['title']])) {
+            if (!isset($codeAliases[$fielddata['title']])) {
                 $this->alias2varName[$fielddata['title']] = ['jsName' => $jsVarName, 'jsPart' => "'" . $fielddata['title'] . "':'" . $jsVarName . "'"];
+                $codeAliases[$fielddata['title']] = true;
             }
 
             $this->varNameAttr[$jsVarName] = "'" . $jsVarName . "':{ "
@@ -9641,6 +9645,24 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     }
 
     /**
+     * Returns the key in knownVars of a question code or field name.
+     * A question code takes precedence: a code like "Q123" can also be the field name of the question with qid 123.
+     *
+     * @param string $varName Question code or field name, without attribute
+     * @return string|null The key in knownVars, null if the variable is unknown
+     */
+    private function resolveVarName($varName)
+    {
+        if (isset($this->qcode2sgqa[$varName]) && isset($this->knownVars[$this->qcode2sgqa[$varName]])) {
+            return $this->qcode2sgqa[$varName];
+        }
+        if (isset($this->knownVars[$varName])) {
+            return $varName;
+        }
+        return null;
+    }
+
+    /**
      * Returns an attribute of a variable, or its value when $attr is 'code' or similar.
      *
      * @param string $name Variable name, optionally followed by ".attribute"
@@ -9659,12 +9681,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         if (isset($this->tempVars[$varName])) {
             // Forced value
             $var = $this->tempVars[$varName];
-        } elseif (isset($this->knownVars[$varName])) {
-            // SGQA from survey (session)
-            $var = $this->knownVars[$varName];
-        } elseif (isset($this->qcode2sgqa[$varName])) {
-            // QCODE from survey (session) or template_replace core value
-            $var = $this->knownVars[$this->qcode2sgqa[$varName]];
+        } elseif (($sgqa = $this->resolveVarName($varName)) !== null) {
+            $var = $this->knownVars[$sgqa];
         } else {
             return '{' . $name . '}';
         }
@@ -9928,9 +9946,11 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     }
 
     /**
-     * @param string $op
-     * @param string $name
-     * @param double $value
+     * Assigns a value to a variable in an expression (=, +=, -=, *=, /=) and returns the new value.
+     *
+     * @param string $op Assignment operator
+     * @param string $name Question code, field name or temporary variable
+     * @param double $value Value to assign, or operand of the operator
      * @return mixed The new value of the variable
      */
     public static function SetVariableValue($op, $name, $value)
@@ -9964,12 +9984,9 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             ];
             return $_result;
         } else {
-            if (!isset($LEM->knownVars[$name])) {
-                if (isset($LEM->qcode2sgqa[$name])) {
-                    $name = $LEM->qcode2sgqa[$name];
-                } else {
-                    return 0;  // shouldn't happen
-                }
+            $name = $LEM->resolveVarName($name);
+            if ($name === null) {
+                return 0;  // shouldn't happen
             }
             if ($sessionState->hasFieldValue($name)) {
                 $_result = $sessionState->getFieldValue($name);
