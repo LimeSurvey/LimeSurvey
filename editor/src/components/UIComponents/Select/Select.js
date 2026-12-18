@@ -25,6 +25,9 @@ export const Select = ({
   update = () => {},
   value,
   disabled = false,
+  // Tooltip of a select disabled for another reason than the survey being
+  // active or a missing permission
+  overlayMessage,
   activeDisabled = false,
   noPermissionDisabled = false,
   noAccessDisabled = false,
@@ -81,9 +84,13 @@ export const Select = ({
     activeDisabled ||
     (!hasSurveyUpdatePermission && noPermissionDisabled) ||
     noAccessDisabled
-  const toolTip = activeDisabled
-    ? getTooltipMessages().ACTIVE_DISABLED
-    : getTooltipMessages().NO_PERMISSION
+  const isDisabled = disabled || permissionDisabled
+  const toolTip =
+    overlayMessage ||
+    (activeDisabled
+      ? getTooltipMessages().ACTIVE_DISABLED
+      : getTooltipMessages().NO_PERMISSION)
+  const showTip = permissionDisabled || (disabled && !!overlayMessage)
 
   if (isCreatable && !isMultiselect && value !== null && value !== undefined) {
     // A value that is not one of the options was typed in, so show it as is
@@ -164,80 +171,84 @@ export const Select = ({
           helpId={settingIds.helpId}
         />
       )}
-      <TooltipContainer tip={toolTip} showTip={permissionDisabled}>
-        <SelectComponent
-          {...creatableProps}
-          inputId={settingIds.fieldId}
-          classNames={{
-            control: () => 'select',
-            menu: () => menuClassName,
-          }}
-          classNamePrefix="select"
-          defaultValue={defaultValue}
-          value={value}
-          onChange={handleOnChange}
-          options={options}
-          placeholder={placeholder}
-          isMulti={isMultiselect}
-          menuPlacement={menuPlacement}
-          menuPosition={menuPosition}
-          menuPortalTarget={document.body}
-          formatOptionLabel={formatOptionLabel}
-          components={{
-            IndicatorSeparator: () => null,
-            Input: SelectInput,
-          }}
-          theme={(theme) => ({
-            ...theme,
-            colors: {
-              ...theme.colors,
-              primary: '#8146F6',
-            },
-          })}
-          styles={{
-            menuPortal: (base) => ({
-              ...base,
-              zIndex: 9999,
-            }),
-            dropdownIndicator: (base) => ({
-              ...base,
-              color: '#6E748C',
-              minWidth: 'fit-content',
-              // 1px less than the react-select default to make up for the 2px border, so the select is 38px high
-              paddingTop: '7px',
-              paddingBottom: '7px',
-            }),
-            control: (baseStyles) => ({
-              ...baseStyles,
-              'borderRadius': '4px',
-              'borderWidth': '2px',
-              'borderColor': ' #6E748C',
-              'boxShadow': 'none',
-              'fontWeight': 400,
-              'fontSize': '0.9975rem',
-              '&:hover': {
-                borderColor: ' #6E748C',
+      <TooltipContainer tip={toolTip} showTip={showTip}>
+        {/* A disabled react-select ignores the pointer: This wrapper shows the
+        not-allowed cursor instead. */}
+        <div className={classNames({ 'cursor-not-allowed': isDisabled })}>
+          <SelectComponent
+            {...creatableProps}
+            inputId={settingIds.fieldId}
+            classNames={{
+              control: () => 'select',
+              menu: () => menuClassName,
+            }}
+            classNamePrefix="select"
+            defaultValue={defaultValue}
+            value={value}
+            onChange={handleOnChange}
+            options={options}
+            placeholder={placeholder}
+            isMulti={isMultiselect}
+            menuPlacement={menuPlacement}
+            menuPosition={menuPosition}
+            menuPortalTarget={document.body}
+            formatOptionLabel={formatOptionLabel}
+            components={{
+              IndicatorSeparator: () => null,
+              Input: SelectInput,
+            }}
+            theme={(theme) => ({
+              ...theme,
+              colors: {
+                ...theme.colors,
+                primary: '#8146F6',
               },
-            }),
-            option: (baseStyles) => ({
-              ...baseStyles,
-              whiteSpace: 'normal',
-              wordWrap: 'break-word',
-              zIndex: 9999,
-            }),
-            menu: (baseStyles) => ({
-              ...baseStyles,
-              ...menuStyle,
-              zIndex: 9999,
-              whiteSpace: 'normal',
-              wordWrap: 'break-word',
-            }),
-          }}
-          isDisabled={disabled || permissionDisabled}
-          isClearable={isClearable}
-          onMenuOpen={handleOnMenuOpen}
-          onMenuClose={handleOnMenuClose}
-        />
+            })}
+            styles={{
+              menuPortal: (base) => ({
+                ...base,
+                zIndex: 9999,
+              }),
+              dropdownIndicator: (base) => ({
+                ...base,
+                color: '#6E748C',
+                minWidth: 'fit-content',
+                // 1px less than the react-select default to make up for the 2px border, so the select is 38px high
+                paddingTop: '7px',
+                paddingBottom: '7px',
+              }),
+              control: (baseStyles) => ({
+                ...baseStyles,
+                'borderRadius': '4px',
+                'borderWidth': '2px',
+                'borderColor': ' #6E748C',
+                'boxShadow': 'none',
+                'fontWeight': 400,
+                'fontSize': '0.9975rem',
+                '&:hover': {
+                  borderColor: ' #6E748C',
+                },
+              }),
+              option: (baseStyles) => ({
+                ...baseStyles,
+                whiteSpace: 'normal',
+                wordWrap: 'break-word',
+                zIndex: 9999,
+              }),
+              menu: (baseStyles) => ({
+                ...baseStyles,
+                ...menuStyle,
+                zIndex: 9999,
+                whiteSpace: 'normal',
+                wordWrap: 'break-word',
+              }),
+            }}
+            isDisabled={isDisabled}
+            isClearable={isClearable}
+            onMenuOpen={handleOnMenuOpen}
+            onMenuClose={handleOnMenuClose}
+          />
+        </div>
       </TooltipContainer>
     </div>
   )

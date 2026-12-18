@@ -97,7 +97,9 @@ export const DropZone = forwardRef(
     // the URL gives a new image its own chance.
     const [failedImageUrl, setFailedImageUrl] = useState(null)
     const isImageMissing = !!previewUrl && failedImageUrl === previewUrl
-    const showEditButton = !!onEdit && !isImageMissing
+    // A disabled dropzone keeps its image as it is.
+    const showEditButton = !!onEdit && !isImageMissing && !disabled
+    const showDeleteButton = trashIconEnabled && !disabled
     const showPlaceholder = !isValidImg || isImageMissing
     // Screen readers are told that the placeholder isn't the image.
     const noImageAlt = imageName
@@ -273,7 +275,7 @@ export const DropZone = forwardRef(
     }
     const areButtonsShown =
       !isLoading &&
-      (trashIconEnabled || showEditButton) &&
+      (showDeleteButton || showEditButton) &&
       (isHovered || hasFocus || isKeyboardEdit)
 
     // Beside the image, the buttons look like the image buttons of the
@@ -329,7 +331,7 @@ export const DropZone = forwardRef(
             <EditIcon {...imageButtonIconProps} />
           </Button>
         )}
-        {trashIconEnabled && (
+        {showDeleteButton && (
           <Button
             {...imageButtonProps}
             aria-label={
@@ -352,7 +354,9 @@ export const DropZone = forwardRef(
     const image = (
       <div
         {...(buttonsBeside ? {} : hoverHandlers)}
-        className="position-relative dropzone-img"
+        className={classNames('position-relative dropzone-img', {
+          disabled,
+        })}
         style={{
           height: fixedHeight || undefined,
           maxHeight: fixedHeight ? undefined : previewMaxHeight,
@@ -402,7 +406,10 @@ export const DropZone = forwardRef(
 
     return (
       <div
-        style={{ cursor: 'pointer', minwidth: '200px' }}
+        style={{
+          cursor: disabled ? 'not-allowed' : 'pointer',
+          minwidth: '200px',
+        }}
         data-testid={dataTestId}
         {...getRootProps({
           onFocus: previewUrl ? handleOnFocus : undefined,
