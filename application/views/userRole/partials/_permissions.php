@@ -5,7 +5,7 @@
 
 Yii::app()->getController()->renderPartial(
     '/layouts/partial_modals/modal_header',
-    ['modalTitle' => gT('Edit permissions')]
+    ['modalTitle' => gT('Edit permissions'), 'modalTitleId' => 'modalTitle-addedit']
 );
 ?>
 
@@ -16,28 +16,21 @@ Yii::app()->getController()->renderPartial(
     ["id" => "RoleControl--modalform"]
 ) ?>
 
-<div class="modal-body selector--edit-permissions-container">
+<div class="modal-body overflow-auto selector--edit-permissions-container">
     <input type='hidden' name='ptid' value='<?php echo (isset($oModel) ? $oModel->ptid : ''); ?>' />
     <table id='RoleControl--permissions-table' class='activecell table table-striped'>
+        <caption class="visually-hidden"><?php eT('Edit permissions'); ?></caption>
         <thead>
             <tr>
-                <th></th>
-                <th><?php
-                    eT("Permission"); ?></th>
-                <th><?php
-                    eT("All"); ?></th>
-                <th><?php
-                    eT("Create"); ?></th>
-                <th><?php
-                    eT("View/read"); ?></th>
-                <th><?php
-                    eT("Update"); ?></th>
-                <th><?php
-                    eT("Delete"); ?></th>
-                <th><?php
-                    eT("Import"); ?></th>
-                <th><?php
-                    eT("Export"); ?></th>
+                <th scope="col"><?php eT("Description"); ?></th>
+                <th scope="col"><?php eT("Permission"); ?></th>
+                <th scope="col" id="role-permission-col-general"><?php eT("All"); ?></th>
+                <th scope="col" id="role-permission-col-create"><?php eT("Create"); ?></th>
+                <th scope="col" id="role-permission-col-read"><?php eT("View/read"); ?></th>
+                <th scope="col" id="role-permission-col-update"><?php eT("Update"); ?></th>
+                <th scope="col" id="role-permission-col-delete"><?php eT("Delete"); ?></th>
+                <th scope="col" id="role-permission-col-import"><?php eT("Import"); ?></th>
+                <th scope="col" id="role-permission-col-export"><?php eT("Export"); ?></th>
             </tr>
         </thead>
 
@@ -48,7 +41,7 @@ Yii::app()->getController()->renderPartial(
                 <!-- Icon -->
                 <td>
                     <div><i class="<?php
-                                echo $aCRUDPermissions['img']; ?> text-success"></i>
+                                echo $aCRUDPermissions['img']; ?> text-success" aria-hidden="true"></i>
                     <?php
                     echo $aCRUDPermissions['description']; ?></div>
                     <?php if (!empty($aCRUDPermissions['warning'])) : ?>
@@ -58,7 +51,7 @@ Yii::app()->getController()->renderPartial(
                 </td>
 
                 <!-- Warning super admin -->
-                <td>
+                <td id="role-permission-row-<?= $sPermissionKey ?>">
                     <?php
                     if ($sPermissionKey == 'superadmin') {
                         ?> <span class='warning'> <?php
@@ -73,7 +66,7 @@ Yii::app()->getController()->renderPartial(
                 <td>
                     <input type="checkbox" class="general-row-selector" id='all_<?php
                                                                                 echo $sPermissionKey; ?>' name='PermissionAll[<?php
-                                                                                                                                echo $sPermissionKey; ?>]' />
+                                                                                                                                echo $sPermissionKey; ?>]' aria-labelledby="role-permission-row-<?= $sPermissionKey ?> role-permission-col-general" />
                 </td>
 
                 <!-- CRUD -->
@@ -102,7 +95,7 @@ if (
     )
 ) :
     ?> checked="checked" <?php
-endif; ?> <?php
+endif; ?> aria-labelledby="role-permission-row-<?= $sPermissionKey ?> role-permission-col-<?= $sCRUDKey ?>" <?php
 if (substr((string) $sPermissionKey, 0, 5) === 'auth_' && $sCRUDKey === 'read') :
     ?> style="visibility:hidden" <?php
 endif; ?> />
