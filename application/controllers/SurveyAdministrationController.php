@@ -64,13 +64,13 @@ class SurveyAdministrationController extends LSBaseController
     }
 
     /**
-     * Set filters for all actions
-     * @return string[]
+     * Set filters for all actions.
+     * @return string[] Yii filter definitions: copy, fixNumbering and purge only accept POST requests
      */
     public function filters()
     {
         return [
-            'postOnly + copy, fixNumbering'
+            'postOnly + copy, fixNumbering, purge'
         ];
     }
 

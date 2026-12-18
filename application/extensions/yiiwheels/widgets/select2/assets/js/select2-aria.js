@@ -9,6 +9,10 @@
  * On select2:open, the same label reference is also copied to the search field
  * inside the dropdown.
  *
+ * An aria-describedby of the <select> is copied to the combobox as well (and to the
+ * inline search field of a multiple select, which gets the keyboard focus there), so
+ * its description (e.g. a help text) is announced.
+ *
  * Keeps aria-expanded and aria-controls on the combobox in sync when the
  * dropdown opens/closes so screen readers announce the correct state.
  *
@@ -107,14 +111,26 @@
     function patchCombobox($select) {
         patchMultipleSelection($select);
 
-        var ariaLabelledBy = getLabelledBy($select);
-        var ariaLabel = getLabel($select);
-        if (!ariaLabelledBy && !ariaLabel) {
+        var $combobox = $select.next('.select2-container').find('[role="combobox"]');
+        if (!$combobox.length) {
             return;
         }
 
-        var $combobox = $select.next('.select2-container').find('[role="combobox"]');
-        if (!$combobox.length) {
+        // The hidden <select> may be described (e.g. by a help text): the combobox is what users reach
+        var ariaDescribedBy = $select.attr('aria-describedby');
+        if (ariaDescribedBy) {
+            $combobox.attr('aria-describedby', mergeIdTokens($combobox.attr('aria-describedby'), ariaDescribedBy));
+            // In a multiple select, keyboard focus goes to the inline search field instead of the combobox.
+            // Keep its reference to the selected items that Select2 sets
+            var $inlineSearch = $combobox.find('.select2-search--inline .select2-search__field');
+            if ($inlineSearch.length) {
+                $inlineSearch.attr('aria-describedby', mergeIdTokens($inlineSearch.attr('aria-describedby'), ariaDescribedBy));
+            }
+        }
+
+        var ariaLabelledBy = getLabelledBy($select);
+        var ariaLabel = getLabel($select);
+        if (!ariaLabelledBy && !ariaLabel) {
             return;
         }
 
