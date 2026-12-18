@@ -282,11 +282,16 @@ var RoleControl = function () {
         return menu.parent().find('[data-bs-toggle="dropdown"]').first();
     };
 
+    /**
+     * Runs on page load and again after every reload of the grid. Controls outside the grid
+     * (the buttons in the top bar) stay in the page, so the handlers are removed before they are
+     * bound: Otherwise one click would load the modal content once per reload.
+     */
     var bindButtons = function () {
-        $('.action_usercontrol_button').on('click', function () {
+        $('.action_usercontrol_button').off('click.ROLECONTROL').on('click.ROLECONTROL', function () {
             runAction(this);
         });
-        $('.RoleControl--action--openmodal').on('click', function () {
+        $('.RoleControl--action--openmodal').off('click.ROLECONTROL').on('click.ROLECONTROL', function () {
             var href = $(this).data('href');
             // The grid is reloaded when the modal closes, so the control is found again by its URL
             focusReturnHref = href;
@@ -303,7 +308,7 @@ var RoleControl = function () {
             });
 
         });
-        $('#RoleControl--action-toggleAllRoles').on('click', function(){
+        $('#RoleControl--action-toggleAllRoles').off('click.ROLECONTROL').on('click.ROLECONTROL', function(){
             var curVal = $(this).prop('checked');
             $('.RoleControl--selector-roleCheckbox').each(function(){
                 $(this).prop('checked', curVal);
@@ -313,7 +318,7 @@ var RoleControl = function () {
     };
 
     var bindModals = function () {
-        $('#RoleControl-action-modal').on('hide.bs.modal', function () {
+        $('#RoleControl-action-modal').off('hide.bs.modal.ROLECONTROL').on('hide.bs.modal.ROLECONTROL', function () {
             $.fn.yiiGridView.update('RoleControl--identity-gridPanel', {});
         });
         $('#RoleControl-action-modal').off('hidden.bs.modal.rolefocus').on('hidden.bs.modal.rolefocus', function () {
@@ -323,7 +328,7 @@ var RoleControl = function () {
             restoreFocus(false);
         });
 
-        $('#massive-actions-modal-batchPermissions-2').on('shown.bs.modal', function () {
+        $('#massive-actions-modal-batchPermissions-2').off('shown.bs.modal.ROLECONTROL').on('shown.bs.modal.ROLECONTROL', function () {
             wireMassPermissions();
         });
     };
