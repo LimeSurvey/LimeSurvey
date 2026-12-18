@@ -37,8 +37,8 @@ class SPSSWriter extends Writer
         $this->spssfileversion = $pluginsettings['spssfileversion']['current'];
 
 
-        if ($this->spssfileversion >= 13) {
-            $this->maxStringLength = 32767; // for SPSS version 13 and above
+        if ($this->spssfileversion >= 14) {
+            $this->maxStringLength = 32767; // for SPSS version 14 and above
         } else {
             $this->maxStringLength = 255; // for older SPSS versions
         }
@@ -190,25 +190,31 @@ class SPSSWriter extends Writer
                         'code' => $yvalue,
                         'answer' => gT('Yes')
                     );
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['0'] = array(
-                        'code' => 0,
-                        'answer' => gT('Not selected')
-                    );
+                    // Unselected options are empty, they only have a value to label when N is converted
+                    if ($oOptions->convertN && $nvalue !== '') {
+                        $aFieldmap['answers'][$aQuestion['qid']]['0'][$nvalue] = array(
+                            'code' => $nvalue,
+                            'answer' => gT('Not selected')
+                        );
+                    }
                 } elseif ($aQuestion['type'] == "P") {
                     $aFieldmap['answers'][$aQuestion['qid']]['0'][$yvalue] = array(
                         'code' => $yvalue,
                         'answer' => gT('Yes')
                     );
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['0'] = array(
-                        'code' => 0,
-                        'answer' => gT('Not selected')
-                    );
+                    // Unselected options are empty, they only have a value to label when N is converted
+                    if ($oOptions->convertN && $nvalue !== '') {
+                        $aFieldmap['answers'][$aQuestion['qid']]['0'][$nvalue] = array(
+                            'code' => $nvalue,
+                            'answer' => gT('Not selected')
+                        );
+                    }
                 } elseif ($aQuestion['type'] == "G") {
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['0'] = array(
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['F'] = array(
                         'code' => 'F',
                         'answer' => gT('Female')
                     );
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['1'] = array(
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['M'] = array(
                         'code' => 'M',
                         'answer' => gT('Male')
                     );
@@ -222,29 +228,29 @@ class SPSSWriter extends Writer
                         'answer' => gT('No')
                     );
                 } elseif ($aQuestion['type'] == "C") {
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['1'] = array(
-                        'code' => 1,
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['Y'] = array(
+                        'code' => 'Y',
                         'answer' => gT('Yes')
                     );
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['0'] = array(
-                        'code' => 2,
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['N'] = array(
+                        'code' => 'N',
                         'answer' => gT('No')
                     );
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['9'] = array(
-                        'code' => 3,
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['U'] = array(
+                        'code' => 'U',
                         'answer' => gT('Uncertain')
                     );
                 } elseif ($aQuestion['type'] == "E") {
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['1'] = array(
-                        'code' => 1,
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['I'] = array(
+                        'code' => 'I',
                         'answer' => gT('Increase')
                     );
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['0'] = array(
-                        'code' => 2,
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['S'] = array(
+                        'code' => 'S',
                         'answer' => gT('Same')
                     );
-                    $aFieldmap['answers'][$aQuestion['qid']]['0']['-1'] = array(
-                        'code' => 3,
+                    $aFieldmap['answers'][$aQuestion['qid']]['0']['D'] = array(
+                        'code' => 'D',
                         'answer' => gT('Decrease')
                     );
                 }
@@ -300,13 +306,11 @@ class SPSSWriter extends Writer
     protected function stripArray($tobestripped)
     {
         Yii::app()->loadHelper('export');
-        function clean(&$item)
-        {
+        array_walk_recursive($tobestripped, function (&$item) {
             if (is_string($item)) {
                 $item = trim((htmlspecialchars_decode(stripTagsFull($item))));
             }
-        }
-        array_walk_recursive($tobestripped, 'clean');
+        });
         return ($tobestripped);
     }
 

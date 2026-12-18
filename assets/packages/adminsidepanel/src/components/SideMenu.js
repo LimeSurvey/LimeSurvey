@@ -96,11 +96,12 @@ class SideMenu {
                 ' id="sidemenu_' + UIHelpers.escapeHtml(menuItem.name) + '"' +
                 ' class="list-group-item w-100 ' + linkClass + '"' +
                 ' data-menu-item-id="' + UIHelpers.escapeHtml(menuItem.id) + '"' +
-                ' data-menu-id="' + UIHelpers.escapeHtml(menuItem.menu_id) + '">';
+                ' data-menu-id="' + UIHelpers.escapeHtml(menuItem.menu_id) + '"' +
+                // The entry has a visible label, so its description is a plain browser tooltip:
+                // shown after a delay, never covering the neighbouring entries, and read by screen readers
+                ' title="' + tooltip + '">';
 
-            html += '<div class="d-flex ' + UIHelpers.escapeHtml(menuItem.menu_class || '') + '"' +
-                ' title="' + tooltip + '"' +
-                ' data-bs-toggle="tooltip">';
+            html += '<div class="d-flex ' + UIHelpers.escapeHtml(menuItem.menu_class || '') + '">';
 
             html += '<div class="ls-space padding all-0 me-auto wrapper">';
             html += UIHelpers.renderMenuIcon(menuItem.menu_icon_type, menuItem.menu_icon);
