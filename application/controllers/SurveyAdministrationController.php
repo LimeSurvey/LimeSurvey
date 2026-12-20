@@ -983,7 +983,7 @@ class SurveyAdministrationController extends LSBaseController
             $oSurvey = Survey::model()->findByPk((int)$iSurveyID);
             $aResults[$iSurveyID]['title'] = $this->getMassActionSurveyTitle($oSurvey);
             /* Permission must be checked with current SurveyGroup, SurveyGroup give Surveys Permission, see mantis issue #19169 */
-            if (!Permission::model()->hasSurveyPermission($iSurveyID, 'surveysettings', 'update')) {
+            if (!$oSurvey || !$oSurvey->canChangeSurveyGroup()) {
                 $aResults[$iSurveyID]['result'] = false;
                 $aResults[$iSurveyID]['error'] = gT("User does not have valid permissions");
                 continue;

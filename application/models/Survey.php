@@ -2818,6 +2818,45 @@ class Survey extends LSActiveRecord implements PermissionInterface
         return Permission::model()->hasPermission($this->getPrimaryKey(), 'survey', $sPermission, $sCRUD, $iUserID);
     }
 
+    /**
+     * Returns true if the user may move this survey to another survey group.
+     *
+     * @param integer|null $iUserID User ID, if not given the current user is used
+     * @return boolean True if the user may change the survey group of this survey
+     */
+    public function canChangeSurveyGroup($iUserID = null)
+    {
+        $iUserID = Permission::model()->getUserId($iUserID);
+        if (empty($iUserID)) {
+            return false;
+        }
+        /* Owner of the survey */
+        if ((int) $this->owner_id === (int) $iUserID) {
+            return true;
+        }
+        $fullAccessCruds = ['read', 'update', 'delete', 'export'];
+        /* Global, superadmin included */
+        $hasGlobalFullAccess = true;
+        foreach ($fullAccessCruds as $sCRUD) {
+            $hasGlobalFullAccess = $hasGlobalFullAccess
+                && Permission::model()->hasPermission(0, 'global', 'surveys', $sCRUD, $iUserID);
+        }
+        if ($hasGlobalFullAccess) {
+            return true;
+        }
+        /* Surveys permission inherited from the current survey group */
+        $sig = SurveysInGroup::model()->findByPk($this->gsid);
+        if (!$sig) {
+            return false;
+        }
+        foreach ($fullAccessCruds as $sCRUD) {
+            if (!$sig->hasPermission('surveys', $sCRUD, $iUserID)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /*
      * Find all public surveys
      * @return Survey[]

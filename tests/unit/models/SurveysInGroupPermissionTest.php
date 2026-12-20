@@ -25,6 +25,9 @@ class SurveysInGroupPermissionTest extends TestBaseClass
     /** @var \Survey */
     private $survey;
 
+    /** @var \User[] Additional users created by single tests */
+    private $extraUsers = [];
+
     /** @var bool Original value of ownerManageAllSurveysInGroup */
     private $ownerManageAllSurveysInGroup;
 
@@ -79,7 +82,7 @@ class SurveysInGroupPermissionTest extends TestBaseClass
         if ($this->surveysGroup) {
             \SurveysGroups::model()->deleteByPk($this->surveysGroup->gsid);
         }
-        foreach ([$this->surveyOwner, $this->groupOwner, $this->otherUser] as $user) {
+        foreach (array_merge([$this->surveyOwner, $this->groupOwner, $this->otherUser], $this->extraUsers) as $user) {
             if ($user) {
                 \Permission::model()->deleteAllByAttributes(['uid' => $user->uid]);
                 $user->delete();
@@ -212,6 +215,136 @@ class SurveysInGroupPermissionTest extends TestBaseClass
     }
 
     /**
+     * The survey settings permission alone does not allow moving the survey to another group,
+     * since the group can give full access to the survey.
+     * @return void
+     */
+    public function testSurveySettingsPermissionDoesNotAllowGroupChange()
+    {
+        $otherId = (int) $this->otherUser->uid;
+        $this->setSurveyPermission($otherId, 'surveysettings', ['read_p' => 1, 'update_p' => 1]);
+
+        $this->assertTrue(\Permission::model()->hasSurveyPermission($this->survey->sid, 'surveysettings', 'update', $otherId));
+        $this->assertFalse($this->survey->canChangeSurveyGroup($otherId));
+    }
+
+    /**
+     * The survey owner, superadmins and users with all rights of the global surveys permission or
+     * of the surveys permission of the current group may move the survey to another group.
+     * Every case uses its own user, since Permission::hasPermission() caches results per user.
+     * @return void
+     */
+    public function testFullSurveyAccessAllowsGroupChange()
+    {
+        $fullAccess = ['read' => 'on', 'update' => 'on', 'delete' => 'on', 'export' => 'on'];
+        $fullAccessColumns = ['read_p' => 1, 'update_p' => 1, 'delete_p' => 1, 'export_p' => 1];
+
+        $this->assertTrue($this->survey->canChangeSurveyGroup((int) $this->surveyOwner->uid));
+        $this->assertTrue($this->survey->canChangeSurveyGroup(1));
+        $this->assertFalse($this->survey->canChangeSurveyGroup((int) $this->otherUser->uid));
+
+        $globalUserId = (int) $this->createExtraTestUser('global_full')->uid;
+        self::addUserPermissions($globalUserId, ['surveys' => $fullAccess]);
+        $this->assertTrue($this->survey->canChangeSurveyGroup($globalUserId));
+
+        $groupUserId = (int) $this->createExtraTestUser('group_full')->uid;
+        $this->setSurveysInGroupPermission($groupUserId, $fullAccessColumns);
+        $this->assertTrue($this->survey->canChangeSurveyGroup($groupUserId));
+    }
+
+    /**
+     * Read and update rights on all surveys, globally or in the current group, are not enough to
+     * move the survey: a group the user owns would give them delete and export rights too.
+     * @return void
+     */
+    public function testUpdateWithoutDeleteAndExportDoesNotAllowGroupChange()
+    {
+        $globalUserId = (int) $this->createExtraTestUser('global_update')->uid;
+        self::addUserPermissions($globalUserId, ['surveys' => ['read' => 'on', 'update' => 'on']]);
+        $this->assertFalse($this->survey->canChangeSurveyGroup($globalUserId));
+
+        $groupUserId = (int) $this->createExtraTestUser('group_update')->uid;
+        $this->setSurveysInGroupPermission($groupUserId, ['read_p' => 1, 'update_p' => 1]);
+        $this->assertFalse($this->survey->canChangeSurveyGroup($groupUserId));
+    }
+
+    /**
+     * The owner of the current group may move the survey only while the group owner
+     * manages the surveys in the group.
+     * @return void
+     */
+    public function testGroupOwnerMayChangeGroupOnlyWhenManagingSurveys()
+    {
+        $groupOwnerId = (int) $this->groupOwner->uid;
+        \Yii::app()->setConfig('ownerManageAllSurveysInGroup', true);
+        $this->assertTrue($this->survey->canChangeSurveyGroup($groupOwnerId));
+        \Yii::app()->setConfig('ownerManageAllSurveysInGroup', false);
+        $this->assertFalse($this->survey->canChangeSurveyGroup($groupOwnerId));
+    }
+
+    /**
+     * A user with only the survey settings permission can't move the survey into a group
+     * they own through the general settings, so they get no access to its responses.
+     * Saving the other settings with the unchanged group still works.
+     * @return void
+     */
+    public function testGeneralSettingsIgnoreGroupChangeWithoutPermission()
+    {
+        \Yii::app()->setConfig('ownerManageAllSurveysInGroup', true);
+        $otherId = (int) $this->otherUser->uid;
+        // Users always get read on surveys they have permissions for, the survey group check of the save needs it
+        $this->setSurveyPermission($otherId, 'survey', ['read_p' => 1]);
+        $this->setSurveyPermission($otherId, 'surveysettings', ['read_p' => 1, 'update_p' => 1]);
+        // A successful save keeps the title of the base language, the test survey has none yet
+        $languageSetting = new \SurveyLanguageSetting();
+        $languageSetting->surveyls_survey_id = $this->survey->sid;
+        $languageSetting->surveyls_language = $this->survey->language;
+        $languageSetting->surveyls_title = 'Survey group change test';
+        $this->assertTrue($languageSetting->save(false));
+        $ownGroup = new \SurveysGroups();
+        $ownGroup->name = 'perm_' . \Yii::app()->securityManager->generateRandomString(8);
+        $ownGroup->title = 'Group of the other user';
+        $ownGroup->sortorder = 2;
+        $ownGroup->created_by = $otherId;
+        $ownGroup->owner_id = $otherId;
+        $this->assertTrue($ownGroup->save(false));
+
+        try {
+            \Yii::app()->session['loginID'] = $otherId;
+            $generalSettings = \LimeSurvey\DI::getContainer()->get(
+                \LimeSurvey\Models\Services\SurveyAggregateService\GeneralSettings::class
+            );
+            try {
+                $generalSettings->update($this->survey->sid, ['gsid' => $ownGroup->gsid, 'admin' => 'Changed admin']);
+                $this->fail('Moving the survey to another group must be refused');
+            } catch (\LimeSurvey\Models\Services\Exception\PermissionDeniedException $e) {
+                // Expected
+            }
+            \Survey::model()->resetCache();
+            $survey = \Survey::model()->findByPk($this->survey->sid);
+            $this->assertEquals($this->surveysGroup->gsid, $survey->gsid);
+            $this->assertNotEquals('Changed admin', $survey->admin);
+            $this->assertFalse($survey->hasPermission('responses', 'read', $otherId));
+
+            $generalSettings->update($this->survey->sid, ['gsid' => $this->surveysGroup->gsid, 'admin' => 'Changed admin']);
+            \Survey::model()->resetCache();
+            $survey = \Survey::model()->findByPk($this->survey->sid);
+            $this->assertEquals($this->surveysGroup->gsid, $survey->gsid);
+            $this->assertEquals('Changed admin', $survey->admin);
+
+            // The disabled group select of the settings form is not posted, the controller passes null
+            $generalSettings->update($this->survey->sid, ['gsid' => null, 'admin' => 'Changed again']);
+            \Survey::model()->resetCache();
+            $survey = \Survey::model()->findByPk($this->survey->sid);
+            $this->assertEquals($this->surveysGroup->gsid, $survey->gsid);
+            $this->assertEquals('Changed again', $survey->admin);
+        } finally {
+            \Yii::app()->session['loginID'] = 1;
+            \SurveysGroups::model()->deleteByPk($ownGroup->gsid);
+        }
+    }
+
+    /**
      * Creates a user without any permission.
      * @param string $prefix Prefix for the random user name
      * @return \User
@@ -229,6 +362,18 @@ class SurveysInGroupPermissionTest extends TestBaseClass
     }
 
     /**
+     * Creates a user without any permission, deleted again in tearDown().
+     * @param string $prefix Prefix for the random user name
+     * @return \User
+     */
+    private function createExtraTestUser($prefix)
+    {
+        $user = $this->createTestUser($prefix);
+        $this->extraUsers[] = $user;
+        return $user;
+    }
+
+    /**
      * Adds a "Surveys in this group" permission on the test group.
      * @param int $userId
      * @param array $crud CRUD columns to set, e.g. ['read_p' => 1]
@@ -241,6 +386,26 @@ class SurveysInGroupPermissionTest extends TestBaseClass
         $permission->entity_id = $this->surveysGroup->gsid;
         $permission->uid = $userId;
         $permission->permission = 'surveys';
+        foreach ($crud as $column => $value) {
+            $permission->$column = $value;
+        }
+        $this->assertTrue($permission->save(), 'Could not save permission: ' . json_encode($permission->getErrors()));
+    }
+
+    /**
+     * Adds a survey permission on the test survey.
+     * @param int $userId ID of the user who gets the permission
+     * @param string $permissionName Name of the survey permission, e.g. 'surveysettings'
+     * @param array $crud CRUD columns to set, e.g. ['read_p' => 1]
+     * @return void
+     */
+    private function setSurveyPermission($userId, $permissionName, array $crud)
+    {
+        $permission = new \Permission();
+        $permission->entity = 'survey';
+        $permission->entity_id = $this->survey->sid;
+        $permission->uid = $userId;
+        $permission->permission = $permissionName;
         foreach ($crud as $column => $value) {
             $permission->$column = $value;
         }

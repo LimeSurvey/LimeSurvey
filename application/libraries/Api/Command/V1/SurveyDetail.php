@@ -52,10 +52,13 @@ class SurveyDetail implements CommandInterface
 
     /**
      * Run survey detail command
+     *
+     * The transformed survey is cached for all users, so values that depend on the
+     * current user are added after the cache lookup.
      * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      *
-     * @param Request $request
-     * @return Response
+     * @param Request $request Request holding the survey ID as '_id' (or the 'survey-detail' query parameter)
+     * @return Response Success response with the survey details, or an error response
      */
     public function run(Request $request)
     {
@@ -121,6 +124,8 @@ class SurveyDetail implements CommandInterface
         }
         /* Don't get it from cache */
         $survey['hasResponsesTable'] = (bool) $surveyModel->hasResponsesTable;
+        /* Depends on the current user, the cache is shared by all users */
+        $survey['canChangeSurveyGroup'] = $surveyModel->canChangeSurveyGroup();
         return $this->responseFactory
             ->makeSuccess(['survey' => $survey]);
     }
