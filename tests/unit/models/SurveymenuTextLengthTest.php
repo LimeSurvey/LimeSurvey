@@ -38,6 +38,33 @@ class SurveymenuTextLengthTest extends TestBaseClass
     }
 
     /**
+     * The generated names of entries with the same title are unique, and not longer than the database column.
+     */
+    public function testGeneratedNameOfSameLongTitle(): void
+    {
+        $title = str_repeat('a', 168);
+        $entries = [];
+        try {
+            for ($i = 0; $i < 3; $i++) {
+                $entry = new \SurveymenuEntries();
+                $entry->menu_id = 1;
+                $entry->title = $title;
+                $entry->changed_at = date('Y-m-d H:i:s');
+                // Entries without a creator are never deleted
+                $entry->created_by = 1;
+                $this->assertTrue($entry->save(), 'Could not save: ' . json_encode($entry->getErrors()));
+                $entries[] = $entry;
+                $this->assertSame($title, $entry->title);
+                $this->assertLessThanOrEqual(168, strlen($entry->name));
+            }
+        } finally {
+            foreach ($entries as $entry) {
+                $entry->delete();
+            }
+        }
+    }
+
+    /**
      * Checks that a longer value is a validation error, and that the database accepts the longest valid values.
      * @param \CActiveRecord $model
      * @param array<string, int> $lengths maximum length by attribute

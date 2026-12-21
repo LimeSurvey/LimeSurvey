@@ -657,9 +657,12 @@ class SurveymenuEntries extends LSActiveRecord
         if (!preg_match("/^[a-z].*$/", $name)) {
             $name = 'm' . $name;
         }
+        // The number is added to a shortened name when needed, the name column has 168 characters
+        $baseName = $name = substr($name, 0, 168);
         $itrt = 0;
         while (self::model()->findByAttributes(['name' => $name]) !== null) {
-            $name = $name . ($itrt++);
+            $name = substr($baseName, 0, 168 - strlen((string) $itrt)) . $itrt;
+            $itrt++;
         }
         return $name;
     }
