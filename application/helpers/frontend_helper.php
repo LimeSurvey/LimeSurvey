@@ -859,29 +859,34 @@ function buildsurveysession($surveyid, $preview = false)
 
 /**
  * Check if a passthru label and value have been included in the query url
- * @param int $surveyid
- * @param boolean $preview
- * @param array $fieldmap
+ * The start values are stored by field name: a parameter named like a question code is stored under the field
+ * name of that question, as a question code takes precedence over the same field name of another question.
+ * @param int $surveyid The survey ID
+ * @param boolean $preview Whether the survey is previewed: then the parameters are ignored
+ * @param array $fieldmap The field map of the survey
  * @return void
  */
 function checkPassthruLabel($surveyid, $preview, $fieldmap)
 {
     $sessionState = SurveySessionState::forSurvey((int) $surveyid);
     $oResult = SurveyURLParameter::model()->getParametersForSurvey($surveyid);
+    $questionCodes = null;
     foreach ($oResult->readAll() as $aRow) {
         if (isset($_GET[$aRow['parameter']]) && !$preview) {
             $sessionState->setUrlParam($aRow['parameter'], $_GET[$aRow['parameter']]);
             if ($aRow['targetqid'] != '') {
+                $questionCodes = $questionCodes ?? getPrefillQuestionCodes($fieldmap);
+                $sParameterKey = getPrefillFieldname($aRow['parameter'], $fieldmap, $questionCodes) ?? $aRow['parameter'];
                 foreach ($fieldmap as $sFieldname => $aField) {
                     if ($aRow['targetsqid'] != '') {
                         if ($aField['qid'] == $aRow['targetqid'] && $aField['sqid'] == $aRow['targetsqid']) {
                             $sessionState->setStartingValue($sFieldname, $_GET[$aRow['parameter']]);
-                            $sessionState->setStartingValue($aRow['parameter'], $_GET[$aRow['parameter']]);
+                            $sessionState->setStartingValue($sParameterKey, $_GET[$aRow['parameter']]);
                         }
                     } else {
                         if ($aField['qid'] == $aRow['targetqid']) {
                             $sessionState->setStartingValue($sFieldname, $_GET[$aRow['parameter']]);
-                            $sessionState->setStartingValue($aRow['parameter'], $_GET[$aRow['parameter']]);
+                            $sessionState->setStartingValue($sParameterKey, $_GET[$aRow['parameter']]);
                         }
                     }
                 }
@@ -891,8 +896,47 @@ function checkPassthruLabel($surveyid, $preview, $fieldmap)
 }
 
 /**
- * Prefill startvalues from command line param
- * @param integer $surveyid
+ * Returns the question codes of a field map, as used in expressions, with their field names.
+ *
+ * @param array $fieldMap The field map of the survey
+ * @return array<string, string> Question code (e.g. "age" or "q1_SQ001") => field name
+ */
+function getPrefillQuestionCodes(array $fieldMap)
+{
+    Yii::import('application.helpers.viewHelper');
+    $questionCodes = [];
+    foreach ($fieldMap as $sgqa => $details) {
+        $questionCodes[viewHelper::getFieldCode($details, ['LEMcompat' => true])] = $sgqa;
+    }
+    return $questionCodes;
+}
+
+/**
+ * Returns the field name a prefill parameter refers to, with the same precedence as in expressions:
+ * the code of a single-field question, then a field name, then any other question code (e.g. q1_SQ001).
+ *
+ * @param string $name The parameter name
+ * @param array $fieldMap The field map of the survey
+ * @param array<string, string> $questionCodes The question codes of the field map, see getPrefillQuestionCodes()
+ * @return string|null The field name, null when the name is neither a question code nor a field name
+ */
+function getPrefillFieldname($name, array $fieldMap, array $questionCodes)
+{
+    $name = (string) $name;
+    // Codes of single-field questions are the only codes without "_"
+    if (isset($questionCodes[$name]) && strpos($name, '_') === false) {
+        return $questionCodes[$name];
+    }
+    if (isset($fieldMap[$name])) {
+        return $name;
+    }
+    return $questionCodes[$name] ?? null;
+}
+
+/**
+ * Prefill startvalues from command line param, named like a question code or a field name.
+ * A question code takes precedence over the same field name of another question, as in expressions.
+ * @param integer $surveyid The survey ID
  * @return void
  */
 function prefillFromCommandLine($surveyid)
@@ -915,19 +959,13 @@ function prefillFromCommandLine($surveyid)
     if (in_array($request->getRequestType(), ['GET', 'POST'])) {
         $getValues = array_diff_key($request->getQueryParams(), array_combine($reservedGetValues, $reservedGetValues));
         if (!empty($getValues)) {
-            $qcode2sgqa = array();
             $fieldMap = $sessionState->getFieldMap();
-            Yii::import('application.helpers.viewHelper');
-            foreach ($fieldMap as $sgqa => $details) {
-                $qcode2sgqa[viewHelper::getFieldCode($details, array('LEMcompat' => true))] = $sgqa;
-            }
+            $qcode2sgqa = getPrefillQuestionCodes($fieldMap);
             foreach ($getValues as $k => $v) {
-                if (isset($fieldMap[$k])) {
-                    // Qqa prefilling
-                    $startingValues[$k] = $v;
-                } elseif (array_key_exists($k, $qcode2sgqa)) {
-                    // EM code prefilling
-                    $startingValues[$qcode2sgqa[$k]] = $v;
+                // EM code prefilling or Qqa prefilling
+                $fieldname = getPrefillFieldname($k, $fieldMap, $qcode2sgqa);
+                if ($fieldname !== null) {
+                    $startingValues[$fieldname] = $v;
                 }
             }
         }

@@ -991,7 +991,9 @@ class LimeExpressionManager
     /**
      * If $qid is set, returns the relevance equation generated from conditions (or NULL if there are no conditions for that $qid)
      * If $qid is NULL, returns an array of relevance equations generated from Condition, keyed on the question ID
-     * @param integer $surveyId
+     * Questions are written with their question codes, answers of other questions (@Q<qid>@) with their field name,
+     * or their question code if the field name is the code of another question.
+     * @param integer $surveyId Survey the conditions belong to
      * @param integer|null $qid - if passed, only generates relevance equation for that question - otherwise generates for all questions with conditions
      * @return array of generated relevance strings, indexed by $qid
      */
@@ -1107,6 +1109,10 @@ class LimeExpressionManager
 
             if (preg_match('/^@Q\d+.*@$/', (string) $value)) {
                 $value = (string)substr((string) $value, 1, -1);
+                // The field name can be the code of another question, which takes precedence: then use the question code
+                if (isset($aDictionary[$value])) {
+                    $value = LimeExpressionManager::singleton()->getGeneratedVarName($value, $aDictionary[$value]);
+                }
             } elseif (preg_match('/^{.+}$/', $value)) {
                 $value = (string)substr($value, 1, -1);
             } elseif ($row['method'] == 'RX') {
@@ -1520,7 +1526,7 @@ class LimeExpressionManager
                         $subqs = $qinfo['subqs'];
                         $sq_equs = [];
                         foreach ($subqs as $sq) {
-                            $sq_name = ($this->sgqaNaming) ? $sq['rowdivid'] . ".NAOK" : $sq['varName'] . ".NAOK";
+                            $sq_name = ($this->sgqaNaming) ? $this->getGeneratedVarName($sq['rowdivid'], $sq['varName']) . ".NAOK" : $sq['varName'] . ".NAOK";
                             $sq_equs[] = '( is_numeric(' . $sq_name . ') || is_empty(' . $sq_name . ') )';// Leave mandatory to mandatory attribute
                             if ($type == Question::QT_K_MULTIPLE_NUMERICAL) {
                                 $subqValidSelector = $sq['jsVarName_on'];
@@ -1657,7 +1663,7 @@ class LimeExpressionManager
                         $sq_name = null;
                         switch ($type) {
                             case Question::QT_D_DATE: //DATE QUESTION TYPE
-                                $sq_name = ($this->sgqaNaming) ? $sq['rowdivid'] . ".NAOK" : $sq['varName'] . ".NAOK";
+                                $sq_name = ($this->sgqaNaming) ? $this->getGeneratedVarName($sq['rowdivid'], $sq['varName']) . ".NAOK" : $sq['varName'] . ".NAOK";
                                 $sq_name = '(' . $sq_name . '!="INVALID")';
                                 $sq_names[] = $sq_name;
                                 //$subqValidSelector = '';
@@ -1735,7 +1741,7 @@ class LimeExpressionManager
                                 // This doesn't happen with maximum date validation, since a date with a time of
                                 // 00:00 will always be less than or equal to the date resulting from the "+6 days"
                                 // expression.
-                                $sq_name = ($this->sgqaNaming) ? $sq['rowdivid'] . ".NAOK" : $sq['varName'] . ".NAOK";
+                                $sq_name = ($this->sgqaNaming) ? $this->getGeneratedVarName($sq['rowdivid'], $sq['varName']) . ".NAOK" : $sq['varName'] . ".NAOK";
                                 $sq_name = '(is_empty(' . $sq_name . ') || (' . $sq_name . ' >= date(if(regexMatch("/00:00$/", ' . $sq_name . '), "Y-m-d", "Y-m-d H:i"), strtotime(' . $date_min . ')) ))';
                                 $subqValidSelector = '';
                                 break;
@@ -1795,7 +1801,7 @@ class LimeExpressionManager
                                     }
                                 }
 
-                                $sq_name = ($this->sgqaNaming) ? $sq['rowdivid'] . ".NAOK" : $sq['varName'] . ".NAOK";
+                                $sq_name = ($this->sgqaNaming) ? $this->getGeneratedVarName($sq['rowdivid'], $sq['varName']) . ".NAOK" : $sq['varName'] . ".NAOK";
                                 $sq_name = '(is_empty(' . $sq_name . ') || is_empty(' . $date_max . ') || (' . $sq_name . ' <= date("Y-m-d H:i", strtotime(' . $date_max . ')) ))';
                                 $subqValidSelector = '';
                                 break;
@@ -2084,7 +2090,7 @@ class LimeExpressionManager
                         case Question::QT_M_MULTIPLE_CHOICE: //Multiple choice checkbox
                         case Question::QT_R_RANKING: // Ranking STYLE
                             if ($this->sgqaNaming) {
-                                $sq_name = substr((string) $sq['jsVarName'], 4) . '.NAOK';
+                                $sq_name = $this->getGeneratedVarName(substr((string) $sq['jsVarName'], 4), $sq['varName']) . '.NAOK';
                             } else {
                                 $sq_name = $sq['varName'] . '.NAOK';
                             }
@@ -2165,7 +2171,7 @@ class LimeExpressionManager
                                 break;
                             case Question::QT_N_NUMERICAL: //NUMERICAL QUESTION TYPE
                                 if ($this->sgqaNaming) {
-                                    $sq_name = '(is_empty(' . $sq['rowdivid'] . '.NAOK) || ' . $sq['rowdivid'] . '.NAOK >= (' . $min_num_value_n . '))';
+                                    $sq_name = '(is_empty(' . $this->getGeneratedVarName($sq['rowdivid'], $sq['varName']) . '.NAOK) || ' . $this->getGeneratedVarName($sq['rowdivid'], $sq['varName']) . '.NAOK >= (' . $min_num_value_n . '))';
                                 } else {
                                     $sq_name = '(is_empty(' . $sq['varName'] . '.NAOK) || ' . $sq['varName'] . '.NAOK >= (' . $min_num_value_n . '))';
                                 }
@@ -2225,7 +2231,7 @@ class LimeExpressionManager
                                 break;
                             case Question::QT_N_NUMERICAL: //NUMERICAL QUESTION TYPE
                                 if ($this->sgqaNaming) {
-                                    $sq_name = '(is_empty(' . $sq['rowdivid'] . '.NAOK) || ' . $sq['rowdivid'] . '.NAOK <= (' . $max_num_value_n . '))';
+                                    $sq_name = '(is_empty(' . $this->getGeneratedVarName($sq['rowdivid'], $sq['varName']) . '.NAOK) || ' . $this->getGeneratedVarName($sq['rowdivid'], $sq['varName']) . '.NAOK <= (' . $max_num_value_n . '))';
                                 } else {
                                     $sq_name = '(is_empty(' . $sq['varName'] . '.NAOK) || ' . $sq['varName'] . '.NAOK <= (' . $max_num_value_n . '))';
                                 }
@@ -2531,7 +2537,7 @@ class LimeExpressionManager
                                 $subqValidSelector = $sq['jsVarName_on'];
                                 // no break
                             case Question::QT_N_NUMERICAL: //NUMERICAL QUESTION TYPE
-                                $sq_name = ($this->sgqaNaming) ? $sq['rowdivid'] . ".NAOK" : $sq['varName'] . ".NAOK";
+                                $sq_name = ($this->sgqaNaming) ? $this->getGeneratedVarName($sq['rowdivid'], $sq['varName']) . ".NAOK" : $sq['varName'] . ".NAOK";
                                 $sq_eqn = '( is_int(' . $sq_name . ') || is_empty(' . $sq_name . ') )';
                                 break;
                             default:
@@ -2573,7 +2579,7 @@ class LimeExpressionManager
                             $subqs = $qinfo['subqs'];
                             $sq_equs = [];
                             foreach ($subqs as $sq) {
-                                $sq_name = ($this->sgqaNaming) ? $sq['rowdivid'] . ".NAOK" : $sq['varName'] . ".NAOK";
+                                $sq_name = ($this->sgqaNaming) ? $this->getGeneratedVarName($sq['rowdivid'], $sq['varName']) . ".NAOK" : $sq['varName'] . ".NAOK";
                                 $sq_equs[] = '( is_numeric(' . $sq_name . ') || is_empty(' . $sq_name . ') )';
                             }
                             if (!isset($validationEqn[$questionNum])) {
@@ -2666,7 +2672,8 @@ class LimeExpressionManager
                     switch ($type) {
                         case Question::QT_EXCLAMATION_LIST_DROPDOWN: //List - dropdown
                         case Question::QT_L_LIST: //LIST drop-down/radio-button list
-                            $eqn = "(" . $sgqa . ".NAOK!='-oth-' || (" . $sgqa . ".NAOK=='-oth-' && !is_empty(trim(" . $sgqa . "_Cother.NAOK))))";
+                            $varName = $this->getGeneratedVarName($sgqa, $qinfo['varName']);
+                            $eqn = "(" . $varName . ".NAOK!='-oth-' || (" . $varName . ".NAOK=='-oth-' && !is_empty(trim(" . $sgqa . "_Cother.NAOK))))";
                             break;
                         case Question::QT_P_MULTIPLE_CHOICE_WITH_COMMENTS: //Multiple choice with comments
                             $eqn = "(is_empty(trim(" . $sgqa . "_Cother.NAOK)) || (!is_empty(trim(" . $sgqa . "_Cother.NAOK)) && !is_empty(trim(" . $sgqa . "_Cothercomment.NAOK))))";
@@ -2745,7 +2752,7 @@ class LimeExpressionManager
                     foreach ($subqs as $sq) {
                         $sq_name = null;
                         $subqValidSelector = null;
-                        $sgqa = substr((string) $sq['jsVarName'], 4);
+                        $sgqa = $this->getGeneratedVarName(substr((string) $sq['jsVarName'], 4), $sq['varName']);
                         switch ($type) {
                             case Question::QT_N_NUMERICAL: //NUMERICAL QUESTION TYPE
                             case Question::QT_K_MULTIPLE_NUMERICAL: //MULTIPLE NUMERICAL QUESTION
@@ -2846,7 +2853,7 @@ class LimeExpressionManager
                             case Question::QT_U_HUGE_FREE_TEXT: //Huge free text
                             case Question::QT_D_DATE: //DATE
                                 if ($this->sgqaNaming) {
-                                    $sq_name = '!(' . preg_replace('/\bthis\b/', (string)substr((string) $sq['jsVarName'], 4), (string) $em_validation_q) . ')';
+                                    $sq_name = '!(' . preg_replace('/\bthis\b/', $this->getGeneratedVarName(substr((string) $sq['jsVarName'], 4), $sq['varName']), (string) $em_validation_q) . ')';
                                 } else {
                                     $sq_name = '!(' . preg_replace('/\bthis\b/', (string) $sq['varName'], (string) $em_validation_q) . ')';
                                 }
@@ -2878,7 +2885,7 @@ class LimeExpressionManager
                 // 'other' are not included in `this` varName
                 if (empty($sq_names)) {
                     if ($this->sgqaNaming) {
-                        $eqn = '(' . preg_replace('/\bthis\b/', (string) $qinfo['sgqa'], (string) $em_validation_q) . ')';
+                        $eqn = '(' . preg_replace('/\bthis\b/', $this->getGeneratedVarName($qinfo['sgqa'], $qinfo['varName']), (string) $em_validation_q) . ')';
                     } else {
                         $eqn = '(' . preg_replace('/\bthis\b/', (string) $qinfo['varName'], (string) $em_validation_q) . ')';
                     }
@@ -2923,7 +2930,7 @@ class LimeExpressionManager
                             case Question::QT_T_LONG_FREE_TEXT: //LONG FREE TEXT
                             case Question::QT_U_HUGE_FREE_TEXT: //Huge free text
                                 if ($this->sgqaNaming) {
-                                    $sq_name = '!(' . preg_replace('/\bthis\b/', substr((string) $sq['jsVarName'], 4), (string) $em_validation_sq) . ')';
+                                    $sq_name = '!(' . preg_replace('/\bthis\b/', $this->getGeneratedVarName(substr((string) $sq['jsVarName'], 4), $sq['varName']), (string) $em_validation_sq) . ')';
                                 } else {
                                     $sq_name = '!(' . preg_replace('/\bthis\b/', (string) $sq['varName'], (string) $em_validation_sq) . ')';
                                 }
@@ -2942,7 +2949,7 @@ class LimeExpressionManager
                             case Question::QT_T_LONG_FREE_TEXT: //LONG FREE TEXT
                             case Question::QT_U_HUGE_FREE_TEXT: //Huge free text
                                 if ($this->sgqaNaming) {
-                                    $subqValidEqn = '(' . preg_replace('/\bthis\b/', substr((string) $sq['jsVarName'], 4), (string) $em_validation_sq) . ')';
+                                    $subqValidEqn = '(' . preg_replace('/\bthis\b/', $this->getGeneratedVarName(substr((string) $sq['jsVarName'], 4), $sq['varName']), (string) $em_validation_sq) . ')';
                                 } else {
                                     $subqValidEqn = '(' . preg_replace('/\bthis\b/', (string) $sq['varName'], (string) $em_validation_sq) . ')';
                                 }
@@ -4081,7 +4088,8 @@ class LimeExpressionManager
             $this->qcode2sgq[$fielddata['title']] = 'Q' . $questionNum;
 
             // Create JavaScript arrays
-            if (!isset($this->alias2varName[$varName])) {
+            // A question code replaces the same field name of an earlier question (e.g. code Q12 and field Q12 of qid 12), as in GetVarAttribute()
+            if (!isset($this->alias2varName[$varName]) || $varName === $fielddata['title']) {
                 $this->alias2varName[$varName] = ['jsName' => $jsVarName, 'jsPart' => "'" . $varName . "':'" . $jsVarName . "'"];
             }
             if (!isset($this->alias2varName[$sgqa])) {
@@ -4737,9 +4745,9 @@ class LimeExpressionManager
 
     /**
      * Expand "self.suffix" and "that.qcode.suffix" into canonical list of variable names
-     * @param integer $qseq
-     * @param string $varname
-     * @return string
+     * @param integer $qseq Sequence number of the question "self" refers to
+     * @param string $varname Variable name to expand, e.g. self.NAOK or that.Q1.sq_SQ001.NAOK
+     * @return string Comma separated variable names, or $varname if it can't be expanded
      */
     public static function GetAllVarNamesForQ($qseq, $varname)
     {
@@ -4817,7 +4825,7 @@ class LimeExpressionManager
                         continue;
                     }
                 }
-                $vars[] = $kv['sgqa'] . $suffix;
+                $vars[] = $LEM->getGeneratedVarName($kv['sgqa'], $kv['qcode']) . $suffix;
             }
         }
         if (count($vars) > 0) {
@@ -4948,6 +4956,7 @@ class LimeExpressionManager
         $startingValues = $sessionState->getStartingValues();
         if (count($startingValues) > 1) {
             foreach ($startingValues as $k => $value) {
+                // Start values are stored by field name (see prefillFromCommandLine()): the field name comes first here
                 if (isset($LEM->knownVars[$k])) {
                     $knownVar = $LEM->knownVars[$k];
                 } elseif (isset($LEM->qcode2sgqa[$k])) {
@@ -9642,6 +9651,46 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     }
 
     /**
+     * Returns the field name of a question when the name is the code of a question with a single field.
+     * Field names (Q<qid>) and question codes share the same names: the question code takes precedence over the
+     * field name of another question, but not over other known variables (e.g. set by a plugin).
+     *
+     * @param string $name Variable name, without attribute
+     * @return string|null Field name of the question with this code, null if the name is not such a question code
+     */
+    private function getQuestionCodeSgqa($name)
+    {
+        if (
+            isset($this->qcode2sgq[$name], $this->qcode2sgqa[$name])
+            && (!isset($this->knownVars[$name]) || !empty($this->knownVars[$name]['qid']))
+        ) {
+            return $this->qcode2sgqa[$name];
+        }
+        return null;
+    }
+
+    /**
+     * Returns the name to use for a field in an expression that ExpressionManager generates itself.
+     * As question codes take precedence over field names, a field name that is the code of another question
+     * would refer to that other question: the field's own question code is used then, if it refers to the field.
+     *
+     * @param string $sgqa Field name, e.g. Q12
+     * @param string $varName Question code of the same field, e.g. Q7
+     * @return string The field name, or the question code when the field name is the code of another question
+     */
+    private function getGeneratedVarName($sgqa, $varName)
+    {
+        $codeSgqa = $this->getQuestionCodeSgqa((string) $sgqa);
+        if (
+            $codeSgqa !== null && $codeSgqa !== $sgqa
+            && !isset($this->tempVars[$varName]) && $this->getQuestionCodeSgqa((string) $varName) === $sgqa
+        ) {
+            return (string) $varName;
+        }
+        return (string) $sgqa;
+    }
+
+    /**
      * Returns an attribute of a variable, or its value when $attr is 'code' or similar.
      *
      * @param string $name Variable name, optionally followed by ".attribute"
@@ -9660,6 +9709,9 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         if (isset($this->tempVars[$varName])) {
             // Forced value
             $var = $this->tempVars[$varName];
+        } elseif (($codeSgqa = $this->getQuestionCodeSgqa($varName)) !== null) {
+            // Question code, it takes precedence over the same field name of another question (e.g. code Q12 and field Q12 of qid 12)
+            $var = $this->knownVars[$codeSgqa];
         } elseif (isset($this->knownVars[$varName])) {
             // SGQA from survey (session)
             $var = $this->knownVars[$varName];
@@ -9929,9 +9981,10 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     }
 
     /**
-     * @param string $op
-     * @param string $name
-     * @param double $value
+     * Assigns a value to a variable, e.g. for {Q1 = 5} or {Q1 += 2} in an expression.
+     * @param string $op Assignment operator: =, *=, /=, += or -=
+     * @param string $name Variable name: question code, field name or temporary variable
+     * @param double $value Value used with the operator
      * @return mixed The new value of the variable
      */
     public static function SetVariableValue($op, $name, $value)
@@ -9965,7 +10018,10 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             ];
             return $_result;
         } else {
-            if (!isset($LEM->knownVars[$name])) {
+            if (($codeSgqa = $LEM->getQuestionCodeSgqa($name)) !== null) {
+                // Question code, it takes precedence over the same field name of another question, as in _GetVarAttribute()
+                $name = $codeSgqa;
+            } elseif (!isset($LEM->knownVars[$name])) {
                 if (isset($LEM->qcode2sgqa[$name])) {
                     $name = $LEM->qcode2sgqa[$name];
                 } else {

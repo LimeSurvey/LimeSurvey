@@ -1542,8 +1542,8 @@ function LEManyNA()
         if (typeof LEMvarNameAttr[jsName] === 'undefined') {
             continue;   // default is OK (e.g. for questions with dot notation suffix)
         }
-        attr = LEMvarNameAttr[jsName];
-        if (!LEMval(attr.sgqa + '.relevanceStatus')) {
+        // Use the name as written: the field name (attr.sgqa) can be the code of another question, which takes precedence
+        if (!LEMval(arg + '.relevanceStatus')) {
             return true;
         }
     }
