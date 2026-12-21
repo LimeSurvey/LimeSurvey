@@ -26,7 +26,7 @@ class Update_609 extends DatabaseUpdateBase
             "{{templates}}",
             [
                 'title'       => 'Bootstrap Vanilla',
-                'description' => gT("A clean and simple base that can be used by developers to create their own Bootstrap based theme.")
+                'description' => '{{gT("A clean and simple base that can be used by developers to create their own Bootstrap based theme.")}}'
             ],
             "name = :name",
             [':name' => 'vanilla']
@@ -35,7 +35,7 @@ class Update_609 extends DatabaseUpdateBase
             "{{templates}}",
             [
                 'title'       => 'Fruity',
-                'description' => gT("A fruity theme for a flexible use. This theme offers monochromes variations and many options for easy customizations.")
+                'description' => '{{gT("A fruity theme for a flexible use. This theme offers monochromes variations and many options for easy customizations.")}}'
             ],
             "name = :name",
             [':name' => 'fruity']
@@ -44,7 +44,7 @@ class Update_609 extends DatabaseUpdateBase
             "{{templates}}",
             [
                 'title'       => 'Bootswatch',
-                'description' => gT("Based on BootsWatch Themes:") . "<br><a href='https://bootswatch.com/3/'>" . gT("Visit Bootswatch page") . "</a>"
+                'description' => "{{gT(\"Based on BootsWatch Themes:\")}} <br><a href='https://bootswatch.com/3/'>{{gT(\"Visit Bootswatch page\")}}</a> "
             ],
             "name = :name",
             [':name' => 'bootswatch']
@@ -115,7 +115,7 @@ class Update_609 extends DatabaseUpdateBase
             'api_version'   => '3.0',
             'view_folder'   => 'views',
             'files_folder'  => 'files',
-            'description'   => gT("Our default theme for a fruity and flexible use. This theme offers single color variations"),
+            'description'   => '{{gT("Our default theme for a fruity and flexible use. This theme offers single color variations")}}',
             'last_update'   => null,
             'owner_id'      => 1,
             'extends'       => '',
