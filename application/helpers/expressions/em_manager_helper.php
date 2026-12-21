@@ -3525,6 +3525,7 @@ class LimeExpressionManager
         $q2subqInfo = [];
 
         $this->multiflexiAnswers = [];
+        $titleOnlyAliases = []; // JavaScript aliases of a question code set by a multi-answer question, see below
         foreach ($fieldmap as $fielddata) {
             if (!isset($fielddata['fieldname']) || !preg_match('#^Q\d+#', $fielddata['fieldname'])) {
                 continue;   // not an SGQA value
@@ -4092,11 +4093,17 @@ class LimeExpressionManager
             if (!isset($this->alias2varName[$varName]) || $varName === $fielddata['title']) {
                 $this->alias2varName[$varName] = ['jsName' => $jsVarName, 'jsPart' => "'" . $varName . "':'" . $jsVarName . "'"];
             }
-            if (!isset($this->alias2varName[$sgqa])) {
+            // A field name replaces the code of a multi-answer question set before it (e.g. a multiple choice coded Q12
+            // and the field Q12 of qid 12): that code has no variable of its own, so on the server it is the field name
+            if (!isset($this->alias2varName[$sgqa]) || isset($titleOnlyAliases[$sgqa])) {
+                unset($titleOnlyAliases[$sgqa]);
                 $this->alias2varName[$sgqa] = ['jsName' => $jsVarName, 'jsPart' => "'" . $sgqa . "':'" . $jsVarName . "'"];
             }
             if (!isset($this->alias2varName[$fielddata['title']])) {
                 $this->alias2varName[$fielddata['title']] = ['jsName' => $jsVarName, 'jsPart' => "'" . $fielddata['title'] . "':'" . $jsVarName . "'"];
+                if ($varName !== $fielddata['title']) {
+                    $titleOnlyAliases[$fielddata['title']] = true;
+                }
             }
 
             $this->varNameAttr[$jsVarName] = "'" . $jsVarName . "':{ "
