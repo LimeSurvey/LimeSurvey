@@ -54,7 +54,8 @@ class SurveyDetail implements CommandInterface
      * Run survey detail command
      *
      * The transformed survey is cached for all users, so values that depend on the
-     * current user are added after the cache lookup.
+     * current user are added after the cache lookup. They are also returned as
+     * 'currentUserFlags' when the survey did not change since the given timestamp.
      * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      *
      * @param Request $request Request holding the survey ID as '_id' (or the 'survey-detail' query parameter)
@@ -102,10 +103,18 @@ class SurveyDetail implements CommandInterface
             );
         }
 
+        /* Depends on the current user and on permissions, not on the survey: sent even when the survey did not change */
+        $currentUserFlags = [
+            'canChangeSurveyGroup' => $surveyModel->canChangeSurveyGroup(),
+        ];
+
         if ($this->lastLoaded && $surveyModel->lastmodified) {
             $dt = \DateTime::createFromFormat('Y-m-d H:i:s', $surveyModel->lastmodified, new \DateTimeZone('UTC'));
             if ($dt && $this->lastLoaded >= $dt->getTimestamp()) {
-                return $this->responseFactory->makeSuccess(['survey' => 'not changed']);
+                return $this->responseFactory->makeSuccess([
+                    'survey' => 'not changed',
+                    'currentUserFlags' => $currentUserFlags,
+                ]);
             }
         }
 
@@ -124,8 +133,8 @@ class SurveyDetail implements CommandInterface
         }
         /* Don't get it from cache */
         $survey['hasResponsesTable'] = (bool) $surveyModel->hasResponsesTable;
-        /* Depends on the current user, the cache is shared by all users */
-        $survey['canChangeSurveyGroup'] = $surveyModel->canChangeSurveyGroup();
+        /* The cache is shared by all users */
+        $survey = array_merge($survey, $currentUserFlags);
         return $this->responseFactory
             ->makeSuccess(['survey' => $survey]);
     }

@@ -215,8 +215,7 @@ export const getGeneralSettingsBlocks = () => ({
         // Moving the survey to another group can give other users access to it
         disableCondition: {
           check: (globalStates) =>
-            globalStates[STATES.SURVEY]?.survey?.canChangeSurveyGroup ===
-            false,
+            globalStates[STATES.SURVEY]?.survey?.canChangeSurveyGroup === false,
           message: t('No permission'),
         },
         props: {

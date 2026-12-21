@@ -253,6 +253,33 @@ class SurveysInGroupPermissionTest extends TestBaseClass
     }
 
     /**
+     * A user who got every permission on the survey itself may move it, since a group can't give
+     * them more. Missing a single one of them (here: deleting the survey) is enough to refuse it.
+     * @return void
+     */
+    public function testAllSurveyPermissionsAllowGroupChange()
+    {
+        $fullUserId = (int) $this->createExtraTestUser('survey_full')->uid;
+        $partialUserId = (int) $this->createExtraTestUser('survey_partial')->uid;
+        foreach (\Survey::getPermissionData() as $permissionName => $permissionDetails) {
+            $crud = [];
+            foreach (['create', 'read', 'update', 'delete', 'import', 'export'] as $crudName) {
+                if (!isset($permissionDetails[$crudName]) || $permissionDetails[$crudName]) {
+                    $crud[$crudName . '_p'] = 1;
+                }
+            }
+            $this->setSurveyPermission($fullUserId, $permissionName, $crud);
+            if ($permissionName === 'survey') {
+                unset($crud['delete_p']);
+            }
+            $this->setSurveyPermission($partialUserId, $permissionName, $crud);
+        }
+
+        $this->assertTrue($this->survey->canChangeSurveyGroup($fullUserId));
+        $this->assertFalse($this->survey->canChangeSurveyGroup($partialUserId));
+    }
+
+    /**
      * Read and update rights on all surveys, globally or in the current group, are not enough to
      * move the survey: a group the user owns would give them delete and export rights too.
      * @return void

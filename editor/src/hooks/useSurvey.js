@@ -99,7 +99,17 @@ export const useSurvey = (id) => {
 
     if (newData?.survey === SURVEY_NOT_MODIFIED || !newData?.survey) {
       setLoadedSurveyId(id)
-      return queryClient.getQueryData([STATES.SURVEY]) || { survey: {} }
+      const storedData = queryClient.getQueryData([STATES.SURVEY]) || {
+        survey: {},
+      }
+      // Values that depend on the current user can change without the survey changing
+      if (newData?.currentUserFlags && storedData.survey?.sid) {
+        return {
+          ...storedData,
+          survey: { ...storedData.survey, ...newData.currentUserFlags },
+        }
+      }
+      return storedData
     }
 
     const operationsBuffer = queryClient.getQueryData([STATES.BUFFER])
