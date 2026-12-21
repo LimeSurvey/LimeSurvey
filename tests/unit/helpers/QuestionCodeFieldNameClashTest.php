@@ -240,6 +240,51 @@ class QuestionCodeFieldNameClashTest extends TestBaseClass
     }
 
     /**
+     * The server also names a subquestion field by question ID and subquestion code (Q<qid of a multiple choice>X).
+     * A question coded like that name is that question, as in the browser, so a check generated for it with its code
+     * still checks it when its field name is the code of a third question.
+     *
+     * @return void
+     */
+    public function testQuestionCodeTakesPrecedenceOverSubquestionAlias(): void
+    {
+        $sid = (int) self::$surveyId;
+        $gid = (int) self::$first->gid;
+        $db = \Yii::app()->db;
+        $db->createCommand()->insert('{{questions}}', [
+            'sid' => $sid, 'gid' => $gid, 'parent_qid' => 0, 'type' => \Question::QT_M_MULTIPLE_CHOICE, 'title' => 'mc',
+            'other' => 'N', 'mandatory' => 'N', 'question_order' => 9, 'scale_id' => 0, 'same_default' => 0, 'relevance' => '1',
+        ]);
+        $multipleChoice = \Question::model()->findByAttributes(['sid' => $sid, 'title' => 'mc']);
+        $db->createCommand()->insert('{{questions}}', [
+            'sid' => $sid, 'gid' => $gid, 'parent_qid' => $multipleChoice->qid, 'type' => \Question::QT_M_MULTIPLE_CHOICE, 'title' => 'X',
+            'other' => 'N', 'mandatory' => 'N', 'question_order' => 1, 'scale_id' => 0, 'same_default' => 0, 'relevance' => '1',
+        ]);
+        $subquestion = \Question::model()->findByAttributes(['sid' => $sid, 'parent_qid' => $multipleChoice->qid]);
+        foreach ([$multipleChoice, $subquestion] as $question) {
+            $db->createCommand()->insert('{{question_l10ns}}', ['qid' => $question->qid, 'question' => 'mc', 'help' => '', 'language' => 'en']);
+        }
+        // The second question gets the subquestion alias as code, its field name stays the code of the first one
+        $alias = 'Q' . $multipleChoice->qid . 'X';
+        \Question::model()->updateByPk(self::$second->qid, ['title' => $alias]);
+        try {
+            LimeExpressionManager::SetDirtyFlag();
+            $LEM = LimeExpressionManager::singleton();
+            $LEM->setVariableAndTokenMappingsForExpressionManager($sid, true);
+
+            $this->assertSame((int) self::$second->qid, $this->qidOf($alias), 'The code comes before the subquestion alias');
+            $name = (new \ReflectionMethod($LEM, 'getGeneratedVarName'))->invoke($LEM, 'Q' . self::$second->qid, $alias);
+            $this->assertSame((int) self::$second->qid, $this->qidOf($name), 'The generated name refers to its own question');
+        } finally {
+            \Question::model()->updateByPk(self::$second->qid, ['title' => self::$second->title]);
+            $db->createCommand()->delete('{{question_l10ns}}', ['in', 'qid', [$multipleChoice->qid, $subquestion->qid]]);
+            $db->createCommand()->delete('{{questions}}', ['in', 'qid', [$multipleChoice->qid, $subquestion->qid]]);
+            LimeExpressionManager::SetDirtyFlag();
+            LimeExpressionManager::singleton()->setVariableAndTokenMappingsForExpressionManager($sid, true);
+        }
+    }
+
+    /**
      * listifop() gets field names (e.g. from self.sgqa): a field name that is the code of another question still
      * means the field.
      *

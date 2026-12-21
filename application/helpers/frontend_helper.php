@@ -945,7 +945,8 @@ function getPrefillFieldname($name, array $fieldMap, array $questionCodes)
 /**
  * Prefill startvalues from command line param, named like a question code or a field name.
  * A question code takes precedence over the same field name of another question, as in expressions.
- * Pass-through parameters with a target question are left to checkPassthruLabel(), which only fills that question.
+ * A pass-through parameter with a target question only fills that question here too (checkPassthruLabel() also fills
+ * it, but not in preview).
  * @param integer $surveyid The survey ID
  * @return void
  */
@@ -969,10 +970,11 @@ function prefillFromCommandLine($surveyid)
     if (in_array($request->getRequestType(), ['GET', 'POST'])) {
         $getValues = array_diff_key($request->getQueryParams(), array_combine($reservedGetValues, $reservedGetValues));
         if (!empty($getValues)) {
-            // A pass-through parameter with a target question only fills that question, see checkPassthruLabel()
+            // A pass-through parameter with a target question never fills another question, see checkPassthruLabel()
+            $targets = [];
             foreach (SurveyURLParameter::model()->findAllByAttributes(['sid' => (int) $surveyid]) as $urlParameter) {
                 if (!empty($urlParameter->targetqid)) {
-                    unset($getValues[$urlParameter->parameter]);
+                    $targets[$urlParameter->parameter] = $urlParameter;
                 }
             }
             $fieldMap = $sessionState->getFieldMap();
@@ -980,6 +982,16 @@ function prefillFromCommandLine($surveyid)
             foreach ($getValues as $k => $v) {
                 // EM code prefilling or Qqa prefilling
                 $fieldname = getPrefillFieldname($k, $fieldMap, $qcode2sgqa);
+                if ($fieldname !== null && isset($targets[$k])) {
+                    $field = $fieldMap[$fieldname];
+                    $target = $targets[$k];
+                    if (
+                        ($field['qid'] ?? null) != $target->targetqid
+                        || (!empty($target->targetsqid) && ($field['sqid'] ?? null) != $target->targetsqid)
+                    ) {
+                        $fieldname = null;
+                    }
+                }
                 if ($fieldname !== null) {
                     $startingValues[$fieldname] = $v;
                 }

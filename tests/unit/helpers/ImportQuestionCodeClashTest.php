@@ -189,7 +189,7 @@ class ImportQuestionCodeClashTest extends TestBaseClass
 
     /**
      * The code of a multiple choice question doesn't refer to a field by itself, so a field name that looks like it
-     * still means the field and is rewritten on survey import.
+     * still means the field and is rewritten on survey import. Its subquestion codes (Q1912_SQ001) are kept.
      *
      * @return void
      */
@@ -199,12 +199,12 @@ class ImportQuestionCodeClashTest extends TestBaseClass
             self::$surveysFolder . '/limesurvey_survey_186734.lss',
             [
                 "<type><![CDATA[Y]]></type>\n    <title><![CDATA[q1]]></title>" => "<type><![CDATA[M]]></type>\n    <title><![CDATA[Q1912]]></title>",
-                '<relevance><![CDATA[q1.NAOK == "Y"]]></relevance>' => '<relevance><![CDATA[Q1912.NAOK == "x"]]></relevance>',
+                '<relevance><![CDATA[q1.NAOK == "Y"]]></relevance>' => '<relevance><![CDATA[Q1912.NAOK == "x" or Q1912_SQ001.NAOK == "Y"]]></relevance>',
             ]
         ));
         try {
             $q2 = $this->questionOf($surveyId, 'q2');
-            $this->assertSame('Q' . $q2->qid . '.NAOK == "x"', $q2->relevance);
+            $this->assertSame('Q' . $q2->qid . '.NAOK == "x" or Q1912_SQ001.NAOK == "Y"', $q2->relevance);
         } finally {
             $this->deleteSurvey($surveyId);
         }
@@ -212,7 +212,7 @@ class ImportQuestionCodeClashTest extends TestBaseClass
 
     /**
      * The code of a multiple choice question doesn't refer to a field by itself, so a field name that looks like it
-     * still means the field and is rewritten on group import.
+     * still means the field and is rewritten on group import. Its subquestion codes (Q4411_SQ001) are kept.
      *
      * @return void
      */
@@ -228,7 +228,7 @@ class ImportQuestionCodeClashTest extends TestBaseClass
         $this->assertSame(1, $count, 'Q01 is in the group file');
         $content = preg_replace(
             '~(<title><!\[CDATA\[Q02\]\]></title>.*?<relevance>)<!\[CDATA\[1\]\]>~s',
-            '$1<![CDATA[Q4411.NAOK == "x"]]>',
+            '$1<![CDATA[Q4411.NAOK == "x" or Q4411_SQ001.NAOK == "Y"]]>',
             $content,
             1,
             $count
@@ -243,7 +243,7 @@ class ImportQuestionCodeClashTest extends TestBaseClass
 
             $this->assertArrayNotHasKey('fatalerror', $results);
             $q02 = $this->questionOf($surveyId, 'Q02');
-            $this->assertSame('Q' . $q02->qid . '.NAOK == "x"', $q02->relevance);
+            $this->assertSame('Q' . $q02->qid . '.NAOK == "x" or Q4411_SQ001.NAOK == "Y"', $q02->relevance);
         } finally {
             $this->deleteSurvey($surveyId);
         }

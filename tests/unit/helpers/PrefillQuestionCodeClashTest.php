@@ -213,6 +213,34 @@ class PrefillQuestionCodeClashTest extends TestBaseClass
     }
 
     /**
+     * The ordinary prefill still fills the target of a pass-through parameter: in preview, where pass-through
+     * parameters are skipped, the value is not lost.
+     *
+     * @return void
+     */
+    public function testOrdinaryPrefillStillFillsThePassThroughTarget(): void
+    {
+        \Yii::app()->db->createCommand()->insert('{{survey_url_parameters}}', [
+            'sid' => self::$surveyId,
+            'parameter' => self::$first->title,
+            'targetqid' => self::$first->qid,
+        ]);
+        try {
+            $_SERVER['REQUEST_METHOD'] = 'GET';
+            $_GET = [self::$first->title => 'Y'];
+            prefillFromCommandLine(self::$surveyId);
+        } finally {
+            \Yii::app()->db->createCommand()
+                ->delete('{{survey_url_parameters}}', 'sid = :sid', [':sid' => self::$surveyId]);
+        }
+
+        $this->assertSame(
+            ['Q' . self::$first->qid => 'Y'],
+            SurveySessionState::forSurvey((int) self::$surveyId)->getStartingValues()
+        );
+    }
+
+    /**
      * A pass-through URL parameter named like the field name of its target question fills only that question,
      * also when the name is the code of another question, which the ordinary prefill would fill.
      *

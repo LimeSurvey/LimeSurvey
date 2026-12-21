@@ -167,6 +167,14 @@ class LimeExpressionManager
     private $tempVars = [];
 
     /**
+     * Field names of the subquestion aliases in tempVars (Q<qid of the question><subquestion code>), by alias.
+     * A question code with the same name comes before such an alias.
+     *
+     * @var array<string, string>
+     */
+    private $subquestionAliases = [];
+
+    /**
      * Array of relevance information for each page (gseq), indexed by gseq.
      * Within a page, it contains a sequential list of the results of each relevance equation processed
      * array(
@@ -3434,6 +3442,7 @@ class LimeExpressionManager
         $this->knownVars = [];   // mapping of VarName to Value
         $this->qcode2sgqa = [];
         $this->tempVars = [];
+        $this->subquestionAliases = [];
         $this->qid2code = [];    // List of codes for each question - needed to know which to NULL if a question is irrelevant
         $this->other2otherChecked = [];
         $this->jsVar2qid = [];
@@ -4084,6 +4093,7 @@ class LimeExpressionManager
                 $tokens = implode("_", $tokens);
                 $varName2 = explode("_", $sgqa)[0] . substr($tokens, strpos($tokens, "_") + 1);
                 $this->tempVars[$varName2] = $varInfo_Code;
+                $this->subquestionAliases[$varName2] = $sgqa;
             }
             $this->jsVar2qid[$jsVarName] = $questionNum;
             $this->qcode2sgq[$fielddata['title']] = 'Q' . $questionNum;
@@ -9690,11 +9700,28 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         $codeSgqa = $this->getQuestionCodeSgqa((string) $sgqa);
         if (
             $codeSgqa !== null && $codeSgqa !== $sgqa
-            && !isset($this->tempVars[$varName]) && $this->getQuestionCodeSgqa((string) $varName) === $sgqa
+            && !$this->hasTempVarPrecedence((string) $varName) && $this->getQuestionCodeSgqa((string) $varName) === $sgqa
         ) {
             return (string) $varName;
         }
         return (string) $sgqa;
+    }
+
+    /**
+     * Returns whether a name refers to a temporary variable: temporary variables come before question codes, except
+     * a subquestion alias (Q<qid><subquestion code>) that is also the code of a question, as in the browser.
+     *
+     * @param string $name Variable name
+     * @return bool True if the name refers to its temporary variable
+     */
+    private function hasTempVarPrecedence($name)
+    {
+        if (!isset($this->tempVars[$name])) {
+            return false;
+        }
+        $isSubquestionAlias = isset($this->subquestionAliases[$name])
+            && ($this->tempVars[$name]['sgqa'] ?? null) === $this->subquestionAliases[$name];
+        return !$isSubquestionAlias || $this->getQuestionCodeSgqa($name) === null;
     }
 
     /**
@@ -9730,8 +9757,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         $varName = $args[0];
         $varName = preg_replace("/^(?:INSERTANS:)?(.*?)$/", "$1", $varName);
 
-        if (isset($this->tempVars[$varName])) {
-            // Forced value
+        if ($this->hasTempVarPrecedence($varName)) {
+            // Forced value or subquestion alias (a question code with the same name comes before such an alias)
             $var = $this->tempVars[$varName];
         } elseif (($codeSgqa = $this->getQuestionCodeSgqa($varName)) !== null) {
             // Question code, it takes precedence over the same field name of another question (e.g. code Q12 and field Q12 of qid 12)
@@ -10016,7 +10043,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         $LEM =& LimeExpressionManager::singleton();
         $sessionState = $LEM->sessionState();
 
-        if (isset($LEM->tempVars[$name])) {
+        if ($LEM->hasTempVarPrecedence($name)) {
             switch ($op) {
                 case '=':
                     $LEM->tempVars[$name]['code'] = $value;
