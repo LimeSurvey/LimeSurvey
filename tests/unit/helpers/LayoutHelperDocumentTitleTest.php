@@ -34,7 +34,7 @@ class LayoutHelperDocumentTitleTest extends TestBaseClass
     }
 
     /**
-     * Parent pages of the topbar title are put in front of it; their plain text is not decoded.
+     * Parent pages of the topbar title follow it, most specific first; their plain text is not decoded.
      */
     public function testTopbarTitleWithParents()
     {
@@ -47,7 +47,7 @@ class LayoutHelperDocumentTitleTest extends TestBaseClass
                 ],
             ],
         ]);
-        $this->assertSame('Plugins &amp; more / Settings / Audit & log', $title);
+        $this->assertSame('Audit & log - Settings - Plugins &amp; more', $title);
     }
 
     /**
@@ -71,7 +71,7 @@ class LayoutHelperDocumentTitleTest extends TestBaseClass
             [['text' => 'Plugins', 'href' => '/admin/pluginmanager']],
             LayoutHelper::getTitleParents($pageData)
         );
-        $this->assertSame('Plugins / AuditLog', LayoutHelper::getDocumentTitle($pageData));
+        $this->assertSame('AuditLog - Plugins', LayoutHelper::getDocumentTitle($pageData));
     }
 
     /**
