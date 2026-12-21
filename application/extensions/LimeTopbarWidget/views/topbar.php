@@ -15,7 +15,8 @@
         <div class="row">
             <!-- Title or breadcrumb -->
             <div class="ls-breadcrumb col-12">
-                <div class="align-items-center d-flex">
+                <?php // flex-wrap and text-break: long titles wrap instead of being cut off on narrow screens or when zoomed in ?>
+                <div class="align-items-center d-flex flex-wrap">
                     <?php
                     if ($titleBackLink !== null) {
                         // Keep the back link outside <h1> so it is announced only as a link, not with heading level.
@@ -35,9 +36,9 @@
                                 <?php endforeach; ?>
                             </ol>
                         </nav>
-                        <h1 class="h1 mb-0"><?= $leftSide ?></h1>
+                        <h1 class="h1 mb-0 text-break"><?= $leftSide ?></h1>
                     <?php elseif (!$isBreadCrumb) : ?>
-                        <h1 class="h1 mb-0"><?= $leftSide ?></h1>
+                        <h1 class="h1 mb-0 text-break"><?= $leftSide ?></h1>
                     <?php else : ?>
                         <?= $leftSide ?>
                     <?php endif; ?>
