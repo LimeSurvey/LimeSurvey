@@ -21,7 +21,7 @@ export const SurveySettingBlock = ({
   rerenderSettings,
   setRerenderSettings,
   // Extra content after the settings, e.g. from a SURVEY_SETTINGS_BLOCK plugin
-  children
+  children,
 }) => {
   return (
     <div className="settings-block p-4 mb-4 bg-white">
