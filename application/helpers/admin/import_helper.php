@@ -1235,18 +1235,18 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
 }
 
 /**
- * XMLImportLabelsets()
- * Function resp[onsible to import a labelset from XML format.
- * @param string $sFullFilePath
- * @param mixed $options
- * @return array Array with count of imported labelsets, labels, warning, etc.
+ * Imports one or more label sets from a LimeSurvey label set XML file (.lsl).
+ *
+ * @param string $sFullFilePath Full path of the uploaded file
+ * @param array $options Import options; 'checkforduplicates' ('on' or 'off') skips label sets identical to existing ones
+ * @return array Counts of imported label sets and labels plus 'warnings', or only 'fatalerror' when the file is not a valid label set file
  */
 function XMLImportLabelsets($sFullFilePath, $options)
 {
     $sXMLdata = (string) file_get_contents($sFullFilePath);
-    $xml = simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
-    if ($xml->LimeSurveyDocType != 'Label set') {
-        throw new Exception('This is not a valid LimeSurvey label set structure XML file.');
+    $xml = @simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
+    if ($xml === false || $xml->LimeSurveyDocType != 'Label set') {
+        return ['fatalerror' => gT('This is not a valid LimeSurvey label set structure XML file.')];
     }
     $aLSIDReplacements = $results = [];
     $results['labelsets'] = 0;
@@ -4463,6 +4463,14 @@ function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
     return $results;
 }
 
+function unmaskFormula(string $value): string
+{
+    if (preg_match("/^'+=/", $value)) {
+        return substr($value, 1);
+    }
+    return $value;
+}
+
 /**
  * Import survey from an TSV file template that does not require assigning of GID or QID values.
  * If ID's are presented, they would be respected and used
@@ -4481,6 +4489,7 @@ function TSVImportSurvey($sFullFilePath)
 
     $rowheaders = fgetcsv($tmp, 0, "\t", '"', "\\");
     $rowheaders = array_map('trim', $rowheaders);
+    $rowheaders = array_map('unmaskFormula', $rowheaders);
     // remove BOM from the first header cell, if needed
     $rowheaders[0] = preg_replace("/^\W+/", "", $rowheaders[0]);
     if (preg_match('/class$/', $rowheaders[0])) {
@@ -4497,6 +4506,7 @@ function TSVImportSurvey($sFullFilePath)
             if (preg_match('/^".*"$/', (string) $val)) {
                 $val = str_replace('""', '"', substr((string) $val, 1, -1));
             }
+            $val = unmaskFormula((string) $val);
             if (mb_strlen((string) $val) > 0) {
                 $rowarray[$rowheaders[$i]] = $val;
             }

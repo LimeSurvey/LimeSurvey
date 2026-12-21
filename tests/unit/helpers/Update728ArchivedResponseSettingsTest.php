@@ -2,18 +2,18 @@
 
 namespace ls\tests\unit\helpers;
 
-use LimeSurvey\Helpers\Update\Update_725;
+use LimeSurvey\Helpers\Update\Update_728;
 use ls\tests\TestBaseClass;
 use Yii;
 
 /**
- * Tests that Update_725 repairs the settings of response archives made before LimeSurvey 7.0.5: misnamed settings
+ * Tests that Update_728 repairs the settings of response archives made before LimeSurvey 7.0.5: misnamed settings
  * are renamed to the response archive's name, and legacy encrypted column names are replaced by the columns of their
  * question in the archived table.
  * The update runs on all archive settings of the database, so the settings that existed before a test are restored
  * afterwards (a transaction wouldn't help on MyISAM tables).
  */
-class Update725ArchivedResponseSettingsTest extends TestBaseClass
+class Update728ArchivedResponseSettingsTest extends TestBaseClass
 {
     /** @var int Survey ID of the test data */
     private const SID = 987654;
@@ -166,7 +166,7 @@ class Update725ArchivedResponseSettingsTest extends TestBaseClass
      */
     private function runUpdate(): void
     {
-        (new Update_725(Yii::app()->db, ''))->up();
+        (new Update_728(Yii::app()->db, ''))->up();
     }
 
     /**

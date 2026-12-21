@@ -261,10 +261,17 @@ export const SurveyLogicProvider = ({ children }) => {
       )
       setErrorsFromPatchResponse([...validationErrors, ...exceptionErrors])
 
-      // Refresh responses after survey metadata changes.
-      queryClient.invalidateQueries({
-        queryKey: [STATES.SURVEY_RESPONSES, surveyId],
-      })
+      // Refresh responses and statistics after survey metadata changes.
+      const queryKeysToRefresh = [
+        STATES.SURVEY_RESPONSES,
+        STATES.SURVEY_STATISTICS,
+        STATES.SURVEY_RESPONSE_ANSWERS,
+        STATES.SURVEY_RESPONSE_COMMENTS,
+        STATES.SURVEY_RESPONSE_FILES,
+      ]
+      queryKeysToRefresh.forEach((key) =>
+        queryClient.invalidateQueries({ queryKey: [key, surveyId] })
+      )
 
       // Specific errors are already shown as toasts, see SurveyWorkspace
       const hasErrorMessages =
