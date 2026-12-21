@@ -44,7 +44,7 @@ export const SurveyFooter = ({
     const operation = createBufferOperation(null)
       .languageSetting()
       .update({
-        [language]: updateData[language],
+        [language]: updated,
       })
     addToBuffer(operation)
     update({ languageSettings: updateData })

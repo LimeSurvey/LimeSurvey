@@ -33,6 +33,59 @@ LS.floatingActions = (function () {
     }
 
     /**
+     * Returns the status region of a modal that announces the short result of a mass action.
+     * It is created once, when the modal is opened for the first time, and only emptied afterwards:
+     * Some screen readers ignore a live region that is inserted and filled at nearly the same time.
+     *
+     * @param {jQuery} $modal
+     * @returns {jQuery} The status region
+     */
+    function _resultsStatusRegion($modal) {
+        var $resultsStatus = $modal.find('.modal-results-status');
+        if (!$resultsStatus.length) {
+            $resultsStatus = $('<div>', {'class': 'modal-results-status visually-hidden', 'role': 'status', 'aria-live': 'polite'})
+                .appendTo($modal.find('.modal-content').first());
+        }
+        return $resultsStatus;
+    }
+
+    /**
+     * Builds the short result of a mass action for the status region.
+     * Alerts in the results (role="alert", e.g. AlertWidget) are announced by themselves, so nothing is added.
+     * Else each different status of the results tables is used once (e.g. "Updated", or "Updated. Error!"),
+     * not the table caption that only repeats the title.
+     *
+     * @param {jQuery} $results Element that received the results HTML
+     * @returns {string} The text for the status region, empty if nothing has to be announced
+     */
+    function _resultsSummary($results) {
+        var normalize = function (text) {
+            return text.replace(/\s+/g, ' ').trim();
+        };
+        if ($results.find('[role="alert"]').length) {
+            return '';
+        }
+        var statuses = [];
+        // Failures first: a partial failure must not be announced as a success when the list is cut
+        $.each(['td.text-danger, td.text-warning', 'td.text-success'], function (index, selector) {
+            $results.find(selector).each(function () {
+                var status = normalize($(this).text());
+                if (status && statuses.indexOf(status) === -1) {
+                    statuses.push(status);
+                }
+            });
+        });
+        if (statuses.length) {
+            // A long list of different error messages is not read out: the results table has them all
+            return statuses.slice(0, 3).join('. ');
+        }
+        var $message = $results.find('.alert, h1, h2, h3, h4, h5, h6, p, strong').not('table *').first();
+        return normalize($message.length
+            ? $message.text()
+            : $results.clone().find('table, script, style').remove().end().text());
+    }
+
+    /**
      * Shows a footer delivered with the action results (e.g. the download button of an export)
      * in place of the 'close' footer of the modal.
      * Left inside the scrolling modal body it is only reachable at the end of a long results list.
@@ -311,10 +364,15 @@ LS.floatingActions = (function () {
                 error:   function (req, err) { console.log(err); },
             });
         }
+        // The results replace the form and the focus alone only announces the "Close" button:
+        // a status region of its own announces the short result (e.g. "Updated") to screen readers.
+        // The results themselves are not a live region, so a long list of results is not read out
+        var $resultsStatus = _resultsStatusRegion($modal);
         // Reset modal to original state on close
         $modal.off('hidden.bs.modal.floating hidden.bs.modal').on('hidden.bs.modal.floating hidden.bs.modal', function () {
             $modalTitle.text($oldModalTitle);
             $modalBody.empty().append($oldModalBody);
+            $resultsStatus.empty();
             $modal.find('.modal-footer-results').remove();
             $modalClose.hide();
             $oldModalButtons.show();
@@ -373,6 +431,7 @@ LS.floatingActions = (function () {
             $modal.find('input.post-value, select.post-value').each(function () {
                 postData[$(this).attr('name')] = $(this).val();
             });
+            $resultsStatus.empty();
             $modalBody.empty();
             $oldModalButtons.hide();
             $modalClose.show();
@@ -391,6 +450,7 @@ LS.floatingActions = (function () {
                         if (typeof syncMassiveActionResultsTableCaption === 'function') {
                             syncMassiveActionResultsTableCaption($modal, $modalBody);
                         }
+                        $resultsStatus.text(_resultsSummary($modalBody));
                         // The clicked confirm button is hidden now: Keep keyboard focus inside the modal
                         _showResultsFooter($modal, $modalBody, $modalClose).find('button, a').first().trigger('focus');
                     }

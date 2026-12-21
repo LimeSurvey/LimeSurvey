@@ -303,8 +303,10 @@ abstract class Token extends Dynamic
     }
 
     /**
-     * Generates a token for this object.
-     * @throws CHttpException
+     * Generates a unique access code for this participant.
+     * @param integer|null $iTokenLength the length of the access code, the survey's access code length if empty
+     * @return void
+     * @throws CHttpException if no unique, non-empty access code could be created
      */
     public function generateToken($iTokenLength = null)
     {
@@ -314,7 +316,8 @@ abstract class Token extends Dynamic
 
         $this->token = $this->generateRandomToken($iTokenLength);
         $counter = 0;
-        while (!$this->validate(array('token'))) {
+        // An empty access code (a plugin returned only characters not allowed) passes validation but is not an access code
+        while ($this->token === '' || !$this->validate(array('token'))) {
             $this->token = $this->generateRandomToken($iTokenLength);
             $counter++;
             // This is extremely unlikely.
@@ -327,8 +330,8 @@ abstract class Token extends Dynamic
     /**
      * Creates a random token string without special characters
      *
-     * @param integer $iTokenLength
-     * @return string
+     * @param integer $iTokenLength the length of the access code
+     * @return string the access code, with the characters that are not allowed removed
      */
     private function generateRandomToken($iTokenLength)
     {
@@ -343,7 +346,8 @@ abstract class Token extends Dynamic
         $event->set('oToken', $this);
         $event->set('token', $token);
         App()->pluginManager->dispatchEvent($event);
-        $token = $event->get('token');
+        // A plugin can return characters that are not allowed: remove them, as before they were removed when saved
+        $token = self::sanitizeToken($event->get('token'));
         return $token;
     }
 
@@ -378,8 +382,8 @@ abstract class Token extends Dynamic
     /**
      * Generates a token for all token objects in this survey.
      * Syntax: Token::model(12345)->generateTokens();
-     * @return integer[]
-     * @throws Exception
+     * @return integer[] the number of access codes created and the number of participants without an access code
+     * @throws Exception if not called on the static model
      */
     public function generateTokens()
     {
@@ -408,7 +412,8 @@ abstract class Token extends Dynamic
             $bIsValidToken = false;
             while ($bIsValidToken == false && $invalidtokencount < 50) {
                 $newtoken = $this->generateRandomToken($iTokenLength);
-                if (!isset($existingtokens[$newtoken])) {
+                // An empty access code (a plugin returned only characters not allowed) is not a new access code: try again
+                if ($newtoken !== '' && !isset($existingtokens[$newtoken])) {
                     $existingtokens[$newtoken] = true;
                     $bIsValidToken = true;
                     $invalidtokencount = 0;
@@ -461,9 +466,11 @@ abstract class Token extends Dynamic
     public function rules()
     {
         $aRules = array(
+            /* Refuse a new or changed access code with characters that are not allowed, keep an unchanged one.
+             * Runs before the unique and length checks: they must run on the value that is saved */
+            array('token', 'LSYii_AccessCodeValidator'),
             array('token', 'unique', 'allowEmpty' => true),
             array('token', 'length', 'min' => 0, 'max' => 36),
-            array('token', 'filter', 'filter' => array(self::class, 'sanitizeToken')),
             array('firstname', 'filter', 'filter' => array(self::class, 'sanitizeAttribute')),
             array('lastname', 'filter', 'filter' => array(self::class, 'sanitizeAttribute')),
             array('language', 'LSYii_Validators', 'isLanguage' => true),
