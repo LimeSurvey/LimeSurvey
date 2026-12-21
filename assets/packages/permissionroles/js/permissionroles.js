@@ -52,6 +52,7 @@ var RoleControl = function () {
      */
     var startModalLoader = function (modalSize) {
         $('#RoleControl-action-modal').find('.modal-content').html(loaderHtml);
+        announceLoading();
         let modalDialog = $('#userrole-modal-dialog');
         if(modalSize===''){
             modalDialog.removeClass('modal-lg');
@@ -59,6 +60,19 @@ var RoleControl = function () {
             modalDialog.addClass(modalSize);
         }
         $('#RoleControl-action-modal').modal('show');
+    };
+    /**
+     * Announces the loader of the modal to screen readers (WCAG 4.1.3 Status Messages).
+     * The text is set again each time, an unchanged status region is not announced.
+     */
+    var announceLoading = function () {
+        var status = $('#RoleControl-action-modal-status');
+        status.text('');
+        window.setTimeout(function () {
+            if ($('#loader-rolecontrol').length) {
+                status.text(status.data('loading-text'));
+            }
+        }, 100);
     };
     var startSubmit = function () {
         $('#submitForm').append(
@@ -99,7 +113,8 @@ var RoleControl = function () {
                         });
                         return;
                     }
-                    window.LS.ajaxAlerts(result.errors, 'danger', {inline: '#RoleControl--errors'});
+                    // The errors are a list built on the server (UserRoleController::renderErrors)
+                    window.LS.ajaxAlerts(result.errors, 'danger', {inline: '#RoleControl--errors', useHtml: true});
                 },
                 error: function () {
                     window.LS.ajaxAlerts('An error occured while trying to save, please reload the page Code:1571314170100', 'danger', {showCloseButton: true});
@@ -173,6 +188,7 @@ var RoleControl = function () {
 
     var applyModalHtml = function (html) {
         $('#RoleControl-action-modal').find('.modal-content').html(html);
+        $('#RoleControl-action-modal-status').text('');
         wirePermissions();
         wireForm();
     }
