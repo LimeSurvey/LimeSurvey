@@ -456,7 +456,10 @@ class CLSGridView extends TbGridView
                     if (restored && restored.announced) {
                         return;
                     }
-                    LS.gridView.announceEmptyMessage(' . CJavaScript::encode($id) . ', !!restored);
+                    // A status message of the page (e.g. the error after a failed action) gets the focus,
+                    // see statusMessageFocus.js: The empty message must not take it away
+                    var hasStatusMessage = !!document.querySelector("#admin-status-message, #notif-container .alert");
+                    LS.gridView.announceEmptyMessage(' . CJavaScript::encode($id) . ', !!restored || hasStatusMessage);
                 };
                 if (window.LS && LS.gridView && LS.gridView.announceEmptyMessage) {
                     announceEmpty();

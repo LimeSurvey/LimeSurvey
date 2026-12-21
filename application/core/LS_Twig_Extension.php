@@ -313,9 +313,10 @@ class LS_Twig_Extension extends AbstractExtension
     }
 
     /**
-     * @var $sImagePath  string                 the image path relative to the template root
-     * @var $default     string|false                 an alternative image if the provided one can't be found
-     * @return string|false
+     * Returns the URL of a theme image.
+     * @param string $sImagePath the image path
+     * @param string|false $default the image used if it can't be found
+     * @return string|false the URL, or false
      */
     public static function imageSrc($sImagePath, $default = false)
     {
@@ -328,6 +329,14 @@ class LS_Twig_Extension extends AbstractExtension
             // If it's not a virtual path, only paths relative to a theme (and within the theme) are allowed.
             // Recurrence on templates to find the file
             $oTemplate = self::getTemplateForRessource($sImagePath);
+            if (!$oTemplate) {
+                // Theme options of survey owners keep markup characters of image file names HTML-encoded
+                $sDecodedPath = htmlspecialchars_decode((string) $sImagePath, ENT_QUOTES);
+                if ($sDecodedPath !== (string) $sImagePath) {
+                    $sImagePath = $sDecodedPath;
+                    $oTemplate = self::getTemplateForRessource($sImagePath);
+                }
+            }
 
             if ($oTemplate) {
                 $sFullPath = $oTemplate->path . $sImagePath;
@@ -349,7 +358,8 @@ class LS_Twig_Extension extends AbstractExtension
         }
 
         $sUrlImgAsset = App()->assetManager->publish($sFullPath);
-        return $sUrlImgAsset;
+        $iFileNamePos = strrpos($sUrlImgAsset, '/') + 1;
+        return substr($sUrlImgAsset, 0, $iFileNamePos) . rawurlencode(substr($sUrlImgAsset, $iFileNamePos));
     }
 
     /**

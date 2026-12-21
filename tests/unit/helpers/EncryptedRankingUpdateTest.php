@@ -3,10 +3,10 @@
 namespace ls\tests;
 
 use LimeSurvey\Helpers\Update\Update_709;
-use LimeSurvey\Helpers\Update\Update_725;
+use LimeSurvey\Helpers\Update\Update_728;
 
 /**
- * DB update 725 repairs the ranking answers that update 709 converted without taking encryption into account
+ * DB update 728 repairs the ranking answers that update 709 converted without taking encryption into account
  *
  * @see https://bugs.limesurvey.org/view.php?id=20944
  */
@@ -81,7 +81,7 @@ class EncryptedRankingUpdateTest extends TestBaseClass
 
         // Running the update again changes nothing
         $storedValues = array_map([$this, 'getStoredValue'], $ids);
-        (new Update_725(\Yii::app()->db, []))->safeUp();
+        (new Update_728(\Yii::app()->db, []))->safeUp();
         $this->assertSame($storedValues, array_map([$this, 'getStoredValue'], $ids));
 
         // A new encrypted answer can be saved
@@ -113,7 +113,7 @@ class EncryptedRankingUpdateTest extends TestBaseClass
             'ALTER TABLE ' . \Yii::app()->db->quoteTableName(self::$table) . " MODIFY {$column} LONGTEXT NULL"
         )->execute();
 
-        (new Update_725(\Yii::app()->db, []))->safeUp();
+        (new Update_728(\Yii::app()->db, []))->safeUp();
 
         $this->assertSame('text', strtolower((string) $this->getColumn()->dbType));
         $this->assertSame('["SQ002","SQ001"]', \Yii::app()->sodium->decrypt($this->getStoredValue($ids['answered'])));
@@ -186,7 +186,7 @@ class EncryptedRankingUpdateTest extends TestBaseClass
     private function runUpdates(): void
     {
         (new Update_709(\Yii::app()->db, []))->safeUp();
-        (new Update_725(\Yii::app()->db, []))->safeUp();
+        (new Update_728(\Yii::app()->db, []))->safeUp();
         \Yii::app()->db->schema->getTable(self::$table, true);
     }
 

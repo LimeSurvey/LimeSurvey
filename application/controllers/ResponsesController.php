@@ -1062,12 +1062,15 @@ class ResponsesController extends LSBaseController
     }
 
     /**
-     * Supply an array with the responseIds and all files will be added to the zip
-     * and it will be be spit out on success
+     * Zip all uploaded files of the given responses and send the archive to the browser.
      *
-     * @param int $surveyId
-     * @param array $responseId
-     * @param string $zipfilename
+     * The archive is built under a random name in the non-public temporary directory
+     * and removed after sending, even when the download is aborted.
+     *
+     * @param int $surveyId The survey ID
+     * @param array $responseId The response IDs whose files are added to the archive
+     * @param string $zipfilename The file name offered to the browser for download
+     * @return void
      */
     private function zipFiles(int $surveyId, array $responseId, string $zipfilename): void
     {
@@ -1094,23 +1097,34 @@ class ResponsesController extends LSBaseController
         }
 
         if (count($filelist) > 0) {
-            $zip = new ZipArchive();
-            $zip->open($tmpdir . $zipfilename, ZipArchive::CREATE);
-            foreach ($filelist as $aFile) {
-                $zip->addFile($aFile[0], $aFile[1]);
+            $zipFilePath = App()->getConfig('tempdir') . DIRECTORY_SEPARATOR . randomChars(30);
+            ignore_user_abort(true);
+            $sent = false;
+            try {
+                $zip = new ZipArchive();
+                if ($zip->open($zipFilePath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
+                    foreach ($filelist as $aFile) {
+                        $zip->addFile($aFile[0], $aFile[1]);
+                    }
+                    if ($zip->close() && file_exists($zipFilePath)) {
+                        @ob_clean();
+                        header('Content-Description: File Transfer');
+                        header('Content-Type: application/zip, application/octet-stream');
+                        header('Content-Disposition: attachment; filename=' . basename($zipfilename));
+                        header('Content-Transfer-Encoding: binary');
+                        header('Expires: 0');
+                        header("Cache-Control: must-revalidate, no-store, no-cache");
+                        header('Content-Length: ' . filesize($zipFilePath));
+                        readfile($zipFilePath);
+                        $sent = true;
+                    }
+                }
+            } finally {
+                if (file_exists($zipFilePath)) {
+                    unlink($zipFilePath);
+                }
             }
-            $zip->close();
-            if (file_exists($tmpdir . '/' . $zipfilename)) {
-                @ob_clean();
-                header('Content-Description: File Transfer');
-                header('Content-Type: application/zip, application/octet-stream');
-                header('Content-Disposition: attachment; filename=' . basename($zipfilename));
-                header('Content-Transfer-Encoding: binary');
-                header('Expires: 0');
-                header("Cache-Control: must-revalidate, no-store, no-cache");
-                header('Content-Length: ' . filesize($tmpdir . "/" . $zipfilename));
-                readfile($tmpdir . '/' . $zipfilename);
-                unlink($tmpdir . '/' . $zipfilename);
+            if ($sent) {
                 exit;
             }
         }

@@ -4574,6 +4574,14 @@ function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
     return $results;
 }
 
+function unmaskFormula(string $value): string
+{
+    if (preg_match("/^'+=/", $value)) {
+        return substr($value, 1);
+    }
+    return $value;
+}
+
 /**
  * Import survey from an TSV file template that does not require assigning of GID or QID values.
  * If ID's are presented, they would be respected and used
@@ -4592,6 +4600,7 @@ function TSVImportSurvey($sFullFilePath)
 
     $rowheaders = fgetcsv($tmp, 0, "\t", '"', "\\");
     $rowheaders = array_map('trim', $rowheaders);
+    $rowheaders = array_map('unmaskFormula', $rowheaders);
     // remove BOM from the first header cell, if needed
     $rowheaders[0] = preg_replace("/^\W+/", "", $rowheaders[0]);
     if (preg_match('/class$/', $rowheaders[0])) {
@@ -4608,6 +4617,7 @@ function TSVImportSurvey($sFullFilePath)
             if (preg_match('/^".*"$/', (string) $val)) {
                 $val = str_replace('""', '"', substr((string) $val, 1, -1));
             }
+            $val = unmaskFormula((string) $val);
             if (mb_strlen((string) $val) > 0) {
                 $rowarray[$rowheaders[$i]] = $val;
             }
