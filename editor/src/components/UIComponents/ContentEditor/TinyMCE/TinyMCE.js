@@ -156,6 +156,12 @@ export const TinyMCE = ({
     onBlur()
   }
 
+  // E.g. the permission check granted or took away the permission while the
+  // editor is open: Unlock or lock it without a reload
+  useEffect(() => {
+    setIsDisabled(disabled || false)
+  }, [disabled])
+
   useEffect(() => {
     codeToQuestionRef.current = codeToQuestion
     attributeDescriptionsRef.current = attributeDescriptions

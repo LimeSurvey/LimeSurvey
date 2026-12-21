@@ -115,3 +115,56 @@ describe('TinyMCE', () => {
     codeMirror.remove()
   })
 })
+
+describe('TinyMCE lock', () => {
+  const renderLocked = (disabled) =>
+    render(
+      <TinyMCE
+        testId="editor"
+        value="Saved text"
+        disabled={disabled}
+        handleOnChange={() => {}}
+        onFocus={() => {}}
+        onBlur={() => {}}
+      />
+    )
+
+  // E.g. the texts permission was granted while the editor is open: The
+  // permission check unlocks the text without a reload
+  test('Unlocks when it is no longer disabled', () => {
+    const { rerender } = renderLocked(true)
+    expect(mockEditorProps.disabled).toBe(true)
+
+    rerender(
+      <TinyMCE
+        testId="editor"
+        value="Saved text"
+        disabled={false}
+        handleOnChange={() => {}}
+        onFocus={() => {}}
+        onBlur={() => {}}
+      />
+    )
+
+    expect(mockEditorProps.disabled).toBe(false)
+  })
+
+  // E.g. the texts permission was taken away while the editor is open
+  test('Locks when it becomes disabled', () => {
+    const { rerender } = renderLocked(false)
+    expect(mockEditorProps.disabled).toBe(false)
+
+    rerender(
+      <TinyMCE
+        testId="editor"
+        value="Saved text"
+        disabled={true}
+        handleOnChange={() => {}}
+        onFocus={() => {}}
+        onBlur={() => {}}
+      />
+    )
+
+    expect(mockEditorProps.disabled).toBe(true)
+  })
+})
