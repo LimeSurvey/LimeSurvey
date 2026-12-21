@@ -86,7 +86,7 @@
 
     <!-- User list -->
     <div class="form-check">
-        <?php echo $form->checkBox($model, 'alwaysavailable', array('disabled' => !$updateRigth && $model->gsid == 1, 'class' => 'form-check-input', 'aria-invalid' => $model->hasErrors('alwaysavailable') ? 'true' : null, 'aria-describedby' => $model->hasErrors('alwaysavailable') ? CHtml::activeId($model, 'alwaysavailable') . '_em_' : null)); ?>
+        <?php echo $form->checkBox($model, 'alwaysavailable', array('disabled' => !$updateRigth || $model->gsid == 1, 'class' => 'form-check-input', 'aria-invalid' => $model->hasErrors('alwaysavailable') ? 'true' : null, 'aria-describedby' => $model->hasErrors('alwaysavailable') ? CHtml::activeId($model, 'alwaysavailable') . '_em_' : null)); ?>
         <?php echo $form->labelEx($model, 'alwaysavailable', array('class' => 'form-check-label')); ?>
         <?php echo $form->error($model, 'alwaysavailable', array('errorCssClass' => 'text-danger', 'id' => CHtml::activeId($model, 'alwaysavailable') . '_em_')); ?>
         <div class="form-text"><?= gT("When public mode is active, any user can see the survey group. This allows any user to put surveys in this group."); ?></div>
