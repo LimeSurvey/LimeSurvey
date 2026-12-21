@@ -49,6 +49,8 @@ class SurveymenuTextLengthTest extends TestBaseClass
                 $entry = new \SurveymenuEntries();
                 $entry->menu_id = 1;
                 $entry->title = $title;
+                // Saving moves another entry with the same position, so don't use one of the default entries
+                $entry->ordering = 1000 + $i;
                 $entry->changed_at = date('Y-m-d H:i:s');
                 // Entries without a creator are never deleted
                 $entry->created_by = 1;
