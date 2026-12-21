@@ -1227,6 +1227,12 @@ textarea:not(.form-control),
     padding: 20px 0 20px 0;
 }
 
+/* Validation tips are list items (em_tip.twig) : no state icon (no error state in data entry). Specificity : font-awesome .fa is loaded after */
+.data-entry-explanation .ls-em-tip-icon,
+.data-entry-explanation .ls-em-tip-state {
+    display: none;
+}
+
 h3 .glyphicon-chevron-up,
 h3 .glyphicon-chevron-down,
 h3 .glyphicon-chevron-right {

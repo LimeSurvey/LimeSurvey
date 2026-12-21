@@ -2496,7 +2496,7 @@ class DataEntry extends SurveyCommonAction
                                 "The answer(s) must meet these validation criteria:",
                                 'html',
                                 $sDataEntryLanguage
-                            ) . "</strong><br />$validation\n";
+                            ) . "</strong><ul class='list-unstyled mb-0'>$validation</ul>\n";
                         }
                         if ($message != '' && $arrayFilterHelp != '') {
                             $message .= '<br/>';
