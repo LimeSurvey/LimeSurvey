@@ -42,7 +42,8 @@ const serverData = {
 
 const render = () => {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    // The hook retries a failed request once: Without delay in the tests
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   })
   const wrapper = ({ children }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -121,8 +122,9 @@ describe('useQuestionTypes', () => {
 
     const { result } = render()
 
-    await waitFor(() => expect(mockGet).toHaveBeenCalled())
-    await waitFor(() => expect(result.current.isFetching).toBe(false))
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(mockGet).toHaveBeenCalledTimes(2)
+    expect(result.current.isFetching).toBe(false)
     expect(result.current.categories).toEqual(questionTypesData.categories)
     expect(result.current.questionTypes).toEqual(
       questionTypesData.questionTypes
@@ -132,7 +134,9 @@ describe('useQuestionTypes', () => {
   })
 
   it('loads the question types after a failed request on refetch', async () => {
-    mockGet.mockRejectedValueOnce(new Error('Network Error'))
+    mockGet
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockRejectedValueOnce(new Error('Network Error'))
     const { result } = render()
     await waitFor(() => expect(result.current.isError).toBe(true))
 
@@ -149,7 +153,9 @@ describe('useQuestionTypes', () => {
     const { result, rerender } = render()
     await waitFor(() => expect(result.current.isLoaded).toBe(true))
 
-    mockGet.mockRejectedValueOnce(new Error('Network Error'))
+    mockGet
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockRejectedValueOnce(new Error('Network Error'))
     mockLanguage = 'de'
     rerender()
 
