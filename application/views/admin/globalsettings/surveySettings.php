@@ -136,3 +136,20 @@ $optionsOnOff = array(
 
     })
 </script>
+<?php if (Yii::app()->request->getParam('partial') !== null) : ?>
+<script>
+    // Opened from the side menu: continue in the settings that were loaded instead of at the top of the page.
+    // A status message keeps the focus, it is announced first.
+    $(function () {
+        if (document.querySelector('#admin-status-message, #notif-container .alert')) {
+            return;
+        }
+        var panel = document.querySelector('#pjax-content [id^="surveySettings"]');
+        if (panel) {
+            panel.setAttribute('tabindex', '-1');
+            panel.style.outline = 'none';
+            panel.focus({preventScroll: true});
+        }
+    });
+</script>
+<?php endif; ?>

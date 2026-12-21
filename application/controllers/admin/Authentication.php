@@ -399,13 +399,7 @@ class Authentication extends SurveyCommonAction
             $errorMsg = gT('The validation key is invalid. Please contact the administrator.');
         } else {
             //check if validation time is expired
-            $dateNow = new DateTime();
-            $expirationDate = new DateTime($user->validation_key_expiration);
-            $dateDiff = $expirationDate->diff($dateNow);
-            $differenceDays = $dateDiff->format('%d');
-            $differenceHours = $dateDiff->format('%h');
-            $differenceCompleteInHours = ((int)$differenceDays * 24) + (int)$differenceHours;
-            if ($differenceCompleteInHours > User::MAX_EXPIRATION_TIME_IN_HOURS) {
+            if ($user->isValidationKeyExpired()) {
                 $errorExists = true;
                 $errorMsg = gT("The validation key expired. Please contact the administrator.");
             }

@@ -241,17 +241,17 @@ abstract class Writer implements IWriter
     }
 
     /**
-     * Quote equal signs to prevent CSV injection attacks
+     * Quote values that a spreadsheet would run as a formula.
      *
-     * @param string $value
-     * @param FormattingOptions $oOptions
-     * @return string
+     * Only the CSV export quotes them (see CsvWriter::maskEquation()): The option is
+     * "Quote equations for CSV export", and other formats must keep the values unchanged.
+     *
+     * @param string|null $value The exported value
+     * @param FormattingOptions $oOptions The export options
+     * @return string|null The value, unchanged
      */
     protected function maskEquation($value, FormattingOptions $oOptions)
     {
-        if ($oOptions->csvMaskEquations && isset($value[0]) && $value[0] == '=') {
-            $value = "'" . $value;
-        }
         return $value;
     }
 
@@ -291,10 +291,11 @@ abstract class Writer implements IWriter
      * All extending classes must implement the internalWrite function which is
      * the code that is called after all initialization is completed.
      *
-     * @param SurveyObj $oSurvey
-     * @param string $sLanguageCode
-     * @param FormattingOptions $oOptions
+     * @param SurveyObj $oSurvey The survey and its responses to export
+     * @param string $sLanguageCode The export language
+     * @param FormattingOptions $oOptions The export options
      * @param boolean $bOutputHeaders Set if header should be given back
+     * @return string The records, when the writer returns them instead of displaying them
      */
     final public function write(SurveyObj $oSurvey, $sLanguageCode, FormattingOptions $oOptions, $bOutputHeaders = true)
     {
@@ -367,7 +368,7 @@ abstract class Writer implements IWriter
                     }
                 } else {
 //Survey participant list value
-                    $elementArray[] = $value;
+                    $elementArray[] = $this->maskEquation($value, $oOptions);
                 }
             }
             if ($oOptions->output == 'display') {
