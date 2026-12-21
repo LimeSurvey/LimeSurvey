@@ -153,35 +153,3 @@
         </div>
     </div>
 </div>
-<?php
-App()->getClientScript()->registerScript('LabelSetLanguagesRequired', "
-(function () {
-    var \$languages = $('#languageids');
-    var \$error = $('#languageids-error');
-    // The field the keyboard focus goes to is the search field of Select2
-    var searchField = function () {
-        return \$languages.next('.select2-container').find('.select2-search__field');
-    };
-    var markRequired = function () {
-        searchField().attr('aria-required', 'true').attr('aria-describedby', 'languageids-error');
-        // The combobox that is named by the \"Languages\" label
-        \$languages.next('.select2-container').find('.select2-selection').attr('aria-required', 'true');
-    };
-    markRequired();
-    \$languages.on('invalid', function (e) {
-        // Replaces the browser message, which is attached to the hidden select
-        e.preventDefault();
-        \$error.text(\$error.data('message'));
-        searchField().attr('aria-invalid', 'true').trigger('focus');
-        $('#ls-loading').hide();
-    });
-    \$languages.on('change', function () {
-        markRequired();
-        if (\$languages.val() && \$languages.val().length) {
-            \$error.text('');
-            searchField().removeAttr('aria-invalid');
-        }
-    });
-})();
-", LSYii_ClientScript::POS_POSTSCRIPT);
-?>
