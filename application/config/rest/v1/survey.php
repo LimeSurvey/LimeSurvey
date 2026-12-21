@@ -7,6 +7,7 @@ use LimeSurvey\Api\Command\V1\{
     SurveyTemplate,
     SurveyArchive,
     SurveyImport,
+    QuestionImport,
     SurveyLogic,
     SurveyQuestionsFieldname,
     ExpressionScriptValidate
@@ -83,6 +84,40 @@ $rest['v1/survey-import'] = [
             'forbidden' => [
                 'code' => 403,
                 'description' => 'Forbidden',
+                'schema' => $errorSchema,
+            ],
+        ],
+    ],
+];
+
+$rest['v1/question-import/$id'] = [
+    'POST' => [
+        'tag' => 'survey',
+        'multipart' => true,
+        'description' => 'Import a question from an LSQ file into a group of the survey',
+        'commandClass' => QuestionImport::class,
+        'params' => [
+            'file' => ['src' => 'files'],
+            'gid' => ['type' => 'integer'],
+            'autorename' => ['type' => 'string'],
+            'translinkfields' => ['type' => 'string'],
+        ],
+        'auth' => true,
+        'responses' => [
+            'success' => [
+                'code' => 200,
+                'description' => 'Question imported successfully',
+                'content' => null,
+                'schema' => null,
+            ],
+            'bad-request' => [
+                'code' => 400,
+                'description' => 'Invalid upload, group or import failure',
+                'schema' => $errorSchema,
+            ],
+            'forbidden' => [
+                'code' => 403,
+                'description' => 'Forbidden, or the survey is active',
                 'schema' => $errorSchema,
             ],
         ],
