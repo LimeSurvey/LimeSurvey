@@ -42,12 +42,12 @@
     <?php echo $form->hiddenField($model, 'gsid'); ?>
 
     <div class="mb-3">
-        <?php echo $form->labelEx($model, 'name'); ?>
+        <?php echo $form->labelEx($model, 'name', array('required' => $model->isNewRecord && $updateRigth)); ?>
         <?php echo $form->textField($model, 'name', array('size' => 60, 'maxlength' => 100, 'readonly' => !$model->isNewRecord || !$updateRigth, 'aria-required' => $model->isNewRecord && $updateRigth ? 'true' : null, 'aria-invalid' => $model->hasErrors('name') ? 'true' : null, 'aria-describedby' => $model->hasErrors('name') ? CHtml::activeId($model, 'name') . '_em_' : null)); ?>
         <?php echo $form->error($model, 'name', array('errorCssClass' => 'text-danger', 'id' => CHtml::activeId($model, 'name') . '_em_')); ?>
     </div>
     <div class="mb-3">
-        <?php echo $form->labelEx($model, 'title'); ?>
+        <?php echo $form->labelEx($model, 'title', array('required' => $updateRigth)); ?>
         <?php echo $form->textField($model, 'title', array('size' => 60, 'maxlength' => 100, 'readonly' => !$updateRigth, 'aria-required' => $updateRigth ? 'true' : null, 'aria-invalid' => $model->hasErrors('title') ? 'true' : null, 'aria-describedby' => $model->hasErrors('title') ? CHtml::activeId($model, 'title') . '_em_' : null)); ?>
         <?php echo $form->error($model, 'title', array('errorCssClass' => 'text-danger', 'id' => CHtml::activeId($model, 'title') . '_em_')); ?>
     </div>
@@ -65,7 +65,7 @@
             $model->sortorder = $model->getNextOrderPosition();
         }
         ?>
-        <?php echo $form->labelEx($model, 'sortorder'); ?>
+        <?php echo $form->labelEx($model, 'sortorder', array('required' => $updateRigth)); ?>
         <?php echo $form->textField($model, 'sortorder', array('readonly' => !$updateRigth, 'aria-required' => $updateRigth ? 'true' : null, 'aria-invalid' => $model->hasErrors('sortorder') ? 'true' : null, 'aria-describedby' => $model->hasErrors('sortorder') ? CHtml::activeId($model, 'sortorder') . '_em_' : null)); ?>
         <?php echo $form->error($model, 'sortorder', array('errorCssClass' => 'text-danger', 'id' => CHtml::activeId($model, 'sortorder') . '_em_')); ?>
     </div>
