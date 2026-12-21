@@ -6782,7 +6782,8 @@ class LimeExpressionManager
                     '/survey/questions/question_help/softmandatory_input.twig',
                     [
                         'sCheckboxLabel' => $LEM->gT("Continue without answering to this question."),
-                        'qInfo'          => $qInfo
+                        'qInfo'          => $qInfo,
+                        'basename'       => 'Q' . $qInfo['qid'],
                     ]
                 );
             }

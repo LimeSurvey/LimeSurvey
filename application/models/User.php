@@ -1110,6 +1110,26 @@ class User extends LSActiveRecord
     }
 
     /**
+     * Checks whether the validation key of this user has expired.
+     * A missing or unreadable expiration date counts as expired.
+     *
+     * @return bool true if the validation key has expired, false if it can still be used
+     */
+    public function isValidationKeyExpired(): bool
+    {
+        if (empty($this->validation_key_expiration)) {
+            return true;
+        }
+        $utc = new DateTimeZone('UTC');
+        try {
+            $expirationDate = new DateTime((string) $this->validation_key_expiration, $utc);
+        } catch (Exception $e) {
+            return true;
+        }
+        return $expirationDate <= new DateTime('now', $utc);
+    }
+
+    /**
      * Returns true if the user has expired.
      *
      * @return boolean

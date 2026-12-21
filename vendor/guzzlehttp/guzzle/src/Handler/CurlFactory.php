@@ -749,6 +749,21 @@ class CurlFactory implements CurlFactoryInterface
         }
 
         if (
+            \defined('CURLOPT_PATH_AS_IS')
+            && \array_key_exists((int) \constant('CURLOPT_PATH_AS_IS'), $options['curl'])
+            && !CurlVersion::supportsPathAsIsReplay()
+        ) {
+            \trigger_deprecation(
+                'guzzlehttp/guzzle',
+                '7.12',
+                \sprintf(
+                    'Passing %s in the "curl" request option on libcurl older than 7.84.0 is deprecated; guzzlehttp/guzzle 8.0 will reject this configuration.',
+                    self::formatCurlOption((int) \constant('CURLOPT_PATH_AS_IS'))
+                )
+            );
+        }
+
+        if (
             \defined('CURLOPT_PROXYHEADER')
             && \array_key_exists((int) \constant('CURLOPT_PROXYHEADER'), $options['curl'])
             && !CurlVersion::supportsProxyHeaderSeparation()
@@ -946,6 +961,7 @@ class CurlFactory implements CurlFactoryInterface
         self::addSupportedCurlOption($options, 'CURLOPT_MAXCONNECTS');
         self::addSupportedCurlOption($options, 'CURLOPT_MAXLIFETIME_CONN');
         self::addSupportedCurlOption($options, 'CURLOPT_HTTPPROXYTUNNEL');
+        self::addSupportedCurlOption($options, 'CURLOPT_PATH_AS_IS');
         self::addSupportedCurlOption($options, 'CURLOPT_PREREQFUNCTION');
         self::addSupportedCurlOption($options, 'CURLOPT_PROXYHEADER');
         self::addSupportedCurlOption($options, 'CURLOPT_PROXYUSERPWD');
@@ -1078,6 +1094,22 @@ class CurlFactory implements CurlFactoryInterface
             $easy->errno = 0;
         }
 
+        if ($easy->bodyRewindSkipped) {
+            // The failure libcurl did not report.
+            $easy->errno = 65;
+        }
+
+        // A response that on_headers rejected stays, as that exception is
+        // about it.
+        if (!$easy->onHeadersException && !self::hasFinalResponse($easy)) {
+            $easy->response = null;
+        }
+
+        if ($easy->errno === 65) {
+            // A later header block may have cleared the response by now.
+            $easy->response = $easy->response ?? $easy->clearedResponse;
+        }
+
         if (isset($easy->options['on_stats'])) {
             try {
                 self::invokeStats($easy);
@@ -1135,6 +1167,71 @@ class CurlFactory implements CurlFactoryInterface
             && Psr7\Utils::caselessContains($easy->request->getHeaderLine('Expect'), '100-continue');
     }
 
+    /**
+     * Whether the response can leave the request body announced with Expect:
+     * 100-continue unsent on a connection that libcurl keeps: a 417, or, on
+     * libcurl that ends the transfer there, a 2xx that arrives while libcurl
+     * waits for the 100 response.
+     */
+    private static function leavesRequestBodyUnsent(EasyHandle $easy, bool $continueReceived): bool
+    {
+        if (
+            $easy->response === null
+            || \version_compare($easy->response->getProtocolVersion(), '2', '>=')
+            || !Psr7\Utils::caselessContains($easy->request->getHeaderLine('Expect'), '100-continue')
+        ) {
+            return false;
+        }
+
+        $status = $easy->response->getStatusCode();
+
+        return $status === 417
+            || ($status >= 200
+                && $status < 300
+                && !CurlVersion::supportsConnectionReuseAfterSuccessBeforeRequestBody()
+                && !$continueReceived
+                && self::hasFinalResponse($easy)
+                && $easy->sendsBody
+                && curl_getinfo($easy->handle, \CURLINFO_SIZE_UPLOAD) === 0.0);
+    }
+
+    /**
+     * Whether the handle holds the server's final response, rather than an
+     * interim response or a proxy's reply to CONNECT.
+     */
+    private static function hasFinalResponse(EasyHandle $easy): bool
+    {
+        if ($easy->response === null) {
+            return false;
+        }
+
+        $status = $easy->response->getStatusCode();
+        if ($status < 200) {
+            return $status === 101;
+        }
+
+        if ($status >= 300 || $easy->effectiveProxy === null) {
+            return true;
+        }
+
+        // Only a 2xx reply to CONNECT lets a transfer go on, and libcurl
+        // never reports the status of such a reply as the response code. It
+        // sets that code before a status line reaches the header callback,
+        // to 200 for a status line that it accepts but cannot parse.
+        $codes = [$status, 200];
+        if (!\in_array($easy->responseStartCode, $codes, true)) {
+            return false;
+        }
+
+        // By the end it reports 304 for a response that fails a time
+        // condition.
+        if (!empty($easy->options['curl'][\CURLOPT_TIMECONDITION])) {
+            $codes[] = 304;
+        }
+
+        return \in_array(\curl_getinfo($easy->handle, \CURLINFO_HTTP_CODE), $codes, true);
+    }
+
     private static function invokeStats(EasyHandle $easy): void
     {
         $curlStats = \curl_getinfo($easy->handle);
@@ -1144,7 +1241,7 @@ class CurlFactory implements CurlFactoryInterface
             $easy->response,
             $curlStats['total_time'],
             $easy->errno,
-            $curlStats
+            self::redactUrlPasswords($curlStats)
         );
         ($easy->options['on_stats'])($stats);
     }
@@ -1163,12 +1260,29 @@ class CurlFactory implements CurlFactoryInterface
         $ctx[self::CURL_VERSION_STR] = CurlVersion::getVersion() ?? '';
         $factory->release($easy);
 
+        if ($easy->bodyRewindSkipped && (\PHP_VERSION_ID < 80117 || (\PHP_VERSION_ID >= 80200 && \PHP_VERSION_ID < 80204))) {
+            // Before PHP 8.1.17 and 8.2.4, ext-curl took the read callback's
+            // abort for the end of the body
+            // (https://github.com/php/php-src/pull/10607), so the request may
+            // have gone out again with an empty body. A retry would follow a
+            // request the server may have processed.
+            $ctx['error'] = 'libcurl restarted the request without rewinding the '
+                .'request body, which PHP before 8.1.17 and 8.2.4 cannot stop. '
+                .'The request was not retried because the server may have '
+                .'processed it with an empty body.';
+
+            return self::createRejection($easy, $ctx);
+        }
+
         // Retry when nothing was received or when curl failed to rewind. A
         // response that was cut off is not retried, as the server had started
-        // to answer.
+        // to answer. Nor is a tunneled request that got no answer, which
+        // libcurl < 7.73.0 reports as success: the header size counts a
+        // proxy's CONNECT reply even when a raw cURL option keeps it from
+        // the header callback.
         if (
             empty($easy->options['_err_message'])
-            && ($easy->errno == 65 || (!$easy->errno && $easy->headers === [] && empty($ctx['size_download'])))
+            && ($easy->errno == 65 || (!$easy->errno && $easy->headers === [] && empty($ctx['header_size']) && empty($ctx['size_download'])))
         ) {
             return self::retryFailedRewind($handler, $easy, $ctx);
         }
@@ -1208,6 +1322,7 @@ class CurlFactory implements CurlFactoryInterface
         }
 
         $ctx['error'] = $sanitized;
+        $ctx = self::redactUrlPasswords($ctx);
 
         if ($easy->createResponseException) {
             return P\Create::rejectionFor(
@@ -1379,6 +1494,40 @@ class CurlFactory implements CurlFactoryInterface
         $decoded = \rawurldecode($rest);
 
         return \str_replace([$rest.'@', $decoded.'@', \rawurldecode($decoded).'@'], '***@', $error);
+    }
+
+    private static function redactUrlPasswords(array $info): array
+    {
+        foreach (['url', 'redirect_url'] as $key) {
+            if (isset($info[$key])) {
+                $info[$key] = self::redactUrlPassword((string) $info[$key], $key === 'url');
+            }
+        }
+
+        return $info;
+    }
+
+    private static function redactUrlPassword(string $url, bool $schemeOptional): string
+    {
+        // libcurl 7.62.0 to 7.66.0 reports a URL set without a scheme as given.
+        $scheme = \strpos($url, '://');
+        $start = $scheme === false || $scheme > \strcspn($url, '/?#') ? 0 : $scheme + 3;
+
+        // A redirect URL without a scheme is a Location libcurl could not parse.
+        if ($start === 0 && !$schemeOptional) {
+            return $url;
+        }
+
+        $authority = \substr($url, $start, \strcspn($url, '/?#', $start));
+        $colon = \strpos($authority, ':');
+        $at = \strrpos($authority, '@');
+
+        if ($colon === false || $at === false || $colon > $at) {
+            return $url;
+        }
+
+        // Same form as Psr7\Utils::redactUserInfo() gives the request URI.
+        return \substr_replace($url, '***', $start + $colon + 1, $at - $colon - 1);
     }
 
     /**
@@ -2244,6 +2393,7 @@ class CurlFactory implements CurlFactoryInterface
         $size = $request->hasHeader('Content-Length')
             ? (int) $request->getHeaderLine('Content-Length')
             : null;
+        $easy->sendsBody = true;
 
         // Send the body as a string if the size is less than 1MB OR if the
         // [curl][body_as_string] request value is set.
@@ -2263,8 +2413,21 @@ class CurlFactory implements CurlFactoryInterface
                 $body->rewind();
             }
             $remaining = $size;
-            $conf[\CURLOPT_READFUNCTION] = static function ($ch, $fd, $length) use ($easy, $body, &$remaining) {
+            // libcurl can restart a request and carry on with a body it could
+            // not rewind, as 8.7.0 to 8.13.0 always do. A restart moves the
+            // redirect time, which tells the attempts apart.
+            $readAttempt = null;
+            // With a raw seek callback libcurl rewinds where this cannot see.
+            $rawSeek = \defined('CURLOPT_SEEKFUNCTION') && isset($options['curl'][(int) \constant('CURLOPT_SEEKFUNCTION')]);
+            $conf[\CURLOPT_READFUNCTION] = static function ($ch, $fd, $length) use ($easy, $body, &$remaining, &$readAttempt, $rawSeek) {
                 $easy->bodyRewindPending = true;
+
+                $attempt = \curl_getinfo($easy->handle, \CURLINFO_REDIRECT_TIME);
+                if ($readAttempt !== null && $readAttempt !== $attempt) {
+                    $easy->bodyRewindSkipped = true;
+
+                    return self::CURL_READFUNC_ABORT;
+                }
 
                 if ($remaining === 0) {
                     return '';
@@ -2296,6 +2459,10 @@ class CurlFactory implements CurlFactoryInterface
 
                 if ($remaining !== null) {
                     $remaining -= \strlen($data);
+                }
+
+                if ($data !== '' && !$rawSeek) {
+                    $readAttempt = $attempt;
                 }
 
                 return $data;
@@ -2787,6 +2954,7 @@ class CurlFactory implements CurlFactoryInterface
         }
 
         $startingResponse = false;
+        $continueReceived = false;
         $collectingTrailers = false;
         $retainTrailers = isset($easy->options['on_trailers']);
 
@@ -2794,9 +2962,16 @@ class CurlFactory implements CurlFactoryInterface
             $onHeaders,
             $easy,
             &$startingResponse,
+            &$continueReceived,
             &$collectingTrailers,
             $retainTrailers
         ) {
+            if ($easy->bodyRewindSkipped) {
+                // PHP before 8.1.17 and 8.2.4 cannot abort from the read
+                // callback, so the request went out and this is its response.
+                return -1;
+            }
+
             $value = \trim($h, " \n\r\t\0\x0B");
             if ($h === "\r\n" || $h === "\n" || $h === "\r" || $h === '') {
                 if ($collectingTrailers) {
@@ -2813,6 +2988,17 @@ class CurlFactory implements CurlFactoryInterface
 
                     return -1;
                 }
+                if (self::leavesRequestBodyUnsent($easy, $continueReceived)) {
+                    // libcurl keeps the connection although the server can
+                    // still be waiting for the request body on it.
+                    curl_setopt($easy->handle, \CURLOPT_FORBID_REUSE, true);
+                }
+                // libcurl can give up an HTTP/2 stream and resend on HTTP/1.1
+                // without a final response; that stream's 100 does not count.
+                $status = $easy->response !== null && \version_compare($easy->response->getProtocolVersion(), '2', '<')
+                    ? $easy->response->getStatusCode()
+                    : 0;
+                $continueReceived = $status === 100 || ($continueReceived && $status > 101 && $status < 200);
                 if ($onHeaders !== null) {
                     try {
                         $onHeaders($easy->response);
@@ -2825,10 +3011,10 @@ class CurlFactory implements CurlFactoryInterface
                     }
                 }
             } elseif ($startingResponse || $collectingTrailers) {
-                if ($easy->response !== null && !HeaderProcessor::isStatusLineCandidate($h)) {
+                if ($easy->response !== null && !Psr7\Utils::caselessEquals(\substr($h, 0, 5), 'HTTP/')) {
                     // Trailer fields arrive through the header callback after
-                    // the body; a new header block always begins with a status
-                    // line.
+                    // the body; libcurl begins a new header block only with a
+                    // line that starts with "HTTP/"; a field name has no slash.
                     $collectingTrailers = true;
 
                     if ($retainTrailers && HeaderProcessor::isValidHeaderFieldLine($h)) {
@@ -2838,9 +3024,22 @@ class CurlFactory implements CurlFactoryInterface
                     $collectingTrailers = false;
                     $easy->trailers = [];
                     $easy->headers = [$value];
+                    $easy->responseStartCode = \curl_getinfo($easy->handle, \CURLINFO_HTTP_CODE);
+                    if ($easy->response !== null && $easy->response->getStatusCode() >= 300) {
+                        // A failed rewind is not about an interim response
+                        // or a proxy's reply to CONNECT.
+                        $easy->clearedResponse = $easy->response;
+                    }
+                    // The earlier block's response is not the outcome if
+                    // this block is cut off.
+                    $easy->response = null;
                 }
                 $startingResponse = false;
             } else {
+                if ($easy->headers === [] || Psr7\Utils::caselessEquals(\substr($h, 0, 5), 'HTTP/')) {
+                    // The header parser takes the last status line of a block.
+                    $easy->responseStartCode = \curl_getinfo($easy->handle, \CURLINFO_HTTP_CODE);
+                }
                 // Leading whitespace marks a folded line for the header parser.
                 $easy->headers[] = \rtrim($h, " \n\r\t\0\x0B");
             }
