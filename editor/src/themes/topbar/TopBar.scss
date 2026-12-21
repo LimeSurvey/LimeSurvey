@@ -59,7 +59,7 @@
       &:hover,
       &[aria-expanded='true'] {
         background-color: $g-200;
-        color: $black;
+        color: $text-black;
       }
 
       i::before {
