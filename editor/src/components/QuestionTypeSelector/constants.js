@@ -9,12 +9,6 @@ import {
   QuestionInserterMultipleChoiceIcon,
 } from 'components/icons'
 
-export const getQuestionGroupItem = () => ({
-  value: getQuestionTypeInfo().QUESTION_GROUP.type,
-  label: getQuestionTypeInfo().QUESTION_GROUP.title,
-  theme: getQuestionTypeInfo().QUESTION_GROUP.theme,
-})
-
 /**
  * Returns the question types grouped by category for the question type selector.
  * @returns {{title: string, icon: JSX.Element, items: Object[]}[]}

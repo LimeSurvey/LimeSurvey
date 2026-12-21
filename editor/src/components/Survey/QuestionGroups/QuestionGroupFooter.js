@@ -5,7 +5,7 @@ import { STATES } from 'helpers'
 
 import { AddQuestion } from '../AddQuestion'
 
-export const QuestionGroupFooter = ({ groupIndex }) => {
+export const QuestionGroupFooter = ({ groupIndex, groupName }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
 
   return (
@@ -18,7 +18,7 @@ export const QuestionGroupFooter = ({ groupIndex }) => {
       )}
       style={{ color: isSurveyActive ? '#63c792' : '#14ae5c' }}
     >
-      <AddQuestion groupIndex={groupIndex} />
+      <AddQuestion groupIndex={groupIndex} groupName={groupName} />
     </div>
   )
 }

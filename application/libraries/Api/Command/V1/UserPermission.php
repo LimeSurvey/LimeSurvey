@@ -110,6 +110,7 @@ class UserPermission implements CommandInterface
             'surveyContentUpdate' => $contentUpdate,
             'surveyContentCreate' => $can('surveycontent', 'create'),
             'surveyContentDelete' => $can('surveycontent', 'delete'),
+            'surveyContentImport' => $can('surveycontent', 'import'),
             'surveySettingsUpdate' => $settingsUpdate,
             'surveyLocaleUpdate' => $localeUpdate,
             'themeOptionsUpdate' => $themeOptionsUpdate,

@@ -132,7 +132,10 @@ export const QuestionGroup = ({
           surveySettings={surveySettings}
         />
       </Card>
-      <QuestionGroupFooter groupIndex={groupIndex} />
+      <QuestionGroupFooter
+        groupIndex={groupIndex}
+        groupName={questionGroup.l10ns?.[language]?.groupName}
+      />
     </Section>
   )
 }

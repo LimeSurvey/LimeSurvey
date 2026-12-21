@@ -1,5 +1,10 @@
-import React from 'react'
+import React, { useEffect, useId } from 'react'
 import { mapValues, pick } from 'lodash'
+import AddCircleFillIcon from 'remixicon-react/AddCircleFillIcon'
+
+import { CloseIcon, UploadIcon } from 'components/icons'
+import { Button } from 'components/UIComponents'
+import { focusQuestionInserterOpener } from 'components/Survey/AddQuestion/AddQuestion'
 
 import { QuestionTypeSelector } from 'components/QuestionTypeSelector'
 import { getQuestionTypeInfo } from 'components/QuestionTypes'
@@ -44,6 +49,36 @@ export const TopBarQuestionInserter = ({ surveyID }) => {
   const [hasCreatePermission] = useAppState(
     STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
   )
+  const [hasImportPermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_IMPORT_PERMISSION
+  )
+  const [inserterOpener, setInserterOpener] = useAppState(
+    STATES.QUESTION_INSERTER_OPENER,
+    null
+  )
+  const [, setIsImportingQuestion] = useAppState(
+    STATES.IS_IMPORTING_QUESTION,
+    false
+  )
+  const titleId = useId()
+
+  const closeInserter = () => {
+    setIsAddingQuestionOrGroup(false)
+    focusQuestionInserterOpener(inserterOpener)
+  }
+
+  useEffect(() => () => setInserterOpener(null), [])
+
+  const handleKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      closeInserter()
+    }
+  }
+
+  const openImportQuestion = () => {
+    setIsAddingQuestionOrGroup(false)
+    setIsImportingQuestion(true)
+  }
 
   const handleAddQuestionGroup = (newQuestionGroup, index) => {
     if (isSurveyActive || !hasCreatePermission) {
@@ -360,10 +395,61 @@ export const TopBarQuestionInserter = ({ surveyID }) => {
       data-testid="topbar-question-inserter"
       id="topbar-question-inserter"
       className="mt-4 question-type-selector-container topbar-question-inserter"
+      role="dialog"
+      aria-labelledby={titleId}
+      onKeyDown={handleKeyDown}
     >
+      <div className="topbar-question-inserter__header">
+        <h2 id={titleId} className="topbar-question-inserter__title">
+          {t('Add question')}
+        </h2>
+        <Button
+          variant="link"
+          className="topbar-question-inserter__close"
+          ariaLabel={t('Close')}
+          testId="question-inserter-close"
+          onClick={closeInserter}
+        >
+          <CloseIcon width={24} height={24} />
+        </Button>
+      </div>
       <QuestionTypeSelector
         disableAddingQuestions={!questionGroupToAddQuestion}
         callBack={addNewQuestion}
+        actions={
+          <>
+            {hasCreatePermission && (
+              <Button
+                variant="outline-dark"
+                className="topbar-question-inserter__action"
+                testId="question-inserter-add-group"
+                disabled={!survey?.sid}
+                onClick={() =>
+                  addNewQuestion({
+                    type: getQuestionTypeInfo().QUESTION_GROUP.type,
+                    questionThemeName:
+                      getQuestionTypeInfo().QUESTION_GROUP.theme,
+                  })
+                }
+              >
+                <AddCircleFillIcon size={20} aria-hidden="true" />
+                {t('Add question group')}
+              </Button>
+            )}
+            {hasImportPermission && (
+              <Button
+                variant="outline-dark"
+                className="topbar-question-inserter__action"
+                testId="question-inserter-import"
+                disabled={!survey?.sid}
+                onClick={openImportQuestion}
+              >
+                <UploadIcon />
+                {t('Import question')}
+              </Button>
+            )}
+          </>
+        }
       />
     </div>
   )

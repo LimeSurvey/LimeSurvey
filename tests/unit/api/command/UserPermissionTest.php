@@ -174,7 +174,7 @@ class UserPermissionTest extends TestBaseClass
     }
 
     /**
-     * Each editor area gets its own flag: Content (update, create, delete),
+     * Each editor area gets its own flag: Content (update, create, delete, import),
      * settings, texts (surveylocale) and theme options.
      *
      * @return void
@@ -191,7 +191,13 @@ class UserPermissionTest extends TestBaseClass
         $this->assertTrue($content['surveyContentUpdate']);
         $this->assertFalse($content['surveyContentCreate']);
         $this->assertTrue($content['surveyContentDelete']);
+        $this->assertFalse($content['surveyContentImport']);
+
         $this->assertFalse($content['surveySettingsUpdate']);
+
+        $import = $this->getEffectivePermissions(['surveycontent' => ['import']]);
+        $this->assertTrue($import['surveyContentImport']);
+        $this->assertFalse($import['surveyContentCreate']);
 
         $localeOnly = $this->getEffectivePermissions(['surveylocale' => ['update']]);
         $this->assertTrue($localeOnly['surveyLocaleUpdate']);

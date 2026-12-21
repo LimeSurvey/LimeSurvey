@@ -15,65 +15,166 @@
 // This needs to be defined outside of the container because the selector
 // - is not always displayed within the container (storybook)
 .question-type-selector {
-  .qe-input-icon-right {
-    margin-right: -6px !important;
+  .question-type-selector__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 32px;
   }
 
-  .question-inserter-search {
-    border: none;
-    background-color: $g-200 !important;
-    height: 100%;
+  .question-type-selector__search {
+    position: relative;
+    flex: 1 1 320px;
+
+    .qe-input-icon-left {
+      left: 22px;
+    }
+
+    .question-inserter-search {
+      height: 44px;
+      padding-left: 40px;
+      background-color: $white;
+      border: 1px solid $g-900;
+      border-radius: 4px;
+    }
   }
 
-  h6 {
-    text-transform: uppercase;
-    font-size: 0.8em;
-    font-weight: 200;
+  .question-type-selector__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-left: auto;
   }
-  .list {
-    font-size: 0.9em;
-    padding: 0 1em 0 1em;
-    overflow-y: scroll;
-    max-height: 360px;
+
+  .question-type-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 24px;
+    row-gap: 32px;
   }
-  ::-webkit-scrollbar {
-    width: 5px;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: #888;
-  }
-  .list-group-item {
+
+  .question-type-category__title {
     display: flex;
     align-items: center;
-    border: 0;
-    padding-left: 0.25em;
-    // text-transform: uppercase;
-    cursor: pointer;
+    gap: 12px;
+    margin: 0 0 16px;
+    color: $g-900;
+    font-size: $font-size-sm;
+    font-weight: $font-weight-semibold;
+
     svg {
-      margin-right: 0.2em;
-    }
-  }
-  .list-group-item:hover {
-    color: blue;
-  }
-
-  .list-group-item:last-child {
-    margin-bottom: 0.5em;
-  }
-
-  .qe-input-group {
-    input {
-      background-color: #f0f0f0;
-    }
-
-    .qe-input-icon-right {
-      margin-right: 0.5em;
+      width: 20px;
+      height: 20px;
     }
   }
 
-  .add-question-group {
-    background: #8146f614;
-    border-radius: 5px;
+  .question-type-category__items {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0 0 0 32px;
+    list-style: none;
+  }
+
+  .question-type-item {
+    padding: 6px 0;
+    color: $grape-text;
+    font-size: $font-size-sm;
+    text-align: left;
+    background: none;
+    border: 0;
+
+    &:hover:enabled {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $grape;
+      outline-offset: 2px;
+      border-radius: 2px;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  // In the question settings: One column in a small popover
+  &.question-type-selector--attribute {
+    padding: 12px;
+    max-height: 420px;
+    overflow-y: auto;
+
+    .question-type-selector__toolbar {
+      margin-bottom: 16px;
+    }
+
+    .question-type-grid {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 16px;
+    }
+
+    .question-type-category__title {
+      margin-bottom: 4px;
+    }
+
+    .question-type-category__items {
+      gap: 0;
+      padding-left: 32px;
+    }
+  }
+}
+
+.topbar-question-inserter {
+  padding: 24px 32px 32px;
+  border: 1px solid $grape;
+  border-radius: 4px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+
+  .topbar-question-inserter__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .topbar-question-inserter__title {
+    margin: 0;
+    color: $g-900;
+    font-size: 28px;
+    font-weight: $font-weight-normal;
+    line-height: 1.2;
+  }
+
+  .topbar-question-inserter__close {
+    display: flex;
+    padding: 4px;
+    color: $g-900;
+
+    svg {
+      fill: currentColor;
+    }
+  }
+
+  .topbar-question-inserter__action {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-size: $font-size-sm;
+
+    svg {
+      fill: currentColor;
+    }
+  }
+
+  @media (max-width: 991px) {
+    .question-type-selector .question-type-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 }
 

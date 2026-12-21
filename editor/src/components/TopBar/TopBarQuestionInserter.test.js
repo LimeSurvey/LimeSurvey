@@ -12,6 +12,9 @@ const mockAddToBuffer = jest.fn()
 
 // The permissions a test takes away: All others are granted
 let mockRevokedPermissions = []
+// Other app state values a test sets, and the values set by the inserter
+let mockAppStateValues = {}
+const mockSetAppState = jest.fn()
 
 // Mock the defining files, not the hooks barrel
 jest.mock('hooks/useAppState', () => ({
@@ -19,8 +22,8 @@ jest.mock('hooks/useAppState', () => ({
   useAppState: (key, initValue) => [
     key.startsWith('has_survey_')
       ? !mockRevokedPermissions.includes(key)
-      : initValue,
-    jest.fn(),
+      : (mockAppStateValues[key] ?? initValue),
+    (value) => mockSetAppState(key, value),
   ],
 }))
 jest.mock('hooks/useSurvey', () => ({
@@ -39,6 +42,8 @@ describe('TopBarQuestionInserter', () => {
   beforeEach(() => {
     global.t = (text) => text
     mockRevokedPermissions = []
+    mockAppStateValues = {}
+    mockSetAppState.mockReset()
     mockUpdate.mockReset()
     mockAddToBuffer.mockReset()
   })
@@ -55,9 +60,7 @@ describe('TopBarQuestionInserter', () => {
     })
 
     test('Should open with disabled question types', () => {
-      expect(screen.getByTestId('question-type-listradio')).toHaveClass(
-        'disabled'
-      )
+      expect(screen.getByTestId('question-type-listradio')).toBeDisabled()
     })
 
     test('Should not add a question group', async () => {
@@ -76,8 +79,38 @@ describe('TopBarQuestionInserter', () => {
     })
 
     test('Should enable the question types', () => {
-      expect(screen.getByTestId('question-type-listradio')).not.toHaveClass(
-        'disabled'
+      expect(screen.getByTestId('question-type-listradio')).toBeEnabled()
+    })
+
+    test('Should be a dialog named by its title', () => {
+      expect(
+        screen.getByRole('dialog', { name: 'Add question' })
+      ).toBeInTheDocument()
+    })
+
+    test('Should add a question type on Enter', async () => {
+      await userEvent.keyboard('[ArrowDown]')
+      expect(screen.getByTestId('question-type-listradio')).toHaveFocus()
+
+      await userEvent.keyboard('[Enter]')
+
+      expect(mockAddToBuffer).toHaveBeenCalledTimes(1)
+      expect(mockSetAppState).toHaveBeenCalledWith(
+        STATES.IS_ADDING_QUESTION_OR_GROUP,
+        false
+      )
+    })
+
+    test('Should close the inserter and open the import question modal', async () => {
+      await userEvent.click(screen.getByTestId('question-inserter-import'))
+
+      expect(mockSetAppState).toHaveBeenCalledWith(
+        STATES.IS_ADDING_QUESTION_OR_GROUP,
+        false
+      )
+      expect(mockSetAppState).toHaveBeenCalledWith(
+        STATES.IS_IMPORTING_QUESTION,
+        true
       )
     })
 
@@ -86,6 +119,69 @@ describe('TopBarQuestionInserter', () => {
 
       expect(mockUpdate).toHaveBeenCalled()
       expect(mockAddToBuffer).toHaveBeenCalled()
+    })
+  })
+
+  describe('Closing', () => {
+    let opener
+
+    beforeEach(() => {
+      mockSurvey = cloneDeep(surveyData.survey)
+      mockAppStateValues = { [STATES.QUESTION_INSERTER_OPENER]: ':r5:' }
+      opener = document.createElement('button')
+      opener.dataset.inserterOpener = ':r5:'
+      document.body.appendChild(opener)
+      render(<TopBarQuestionInserter surveyID={surveyData.survey.sid} />)
+    })
+
+    afterEach(() => {
+      opener.remove()
+    })
+
+    test('Should focus the search field when opened', () => {
+      expect(screen.getByTestId('question-type-search')).toHaveFocus()
+    })
+
+    test.each([
+      [
+        'the close button',
+        () => userEvent.click(screen.getByLabelText('Close')),
+      ],
+      ['Escape', () => userEvent.keyboard('[Escape]')],
+    ])(
+      'Should close with %s and focus the add button that opened it',
+      async (_, close) => {
+        await close()
+
+        expect(mockSetAppState).toHaveBeenCalledWith(
+          STATES.IS_ADDING_QUESTION_OR_GROUP,
+          false
+        )
+        expect(opener).toHaveFocus()
+      }
+    )
+
+    test('Should stay open on Escape pressed outside of it', async () => {
+      opener.focus()
+      await userEvent.keyboard('[Escape]')
+
+      expect(mockSetAppState).not.toHaveBeenCalledWith(
+        STATES.IS_ADDING_QUESTION_OR_GROUP,
+        false
+      )
+    })
+  })
+
+  describe('Without the permission to import survey content', () => {
+    beforeEach(() => {
+      mockRevokedPermissions = [STATES.HAS_SURVEY_CONTENT_IMPORT_PERMISSION]
+      mockSurvey = cloneDeep(surveyData.survey)
+      render(<TopBarQuestionInserter surveyID={surveyData.survey.sid} />)
+    })
+
+    test('Should hide importing a question', () => {
+      expect(screen.queryByText('Import question')).toBeNull()
+      expect(screen.getByText('Add question group')).toBeInTheDocument()
     })
   })
 

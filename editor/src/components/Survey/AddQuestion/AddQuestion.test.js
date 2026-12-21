@@ -45,4 +45,20 @@ describe('AddQuestion', () => {
 
     expect(screen.getByTestId('add-question-button')).toBeDisabled()
   })
+
+  test('names the add button after its group', async () => {
+    await renderWithProviders(<AddQuestion groupName="Demographics" />)
+
+    expect(
+      screen.getByRole('button', { name: 'Add question to group Demographics' })
+    ).toBeInTheDocument()
+  })
+
+  test('names the add button without a group', async () => {
+    await renderWithProviders(<AddQuestion />)
+
+    expect(
+      screen.getByRole('button', { name: 'Add question' })
+    ).toBeInTheDocument()
+  })
 })
