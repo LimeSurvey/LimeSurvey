@@ -69,13 +69,15 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
   const { categories, questionTypes } = useQuestionTypes()
   // Read when a question type is clicked: The click handler of a step is bound when the step starts
   const isMultipleChoiceOfferedRef = useRef(true)
-  isMultipleChoiceOfferedRef.current = getQuestionItemsList(
-    categories,
-    questionTypes
-  ).some((category) =>
-    category.items.some(
-      (item) => item.theme === getQuestionTypeInfo().MULTIPLE_CHOICE.theme
-    )
+  // Only when the question types change, not on every render of the tutorial
+  isMultipleChoiceOfferedRef.current = useMemo(
+    () =>
+      getQuestionItemsList(categories, questionTypes).some((category) =>
+        category.items.some(
+          (item) => item.theme === getQuestionTypeInfo().MULTIPLE_CHOICE.theme
+        )
+      ),
+    [categories, questionTypes]
   )
 
   const navigate = useNavigate()
