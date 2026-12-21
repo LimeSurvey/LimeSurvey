@@ -81,7 +81,6 @@ class LSTwigExtensionHomeScreenIconTest extends TestBaseClass
     private function renderTheme(\TemplateConfiguration $theme): void
     {
         $instance = new \ReflectionProperty(\Template::class, 'instance');
-        $instance->setAccessible(true);
         $instance->setValue(null, $theme);
     }
 
