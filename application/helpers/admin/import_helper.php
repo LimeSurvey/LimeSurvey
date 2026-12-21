@@ -650,7 +650,8 @@ function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $suppo
     // Update question code references in custom conditions and relevance expressions
     // Restrict to the imported group so expressions/conditions in other groups of the target survey are left untouched.
     replaceExpressionCodes($iNewSID, $aQuestionCodeReplacements, array($newgid));
-    replaceExpressionFieldnames($newgid, $aQIDReplacements);
+    // A bare name that is a question code means that code: only field names are rewritten
+    replaceExpressionFieldnames($newgid, $aQIDReplacements, getSurveyQuestionCodes($iNewSID));
 
     LimeExpressionManager::RevertUpgradeConditionsToRelevance($iNewSID);
     LimeExpressionManager::UpgradeConditionsToRelevance($iNewSID);
@@ -3715,7 +3716,8 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
     LimeExpressionManager::SetSurveyId($iNewSID);
     translateInsertansTags($iNewSID, $iOldSID, $aOldNewFieldmap);
     replaceExpressionCodes($iNewSID, $aQuestionCodeReplacements);
-    replaceExpressionCodes($iNewSID, $aQuestionsMapping); // replace question codes in format "38612X105X3011"
+    // replace field names (e.g. Q3011): an old field name that is a question code means that code, only its forms with a suffix are rewritten
+    replaceExpressionCodes($iNewSID, $aQuestionsMapping, null, array_intersect_key($aQuestionsMapping, getSurveyQuestionCodes($iNewSID)));
     if (count($aQuestionCodeReplacements)) {
         array_unshift($results['importwarnings'], "<span class='warningtitle'>" . gT('Attention: Several question codes were updated. Please check these carefully as the update  may not be perfect with customized expressions.') . '</span>');
     }
