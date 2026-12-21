@@ -9703,9 +9703,9 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
      * @param string $name Variable name, optionally followed by ".attribute"
      * @param string|null $attr Attribute to return; null to use the one in $name, or 'code'
      * @param mixed $default Returned when the variable has no such attribute or value
-     * @param integer $gseq
-     * @param integer $qseq
-     * @return mixed
+     * @param integer $gseq Group sequence of the expression, -1 if none: used for the relevance of the variable
+     * @param integer $qseq Question sequence of the expression, -1 if none: used for the relevance of the variable
+     * @return mixed The attribute or value, $default, or '{' . $name . '}' if the variable is unknown
      */
     private function _GetVarAttribute($name, $attr, $default, $gseq, $qseq)
     {

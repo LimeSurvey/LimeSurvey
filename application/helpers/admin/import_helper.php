@@ -19,10 +19,10 @@ use LimeSurvey\Models\Services\SurveyAccessModeService;
  *
  * @param string  $sFullFilePath The full filepath of the uploaded file
  * @param integer $iNewSID       The new survey ID - the page will always be added after the last page in the survey
- * @param boolean $bTranslateLinksFields
+ * @param boolean $bTranslateLinksFields Whether links to the resources of the old survey are converted to the new survey
  * @param bool $supportArchivedFields whether we are looking for old fieldnames
  *
- * @return mixed
+ * @return array The import results: counts of the imported items, the new group ID, warnings, or 'fatalerror'
  */
 function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $supportArchivedFields = true)
 {
@@ -650,8 +650,9 @@ function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $suppo
     // Update question code references in custom conditions and relevance expressions
     // Restrict to the imported group so expressions/conditions in other groups of the target survey are left untouched.
     replaceExpressionCodes($iNewSID, $aQuestionCodeReplacements, array($newgid));
-    // A bare name that is a question code means that code: only field names are rewritten
-    replaceExpressionFieldnames($newgid, $aQIDReplacements, getSurveyQuestionCodes($iNewSID));
+    // A bare name that is the code of an imported question means that code: only field names are rewritten.
+    // The codes of the other questions of the survey didn't exist where the group comes from.
+    replaceExpressionFieldnames($newgid, $aQIDReplacements, getSurveyQuestionCodes($iNewSID, $newgid));
 
     LimeExpressionManager::RevertUpgradeConditionsToRelevance($iNewSID);
     LimeExpressionManager::UpgradeConditionsToRelevance($iNewSID);

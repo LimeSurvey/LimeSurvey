@@ -4321,19 +4321,22 @@ function getExpressionCodePattern($sOldCode, array $aSuffixOnlyCodes)
 }
 
 /**
- * Returns the codes of the questions of a survey (without subquestions).
+ * Returns the codes of the questions of a survey or of one of its groups (without subquestions).
  *
  * @param int $iSurveyID The survey ID
+ * @param int|null $iGroupID Only the questions of this group, all groups if null
  * @return array<string, true> Question code => true
  */
-function getSurveyQuestionCodes($iSurveyID)
+function getSurveyQuestionCodes($iSurveyID, $iGroupID = null)
 {
-    $codes = Yii::app()->db->createCommand()
+    $command = Yii::app()->db->createCommand()
         ->select('title')
         ->from('{{questions}}')
-        ->where('sid = :sid AND parent_qid = 0', [':sid' => (int) $iSurveyID])
-        ->queryColumn();
-    return array_fill_keys($codes, true);
+        ->where('sid = :sid AND parent_qid = 0', [':sid' => (int) $iSurveyID]);
+    if ($iGroupID !== null) {
+        $command->andWhere('gid = :gid', [':gid' => (int) $iGroupID]);
+    }
+    return array_fill_keys($command->queryColumn(), true);
 }
 
 /**

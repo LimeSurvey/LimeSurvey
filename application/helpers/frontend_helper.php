@@ -861,6 +861,7 @@ function buildsurveysession($surveyid, $preview = false)
  * Check if a passthru label and value have been included in the query url
  * The start values are stored by field name: a parameter named like a question code is stored under the field
  * name of that question, as a question code takes precedence over the same field name of another question.
+ * A parameter only fills its target question, never another question with that code or field name.
  * @param int $surveyid The survey ID
  * @param boolean $preview Whether the survey is previewed: then the parameters are ignored
  * @param array $fieldmap The field map of the survey
@@ -877,16 +878,24 @@ function checkPassthruLabel($surveyid, $preview, $fieldmap)
             if ($aRow['targetqid'] != '') {
                 $questionCodes = $questionCodes ?? getPrefillQuestionCodes($fieldmap);
                 $sParameterKey = getPrefillFieldname($aRow['parameter'], $fieldmap, $questionCodes) ?? $aRow['parameter'];
+                // The parameter name can be the code or field name of another question: never fill that one
+                if (isset($fieldmap[$sParameterKey]) && $fieldmap[$sParameterKey]['qid'] != $aRow['targetqid']) {
+                    $sParameterKey = null;
+                }
                 foreach ($fieldmap as $sFieldname => $aField) {
                     if ($aRow['targetsqid'] != '') {
                         if ($aField['qid'] == $aRow['targetqid'] && $aField['sqid'] == $aRow['targetsqid']) {
                             $sessionState->setStartingValue($sFieldname, $_GET[$aRow['parameter']]);
-                            $sessionState->setStartingValue($sParameterKey, $_GET[$aRow['parameter']]);
+                            if ($sParameterKey !== null) {
+                                $sessionState->setStartingValue($sParameterKey, $_GET[$aRow['parameter']]);
+                            }
                         }
                     } else {
                         if ($aField['qid'] == $aRow['targetqid']) {
                             $sessionState->setStartingValue($sFieldname, $_GET[$aRow['parameter']]);
-                            $sessionState->setStartingValue($sParameterKey, $_GET[$aRow['parameter']]);
+                            if ($sParameterKey !== null) {
+                                $sessionState->setStartingValue($sParameterKey, $_GET[$aRow['parameter']]);
+                            }
                         }
                     }
                 }

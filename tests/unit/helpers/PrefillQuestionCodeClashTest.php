@@ -211,4 +211,35 @@ class PrefillQuestionCodeClashTest extends TestBaseClass
         $this->assertSame('Q7_S99', getPrefillFieldname('Q7_S99', $fieldMap, $questionCodes), 'field name');
         $this->assertNull(getPrefillFieldname('unknown', $fieldMap, $questionCodes), 'unknown name');
     }
+
+    /**
+     * A pass-through URL parameter named like the field name of its target question fills only that question,
+     * also when the name is the code of another question.
+     *
+     * @return void
+     */
+    public function testPassThroughParameterOnlyFillsItsTarget(): void
+    {
+        \Yii::app()->db->createCommand()->insert('{{survey_url_parameters}}', [
+            'sid' => self::$surveyId,
+            'parameter' => 'Q' . self::$second->qid,
+            'targetqid' => self::$second->qid,
+        ]);
+        try {
+            $_SERVER['REQUEST_METHOD'] = 'GET';
+            $_GET = ['Q' . self::$second->qid => 'Y'];
+            checkPassthruLabel(
+                self::$surveyId,
+                false,
+                SurveySessionState::forSurvey((int) self::$surveyId)->getFieldMap()
+            );
+        } finally {
+            \Yii::app()->db->createCommand()
+                ->delete('{{survey_url_parameters}}', 'sid = :sid', [':sid' => self::$surveyId]);
+        }
+
+        $this->startSurvey();
+
+        $this->assertFilledQuestion(self::$second, self::$first);
+    }
 }

@@ -105,4 +105,37 @@ class ImportQuestionCodeClashTest extends TestBaseClass
         $q02 = $this->question('Q02');
         $this->assertSame('Q4411.NAOK == "Y" or Q' . $q02->qid . '_Cother.NAOK == "x"', $q02->relevance);
     }
+
+    /**
+     * Group import rewrites a field name of the imported group even when an existing question of the target survey
+     * has that name as code: in the group file, the name meant the imported question.
+     *
+     * @return void
+     */
+    public function testGroupImportRewritesFieldNameThatIsTheCodeOfAnExistingQuestion(): void
+    {
+        $content = file_get_contents(self::$dataFolder . '/file_upload/limesurvey_group_472.lsg');
+        // The first question of the group had ID 1912 in its survey: its field name is the code Q1912 of the target survey
+        $content = str_replace('<qid><![CDATA[4410]]></qid>', '<qid><![CDATA[1912]]></qid>', $content);
+        $content = str_replace(
+            ['<title><![CDATA[Q01]]></title>', '<title><![CDATA[Q02]]></title>'],
+            ['<title><![CDATA[imp1]]></title>', '<title><![CDATA[imp2]]></title>'],
+            $content
+        );
+        $content = preg_replace(
+            '~(<title><!\[CDATA\[imp2\]\]></title>.*?<relevance>)<!\[CDATA\[1\]\]>~s',
+            '$1<![CDATA[Q1912.NAOK == "x"]]>',
+            $content,
+            1,
+            $count
+        );
+        $this->assertSame(1, $count, 'The relevance of imp2 is in the group file');
+        $groupFile = self::$tempFolder . '/' . uniqid('import_code_clash_') . '.lsg';
+        file_put_contents($groupFile, $content);
+
+        $results = XMLImportGroup($groupFile, self::$surveyId, false);
+
+        $this->assertArrayNotHasKey('fatalerror', $results);
+        $this->assertSame('Q' . $this->question('imp1')->qid . '.NAOK == "x"', $this->question('imp2')->relevance);
+    }
 }
