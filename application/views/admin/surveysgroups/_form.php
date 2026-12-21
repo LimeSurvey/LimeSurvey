@@ -59,7 +59,12 @@
     </div>
 
     <div class="mb-3">
-        <?php $model->sortorder = $model->sortorder ? $model->sortorder : $model->getNextOrderPosition(); ?>
+        <?php
+        // Only prefill a new group, so a submitted empty value or 0 isn't replaced
+        if ($model->isNewRecord && $model->sortorder === null) {
+            $model->sortorder = $model->getNextOrderPosition();
+        }
+        ?>
         <?php echo $form->labelEx($model, 'sortorder'); ?>
         <?php echo $form->textField($model, 'sortorder', array('readonly' => !$updateRigth, 'aria-required' => $updateRigth ? 'true' : null, 'aria-invalid' => $model->hasErrors('sortorder') ? 'true' : null, 'aria-describedby' => $model->hasErrors('sortorder') ? CHtml::activeId($model, 'sortorder') . '_em_' : null)); ?>
         <?php echo $form->error($model, 'sortorder', array('errorCssClass' => 'text-danger', 'id' => CHtml::activeId($model, 'sortorder') . '_em_')); ?>
