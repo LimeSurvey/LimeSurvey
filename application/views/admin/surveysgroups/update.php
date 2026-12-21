@@ -62,13 +62,13 @@
     </div>
 </div>
 <script>
-    $('#surveygrouptabsystem a').click(function (e) {
-        var target = $(e.target).attr('href');
+    // shown.bs.tab also fires when the tab is switched with the arrow keys, not only on click
+    $('#surveygrouptabsystem').on('shown.bs.tab', 'a[data-bs-toggle="tab"]', function () {
+        var target = $(this).attr('href');
         if (target === '#settingsForThisGroup') {
             $('#save-form-button').attr('data-form-id', 'surveys-groups-form').prop('disabled', false);
-        } else { //by now on all other tabs, the save button should be disabled, because no use.
+        } else { // On all other tabs the save button has no use, so it is disabled
             $('#save-form-button').prop('disabled', true);
         }
-
     });
 </script>
