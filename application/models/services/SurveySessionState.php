@@ -23,6 +23,9 @@ class SurveySessionState
     /** @var string Prefix of the key holding a question timer, followed by the question ID */
     public const QUESTION_TIMER_KEY_PREFIX = 'timer_question_';
 
+    /** @var string Key of the file names returned by successful uploads in this session */
+    private const SESSION_UPLOADS_KEY = 'sessionUploads';
+
     /** @var self[] Instances by survey ID, see forSurvey() */
     private static array $instances = [];
 
@@ -642,6 +645,128 @@ class SurveySessionState
     public function removeFieldValue(string $fieldName): void
     {
         $this->remove($fieldName);
+    }
+
+    /**
+     * Whether the given saved upload file (fu_…) belongs to the response that
+     * is loaded in this session, i.e. it appears in the stored answer of one of
+     * this response's file upload questions. This is the only legitimate way
+     * for a participant to reach a saved file: it must be part of their own
+     * response (uploaded in this session, or reloaded with a resumed response).
+     *
+     * Only the fields named in $uploadFieldNames are inspected, so a participant
+     * cannot claim a foreign file by writing its name as a fake file list into a
+     * non-upload answer (e.g. a free-text question) of their own response.
+     *
+     * @param string $filename
+     * @param string[] $uploadFieldNames field names of this survey's file upload questions
+     * @return bool
+     */
+    public function ownsSavedUploadFile(string $filename, array $uploadFieldNames): bool
+    {
+        foreach ($uploadFieldNames as $fieldName) {
+            $value = $this->getFieldValue($fieldName);
+            if (!is_string($value) || strpos($value, $filename) === false) {
+                continue;
+            }
+            $files = json_decode($value, true);
+            if (!is_array($files)) {
+                continue;
+            }
+            foreach ($files as $file) {
+                if (is_array($file) && isset($file['filename']) && $file['filename'] === $filename) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Removes a saved upload file (fu_…) from the stored answer of whichever of
+     * this response's file upload questions holds it, keeping the session answer
+     * and its file count (…_Cfilecount) in step after the file has been deleted from disk.
+     *
+     * @param string $filename
+     * @param string[] $uploadFieldNames field names of this survey's file upload questions
+     * @return void
+     */
+    public function removeSavedUploadFile(string $filename, array $uploadFieldNames): void
+    {
+        foreach ($uploadFieldNames as $fieldName) {
+            $value = $this->getFieldValue($fieldName);
+            if (!is_string($value) || strpos($value, $filename) === false) {
+                continue;
+            }
+            $files = json_decode($value, true);
+            if (!is_array($files)) {
+                continue;
+            }
+            $kept = array_values(array_filter($files, function ($file) use ($filename) {
+                return !(is_array($file) && isset($file['filename']) && $file['filename'] === $filename);
+            }));
+            if (count($kept) !== count($files)) {
+                // Match the submit path: '' (not '[]') for an empty list, so a mandatory question still validates as unanswered
+                $this->setFieldValue($fieldName, empty($kept) ? '' : ls_json_encode($kept));
+                // Keep the companion count in step: the upload modal parses the answer whenever the count is positive
+                $this->setFieldValue($fieldName . '_Cfilecount', count($kept));
+            }
+        }
+    }
+
+    /**
+     * Records the file name the server returned for a successful upload in this
+     * session. This includes uploads a beforeProcessFileUpload plugin stored itself
+     * (movefile=false) under a name of its own, which are neither a pending temp
+     * file nor part of the saved answer until the page is submitted.
+     *
+     * @param string $filename
+     * @return void
+     */
+    public function addSessionUpload(string $filename): void
+    {
+        $uploads = $this->getSessionUploads();
+        if (!in_array($filename, $uploads, true)) {
+            $uploads[] = $filename;
+            $this->set(self::SESSION_UPLOADS_KEY, $uploads);
+        }
+    }
+
+    /**
+     * Whether the file name was returned by a successful upload in this session.
+     *
+     * @param string $filename
+     * @return bool
+     */
+    public function isSessionUpload(string $filename): bool
+    {
+        return in_array($filename, $this->getSessionUploads(), true);
+    }
+
+    /**
+     * The file names returned by successful uploads in this session.
+     *
+     * @return string[]
+     */
+    public function getSessionUploads(): array
+    {
+        $uploads = $this->get(self::SESSION_UPLOADS_KEY, []);
+        return is_array($uploads) ? $uploads : [];
+    }
+
+    /**
+     * Forgets an upload of this session, after its file was deleted.
+     *
+     * @param string $filename
+     * @return void
+     */
+    public function removeSessionUpload(string $filename): void
+    {
+        $uploads = $this->getSessionUploads();
+        $kept = array_values(array_diff($uploads, [$filename]));
+        if (count($kept) !== count($uploads)) {
+            $this->set(self::SESSION_UPLOADS_KEY, $kept);
+        }
     }
 
     /**

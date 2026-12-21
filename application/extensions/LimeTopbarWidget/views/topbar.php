@@ -4,6 +4,7 @@
 /** @var ButtonWidget[] $rightSide */
 /** @var bool $isBreadCrumb */
 /** @var string $titleBackLink */
+/** @var array $titleParents parent pages of the title: [['text' => ..., 'href' => ...], ...] */
 /** @var bool $editorEnabled */
 ?>
 
@@ -14,7 +15,8 @@
         <div class="row">
             <!-- Title or breadcrumb -->
             <div class="ls-breadcrumb col-12">
-                <div class="align-items-center d-flex">
+                <?php // flex-wrap and text-break: long titles wrap instead of being cut off on narrow screens or when zoomed in ?>
+                <div class="align-items-center d-flex flex-wrap">
                     <?php
                     if ($titleBackLink !== null) {
                         // Keep the back link outside <h1> so it is announced only as a link, not with heading level.
@@ -22,8 +24,22 @@
                             . '<i class="ri-arrow-left-s-line" aria-hidden="true"></i></a>';
                     }
                     ?>
+                    <?php if (!empty($titleParents)) : ?>
+                        <?php // Breadcrumb navigation with the parent pages; the page heading stays outside the navigation landmark.
+                        // LayoutHelper::getTitleParents() returns no parents for pages with a survey title bar ?>
+                        <nav aria-label="<?= gT('Breadcrumb') ?>">
+                            <ol class="list-unstyled d-flex flex-wrap align-items-center mb-0 h1">
+                                <?php foreach ($titleParents as $titleParent) : ?>
+                                    <li>
+                                        <a class="ls-link" href="<?= CHtml::encode($titleParent['href']) ?>"><?= CHtml::encode($titleParent['text']) ?></a>
+                                        <span class="text-muted mx-1" aria-hidden="true">/</span>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ol>
+                        </nav>
+                    <?php endif; ?>
                     <?php if (!$isBreadCrumb) : ?>
-                        <h1 class="h1 mb-0"><?= $leftSide ?></h1>
+                        <h1 class="h1 mb-0 text-break"><?= $leftSide ?></h1>
                     <?php else : ?>
                         <?= $leftSide ?>
                     <?php endif; ?>

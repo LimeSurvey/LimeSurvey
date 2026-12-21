@@ -28,7 +28,7 @@ if (!Permission::model()->hasGlobalPermission('superadmin', 'read')) {
         <caption class="visually-hidden"><?php eT('Edit permissions'); ?></caption>
         <thead>
             <tr>
-                <th></th>
+                <th><?php eT("Description"); ?></th>
                 <th><?php eT("Permission"); ?></th>
                 <th id="batch-permission-col-general"><?php eT("General"); ?></th>
                 <th id="batch-permission-col-create"><?php eT("Create"); ?></th>

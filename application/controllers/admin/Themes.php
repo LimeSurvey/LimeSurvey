@@ -585,6 +585,11 @@ class Themes extends SurveyCommonAction
         $redo    = gT("Redo (Ctrl-Y)", "js");
         $find    = gT("Find (Ctrl-F)", "js");
         $replace = gT("Replace (Ctrl-H)", "js");
+        $editorLabel = gT("Code editor", "js");
+        $editorHelp = gT("Press Enter to start editing and Escape to leave the editor.", "js");
+        $close = gT("Close", "js");
+        $previous = gT("Previous", "js");
+        $next = gT("Next", "js");
         App()->getClientScript()->registerScript(
             "SurveyThemeEditorLanguageData",
             <<<JAVASCRIPT
@@ -592,7 +597,12 @@ surveyThemeEditorLanguageData = {
     undo: "$undo",
     redo: "$redo",
     find: "$find",
-    replace: "$replace"
+    replace: "$replace",
+    editorLabel: "$editorLabel",
+    editorHelp: "$editorHelp",
+    close: "$close",
+    previous: "$previous",
+    next: "$next"
 };
 JAVASCRIPT
             ,
@@ -756,8 +766,9 @@ JAVASCRIPT
                 $mkdirresult = mkdir_p($newdirname);
 
                 if ($mkdirresult == 1) {
-                    // We just copy the whole directory structure, but only the xml and image files
-                    $oFileHelper->copyDirectory($copydirname, $newdirname, array('fileTypes' => array('xml', 'png', 'jpg', 'svg'), 'newDirMode' => 0755));
+                    // We just copy the whole directory structure, but only the xml and image files.
+                    // The home screen icon is not copied: The new theme inherits it from its parent until an own one is uploaded.
+                    $oFileHelper->copyDirectory($copydirname, $newdirname, array('fileTypes' => array('xml', 'png', 'jpg', 'svg'), 'exclude' => array('/files/home-screen-icon-192.png'), 'newDirMode' => 0755));
                     //TemplateConfiguration::removeAllNodes($newdirname);
                     TemplateManifest::extendsConfig($copydir, $newname);
                     TemplateManifest::importManifest($newname, ['extends' => $copydir]);
@@ -990,15 +1001,17 @@ JAVASCRIPT
      * Load CodeMirror editor and various files information.
      *
      * @access protected
-     * @param string $templatename
-     * @param string $screenname
-     * @param string $editfile
-     * @param string $templates
-     * @param string $files
-     * @param string $cssfiles
-     * @param array $otherfiles
-     * @param array $myoutput
-     * @return array
+     * @param string $templatename Name of the theme that is edited
+     * @param string $screenname Name of the screen that is shown in the preview
+     * @param string $editfile Path of the file that is edited
+     * @param string $relativePathEditfile Path of the edited file, relative to the directory of the theme
+     * @param array $templates All themes, as returned by Template::getTemplateList()
+     * @param string[] $files The view files of the screen
+     * @param string[] $cssfiles The CSS files of the theme
+     * @param string[] $jsfiles The JavaScript files of the theme
+     * @param array $otherfiles The other files of the theme, e.g. images
+     * @param string $myoutput HTML of the preview
+     * @return array The views to render, with their data
      */
     protected function templatesummary($templatename, $screenname, $editfile, $relativePathEditfile, $templates, $files, $cssfiles, $jsfiles, $otherfiles, $myoutput)
     {
@@ -1031,6 +1044,8 @@ JAVASCRIPT
 
             /* Must remove all existing scripts / css and js */
             App()->getClientScript()->unregisterPackage('admin-theme'); // We remove the admin package
+            // The preview shows what participants see: No dark mode of the admin interface
+            AdminTheme::unregisterAppearanceMode();
 
             App()->getClientScript()->render($myoutput);
 

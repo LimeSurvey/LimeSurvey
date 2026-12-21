@@ -92,6 +92,7 @@ abstract class DH extends AsymmetricKey
             //if (!$args[0]->isPrime()) {
             //    throw new \InvalidArgumentException('The first parameter should be a prime number');
             //}
+            self::checkPrimeLength($args[0]);
             $params->prime = $args[0];
             $params->base = $args[1];
             return $params;
@@ -104,7 +105,7 @@ abstract class DH extends AsymmetricKey
         }
         switch ($args[0]) {
             // see http://tools.ietf.org/html/rfc2409#section-6.2 and
-            // http://tools.ietf.org/html/rfc2412, appendex E
+            // http://tools.ietf.org/html/rfc2412, appendix E
             case 'diffie-hellman-group1-sha1':
                 $prime = 'FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74' .
                          '020BBEA63B139B22514A08798E3404DDEF9519B3CD3A431B302B0A6DF25F1437' .
@@ -284,15 +285,26 @@ abstract class DH extends AsymmetricKey
                     if (!$private->prime->equals($public->prime) || !$private->base->equals($public->base)) {
                         throw new \InvalidArgumentException('The public and private key do not share the same prime and / or base numbers');
                     }
-                    return $public->publicKey->powMod($private->privateKey, $private->prime)->toBytes(true);
+                    $public = $public->publicKey;
+                    break;
                 case is_string($public):
                     $public = new BigInteger($public, -256);
                     // fall-through
                 case $public instanceof BigInteger:
-                    return $public->powMod($private->privateKey, $private->prime)->toBytes(true);
+                    break;
                 default:
                     throw new \InvalidArgumentException('$public needs to be an instance of DH\PublicKey, a BigInteger or a string');
             }
+
+            // per https://www.rfc-editor.org/rfc/rfc4253#section-8 "the client SHOULD verify that 1 < f < p-1". 0, 1 and
+            // p-1 would make the shared secret a value that anyone could work out. OpenSSH does the same check:
+            // https://github.com/openssh/openssh-portable/blob/V_9_9_P1/dh.c#L236
+            $one = new BigInteger(1);
+            if ($public->compare($one) <= 0 || $public->compare($private->prime->subtract($one)) >= 0) {
+                throw new \UnexpectedValueException('Invalid public DH value');
+            }
+
+            return $public->powMod($private->privateKey, $private->prime)->toBytes(true);
         }
 
         if ($private instanceof EC\PrivateKey) {
@@ -390,6 +402,8 @@ abstract class DH extends AsymmetricKey
      */
     protected static function onLoad(array $components)
     {
+        self::checkPrimeLength($components['prime']);
+
         if (!isset($components['privateKey']) && !isset($components['publicKey'])) {
             $new = new Parameters();
         } else {
@@ -409,6 +423,21 @@ abstract class DH extends AsymmetricKey
         }
 
         return $new;
+    }
+
+    /**
+     * Checks that the prime isn't excessively large
+     *
+     * Without this limit, computing a shared secret with a large enough prime can take minutes. OpenSSL uses the same limit:
+     *
+     * https://github.com/openssl/openssl/blob/openssl-3.4.0/crypto/dh/dh_key.c#L47-L56
+     * https://github.com/openssl/openssl/blob/openssl-3.4.0/include/openssl/dh.h#L97-L99
+     */
+    private static function checkPrimeLength(BigInteger $prime)
+    {
+        if ($prime->getLength() > 10000) {
+            throw new \RuntimeException('Primes larger than 10000 bits are not supported');
+        }
     }
 
     /**

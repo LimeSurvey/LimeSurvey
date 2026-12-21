@@ -4,19 +4,34 @@ import classNames from 'classnames'
 import { RankingQuestionSubquestion } from './RankingQuestionSubquestion'
 import { DragAndDrop } from 'components/UIComponents'
 import { Draggable } from '@hello-pangea/dnd'
-import { Entities, L10ns, STATES } from 'helpers'
-import { useAppState } from 'hooks'
+import {
+  canUpdateChildren,
+  Entities,
+  getTooltipMessages,
+  L10ns,
+  STATES,
+} from 'helpers'
+import { useAppState, useToggleSubquestionRelevance } from 'hooks'
+import { TooltipContainer } from 'components'
+import { SubquestionRelevanceHeader } from '../SubquestionRelevance'
 
 export const RankingQuestionSubquestions = ({
-  question: { subquestions = [] } = {},
+  question: { subquestions = [], qid: questionId } = {},
   isFocused,
   handleChildAdd,
   handleSubquestionUpdate,
   handleOnDragEnd,
   handleRemovingSubquestions,
   handleChildCodeUpdate,
+  handleChildRelevanceUpdate = () => {},
 }) => {
   const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
+  const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
+  const isChildUpdateAllowed = canUpdateChildren(
+    Entities.subquestion,
+    isSurveyActive
+  )
+  const { isRelevanceVisible } = useToggleSubquestionRelevance()
 
   const getSubquestionStyle = (draggableStyle) => ({
     userSelect: 'none',
@@ -31,12 +46,16 @@ export const RankingQuestionSubquestions = ({
           <h5>{t('You can add texts or upload images')}</h5>
         </div>
       )}
+      {isFocused && isRelevanceVisible && subquestions.length > 0 && (
+        <SubquestionRelevanceHeader />
+      )}
       <DragAndDrop onDragEnd={handleOnDragEnd} droppableId={'droppable'}>
         {subquestions.map((subquestion, index) => (
           <Draggable
             key={`ranking-${subquestion.appKey || subquestion.qid}`}
             draggableId={`ranking-${subquestion.appKey || subquestion.qid}`}
             index={index}
+            isDragDisabled={!isChildUpdateAllowed}
           >
             {(provided, snapshot) => (
               <div
@@ -57,6 +76,7 @@ export const RankingQuestionSubquestions = ({
                     prop: 'question',
                   })}
                   qid={subquestion.qid}
+                  questionId={questionId}
                   isFocused={isFocused}
                   index={index}
                   onChange={(value) => handleSubquestionUpdate(value, index)}
@@ -72,6 +92,14 @@ export const RankingQuestionSubquestions = ({
                     })
                   }
                   title={subquestion.title}
+                  relevance={subquestion.relevance}
+                  handleRelevanceUpdate={(value) =>
+                    handleChildRelevanceUpdate({
+                      newRelevance: value,
+                      childIndex: index,
+                      childArray: subquestions,
+                    })
+                  }
                 />
               </div>
             )}
@@ -79,16 +107,22 @@ export const RankingQuestionSubquestions = ({
         ))}
       </DragAndDrop>
       <div>
-        <Button
-          onClick={() => handleChildAdd(subquestions, Entities.subquestion)}
-          variant={'outline'}
-          className={classNames('text-primary add-choice-button px-0 mt-2', {
-            'd-none disabled': !isFocused,
-          })}
-          data-testid="single-choice-add-subquestion-button"
+        <TooltipContainer
+          tip={getTooltipMessages().ACTIVE_DISABLED}
+          showTip={!isChildUpdateAllowed}
         >
-          <PlusLg /> {t('Add subquestion')}
-        </Button>
+          <Button
+            onClick={() => handleChildAdd(subquestions, Entities.subquestion)}
+            variant={'outline'}
+            className={classNames('text-primary add-choice-button px-0 mt-2', {
+              'd-none disabled': !isFocused,
+            })}
+            data-testid="single-choice-add-subquestion-button"
+            disabled={!isChildUpdateAllowed}
+          >
+            <PlusLg /> {t('Add subquestion')}
+          </Button>
+        </TooltipContainer>
       </div>
     </>
   )
