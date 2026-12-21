@@ -44,6 +44,7 @@ class TopbarWidget extends CWidget
 
     /**
      * Renders the topbar
+     * @return void
      */
     protected function renderTopbar()
     {

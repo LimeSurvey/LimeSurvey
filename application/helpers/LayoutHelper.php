@@ -104,14 +104,9 @@ class LayoutHelper
             $title = html_entity_decode(strip_tags((string) $pageData['topbar']['title']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
             // Parent pages shown as breadcrumb in front of the title, e.g. "Plugins / AuditLog".
             // Their text is plain text already (the topbar encodes it), so it is used as it is
-            $parents = [];
-            foreach ((array) ($pageData['topbar']['titleParents'] ?? []) as $parent) {
-                if (!empty($parent['text'])) {
-                    $parents[] = (string) $parent['text'];
-                }
-            }
-            $parents[] = $title;
-            return implode(' / ', $parents);
+            $parts = array_column(self::getTitleParents($pageData), 'text');
+            $parts[] = $title;
+            return implode(' / ', $parts);
         }
         if (empty($pageData['title_bar']['title'])) {
             return !empty($pageData['pageTitle']) ? strip_tags((string) $pageData['pageTitle']) : null;
@@ -313,6 +308,41 @@ class LayoutHelper
         return $extraMenus;
     }
 
+    /**
+     * Returns the parent pages shown as breadcrumb in front of the topbar title
+     *
+     * Used by the topbar and the document title, so both show the same parents.
+     * Parents are only shown for a simple topbar title, not when the page has a survey title bar.
+     * Entries without a text or link are left out.
+     *
+     * @param array $pageData Page data (topbar, title_bar)
+     * @return array List of ['text' => plain text, 'href' => URL]
+     */
+    public static function getTitleParents(array $pageData): array
+    {
+        if (isset($pageData['title_bar']) || !is_array($pageData['topbar']['titleParents'] ?? null)) {
+            return [];
+        }
+        $parents = [];
+        foreach ($pageData['topbar']['titleParents'] as $parent) {
+            if (!is_array($parent) || !isset($parent['text'], $parent['href'])) {
+                continue;
+            }
+            $text = (string) $parent['text'];
+            $href = (string) $parent['href'];
+            if ($text !== '' && $href !== '') {
+                $parents[] = ['text' => $text, 'href' => $href];
+            }
+        }
+        return $parents;
+    }
+
+    /**
+     * Renders the topbar of an admin page
+     *
+     * @param array $aData Page data (topbar, title_bar, topBar, surveyid)
+     * @return string The rendered topbar HTML, empty if the page has no topbar
+     */
     public function renderTopbarTemplate($aData)
     {
         $titleTextBreadcrumb = null;
@@ -354,7 +384,7 @@ class LayoutHelper
                     'rightSide'    => $rightSide, //array of ButtonWidget
                     'isBreadCrumb' => $isBreadCrumb,
                     'titleBackLink' => $titleBackLink,
-                    'titleParents' => $aData['topbar']['titleParents'] ?? [],
+                    'titleParents' => self::getTitleParents($aData),
                 ],
                 true
             );
