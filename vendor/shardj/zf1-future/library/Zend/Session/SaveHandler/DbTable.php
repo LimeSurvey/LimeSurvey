@@ -101,7 +101,7 @@ class Zend_Session_SaveHandler_DbTable
     /**
      * Session lifetime
      *
-     * @var int
+     * @var int|false
      */
     protected $_lifetime = false;
 
@@ -322,13 +322,31 @@ class Zend_Session_SaveHandler_DbTable
 
         if (count($rows)) {
             if ($this->_getExpirationTime($row = $rows->current()) > time()) {
-                $return = $row->{$this->_dataColumn};
+                // a NULL data column must not reach PHP as null, read() has to return a string
+                $return = (string) $row->{$this->_dataColumn};
             } else {
                 $this->destroy($id);
             }
         }
 
         return $return;
+    }
+
+    /**
+     * Whether a session with this id is stored and has not expired
+     *
+     * Zend_Session_SaveHandler_SessionHandlerInterfaceAdapter calls it for PHP's
+     * session id validation (session.use_strict_mode). A session that holds no
+     * data yet is known as well.
+     *
+     * @param string $id
+     * @return boolean
+     */
+    public function validateId($id)
+    {
+        $rows = call_user_func_array([&$this, 'find'], $this->_getPrimary($id));
+
+        return count($rows) > 0 && $this->_getExpirationTime($rows->current()) > time();
     }
 
     /**

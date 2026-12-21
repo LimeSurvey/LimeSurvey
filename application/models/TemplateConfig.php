@@ -22,6 +22,8 @@
  */
 class TemplateConfig extends CActiveRecord
 {
+    use TwigSandboxIteratorTrait;
+
     /** @var string $sTemplateName The template name */
     public $sTemplateName = '';
 
@@ -272,9 +274,9 @@ class TemplateConfig extends CActiveRecord
     // For list, so no "setConfiguration" before
 
     /**
-     * @param string|null $sCustomMessage
-     * @throws CException
-     * @todo document me
+     * Shows a theme configuration error in the browser console.
+     * @param string|null $sCustomMessage the message, with "\n" (backslash and n) for line breaks
+     * @return void
      */
     public function throwConsoleError($sCustomMessage = null)
     {
@@ -289,7 +291,11 @@ class TemplateConfig extends CActiveRecord
             $sMessage .= $sCustomMessage;
         }
 
-        App()->clientScript->registerScript('error_' . $this->sTemplateName, "throw Error(\"$sMessage\");");
+        $sMessage = json_encode(
+            str_replace('\\n', "\n", $sMessage),
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE
+        );
+        App()->clientScript->registerScript('error_' . $this->sTemplateName, "throw Error($sMessage);");
     }
 
 
@@ -347,7 +353,7 @@ class TemplateConfig extends CActiveRecord
             $aVariationFile = explode('/', (string) $this->aCssFrameworkReplacement[0]);
             $aVariationFile = explode('.', end($aVariationFile));
             $sVariationName = $aVariationFile[0];
-            $aClassAndAttributes['class']['body']  .= ' ' . $sVariationName;
+            $aClassAndAttributes['class']['body']  .= ' ' . CHtml::encode($sVariationName);
         }
 
         $aClassAndAttributes['class']['outerframe'] = ' outerframe ';
@@ -670,10 +676,10 @@ class TemplateConfig extends CActiveRecord
         $aClassAndAttributes['attr']['modalfooterlink']   = ' data-bs-dismiss="modal" ';
         $aClassAndAttributes['attr']['modalfooterbutton'] = ' type="button" data-bs-dismiss="modal" ';
 
-        // tabindex lets Bootstrap move the focus into the modal when it opens, the title and message give it a name and description for screen readers
+        // tabindex lets Bootstrap move the focus into the modal when it opens, and alertSurveyDialog() move it to the message; the title and message give it a name and description for screen readers
         $aClassAndAttributes['attr']['alertmodal']        = ' tabindex="-1" aria-labelledby="bootstrap-alert-box-modal-title" aria-describedby="bootstrap-alert-box-modal-body" ';
         $aClassAndAttributes['attr']['modaltitle']        = ' id="bootstrap-alert-box-modal-title" ';
-        $aClassAndAttributes['attr']['modalbody']         = ' id="bootstrap-alert-box-modal-body" ';
+        $aClassAndAttributes['attr']['modalbody']         = ' id="bootstrap-alert-box-modal-body" tabindex="-1" ';
 
         $aClassAndAttributes['attr']['modaldialog'] = $aClassAndAttributes['attr']['modalcontent'] = $aClassAndAttributes['attr']['modalfooter'] = '';
 
@@ -864,7 +870,7 @@ class TemplateConfig extends CActiveRecord
     public function __toString()
     {
         $s = '';
-        foreach ($this as $k => $v) {
+        foreach ($this->getAttributes() as $k => $v) {
             $s .= " <strong> $k : </strong>  $v  <br/>";
         }
 
@@ -1229,6 +1235,64 @@ class TemplateConfig extends CActiveRecord
     }
 
     /**
+     * Checks that a file name of a theme's file list stays inside the theme directory.
+     *
+     * Refuses parent directory segments, absolute paths, URLs (including protocol-relative ones),
+     * Windows drive letters and control characters, also percent-encoded.
+     *
+     * @param mixed $sFileName the file name, relative to the theme directory
+     * @return boolean true if the file name is a safe relative path
+     */
+    public static function isSafeAssetPath($sFileName): bool
+    {
+        if (!is_string($sFileName)) {
+            return false;
+        }
+        for ($i = 0; $i < 5 && strpos($sFileName, '%') !== false; $i++) {
+            $sFileName = rawurldecode($sFileName);
+        }
+        if ($sFileName !== rawurldecode($sFileName)) {
+            return false;
+        }
+        if (trim($sFileName) === '') {
+            return false;
+        }
+        if (preg_match('/[\x00-\x1F\x7F]/', $sFileName) || strpos($sFileName, ':') !== false) {
+            return false;
+        }
+        $sNormalized = str_replace('\\', '/', $sFileName);
+        if ($sNormalized[0] === '/') {
+            return false;
+        }
+        return !in_array('..', explode('/', $sNormalized), true);
+    }
+
+    /**
+     * Removes the file names that would load a file from outside the theme directory.
+     *
+     * @param array $aFiles the file names, relative to the theme directory
+     * @return array the safe file names, with their keys
+     */
+    protected function removeUnsafeAssetPaths(array $aFiles): array
+    {
+        foreach ($aFiles as $key => $sFileName) {
+            if (!self::isSafeAssetPath($sFileName)) {
+                Yii::log(
+                    sprintf(
+                        "Ignored theme file '%s' of theme '%s': It is outside the theme directory.",
+                        is_string($sFileName) ? $sFileName : gettype($sFileName),
+                        $this->sTemplateName
+                    ),
+                    CLogger::LEVEL_WARNING,
+                    'application.models.TemplateConfig'
+                );
+                unset($aFiles[$key]);
+            }
+        }
+        return $aFiles;
+    }
+
+    /**
      * From a list of json files in db it will generate a PHP array ready to use by removeFileFromPackage()
      *
      * @var $sType string js or css ?
@@ -1244,10 +1308,17 @@ class TemplateConfig extends CActiveRecord
 
 
     /**
-     * Change the mother template configuration depending on template settings
-     * @var $sType     string   the type of settings to change (css or js)
-     * @var $aSettings array    array of local setting
-     * @return array
+     * Reconciles this template's own file settings (add/replace) against its ancestor
+     * templates' packages: for each locally-existing file it removes the corresponding
+     * entry from every ancestor package up the inheritance chain (so the local file is
+     * the only one loaded), and for each file that doesn't exist locally it locates the
+     * nearest ancestor that provides it and registers it there instead.
+     * The colour variation (css/variations/...) of this template replaces the variations
+     * of the ancestors, see replaceAncestorVariations().
+     *
+     * @param string $sType the type of settings to change ('css' or 'js')
+     * @param array $aSettings array of local file settings (file names) to reconcile
+     * @return array the (possibly reduced) array of local file settings
      */
     protected function changeMotherConfiguration($sType, $aSettings)
     {
@@ -1257,16 +1328,25 @@ class TemplateConfig extends CActiveRecord
             // Else, we must remove it from current package, and if it doesn't exist in mother template definition,
             // we must add it.
             // (and leave it in moter template definition if it already exists.)
+            if ($sType === 'css') {
+                $aSettings = $this->replaceAncestorVariations($aSettings);
+            }
             foreach ($aSettings as $key => $sFileName) {
                 if (!is_string($sFileName)) {
                     continue;
                 }
                 if (file_exists($this->path . $sFileName)) {
-                    App()->clientScript->removeFileFromPackage(
-                        $this->oMotherTemplate->sPackageName,
-                        $sType,
-                        $sFileName
-                    );
+                    // The file being replaced/removed may have been declared by any ancestor
+                    // in the inheritance chain, not just the direct mother template (mantis #14980).
+                    // Walk the whole chain so it gets removed from whichever package actually
+                    // registered it, instead of leaving it (and thus loading it) further up.
+                    foreach ($this->getAncestorTemplates() as $oAncestorTemplate) {
+                        App()->clientScript->removeFileFromPackage(
+                            $oAncestorTemplate->sPackageName,
+                            $sType,
+                            $sFileName
+                        );
+                    }
                 } else {
                     // File doesn't exist locally, so it should be removed
                     $key = array_search($sFileName, $aSettings);
@@ -1289,6 +1369,76 @@ class TemplateConfig extends CActiveRecord
             }
         }
         return $aSettings;
+    }
+
+    /**
+     * A theme uses only one colour variation (css/variations/...): The variation of this template
+     * takes the place of the variations in the ancestor packages, so these are not loaded too and
+     * the load order stays the same (mantis #14980).
+     * If this template lists more than one variation, the last one is used.
+     * If the variation file isn't found in this template or an ancestor, the ancestor packages are
+     * left unchanged and changeMotherConfiguration() reports the missing file.
+     *
+     * @param array $aSettings the css files of this template
+     * @return array the css files of this template, without the variations that are not loaded with its package
+     */
+    protected function replaceAncestorVariations($aSettings)
+    {
+        $aVariations = preg_grep('#^css/variations/#', array_filter($aSettings, 'is_string'));
+        if (empty($aVariations)) {
+            return $aSettings;
+        }
+        $key = array_key_last($aVariations);
+        $sVariation = $aVariations[$key];
+        // The other variations of this template are not loaded at all
+        $aSettings = array_diff_key($aSettings, array_diff_key($aVariations, [$key => true]));
+
+        if (file_exists($this->path . $sVariation)) {
+            // Loaded with the package of this template
+            $oRTemplate = $this;
+        } else {
+            $oRTemplate = $this->getTemplateForAsset($sVariation, $this);
+            if (!$oRTemplate) {
+                return $aSettings;
+            }
+            unset($aSettings[$key]);
+        }
+        $bPlaced = ($oRTemplate === $this);
+        foreach ($this->getAncestorTemplates() as $oAncestorTemplate) {
+            $sPackageName = $oAncestorTemplate->sPackageName;
+            if (empty(App()->clientScript->packages[$sPackageName]['css'])) {
+                continue;
+            }
+            $aCssFiles = (array) App()->clientScript->packages[$sPackageName]['css'];
+            foreach (preg_grep('#^css/variations/#', $aCssFiles) as $iIndex => $sFileName) {
+                if (!$bPlaced && $sPackageName === $oRTemplate->sPackageName) {
+                    $aCssFiles[$iIndex] = $sVariation;
+                    $bPlaced = true;
+                } else {
+                    unset($aCssFiles[$iIndex]);
+                }
+            }
+            App()->clientScript->packages[$sPackageName]['css'] = $aCssFiles;
+        }
+        if (!$bPlaced) {
+            App()->clientScript->addFileToPackage($oRTemplate->sPackageName, 'css', $sVariation);
+        }
+        return $aSettings;
+    }
+
+    /**
+     * Get the ancestor templates of this template, from the mother template up to the root template
+     * @return TemplateConfiguration[]
+     */
+    protected function getAncestorTemplates()
+    {
+        $aAncestorTemplates = [];
+        $oAncestorTemplate = $this->oMotherTemplate;
+        while ($oAncestorTemplate instanceof TemplateConfiguration) {
+            $aAncestorTemplates[] = $oAncestorTemplate;
+            $oAncestorTemplate = $oAncestorTemplate->oMotherTemplate;
+        }
+        return $aAncestorTemplates;
     }
 
     /**

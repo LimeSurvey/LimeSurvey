@@ -2,7 +2,7 @@
 
 ?>
 
-<div id="importSurvey_modal" class="modal fade" role="dialog">
+<div id="importSurvey_modal" class="modal fade" role="dialog" aria-modal="true" aria-labelledby="importSurveyModalTitle importSurveyModalTitle-dialogsr">
     <div class="modal-dialog">
         <!-- Modal content-->
         <div class="modal-content">
@@ -22,13 +22,14 @@
             //modal header
             App()->getController()->renderPartial(
                 '/layouts/partial_modals/modal_header',
-                ['modalTitle' => gT('Import survey')]
+                ['modalTitle' => gT('Import survey'), 'modalTitleId' => 'importSurveyModalTitle']
             );
             ?>
             <div class="modal-body" id="modal-body-import-survey">
+                <p class="note"><?php echo sprintf(gT('Fields with %s are required.'), '<span class="required">*</span>'); ?></p>
                 <div class="row">
                     <div class="mb-3">
-                        <label class='form-label ' >
+                        <label class='form-label ' id="fileUpload-instructions">
                             <?php if (isFileUploadSizeLimited()) {
                                 printf(
                                     gT(
@@ -41,7 +42,7 @@
                             } ?>
                         </label>
                         <div class="upload-container">
-                            <label><b><?php eT("Select or drop a file here"); ?></b></label>
+                            <label id="fileUpload-label" for="fileUpload"><b><?php eT("Select or drop a file here"); ?> <span class="required" aria-hidden="true">*</span></b></label>
                             <label for="fileUpload" class="upload-label" id="drop_zone">
                                 <div class="upload-text" id="file-upload-text">
                                     <span class="ri-upload-line">&nbsp;</span> </br>
@@ -53,9 +54,14 @@
                                     name="the_file"
                                     class="form-control upload-input"
                                     accept='.lss,.lsa,.tsv,.txt'
+                                    aria-labelledby="fileUpload-label file-upload-text"
+                                    aria-required="true"
+                                    aria-describedby="fileUpload-instructions fileUpload-error"
                                     onchange="$('#import-submit').attr('disabled', false).attr('data-bs-toggle', false);"
                                 />
                             </label>
+                            <?php // Filled when the form is submitted without a file: The alert role announces it ?>
+                            <div id="fileUpload-error" class="text-danger mt-1" role="alert"></div>
                         </div>
                     </div>
                     <div class='mb-3'>
@@ -102,6 +108,7 @@ $('#importsurvey').on('submit', function(e) {
     // If validation fails, the form submission is cancelled before the spinner is shown.
     setTimeout(function() {
         if (!e.isDefaultPrevented()) {
+            // Announced to screen readers by adminbasics (accessibility/announceLoading.js)
             $('#ls-loading').show();
         }
     }, 100);

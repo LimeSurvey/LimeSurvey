@@ -60,6 +60,7 @@ class ParticipantAttributeName extends LSActiveRecord
         return array(
             array('core_attribute', 'default', 'value' => 'N'),
             array('defaultname', 'LSYii_FilterValidator', 'filter' => 'strip_tags', 'skipOnEmpty' => true),
+            array('defaultname', 'validateNotReservedName'),
             array('attribute_type, visible, encrypted, core_attribute', 'required'),
             array('attribute_type', 'length', 'max' => 4),
             array('visible, encrypted, core_attribute', 'length', 'max' => 5),
@@ -195,6 +196,61 @@ class ParticipantAttributeName extends LSActiveRecord
     }
 
     /**
+     * Returns the names a custom attribute can't use: the columns of the participants table (firstname, lastname,
+     * email, …), in lower case. Settings like the encryption of the core attributes are looked up by these names.
+     *
+     * @return string[]
+     */
+    public static function getReservedNames()
+    {
+        return array_map('strtolower', Participant::model()->getTableSchema()->getColumnNames());
+    }
+
+    /**
+     * Whether a custom attribute name is reserved (see getReservedNames()). The name is compared like it is saved:
+     * without tags, without surrounding spaces, and in any case.
+     *
+     * @param string|null $name The attribute name to check
+     * @return bool
+     */
+    public static function isReservedName($name)
+    {
+        $name = strtolower(trim(strip_tags((string) $name)));
+        return $name !== '' && in_array($name, self::getReservedNames(), true);
+    }
+
+    /**
+     * Returns the error message for a reserved custom attribute name, as plain text: encode it where it is shown.
+     *
+     * @param string|null $name The reserved name, as entered by the user
+     * @return string
+     */
+    public static function getReservedNameMessage($name)
+    {
+        return sprintf(
+            gT('The name "%s" is used by a participant field and can not be used for an attribute.', 'unescaped'),
+            trim(strip_tags((string) $name))
+        );
+    }
+
+    /**
+     * Validator: a custom attribute can't use the name of a participants table column as default name.
+     * Only checked when the name is set or changed, so an existing attribute with such a name can still be edited.
+     *
+     * @param string $attribute The attribute being validated (defaultname)
+     * @return void
+     */
+    public function validateNotReservedName($attribute)
+    {
+        if ($this->core_attribute === 'Y' || !$this->isAttributeModifiedFromStored($attribute)) {
+            return;
+        }
+        if (self::isReservedName($this->$attribute)) {
+            $this->addError($attribute, self::getReservedNameMessage($this->$attribute));
+        }
+    }
+
+    /**
      * @return string ??
      */
     public function getAttributeTypeNice()
@@ -282,7 +338,9 @@ class ParticipantAttributeName extends LSActiveRecord
     }
 
     /**
-     * @return array
+     * Returns the column definitions of the attribute management grid.
+     *
+     * @return array The CGridView column configurations
      */
     public function getColumns()
     {
@@ -293,9 +351,13 @@ class ParticipantAttributeName extends LSActiveRecord
             [
                 "name"              => 'massiveActionCheckbox',
                 "type"              => 'raw',
-                "header"            => "<input type='checkbox' id='action_toggleAllAttributeNames' aria-label='" . CHtml::encode(gT('Select all')) . "' />",
+                // The visually hidden label names both the checkbox and the column header (for the table navigation)
+                "header"            => "<label for='action_toggleAllAttributeNames' class='visually-hidden'>"
+                    . CHtml::encode(gT('Select all')) . "</label>"
+                    . "<input type='checkbox' id='action_toggleAllAttributeNames' />",
                 "filter"            => false,
-                'headerHtmlOptions' => ['class' => 'ls-sticky-column'],
+                // The header only holds a checkbox: Name the column for the screen reader table navigation
+                'headerHtmlOptions' => ['class' => 'ls-sticky-column', 'aria-label' => gT('Selection')],
                 'filterHtmlOptions' => ['class' => 'ls-sticky-column'],
                 'htmlOptions'       => ['class' => 'ls-sticky-column']
             ],
@@ -307,26 +369,30 @@ class ParticipantAttributeName extends LSActiveRecord
             [
                 "name"   => 'attribute_type',
                 "value"  => '$data->getAttributeTypeNice()',
-                "filter" => $this->attributeTypeDropdownArray
+                "filter" => $this->attributeTypeDropdownArray,
+                "filterInputOptions" => ['prompt' => gT('All')]
             ],
             [
                 "name"   => 'visible',
                 "value"  => '$data->getVisibleSwitch()',
                 "type"   => "raw",
-                "filter" => ["TRUE" => gT("Yes"), "FALSE" => gT("No")]
+                "filter" => ["TRUE" => gT("Yes"), "FALSE" => gT("No")],
+                "filterInputOptions" => ['prompt' => gT('All')]
             ],
             [
                 "name"   => 'encrypted',
                 "value"  => '$data->getEncryptedSwitch()',
                 "type"   => "raw",
                 "filter" => ["Y" => gT("Yes"), "N" => gT("No")],
-                "header" => '<span ' . ($bEncrypted === true ? '' : 'title="' . gT("Encryption is disabled because Sodium library isn't installed") . '"') . '>' . gT("Encrypted") . '</span>',
+                "filterInputOptions" => ['prompt' => gT('All')],
+                "header" => '<span ' . ($bEncrypted === true ? '' : 'title="' . CHtml::encode(gT("Encryption is disabled because Sodium library isn't installed")) . '"') . '>' . gT("Encrypted") . '</span>',
             ],
             [
                 "name"   => 'core_attribute',
                 "value"  => '$data->getCoreAttributeSwitch()',
                 "type"   => "raw",
                 "filter" => ["Y" => gT("Yes"), "N" => gT("No")],
+                "filterInputOptions" => ['prompt' => gT('All')],
             ],
             [
                 "name"              => 'buttons',
@@ -646,8 +712,12 @@ class ParticipantAttributeName extends LSActiveRecord
     /**
      * Adds the data for a new attribute
      *
-     * @param mixed $data
-     * @return bool|int
+     * @deprecated 7.14.1 Only used by the deprecated ParticipantsAction::editAttributeInfo(), will be removed in a
+     *             future version: set the attributes of a new ParticipantAttributeName and save() it
+     *
+     * @param array $data 'attribute_type', 'defaultname', 'visible', 'encrypted', 'core_attribute' and
+     *                    'attribute_name' (name in the admin language)
+     * @return int|false The new attribute id, false if there are too many attributes or the attribute could not be saved
      */
     public function storeAttribute($data)
     {
@@ -661,7 +731,9 @@ class ParticipantAttributeName extends LSActiveRecord
         $oParticipantAttributeName->visible = $data['visible'];
         $oParticipantAttributeName->encrypted = $data['encrypted'];
         $oParticipantAttributeName->core_attribute = $data['core_attribute'];
-        $oParticipantAttributeName->save();
+        if (!$oParticipantAttributeName->save()) {
+            return false;
+        }
         $iAttributeID = $oParticipantAttributeName->attribute_id;
         $oParticipantAttributeNameLang = new ParticipantAttributeNameLang();
         $oParticipantAttributeNameLang->attribute_id = intval($iAttributeID);
@@ -774,12 +846,13 @@ class ParticipantAttributeName extends LSActiveRecord
      *
      * @param array $data Attribute values: 'attribute_id' (required), and optionally 'attribute_type', 'visible',
      *                    'encrypted', 'core_attribute', 'defaultname' and 'attribute_name' (name in the admin language)
-     * @return void
+     * @return bool False if the attribute or its name could not be saved, the validation errors are then added to
+     *              this model. The attribute itself may already be saved when only its name fails.
      */
     public function saveAttribute($data)
     {
         if (empty($data['attribute_id'])) {
-            return;
+            return false;
         }
         $insertnames = array();
         if (!empty($data['attribute_type'])) {
@@ -800,17 +873,31 @@ class ParticipantAttributeName extends LSActiveRecord
         }
         if (!empty($insertnames)) {
             $oParticipantAttributeName = ParticipantAttributeName::model()->findByPk($data['attribute_id']);
+            if ($oParticipantAttributeName === null) {
+                return false;
+            }
             foreach ($insertnames as $sFieldname => $sValue) {
                 $oParticipantAttributeName->$sFieldname = $sValue;
             }
-            $oParticipantAttributeName->save();
-            $test = $oParticipantAttributeName->getErrors();
+            if (!$oParticipantAttributeName->save()) {
+                $this->addErrors($oParticipantAttributeName->getErrors());
+                return false;
+            }
         }
         if (!empty($data['attribute_name'])) {
             $oParticipantAttributeNameLang = ParticipantAttributeNameLang::model()->findByPk(array('attribute_id' => $data['attribute_id'], 'lang' => Yii::app()->session['adminlang']));
+            if ($oParticipantAttributeNameLang === null) {
+                $oParticipantAttributeNameLang = new ParticipantAttributeNameLang();
+                $oParticipantAttributeNameLang->attribute_id = (int) $data['attribute_id'];
+                $oParticipantAttributeNameLang->lang = Yii::app()->session['adminlang'];
+            }
             $oParticipantAttributeNameLang->attribute_name = $data['attribute_name'];
-            $oParticipantAttributeNameLang->save();
+            if (!$oParticipantAttributeNameLang->save()) {
+                $this->addErrors($oParticipantAttributeNameLang->getErrors());
+                return false;
+            }
         }
+        return true;
     }
 
     /**
@@ -870,8 +957,10 @@ class ParticipantAttributeName extends LSActiveRecord
     }
 
     /**
-     * @param array $data
-     * @return int
+     * Adds a new custom attribute created by the CSV import, with its name in the admin language
+     *
+     * @param array $data 'attribute_type', 'defaultname' and 'visible'
+     * @return int|false The new attribute id, false if the attribute or its name could not be saved
      */
     public function storeAttributeCSV($data)
     {
@@ -881,7 +970,9 @@ class ParticipantAttributeName extends LSActiveRecord
         $oParticipantAttributeName->visible = $data['visible'];
         $oParticipantAttributeName->encrypted = 'N';
         $oParticipantAttributeName->core_attribute = 'N';
-        $oParticipantAttributeName->save();
+        if (!$oParticipantAttributeName->save()) {
+            return false;
+        }
 
         $iAttributeID = $oParticipantAttributeName->getPrimaryKey();
 
@@ -889,7 +980,9 @@ class ParticipantAttributeName extends LSActiveRecord
         $oParticipantAttributeNameLang->attribute_id = $iAttributeID;
         $oParticipantAttributeNameLang->attribute_name = $data['defaultname'];
         $oParticipantAttributeNameLang->lang = Yii::app()->session['adminlang'];
-        $oParticipantAttributeNameLang->save();
+        if (!$oParticipantAttributeNameLang->save()) {
+            return false;
+        }
 
         return $iAttributeID;
     }

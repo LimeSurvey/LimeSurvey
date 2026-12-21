@@ -3,6 +3,8 @@ import ReactContentEditable from 'react-contenteditable'
 
 import { useAppState } from 'hooks'
 import {
+  decodeExpressionsFromEditor,
+  encodeExpressionsForEditor,
   RemoveHTMLTagsInString,
   removePlaceholderBadges,
   ReplaceQuestionCodesWithAnswers,
@@ -30,10 +32,9 @@ export const ContentEditable = ({
   const inputRef = useRef(null)
 
   const onChange = (value) => {
-    const parsedValue = RemoveHTMLTagsInString(removePlaceholderBadges(value), [
-      'br',
-      'p',
-    ])
+    const parsedValue = decodeExpressionsFromEditor(
+      RemoveHTMLTagsInString(removePlaceholderBadges(value), ['br', 'p'])
+    )
     setQuestionTitle(parsedValue)
     handleOnChange(parsedValue)
   }
@@ -41,7 +42,11 @@ export const ContentEditable = ({
   const handleFocus = () => {
     setIsFocused(true)
     // Show the raw placeholder text while editing, so the badges don't get in the way.
-    setQuestionTitle(removePlaceholderBadges(questionTitle?.toString() ?? ''))
+    // Use the updater form: react-contenteditable skips re-renders while the html
+    // matches the DOM, so this handler can be from an older render with a stale questionTitle.
+    setQuestionTitle((current) =>
+      removePlaceholderBadges(current?.toString() ?? '')
+    )
     onFocus()
   }
 
@@ -76,7 +81,7 @@ export const ContentEditable = ({
         innerRef={inputRef}
         className={`content-editable`}
         disabled={disabled}
-        html={questionTitle?.toString()}
+        html={encodeExpressionsForEditor(questionTitle?.toString() ?? '')}
         onChange={({ target: { value } }) => onChange(value)}
         data-placeholder={placeholder}
         autoFocus={focus}

@@ -35,7 +35,7 @@ class ExpressionManager
      * so it does not end a single-quoted string. A quote directly followed by an operator word
      * (e.g. 'a'and'b') still ends the string.
      */
-    const RDP_REGEX_INNER_APOSTROPHE = '(?<=\\p{L}\')(?!(?:and|or|eq|ne|lt|le|gt|ge)\\b)\\p{L}';
+    public const RDP_REGEX_INNER_APOSTROPHE = '(?<=\\p{L}\')(?!(?:and|or|eq|ne|lt|le|gt|ge)\\b)\\p{L}';
 
     // These are the allowable variable suffixes for variables - each represents an attribute of a variable that can be updated on same page
     private $aRDP_regexpVariableAttribute = array(
@@ -107,7 +107,7 @@ class ExpressionManager
     private $hyperlinkSyntaxHighlighting = true; // TODO - change this back to false
     private $sgqaNaming = false;
 
-    function __construct()
+    public function __construct()
     {
         /* EM core string must be in adminlang : keep the actual for resetting at end. See bug #12208 */
         /**
@@ -132,8 +132,11 @@ class ExpressionManager
         $RDP_regex_binary = '[+*/-]';
         $RDP_regex_compare = '<=|<|>=|>|==|!=|\ble\b|\blt\b|\bge\b|\bgt\b|\beq\b|\bne\b';
         $RDP_regex_assign = '='; // '=|\+=|-=|\*=|/=';
-        $RDP_regex_sgqa = '(?:INSERTANS:)?[0-9]+X[0-9]+X[0-9]+[A-Z0-9_]*\#?[01]?(?:\.(?:[a-zA-Z0-9_]*))?';
-        $RDP_regex_word = '(?:TOKEN:)?(?:[A-Z][A-Z0-9_]*)?(?:\.(?:[A-Z][A-Z0-9_]*))*(?:\.(?:[a-zA-Z0-9_]*))?';
+        // Legacy SGQA field names (123X45X678sq1#0) and the dual scale cell field names since 7.0 (Q678_S910#0):
+        // only these may contain a '#', every other field name is tokenized as a WORD
+        $RDP_regex_sgqa = '(?:(?:INSERTANS:)?[0-9]+X[0-9]+X[0-9]+[A-Z0-9_]*\#?[01]?|Q[0-9]+_S[0-9]+\#[01])(?:\.(?:[a-zA-Z0-9_]*))?';
+        // A dot followed by a digit starts a number (.5), not a WORD: Without the lookahead the attribute part matches it
+        $RDP_regex_word = '(?!\.[0-9])(?:TOKEN:)?(?:[A-Z][A-Z0-9_]*)?(?:\.(?:[A-Z][A-Z0-9_]*))*(?:\.(?:[a-zA-Z0-9_]*))?';
         $RDP_regex_number = '[0-9]+\.?[0-9]*|\.[0-9]+';
         $RDP_regex_andor = '\band\b|\bor\b|&&|\|\|';
         $RDP_regex_lcb = '{';
@@ -230,6 +233,7 @@ class ExpressionManager
             'implode' => array('exprmgr_implode', 'LEMimplode', gT('Join array elements with a string'), 'string implode(glue,arg1,arg2,...,argN)', 'http://php.net/implode', -2),
             'intval' => array('intval', 'LEMintval', gT('Get the integer value of a variable'), 'int intval(number [, base=10])', 'http://php.net/intval', 1, 2),
             'is_empty' => array('exprmgr_empty', 'LEMempty', gT('Determine whether a variable is considered to be empty'), 'bool is_empty(var)', 'http://php.net/empty', 1),
+            'is_noanswer' => array('exprmgr_is_noanswer', 'LEMis_noanswer', gT('Determine whether a single choice question is answered with "No answer"'), 'bool is_noanswer(var, sgqa)', '', 2),
             'is_float' => array('is_float', 'LEMis_float', gT('Finds whether the type of a variable is float'), 'bool is_float(var)', 'http://php.net/is-float', 1),
             'is_int' => array('exprmgr_int', 'LEMis_int', gT('Check if the content of a variable is a valid integer value'), 'bool is_int(var)', 'http://php.net/is-int', 1),
             'is_nan' => array('is_nan', 'isNaN', gT('Finds whether a value is not a number'), 'bool is_nan(var)', 'http://php.net/is-nan', 1),
@@ -1272,8 +1276,13 @@ class ExpressionManager
         $bracket = 0;
         /* @var string static string to be parsed bedfore send to JS */
         $staticStringToParse = "";
+        /* @var array[] where the LEMisEqual() calls replacing the equality operators open and close */
+        $equalityCalls = $this->getJavaScriptEqualityCalls($tokens);
         for ($i = 0; $i < $numTokens; ++$i) {
             $token = $tokens[$i]; // When do these need to be quoted?
+            if (empty($staticStringToParse) && isset($equalityCalls['open'][$i])) {
+                $stringParts[] = $equalityCalls['open'][$i];
+            }
             if (!empty($staticStringToParse)) { /* Currently inside a static function */
                 switch ($token[2]) {
                     case 'LP':
@@ -1298,7 +1307,7 @@ class ExpressionManager
                 }
                 if ($bracket == 0) { // Last close bracket : get the static final function and reset
                     //~ $staticString = LimeExpressionManager::ProcessStepString("{".$staticStringToParse."}",array(),3,true);
-                    $staticString = $this->sProcessStringContainingExpressions("{" . $staticStringToParse . "}", 0, 3, 1, -1, -1, true); // As static : no gseq,qseq etc …
+                    $staticString = $this->processStaticExpression($staticStringToParse, 3);
                     $stringParts[] = "'" . addcslashes($staticString, "'") . "'";
                     $staticStringToParse = "";
                 }
@@ -1337,7 +1346,7 @@ class ExpressionManager
                         } else {
                             if (preg_match("/\.(" . $this->getRegexpStaticValidAttributes() . ")$/", (string) $token[0])) {
                                 /* This is a static variables : set as static */
-                                $static = $this->sProcessStringContainingExpressions("{" . $token[0] . "}", 0, 1, 1, -1, -1, true);
+                                $static = $this->processStaticExpression($token[0], 1);
                                 $stringParts[] = "'" . addcslashes($static, "'") . "'";
                             } else {
                                 $jsName = $this->GetVarAttribute($token[0], 'jsName', '');
@@ -1389,11 +1398,10 @@ class ExpressionManager
                                 break;
                             case 'eq':
                             case '==':
-                                $stringParts[] = ' == ';
-                                break;
                             case 'ne':
                             case '!=':
-                                $stringParts[] = ' != ';
+                                // Separates the two arguments of the LEMisEqual() call opened before the left operand
+                                $stringParts[] = ' , ';
                                 break;
                             case '=':
                                 /* ASSIGN : usage jquery: don't add anything (disable default) */;
@@ -1404,6 +1412,9 @@ class ExpressionManager
                         }
                         break;
                 }
+            }
+            if (empty($staticStringToParse) && isset($equalityCalls['close'][$i])) {
+                $stringParts[] = $equalityCalls['close'][$i];
             }
         }
         // for each variable that does not have a default value, add clause to throw error if any of them are NA
@@ -1432,6 +1443,83 @@ class ExpressionManager
             $this->jsExpression = '(' . $mainClause . ')';
         }
         return $this->jsExpression;
+    }
+
+    /**
+     * Get the static value of an expression for the JavaScript of the current expression.
+     * Uses a copy of the expression manager: Processing the expression on this one would replace the current
+     * group and question position and the variables used, and the following expressions would be static too.
+     * @param string $expression The expression without the curly braces
+     * @param integer $numRecursionLevels Number of levels of recursive substitution to perform
+     * @return string The static value
+     */
+    private function processStaticExpression($expression, $numRecursionLevels)
+    {
+        $staticExpressionManager = clone $this;
+        return $staticExpressionManager->sProcessStringContainingExpressions("{" . $expression . "}", 0, $numRecursionLevels, 1, -1, -1, true);
+    }
+
+    /**
+     * Find where the JavaScript calls replacing the equality operators (==, eq, !=, ne) open and close.
+     * The JavaScript == operator converts an empty string to 0, the server does not: "a == b" is written
+     * as "LEMisEqual(a , b)" and "a != b" as "!LEMisEqual(a , b)" to get the result of the server in the browser.
+     * An operand ends at the next operator that binds less (and, or, comma, assignment, bracket of the surrounding
+     * expression), the right operand at the next equality operator too: "a == b == c" is "(a == b) == c".
+     * @param array $tokens The expression tokens
+     * @return array[] 'open': the text to write before a token, 'close': the text to write after a token, both by token index
+     */
+    private function getJavaScriptEqualityCalls(array $tokens)
+    {
+        $calls = ['open' => [], 'close' => []];
+        $equalityOperators = ['==', 'eq', '!=', 'ne'];
+        $numTokens = count($tokens);
+        for ($i = 0; $i < $numTokens; ++$i) {
+            $operator = strtolower((string) $tokens[$i][0]);
+            if ($tokens[$i][2] != 'COMPARE' || !in_array($operator, $equalityOperators)) {
+                continue;
+            }
+            // The left operand starts after the previous operator that binds less, or at the opening bracket around it
+            $depth = 0;
+            for ($start = $i; $start > 0; --$start) {
+                $type = $tokens[$start - 1][2];
+                if ($type == 'RP') {
+                    ++$depth;
+                } elseif ($type == 'LP') {
+                    if ($depth == 0) {
+                        break;
+                    }
+                    --$depth;
+                } elseif ($depth == 0 && in_array($type, ['AND_OR', 'COMMA', 'ASSIGN'])) {
+                    break;
+                }
+            }
+            // The right operand ends before the next operator that binds less or as much, or at the closing bracket around it
+            $depth = 0;
+            for ($end = $i; $end < $numTokens - 1; ++$end) {
+                $next = $tokens[$end + 1];
+                if ($next[2] == 'LP') {
+                    ++$depth;
+                } elseif ($next[2] == 'RP') {
+                    if ($depth == 0) {
+                        break;
+                    }
+                    --$depth;
+                } elseif ($depth == 0 && in_array($next[2], ['AND_OR', 'COMMA', 'ASSIGN'])) {
+                    break;
+                } elseif ($depth == 0 && $next[2] == 'COMPARE' && in_array(strtolower((string) $next[0]), $equalityOperators)) {
+                    break;
+                }
+            }
+            if ($start == $i || $end == $i) {
+                // An operand is missing: the expression has an error and gets no JavaScript
+                continue;
+            }
+            $open = in_array($operator, ['!=', 'ne']) ? '!LEMisEqual(' : 'LEMisEqual(';
+            // A later operator of a chain like "a == b != c" contains the earlier one: its call opens first
+            $calls['open'][$start] = $open . ($calls['open'][$start] ?? '');
+            $calls['close'][$end] = ($calls['close'][$end] ?? '') . ')';
+        }
+        return $calls;
     }
 
     /**
@@ -1491,6 +1579,16 @@ class ExpressionManager
     }
 
     /**
+     * Whether the most recent expression only reads one variable, like {Q1} or {Q1.shown}.
+     * PHP then prints the answer as it is stored, so the page must not round it.
+     * @return boolean
+     */
+    private function isSingleVariableExpression()
+    {
+        return count($this->RDP_tokens) === 1 && in_array($this->RDP_tokens[0][2], array('WORD', 'SGQA'));
+    }
+
+    /**
      * Generate the function needed to dynamically change the value of a <span> section
      * @param integer $questionNum No longer used
      * @param string $elementId - the ID name for the function
@@ -1500,8 +1598,13 @@ class ExpressionManager
     public function GetJavaScriptFunctionForReplacement($questionNum, $elementId, $eqn)
     {
         $jsParts = array();
+        $jsExpression = $this->GetJavaScriptEquivalentOfExpression();
+        if ($jsExpression !== '' && !$this->isSingleVariableExpression()) {
+            // PHP prints a calculated float with a limited number of digits: Show the same number in the page
+            $jsExpression = "LEMroundFloat(\n" . $jsExpression . ")";
+        }
         $jsParts[] = "jQuery('#{$elementId}').html(LEMfixnum(\n";
-        $jsParts[] = $this->GetJavaScriptEquivalentOfExpression();
+        $jsParts[] = $jsExpression;
         $jsParts[] = "));\n";
         // Add an event after html is updated (see #11937 and really good helper for template manager)
         $jsParts[] = "jQuery('#{$elementId}').trigger('html:updated');\n"; // See http://learn.jquery.com/events/introduction-to-custom-events/#naming-custom-events for colons in name
@@ -2161,7 +2264,7 @@ class ExpressionManager
      * @param string $src
      * @return string
      */
-    function ExpandThisVar($src)
+    public function ExpandThisVar($src)
     {
         /** @var array */
         static $cache = [];
@@ -2273,7 +2376,7 @@ class ExpressionManager
                         switch ($funcName) {
                             case 'sprintf':
                                 /* function with any number of params */
-                                $result = call_user_func_array('sprintf', $params);
+                                $result = call_user_func_array('sprintf', self::replaceNullArguments('sprintf', $params));
                                 break;
                             default:
                                 /* function with array as param*/
@@ -2283,6 +2386,8 @@ class ExpressionManager
                     }
                 // Call  function with the params passed
                 } elseif (in_array($argsPassed, $numArgsAllowed)) {
+                    // Only for the calls below that don't check is_numeric() first: Those must still see null
+                    $callParams = self::replaceNullArguments($funcName, $params);
                     switch ($argsPassed) {
                         case 0:
                             if (!$this->RDP_onlyparse) {
@@ -2311,7 +2416,7 @@ class ExpressionManager
                                         }
                                         break;
                                     default:
-                                        $result = call_user_func($funcName, $params[0]);
+                                        $result = call_user_func($funcName, $callParams[0]);
                                         break;
                                 }
                             }
@@ -2328,12 +2433,7 @@ class ExpressionManager
                                         }
                                         break;
                                     default:
-                                        try {
-                                            $result = call_user_func($funcName, $params[0], $params[1]);
-                                        } catch (\Throwable $e) {
-                                            $this->RDP_AddError($e->getMessage(), $funcNameToken);
-                                            return false;
-                                        }
+                                        $result = call_user_func($funcName, $callParams[0], $callParams[1]);
                                         break;
                                 }
                             }
@@ -2350,7 +2450,7 @@ class ExpressionManager
                                         }
                                         break;
                                     default:
-                                        $result = call_user_func($funcName, $params[0], $params[1], $params[2]);
+                                        $result = call_user_func($funcName, $callParams[0], $callParams[1], $callParams[2]);
                                 }
                             }
                             break;
@@ -2360,7 +2460,7 @@ class ExpressionManager
                         default:
                             /* We can accept any fixed numbers of params with call_user_func_array */
                             if (!$this->RDP_onlyparse) {
-                                $result = call_user_func_array($funcName, $params);
+                                $result = call_user_func_array($funcName, $callParams);
                             }
                             break;
                     }
@@ -2376,7 +2476,8 @@ class ExpressionManager
                         return false;
                     }
                 }
-            } catch (Exception $e) {
+            } catch (\Throwable $e) {
+                // Also PHP 8 TypeErrors, e.g. number_format('') for an unanswered question
                 $this->RDP_AddError($e->getMessage(), $funcNameToken);
                 return false;
             }
@@ -2388,6 +2489,64 @@ class ExpressionManager
             $this->RDP_StackPush($token);
             return true;
         }
+    }
+
+    /**
+     * Replace null arguments of a built-in PHP function by the value PHP used for them before PHP 8.1
+     * ('' for a string parameter, 0 for an int parameter, …), because passing null there is deprecated.
+     * Variables of irrelevant questions are null in expressions, so this happens in surveys all the time.
+     * Functions written in PHP (exprmgr_* and plugin functions) get their arguments unchanged.
+     * @param callable $funcName
+     * @param array $params
+     * @return array
+     */
+    private static function replaceNullArguments($funcName, array $params): array
+    {
+        static $replacementsByFunction = [];
+        if (!in_array(null, $params, true) || !is_string($funcName) || !function_exists($funcName)) {
+            return $params;
+        }
+        if (!isset($replacementsByFunction[$funcName])) {
+            $replacementsByFunction[$funcName] = self::getNullReplacements(new ReflectionFunction($funcName));
+        }
+        foreach ($replacementsByFunction[$funcName] as $position => $replacement) {
+            if (array_key_exists($position, $params) && $params[$position] === null) {
+                $params[$position] = $replacement;
+            }
+        }
+        return $params;
+    }
+
+    /**
+     * Get the value PHP used in place of null for each scalar parameter of a built-in function that doesn't accept null
+     * @param ReflectionFunction $function
+     * @return array Replacement values by parameter position
+     */
+    private static function getNullReplacements(ReflectionFunction $function): array
+    {
+        $replacements = [];
+        if (!$function->isInternal()) {
+            return $replacements;
+        }
+        foreach ($function->getParameters() as $parameter) {
+            $type = $parameter->getType();
+            if ($type === null || $type->allowsNull()) {
+                continue;
+            }
+            $typeNames = $type instanceof ReflectionUnionType
+                ? array_map(function ($unionType) {
+                    return $unionType->getName();
+                }, $type->getTypes())
+                : [$type->getName()];
+            // Same order of preference as PHP's own conversion of scalar values to a union type
+            foreach (['int' => 0, 'float' => 0.0, 'string' => '', 'bool' => false] as $typeName => $replacement) {
+                if (in_array($typeName, $typeNames, true)) {
+                    $replacements[$parameter->getPosition()] = $replacement;
+                    break;
+                }
+            }
+        }
+        return $replacements;
     }
 
     /**
@@ -2589,6 +2748,25 @@ class ExpressionManager
         }
     }
 
+    /**
+     * Check whether a question is shown on the same page as the expression being processed.
+     * @param integer $gseq The group sequence of the question
+     * @param integer $qseq The question sequence of the question
+     * @return boolean True if the question is on the same page
+     */
+    public function isOnCurrentPage($gseq, $qseq)
+    {
+        switch ($this->surveyMode) {
+            case 'survey':
+                return true;
+            case 'group':
+                return $this->groupSeq !== null && $this->groupSeq != -1 && $gseq == $this->groupSeq;
+            case 'question':
+                return $this->questionSeq !== null && $this->questionSeq != -1 && $qseq == $this->questionSeq;
+        }
+        return false;
+    }
+
 
     /**
      * Pop a value token off of the stack
@@ -2690,7 +2868,7 @@ class ExpressionManager
      * Show a table of allowable ExpressionScript Engine functions
      * @return string
      */
-    static function ShowAllowableFunctions()
+    public static function ShowAllowableFunctions()
     {
         $em = new ExpressionManager();
         $output = "<div class='h3'>Functions Available within ExpressionScript Engine</div>\n";
@@ -2713,7 +2891,7 @@ class ExpressionManager
      * Show a table of allowable ExpressionScript Engine functions
      * @return string
      */
-    static function GetAllowableFunctions()
+    public static function GetAllowableFunctions()
     {
         $em = new ExpressionManager();
         return $em->RDP_ValidFunctions;
@@ -2894,7 +3072,7 @@ function exprmgr_stripos($haystack, $needle, $offset = 0)
     if ($offset > mb_strlen($haystack)) {
         return false;
     }
-    return mb_stripos($haystack, ($needle ?? ''), $offset, 'UTF-8');
+    return mb_stripos($haystack, ($needle ?? ''), ($offset ?? 0), 'UTF-8');
 }
 /**
  * Finds first occurrence of a unicode string within another, case-insensitive
@@ -2929,7 +3107,7 @@ function exprmgr_strpos($haystack, $needle, $offset = 0)
     if ($offset > mb_strlen($haystack)) {
         return false;
     }
-    return mb_strpos($haystack, ($needle ?? ''), $offset, 'UTF-8');
+    return mb_strpos($haystack, ($needle ?? ''), ($offset ?? 0), 'UTF-8');
 }
 /**
  * Finds first occurrence of a unicode string within another
@@ -2969,7 +3147,7 @@ function exprmgr_strtoupper($string)
  */
 function exprmgr_substr($string, $start, $end = null)
 {
-    return mb_substr(($string ?? ''), $start, $end, 'UTF-8');
+    return mb_substr(($string ?? ''), ($start ?? 0), $end, 'UTF-8');
 }
 /**
  * Sum values from a list that satisfy a comparison against a reference value.
@@ -3062,34 +3240,36 @@ function exprmgr_checkdate($month, $day, $year)
 }
 
 /**
- * Find the closest matching Numerical input values in a list an replace it by the
+ * Find the closest matching numerical input value in a list and replace it by the
  * corresponding value within another list
  *
  * @author Johannes Weberhofer, 2013
  *
- * @param double $fValueToReplace
- * @param integer $iStrict - 1 for exact matches only otherwise interpolation the
- *          closest value should be returned
- * @param string $sTranslateFromList - comma separated list of numeric values to translate from
- * @param string $sTranslateToList - comma separated list of numeric values to translate to
- * @return integer|null
+ * @param int|float|string|null $fValueToReplace The numeric value to look up; a non-numeric value returns null
+ * @param int|float|string|bool|null $iStrict 1 returns exact matches only, any other value except null
+ *          returns the entry of the closest value
+ * @param string|null $sTranslateFromList Comma separated list of numeric values to translate from
+ * @param string|null $sTranslateToList Comma separated list of values to translate to
+ * @return string|null The trimmed entry of the "to" list, null if nothing matches or the input is not valid
  */
 function exprmgr_convert_value($fValueToReplace, $iStrict, $sTranslateFromList, $sTranslateToList)
 {
-    if ((is_numeric($fValueToReplace)) && ($iStrict != null) && ($sTranslateFromList != null) && ($sTranslateToList != null)) {
+    // $iStrict is compared with !== null: A computed 0 or false is a valid non-strict mode (same as in LEMconvert_value)
+    if ((is_numeric($fValueToReplace)) && ($iStrict !== null) && ($sTranslateFromList != null) && ($sTranslateToList != null)) {
         $aFromValues = explode(',', $sTranslateFromList);
         $aToValues = explode(',', $sTranslateToList);
-        if ((count($aFromValues) > 0) && (count($aFromValues) == count($aToValues))) {
+        $fromCount = count($aFromValues);
+        if ($fromCount == count($aToValues)) {
             $fMinimumDiff = null;
             $iNearestIndex = 0;
-            for ($i = 0; $i < count($aFromValues); $i++) {
+            for ($i = 0; $i < $fromCount; $i++) {
                 if (!is_numeric($aFromValues[$i])) {
                     // break processing when non-numeric variables are about to be processed
                     return null;
                 }
                 $fCurrentDiff = abs($aFromValues[$i] - $fValueToReplace);
-                if ($fCurrentDiff === 0) {
-                    return $aToValues[$i];
+                if ($fCurrentDiff == 0) {
+                    return trim($aToValues[$i]);
                 } elseif ($i === 0) {
                     $fMinimumDiff = $fCurrentDiff;
                 } elseif ($fMinimumDiff > $fCurrentDiff) {
@@ -3098,7 +3278,7 @@ function exprmgr_convert_value($fValueToReplace, $iStrict, $sTranslateFromList, 
                 }
             }
             if ($iStrict != 1) {
-                return $aToValues[$iNearestIndex];
+                return trim($aToValues[$iNearestIndex]);
             }
         }
     }
@@ -3119,7 +3299,7 @@ function exprmgr_date($format, $timestamp = null)
     if (!is_numeric($timestamp)) {
         return false;
     }
-    return date($format, $timestamp);
+    return date($format ?? '', $timestamp);
 }
 
 function exprmgr_abs($num)
@@ -3183,6 +3363,8 @@ function exprmgr_if($testDone, $iftrue, $iffalse = '')
  */
 function exprmgr_int($arg)
 {
+    // Irrelevant variables are null: Test them as empty string, as PHP did before 8.1
+    $arg = (string) $arg;
     if (strpos($arg, ".")) {
         // DECIMAL from SQL return always .00000000, the remove all 0 and one . , see #09550
         $arg = preg_replace("/\.$/", "", rtrim(strval($arg), "0"));
@@ -3361,7 +3543,7 @@ function exprmgr_implode($args)
         return "";
     }
     $joiner = array_shift($args);
-    return implode($joiner, $args);
+    return implode($joiner ?? '', $args);
 }
 
 /**
@@ -3375,6 +3557,22 @@ function exprmgr_empty($arg)
         return true;
     }
     return false;
+}
+
+/**
+ * Determine whether a single choice question is answered with "No answer".
+ * An empty value means "No answer", unless the question is on the same page and its "No answer" option was left
+ * untouched when the page was submitted: This matches the JavaScript version, which checks the radio itself.
+ * @param mixed $value The value of the question
+ * @param string $sgqa The SGQA of the question
+ * @return boolean True if the question is answered with "No answer"
+ */
+function exprmgr_is_noanswer($value, $sgqa)
+{
+    if (!exprmgr_empty($value)) {
+        return false;
+    }
+    return !LimeExpressionManager::isNoAnswerUntouchedOnPage((string) $sgqa);
 }
 
 /**
@@ -3415,7 +3613,7 @@ function exprmgr_stddev($args)
  */
 function expr_mgr_htmlspecialchars($string)
 {
-    return htmlspecialchars($string, ENT_QUOTES);
+    return htmlspecialchars($string ?? '', ENT_QUOTES);
 }
 
 /**
@@ -3425,7 +3623,7 @@ function expr_mgr_htmlspecialchars($string)
  */
 function expr_mgr_htmlspecialchars_decode($string)
 {
-    return htmlspecialchars_decode($string, ENT_QUOTES);
+    return htmlspecialchars_decode($string ?? '', ENT_QUOTES);
 }
 
 /**
@@ -3441,7 +3639,8 @@ function exprmgr_regexMatch($pattern, $input)
         return false; // invalid : true or false ?
     }
     // 'u' is the regexp modifier for unicode so that non-ASCII string will be validated properly
-    return preg_match($pattern . 'u', $input);
+    // Irrelevant variables are null: Test them as empty string, as PHP did before 8.1
+    return preg_match($pattern . 'u', $input ?? '');
 }
 /**
  * Return error information from pattern of regular expression $pattern

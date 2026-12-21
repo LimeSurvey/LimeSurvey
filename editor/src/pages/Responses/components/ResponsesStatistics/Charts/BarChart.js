@@ -10,6 +10,7 @@ import {
   Cell,
   LabelList,
   ReferenceLine,
+  Rectangle,
   ResponsiveContainer,
 } from 'recharts'
 
@@ -17,7 +18,10 @@ import {
   BAR_MAX_SIZE,
   COLORS,
   CustomTooltip,
+  FocusableChartItem,
   TruncatedTick,
+  hasOtherAnswers,
+  isOtherItem,
   formatMetricValue,
   getBarChartMinWidth,
   getLabelInterval,
@@ -37,7 +41,7 @@ const HORIZONTAL_AXIS_HEIGHT = 30
 const HORIZONTAL_LABEL_WIDTH = 150
 const HORIZONTAL_BAR_MAX_SIZE = 32
 const HORIZONTAL_LABEL_GAP = 8
-const HORIZONTAL_LABEL_LINE_HEIGHT = 16
+const HORIZONTAL_LABEL_LINE_HEIGHT = 13
 
 const WrappedTick = ({ x, y, payload, width, height }) => (
   <foreignObject
@@ -51,6 +55,7 @@ const WrappedTick = ({ x, y, payload, width, height }) => (
         className="responses-statistics-chart-labels"
         title={payload?.value}
         style={{
+          lineHeight: `${HORIZONTAL_LABEL_LINE_HEIGHT}px`,
           WebkitLineClamp: Math.floor(height / HORIZONTAL_LABEL_LINE_HEIGHT),
         }}
       >
@@ -66,6 +71,9 @@ export const BarChart = ({
   isImage = false,
   hasComments = false,
   onViewComments,
+  onViewOther,
+  isOtherOpen = false,
+  otherListId,
   scrollable = true,
   orientation = ORIENTATION.VERTICAL,
 }) => {
@@ -111,6 +119,16 @@ export const BarChart = ({
     imageItemsByTitle?.get(props.payload?.value) ?? null
 
   const metricUnit = isPercentage ? '%' : undefined
+
+  const openItem = (item) => {
+    if (onViewOther && isOtherItem(item)) {
+      if (hasOtherAnswers(item)) {
+        onViewOther()
+      }
+    } else if (hasComments) {
+      onViewComments?.(item?.key)
+    }
+  }
 
   return (
     <div
@@ -199,31 +217,53 @@ export const BarChart = ({
             )}
             <Tooltip
               cursor={{ fill: '#eeeff7' }}
-              content={<CustomTooltip showCommentsHint={hasComments} />}
+              content={
+                <CustomTooltip
+                  showCommentsHint={hasComments}
+                  showOtherHint={!!onViewOther}
+                />
+              }
             />
             <Bar
               maxBarSize={isHorizontal ? HORIZONTAL_BAR_MAX_SIZE : BAR_MAX_SIZE}
               dataKey={dataKey}
               nameKey="title"
               data={data}
-              onClick={
-                hasComments
-                  ? (entry) => onViewComments?.(entry?.key)
-                  : undefined
-              }
+              onClick={openItem}
+              // eslint-disable-next-line no-unused-vars
+              shape={({ key, ...props }) => (
+                <FocusableChartItem
+                  item={props.payload}
+                  onViewOther={onViewOther}
+                  isOtherOpen={isOtherOpen}
+                  otherListId={otherListId}
+                  onActivate={
+                    hasComments
+                      ? () => onViewComments?.(props.payload?.key)
+                      : undefined
+                  }
+                >
+                  <Rectangle {...props} />
+                </FocusableChartItem>
+              )}
             >
-              {data.map((_, index) => {
+              {data.map((item, index) => {
                 return (
                   <Cell
                     key={`bar-chart-${index}`}
                     fill={COLORS[index % COLORS.length]}
+                    cursor={
+                      onViewOther && hasOtherAnswers(item)
+                        ? 'pointer'
+                        : undefined
+                    }
                   />
                 )
               })}
               <LabelList
                 dataKey={dataKey}
                 position={isHorizontal ? 'right' : 'top'}
-                offset={8}
+                offset={2}
                 formatter={formatBarValue}
                 className="responses-statistics-chart-labels"
               />

@@ -40,6 +40,7 @@
  * To get the pure HTML, just do: {{ foo($bar) | raw }}
  */
 
+use LimeSurvey\Models\Services\SurveySessionState;
 use Twig\Extension\AbstractExtension;
 
 class LS_Twig_Extension extends AbstractExtension
@@ -252,7 +253,8 @@ class LS_Twig_Extension extends AbstractExtension
             $aQuestionClass .= ' mandatory';
         }
 
-        if ($lemQuestionInfo['anyUnanswered'] && $_SESSION['responses_' . $iSurveyId]['maxstep'] != $_SESSION['responses_' . $iSurveyId]['step']) {
+        $sessionState = SurveySessionState::forSurvey((int) $iSurveyId);
+        if ($lemQuestionInfo['anyUnanswered'] && $sessionState->getMaxStep() != $sessionState->getStep()) {
             $aQuestionClass .= ' missing';
         }
 
@@ -311,9 +313,10 @@ class LS_Twig_Extension extends AbstractExtension
     }
 
     /**
-     * @var $sImagePath  string                 the image path relative to the template root
-     * @var $default     string|false                 an alternative image if the provided one can't be found
-     * @return string|false
+     * Returns the URL of a theme image.
+     * @param string $sImagePath the image path
+     * @param string|false $default the image used if it can't be found
+     * @return string|false the URL, or false
      */
     public static function imageSrc($sImagePath, $default = false)
     {
@@ -326,6 +329,14 @@ class LS_Twig_Extension extends AbstractExtension
             // If it's not a virtual path, only paths relative to a theme (and within the theme) are allowed.
             // Recurrence on templates to find the file
             $oTemplate = self::getTemplateForRessource($sImagePath);
+            if (!$oTemplate) {
+                // Theme options of survey owners keep markup characters of image file names HTML-encoded
+                $sDecodedPath = htmlspecialchars_decode((string) $sImagePath, ENT_QUOTES);
+                if ($sDecodedPath !== (string) $sImagePath) {
+                    $sImagePath = $sDecodedPath;
+                    $oTemplate = self::getTemplateForRessource($sImagePath);
+                }
+            }
 
             if ($oTemplate) {
                 $sFullPath = $oTemplate->path . $sImagePath;
@@ -347,7 +358,8 @@ class LS_Twig_Extension extends AbstractExtension
         }
 
         $sUrlImgAsset = App()->assetManager->publish($sFullPath);
-        return $sUrlImgAsset;
+        $iFileNamePos = strrpos($sUrlImgAsset, '/') + 1;
+        return substr($sUrlImgAsset, 0, $iFileNamePos) . rawurlencode(substr($sUrlImgAsset, $iFileNamePos));
     }
 
     /**
@@ -702,7 +714,7 @@ class LS_Twig_Extension extends AbstractExtension
      * @param bool $strict If the third parameter strict is set to TRUE then the in_array() function will also check the types of the needle in the haystack.
      * @todo in_array_r is not defined - delete this method?
      */
-    function in_multiarray($needle, $haystack, $strict = false)
+    public function in_multiarray($needle, $haystack, $strict = false)
     {
 
         foreach ($haystack as $item) {
@@ -843,6 +855,9 @@ class LS_Twig_Extension extends AbstractExtension
      *  {{ dump(aResponses) }}
      *
      *  Of course, the survey must use token. If you want to show it after completion, the you must turn on public statistics
+     *
+     * @param int $iSurveyID
+     * @return array[] Attributes of all responses with the participant's access code
      */
     public static function getAllTokenAnswers($iSurveyID)
     {
@@ -850,7 +865,7 @@ class LS_Twig_Extension extends AbstractExtension
         $oResponses = SurveyDynamic::model($iSurveyID)->findAll(
             array(
                                 'condition' => 'token = :token',
-                                'params'    => array( ':token' => $_SESSION['responses_' . $iSurveyID]['token']),
+                                'params'    => array( ':token' => SurveySessionState::forSurvey((int) $iSurveyID)->getToken()),
                             )
         );
 

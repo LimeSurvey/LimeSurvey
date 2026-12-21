@@ -1,4 +1,5 @@
 <?php
+
 /*
  * LimeSurvey
  * Copyright (C) 2007-2026 The LimeSurvey Project Team
@@ -11,10 +12,10 @@
  * See COPYRIGHT.php for copyright notices and details.
  */
 
-$config['versionnumber'] = '7.9.1';
-$config['dbversionnumber'] = 718;
+$config['versionnumber'] = '7.15.1';
+$config['dbversionnumber'] = 727;
 $config['buildnumber'] = '';
 $config['updatable'] = true;
 $config['templateapiversion']  = 3;
-$config['assetsversionnumber'] = '30516';
+$config['assetsversionnumber'] = '30526';
 return $config;

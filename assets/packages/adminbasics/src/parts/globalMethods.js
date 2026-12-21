@@ -4,6 +4,13 @@
  */
 import LOG from '../components/lslog';
 
+/**
+ * Delay in milliseconds before a tooltip is shown on hover or focus, so tooltips
+ * don't pop up while the pointer only passes over an element.
+ * A data-bs-delay attribute on the element takes precedence.
+ */
+const TOOLTIP_SHOW_DELAY = 500;
+
 const globalWindowMethods = {
     // TODO: It seems below two functions are not used and can be deleted. Please confirm.
     renderBootstrapSwitch : () => {
@@ -13,13 +20,29 @@ const globalWindowMethods = {
         LOG.warn('LS.unrenderBootstrapSwitch is deprecated.');
     },
     // ==================================================================================
-    validatefilename: (form, strmessage) => {
-        if (form.the_file.value == "") {
-            $('#pleaseselectfile-popup').modal();
-            form.the_file.focus();
-            return false ;
+    /**
+     * Checks that a file was chosen in the "the_file" input of an import form.
+     * If not, the message is shown at the file input by the browser's form validation,
+     * which works on every page and inside modals without extra markup.
+     *
+     * @param {HTMLFormElement} form The import form, it must contain a file input named "the_file"
+     * @param {string} message The translated message to show when no file was chosen
+     * @return {boolean} True if a file was chosen
+     */
+    validatefilename: (form, message) => {
+        const fileInput = form.the_file;
+        if (fileInput.value !== "") {
+            fileInput.setCustomValidity('');
+            return true;
         }
-        return true ;
+        if (message) {
+            fileInput.setCustomValidity(message);
+            // The custom message makes the input invalid: Remove it as soon as a file is chosen
+            fileInput.addEventListener('change', () => fileInput.setCustomValidity(''), {once: true});
+        }
+        fileInput.focus();
+        fileInput.reportValidity();
+        return false;
     },
     doToolTip: () => {
         // A trigger whose tooltip is currently shown (or fading in/out) points to it via aria-describedby
@@ -29,6 +52,9 @@ const globalWindowMethods = {
             return (tip && tip.classList.contains('tooltip')) ? tip : null;
         };
         const liveTips = new Set();
+
+        // Set as default: also used by tooltips created elsewhere
+        bootstrap.Tooltip.Default.delay = {show: TOOLTIP_SHOW_DELAY, hide: 0};
 
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             const instance = bootstrap.Tooltip.getInstance(el);

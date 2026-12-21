@@ -8,6 +8,7 @@ import { useAppState, useResponses, useSetAllLanguages, useSurvey } from 'hooks'
 import {
   createBufferOperation,
   downloadBlob,
+  getApiUrl,
   getFilenameFromContentDisposition,
   PAGES,
   STATES,
@@ -15,6 +16,7 @@ import {
   toastComponent,
 } from 'helpers'
 import { ComponentModal } from 'components'
+import { SiteSettingsService } from 'services'
 
 import { LeftSideBar } from './Sidebars/LeftSideBar'
 import {
@@ -23,6 +25,8 @@ import {
   ResponsesStatistics,
 } from './components'
 import { ResponsesHeader } from './ResponsesHeader'
+import { ActiveFilters } from './components/ActiveFilters'
+import { withTimeFrame } from './components/TimeFrame'
 import { TAB_KEYS } from './utils'
 import { ResponsesOverview } from './components/Overview/ResponsesOverview'
 import { panelItemsKeys } from './Sidebars'
@@ -50,11 +54,19 @@ export const Responses = () => {
   const exportOptionsRef = useRef(null)
 
   const [appliedFilters, setAppliedFilters] = useState([])
+  const [filtersExpanded, setFiltersExpanded] = useState(false)
+  const [timeFrame, setTimeFrame] = useState(null)
+  const clearTimeFrame = useCallback(() => setTimeFrame(null), [])
+
+  const removeAppliedFilter = useCallback((id) => {
+    setAppliedFilters((filters) => filters.filter((filter) => filter.id !== id))
+  }, [])
   const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
   const [hasResponsesUpdatePermission] = useAppState(
     STATES.HAS_RESPONSES_UPDATE_PERMISSION
   )
   const [, setTopbarConfig] = useAppState(STATES.TOPBAR_CONFIG, {})
+  const [, setSiteSettings] = useAppState(STATES.SITE_SETTINGS, {})
   const {
     survey = {},
     fetchSurvey,
@@ -64,7 +76,10 @@ export const Responses = () => {
 
   // The applied filter in the shape the backend accepts. Memoised so the
   // query key only changes when the filter itself does.
-  const filterSet = useMemo(() => toFilterSet(appliedFilters), [appliedFilters])
+  const filterSet = useMemo(
+    () => toFilterSet(withTimeFrame(appliedFilters, timeFrame)),
+    [appliedFilters, timeFrame]
+  )
 
   const {
     responses,
@@ -84,6 +99,19 @@ export const Responses = () => {
       fetchAllLanguages(survey.languages)
     }
   }, [survey.sid])
+
+  // For the same reason load the site settings here: Date questions need their date formats
+  useEffect(() => {
+    if (process.env.REACT_APP_DEMO_MODE === 'true') {
+      return
+    }
+
+    new SiteSettingsService(getApiUrl()).getSiteData().then((result) => {
+      if (result) {
+        setSiteSettings(result)
+      }
+    })
+  }, [])
 
   // A filter the server cannot honour — an attribute this survey does not
   // have, a question from another survey — comes back as a bad request with
@@ -334,6 +362,12 @@ export const Responses = () => {
             questionOptions={questionOptions}
             appliedFilters={appliedFilters}
             setAppliedFilters={setAppliedFilters}
+            filtersExpanded={filtersExpanded}
+            setFiltersExpanded={setFiltersExpanded}
+            onRemoveFilter={removeAppliedFilter}
+            timeFrame={timeFrame}
+            setTimeFrame={setTimeFrame}
+            onClearTimeFrame={clearTimeFrame}
             filterSet={filterSet}
             onFilterError={showFilterError}
           />
@@ -451,8 +485,23 @@ export const Responses = () => {
                 questionOptions={questionOptions}
                 appliedFilters={appliedFilters}
                 setAppliedFilters={setAppliedFilters}
+                timeFrame={timeFrame}
+                setTimeFrame={setTimeFrame}
               />
             </div>
+          )}
+          {menu === panelItemsKeys.list && (
+            <ActiveFilters
+              className="mb-3"
+              appliedFilters={appliedFilters}
+              questionOptions={questionOptions}
+              survey={survey}
+              expanded={filtersExpanded}
+              setExpanded={setFiltersExpanded}
+              onRemove={removeAppliedFilter}
+              timeFrame={timeFrame}
+              onClearTimeFrame={clearTimeFrame}
+            />
           )}
           {renderCurrentMenu()}
         </div>
