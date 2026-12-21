@@ -149,6 +149,15 @@ describe('TinyMCE lock', () => {
     expect(mockEditorProps.disabled).toBe(false)
   })
 
+  // E.g. the editor is focused by code: A locked text stays locked
+  test('Stays locked when it gets the focus', () => {
+    renderLocked(true)
+
+    act(() => mockEditorProps.onFocus())
+
+    expect(mockEditorProps.disabled).toBe(true)
+  })
+
   // E.g. the texts permission was taken away while the editor is open
   test('Locks when it becomes disabled', () => {
     const { rerender } = renderLocked(false)

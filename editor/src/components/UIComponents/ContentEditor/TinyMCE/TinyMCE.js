@@ -37,7 +37,6 @@ export const TinyMCE = ({
 }) => {
   const editorRef = useRef(null)
   const [firstLoad, setFirstLoad] = useState(true)
-  const [isDisabled, setIsDisabled] = useState(disabled)
   const [editorValue, setEditorValue] = useState(
     wrapPlaceholdersInBadges(value)
   )
@@ -143,24 +142,16 @@ export const TinyMCE = ({
   }
 
   const handleOnFocus = () => {
-    setIsDisabled(false)
     setIsFocused(true)
     normalizeContent()
     onFocus()
   }
 
   const handleOnBlur = () => {
-    setIsDisabled(disabled || false)
     setIsFocused(false)
     transformTokensToBadges()
     onBlur()
   }
-
-  // E.g. the permission check granted or took away the permission while the
-  // editor is open: Unlock or lock it without a reload
-  useEffect(() => {
-    setIsDisabled(disabled || false)
-  }, [disabled])
 
   useEffect(() => {
     codeToQuestionRef.current = codeToQuestion
@@ -191,7 +182,8 @@ export const TinyMCE = ({
         tinymceScriptSrc={`${process.env.PUBLIC_URL}/tinymce/js/tinymce/tinymce.min.js`}
         onEditorChange={onEditorChange}
         id={id}
-        disabled={isDisabled}
+        // Changes, e.g. by the permission check, lock or unlock it right away
+        disabled={disabled}
         initialValue={encodeExpressionsForEditor(editorValue)}
         onFocus={handleOnFocus}
         onBlur={handleOnBlur}
