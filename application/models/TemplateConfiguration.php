@@ -137,10 +137,12 @@ class TemplateConfiguration extends TemplateConfig
                 return sanitize_filename($value, false, false, false);
             }),
             array('template_name', 'length', 'max' => 150),
+            array('cssframework_name', 'encodeValueForXssFilteredUser'),
             array('cssframework_name', 'length', 'max' => 45),
             array('files_css, files_js, files_print_css, options, cssframework_css, cssframework_js, packages_to_load',
                 'safe'),
             array('options', 'sanitizeImagePathsOnJson'),
+            array('options', 'encodeOptionValuesForXssFilteredUser'),
             // The following rule is used by search().
             array('id, template_name, sid, gsid, files_css, files_js, files_print_css, options, cssframework_name, cssframework_css, cssframework_js, packages_to_load', 'safe', 'on' => 'search'),
         );
@@ -1129,8 +1131,10 @@ class TemplateConfiguration extends TemplateConfig
 
         $renderArray = array('templateConfiguration' => $oTemplate->getOptionPageAttributes());
 
-        $oTemplate->setToInherit();
-        $oTemplate->setOptions();
+        // setToInherit() must not change the shared prepared instance used by the caller
+        $oInheritedTemplate = clone $oTemplate;
+        $oInheritedTemplate->setToInherit();
+        $oInheritedTemplate->setOptions();
 
         $oOptions = (array) $oSimpleInheritanceTemplate->oOptions;
 
@@ -1139,8 +1143,8 @@ class TemplateConfiguration extends TemplateConfig
         $renderArray['oParentOptions'] = array_merge(
             ($oOptions),
             array(
-                'packages_to_load' =>  $oTemplate->packages_to_load,
-                'files_css' => $oTemplate->files_css
+                'packages_to_load' =>  $oInheritedTemplate->packages_to_load,
+                'files_css' => $oInheritedTemplate->files_css
             )
         );
 
@@ -1747,6 +1751,108 @@ class TemplateConfiguration extends TemplateConfig
     }
 
     /**
+     * HTML-encodes the theme option values when the current user's HTML is filtered for XSS.
+     *
+     * Survey themes print option values in HTML (for example in attributes of the body tag), so a value set by a
+     * user who may not add scripts must not be able to add markup or leave the attribute. Values that are already
+     * encoded are not encoded twice, so saving the options again keeps them unchanged.
+     * Paths of existing images are kept as they are, so they still point to the file, unless they contain markup
+     * characters (", < or >): An uploaded file name must not add markup either.
+     * Users who may update the theme are not concerned: They can already change the theme's views.
+     *
+     * @param string $attribute the attribute holding the JSON encoded options
+     * @param array $params the validator parameters (unused)
+     * @return void
+     */
+    public function encodeOptionValuesForXssFilteredUser($attribute, $params)
+    {
+        if (!$this->isXssFilteredForTheme()) {
+            return;
+        }
+        $decodedOptions = json_decode((string) $this->$attribute, true);
+        if (!is_array($decodedOptions)) {
+            return;
+        }
+        Yii::import('application.helpers.SurveyThemeHelper');
+        array_walk_recursive($decodedOptions, function (&$value) {
+            if (is_string($value) && (strpbrk($value, '"<>') !== false || !$this->isExistingImagePath($value))) {
+                $value = htmlspecialchars($value, ENT_QUOTES, 'UTF-8', false);
+            }
+        });
+        $this->$attribute = json_encode($decodedOptions);
+    }
+
+    /**
+     * HTML-encodes a text attribute when the current user's HTML is filtered for XSS.
+     *
+     * Survey themes print some attributes in HTML (for example the CSS framework name in the body class), so a value
+     * set by a user who may not add scripts must not be able to add markup or leave the attribute. Values that are
+     * already encoded are not encoded twice.
+     *
+     * @param string $attribute the attribute to encode
+     * @param array $params the validator parameters (unused)
+     * @return void
+     */
+    public function encodeValueForXssFilteredUser($attribute, $params)
+    {
+        if (!is_string($this->$attribute) || !$this->isXssFilteredForTheme()) {
+            return;
+        }
+        $this->$attribute = htmlspecialchars($this->$attribute, ENT_QUOTES, 'UTF-8', false);
+    }
+
+    /**
+     * Checks whether the current user's HTML is filtered for XSS in this theme's options.
+     * Users who may update the theme are not filtered: They can already change the theme's views.
+     *
+     * @return boolean
+     */
+    private function isXssFilteredForTheme(): bool
+    {
+        $validator = new LSYii_Validators();
+        return $validator->xssfilter && !Permission::model()->hasTemplatePermission($this->template_name, 'update');
+    }
+
+    /**
+     * Checks that a theme option value is the path of an existing image: A virtual path, or a path relative to
+     * this theme or one of its parent themes.
+     * @param string $value the option value
+     * @return boolean
+     */
+    private function isExistingImagePath(string $value): bool
+    {
+        if (SurveyThemeHelper::isVirtualPath($value)) {
+            return SurveyThemeHelper::getVirtualThemeFilePath($value, $this->template_name, $this->sid) === $value;
+        }
+        if (!SurveyThemeHelper::hasImageExtension($value)) {
+            return false;
+        }
+        $templateName = $this->template_name;
+        $visited = [];
+        while (!empty($templateName) && !isset($visited[$templateName])) {
+            $visited[$templateName] = true;
+            $template = Template::model()->findByPk($templateName);
+            if (empty($template)) {
+                return false;
+            }
+            try {
+                $templatePath = realpath(Template::getTemplatePath($templateName));
+            } catch (CException $exception) {
+                return false;
+            }
+            if ($templatePath === false) {
+                return false;
+            }
+            $filePath = realpath($templatePath . DIRECTORY_SEPARATOR . $value);
+            if ($filePath !== false && strpos($filePath, $templatePath . DIRECTORY_SEPARATOR) === 0) {
+                return true;
+            }
+            $templateName = $template->extends;
+        }
+        return false;
+    }
+
+    /**
      * Returns the related Template.
      * The template can only be accessed as a relation when this model is stored in the DB. Before
      * saving, $this->template is null. In that case, this method will load the appropriate Template.
@@ -1870,6 +1976,10 @@ class TemplateConfiguration extends TemplateConfig
         //For fruity_twentythree surveytheme we completely replace the variation theme css file:
         // Before changeMotherConfiguration(), so a variation of a mother template is looked up with its rtl name too
         $aCssFiles = $this->replaceVariationFilesWithRtl($aCssFiles);
+
+        // Only files inside the theme may be loaded, whatever the theme options say
+        $aCssFiles = $this->removeUnsafeAssetPaths($aCssFiles);
+        $aJsFiles  = $this->removeUnsafeAssetPaths($aJsFiles);
 
         // Remove/Replace mother template files
         if (

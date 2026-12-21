@@ -51,6 +51,20 @@ define('LEM_PRETTY_PRINT_ALL_SYNTAX', 32);
 class LimeExpressionManager
 {
     /**
+     * Single choice question types with a "No answer" radio: A condition on "No answer" requires that radio to be
+     * checked on the same page, since "No answer" isn't always preselected. In a dropdown (list dropdown, or list with
+     * comment shown as a dropdown), the empty "Please choose..." still means "No answer".
+     * @var string[]
+     */
+    const NO_ANSWER_OPTION_TYPES = [
+        Question::QT_L_LIST,
+        Question::QT_O_LIST_WITH_COMMENT,
+        Question::QT_G_GENDER,
+        Question::QT_Y_YES_NO_RADIO,
+        Question::QT_5_POINT_CHOICE,
+    ];
+
+    /**
      * LimeExpressionManager is a singleton.  $instance is its storage location.
      * @var LimeExpressionManager
      */
@@ -1043,6 +1057,7 @@ class LimeExpressionManager
             }
 
             // fix fieldnames
+            $noAnswerVariable = null;
             if ($row['type'] == '' && preg_match('/^{.+}$/', (string) $row['cfieldname'])) {
                 $fieldname = (string)substr((string) $row['cfieldname'], 1, -1);    // {TOKEN:xxxx}
                 $subqid = $fieldname;
@@ -1080,6 +1095,9 @@ class LimeExpressionManager
                 $fieldname = $row['cfieldname'] . '.NAOK';
                 $subqid = $fieldname;
                 $value = $row['value'];
+                if (in_array($row['type'], self::NO_ANSWER_OPTION_TYPES, true)) {
+                    $noAnswerVariable = $row['cfieldname'];
+                }
             }
             if ($_subqid != -1 && $_subqid != $subqid) {
                 $relAndList[] = '(' . implode(' or ', $relOrList) . ')';
@@ -1104,7 +1122,10 @@ class LimeExpressionManager
             } else {
                 // Condition uses ' ' to mean not answered, but internally it is really stored as ''.  Fix this
                 if ($value === '" "' || $value == '""') {
-                    if ($row['method'] == '==') {
+                    if ($row['method'] == '==' && $noAnswerVariable !== null) {
+                        // Only an explicit "No answer" counts on the same page, not an untouched question
+                        $relOrList[] = "is_noanswer(" . $fieldname . ", " . $noAnswerVariable . ".sgqa)";
+                    } elseif ($row['method'] == '==') {
                         $relOrList[] = "is_empty(" . $fieldname . ")";
                     } elseif ($row['method'] == '!=') {
                         $relOrList[] = "!is_empty(" . $fieldname . ")";
@@ -4893,6 +4914,7 @@ class LimeExpressionManager
         $LEM->surveyOptions['tempdir'] = (isset($aSurveyOptions['tempdir']) ? $aSurveyOptions['tempdir'] : '/temp/');
         $LEM->surveyOptions['token'] = (isset($aSurveyOptions['token']) ? $aSurveyOptions['token'] : null);
         $LEM->surveyOptions['savequotaexit'] = (isset($aSurveyOptions['savequotaexit']) ? $aSurveyOptions['savequotaexit'] : false);
+        $LEM->surveyOptions['shownoanswer'] = $survey->isShowNoAnswer;
         $LEM->debugLevel = $debugLevel;
         $sessionState->setDebugLevel((int) $debugLevel); // need access to SESSION to decide whether to cache serialized instance of $LEM
         switch ($surveyMode) {
@@ -5426,9 +5448,10 @@ class LimeExpressionManager
     }
 
     /**
-     * Write values to database.
-     * @param boolean $finished - true if the survey needs to be finalized
-     * @return string
+     * Write the updated values of the current page to the response in the database.
+     *
+     * @param boolean $finished True if the survey needs to be finalized
+     * @return string The error message if the response could not be saved, an empty string otherwise
      */
     private function _UpdateValuesInDatabase($finished = false)
     {
@@ -5618,11 +5641,15 @@ class LimeExpressionManager
                                 foreach ($question->subquestions as $subquestion) {
                                     $key = "Q{$question->qid}_S{$subquestion->qid}";
                                     if (array_key_exists($key, $aResponseAttributes)) {
-                                        if (!in_array($aResponseAttributes[$key], $empty, true)) {
-                                            $rankingToStore[] = $aResponseAttributes[$key];
-                                        }
+                                        $rank = $aResponseAttributes[$key];
                                         unset($aResponseAttributes[$key]);
                                         $toUpdate = true;
+                                    } else {
+                                        // Rank not updated now (e.g. only the ranks hidden by an array filter were cleared): Keep it
+                                        $rank = $sessionState->getFieldValue($key);
+                                    }
+                                    if (!in_array($rank, $empty, true)) {
+                                        $rankingToStore[] = $rank;
                                     }
                                 }
                                 if ($toUpdate) {
@@ -6445,6 +6472,10 @@ class LimeExpressionManager
         }
         // cache results
         $relevanceEqn = htmlspecialchars_decode((string) $relevanceEqn, ENT_QUOTES);  // TODO is this needed?
+        // is_noanswer() depends on the page of the question, so the same equation can differ between groups
+        if (strpos($relevanceEqn, 'is_noanswer(') !== false) {
+            unset($LEM->ParseResultCache[$relevanceEqn]);
+        }
         if (isset($LEM->ParseResultCache[$relevanceEqn])) {
             $qrel = $LEM->ParseResultCache[$relevanceEqn]['result'];
             if (($LEM->debugLevel & LEM_PRETTY_PRINT_ALL_SYNTAX) == LEM_PRETTY_PRINT_ALL_SYNTAX) {
@@ -6751,7 +6782,8 @@ class LimeExpressionManager
                     '/survey/questions/question_help/softmandatory_input.twig',
                     [
                         'sCheckboxLabel' => $LEM->gT("Continue without answering to this question."),
-                        'qInfo'          => $qInfo
+                        'qInfo'          => $qInfo,
+                        'basename'       => 'Q' . $qInfo['qid'],
                     ]
                 );
             }
@@ -7218,6 +7250,8 @@ class LimeExpressionManager
             $sgqas = explode('|', (string) $LEM->qid2code[$qid]);
             foreach ($sgqas as $sgqa) {
                 $sessionState->setFieldValue($sgqa, null);
+                // The answer is discarded: Don't show an explicit "No answer" again if the question becomes relevant
+                unset($_SESSION[$LEM->sessid]['noAnswerChosen'][$sgqa]);
                 $updatedValues[$sgqa] = null;
                 $LEM->updatedValues[$sgqa] = null;
                 if (isset($LEM->other2otherChecked[$sgqa])) {
@@ -9245,6 +9279,63 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     }
 
     /**
+     * Remember whether the "No answer" radio of a single choice question on the submitted page was left untouched.
+     * An untouched radio group isn't posted at all, while a checked "No answer" radio posts an empty value. A dropdown
+     * always posts its value, so its empty "Please choose..." counts as "No answer".
+     * @param array $qinfo The question info, as in $questionSeq2relevance
+     * @param string $sgqa The field name of the list answer (Q + question ID), without its other or comment field
+     * @return void
+     */
+    private function setNoAnswerUntouched(array $qinfo, $sgqa)
+    {
+        if (!in_array($qinfo['type'], self::NO_ANSWER_OPTION_TYPES, true)) {
+            return;
+        }
+        $hasNoAnswerOption = ($this->surveyOptions['shownoanswer'] ?? true)
+            && $qinfo['mandatory'] != 'Y'
+            && $qinfo['mandatory'] != 'S';
+        if ($hasNoAnswerOption && !isset($_POST[$sgqa])) {
+            $_SESSION[$this->sessid]['noAnswerUntouched'][$sgqa] = true;
+        } else {
+            unset($_SESSION[$this->sessid]['noAnswerUntouched'][$sgqa]);
+        }
+        // Without preselection, the page is shown again with this explicit choice, e.g. after a validation error
+        if ($hasNoAnswerOption && isset($_POST[$sgqa]) && trim((string) $_POST[$sgqa]) === '') {
+            $_SESSION[$this->sessid]['noAnswerChosen'][$sgqa] = true;
+        } else {
+            unset($_SESSION[$this->sessid]['noAnswerChosen'][$sgqa]);
+        }
+    }
+
+    /**
+     * Check whether the respondent explicitly chose "No answer" in a single choice question when its page was last
+     * submitted.
+     * @param string $sgqa The field name of the list answer (Q + question ID)
+     * @return boolean True if "No answer" was chosen
+     */
+    public static function isNoAnswerChosen($sgqa)
+    {
+        $LEM =& LimeExpressionManager::singleton();
+        return !empty($_SESSION[$LEM->sessid]['noAnswerChosen'][$sgqa]);
+    }
+
+    /**
+     * Check whether the "No answer" option of a question was left untouched and the question is on the page of the
+     * expression being processed: The browser then doesn't count the empty value as "No answer" either.
+     * @param string $sgqa The SGQA of the question
+     * @return boolean True if the "No answer" option was left untouched on the same page
+     */
+    public static function isNoAnswerUntouchedOnPage($sgqa)
+    {
+        $LEM =& LimeExpressionManager::singleton();
+        if (empty($_SESSION[$LEM->sessid]['noAnswerUntouched'][$sgqa]) || !isset($LEM->knownVars[$sgqa])) {
+            return false;
+        }
+        $var = $LEM->knownVars[$sgqa];
+        return $LEM->em->isOnCurrentPage($var['gseq'] ?? -1, $var['qseq'] ?? -1);
+    }
+
+    /**
      * Cleanse the $_POSTed data and update $_SESSION variables accordingly
      *
      * @return array[] Updated values indexed by field name, each with 'type' and 'value'
@@ -9257,6 +9348,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         }
         $sessionState = $LEM->sessionState();
         $updatedValues = [];
+        // Number of files kept per file upload count field (…_Cfilecount), set while processing the answer field
+        $uploadFileCounts = [];
         $radixchange = (($LEM->surveyOptions['radix'] == ',') ? true : false);
         foreach ($LEM->currentQset as $qinfo) {
             $qid = $qinfo['info']['qid'];
@@ -9267,6 +9360,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             $grelevant = (isset($_POST['relevanceG' . $gseq]) ? ($_POST['relevanceG' . $gseq] == 1) : false);
             $sessionState->setRelevance($qid, $relevant);
             $sessionState->setRelevance('G' . $gseq, $grelevant);
+            // The list answer itself: Not the other or comment field of the question
+            $LEM->setNoAnswerUntouched($qinfo['info'], 'Q' . $qid);
             // explode subquestions
             foreach (explode('|', (string) $qinfo['sgqa']) as $sq) {
                 $sqrelevant = true;
@@ -9344,31 +9439,43 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                                 // if the files have not been saved already,
                                 // move the files from tmp to the files folder
                                 if (!empty($aFiles) && is_array($aFiles)) {
-                                    $iSize = count($aFiles);
-                                    // Move the (unmoved, temp) files from temp to files directory.
-                                    $tmp = $LEM->surveyOptions['tempdir'] . 'upload' . DIRECTORY_SEPARATOR;
-                                    // Check all possible file uploads
-                                    for ($i = 0; $i < $iSize; $i++) {
-                                        $aFiles[$i]->name = sanitize_filename($aFiles[$i]->name, false, false, true);
-                                        $aFiles[$i]->filename = get_absolute_path($aFiles[$i]->filename);
-                                        if (file_exists($tmp . $aFiles[$i]->filename)) {
-                                            $sDestinationFileName = 'fu_' . randomChars(15);
-                                            if (!is_dir($LEM->surveyOptions['target'])) {
-                                                mkdir($LEM->surveyOptions['target'], 0777, true);
+                                    // The saved file names (fu_…) already stored in this response for this question.
+                                    // A posted answer may only keep those, plus files moved from this session's own
+                                    // temp uploads. This stops a participant from claiming another participant's saved
+                                    // file by putting its fu_… name (exposed in the response export) in their answer.
+                                    $previousSavedNames = [];
+                                    $previousFiles = json_decode((string) $sessionState->getFieldValue($sq, ''));
+                                    if (is_array($previousFiles)) {
+                                        foreach ($previousFiles as $previousFile) {
+                                            if (isset($previousFile->filename)) {
+                                                $previousSavedNames[] = $previousFile->filename;
                                             }
-                                            if (!rename($tmp . $aFiles[$i]->filename, $LEM->surveyOptions['target'] . $sDestinationFileName)) {
-                                                echo "Error moving file to target destination";
-                                            }
-                                            $aFiles[$i]->filename = $sDestinationFileName;
                                         }
-                                        /* Sanitize size */
-                                        $aFiles[$i]->size = floatval($aFiles[$i]->size);
                                     }
-                                    $value = ls_json_encode($aFiles);  // so that EM doesn't try to parse it.
+                                    // Move the (unmoved, temp) files from temp to files directory.
+                                    $keptFiles = self::filterPostedUploadFiles(
+                                        $aFiles,
+                                        $previousSavedNames,
+                                        $sessionState->getSessionUploads(),
+                                        $LEM->surveyOptions['tempdir'] . 'upload' . DIRECTORY_SEPARATOR,
+                                        $LEM->surveyOptions['target']
+                                    );
+                                    // The min/max number of files checks use the count field: base it on the kept files, not the posted count
+                                    $uploadFileCounts[$sq . '_Cfilecount'] = count($keptFiles);
+                                    if (!empty($keptFiles)) {
+                                        $value = ls_json_encode($keptFiles);  // so that EM doesn't try to parse it.
+                                    } else {
+                                        // All files removed or rejected: '' instead of an empty list so its correctly validated when mandatory
+                                        $value = '';
+                                    }
                                 } else {
                                     // All files removed: '' instead of an empty list so its correctly validated when mandatory
                                     $value = '';
+                                    $uploadFileCounts[$sq . '_Cfilecount'] = 0;
                                 }
+                            } elseif (isset($uploadFileCounts[$sq])) {
+                                // The count field comes after its answer field in the field map
+                                $value = $uploadFileCounts[$sq];
                             }
                             break;
                     }
@@ -9407,6 +9514,57 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             $sessionState->setFieldValue($_POST['timerquestion'], sanitize_float($_POST[$_POST['timerquestion']]));
         }
         return $updatedValues;
+    }
+
+    /**
+     * Keeps only the posted files a file upload answer may hold: pending uploads of this
+     * session (futmp_…), which are moved into the response, files already saved in this
+     * response, and files uploaded in this session under another name (a
+     * beforeProcessFileUpload plugin may store the file itself). Anything else,
+     * including entries that are not a file description, is dropped.
+     *
+     * @param array $files the decoded posted answer
+     * @param string[] $previousSavedNames the saved file names (fu_…) already in this response
+     * @param string[] $sessionUploads the file names returned by successful uploads in this session
+     * @param string $tmpDir the temp upload directory, with a trailing separator
+     * @param string $targetDir the directory of the survey's saved files, with a trailing separator
+     * @return stdClass[] the kept files, with their final file name and a sanitized name and size
+     */
+    private static function filterPostedUploadFiles(array $files, array $previousSavedNames, array $sessionUploads, $tmpDir, $targetDir)
+    {
+        $keptFiles = [];
+        foreach ($files as $file) {
+            // A crafted answer may hold anything: drop entries that are not a file description
+            if (!is_object($file) || !isset($file->name, $file->filename) || !is_string($file->name) || !is_string($file->filename) || $file->filename === '') {
+                continue;
+            }
+            $file->name = sanitize_filename($file->name, false, false, true);
+            $file->filename = get_absolute_path($file->filename);
+            // Only a single pending upload file (futmp_…, or a name a plugin gave it during an upload
+            // of this session), never the temp directory itself or a subdirectory
+            $isPendingUpload = (strpos($file->filename, 'futmp_') === 0 || in_array($file->filename, $sessionUploads, true))
+                && basename($file->filename) === $file->filename
+                && is_file($tmpDir . $file->filename);
+            if ($isPendingUpload) {
+                // A pending file submitted from this session: move it into the response
+                $destinationFileName = 'fu_' . randomChars(15);
+                if (!is_dir($targetDir)) {
+                    mkdir($targetDir, 0777, true);
+                }
+                if (!rename($tmpDir . $file->filename, $targetDir . $destinationFileName)) {
+                    echo "Error moving file to target destination";
+                }
+                $file->filename = $destinationFileName;
+            } elseif (!in_array($file->filename, $previousSavedNames, true) && !in_array($file->filename, $sessionUploads, true)) {
+                // Neither a pending upload, nor already part of this response, nor uploaded
+                // in this session: a foreign file name was injected into the answer, drop it.
+                continue;
+            }
+            /* Sanitize size */
+            $file->size = floatval($file->size ?? 0);
+            $keptFiles[] = $file;
+        }
+        return $keptFiles;
     }
 
     /**
@@ -10183,7 +10341,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                         continue;   // since continuing from within a switch statement doesn't work
                     }
                     ++$count;
-                    $attrTable .= "<tr><td>$key</td><td>" . viewHelper::stripTagsEM($value) . "</td></tr>\n";
+                    $attrTable .= "<tr><td>" . CHtml::encode($key) . "</td><td>" . viewHelper::stripTagsEM($value) . "</td></tr>\n";
                 }
                 $attrTable .= "</table>\n";
                 if ($count == 0) {
@@ -10351,7 +10509,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                 }
                 $sqRows .= "<tr class='LEMsubq'>"
                     . "<td>SQ-$i</td>"
-                    . "<td><b>" . $varName . "</b></td>"
+                    . "<td><b>" . CHtml::encode($varName) . "</b></td>"
                     . "<td>$subQeqn</td>"
                     . "<td>" . $subqText . "</td>"
                     . "</tr>";
@@ -10427,8 +10585,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                     $aWarnings = array_merge($aWarnings, $LEM->em->GetWarnings());
                     $LEM->em->ResetErrorsAndWarnings();
                     $answerRows .= "<tr class='LEManswer'>"
-                        . "<td>A[" . $ansInfo[0] . "]-" . $i++ . "</td>"
-                        . "<td><b>" . $ansInfo[1] . "</b></td>"
+                        . "<td>A[" . CHtml::encode($ansInfo[0]) . "]-" . $i++ . "</td>"
+                        . "<td><b>" . CHtml::encode($ansInfo[1]) . "</b></td>"
                         . "<td>" . $valueText . $subQeqn . "</td>"
                         . "<td>" . $sAnswerText . "</td>"
                         . "</tr>\n";
@@ -10458,7 +10616,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                 . "<td><b>" . $mandatory;
 
             $editlink = App()->getController()->createUrl('questionAdministration/view/surveyid/' . $sid . '/gid/' . $gid . '/qid/' . $qid);
-            $questionRow .= $rootVarName;
+            $questionRow .= CHtml::encode($rootVarName);
             $varNameErrText = '';
             if ($varNameErrorMsg != '') {
                 $varNameErrText = "<br><em class='badge bg-danger text-wrap text-start'>" . CHtml::encode($varNameError['message']) . "</em>";
@@ -10472,8 +10630,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                 . "<br/>"
                 . "[<a target='_blank' href='$editlink'>" . sprintf(gT("Question ID %s"), $qid) . "</a>]"
                 . "<br/>"
-                . "<span class='question-type'>$typedesc [$type]</span> "
-                . "<span class='question-theme'>$themeDesc</span> "
+                . "<span class='question-type'>" . CHtml::encode($typedesc . " [" . $type . "]") . "</span> "
+                . "<span class='question-theme'>" . CHtml::encode($themeDesc) . "</span> "
                 . $varNameErrText
                 . $errText . " "
                 . $sWarningsText

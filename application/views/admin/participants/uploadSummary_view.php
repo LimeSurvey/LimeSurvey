@@ -12,6 +12,7 @@
 /** @var $overwritten */
 /** @var $dupreason */
 /** @var $noPermissionList */
+/** @var array $errorinupload 'error' (HTML) if nothing was imported, the other variables are then not set */
 
 $successSummary = '';
 $infoSummary = '';
@@ -91,6 +92,7 @@ if (empty($errorinupload)) {
             }
             $warningSummary .= "</ul></div></li>";
         }
+        $warningSummary .= "</ul>";
     }
     $alerts .= $this->widget('ext.AlertWidget.AlertWidget', [
         'text' => $successSummary,

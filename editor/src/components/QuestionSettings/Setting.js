@@ -3,7 +3,8 @@ import { useParams } from 'react-router-dom'
 import { STATES, isTempId, isTrue } from 'helpers'
 import { getTooltipMessages } from 'helpers/options'
 import { useAppState, useExpressionScriptValidation } from 'hooks'
-import { SettingsWrapper } from 'components/UIComponents'
+import { DateLimitInput, SettingsWrapper } from 'components/UIComponents'
+import { getQuestionThemesOfType } from 'components/QuestionTypeSelector'
 
 import { TooltipContainer } from '../TooltipContainer/TooltipContainer'
 
@@ -273,7 +274,8 @@ export const Setting = ({
         if (
           (attribute.attributePath === 'relevance' &&
             process.env.REACT_APP_DEV_MODE) ||
-          attribute.hidden
+          attribute.hidden ||
+          (attribute.action && !hasSurveyUpdatePermission)
         ) {
           return (
             <React.Fragment
@@ -300,7 +302,6 @@ export const Setting = ({
         )
 
         const ATTRIBUTES_DISABLED_WHEN_ACTIVE = [
-          'questionThemeName',
           'encrypted',
           'attributes.save_as_default',
           'defaultAttributeValuesActions',
@@ -313,18 +314,25 @@ export const Setting = ({
           isAttributeUnset(attribute.attributePath, attribute.languageBased) &&
           getImpliedValue(attribute.attributePath) === undefined
 
+        // An active survey keeps the question type: Its theme can only be changed if it has others
+        const isThemeLockedWhenActive =
+          attribute.attributePath === 'questionThemeName' &&
+          getQuestionThemesOfType(question?.type).length < 2
+
         const isDisabledWhenActive =
           ATTRIBUTES_DISABLED_WHEN_ACTIVE.includes(attribute.attributePath) ||
-          attribute.disableWhenActive
+          attribute.disableWhenActive ||
+          isThemeLockedWhenActive
 
         const isDisabledByActiveSurvey = isDisabledWhenActive && isSurveyActive
 
         const isActionAttribute = !!attribute.action
-        const isActionDisabled =
-          isActionAttribute &&
-          (isTempId(question.qid) || !hasSurveyUpdatePermission)
+        const isActionDisabled = isActionAttribute && isTempId(question.qid)
 
         const isDisabled = isDisabledByActiveSurvey || isActionDisabled
+        const lockTip = isDisabledByActiveSurvey
+          ? getTooltipMessages().ACTIVE_DISABLED
+          : t('Available once the question is saved.')
 
         const options =
           typeof attribute.getOptions === 'function'
@@ -334,7 +342,8 @@ export const Setting = ({
         const attributeProps = {
           ...attribute.props,
           ...(options ? { options } : {}),
-          ...(attribute.attributePath === 'attributes.equation'
+          ...(attribute.attributePath === 'attributes.equation' ||
+          attribute.component === DateLimitInput
             ? { validateExpression }
             : {}),
           ...(attribute.action
@@ -350,8 +359,8 @@ export const Setting = ({
             key={`${question?.qid}-${title}-settings-${attribute.attributePath}${attribute.props.labelText}`}
           >
             <TooltipContainer
-              tip={getTooltipMessages().ACTIVE_DISABLED}
-              showTip={isDisabled}
+              tip={lockTip}
+              showTip={isDisabled && !attribute.component.handlesLockTooltip}
             >
               <attribute.component
                 {...attributeProps}

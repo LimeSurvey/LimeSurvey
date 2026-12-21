@@ -44,9 +44,11 @@ class QuestionAggregateService
     }
 
     /**
-     * Based on QuestionAdministrationController::actionSaveQuestionData()
+     * Saves a new or existing question with its texts, attributes,
+     * subquestions and answer options. Needs the survey content update
+     * permission. Based on QuestionAdministrationController::actionSaveQuestionData()
      *
-     * @param int $surveyId
+     * @param int $surveyId The ID of the survey the question belongs to.
      * @param array {
      *  sid: int,
      *  ?question: array{
@@ -104,8 +106,8 @@ class QuestionAggregateService
      *      },
      *      ...<array-key, mixed>
      *  }
-     * } $input
-     * @return Question
+     * } $input The question data, see the shape above.
+     * @return Question The saved question.
      * @throws NotFoundException
      * @throws PermissionDeniedException
      * @throws PersistErrorException
@@ -114,6 +116,47 @@ class QuestionAggregateService
     public function save($surveyId, $input)
     {
         $this->checkUpdatePermission($surveyId);
+
+        return $this->saveInTransaction($surveyId, $input);
+    }
+
+    /**
+     * Adds a new question: Unlike save(), which also changes existing
+     * questions, this needs the survey content create permission. A question
+     * id in the input is ignored.
+     *
+     * @param int $surveyId The survey to add the question to.
+     * @param array $input The question data, in the format of save().
+     * @return Question The new question.
+     * @throws NotFoundException
+     * @throws PermissionDeniedException If the user may not add survey content.
+     * @throws PersistErrorException
+     * @throws \CException
+     */
+    public function create($surveyId, $input)
+    {
+        $this->checkCreatePermission($surveyId);
+        // Always a new question: An id would update the existing question,
+        // which needs the update permission
+        if (isset($input['question']) && is_array($input['question'])) {
+            unset($input['question']['qid']);
+        }
+
+        return $this->saveInTransaction($surveyId, $input);
+    }
+
+    /**
+     * Saves the question data in a transaction, after the caller checked the permission.
+     *
+     * @param int $surveyId The survey of the question.
+     * @param array $input The question data, in the format of save().
+     * @return Question The saved question.
+     * @throws NotFoundException
+     * @throws PersistErrorException
+     * @throws \CException
+     */
+    private function saveInTransaction($surveyId, $input)
+    {
         $transaction = $this->yiiDb->beginTransaction();
         try {
             $question = $this->saveService->save(
@@ -167,6 +210,28 @@ class QuestionAggregateService
         } catch (\Exception $e) {
             $transaction->rollback();
             throw $e;
+        }
+    }
+
+    /**
+     * Checks that the current user may add survey content, e.g. a question.
+     *
+     * @param int $surveyId The survey.
+     * @return void
+     * @throws PermissionDeniedException If the user may not add survey content.
+     */
+    public function checkCreatePermission($surveyId): void
+    {
+        if (
+            !$this->modelPermission->hasSurveyPermission(
+                $surveyId,
+                'surveycontent',
+                'create'
+            )
+        ) {
+            throw new PermissionDeniedException(
+                'Access denied'
+            );
         }
     }
 

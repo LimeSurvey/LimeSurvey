@@ -35,7 +35,7 @@ class SurveyDao
         App()->setLanguage($lang);
         $survey->fieldMap = createFieldMap($oSurvey, 'full', true, false, $lang);
         // Check to see if timings are present and add to fieldmap if needed
-        if ($survey->info['savetimings'] == "Y") {
+        if ($survey->info['savetimings'] == "Y" && tableExists($oSurvey->timingsTableName)) {
             $survey->fieldMap = $survey->fieldMap + createTimingsFieldMap($intId, 'full', true, false, $lang);
         }
 
@@ -190,7 +190,7 @@ class SurveyDao
         ) {
             $aResponses = $this->addJoinedRows($aResponses, $oSurvey->tokensTableName, 'token', 'tid', $aFields);
         }
-        if ($survey->info['savetimings'] == "Y") {
+        if ($survey->info['savetimings'] == "Y" && tableExists($oSurvey->timingsTableName)) {
             $aResponses = $this->addJoinedRows($aResponses, $oSurvey->timingsTableName, 'id', 'id', $aFields);
         }
         return $aResponses;
@@ -199,16 +199,18 @@ class SurveyDao
     /**
      * Adds the columns of the rows of another table to the response rows, like a left join on the given key column.
      *
+     * Columns whose names are not plain identifiers are left out, because the names go into the query.
+     *
      * @param array[] $aResponses Response rows
      * @param string $sTableName Table to load the rows from
      * @param string $sKey Column that links the rows to the responses, it is not added
      * @param string $sOrder Column to sort by, of several rows with the same key the first one is used
      * @param string[]|null $aFields If empty all, otherwise only add the selected columns
-     * @return array[]
+     * @return array[] The response rows with the values of the other table's columns
      */
     private function addJoinedRows(array $aResponses, string $sTableName, string $sKey, string $sOrder, $aFields): array
     {
-        $aColumns = array_diff(Yii::app()->db->schema->getTable($sTableName)->getColumnNames(), [$sKey]);
+        $aColumns = array_diff(filterPlainColumnNames(Yii::app()->db->schema->getTable($sTableName)->getColumnNames()), [$sKey]);
         if (!empty($aFields)) {
             $aColumns = array_intersect($aColumns, $aFields);
         }

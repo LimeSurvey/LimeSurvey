@@ -6,6 +6,36 @@ import { Input } from '../Input/Input'
 import classNames from 'classnames'
 import { getThumbStyle, THUMB_TYPES } from 'helpers'
 
+// Colors of the filled and the empty part of the track.
+const TRACK_COLORS = ['#8146F6', '#DDDEE8']
+
+/**
+ * Returns the size of the thumb along the track, see getThumbStyle.
+ *
+ * @param {string} thumbType one of THUMB_TYPES
+ * @returns {number} the size in px
+ */
+const getThumbSize = (thumbType) => (thumbType === THUMB_TYPES.CUSTOM ? 16 : 12)
+
+/**
+ * Renders a slider with an optional number input next to it.
+ * @param {Object} props Component properties.
+ * @param {string} props.labelText The label above the slider.
+ * @param {number} props.min The lowest value.
+ * @param {number} props.max The highest value.
+ * @param {number} props.step The step between values.
+ * @param {number} props.value The current value.
+ * @param {Function} props.onChange Called with the new values after a change.
+ * @param {boolean} props.showInput Whether the number input is shown.
+ * @param {string} props.direction The slider's direction.
+ * @param {boolean} props.showMinMax Whether the lowest and highest values are shown.
+ * @param {boolean} props.reverseMinMax Whether the lowest and highest values are swapped.
+ * @param {string} props.thumbType The shape of the slider handle.
+ * @param {string} props.customUnicode The unicode character shown on a custom handle.
+ * @param {boolean} props.disabled Whether the slider and the input can't be changed.
+ * @param {string} [props.id] The id of the number input, which the label is linked to.
+ * @returns {JSX.Element} The slider.
+ */
 export const InputRange = ({
   labelText,
   min = 0,
@@ -19,26 +49,37 @@ export const InputRange = ({
   reverseMinMax = false,
   thumbType = THUMB_TYPES.CIRCLE,
   customUnicode = '',
+  disabled = false,
+  // When set, the label is linked to the number input.
+  id,
 }) => {
   const [values, setValues] = useState([value >= min ? value : min])
-  const [callOnChange, setCallOnChange] = useState(false)
+  // Don't report the initial value as a change.
+  const isInitialValue = React.useRef(true)
   const [horizontal, setHorizontal] = useState(
     direction === Direction.Right || direction === Direction.Left
   )
   const inputRef = React.useRef(null)
 
+  /**
+   * Takes the new values of the slider or the number input.
+   * @param {number[]} values The new values.
+   * @returns {void}
+   */
   const handleOnChange = (values) => {
+    // The slider still reports moves when it was disabled during a drag
+    if (disabled) {
+      return
+    }
     setValues([...values])
   }
 
   useEffect(() => {
-    setCallOnChange(false)
-    setTimeout(() => {
-      if (callOnChange) {
-        onChange(values)
-      }
-      setCallOnChange(true)
-    }, 0)
+    if (isInitialValue.current) {
+      isInitialValue.current = false
+      return
+    }
+    onChange(values)
   }, [values[0]])
 
   useEffect(() => {
@@ -59,7 +100,7 @@ export const InputRange = ({
 
   return (
     <div className="input-range" data-testid="input-range">
-      {labelText && <Form.Label>{labelText}</Form.Label>}
+      {labelText && <Form.Label htmlFor={id}>{labelText}</Form.Label>}
       <div className="d-flex align-items-center w-100">
         <div
           className={classNames('flex-grow-1 position-relative', {
@@ -93,7 +134,12 @@ export const InputRange = ({
             max={max}
             direction={direction}
             onChange={handleOnChange}
+            disabled={disabled}
             data-testid="input-range-slider"
+            // The slider measures the inner track, which is shorter than the
+            // visible line by half a thumb on each end (see input-range.scss):
+            // At min and max, the thumb ends where the line ends. The visible
+            // ends past the inner track get the fill and the empty color.
             renderTrack={({ props, children }) => (
               <div
                 className={
@@ -103,6 +149,8 @@ export const InputRange = ({
                 onTouchStart={props.onTouchStart}
                 style={{
                   ...props.style,
+                  '--input-range-thumb-inset': `${getThumbSize(thumbType) / 2}px`,
+                  'background': `linear-gradient(${direction}, ${TRACK_COLORS[0]} 50%, ${TRACK_COLORS[1]} 50%)`,
                 }}
               >
                 <div
@@ -111,7 +159,7 @@ export const InputRange = ({
                   style={{
                     background: getTrackBackground({
                       values: values,
-                      colors: ['#8146F6', '#DDDEE8'],
+                      colors: TRACK_COLORS,
                       min,
                       max,
                       direction: direction,
@@ -126,8 +174,10 @@ export const InputRange = ({
               <div
                 className={`input-range-handle type-${thumbType} ${isDragged ? 'active' : ''}`}
                 {...props}
+                aria-label={labelText}
                 key={props.key}
                 type={props.type}
+                aria-disabled={disabled || undefined}
                 style={getThumbStyle(props.style, isDragged, thumbType)}
               >
                 {renderThumbContent()}
@@ -175,7 +225,9 @@ export const InputRange = ({
               }}
               min={min}
               max={max}
+              id={id}
               inputRef={inputRef}
+              disabled={disabled}
             />
           </div>
         )}

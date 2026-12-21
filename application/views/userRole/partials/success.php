@@ -1,7 +1,9 @@
-<div class="modal-header">
-    <h5 class="modal-title"><?= gT('Saved successfully') ?></h5>
-    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-</div>
+<?php
+Yii::app()->getController()->renderPartial(
+    '/layouts/partial_modals/modal_header',
+    ['modalTitle' => gT('Saved successfully'), 'modalTitleId' => 'modalTitle-addedit']
+);
+?>
 <div class="modal-body">
     <div class="row selector--animated_row">
         <div class="col-12 text-center">

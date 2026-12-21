@@ -128,6 +128,15 @@ const toDefinition = (attribute, attributesByName) => {
     props.labelText = attribute.caption
   }
 
+  // A help text set in react/*.xml replaces the one of the attribute definition
+  if (
+    attribute.help &&
+    props.helpText === undefined &&
+    props.labelTooltip === undefined
+  ) {
+    props.helpText = attribute.help
+  }
+
   if (options && component === componentRegistry.ToggleButtons) {
     props.toggleOptions = options.map(({ name, label, value }) => ({
       name: name ?? label,

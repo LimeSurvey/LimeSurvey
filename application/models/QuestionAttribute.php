@@ -733,10 +733,20 @@ class QuestionAttribute extends LSActiveRecord
         if (!in_array($this->attribute, ['date_min', 'date_max'], true)) {
             return;
         }
-        $value = trim((string) $this->$attribute);
-        if (preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}/', $value) && strtotime($value) === false) {
+        if (self::isInvalidDateLimit((string) $this->$attribute)) {
             $this->addError($attribute, gT('Invalid date.'));
         }
+    }
+
+    /**
+     * Checks whether a date limit (date_min/date_max) starts like a YYYY-MM-DD date but does not parse as a date/time.
+     * @param string $value the date limit value
+     * @return bool true when the value is an invalid date
+     */
+    public static function isInvalidDateLimit(string $value): bool
+    {
+        $value = trim($value);
+        return preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}/', $value) === 1 && strtotime($value) === false;
     }
 
     /**
