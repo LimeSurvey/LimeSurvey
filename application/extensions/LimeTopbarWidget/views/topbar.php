@@ -24,8 +24,9 @@
                             . '<i class="ri-arrow-left-s-line" aria-hidden="true"></i></a>';
                     }
                     ?>
-                    <?php if (!$isBreadCrumb && !empty($titleParents)) : ?>
-                        <?php // Breadcrumb navigation with the parent pages; the page heading stays outside the navigation landmark ?>
+                    <?php if (!empty($titleParents)) : ?>
+                        <?php // Breadcrumb navigation with the parent pages; the page heading stays outside the navigation landmark.
+                        // LayoutHelper::getTitleParents() returns no parents for pages with a survey title bar ?>
                         <nav aria-label="<?= gT('Breadcrumb') ?>">
                             <ol class="list-unstyled d-flex flex-wrap align-items-center mb-0 h1">
                                 <?php foreach ($titleParents as $titleParent) : ?>
@@ -36,8 +37,8 @@
                                 <?php endforeach; ?>
                             </ol>
                         </nav>
-                        <h1 class="h1 mb-0 text-break"><?= $leftSide ?></h1>
-                    <?php elseif (!$isBreadCrumb) : ?>
+                    <?php endif; ?>
+                    <?php if (!$isBreadCrumb) : ?>
                         <h1 class="h1 mb-0 text-break"><?= $leftSide ?></h1>
                     <?php else : ?>
                         <?= $leftSide ?>
