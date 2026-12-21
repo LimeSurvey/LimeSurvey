@@ -5,7 +5,7 @@
 ?>
 <div class="row">
     <div class="col-12 list-surveys">
-        <ul class="nav nav-tabs" id="surveygrouptabsystem" role="tablist" aria-label="<?= gT('Survey group') ?>">
+        <ul class="nav nav-tabs" id="surveygrouptabsystem" role="tablist" aria-label="<?= gT('Survey group') ?>" data-can-update="<?= $aRigths['update'] ? '1' : '0' ?>">
             <?php if ($model->hasPermission('group', 'read')) : ?>
                 <li class="nav-item" role="presentation">
                     <a id="settingsForThisGroup-tab" class="nav-link active" href="#settingsForThisGroup" data-bs-toggle="tab" role="tab" aria-controls="settingsForThisGroup" aria-selected="true" tabindex="0">
@@ -61,16 +61,7 @@
         </div>
     </div>
 </div>
-<script>
-    // shown.bs.tab also fires when the tab is switched with the arrow keys, not only on click
-    $('#surveygrouptabsystem').on('shown.bs.tab', 'a[data-bs-toggle="tab"]', function () {
-        var target = $(this).attr('href');
-        // Without update permission the settings are read-only, so the save button is never enabled
-        var canUpdate = <?= json_encode((bool) $aRigths['update']) ?>;
-        if (target === '#settingsForThisGroup' && canUpdate) {
-            $('#save-form-button').attr('data-form-id', 'surveys-groups-form').prop('disabled', false);
-        } else { // On all other tabs the save button has no use, so it is disabled
-            $('#save-form-button').prop('disabled', true);
-        }
-    });
-</script>
+<?php
+// Enables the save button only on the settings tab and only with update permission (data-can-update)
+App()->getClientScript()->registerScriptFile(App()->getConfig('adminscripts') . 'surveysGroups.js', LSYii_ClientScript::POS_BEGIN);
+?>
