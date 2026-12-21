@@ -113,6 +113,18 @@ describe('SettingsBlocksRenderer - survey settings block slot', () => {
     expect(screen.getByText('Logo control')).toBeInTheDocument()
   })
 
+  it('renders children given to renderBlock() as the last item of the block', () => {
+    plugins[PLUGIN_SLOTS.SURVEY_SETTINGS_BLOCK] = ({ renderBlock }) =>
+      renderBlock({ children: <div>Extra setting</div> })
+
+    renderBlocks()
+
+    const extra = screen.getByText('Extra setting')
+    const block = extra.closest('.settings-block')
+    expect(block).toHaveTextContent('Logo control')
+    expect(block.lastElementChild).toBe(extra)
+  })
+
   it('renders the settings of the block inside the block plugin, through the setting item slot', () => {
     // A block plugin can hand information to the item plugins of its settings via React context
     const BlockContext = createContext('outside')
