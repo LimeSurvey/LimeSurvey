@@ -214,7 +214,7 @@ class PrefillQuestionCodeClashTest extends TestBaseClass
 
     /**
      * A pass-through URL parameter named like the field name of its target question fills only that question,
-     * also when the name is the code of another question.
+     * also when the name is the code of another question, which the ordinary prefill would fill.
      *
      * @return void
      */
@@ -228,6 +228,8 @@ class PrefillQuestionCodeClashTest extends TestBaseClass
         try {
             $_SERVER['REQUEST_METHOD'] = 'GET';
             $_GET = ['Q' . self::$second->qid => 'Y'];
+            // As when the survey starts: ordinary prefill first, then the pass-through parameters
+            prefillFromCommandLine(self::$surveyId);
             checkPassthruLabel(
                 self::$surveyId,
                 false,

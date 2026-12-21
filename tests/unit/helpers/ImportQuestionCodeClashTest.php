@@ -145,4 +145,165 @@ class ImportQuestionCodeClashTest extends TestBaseClass
         $this->assertArrayNotHasKey('fatalerror', $results);
         $this->assertSame('Q' . $this->question('imp1')->qid . '.NAOK == "x"', $this->question('imp2')->relevance);
     }
+
+    /**
+     * Imports a survey file into a new survey, and returns its ID.
+     *
+     * @param string $file The survey file
+     * @return int The new survey ID
+     */
+    private function importOtherSurvey(string $file): int
+    {
+        \Survey::model()->resetCache();
+        $result = \importSurveyFile($file, false, null, null);
+        $this->assertEmpty($result['error'] ?? null, 'Survey imported');
+        \Survey::model()->resetCache();
+        return (int) $result['newsid'];
+    }
+
+    /**
+     * Deletes a survey imported by a test.
+     *
+     * @param int $surveyId The survey ID
+     * @return void
+     */
+    private function deleteSurvey(int $surveyId): void
+    {
+        Yii::app()->session['loginID'] = 1;
+        $this->assertTrue(\Survey::model()->findByPk($surveyId)->delete(), 'Survey deleted');
+    }
+
+    /**
+     * Returns a root question of a survey by its code.
+     *
+     * @param int $surveyId The survey ID
+     * @param string $code The question code
+     * @return Question
+     */
+    private function questionOf(int $surveyId, string $code): Question
+    {
+        $question = Question::model()->findByAttributes(['sid' => $surveyId, 'parent_qid' => 0, 'title' => $code]);
+        $this->assertNotNull($question, "Question $code exists");
+        return $question;
+    }
+
+    /**
+     * The code of a multiple choice question doesn't refer to a field by itself, so a field name that looks like it
+     * still means the field and is rewritten on survey import.
+     *
+     * @return void
+     */
+    public function testSurveyImportRewritesFieldNameThatIsTheCodeOfAMultipleChoiceQuestion(): void
+    {
+        $surveyId = $this->importOtherSurvey(self::copyWithReplacements(
+            self::$surveysFolder . '/limesurvey_survey_186734.lss',
+            [
+                "<type><![CDATA[Y]]></type>\n    <title><![CDATA[q1]]></title>" => "<type><![CDATA[M]]></type>\n    <title><![CDATA[Q1912]]></title>",
+                '<relevance><![CDATA[q1.NAOK == "Y"]]></relevance>' => '<relevance><![CDATA[Q1912.NAOK == "x"]]></relevance>',
+            ]
+        ));
+        try {
+            $q2 = $this->questionOf($surveyId, 'q2');
+            $this->assertSame('Q' . $q2->qid . '.NAOK == "x"', $q2->relevance);
+        } finally {
+            $this->deleteSurvey($surveyId);
+        }
+    }
+
+    /**
+     * The code of a multiple choice question doesn't refer to a field by itself, so a field name that looks like it
+     * still means the field and is rewritten on group import.
+     *
+     * @return void
+     */
+    public function testGroupImportRewritesFieldNameThatIsTheCodeOfAMultipleChoiceQuestion(): void
+    {
+        $content = file_get_contents(self::$dataFolder . '/file_upload/limesurvey_group_472.lsg');
+        $content = str_replace(
+            "<type><![CDATA[T]]></type>\n    <title><![CDATA[Q01]]></title>",
+            "<type><![CDATA[M]]></type>\n    <title><![CDATA[mc4411]]></title>",
+            $content,
+            $count
+        );
+        $this->assertSame(1, $count, 'Q01 is in the group file');
+        $content = preg_replace(
+            '~(<title><!\[CDATA\[Q02\]\]></title>.*?<relevance>)<!\[CDATA\[1\]\]>~s',
+            '$1<![CDATA[Q4411.NAOK == "x"]]>',
+            $content,
+            1,
+            $count
+        );
+        $this->assertSame(1, $count, 'The relevance of Q02 is in the group file');
+        $content = str_replace('<title><![CDATA[mc4411]]></title>', '<title><![CDATA[Q4411]]></title>', $content);
+        $groupFile = self::$tempFolder . '/' . uniqid('import_code_clash_') . '.lsg';
+        file_put_contents($groupFile, $content);
+        $surveyId = $this->importOtherSurvey(self::$surveysFolder . '/limesurvey_survey_186734.lss');
+        try {
+            $results = XMLImportGroup($groupFile, $surveyId, false);
+
+            $this->assertArrayNotHasKey('fatalerror', $results);
+            $q02 = $this->questionOf($surveyId, 'Q02');
+            $this->assertSame('Q' . $q02->qid . '.NAOK == "x"', $q02->relevance);
+        } finally {
+            $this->deleteSurvey($surveyId);
+        }
+    }
+
+    /**
+     * Imports a survey where q1 is coded like the new field name of q2 and q2 refers to its old field name Q5000,
+     * as when the import gives q2 an ID that is the number in the code of another question.
+     *
+     * @return array{0: int, 1: Question} The survey ID and q2
+     */
+    private function importSurveyWithNewFieldNameClash(): array
+    {
+        $surveyId = $this->importOtherSurvey(self::$surveysFolder . '/limesurvey_survey_186734.lss');
+        $q1 = $this->questionOf($surveyId, 'q1');
+        $q2 = $this->questionOf($surveyId, 'q2');
+        Question::model()->updateByPk($q1->qid, ['title' => 'Q' . $q2->qid]);
+        Question::model()->updateByPk($q2->qid, ['relevance' => 'Q5000.NAOK == "x" or Q5000_Cother.NAOK == "x"']);
+        return [$surveyId, $q2];
+    }
+
+    /**
+     * When the new field name of an imported question is the code of another question, survey import writes the
+     * code of the imported question instead of the bare field name, which would refer to the other question.
+     *
+     * @return void
+     */
+    public function testSurveyImportWritesTheCodeWhenTheNewFieldNameIsAnotherQuestionCode(): void
+    {
+        [$surveyId, $q2] = $this->importSurveyWithNewFieldNameClash();
+        try {
+            replaceImportedSurveyFieldnames($surveyId, ['Q5000' => 'Q' . $q2->qid]);
+
+            $this->assertSame(
+                'q2.NAOK == "x" or Q' . $q2->qid . '_Cother.NAOK == "x"',
+                Question::model()->findByPk($q2->qid)->relevance
+            );
+        } finally {
+            $this->deleteSurvey($surveyId);
+        }
+    }
+
+    /**
+     * When the new field name of an imported question is the code of another question, group import writes the
+     * code of the imported question instead of the bare field name, which would refer to the other question.
+     *
+     * @return void
+     */
+    public function testGroupImportWritesTheCodeWhenTheNewFieldNameIsAnotherQuestionCode(): void
+    {
+        [$surveyId, $q2] = $this->importSurveyWithNewFieldNameClash();
+        try {
+            replaceImportedGroupFieldnames($surveyId, (int) $q2->gid, [5000 => (int) $q2->qid]);
+
+            $this->assertSame(
+                'q2.NAOK == "x" or Q' . $q2->qid . '_Cother.NAOK == "x"',
+                Question::model()->findByPk($q2->qid)->relevance
+            );
+        } finally {
+            $this->deleteSurvey($surveyId);
+        }
+    }
 }

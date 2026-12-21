@@ -650,9 +650,8 @@ function XMLImportGroup($sFullFilePath, $iNewSID, $bTranslateLinksFields, $suppo
     // Update question code references in custom conditions and relevance expressions
     // Restrict to the imported group so expressions/conditions in other groups of the target survey are left untouched.
     replaceExpressionCodes($iNewSID, $aQuestionCodeReplacements, array($newgid));
-    // A bare name that is the code of an imported question means that code: only field names are rewritten.
-    // The codes of the other questions of the survey didn't exist where the group comes from.
-    replaceExpressionFieldnames($newgid, $aQIDReplacements, getSurveyQuestionCodes($iNewSID, $newgid));
+    // Rewrite field names (e.g. Q3011): a bare name that is the code of an imported question means that code
+    replaceImportedGroupFieldnames($iNewSID, $newgid, $aQIDReplacements);
 
     LimeExpressionManager::RevertUpgradeConditionsToRelevance($iNewSID);
     LimeExpressionManager::UpgradeConditionsToRelevance($iNewSID);
@@ -3717,8 +3716,8 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
     LimeExpressionManager::SetSurveyId($iNewSID);
     translateInsertansTags($iNewSID, $iOldSID, $aOldNewFieldmap);
     replaceExpressionCodes($iNewSID, $aQuestionCodeReplacements);
-    // replace field names (e.g. Q3011): an old field name that is a question code means that code, only its forms with a suffix are rewritten
-    replaceExpressionCodes($iNewSID, $aQuestionsMapping, null, array_intersect_key($aQuestionsMapping, getSurveyQuestionCodes($iNewSID)));
+    // Rewrite field names (e.g. Q3011): an old field name that is a question code means that code
+    replaceImportedSurveyFieldnames($iNewSID, $aQuestionsMapping);
     if (count($aQuestionCodeReplacements)) {
         array_unshift($results['importwarnings'], "<span class='warningtitle'>" . gT('Attention: Several question codes were updated. Please check these carefully as the update  may not be perfect with customized expressions.') . '</span>');
     }

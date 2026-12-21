@@ -4314,31 +4314,117 @@ function translateInsertansTags($newsid, $oldsid, $fieldnames)
  * @param array<string, mixed> $aSuffixOnlyCodes Old field names (keys) that are also question codes: only their forms with a field name suffix
  *        (_Cother, _Ccomment, #0…) match. Their subquestion field names (_S<qid>) have their own entries in the code map,
  *        and anything else after the code (e.g. _SQ001) is a subquestion code of the question with that code.
+ * @param bool $bBareOnly Whether only the bare name matches, without any suffix
  * @return string The regular expression part, for the ~ delimiter
  */
-function getExpressionCodePattern($sOldCode, array $aSuffixOnlyCodes)
+function getExpressionCodePattern($sOldCode, array $aSuffixOnlyCodes, $bBareOnly = false)
 {
-    $sEnd = isset($aSuffixOnlyCodes[(string) $sOldCode]) ? '(?=_C|#)' : '(?![a-zA-Z0-9])';
+    if ($bBareOnly) {
+        $sEnd = '(?![a-zA-Z0-9_#])';
+    } else {
+        $sEnd = isset($aSuffixOnlyCodes[(string) $sOldCode]) ? '(?=_C|#)' : '(?![a-zA-Z0-9])';
+    }
     return preg_quote((string) $sOldCode, '~') . $sEnd;
 }
 
 /**
- * Returns the codes of the questions of a survey or of one of its groups (without subquestions).
+ * Returns the question codes of a survey, or of one of its groups, that refer to a field by themselves in expressions:
+ * the codes of the questions with a single field (Q<qid>). The code of e.g. a multiple choice question only refers to
+ * fields with a subquestion code (code_SQ001), so the same name as a bare field name still means that field.
  *
  * @param int $iSurveyID The survey ID
  * @param int|null $iGroupID Only the questions of this group, all groups if null
- * @return array<string, true> Question code => true
+ * @return array<string, int> Question code => question ID
  */
 function getSurveyQuestionCodes($iSurveyID, $iGroupID = null)
 {
     $command = Yii::app()->db->createCommand()
-        ->select('title')
+        ->select('qid, title')
         ->from('{{questions}}')
         ->where('sid = :sid AND parent_qid = 0', [':sid' => (int) $iSurveyID]);
     if ($iGroupID !== null) {
         $command->andWhere('gid = :gid', [':gid' => (int) $iGroupID]);
     }
-    return array_fill_keys($command->queryColumn(), true);
+    $titles = array_column($command->queryAll(), 'title', 'qid');
+    $survey = Survey::model()->findByPk($iSurveyID);
+    $codes = [];
+    foreach (createFieldMap($survey, 'short', true, false, $survey->language) as $fieldname => $field) {
+        if (!empty($field['qid']) && $fieldname === 'Q' . $field['qid'] && isset($titles[$field['qid']])) {
+            $codes[$titles[$field['qid']]] = (int) $field['qid'];
+        }
+    }
+    return $codes;
+}
+
+/**
+ * Returns the codes to write instead of new bare field names that are the code of another question: such a bare
+ * field name would refer to that other question, while the code of the imported question refers to its field.
+ *
+ * @param array<string, string> $aFieldnameMap Old field name => new field name (Q<qid>) of the imported questions
+ * @param array<string, int> $aQuestionCodes The question codes of the survey, see getSurveyQuestionCodes()
+ * @return array<string, string> Old field name => code of the imported question
+ */
+function getImportedFieldnameCodes(array $aFieldnameMap, array $aQuestionCodes)
+{
+    $aCodeByQid = array_flip($aQuestionCodes);
+    $aResult = [];
+    foreach ($aFieldnameMap as $sOldFieldname => $sNewFieldname) {
+        if (
+            preg_match('/^Q(\d+)$/', (string) $sNewFieldname, $aMatch)
+            && isset($aQuestionCodes[$sNewFieldname], $aCodeByQid[(int) $aMatch[1]])
+            && $aQuestionCodes[$sNewFieldname] !== (int) $aMatch[1]
+        ) {
+            $aResult[$sOldFieldname] = $aCodeByQid[(int) $aMatch[1]];
+        }
+    }
+    return $aResult;
+}
+
+/**
+ * Rewrites the old field names (Q<qid>) in the expressions of an imported survey to the new ones.
+ * An old field name that is a question code means that code: only its forms with a suffix are rewritten.
+ * A new bare field name that is the code of another question is written as the code of the imported question.
+ *
+ * @param int $iSurveyID The survey ID
+ * @param array<string, string> $aQuestionsMapping Old field name => new field name, of questions and subquestions
+ * @return void
+ */
+function replaceImportedSurveyFieldnames($iSurveyID, array $aQuestionsMapping)
+{
+    $aQuestionCodes = getSurveyQuestionCodes($iSurveyID);
+    $aBareCodes = getImportedFieldnameCodes(array_diff_key($aQuestionsMapping, $aQuestionCodes), $aQuestionCodes);
+    if ($aBareCodes) {
+        replaceExpressionCodes($iSurveyID, $aBareCodes, null, [], true);
+    }
+    replaceExpressionCodes($iSurveyID, $aQuestionsMapping, null, $aQuestionCodes + $aBareCodes);
+}
+
+/**
+ * Rewrites the old field names (Q<qid>) in the expressions of an imported group to the new ones.
+ * An old field name that is the code of a question of the group means that code (the codes of the other questions
+ * didn't exist where the group comes from). A new bare field name that is the code of another question of the
+ * survey is written as the code of the imported question.
+ *
+ * @param int $iSurveyID The survey ID
+ * @param int $iGroupID The ID of the imported group
+ * @param array<int|string, int|string> $aQIDReplacements Old question ID => new question ID
+ * @return void
+ */
+function replaceImportedGroupFieldnames($iSurveyID, $iGroupID, array $aQIDReplacements)
+{
+    $aGroupCodes = getSurveyQuestionCodes($iSurveyID, $iGroupID);
+    $aFieldnameMap = [];
+    foreach ($aQIDReplacements as $iOldQid => $iNewQid) {
+        if (!isset($aGroupCodes['Q' . $iOldQid])) {
+            $aFieldnameMap['Q' . $iOldQid] = 'Q' . $iNewQid;
+        }
+    }
+    replaceExpressionFieldnames(
+        $iGroupID,
+        $aQIDReplacements,
+        $aGroupCodes,
+        getImportedFieldnameCodes($aFieldnameMap, getSurveyQuestionCodes($iSurveyID))
+    );
 }
 
 /**
@@ -4348,9 +4434,10 @@ function getSurveyQuestionCodes($iSurveyID, $iGroupID = null)
 * @param array $aCodeMap The codemap array (old_code=>new_code)
 * @param int[]|null $aRestrictToGids When set, only questions/groups in these group IDs are updated (e.g. when importing a single group). The survey end text is left untouched in that case.
 * @param array<string, mixed> $aSuffixOnlyCodes Old field names (keys) that are also question codes: they are only replaced in their forms with a suffix (e.g. Q12_Cother), as the bare name means the question code
+* @param bool $bBareOnly Whether only the bare old codes are replaced, not their forms with a suffix
 * @return void
 */
-function replaceExpressionCodes($iSurveyID, $aCodeMap, $aRestrictToGids = null, array $aSuffixOnlyCodes = [])
+function replaceExpressionCodes($iSurveyID, $aCodeMap, $aRestrictToGids = null, array $aSuffixOnlyCodes = [], $bBareOnly = false)
 {
     $bRestrictToGroups = is_array($aRestrictToGids);
     $questionCriteria = new CDbCriteria();
@@ -4364,7 +4451,7 @@ function replaceExpressionCodes($iSurveyID, $aCodeMap, $aRestrictToGids = null, 
         foreach ($aCodeMap as $sOldCode => $sNewCode) {
             // Don't search/replace old codes that are too short or were numeric (because they would not have been usable in EM expressions anyway)
             if (strlen((string) $sOldCode) > 1 && !is_numeric($sOldCode)) {
-                $sOldCode = getExpressionCodePattern($sOldCode, $aSuffixOnlyCodes);
+                $sOldCode = getExpressionCodePattern($sOldCode, $aSuffixOnlyCodes, $bBareOnly);
                 $arQuestion->relevance = preg_replace("~\b{$sOldCode}~", (string) $sNewCode, (string) $arQuestion->relevance, -1, $iCount);
                 $bModified = $bModified || $iCount;
             }
@@ -4377,7 +4464,7 @@ function replaceExpressionCodes($iSurveyID, $aCodeMap, $aRestrictToGids = null, 
             foreach ($aCodeMap as $sOldCode => $sNewCode) {
                 // Don't search/replace old codes that are too short or were numeric (because they would not have been usable in EM expressions anyway)
                 if (strlen((string) $sOldCode) > 1 && !is_numeric($sOldCode[0])) {
-                    $sOldCode = getExpressionCodePattern($sOldCode, $aSuffixOnlyCodes);
+                    $sOldCode = getExpressionCodePattern($sOldCode, $aSuffixOnlyCodes, $bBareOnly);
                     // The following regex only matches the last occurrence of the old code within each pair of brackets, so we apply the replace recursively
                     // to catch all occurrences.
                     $arQuestionLS->question = recursive_preg_replace("~{[^}]*\K{$sOldCode}(?=[^}]*?})~", $sNewCode, $arQuestionLS->question, -1, $iCount);
@@ -4403,7 +4490,7 @@ function replaceExpressionCodes($iSurveyID, $aCodeMap, $aRestrictToGids = null, 
                     if (strlen((string) $sOldCode) <= 1 || is_numeric($sOldCode)) {
                         continue;
                     }
-                    $sOldCode = getExpressionCodePattern($sOldCode, $aSuffixOnlyCodes);
+                    $sOldCode = getExpressionCodePattern($sOldCode, $aSuffixOnlyCodes, $bBareOnly);
                     $defaultValueL10n->defaultvalue = recursive_preg_replace("~{[^}]*\K{$sOldCode}(?=[^}]*?})~", $sNewCode, $defaultValueL10n->defaultvalue, -1, $iCount);
                     $bModified = $bModified || $iCount;
                 }
@@ -4422,7 +4509,7 @@ function replaceExpressionCodes($iSurveyID, $aCodeMap, $aRestrictToGids = null, 
     foreach ($arGroups as $arGroup) {
         $bModified = false;
         foreach ($aCodeMap as $sOldCode => $sNewCode) {
-            $sOldCode = getExpressionCodePattern($sOldCode, $aSuffixOnlyCodes);
+            $sOldCode = getExpressionCodePattern($sOldCode, $aSuffixOnlyCodes, $bBareOnly);
             $arGroup->grelevance = preg_replace("~\b{$sOldCode}~", (string) $sNewCode, (string) $arGroup->grelevance, -1, $iCount);
             $bModified = $bModified || $iCount;
         }
@@ -4431,7 +4518,7 @@ function replaceExpressionCodes($iSurveyID, $aCodeMap, $aRestrictToGids = null, 
         }
         foreach ($arGroup->questiongroupl10ns as $arQuestionGroupLS) {
             foreach ($aCodeMap as $sOldCode => $sNewCode) {
-                $sOldCode = getExpressionCodePattern($sOldCode, $aSuffixOnlyCodes);
+                $sOldCode = getExpressionCodePattern($sOldCode, $aSuffixOnlyCodes, $bBareOnly);
                 $arQuestionGroupLS->description = recursive_preg_replace("~{[^}]*\K{$sOldCode}(?=[^}]*?})~", $sNewCode, $arQuestionGroupLS->description, -1, $iCount);
                 $bModified = $bModified || $iCount;
             }
@@ -4449,7 +4536,7 @@ function replaceExpressionCodes($iSurveyID, $aCodeMap, $aRestrictToGids = null, 
                 if (strlen((string) $sOldCode) <= 1 || is_numeric($sOldCode)) {
                     continue;
                 }
-                $sOldCode = getExpressionCodePattern($sOldCode, $aSuffixOnlyCodes);
+                $sOldCode = getExpressionCodePattern($sOldCode, $aSuffixOnlyCodes, $bBareOnly);
                 $surveyLanguageSetting->surveyls_endtext = recursive_preg_replace("~{[^}]*\K{$sOldCode}(?=[^}]*?})~", $sNewCode, $surveyLanguageSetting->surveyls_endtext, -1, $iCount);
                 $bModified = $bModified || $iCount;
             }
@@ -4470,22 +4557,27 @@ function replaceExpressionCodes($iSurveyID, $aCodeMap, $aRestrictToGids = null, 
  * @param string|int $rawReplace the qid of the value to replace the needle
  * @param array<string, mixed> $questionCodes Question codes (keys) of the survey, empty when the string only holds field names
  * @param array<int|string, mixed> $importedQids Old and new IDs (keys) of the imported questions and subquestions
+ * @param string|null $bareReplace What to write for the bare field name instead of the new one (the code of the
+ *        imported question when the new field name is the code of another question), null for the new field name
  * @return string|false the changed string, false if it was empty
  */
-function replaceFieldnameMatches(string|null $haystack, string|int $rawNeedle, string|int $rawReplace, array $questionCodes = [], array $importedQids = [])
+function replaceFieldnameMatches(string|null $haystack, string|int $rawNeedle, string|int $rawReplace, array $questionCodes = [], array $importedQids = [], $bareReplace = null)
 {
     if (!$haystack) {
         return false;
     }
     return preg_replace_callback(
         "/Q{$rawNeedle}(?!\d)(?=(_C|#|_S(\d+))?)/i",
-        function ($matches) use ($questionCodes, $importedQids, $rawReplace) {
+        function ($matches) use ($questionCodes, $importedQids, $rawReplace, $bareReplace) {
+            $suffix = $matches[1] ?? '';
             if (isset($questionCodes[$matches[0]])) {
-                $suffix = $matches[1] ?? '';
                 $subquestionId = $matches[2] ?? '';
                 if ($suffix === '' || ($subquestionId !== '' && !isset($importedQids[$subquestionId]))) {
                     return $matches[0];
                 }
+            }
+            if ($suffix === '' && $bareReplace !== null) {
+                return $bareReplace;
             }
             return "Q{$rawReplace}";
         },
@@ -4499,16 +4591,17 @@ function replaceFieldnameMatches(string|null $haystack, string|int $rawNeedle, s
 * @param integer $iSurveyID The group ID
 * @param array $aQIDReplacements The question ID replacements (old qid => new qid)
 * @param array<string, mixed> $questionCodes Question codes (keys) of the survey: a name that is a code is kept
+* @param array<string, string> $bareCodes Old field name => code to write instead of the new bare field name, see getImportedFieldnameCodes()
 * @return void
 */
-function replaceExpressionFieldnames($iSurveyID, $aQIDReplacements, array $questionCodes = [])
+function replaceExpressionFieldnames($iSurveyID, $aQIDReplacements, array $questionCodes = [], array $bareCodes = [])
 {
     $importedQids = array_fill_keys(array_merge(array_keys($aQIDReplacements), array_values($aQIDReplacements)), true);
     $arQuestions = Question::model()->findAll("gid=:gid", array(':gid' => $iSurveyID));
     foreach ($arQuestions as $arQuestion) {
         $relevance = $arQuestion->relevance;
         foreach ($aQIDReplacements as $sOldFieldname => $sNewFieldname) {
-            $relevance = replaceFieldnameMatches($relevance, $sOldFieldname, $sNewFieldname, $questionCodes, $importedQids);
+            $relevance = replaceFieldnameMatches($relevance, $sOldFieldname, $sNewFieldname, $questionCodes, $importedQids, $bareCodes['Q' . $sOldFieldname] ?? null);
         }
         if ($relevance !== $arQuestion->relevance) {
             $arQuestion->relevance = $relevance;
@@ -4528,8 +4621,8 @@ function replaceExpressionFieldnames($iSurveyID, $aQIDReplacements, array $quest
             $q = $arQuestionLS->question;
             $h = $arQuestionLS->help;
             foreach ($aQIDReplacements as $sOldFieldname => $sNewFieldname) {
-                $q = replaceFieldnameMatches($q, $sOldFieldname, $sNewFieldname, $questionCodes, $importedQids);
-                $h = replaceFieldnameMatches($h, $sOldFieldname, $sNewFieldname, $questionCodes, $importedQids);
+                $q = replaceFieldnameMatches($q, $sOldFieldname, $sNewFieldname, $questionCodes, $importedQids, $bareCodes['Q' . $sOldFieldname] ?? null);
+                $h = replaceFieldnameMatches($h, $sOldFieldname, $sNewFieldname, $questionCodes, $importedQids, $bareCodes['Q' . $sOldFieldname] ?? null);
             }
             if (($arQuestionLS->question !== $q) || ($arQuestionLS->help !== $h)) {
                 $arQuestionLS->question = $q;
@@ -4546,7 +4639,7 @@ function replaceExpressionFieldnames($iSurveyID, $aQIDReplacements, array $quest
             foreach ($defaultValue->defaultvaluel10ns as $defaultValueL10n) {
                 $d = $defaultValueL10n->defaultvalue;
                 foreach ($aQIDReplacements as $sOldFieldname => $sNewFieldname) {
-                    $d = replaceFieldnameMatches($d, $sOldFieldname, $sNewFieldname, $questionCodes, $importedQids);
+                    $d = replaceFieldnameMatches($d, $sOldFieldname, $sNewFieldname, $questionCodes, $importedQids, $bareCodes['Q' . $sOldFieldname] ?? null);
                 }
                 if ($defaultValueL10n->defaultvalue !== $d) {
                     $defaultValueL10n->defaultvalue = $d;
@@ -4559,7 +4652,7 @@ function replaceExpressionFieldnames($iSurveyID, $aQIDReplacements, array $quest
     foreach ($arGroups as $arGroup) {
         $g = $arGroup->grelevance;
         foreach ($aQIDReplacements as $sOldFieldname => $sNewFieldname) {
-            $g = replaceFieldnameMatches($g, $sOldFieldname, $sNewFieldname, $questionCodes, $importedQids);
+            $g = replaceFieldnameMatches($g, $sOldFieldname, $sNewFieldname, $questionCodes, $importedQids, $bareCodes['Q' . $sOldFieldname] ?? null);
         }
         if ($arGroup->grelevance !== $g) {
             $arGroup->grelevance = $g;
@@ -4568,7 +4661,7 @@ function replaceExpressionFieldnames($iSurveyID, $aQIDReplacements, array $quest
         foreach ($arGroup->questiongroupl10ns as $arQuestionGroupLS) {
             $d = $arQuestionGroupLS->description;
             foreach ($aQIDReplacements as $sOldFieldname => $sNewFieldname) {
-                $d = replaceFieldnameMatches($d, $sOldFieldname, $sNewFieldname, $questionCodes, $importedQids);
+                $d = replaceFieldnameMatches($d, $sOldFieldname, $sNewFieldname, $questionCodes, $importedQids, $bareCodes['Q' . $sOldFieldname] ?? null);
             }
             if ($arQuestionGroupLS->description !== $d) {
                 $arQuestionGroupLS->description = $d;
@@ -4581,7 +4674,7 @@ function replaceExpressionFieldnames($iSurveyID, $aQIDReplacements, array $quest
     foreach ($surveyLanguageSettings as $surveyLanguageSetting) {
         $se = $surveyLanguageSetting->surveyls_endtext;
         foreach ($aQIDReplacements as $sOldFieldname => $sNewFieldname) {
-            $se = replaceFieldnameMatches($se, $sOldFieldname, $sNewFieldname, $questionCodes, $importedQids);
+            $se = replaceFieldnameMatches($se, $sOldFieldname, $sNewFieldname, $questionCodes, $importedQids, $bareCodes['Q' . $sOldFieldname] ?? null);
         }
         if ($surveyLanguageSetting->surveyls_endtext !== $se) {
             $surveyLanguageSetting->surveyls_endtext = $se;

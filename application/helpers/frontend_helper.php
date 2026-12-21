@@ -945,6 +945,7 @@ function getPrefillFieldname($name, array $fieldMap, array $questionCodes)
 /**
  * Prefill startvalues from command line param, named like a question code or a field name.
  * A question code takes precedence over the same field name of another question, as in expressions.
+ * Pass-through parameters with a target question are left to checkPassthruLabel(), which only fills that question.
  * @param integer $surveyid The survey ID
  * @return void
  */
@@ -968,6 +969,12 @@ function prefillFromCommandLine($surveyid)
     if (in_array($request->getRequestType(), ['GET', 'POST'])) {
         $getValues = array_diff_key($request->getQueryParams(), array_combine($reservedGetValues, $reservedGetValues));
         if (!empty($getValues)) {
+            // A pass-through parameter with a target question only fills that question, see checkPassthruLabel()
+            foreach (SurveyURLParameter::model()->findAllByAttributes(['sid' => (int) $surveyid]) as $urlParameter) {
+                if (!empty($urlParameter->targetqid)) {
+                    unset($getValues[$urlParameter->parameter]);
+                }
+            }
             $fieldMap = $sessionState->getFieldMap();
             $qcode2sgqa = getPrefillQuestionCodes($fieldMap);
             foreach ($getValues as $k => $v) {

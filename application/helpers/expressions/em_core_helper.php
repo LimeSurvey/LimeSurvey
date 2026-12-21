@@ -3420,6 +3420,8 @@ function exprmgr_listifop($args)
     }
 
     foreach ($args as $sgqa) {
+        // The arguments are field names (e.g. from self.sgqa), also when a field name is the code of another question
+        $sgqa = LimeExpressionManager::getFieldVarName($sgqa);
         $cmpVal = LimeExpressionManager::GetVarAttribute($sgqa, $cmpAttr, null, -1, -1);
         $match = false;
 

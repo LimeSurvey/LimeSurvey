@@ -238,4 +238,20 @@ class QuestionCodeFieldNameClashTest extends TestBaseClass
 
         $this->assertSame('Q' . self::$second->qid, $name);
     }
+
+    /**
+     * listifop() gets field names (e.g. from self.sgqa): a field name that is the code of another question still
+     * means the field.
+     *
+     * @return void
+     */
+    public function testListifopReadsTheFieldNotTheQuestionWithThatCode(): void
+    {
+        $fieldName = 'Q' . self::$second->qid;
+
+        $this->assertSame(
+            (string) self::$second->qid,
+            (string) exprmgr_listifop(['qid', '==', self::$second->qid, 'qid', ',', $fieldName])
+        );
+    }
 }

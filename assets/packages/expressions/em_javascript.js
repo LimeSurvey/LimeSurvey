@@ -651,6 +651,26 @@ function LEMlist()
 }
 
 /**
+ * Returns the name to look up a field name given as a value (e.g. the result of self.sgqa) with: the field name,
+ * or another name of the same field when the field name is the code of another question (codes come first).
+ * @param {string} sgqa The field name, e.g. Q12
+ * @return {string} A name that refers to that field
+ */
+function LEMfieldNameAlias(sgqa)
+{
+    var jsName = 'java' + sgqa;
+    if (LEMalias2varName[sgqa] === jsName || typeof LEMvarNameAttr[jsName] === 'undefined') {
+        return sgqa;
+    }
+    for (var alias in LEMalias2varName) {
+        if (LEMalias2varName[alias] === jsName && alias.indexOf(':') === -1) {
+            return alias;
+        }
+    }
+    return sgqa;
+}
+
+/**
  * Implementation of listifop( cmpAttr, op, value, retAttr, glue, sgqa1, ..., sgqaN )
  * Returns a list of retAttr from sgqa1...sgqaN which pass the critiera (cmpAttr op value)
  */
@@ -678,7 +698,7 @@ function LEMlistifop()
     }
 
     for ( i=5; i < arguments.length; ++i ) {
-        var sgqa = arguments[i];
+        var sgqa = LEMfieldNameAlias(arguments[i]);
         var cmpVal = LEMval( sgqa +"."+ cmpAttr ); // Equal to LimeExpressionManager::GetVarAttribute($sgqa,$cmpAttr,null,-1,-1) ?
         var match = false;
 

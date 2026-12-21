@@ -9698,6 +9698,23 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     }
 
     /**
+     * Returns the name to look up a field name given as a value (e.g. the result of self.sgqa in listifop()) with:
+     * the field name, or the field's question code when the field name is the code of another question.
+     *
+     * @param string $fieldname Field name, e.g. Q12
+     * @return string A name that refers to that field
+     */
+    public static function getFieldVarName($fieldname)
+    {
+        $LEM = self::singleton();
+        $fieldname = (string) $fieldname;
+        if (!isset($LEM->knownVars[$fieldname]['qcode'])) {
+            return $fieldname;
+        }
+        return $LEM->getGeneratedVarName($fieldname, $LEM->knownVars[$fieldname]['qcode']);
+    }
+
+    /**
      * Returns an attribute of a variable, or its value when $attr is 'code' or similar.
      *
      * @param string $name Variable name, optionally followed by ".attribute"
