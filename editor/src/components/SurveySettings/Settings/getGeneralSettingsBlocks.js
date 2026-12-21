@@ -212,6 +212,12 @@ export const getGeneralSettingsBlocks = () => ({
       },
       GSID: {
         keyPath: 'gsid',
+        // Moving the survey to another group can give other users access to it
+        disableCondition: {
+          check: (globalStates) =>
+            globalStates[STATES.SURVEY]?.survey?.canChangeSurveyGroup === false,
+          message: t('No permission'),
+        },
         props: {
           id: 'gsid',
           mainText: t('Group'),
