@@ -119,9 +119,9 @@ export const TopBar = ({
     update({ code: surveyCode })
   }
 
-  const handleSurveySwitch = async (e) => {
-    //what is going on here?
-    navigate(`/survey/${e.target.value}`)
+  // Opens the survey chosen in the title's survey menu
+  const handleSurveySwitch = (sid) => {
+    navigate(`/survey/${sid}`)
   }
 
   const triggerPublish = () => {

@@ -41,18 +41,36 @@
       }
     }
 
-    .form-select-top-bar {
-      position: absolute;
+    // The chevron after the survey title opens the menu of surveys
+    .survey-switch-toggle {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 4px;
+      padding: 2px 4px;
       border: none;
-      outline: none;
-      // The select lies under the survey title, which shows the text. Its own text must not be seen:
-      // White text was only hidden on the white page, not in the dark mode
-      color: transparent;
-      z-index: 1;
+      color: $g-700;
+      text-decoration: none;
+      border-radius: $border-radius;
 
-      option {
-        color: $text-black;
+      &::after {
+        display: none;
       }
+
+      &:hover,
+      &[aria-expanded='true'] {
+        background-color: $g-200;
+        color: $black;
+      }
+
+      i::before {
+        font-size: 16px;
+      }
+    }
+
+    .survey-switch-menu {
+      max-height: 60vh;
+      overflow-y: auto;
+      font-size: $font-size-sm;
     }
   }
 

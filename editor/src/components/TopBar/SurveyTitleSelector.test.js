@@ -2,7 +2,7 @@
 import 'tests/mocks'
 
 import { useState } from 'react'
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 
 import { renderWithProviders, setAppState } from 'tests/testUtils'
 import { STATES } from 'helpers'
@@ -169,5 +169,32 @@ describe('SurveyCodeForm', () => {
 
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(onSave).toHaveBeenCalledWith('調査')
+  })
+})
+
+describe('SurveyTitleSelector survey menu', () => {
+  const surveyList = [makeSurvey(1), makeSurvey(2)]
+  const getMenuEntry = (name) =>
+    within(document.querySelector('.survey-switch-menu')).getByRole('button', {
+      name,
+    })
+
+  test('The chevron opens the list of surveys with the current one marked', async () => {
+    await renderSelector({ surveyList })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Surveys' }))
+
+    expect(getMenuEntry('Survey 1')).toHaveAttribute('aria-current', 'page')
+    expect(getMenuEntry('Survey 2')).toBeVisible()
+  })
+
+  test('Choosing a survey switches to it', async () => {
+    const handleSurveySwitch = jest.fn()
+    await renderSelector({ surveyList, handleSurveySwitch })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Surveys' }))
+    fireEvent.click(getMenuEntry('Survey 2'))
+
+    expect(handleSurveySwitch).toHaveBeenCalledWith('2')
   })
 })
