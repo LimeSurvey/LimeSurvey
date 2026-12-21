@@ -11,7 +11,7 @@ import {
   getSiteUrl,
   STATES,
 } from 'helpers'
-import { useAppState, useBuffer } from 'hooks'
+import { useAppState, useBuffer, useQuestionGroupPermissions } from 'hooks'
 import { ContentEditor } from 'components/UIComponents'
 import { Dropdown } from 'components/UIComponents/Dropdown/Dropdown'
 import { ReactComponent as DownArrow } from 'assets/icons/down-arrow.svg'
@@ -37,15 +37,14 @@ export const QuestionGroupHeader = ({
   const { addToBuffer } = useBuffer()
 
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
+  const { mayDuplicate, mayDelete } = useQuestionGroupPermissions()
 
   const menuItems = getQuestionGroupMenuItems({
     onDuplicate: () => duplicateGroup(),
     onDelete: () => deleteGroup(),
     isSurveyActive,
-    hasSurveyUpdatePermission,
+    mayDuplicate,
+    mayDelete,
   })
 
   const openQuestionGroupPreview = () => {
