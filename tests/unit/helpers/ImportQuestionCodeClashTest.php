@@ -9,7 +9,8 @@ use Yii;
 /**
  * Importing gives every question a new ID, so the field names (Q<qid>) in expressions are rewritten.
  * A question code that looks like an old field name (a question coded Q1912 while another question had ID 1912)
- * is a code, as in ExpressionManager, and must not be rewritten. Field names with a suffix still are.
+ * is a code, as in ExpressionManager, and must not be rewritten, nor its subquestion codes (Q1912_SQ001, Q1912_S5).
+ * Field names with a suffix (Q1912_Cother) still are.
  *
  * @group em
  */
@@ -17,7 +18,7 @@ class ImportQuestionCodeClashTest extends TestBaseClass
 {
     /**
      * Imports the survey (q1 Yes/No, q2 long text) with q1 coded like the field name of q2 in the file (Q1912),
-     * and a relevance on q2 that uses that code and a field name with a suffix.
+     * and a relevance on q2 that uses that code, subquestion codes of it and a field name with a suffix.
      *
      * @return void
      */
@@ -30,7 +31,7 @@ class ImportQuestionCodeClashTest extends TestBaseClass
             [
                 '<title><![CDATA[q1]]></title>' => '<title><![CDATA[Q1912]]></title>',
                 '<relevance><![CDATA[q1.NAOK == "Y"]]></relevance>'
-                    => '<relevance><![CDATA[Q1912.NAOK == "Y" or Q1912_Cother.NAOK == "x"]]></relevance>',
+                    => '<relevance><![CDATA[Q1912.NAOK == "Y" or Q1912_Cother.NAOK == "x" or Q1912_SQ001.NAOK == "Y" or Q1912_S5.NAOK == "Y"]]></relevance>',
             ]
         ));
     }
@@ -68,7 +69,7 @@ class ImportQuestionCodeClashTest extends TestBaseClass
     }
 
     /**
-     * Survey import keeps the code Q1912 and rewrites the field name with a suffix to the new ID of q2.
+     * Survey import keeps the code Q1912 and its subquestion codes, and rewrites the field name with a suffix to the new ID of q2.
      *
      * @return void
      */
@@ -76,11 +77,14 @@ class ImportQuestionCodeClashTest extends TestBaseClass
     {
         $q2 = $this->question('q2');
 
-        $this->assertSame('Q1912.NAOK == "Y" or Q' . $q2->qid . '_Cother.NAOK == "x"', $q2->relevance);
+        $this->assertSame(
+            'Q1912.NAOK == "Y" or Q' . $q2->qid . '_Cother.NAOK == "x" or Q1912_SQ001.NAOK == "Y" or Q1912_S5.NAOK == "Y"',
+            $q2->relevance
+        );
     }
 
     /**
-     * Group import keeps the code Q4411 and rewrites the field name with a suffix to the new ID of Q02.
+     * Group import keeps the code Q4411 and its subquestion codes, and rewrites the field name with a suffix to the new ID of Q02.
      *
      * @return void
      */
@@ -89,7 +93,7 @@ class ImportQuestionCodeClashTest extends TestBaseClass
         $content = file_get_contents(self::$dataFolder . '/file_upload/limesurvey_group_472.lsg');
         $content = preg_replace(
             '~(<title><!\[CDATA\[Q02\]\]></title>.*?<relevance>)<!\[CDATA\[1\]\]>~s',
-            '$1<![CDATA[Q4411.NAOK == "Y" or Q4411_Cother.NAOK == "x"]]>',
+            '$1<![CDATA[Q4411.NAOK == "Y" or Q4411_Cother.NAOK == "x" or Q4411_SQ001.NAOK == "Y" or Q4411_S5.NAOK == "Y"]]>',
             $content,
             1,
             $count
@@ -103,7 +107,10 @@ class ImportQuestionCodeClashTest extends TestBaseClass
 
         $this->assertArrayNotHasKey('fatalerror', $results);
         $q02 = $this->question('Q02');
-        $this->assertSame('Q4411.NAOK == "Y" or Q' . $q02->qid . '_Cother.NAOK == "x"', $q02->relevance);
+        $this->assertSame(
+            'Q4411.NAOK == "Y" or Q' . $q02->qid . '_Cother.NAOK == "x" or Q4411_SQ001.NAOK == "Y" or Q4411_S5.NAOK == "Y"',
+            $q02->relevance
+        );
     }
 
     /**
