@@ -70,7 +70,8 @@ class SurveysGroupsController extends SurveyCommonAction
                 );
             } else {
                 $errors = $service->getMessages('error');
-                if (!empty($errors)) {
+                // Input errors are shown in the form's error summary, only other errors need a notification
+                if (!empty($errors) && !$model->hasErrors()) {
                     foreach ($errors as $error) {
                         Yii::app()->setFlashMessage($error->getMessage(), 'error');
                     }
@@ -184,8 +185,6 @@ class SurveysGroupsController extends SurveyCommonAction
             'owner_id' => $model->owner_id == Yii::app()->user->id || Permission::model()->hasGlobalPermission('superadmin', 'read')
         );
 
-        $updateRightsForm = $aData['aRigths']['update'] ? 'surveys-groups-form' : null;
-
         $aData['topbar']['title'] = $aData['pageTitle'];
         $aData['topbar']['rightButtons'] = Yii::app()->getController()->renderPartial(
             '/layouts/partial_topbar/right_close_saveclose_save',
@@ -193,9 +192,10 @@ class SurveysGroupsController extends SurveyCommonAction
                 'isReturnBtn' => true,
                 'returnUrl' => Yii::app()->createUrl("surveyAdministration/listsurveys#surveygroups"),
                 'isCloseBtn' => false,
-                'isSaveBtn' => true,
+                // Users who can't update the group get no save button at all
+                'isSaveBtn' => $aData['aRigths']['update'],
                 'isSaveAndCloseBtn' => false,
-                'formIdSave' => $updateRightsForm,
+                'formIdSave' => 'surveys-groups-form',
             ],
             true
         );

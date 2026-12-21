@@ -3,18 +3,31 @@
  */
 
 /**
- * Enables the save button only on the settings tab, and only for users who may update the group.
- * The permission comes from the data-can-update attribute of the tab list.
+ * Enables the save button only on the settings tab, the other tabs have nothing to save.
+ * Users without update permission get no save button, so there is nothing to change for them.
  *
  * @param {string|undefined} target href of the shown tab, e.g. "#settingsForThisGroup"
  * @return {void}
  */
 function updateSurveyGroupSaveButton(target) {
-    var canUpdate = $('#surveygrouptabsystem').data('can-update') === 1;
-    if (target === '#settingsForThisGroup' && canUpdate) {
-        $('#save-form-button').attr('data-form-id', 'surveys-groups-form').prop('disabled', false);
-    } else { // Other tabs and read-only settings have nothing to save
-        $('#save-form-button').prop('disabled', true);
+    $('#save-form-button').prop('disabled', target !== '#settingsForThisGroup');
+}
+
+/**
+ * Focuses the error summary of the form after the page reloaded with input errors, so screen readers read it.
+ * Works like focusStatusMessage() in adminbasics: a status message or notification keeps the focus,
+ * and the summary is only focused once per page load.
+ *
+ * @return {void}
+ */
+function focusSurveyGroupErrorSummary() {
+    if (document.querySelector('#admin-status-message, #notif-container .alert')) {
+        return;
+    }
+    var summary = document.querySelector('#surveys-groups-form-errors:not([data-announced])');
+    if (summary) {
+        summary.dataset.announced = 'true';
+        summary.focus();
     }
 }
 
@@ -28,10 +41,5 @@ $(function () {
     if ($('#surveygrouptabsystem').length) {
         updateSurveyGroupSaveButton($('#surveygrouptabsystem a[data-bs-toggle="tab"].active').attr('href'));
     }
-
-    // After the page reloaded with input errors, move the focus to the error summary so it is read
-    var $errors = $('#surveys-groups-form-errors');
-    if ($errors.find('.alert').length) {
-        $errors.trigger('focus');
-    }
+    focusSurveyGroupErrorSummary();
 });

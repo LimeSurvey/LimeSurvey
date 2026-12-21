@@ -5,7 +5,7 @@
 ?>
 <div class="row">
     <div class="col-12 list-surveys">
-        <ul class="nav nav-tabs" id="surveygrouptabsystem" role="tablist" aria-label="<?= gT('Survey group') ?>" data-can-update="<?= $aRigths['update'] ? '1' : '0' ?>">
+        <ul class="nav nav-tabs" id="surveygrouptabsystem" role="tablist" aria-label="<?= gT('Survey group') ?>">
             <?php if ($model->hasPermission('group', 'read')) : ?>
                 <li class="nav-item" role="presentation">
                     <a id="settingsForThisGroup-tab" class="nav-link active" href="#settingsForThisGroup" data-bs-toggle="tab" role="tab" aria-controls="settingsForThisGroup" aria-selected="true" tabindex="0">
@@ -62,6 +62,6 @@
     </div>
 </div>
 <?php
-// Enables the save button only on the settings tab and only with update permission (data-can-update)
+// Save button per tab and focus on the error summary, registered once per page (create.php registers it too)
 App()->getClientScript()->registerScriptFile(App()->getConfig('adminscripts') . 'surveysGroups.js', LSYii_ClientScript::POS_BEGIN);
 ?>

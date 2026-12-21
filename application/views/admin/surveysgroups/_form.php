@@ -25,14 +25,12 @@
 
 
     <?php
-    // Focusable: surveysGroups.js moves the focus here after the page reloaded with input errors, so the summary is read
-    App()->getClientScript()->registerScriptFile(App()->getConfig('adminscripts') . 'surveysGroups.js', LSYii_ClientScript::POS_BEGIN);
+    // Focusable like the notifications: surveysGroups.js focuses it after the page reloaded with input errors
+    $this->widget('ext.AlertWidget.AlertWidget', [
+        'errorSummaryModel' => $model,
+        'htmlOptions' => ['id' => 'surveys-groups-form-errors', 'tabindex' => '-1'],
+    ]);
     ?>
-    <div id="surveys-groups-form-errors" tabindex="-1">
-        <?php
-        $this->widget('ext.AlertWidget.AlertWidget', ['errorSummaryModel' => $model]);
-        ?>
-    </div>
 
     <?php echo $form->hiddenField($model, 'owner_id'); ?>
     <?php echo $form->hiddenField($model, 'gsid'); ?>
