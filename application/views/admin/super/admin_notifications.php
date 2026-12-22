@@ -84,7 +84,7 @@
             <li id='notification-divider' class="dropdown-divider" role="none" aria-hidden="true"></li>
 
             <li id='notification-clear-all' role="none">
-                <a href='#'  class="dropdown-item" role="button" onclick='(function() { LS.deleteAllNotifications("<?php echo $clearAllNotificationsUrl ?>", "<?php echo $updateUrl; ?>"); })()' data-params="<?= $clearAllNotificationsParams ?>">
+                <a href='#'  class="dropdown-item" role="button" onclick='(function() { LS.deleteAllNotifications("<?php echo $clearAllNotificationsUrl ?>", "<?php echo $updateUrl; ?>"); })()' data-params="<?= CHtml::encode($clearAllNotificationsParams) ?>">
                     <span class='d-flex align-items-center gap-1'>
                         <span class='ri-delete-bin-fill text-danger'></span>
                         <?php eT('Delete all notifications'); ?>

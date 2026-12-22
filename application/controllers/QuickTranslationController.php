@@ -52,14 +52,15 @@ class QuickTranslationController extends LSBaseController
     }
 
     /**
+     * Show the quick translation page of a survey and save submitted translations
      *
-     *
-     * @param $surveyid
+     * @param int|string $surveyid The survey ID from the request
      * @return void
      * @throws CHttpException
      */
     public function actionIndex($surveyid)
     {
+        $surveyid = (int) $surveyid;
         /* existing + read (survey) already checked in SurveyCommonAction : existing use model : then if surveyid is not valid : return a 404 */
         /* survey : read OK, not survey:translations:read … */
         if (!Permission::model()->hasSurveyPermission($surveyid, 'translations', 'read')) {

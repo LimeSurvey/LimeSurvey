@@ -6,8 +6,9 @@ import { useBuffer, useFocused, useSurvey } from 'hooks'
 import { SideBarHeader } from 'components/SideBar'
 import { SettingsWrapper, Input } from 'components/UIComponents'
 
-import { createBufferOperation } from '../../helpers'
+import { createBufferOperation, STATES } from '../../helpers'
 import { CloseIcon } from '../icons'
+import { PermissionArea } from 'providers/PermissionArea'
 
 // todo: check the correct keys for the attributes
 export const EndScreenSettings = ({ surveyId }) => {
@@ -42,42 +43,45 @@ export const EndScreenSettings = ({ surveyId }) => {
   }
 
   const settings = language ? languageSettings[language] : {}
+  // The end screen texts are survey texts
   return (
-    <div
-      className={classNames('survey-settings')}
-      data-testid="end-screen-settings"
-    >
-      <SideBarHeader className="right-side-bar-header primary">
-        <div
-          onClick={handleOnQuestionCodeClick}
-          className="focused-question-code"
-        >
-          {t('End screen settings')}
-        </div>
-        <Button variant="link" style={{ padding: 0 }} onClick={unFocus}>
-          <CloseIcon className="text-black fill-current" />
-        </Button>
-      </SideBarHeader>
-      <SettingsWrapper simpleSettings={true} isDefaultOpen={true}>
-        <Input
-          dataTestId="end-screen-button-title"
-          onChange={({ target: { value } }) =>
-            handleUpdate({ urlDescription: value })
-          }
-          value={settings.urlDescription}
-          labelText={t('URL description:')}
-          className="ms-3 mt-3"
-          noPermissionDisabled={true}
-        />
-        <Input
-          dataTestId="end-screen-forwarding-button-url"
-          onChange={({ target: { value } }) => handleUpdate({ url: value })}
-          value={settings.url}
-          labelText={t('End url')}
-          className="ms-3 mt-3"
-          noPermissionDisabled={true}
-        />
-      </SettingsWrapper>
-    </div>
+    <PermissionArea permission={STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION}>
+      <div
+        className={classNames('survey-settings')}
+        data-testid="end-screen-settings"
+      >
+        <SideBarHeader className="right-side-bar-header primary">
+          <div
+            onClick={handleOnQuestionCodeClick}
+            className="focused-question-code"
+          >
+            {t('End screen settings')}
+          </div>
+          <Button variant="link" style={{ padding: 0 }} onClick={unFocus}>
+            <CloseIcon className="text-black fill-current" />
+          </Button>
+        </SideBarHeader>
+        <SettingsWrapper simpleSettings={true} isDefaultOpen={true}>
+          <Input
+            dataTestId="end-screen-button-title"
+            onChange={({ target: { value } }) =>
+              handleUpdate({ urlDescription: value })
+            }
+            value={settings.urlDescription}
+            labelText={t('URL description:')}
+            className="ms-3 mt-3"
+            noPermissionDisabled={true}
+          />
+          <Input
+            dataTestId="end-screen-forwarding-button-url"
+            onChange={({ target: { value } }) => handleUpdate({ url: value })}
+            value={settings.url}
+            labelText={t('End url')}
+            className="ms-3 mt-3"
+            noPermissionDisabled={true}
+          />
+        </SettingsWrapper>
+      </div>
+    </PermissionArea>
   )
 }

@@ -125,7 +125,6 @@ export const getPrivacyPolicySettingsBlocks = () => ({
           id: 'datasecurity-language',
           mainText: t('Language'),
           childComponent: Select,
-          noPermissionDisabled: true,
           childOnNewLine: true,
           dataTestId: 'datasecurity-language',
         },
