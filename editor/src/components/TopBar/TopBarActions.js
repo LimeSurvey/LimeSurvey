@@ -19,6 +19,7 @@ import { PluginSlot } from 'plugins/PluginSlot'
 import { ActionButton } from './Button/ActionButton'
 import { TopBarQuestionInserter } from './TopBarQuestionInserter'
 import { ImportSurveyModal } from 'components/ImportSurvey'
+import { ImportQuestion } from 'components/ImportQuestion'
 
 export const TopBarActions = ({
   surveyId,
@@ -221,6 +222,7 @@ export const TopBarActions = ({
           )}
         </div>
       </div>
+      {survey.sid && <ImportQuestion surveyId={survey.sid} />}
       <ImportSurveyModal
         maxFileSize={siteSettings.maximumFileUploadSize}
         show={showImportSurveyModal}

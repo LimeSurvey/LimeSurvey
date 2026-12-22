@@ -1,4 +1,4 @@
-import React, { useEffect, useId } from 'react'
+import React, { useEffect, useId, useRef } from 'react'
 import { mapValues, pick } from 'lodash'
 import AddCircleFillIcon from 'remixicon-react/AddCircleFillIcon'
 
@@ -61,21 +61,30 @@ export const TopBarQuestionInserter = ({ surveyID }) => {
     false
   )
   const titleId = useId()
+  const isOpeningImport = useRef(false)
+
+  useEffect(
+    () => () => {
+      if (!isOpeningImport.current) {
+        setInserterOpener(null)
+      }
+    },
+    []
+  )
 
   const closeInserter = () => {
     setIsAddingQuestionOrGroup(false)
     focusQuestionInserterOpener(inserterOpener)
   }
 
-  useEffect(() => () => setInserterOpener(null), [])
-
   const handleKeyDown = (event) => {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
       closeInserter()
     }
   }
 
   const openImportQuestion = () => {
+    isOpeningImport.current = true
     setIsAddingQuestionOrGroup(false)
     setIsImportingQuestion(true)
   }

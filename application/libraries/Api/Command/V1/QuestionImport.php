@@ -146,7 +146,7 @@ class QuestionImport implements CommandInterface
 
             if (isset($result['fatalerror'])) {
                 return $this->responseFactory->makeErrorBadRequest(
-                    $this->error('QUESTION_IMPORT_FAILED', (string) $result['fatalerror'])
+                    $this->error('QUESTION_IMPORT_FAILED', $this->toPlainText((string) $result['fatalerror']))
                 );
             }
 
@@ -181,7 +181,8 @@ class QuestionImport implements CommandInterface
     }
 
     /**
-     * Imports the question file with the classic import helper and clears the cached survey details.
+     * Imports the question file with the classic import helper. The cached survey details are cleared
+     * also when the import fails halfway, as rows may have been saved already.
      *
      * @param string $path Path of the LSQ file
      * @param int $surveyId Id of the target survey
@@ -192,10 +193,26 @@ class QuestionImport implements CommandInterface
     protected function importFile(string $path, int $surveyId, int $groupId, array $options): array
     {
         \Yii::app()->loadHelper('admin.import');
-        $result = XMLImportQuestion($path, $surveyId, $groupId, $options);
-        fixLanguageConsistency($surveyId);
-        $this->surveyDetailService->removeCache($surveyId);
-        return $result;
+        try {
+            $result = XMLImportQuestion($path, $surveyId, $groupId, $options);
+            fixLanguageConsistency($surveyId);
+            return $result;
+        } finally {
+            $this->surveyDetailService->removeCache($surveyId);
+        }
+    }
+
+    /**
+     * Turns an error message of the classic import, which can be HTML, into plain text.
+     *
+     * @param string $message The error message
+     * @return string The message without tags and entities, on one line
+     */
+    private function toPlainText(string $message): string
+    {
+        $text = strip_tags((string) preg_replace('/<(br|\/p|\/li)\b[^>]*>/i', ' ', $message));
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return trim((string) preg_replace('/\s+/u', ' ', $text));
     }
 
     /**

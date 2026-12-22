@@ -99,6 +99,72 @@
   }
 }
 
+.import-question-modal {
+  .modal-title {
+    font-size: 24px;
+    font-weight: $font-weight-normal;
+    letter-spacing: -0.408px;
+    line-height: 32px;
+  }
+
+  .modal-body {
+    padding-top: 0;
+  }
+
+  .form-label {
+    color: $g-900;
+    font-size: 12px;
+    font-weight: $font-weight-semibold;
+    letter-spacing: -0.204px;
+    line-height: 16px;
+  }
+
+  .modal-footer .btn {
+    font-size: 14px;
+    font-weight: $font-weight-500;
+    letter-spacing: -0.21px;
+    line-height: 20px;
+  }
+
+  .file-drop-zone {
+    border: 1px dashed $g-700;
+    border-radius: 4px;
+    height: 80px;
+    min-height: 0;
+    padding: 3px;
+
+    &:focus-within:not(.file-drop-zone--active) {
+      background: $g-100;
+      border-color: $g-700;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $grape;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.import-question-modal__description {
+  color: $g-900;
+  font-size: 14px;
+  letter-spacing: -0.238px;
+  line-height: 20px;
+  margin-bottom: 24px;
+}
+
+.import-question-modal__toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.import-question-modal__waiting {
+  color: $g-700;
+  font-size: 14px;
+}
+
 .import-survey-summary {
   > p {
     font-size: 16px;

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { cloneDeep } from 'lodash'
 
@@ -136,6 +136,25 @@ describe('TopBarQuestionInserter', () => {
 
     afterEach(() => {
       opener.remove()
+    })
+
+    test('Should forget the add button that opened it when closed', () => {
+      cleanup()
+
+      expect(mockSetAppState).toHaveBeenCalledWith(
+        STATES.QUESTION_INSERTER_OPENER,
+        null
+      )
+    })
+
+    test('Should keep the add button for the import modal to focus', async () => {
+      await userEvent.click(screen.getByTestId('question-inserter-import'))
+      cleanup()
+
+      expect(mockSetAppState).not.toHaveBeenCalledWith(
+        STATES.QUESTION_INSERTER_OPENER,
+        null
+      )
     })
 
     test('Should focus the search field when opened', () => {

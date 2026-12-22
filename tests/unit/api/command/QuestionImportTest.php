@@ -204,6 +204,22 @@ class QuestionImportTest extends TestBaseClass
     }
 
     /**
+     * The HTML error summary of a question that couldn't be saved is returned as plain text.
+     *
+     * @return void
+     */
+    public function testHtmlImportErrorGivesPlainTextMessage(): void
+    {
+        $command = $this->makeCommand($this->mockSurvey(false), $this->mockGroup(true), $this->mockPermission(true));
+        $command->importResult = [
+            'fatalerror' => "<div class=\"errorSummary\"><p>Not imported:</p>\n<ul><li>Code &quot;Q1&quot; is in use.</li>\n</ul></div>",
+        ];
+        $response = $command->run(new Request(['_id' => 123, 'gid' => 5]));
+
+        $this->assertSame('Not imported: Code "Q1" is in use.', $response->getData()['error']['message']);
+    }
+
+    /**
      * A successful import gives the new question id and the warnings. Without
      * options, codes aren't renamed and links are converted, as in the classic import.
      *
@@ -306,17 +322,33 @@ class QuestionImportTest extends TestBaseClass
             $group,
             Mockery::mock(SurveyDetailService::class)
         ) extends QuestionImport {
-            /** @var array */
+            /** @var array The result the import gives */
             public $importResult = [];
 
-            /** @var array */
+            /** @var array The survey id, group id and options of each import */
             public $importCalls = [];
 
+            /**
+             * Pretends the uploaded file was moved.
+             *
+             * @param string $source Path of the uploaded file
+             * @param string $destination Path to move the file to
+             * @return bool Always true
+             */
             protected function moveUploadedFile(string $source, string $destination): bool
             {
                 return true;
             }
 
+            /**
+             * Records the import and gives the preset result.
+             *
+             * @param string $path Path of the LSQ file
+             * @param int $surveyId Id of the target survey
+             * @param int $groupId Id of the target group
+             * @param array $options The import options
+             * @return array The preset import result
+             */
             protected function importFile(string $path, int $surveyId, int $groupId, array $options): array
             {
                 $this->importCalls[] = [$surveyId, $groupId, $options];
