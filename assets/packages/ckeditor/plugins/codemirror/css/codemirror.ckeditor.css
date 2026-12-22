@@ -24,16 +24,20 @@
 	background: rgba(255, 150, 0, 0.3);
 }
 
-/* Source Dialog Buttons */
-.searchCodeButton span,
-.replaceCodeButton span,
-.autoFormat span,
-.CommentSelectedRange span,
-.UncommentSelectedRange span,
-.codemirrorAbout span {
+/* Source Dialog Buttons: The icon is a box of its own size in the middle of the button (the margin). The class of the span
+   is needed to win against the padding which the skin gives to the label of a button */
+.searchCodeButton span.cke_dialog_ui_button,
+.replaceCodeButton span.cke_dialog_ui_button,
+.autoFormat span.cke_dialog_ui_button,
+.CommentSelectedRange span.cke_dialog_ui_button,
+.UncommentSelectedRange span.cke_dialog_ui_button,
+.codemirrorAbout span.cke_dialog_ui_button {
+	display: inline-block;
 	width: 16px;
 	height: 16px;
-	margin-left: 6px;
+	margin: 3px 7px;
+	padding: 0;
+	vertical-align: top;
 }
 
 .codemirrorAbout {

@@ -4,6 +4,13 @@
  */
 import LOG from '../components/lslog';
 
+/**
+ * Delay in milliseconds before a tooltip is shown on hover or focus, so tooltips
+ * don't pop up while the pointer only passes over an element.
+ * A data-bs-delay attribute on the element takes precedence.
+ */
+const TOOLTIP_SHOW_DELAY = 500;
+
 const globalWindowMethods = {
     // TODO: It seems below two functions are not used and can be deleted. Please confirm.
     renderBootstrapSwitch : () => {
@@ -45,6 +52,9 @@ const globalWindowMethods = {
             return (tip && tip.classList.contains('tooltip')) ? tip : null;
         };
         const liveTips = new Set();
+
+        // Set as default: also used by tooltips created elsewhere
+        bootstrap.Tooltip.Default.delay = {show: TOOLTIP_SHOW_DELAY, hide: 0};
 
         document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
             const instance = bootstrap.Tooltip.getInstance(el);

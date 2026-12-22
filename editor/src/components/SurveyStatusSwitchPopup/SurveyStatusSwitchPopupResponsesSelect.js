@@ -43,6 +43,8 @@ const SurveyStatusSwitchPopupResponsesSelect = ({
         {t('Import responses from an archived response table')}
       </Form.Label>
       <ReactSelect
+        // The class names of the parts (select__control, ...): the dark mode sets its colours with them
+        classNamePrefix="select"
         classNames={{
           control: () => 'select',
         }}

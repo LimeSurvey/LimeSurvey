@@ -3,9 +3,13 @@
 namespace LimeSurvey\Models\Services\SurveyStatistics\Charts\Questions\Processors;
 
 use CDbConnection;
+use Exception;
+use LSActiveRecord;
+use PDO;
 use LimeSurvey\Models\Services\ResponseFilters\ResolvedFilter;
 use LimeSurvey\Models\Services\ResponseFilters\ResponseFilterSqlBuilder;
 use LimeSurvey\Models\Services\SurveyStatistics\StatisticsResponseFilters;
+use Response;
 use SurveyDynamic;
 
 /**
@@ -17,7 +21,7 @@ use SurveyDynamic;
  *     each return an alias for the requested aggregate (deduplicated).
  *  2. execute() runs the merged SELECT (chunked only when the expression
  *     list is very large), after which value($alias) returns the count.
- * 
+ *
  *  @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  */
 final class ResponseAggregateBatch
@@ -43,6 +47,8 @@ final class ResponseAggregateBatch
 
     /** Plain decimal test for numeric answers stored in text columns */
     private const NUMERIC_PATTERN = '^-?[0-9]*\.?[0-9]+$';
+    /** What TRY_CAST(... AS DECIMAL) accepts: surrounding spaces, a sign, "1." and ".5" */
+    private const SQL_SERVER_NUMERIC_PATTERN = '^\s*[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)\s*$';
 
     /** Separator joining the columns of a multi-field aggregate into one field key */
     private const FIELD_SEPARATOR = "\x1E";
@@ -86,6 +92,9 @@ final class ResponseAggregateBatch
     private array $results = [];
 
     private bool $executed = false;
+
+    /** @var array<string, true>|null Response columns whose values are encrypted at rest */
+    private ?array $encryptedFields = null;
 
     /**
      * @param ResolvedFilter[] $resolvedFilters
@@ -256,7 +265,17 @@ final class ResponseAggregateBatch
         $table = $db->quoteTableName('{{responses_' . $this->surveyId . '}}');
         [$where, $whereParams] = $this->buildWhere();
 
-        foreach (array_chunk($this->requests, self::MAX_EXPRESSIONS_PER_QUERY, true) as $chunk) {
+        $plainRequests = [];
+        $encryptedRequests = [];
+        foreach ($this->requests as $alias => $request) {
+            if ($this->requestUsesEncryptedField($request)) {
+                $encryptedRequests[$alias] = $request;
+            } else {
+                $plainRequests[$alias] = $request;
+            }
+        }
+
+        foreach (array_chunk($plainRequests, self::MAX_EXPRESSIONS_PER_QUERY, true) as $chunk) {
             $selects = [];
             foreach ($chunk as $alias => $request) {
                 $selects[] = $this->buildExpression($db, $request)
@@ -272,6 +291,10 @@ final class ResponseAggregateBatch
                 // "+ 0" yields an int or float, preserving decimal precision.
                 $this->results[$alias] = is_numeric($value) ? $value + 0 : 0;
             }
+        }
+
+        if ($encryptedRequests !== []) {
+            $this->executeEncrypted($db, $table, $where, $whereParams, $encryptedRequests);
         }
 
         $this->executeMedians($db, $table);
@@ -351,6 +374,10 @@ final class ResponseAggregateBatch
         $selects = [];
         $params = [];
         foreach ($this->medianRequests as $alias => $request) {
+            if ($this->isEncryptedField($request['field'])) {
+                // Encrypted medians are calculated during executeEncrypted().
+                continue;
+            }
             $count = (int)($this->results[$request['countAlias']] ?? 0);
             if ($count > 0) {
                 [$select, $selectParams] = $this->buildMedianSelect($db, $table, $request, $count, $alias);
@@ -373,6 +400,290 @@ final class ResponseAggregateBatch
                 $this->results[$row['alias']] = is_numeric($value) ? $value + 0 : 0;
             }
         }
+    }
+
+    /**
+     * Aggregate encrypted response columns in PHP after decrypting each
+     * distinct ciphertext. Encryption is deterministic, so grouping in SQL
+     * avoids one decrypt per response row while preserving row counts through
+     * the group's weight.
+     *
+     * @param array<string, mixed> $whereParams
+     * @param array<string, array{kind: string, field: string, value: string, numeric?: bool}> $requests
+     */
+    private function executeEncrypted(
+        CDbConnection $db,
+        string $table,
+        string $where,
+        array $whereParams,
+        array $requests
+    ): void {
+        $fields = [];
+        $requestsByField = [];
+        foreach ($requests as $alias => $request) {
+            $requestFields = $this->requestFields($request);
+            foreach ($requestFields as $field) {
+                $fields[$field] = true;
+            }
+            $requestsByField[$requestFields[0]][$alias] = $request;
+        }
+
+        $medianRequestsByField = [];
+        $medianValues = [];
+        foreach ($this->medianRequests as $alias => $request) {
+            if ($this->isEncryptedField($request['field'])) {
+                $medianRequestsByField[$request['field']][$alias] = $request;
+                $medianValues[$alias] = [];
+            }
+        }
+
+        $results = [];
+        foreach ($requests as $alias => $request) {
+            $results[$alias] = $this->initialAggregateValue($request);
+        }
+        $unreadable = 0;
+
+        foreach (array_keys($fields) as $field) {
+            $fieldRequests = $requestsByField[$field] ?? [];
+            $fieldMedianRequests = $medianRequestsByField[$field] ?? [];
+            $column = $db->quoteColumnName($field);
+            $valueAlias = $db->quoteColumnName('encrypted_value');
+            $countAlias = $db->quoteColumnName('value_count');
+            $sql = "SELECT $column AS $valueAlias, COUNT(*) AS $countAlias"
+                . " FROM $table$where GROUP BY $column";
+            $reader = $db->createCommand($sql)->query($whereParams);
+
+            while (($group = $reader->read()) !== false) {
+                $value = $group['encrypted_value'] ?? null;
+                $weight = (int)($group['value_count'] ?? 0);
+                if ($value !== null && $value !== '') {
+                    try {
+                        $value = Response::decryptSingle($value);
+                    } catch (\SodiumException $e) {
+                        // Can't be read (e.g. the key changed): Still an answer,
+                        // so answered and unanswered add up to the total.
+                        foreach ($fieldRequests as $alias => $request) {
+                            $results[$alias] = $this->accumulateUnreadableValue($results[$alias], $request, $weight);
+                        }
+                        $unreadable += $weight;
+                        continue;
+                    }
+                }
+
+                $row = [$field => $value];
+                foreach ($fieldRequests as $alias => $request) {
+                    $results[$alias] = $this->accumulateValue(
+                        $results[$alias],
+                        $this->valueForRequest($row, $request),
+                        $request,
+                        $weight
+                    );
+                }
+                foreach ($fieldMedianRequests as $alias => $request) {
+                    $numericValue = $this->normalizedNumericValue($value, !empty($request['numeric']));
+                    if ($numericValue !== null) {
+                        $medianValues[$alias][] = ['value' => $numericValue, 'weight' => $weight];
+                    }
+                }
+            }
+        }
+
+        foreach ($results as $alias => $result) {
+            $this->results[$alias] = $this->finalizeAggregateValue($result);
+        }
+        foreach ($medianValues as $alias => $values) {
+            $this->results[$alias] = $this->weightedMedian($values);
+        }
+        if ($unreadable > 0) {
+            \Yii::log(
+                sprintf('Survey %d: %d encrypted answers could not be decrypted for statistics.', $this->surveyId, $unreadable),
+                \CLogger::LEVEL_WARNING,
+                'application.statistics'
+            );
+        }
+    }
+
+    /**
+     * Add a group of answers that can't be decrypted to an aggregate.
+     *
+     * The answers exist, so they count as answered and not as blank, but
+     * they match no answer option and are no number.
+     *
+     * @param int|float|null $result The aggregate so far
+     * @param array $request The registered aggregate request
+     * @param int $weight Number of responses holding this stored value
+     * @return int|float|null The updated aggregate
+     */
+    private function accumulateUnreadableValue($result, array $request, int $weight)
+    {
+        return $request['kind'] === self::KIND_NON_EMPTY ? $result + $weight : $result;
+    }
+
+    /**
+     * @param array<int, array{value: float, weight: int}> $values
+     * @return int|float
+     */
+    private function weightedMedian(array $values)
+    {
+        if ($values === []) {
+            return 0;
+        }
+
+        usort($values, static fn(array $left, array $right): int => $left['value'] <=> $right['value']);
+        $count = array_sum(array_column($values, 'weight'));
+        $lowerPosition = intdiv($count - 1, 2);
+        $upperPosition = intdiv($count, 2);
+        $lower = null;
+        $cumulative = 0;
+        foreach ($values as $entry) {
+            $cumulative += $entry['weight'];
+            if ($lower === null && $cumulative > $lowerPosition) {
+                $lower = $entry['value'];
+            }
+            if ($cumulative > $upperPosition) {
+                return ($lower + $entry['value']) / 2;
+            }
+        }
+
+        return 0;
+    }
+
+    private function valueForRequest(array $row, array $request)
+    {
+        if ($request['kind'] === self::KIND_ANY_NON_EMPTY) {
+            foreach ($this->requestFields($request) as $field) {
+                if (($row[$field] ?? null) !== null && ($row[$field] ?? '') !== '') {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        if ($request['kind'] === self::KIND_JSON_ELEMENT) {
+            [$field, $position] = explode(self::FIELD_SEPARATOR, $request['field']);
+            $decoded = json_decode((string)($row[$field] ?? ''), true);
+            return is_array($decoded) ? ($decoded[(int)$position] ?? null) : null;
+        }
+
+        return $row[$request['field']] ?? null;
+    }
+
+    /** @return int|float|null */
+    private function initialAggregateValue(array $request)
+    {
+        return in_array($request['kind'], [self::KIND_MIN, self::KIND_MAX], true) ? null : 0;
+    }
+
+    /** @param int|float|null $result @return int|float|null */
+    private function accumulateValue($result, $value, array $request, int $weight = 1)
+    {
+        switch ($request['kind']) {
+            case self::KIND_VALUE:
+            case self::KIND_JSON_ELEMENT:
+                return $result + ($value !== null && (string)$value === $request['value'] ? $weight : 0);
+            case self::KIND_BLANK:
+                return $result + ($value === null || $value === '' ? $weight : 0);
+            case self::KIND_NON_EMPTY:
+            case self::KIND_ANY_NON_EMPTY:
+                $answered = $request['kind'] === self::KIND_ANY_NON_EMPTY
+                    ? $value === true
+                    : $value !== null && $value !== '';
+                return $result + ($answered ? $weight : 0);
+            case self::KIND_NUMERIC:
+                return $result + ($this->isNumericValue($value, !empty($request['numeric'])) ? $weight : 0);
+            case self::KIND_SUM:
+                $numericValue = $this->normalizedNumericValue($value, !empty($request['numeric']));
+                return $result + ($numericValue ?? 0) * $weight;
+            case self::KIND_SUM_SQUARES:
+                $numericValue = $this->normalizedNumericValue($value, !empty($request['numeric']));
+                return $result + ($numericValue === null ? 0 : $numericValue ** 2 * $weight);
+            case self::KIND_MIN:
+            case self::KIND_MAX:
+                $numericValue = $this->normalizedNumericValue($value, !empty($request['numeric']));
+                if ($numericValue === null) {
+                    return $result;
+                }
+                return $result === null
+                    ? $numericValue
+                    : ($request['kind'] === self::KIND_MIN ? min($result, $numericValue) : max($result, $numericValue));
+            default:
+                return $result + 1;
+        }
+    }
+
+    /** @param int|float|null $result @return int|float */
+    private function finalizeAggregateValue($result)
+    {
+        return $result === null ? 0 : $result;
+    }
+
+    private function isNumericValue($value, bool $numericColumn = false): bool
+    {
+        if ($value === null || $value === '') {
+            return false;
+        }
+
+        return $numericColumn
+            ? is_numeric($value)
+            : preg_match('/' . $this->numericPattern() . '/', (string)$value) === 1;
+    }
+
+    private function numericPattern(): string
+    {
+        return $this->numericPatternForDriver($this->getDb()->getDriverName());
+    }
+
+    private function numericPatternForDriver(string $driverName): string
+    {
+        switch ($driverName) {
+            case 'sqlsrv':
+            case 'mssql':
+            case 'dblib':
+                return self::SQL_SERVER_NUMERIC_PATTERN;
+            default:
+                return self::NUMERIC_PATTERN;
+        }
+    }
+
+    private function normalizedNumericValue($value, bool $numericColumn = false): ?float
+    {
+        return $this->isNumericValue($value, $numericColumn)
+            ? round((float)$value, 4)
+            : null;
+    }
+
+    private function requestUsesEncryptedField(array $request): bool
+    {
+        if ($request['kind'] === self::KIND_ANY_NON_EMPTY) {
+            return false;
+        }
+
+        foreach ($this->requestFields($request) as $field) {
+            if ($this->isEncryptedField($field)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** @return string[] */
+    private function requestFields(array $request): array
+    {
+        if ($request['kind'] === self::KIND_JSON_ELEMENT) {
+            return [explode(self::FIELD_SEPARATOR, $request['field'], 2)[0]];
+        }
+
+        return $request['kind'] === self::KIND_ANY_NON_EMPTY
+            ? explode(self::FIELD_SEPARATOR, $request['field'])
+            : [$request['field']];
+    }
+
+    private function isEncryptedField(string $field): bool
+    {
+        if ($this->encryptedFields === null) {
+            $this->encryptedFields = array_fill_keys(Response::getEncryptedAttributes($this->surveyId), true);
+        }
+        return isset($this->encryptedFields[$field]);
     }
 
     /**
@@ -402,6 +713,67 @@ final class ResponseAggregateBatch
                 . ' FROM (' . $inner . ') median_values',
             $whereParams,
         ];
+    }
+
+    /**
+     * Distinct non-empty values of a text column with how often each occurs,
+     * most frequent first (e.g. the free-text "other" answers).
+     *
+     * @return array<int, array{text: string, count: int}>
+     */
+    public function groupedValueCounts(string $field, bool $encrypted = false): array
+    {
+        $db = $this->getDb();
+        $table = $db->quoteTableName('{{responses_' . $this->surveyId . '}}');
+        $col = $db->quoteColumnName($field);
+        $nonEmpty = $this->nonEmptyCheck($db, $field, false);
+        [$where, $whereParams] = $this->buildWhere();
+        $where = $where === '' ? " WHERE $nonEmpty" : "$where AND $nonEmpty";
+
+        $reader = $db->createCommand(
+            "SELECT $col FROM $table$where ORDER BY " . $db->quoteColumnName('id')
+        )->query($whereParams);
+        $reader->setFetchMode(PDO::FETCH_COLUMN, 0);
+
+        $groups = [];
+        foreach ($reader as $value) {
+            $text = trim($encrypted ? $this->decryptOrKeep((string)$value) : (string)$value);
+            if ($text === '') {
+                continue;
+            }
+            $key = mb_strtolower($text);
+            if (isset($groups[$key])) {
+                $groups[$key]['count']++;
+            } else {
+                $groups[$key] = ['text' => $text, 'count' => 1];
+            }
+        }
+
+        $rows = array_values($groups);
+        usort(
+            $rows,
+            static fn(array $a, array $b): int => [$b['count'], $a['text']] <=> [$a['count'], $b['text']]
+        );
+
+        return $rows;
+    }
+
+    /**
+     * A cell that can't be decrypted (e.g. saved before encryption was turned
+     * on, or with an older key) keeps its stored value, like
+     * LSActiveRecord::decryptSingleOld(), instead of failing the statistics.
+     */
+    private function decryptOrKeep(string $value): string
+    {
+        // decryptSingle() treats "0" as empty; ciphertext is never "0".
+        if ($value === '0') {
+            return $value;
+        }
+        try {
+            return LSActiveRecord::decryptSingle($value);
+        } catch (Exception $e) {
+            return $value;
+        }
     }
 
     public function isExecuted(): bool

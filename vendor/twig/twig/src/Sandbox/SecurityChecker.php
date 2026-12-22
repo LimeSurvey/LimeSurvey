@@ -26,6 +26,7 @@ use Twig\Source;
 final class SecurityChecker
 {
     private bool $sandboxed = false;
+    private int $sandboxDepth = 0;
 
     public function __construct(
         private SecurityPolicyInterface $policy,
@@ -35,7 +36,8 @@ final class SecurityChecker
     }
 
     /**
-     * Toggles the sandbox mode for the legacy stateful mechanisms.
+     * Toggles the sandbox mode for the deprecated SandboxExtension::enableSandbox()
+     * and SandboxExtension::disableSandbox() methods.
      *
      * To be removed in 4.0 together with the $sandboxed state: a sandbox
      * environment is permanently sandboxed.
@@ -45,9 +47,33 @@ final class SecurityChecker
         $this->sandboxed = $sandboxed;
     }
 
+    /**
+     * Enters a section sandboxed by the deprecated "sandbox" tag or "sandboxed"
+     * argument of the "include" function.
+     *
+     * Sections are counted, so that a render leaving its section doesn't disable
+     * the sandbox for other renders that run interleaved, for example in fibers.
+     *
+     * To be removed in 4.0 together with the legacy stateful mechanisms.
+     */
+    public function enterSandbox(): void
+    {
+        ++$this->sandboxDepth;
+    }
+
+    /**
+     * Leaves a section entered with enterSandbox().
+     *
+     * To be removed in 4.0 together with the legacy stateful mechanisms.
+     */
+    public function leaveSandbox(): void
+    {
+        --$this->sandboxDepth;
+    }
+
     public function isSandboxed(?Source $source = null): bool
     {
-        return $this->sandboxedGlobally || $this->sandboxed || $this->isSourceSandboxed($source);
+        return $this->sandboxedGlobally || $this->sandboxed || 0 < $this->sandboxDepth || $this->isSourceSandboxed($source);
     }
 
     /**
@@ -156,7 +182,7 @@ final class SecurityChecker
         $seen = new \SplObjectStorage();
         if ($obj instanceof \Traversable) {
             $seen[$obj] = true;
-            $obj = iterator_to_array($obj);
+            $obj = [...$obj];
         }
 
         $this->ensureToStringAllowedForArray($obj, $lineno, $source, $seen);
@@ -207,15 +233,72 @@ final class SecurityChecker
             }
 
             // Single-pass Iterator/Generator: materialize to validate.
-            $array = iterator_to_array($obj);
-            $this->ensureToStringAllowedForArray($array, $lineno, $source, $seen);
+            $keys = $values = [];
+            foreach ($obj as $key => $value) {
+                $keys[] = $key;
+                $values[] = $value;
+            }
+            $this->ensureToStringAllowedForArray($values, $lineno, $source, $seen);
 
             if (!$obj instanceof \Stringable) {
-                return $array;
+                return self::replay($keys, $values);
             }
         }
 
         return $obj;
+    }
+
+    /**
+     * Returns the items as an array, or as a rewindable iterator when an array cannot hold all of them with their keys.
+     */
+    private static function replay(array $keys, array $values): iterable
+    {
+        $array = [];
+        foreach ($keys as $i => $key) {
+            if (!\is_int($key) && !\is_string($key)) {
+                break;
+            }
+            $array[$key] = $values[$i];
+        }
+
+        if (\count($array) === \count($values)) {
+            return $array;
+        }
+
+        return new class($keys, $values) implements \Iterator {
+            private int $position = 0;
+
+            public function __construct(
+                private array $keys,
+                private array $values,
+            ) {
+            }
+
+            public function current(): mixed
+            {
+                return $this->values[$this->position];
+            }
+
+            public function key(): mixed
+            {
+                return $this->keys[$this->position];
+            }
+
+            public function next(): void
+            {
+                ++$this->position;
+            }
+
+            public function rewind(): void
+            {
+                $this->position = 0;
+            }
+
+            public function valid(): bool
+            {
+                return $this->position < \count($this->keys);
+            }
+        };
     }
 
     private function ensureToStringAllowedForArray(array $obj, int $lineno, ?Source $source, \SplObjectStorage $seen, array &$stack = []): void
