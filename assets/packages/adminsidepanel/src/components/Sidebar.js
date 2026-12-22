@@ -262,10 +262,23 @@ class Sidebar {
      * @returns {void}
      */
     updateResizeHandleValue(width) {
-        $(this.container).find('.resize-btn').attr({
-            'aria-valuenow': Math.round(width),
-            'aria-valuemax': this.getMaxSidebarWidth()
-        });
+        $(this.container).find('.resize-btn').attr(this.getResizeHandleValues(width));
+    }
+
+    /**
+     * Value attributes of the resize handle. Dragging or a saved width can go beyond the keyboard limits
+     * (e.g. after the window got smaller): the range is widened then, so the value never lies outside of it.
+     *
+     * @param {number} width current width in pixels
+     * @returns {{'aria-valuenow': number, 'aria-valuemin': number, 'aria-valuemax': number}} the attributes
+     */
+    getResizeHandleValues(width) {
+        const now = Math.round(width);
+        return {
+            'aria-valuenow': now,
+            'aria-valuemin': Math.min(250, now),
+            'aria-valuemax': Math.max(this.getMaxSidebarWidth(), now)
+        };
     }
 
     /**
@@ -619,7 +632,7 @@ class Sidebar {
                 if (!isCollapsed) {
                     // Window splitter pattern: a focusable separator, so screen readers pass the arrow keys on and announce the width
                     html += '<div class="btn resize-btn" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="sidebar"' +
-                        ' aria-valuenow="' + Math.round(currentSidebarWidth) + '" aria-valuemin="250" aria-valuemax="' + this.getMaxSidebarWidth() + '"' +
+                        Object.entries(this.getResizeHandleValues(currentSidebarWidth)).map(([name, value]) => ' ' + name + '="' + value + '"').join('') +
                         ' aria-label="' + UIHelpers.escapeHtml(UIHelpers.translate('resizeSidebar')) + '">' +
                         '<svg aria-hidden="true" focusable="false" width="9" height="14" viewBox="0 0 9 14" fill="none" xmlns="http://www.w3.org/2000/svg">' +
                             '<path fill-rule="evenodd" clip-rule="evenodd" d="M0.4646 0.125H3.24762V2.625H0.4646V0.125ZM6.03064 0.125H8.81366V2.625H6.03064V0.125ZM0.4646 5.75H3.24762V8.25H0.4646V5.75ZM6.03064 5.75H8.81366V8.25H6.03064V5.75ZM0.4646 11.375H3.24762V13.875H0.4646V11.375ZM6.03064 11.375H8.81366V13.875H6.03064V11.375Z" fill="currentColor"/>' +
