@@ -10956,7 +10956,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     {
         $qid = $qInfo['qid'];
         $maxAnswers = trim((string) ($this->qattr[$qid]['max_answers'] ?? ''));
-        if (!ctype_digit($maxAnswers) || (int) $maxAnswers === 0) {
+        // Same check as in RenderRanking, which decides how many rank fields are on the page
+        if (!is_numeric($maxAnswers) || (int) $maxAnswers <= 0) {
             return [];
         }
         $sessionState = $this->sessionState();

@@ -128,6 +128,7 @@ class RankingResumeTest extends TestBaseClass
     {
         return [
             'number' => ['3', [], [0, 1, 2]],
+            'decimal number' => ['3.0', [], [0, 1, 2]],
             'first rank hidden by the array filter' => ['3', [0], [1, 2, 3]],
             'exactly the maximum' => ['5', [], [0, 1, 2, 3, 4]],
         ];
