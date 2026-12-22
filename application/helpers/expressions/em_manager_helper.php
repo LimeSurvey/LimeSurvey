@@ -2083,6 +2083,10 @@ class LimeExpressionManager
                         case Question::QT_Q_MULTIPLE_SHORT_TEXT: //Multiple short text
                         case Question::QT_M_MULTIPLE_CHOICE: //Multiple choice checkbox
                         case Question::QT_R_RANKING: // Ranking STYLE
+                            if ($type == Question::QT_R_RANKING && $sq['jsVarName'] === 'javaQ' . $questionNum) {
+                                // The question field holds the whole stored ranking of a resumed response, not a rank: Don't count it
+                                break;
+                            }
                             if ($this->sgqaNaming) {
                                 $sq_name = substr((string) $sq['jsVarName'], 4) . '.NAOK';
                             } else {
@@ -6749,6 +6753,11 @@ class LimeExpressionManager
         if ($qrel && !empty($LEM->subQrelInfo[$qid])) {
             $LEM->resetFilteredAnswerOptions($qInfo);
         }
+        // Ranks beyond the maximum number of answers are not on the page (e.g. the maximum was lowered after they were saved)
+        $keptRanks = [];
+        if ($qrel && $grel && !$qhidden && $qInfo['type'] == Question::QT_R_RANKING) {
+            $keptRanks = $LEM->resetRanksBeyondMaxAnswers($qInfo);
+        }
 
         ////////////////////////////////////////////////////////////////////
         // WHICH RELEVANT, VISIBLE (SUB)-QUESTIONS HAVEN'T BEEN ANSWERED? //
@@ -7120,6 +7129,11 @@ class LimeExpressionManager
                     $prettyPrintValidEqn = 'Question is Irrelevant, so no need to further validate it';
                 }
             }
+        }
+
+        // Ranks of a completed response were only left out of the validation
+        foreach ($keptRanks as $rankField => $rank) {
+            $sessionState->setFieldValue($rankField, $rank);
         }
 
         /**
@@ -10926,6 +10940,67 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                 'value' => $value,
             ];
         }
+    }
+
+    /**
+     * Clears the ranks of a ranking question beyond its maximum number of answers. The survey page has no
+     * fields for them, so the participant could not correct the error of the maximum answers validation.
+     * Only done if the maximum is a plain number: With an expression, the ranks beyond its current result
+     * can be on the page. A completed response keeps its ranks until the participant submits the page again:
+     * They are only cleared for the validation, and the caller has to restore them afterwards.
+     *
+     * @param array $qInfo The question information from questionSeq2relevance
+     * @return array<string, string> The ranks to restore after the validation, by rank field name
+     */
+    private function resetRanksBeyondMaxAnswers($qInfo)
+    {
+        $qid = $qInfo['qid'];
+        $maxAnswers = trim((string) ($this->qattr[$qid]['max_answers'] ?? ''));
+        if (!ctype_digit($maxAnswers) || (int) $maxAnswers === 0) {
+            return [];
+        }
+        $sessionState = $this->sessionState();
+        // The rank fields are all fields except the question field itself, rank 1 first
+        $rankFields = array_values(array_diff(explode('|', (string) $this->qid2code[$qid]), ['Q' . $qid]));
+        $filledRankFields = array_filter(
+            array_slice($rankFields, (int) $maxAnswers),
+            function ($rankField) use ($sessionState) {
+                return (string) $sessionState->getFieldValue($rankField) !== '';
+            }
+        );
+        if (empty($filledRankFields)) {
+            return [];
+        }
+        $isCompleted = $this->isResponseCompleted();
+        $keptRanks = [];
+        foreach ($filledRankFields as $rankField) {
+            if ($isCompleted) {
+                $keptRanks[$rankField] = $sessionState->getFieldValue($rankField);
+            }
+            // Not null: A field without value would be filled again with its prefilled or default value
+            $sessionState->setFieldValue($rankField, '');
+            if (!$isCompleted) {
+                $this->updatedValues[$rankField] = [
+                    'type'  => $qInfo['type'],
+                    'value' => '',
+                ];
+            }
+        }
+        return $keptRanks;
+    }
+
+    /**
+     * Whether the current response is already completed, i.e. the participant edits it after completion.
+     *
+     * @return boolean True if the response has a submit date
+     */
+    private function isResponseCompleted()
+    {
+        $responseId = $this->sessionState()->getResponseId();
+        if ($responseId === null || !$this->surveyOptions['active']) {
+            return false;
+        }
+        return Response::model($this->sid)->exists('id = :id AND submitdate IS NOT NULL', [':id' => $responseId]);
     }
 
     /**
