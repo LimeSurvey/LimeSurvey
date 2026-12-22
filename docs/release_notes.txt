@@ -34,6 +34,138 @@ Thank you to everyone who helped with this new release!
 
 CHANGE LOG
 ------------------------------------------------------
+Changes from 7.15.1 (build 261217) to 7.16.0 (build 261221) December 21, 2026
++New feature #JD-240: Per-subquestion relevance (#5672) (SaraDimoska)
+-Fixed issue: A11y user role dialogs had no name, a duplicate role name gave an unclear error, the permission table had unnamed checkboxes, an empty header and no caption (LS-NEW-527 to LS-NEW-536) (#5728) (Anblik Audit Team)
+-Fixed issue: A11y theme options image preview dialog had no name, options overlapped at 320px width, question theme checkboxes had generic names (LS-NEW-468 to LS-NEW-477) (#5705) (Anblik Audit Team)
+-Fixed issue: A11y theme editor preview was unusable at 320px width because of the box padding (LS-NEW-458 to LS-NEW-467) (#5704) (Anblik Audit Team)
+-Fixed issue: A11y theme editor keyboard trap in the code editor, find box controls, file link focus, Delete button role and select2 label order (LS-NEW-394 to LS-NEW-403) (#5666) (Anblik Audit Team)
+-Fixed issue: A11y theme editor headings, file lists, upload label, tip dialog and layout on small viewports (LS-NEW-404 to LS-NEW-413) (#5667) (Anblik Audit Team)
+-Fixed issue: A11y results of bulk actions were not announced, checkboxes of the user permission table had no name and its first column no header (LS-NEW-511 to LS-NEW-526) (#5727) (Anblik Audit Team)
+-Fixed issue: A11y privacy policy link role and heading level in the survey themes shown in the theme editor preview (LS-NEW-438 to LS-NEW-447) (#5692) (Anblik Audit Team)
+-Fixed issue: A11y improvements in survey menus tab list and table icons (LS-NEW-257 to LS-NEW-266) (#5615) (Anblik Audit Team)
+-Fixed issue: A11y improvements in survey menu entry dialog and batch edit result (LS-NEW-209 to LS-NEW-215) (#5588) (Anblik Audit Team)
+-Fixed issue: A11y improvements in plugin detail view (LS-NEW-222 to LS-NEW-230) (#5611) (Anblik Audit Team)
+-Fixed issue: A11y improvements in label set import result and import file field (LS-NEW-205 to LS-NEW-208) (#5587) (Anblik Audit Team)
+-Fixed issue: A11y improvements in edit label set form and labels table (LS-NEW-185 to LS-NEW-194) (#5573) (Anblik Audit Team)
+-Fixed issue: A11y improvements in dashboard settings tabs, table caption and button group (LS-NEW-237 to LS-NEW-246) (#5613) (Anblik Audit Team)
+-Fixed issue: A11y improvements in activate survey dialog (LS-NEW-216 to LS-NEW-221) (#5589) (Anblik Audit Team)
+-Fixed issue: A11y caption and heading of the survey groups table on the survey list page (LS-NEW-381 to LS-NEW-390) (#5665) (Anblik Audit Team)
+-Fixed issue: A11y "Select question type" dialog name, heading level, accordion and item list, survey list tabs (LS-NEW-361 to LS-NEW-370) (#5663) (Anblik Audit Team)
+-Fixed issue: A11y "Select language" label was not associated with the language button in the Fruity TwentyThree survey menu (LS-NEW-448 to LS-NEW-457) (#5693) (Anblik Audit Team)
+-Fixed issue #JD-224: Statistics showed outdated labels after editing (#5568) (SaraDimoska)
+-Fixed issue #AT-2309: Response table can be sorted by single choice, 5 point choice, yes/no, numerical and date questions (#5610) (Tim Willig)
+-Fixed issue #AT-2072: No LimeSurvey icon when the administration or a survey was added to an iOS or Android home screen (#5519) (Tim Willig)
+-Fixed issue #21001: [security] Privilege escalation vulnerability in survey group assignment. Severity: High (CVSS 7.2, AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H). An attacker with only the survey settings permission on a survey and the right to create survey groups could move that survey into a group they own and gain full access to it, including its responses and participants. Affects versions 4.4.0 and later. Reported by: Ritu Yadav. (#5750) (Stefan K)
+-Fixed issue #20994: Wrong coding of letters on the Theme list (#5738) (SaraDimoska)
+-Fixed issue #20981: Screen readers repeated "Only numbers may be entered in this field." on every input of number questions (#5714) (Adil Moumni Abdou)
+-Fixed issue #20972: Screen readers did not say which question the soft mandatory "Continue without answering" checkbox belongs to (#5723) (Razvan Pandor)
+-Fixed issue #20944: Responses and statistics of surveys with an encrypted ranking question failed with "Wrong decryption key!" after updating to LimeSurvey 7 (#5674) (Tim Willig)
+-Fixed issue #20909: On phones and tablets, swiping across button-style answers could make two options look selected (#5657) (Tim Willig)
+-Fixed issue #20901: The new editor didn't follow survey permissions; it now hides or locks actions users may not use, and the REST API filters survey data and refuses changes by permission (#5670) (Ahmed Abd El-Azeem)
+#Updated translation: Polish by translations_bot
+#Updated translation: Polish (Informal) by elissa
+#Updated translation: Japanese by d_inoue, translations_bot
+#Updated translation: Hungarian by kkd
+#Updated translation: Hungarian (Informal) by kkd
+#Updated translation: Catalan by qualitatuvic, translations_bot
+
+
+Changes from 7.15.0 (build 261215) to 7.15.1 (build 261217) December 17, 2026
+-Fixed issue: Saving the welcome text, description or end text in the new editor failed on cloud because all language settings were sent (CT-2168) (#5735) (haythem chibani)
+-Fixed issue: A11y user group name was not marked as required, the user select had no label, and the empty members list took the focus away from status messages (LS-NEW-485 to LS-NEW-494) (#5706) (Anblik Audit Team)
+-Fixed issue: A11y password fields of the add and edit user dialog were marked with an asterisk but not required, and had no autocomplete token (LS-NEW-501 to LS-NEW-510) (#5726) (Anblik Audit Team)
+-Fixed issue: A11y focus started at the top of the page after choosing a settings side menu entry, the import survey dialog was a child of the main menu list (LS-NEW-295, LS-NEW-296) (#5725) (Anblik Audit Team)
+-Fixed issue #20993: [security] Insufficient expiration check vulnerability in the administration password reset. Severity: High (CVSS 7.4, AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N). An attacker with no account who holds an old, unused password reset or account activation link could set a new password and take over that user's account, including administrator accounts. Affects versions 4.6.3 to 7.15.0. (#5733) (Stefan K)
+-Fixed issue #20990: [security] Information disclosure vulnerability in downloading respondents' uploaded files. Severity: Medium (CVSS 5.3, AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:N/A:N). An unauthenticated attacker who knows the survey ID could download the archive of all respondents' uploaded files while an administrator was downloading it, or afterwards if the download was cancelled. Affects versions 2.06 to 7.15.0. Reported by: Adam Palmer (CWA Security). (#5730) (Adil Moumni Abdou)
+-Fixed issue #20989: [security] Stored cross-site scripting vulnerability in survey theme options. Severity: High (CVSS 8.7, AV:N/AC:L/PR:L/UI:R/S:C/C:H/I:H/A:N). An attacker with permission to create surveys could run scripts in the browsers of administrators who preview the survey and of its participants, and so act with an administrator's rights. Affects versions 3.0.0 to 7.15.0. Reported by: Adam Palmer (CWA Security). (#5731) (Adil Moumni Abdou)
+-Fixed issue #20988: Saving the global settings cleared the frontend cache instead of saving the changes (#5718) (haythem chibani)
+-Fixed issue #20987: [security] Stored cross-site scripting (XSS) vulnerability in the central participant database list data. Severity: Medium (CVSS 5.4, CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:N). An attacker with an authenticated account and the global permission to create central participant database entries could run JavaScript in the browser of another logged-in user who opens a crafted link. Affects versions 3.0.0 - 7.15.0. (#5716) (Adil Moumni Abdou)
+-Fixed issue #20986: [security] Stored cross-site scripting vulnerability in survey logic overview. Severity: High (CVSS 8.7, AV:N/AC:L/PR:L/UI:R/S:C/C:H/I:H/A:N). An attacker with permission to create surveys could run scripts in the browser of an administrator who opens the imported survey's logic overview, and so act with that administrator's rights. Affects versions 7.0.0 to 7.15.0. (#5717) (Adil Moumni Abdou)
+-Fixed issue #20985: [security] Reflected cross-site scripting (XSS) vulnerability in the administration notification menu. Severity: Medium (CVSS 5.0, CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:L/I:L/A:N). An attacker with no account could run JavaScript in the browser of a logged-in administration user with permission to read a survey's translations who opens a crafted quick translation link. Affects versions 6.1.7 - 7.15.0. (#5724) (Adil Moumni Abdou)
+-Fixed issue #20982: Texts starting with "=" got an extra apostrophe after a survey was exported and imported as tab-separated values (#5715) (Adil Moumni Abdou)
+-Fixed issue #20973: Soft mandatory popup said "You cannot proceed" when a mandatory question on the same page was answered (#5732) (Razvan Pandor)
+-Fixed issue #20957: [security] Formula injection vulnerability in CSV response and participant export. Severity: Medium (CVSS 6.1, CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N). An unauthenticated survey participant could place spreadsheet formulas starting with +, - or @ in answers, or any formula in participant data, that are not quoted by "Quote equations" and run when an administrator opens the CSV export. Affects versions 3.17.14 to 7.15.0. (#5734) (Razvan Pandor)
+-Fixed issue #20956: [security] Formula injection vulnerability in Excel response export. Severity: Medium (CVSS 6.1, CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N). An unauthenticated survey participant could place spreadsheet formulas in answers or participant data that run when an administrator opens the Excel response export. Affects versions 2.50 to 7.15.0. (#5722) (SaraDimoska)
+-Fixed issue #20840: Answer options cant be edited in new editor on active surveys (#5564) (haythem chibani)
+-Fixed issue #20292: Duplicate participants not detected on CSV import when the compared fields are encrypted (#5446) (Raphael Fakhri)
+#Updated translation: Polish by elissa, translations_bot
+#Updated translation: Polish (Informal) by elissa
+#Updated translation: Japanese by d_inoue, translations_bot
+#Updated translation: Hungarian by kkd, translations_bot
+#Updated translation: Hungarian (Informal) by kkd
+#Updated translation: Galician by Gronnd, translations_bot
+#Updated translation: French (France) by DenisChenu, translations_bot
+#Updated translation: Finnish by Jmantysalo, tigger, translations_bot
+#Updated translation: Dutch by Han, translations_bot
+#Updated translation: Dutch (Informal) by Han, translations_bot
+
+
+Changes from 7.14.0 (build 261208) to 7.15.0 (build 261215) December 15, 2026
++New feature #JD-238: Add expand/collapse all to the survey structure (#5678) (SaraDimoska)
++New feature #JD-234: Show and remove active filters, set a time frame for the results (#5639) (SaraDimoska)
+-Fixed issue: The {REFURL} expression variable showed the IP address instead of the referrer URL (Carsten Schmitz)
+-Fixed issue: The internal title in the editor top bar was shown by the survey's question code presentation setting instead of the "View codes" option (ramishenouda)
+-Fixed issue: The SPSS (.sav) export setting "version 13 and below" did not limit the length of text answers (Carsten Schmitz)
+-Fixed issue: Resetting the failed login attempts of participants in the global settings only reset the attempts from the administrator's own IP address (Carsten Schmitz)
+-Fixed issue: In the SPSS (.sav) export, unselected multiple choice options never had the "Not selected" value label (Carsten Schmitz)
+-Fixed issue: In the SPSS (.sav) export, answers of gender questions and of Yes/Uncertain/No and Increase/Same/Decrease arrays had no value labels (Carsten Schmitz)
+-Fixed issue: In a copied survey conditions based on participant attributes no longer worked (Carsten Schmitz)
+-Fixed issue: In a copied survey a condition comparing with the answer of another question still pointed to the question of the source survey (Carsten Schmitz)
+-Fixed issue: In a copied survey a condition based on a subquestion could point to the subquestion of another question that has the same code (Carsten Schmitz)
+-Fixed issue: In a copied survey a condition based on a dual scale array question lost its scale (Carsten Schmitz)
+-Fixed issue: Icons of the survey side menu entries and of the help button were not vertically centred (Carsten Schmitz)
+-Fixed issue: Hints in the admin interface appeared without delay and the hints of the survey side menu covered the neighbouring menu entries (Carsten Schmitz)
+-Fixed issue: Disabled entries of dropdown menus did not look disabled and the icons of dropdown menus were not vertically centred (Carsten Schmitz)
+-Fixed issue: Choosing SPSS or STATA as response export format did not preset the options these formats need, such as answer codes and Y/N converted to 1/0 (Carsten Schmitz)
+-Fixed issue: Behind a reverse proxy that handles HTTPS, the Google and Microsoft OAuth SMTP plugins reported that HTTPS was missing and offered no link to get a token (Carsten Schmitz)
+-Fixed issue: After importing responses from a deactivated survey table, the "Browse responses" button of the import summary did not open the responses of the survey (Carsten Schmitz)
+-Fixed issue: A11y improvements in label set resources panel and checkbox focus indicator (LS-NEW-195 to LS-NEW-204) (#5586) (Anblik Audit Team)
+-Fixed issue: A11y improvements in global survey settings warning dialogs (LS-NEW-176 to LS-NEW-184) (#5572) (Anblik Audit Team)
+-Fixed issue: A11y improvements in global settings test email dialog and security tab (LS-NEW-169 to LS-NEW-175) (#5571) (Anblik Audit Team)
+-Fixed issue: A11y improvements in global settings storage, language, overview, general and email tabs (LS-NEW-159 to LS-NEW-168) (#5559) (Anblik Audit Team)
+-Fixed issue #JD-247: Equations in question texts edited in the new editor were shown as text instead of being calculated (#5659) (Adil Moumni Abdou)
+-Fixed issue #JD-157: Encrypted responses not shown in React statistics (#5359) (Adil Moumni Abdou)
+-Fixed issue #AT-2381: The info icons of the question settings in the new editor had the wrong design and were always shown instead of only when hovering the setting name (ramishenouda)
+-Fixed issue #20980: [security] Stored cross-site scripting (XSS) vulnerability in central participant attribute editing. Severity: Medium (CVSS 5.4, CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:N). An attacker with an authenticated account and the global permission to create central participant database entries could run JavaScript in the browser of another user who opens the manipulated attribute for editing. Affects versions 3.0.0 - 7.14.0. (#5710) (Stefan K)
+-Fixed issue #20979: [security] Stored cross-site scripting vulnerability in survey quotas. Severity: High (CVSS 8.7, AV:N/AC:L/PR:L/UI:R/S:C/C:H/I:H/A:N). An authenticated user with permission to create surveys could import a crafted survey archive and run script in the browser of an administrator who opens that survey's quotas, for example to gain persistent administrative access. Affects versions 2.05 and later. (#5708) (Stefan K)
+-Fixed issue #20978: [security] SQL injection vulnerability in survey archive participant import. Severity: Medium (CVSS 6.5, AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N). An attacker with the global permission to create surveys could read arbitrary database contents through a crafted survey archive and the SPSS response export. Affects versions 2.0 to 7.8.0. (#5709) (Tim Willig)
+-Fixed issue #20977: [security] Server-side request forgery vulnerability in PDF generation (#5703) (haythem chibani)
+-Fixed issue #20969: [security] Stored cross-site scripting vulnerability in survey participant attribute descriptions. Severity: High (CVSS 8.7, AV:N/AC:L/PR:L/UI:R/S:C/C:H/I:H/A:N). An authenticated user with permission to create or import surveys could run script in the browser of an administrator who opens that survey's participant list, for example to grant themselves superadmin rights. Affects versions 2.50 and later. Reported by: Adam Palmer (CWA Security). (#5700) (haythem chibani)
+-Fixed issue #20966: [security] Stored cross-site scripting vulnerability in map question answers. Severity: Medium (CVSS 6.1, AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N). An unauthenticated survey participant could save a manipulated map answer in an unfinished response and run script in the browser of anyone who opens the link to resume it. Affects versions 7.14.0 and earlier. (#5707) (Stefan K)
+-Fixed issue #20959: [security] Cross-site scripting (XSS) vulnerability in survey menu entries. Severity: Medium (CVSS 6.1, AV:N/AC:L/PR:H/UI:R/S:U/C:H/I:H/A:N). An authenticated administrator with the permission to update the global settings, but not a superadmin, could add a menu entry whose link ran a script in the survey side menu of every administrator, including superadmins, and act with their rights. Affects versions 7.0.1 and later. Reported by: DenisChenu. (#5688) (Tim Willig)
+-Fixed issue #20958: [security] Stored XSS in the survey menu entries lists (#5682) (Denis Chenu)
+-Fixed issue #20955: A participant attribute named like a participant field (firstname, lastname, email) changed the encryption of that field and could break the participant list (#5679) (Carsten Schmitz)
+-Fixed issue #20954: [security] Missing authorization in the file upload question. Severity: Medium (CVSS 6.4, AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:L/A:L). An attacker who can open the survey — with no account for a public survey, or any valid access code for a closed one — could download or delete the uploaded files of other respondents, or add another respondent's file to their own response, using the file names that are exposed in the response export. Affects all versions. Reported by: DenisChenu. (#5698) (Carsten Schmitz)
+-Fixed issue #20951: In a copied survey the conditions of all scenarios were put into one scenario, so conditions combined with "or" became combined with "and" (Carsten Schmitz)
+-Fixed issue #20945: In Array (Numbers), the row header had invalid HTML, and lost its classes when the row was in error (#5671) (Denis Chenu)
+-Fixed issue #20943: Saved ranking answers were shown empty after resuming a response, and were deleted if the ranking question had an array filter (#5675) (haythem chibani)
+-Fixed issue #20936: [security] Information disclosure vulnerability in public statistics. Severity: Medium (CVSS 5.3, AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N). An unauthenticated visitor could filter the public statistics on questions and response fields not marked as public and read individual answers. Affects versions 3.0.0 and later. (#5662) (Tim Willig)
+-Fixed issue #20934: Participants could be saved as duplicates of existing participants (#5664) (Tim Willig)
+-Fixed issue #20929: Images uploaded to a label set were deleted each time the label set was saved (#5652) (haythem chibani)
+-Fixed issue #20925: Uploading a file larger than the server allows showed a CSRF error page instead of a file size error (#5649) (Ahmed Abd El-Azeem)
+-Fixed issue #20924: Attributes added before the first participant could not be selected for duplicate checking in the participant CSV import (#5648) (haythem chibani)
+-Fixed issue #20921: The SPSS export had empty ranking variables and put the rankings in an extra column (#5642) (haythem chibani)
+-Fixed issue #20914: New editor date pickers and dates ignored the user's date format setting (#5631) (haythem chibani)
+-Fixed issue #20910: With the new editor enabled, the page content did not move left to use the free space after closing the survey menu on classic pages (#5622) (haythem chibani)
+-Fixed issue #20899: Screen readers did not recognize the rows of array questions as table rows (#5608) (SaraDimoska)
+-Fixed issue #20877: In a single choice list, the "Other" text field came before the options in the keyboard order, and its group had no accessible name (#5661) (Denis Chenu)
+-Fixed issue #20599: A question whose condition compares an empty answer with 0 was shown in the browser but treated as hidden by the server, so it was not checked as mandatory and its answer was not saved (Carsten Schmitz)
+-Fixed issue #16878: Numeric question showed a number with the wrong d… (#5579) (Denis Chenu)
+-Fixed issue #14343: Images in HTML emails were not embedded if LimeSurvey is installed in a subdirectory (Carsten Schmitz)
+#Updated translation: Polish by elissa, translations_bot
+#Updated translation: Polish (Informal) by elissa
+#Updated translation: Italian by lfanfoni, translations_bot
+#Updated translation: Italian (Informal) by lfanfoni
+#Updated translation: Hungarian by c_schmitz, kkd, translations_bot
+#Updated translation: Hungarian (Informal) by kkd
+#Updated translation: Galician by c_schmitz, Calidonia, Gronnd, translations_bot
+#Updated translation: French (France) by arnaud21, b00z00, BenoitBouvarel, DenisChenu, translations_bot
+#Updated translation: Dutch by Han, translations_bot
+#Updated translation: Dutch (Informal) by Han, translations_bot
+#Updated translation: Catalan by qualitatuvic, translations_bot
+
+
 Changes from 7.13.1 (build 261203) to 7.14.0 (build 261208) December 8, 2026
 +New feature #JD-7: Show all "other" answers in statistics (#5542) (SaraDimoska)
 +New feature #AT-2324: Edit the images of image select options in a modal (#5550) (Tim Willig)
