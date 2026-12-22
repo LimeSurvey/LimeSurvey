@@ -13422,7 +13422,7 @@ table.ls-answers .radio-item .ls-label-xs-visibility {
 }
 
 /* Fix for IE11 - no array question radio buttons on small screens */
-@media all and (max-width: 760px) and (-ms-high-contrast: none), (-ms-high-contrast: active) {
+@media all and (max-width: 767.98px) and (-ms-high-contrast: none), (-ms-high-contrast: active) {
   table.ls-answers .radio-item label.ls-label-xs-visibility::before {
     margin-left: 0px;
   }
@@ -13504,10 +13504,12 @@ table.ls-answers .radio-item .ls-label-xs-visibility {
 }
 
 /*
-Max width before this PARTICULAR table gets nasty
-For iPads specifically : add this : (min-device-width: 768px) and (max-device-width: 1024px)
+Max width before this PARTICULAR table gets nasty.
+Single viewport-width breakpoint shared with array.scss, tables.scss, tables_colors.scss,
+no-tables-mobiles.scss and checkboxes.scss: no device-width queries, so this switches at
+the same width on every device (issue #20952).
 */
-@media only screen and (max-width: 760px), (min-device-width: 768px) and (max-device-width: 1024px) {
+@media only screen and (max-width: 767.98px) {
   .ls-answers td.radio-item {
     padding: 4px;
   }
@@ -13529,7 +13531,7 @@ For iPads specifically : add this : (min-device-width: 768px) and (max-device-wi
     margin-left: -18px !important;
   }
 }
-@media only screen and (max-width: 760px), (min-device-width: 768px) and (max-device-width: 1024px) {
+@media only screen and (max-width: 767.98px) {
   .radio-item label.ls-label-xs-visibility > * {
     left: auto;
   }
@@ -13638,7 +13640,7 @@ table > tbody > tr > td.ddprefix {
  * (Both in portrait mode.)
  * We don't have to collapse tables on pads.
  */
-@media only screen and (max-width: 760px), (min-device-width: 768px) and (max-device-width: 1024px) {
+@media only screen and (max-width: 767.98px) {
   table.ls-answers tbody {
     padding: 0 1em 0 1em;
   }
@@ -13674,15 +13676,9 @@ table > tbody > tr > td.ddprefix {
   .array-by-columns-table tr > *:nth-child(1) {
     display: none;
   }
-}
-/** On small phones, leave some more space */
-@media only screen and (max-width: 400px) {
-  .no-more-tables tbody {
-    padding-left: 0;
-    padding-right: 0;
-  }
-}
-@media only screen and (max-device-width: 760px) {
+  /* Issue #20952: merged into this block, which used to be a separate
+     @media only screen and (max-device-width : 760px) query -- both now
+     share the same $array-table-mobile-breakpoint condition. */
   .ls-answers tbody:last-child tr:last-child {
     margin-bottom: 0;
   }
@@ -13694,6 +13690,13 @@ table > tbody > tr > td.ddprefix {
   }
   .ls-answers.table > tbody + tbody {
     border-top: none; /*overriding Bootstrap */
+  }
+}
+/** On small phones, leave some more space */
+@media only screen and (max-width: 400px) {
+  .no-more-tables tbody {
+    padding-left: 0;
+    padding-right: 0;
   }
 }
 .ls-even {
@@ -13814,7 +13817,7 @@ table > tbody > tr > td.ddprefix {
   background-color: rgb(99.5%, 36.4117647059%, 41.7254901961%);
 }
 
-@media only screen and (max-width: 760px), (min-device-width: 768px) and (max-device-width: 1024px) {
+@media only screen and (max-width: 767.98px) {
   .ls-answers > tbody > tr.ls-even:hover {
     background-color: #f9f9f9;
   }
@@ -14023,7 +14026,7 @@ table.ls-answers input[type=radio] {
   left: -10000px;
 }
 
-@media only screen and (max-width: 760px), (min-device-width: 768px) and (max-device-width: 1024px) {
+@media only screen and (max-width: 767.98px) {
   .checkbox-item label.ls-label-xs-visibility > * {
     left: auto;
   }
@@ -15935,10 +15938,12 @@ table.ls-answers .dropdown-item > .rightheader {
 }
 
 /*
-Max width before this PARTICULAR table gets nasty
-For iPads specifically : add this : (min-device-width: 768px) and (max-device-width: 1024px)
+Max width before this PARTICULAR table gets nasty.
+Single viewport-width breakpoint shared with no-tables-mobiles.scss, tables.scss,
+tables_colors.scss, radio_item.scss and checkboxes.scss: no device-width queries,
+so this switches at the same width on every device (issue #20952).
 */
-@media only screen and (max-width: 760px), (min-device-width: 768px) and (max-device-width: 1024px) {
+@media only screen and (max-width: 767.98px) {
   table.ls-answers, table.ls-answers thead, table.ls-answers tbody, table.ls-answers th, table.ls-answers td, table.ls-answers tr {
     display: block;
   }
@@ -16024,7 +16029,7 @@ For iPads specifically : add this : (min-device-width: 768px) and (max-device-wi
   }
 }
 /* Fix for IE11 - no array question radio buttons on small screens */
-@media all and (max-width: 760px) and (-ms-high-contrast: none), (-ms-high-contrast: active) {
+@media all and (max-width: 767.98px) and (-ms-high-contrast: none), (-ms-high-contrast: active) {
   table.ls-answers .checkbox-item label.ls-label-xs-visibility::before {
     margin-left: 0px;
   }
@@ -16163,21 +16168,23 @@ For iPads specifically : add this : (min-device-width: 768px) and (max-device-wi
   display: none;
 }
 
-@media only screen and (max-width: 760px) {
+.no-tables-mobile {
+  /*
+  Max width before this PARTICULAR table gets nasty.
+  Single viewport-width breakpoint shared with array.scss, tables.scss, tables_colors.scss,
+  radio_item.scss and checkboxes.scss: no device-width queries, so this switches at the
+  same width on every device (issue #20952). The slider-list rule below used to switch at
+  a different (760px) breakpoint than the table rules that follow it; merged into this one
+  media query so the whole .no-tables-mobile layout switches at a single width.
+  */
+}
+@media only screen and (max-width: 767.98px) {
   .no-tables-mobile .slider-list .slider-left {
     text-align: left !important;
   }
   .no-tables-mobile .slider-list .slider-right {
     text-align: right !important;
   }
-}
-.no-tables-mobile {
-  /*
-  Max width before this PARTICULAR table gets nasty
-  For iPads specifically : add this : (min-device-width: 768px) and (max-device-width: 1024px)
-  */
-}
-@media only screen and (max-width: 767px) {
   .no-tables-mobile table.ls-answers:not(.ls-hidden),
   .no-tables-mobile table.ls-answers thead:not(.ls-hidden),
   .no-tables-mobile table.ls-answers tbody:not(.ls-hidden),

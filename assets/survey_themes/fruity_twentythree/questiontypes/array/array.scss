@@ -5,11 +5,12 @@ table.ls-answers .dropdown-item > .rightheader {
 }
 
 /*
-Max width before this PARTICULAR table gets nasty
-For iPads specifically : add this : (min-device-width: 768px) and (max-device-width: 1024px)
+Max width before this PARTICULAR table gets nasty.
+Single viewport-width breakpoint shared with no-tables-mobiles.scss, tables.scss,
+tables_colors.scss, radio_item.scss and checkboxes.scss: no device-width queries,
+so this switches at the same width on every device (issue #20952).
 */
-@media only screen and (max-width: 760px),
-(min-device-width: 768px) and (max-device-width: 1024px) {
+@media only screen and (max-width: $array-table-mobile-breakpoint) {
   table.ls-answers, table.ls-answers thead, table.ls-answers tbody, table.ls-answers th, table.ls-answers td, table.ls-answers tr {
     display: block;
   }
@@ -106,7 +107,7 @@ For iPads specifically : add this : (min-device-width: 768px) and (max-device-wi
 }
 
 /* Fix for IE11 - no array question radio buttons on small screens */
-@media all and (max-width: 760px) and (-ms-high-contrast: none), (-ms-high-contrast: active) {
+@media all and (max-width: $array-table-mobile-breakpoint) and (-ms-high-contrast: none), (-ms-high-contrast: active) {
   table.ls-answers .checkbox-item label.ls-label-xs-visibility::before {
     margin-left: 0px;
   }
