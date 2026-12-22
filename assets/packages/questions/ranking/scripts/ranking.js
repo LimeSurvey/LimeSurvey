@@ -125,6 +125,18 @@ var RankingQuestion = function (options) {
         },
 
         /**
+         * Mark the used ranks as relevant and the empty ones as irrelevant, for the expression manager.
+         * The relevance inputs only exist if the question has an array filter. Their ids end with the name of the rank's select.
+         */
+        updateRankRelevance = function () {
+            $('[id^="' + relevancename + '_"]').val('0');
+            $('#question' + questionId + ' .select-item select').each(function () {
+                if ($(this).val()) {
+                    $('#relevance' + this.name).val('1');
+                }
+            });
+        },
+        /**
          * Update answers after updating drag and drop part
          */
         updateDragDropRank = function () {
@@ -138,13 +150,11 @@ var RankingQuestion = function (options) {
                 }
             });
 
-            // Update #relevance and lauch checkconditions function
-            $("[id^=" + relevancename + "]").val('0');
+            // Update all relevance inputs before the change events launch the validation
+            updateRankRelevance();
 
-            $('#question' + questionId + ' .select-item select:lt(' + max_answers + ')').each(function (index) {
-                if ($(this).val() != "") {
-                    $("#" + relevancename + (index + 1)).val("1");
-                }
+            // All selects: The maximum can be an expression, max_answers is only its value when the page was loaded
+            $('#question' + questionId + ' .select-item select').each(function () {
                 /* trigger change only if val is updated see #14425 */
                 if ((typeof $(this).data("old-val") == 'undefined' && $(this).val() != "") || ($(this).val() != $(this).data("old-val"))) {
                     $(this).trigger("change", {
@@ -171,15 +181,12 @@ var RankingQuestion = function (options) {
             }
         },
         loadDragDropRank = function () {
-            // Update #relevance
-            $("[id^=" + relevancename + "]").val('0');
             $('#sortable-rank-' + questionId + ' li').each(function () {
                 $(this).appendTo('#sortable-choice-' + questionId);
             });
             var valueToId = buildValueToIdMap();
             $('#question' + questionId + ' .select-item select :selected').each(function (index) {
                 if ($(this).val() != '') {
-                    $("#" + relevancename + (index + 1)).val("1");
                     var elId = valueToId[$(this).val()];
                     if (elId) {
                         $('#sortable-choice-' + questionId + ' li#' + elId).appendTo('#sortable-rank-' + questionId);
