@@ -129,6 +129,8 @@ class RankingResumeTest extends TestBaseClass
         return [
             'number' => ['3', [], [0, 1, 2]],
             'decimal number' => ['3.0', [], [0, 1, 2]],
+            'number with a decimal point only' => ['3.', [], [0, 1, 2]],
+            'number with a plus sign' => ['+3', [], [0, 1, 2]],
             'first rank hidden by the array filter' => ['3', [0], [1, 2, 3]],
             'exactly the maximum' => ['5', [], [0, 1, 2, 3, 4]],
         ];
@@ -307,6 +309,56 @@ class RankingResumeTest extends TestBaseClass
         }
 
         $this->assertSame(2, $result['seq'] + 1, 'The ranking page is shown');
+        $this->assertSame($ranking, $this->getStoredRanking($responseId));
+    }
+
+    /**
+     * With the full question index, the submit date is reset before all pages are
+     * validated again: The response still counts as completed and keeps its ranks.
+     *
+     * @return void
+     */
+    public function testRanksOfCompletedResponseAreKeptIfSubmitDateIsResetForValidation(): void
+    {
+        $ranking = $this->getRankingFromFilteredItems();
+        $responseId = $this->insertResponse($ranking);
+        \SurveyDynamic::model(self::$surveyId)->updateByPk($responseId, ['submitdate' => date('Y-m-d H:i:s')]);
+        $this->setRankingAttribute('max_answers', '3');
+        \Survey::model()->updateByPk(self::$surveyId, ['alloweditaftercompletion' => 'Y']);
+        \Survey::model()->resetCache();
+
+        try {
+            $this->resumeResponse($responseId);
+            $this->startSurvey();
+            SurveySessionState::forSurvey(self::$surveyId)->setStep(1);
+            SurveySessionState::forSurvey(self::$surveyId)->setTotalSteps(2);
+            \LimeExpressionManager::JumpTo(1, false, false);
+            $_POST = ['relevance' . self::$filterQuestion->qid => 1, 'relevanceG0' => 1];
+            foreach ($this->getSubquestions(self::$filterQuestion) as $subquestion) {
+                if (in_array($subquestion->title, $ranking, true)) {
+                    $_POST['Q' . self::$filterQuestion->qid . '_S' . $subquestion->qid] = 'Y';
+                }
+            }
+
+            $runtime = new \SurveyRuntimeHelper();
+            $properties = [
+                'iSurveyid' => self::$surveyId,
+                'thissurvey' => ['questionindex' => 2],
+                'sMove' => 'movenext',
+                'aMoveResult' => ['seq' => 2, 'finished' => true],
+            ];
+            foreach ($properties as $name => $value) {
+                (new \ReflectionProperty($runtime, $name))->setValue($runtime, $value);
+            }
+            (new \ReflectionMethod($runtime, 'checkIfFinished'))->invoke($runtime);
+            $result = (new \ReflectionProperty($runtime, 'aMoveResult'))->getValue($runtime);
+        } finally {
+            $this->setRankingAttribute('max_answers', '');
+            \Survey::model()->updateByPk(self::$surveyId, ['alloweditaftercompletion' => 'N']);
+            \Survey::model()->resetCache();
+        }
+
+        $this->assertTrue($result['finished'], 'The survey is submitted again');
         $this->assertSame($ranking, $this->getStoredRanking($responseId));
     }
 

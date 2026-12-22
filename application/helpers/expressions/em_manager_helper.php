@@ -10958,7 +10958,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         $qid = $qInfo['qid'];
         $maxAnswers = trim((string) ($this->qattr[$qid]['max_answers'] ?? ''));
         // Only the number formats that expressions can read too: Not e.g. 3e0
-        if (!preg_match('/^\d+(\.\d+)?$/', $maxAnswers) || (int) $maxAnswers === 0) {
+        if (!preg_match('/^\+?\d+(\.\d*)?$/', $maxAnswers) || (int) $maxAnswers === 0) {
             return [];
         }
         $sessionState = $this->sessionState();
@@ -10997,13 +10997,16 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     /**
      * Whether the current response is already completed, i.e. the participant edits it after completion.
      *
-     * @return boolean True if the response has a submit date
+     * @return boolean True if the response has a submit date, or had one that was reset to validate all pages again
      */
     private function isResponseCompleted()
     {
         $responseId = $this->sessionState()->getResponseId();
         if ($responseId === null || !$this->surveyOptions['active']) {
             return false;
+        }
+        if ($this->sessionState()->isResponseReopened()) {
+            return true;
         }
         return Response::model($this->sid)->exists('id = :id AND submitdate IS NOT NULL', [':id' => $responseId]);
     }

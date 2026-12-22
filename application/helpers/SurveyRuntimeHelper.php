@@ -1113,6 +1113,8 @@ class SurveyRuntimeHelper
 
     /**
      * Test if the the moveresult is finished, to decide to set the new $this->sMove value
+     *
+     * @return void
      */
     private function checkIfFinished()
     {
@@ -1124,6 +1126,9 @@ class SurveyRuntimeHelper
                 /* Issue #14855 : always reset submitdate of current response to null */
                 if (!empty($this->sessionState()->getResponseId())) {
                     $oSurveyResponse = SurveyDynamic::model($this->iSurveyid)->findByAttributes(['id' => $this->sessionState()->getResponseId()]);
+                    if (!empty($oSurveyResponse->submitdate)) {
+                        $this->sessionState()->markResponseReopened();
+                    }
                     $oSurveyResponse->submitdate = null;
                     $oSurveyResponse->save();
                 }
