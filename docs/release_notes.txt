@@ -34,6 +34,43 @@ Thank you to everyone who helped with this new release!
 
 CHANGE LOG
 ------------------------------------------------------
+Changes from 7.15.1 (build 261217) to 7.16.0 (build 261221) December 21, 2026
++New feature #JD-240: Per-subquestion relevance (#5672) (SaraDimoska)
+-Fixed issue: A11y user role dialogs had no name, a duplicate role name gave an unclear error, the permission table had unnamed checkboxes, an empty header and no caption (LS-NEW-527 to LS-NEW-536) (#5728) (Anblik Audit Team)
+-Fixed issue: A11y theme options image preview dialog had no name, options overlapped at 320px width, question theme checkboxes had generic names (LS-NEW-468 to LS-NEW-477) (#5705) (Anblik Audit Team)
+-Fixed issue: A11y theme editor preview was unusable at 320px width because of the box padding (LS-NEW-458 to LS-NEW-467) (#5704) (Anblik Audit Team)
+-Fixed issue: A11y theme editor keyboard trap in the code editor, find box controls, file link focus, Delete button role and select2 label order (LS-NEW-394 to LS-NEW-403) (#5666) (Anblik Audit Team)
+-Fixed issue: A11y theme editor headings, file lists, upload label, tip dialog and layout on small viewports (LS-NEW-404 to LS-NEW-413) (#5667) (Anblik Audit Team)
+-Fixed issue: A11y results of bulk actions were not announced, checkboxes of the user permission table had no name and its first column no header (LS-NEW-511 to LS-NEW-526) (#5727) (Anblik Audit Team)
+-Fixed issue: A11y privacy policy link role and heading level in the survey themes shown in the theme editor preview (LS-NEW-438 to LS-NEW-447) (#5692) (Anblik Audit Team)
+-Fixed issue: A11y improvements in survey menus tab list and table icons (LS-NEW-257 to LS-NEW-266) (#5615) (Anblik Audit Team)
+-Fixed issue: A11y improvements in survey menu entry dialog and batch edit result (LS-NEW-209 to LS-NEW-215) (#5588) (Anblik Audit Team)
+-Fixed issue: A11y improvements in plugin detail view (LS-NEW-222 to LS-NEW-230) (#5611) (Anblik Audit Team)
+-Fixed issue: A11y improvements in label set import result and import file field (LS-NEW-205 to LS-NEW-208) (#5587) (Anblik Audit Team)
+-Fixed issue: A11y improvements in edit label set form and labels table (LS-NEW-185 to LS-NEW-194) (#5573) (Anblik Audit Team)
+-Fixed issue: A11y improvements in dashboard settings tabs, table caption and button group (LS-NEW-237 to LS-NEW-246) (#5613) (Anblik Audit Team)
+-Fixed issue: A11y improvements in activate survey dialog (LS-NEW-216 to LS-NEW-221) (#5589) (Anblik Audit Team)
+-Fixed issue: A11y caption and heading of the survey groups table on the survey list page (LS-NEW-381 to LS-NEW-390) (#5665) (Anblik Audit Team)
+-Fixed issue: A11y "Select question type" dialog name, heading level, accordion and item list, survey list tabs (LS-NEW-361 to LS-NEW-370) (#5663) (Anblik Audit Team)
+-Fixed issue: A11y "Select language" label was not associated with the language button in the Fruity TwentyThree survey menu (LS-NEW-448 to LS-NEW-457) (#5693) (Anblik Audit Team)
+-Fixed issue #JD-224: Statistics showed outdated labels after editing (#5568) (SaraDimoska)
+-Fixed issue #AT-2309: Response table can be sorted by single choice, 5 point choice, yes/no, numerical and date questions (#5610) (Tim Willig)
+-Fixed issue #AT-2072: No LimeSurvey icon when the administration or a survey was added to an iOS or Android home screen (#5519) (Tim Willig)
+-Fixed issue #21001: [security] Privilege escalation vulnerability in survey group assignment. Severity: High (CVSS 7.2, AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H). An attacker with only the survey settings permission on a survey and the right to create survey groups could move that survey into a group they own and gain full access to it, including its responses and participants. Affects versions 4.4.0 and later. Reported by: Ritu Yadav. (#5750) (Stefan K)
+-Fixed issue #20994: Wrong coding of letters on the Theme list (#5738) (SaraDimoska)
+-Fixed issue #20981: Screen readers repeated "Only numbers may be entered in this field." on every input of number questions (#5714) (Adil Moumni Abdou)
+-Fixed issue #20972: Screen readers did not say which question the soft mandatory "Continue without answering" checkbox belongs to (#5723) (Razvan Pandor)
+-Fixed issue #20944: Responses and statistics of surveys with an encrypted ranking question failed with "Wrong decryption key!" after updating to LimeSurvey 7 (#5674) (Tim Willig)
+-Fixed issue #20909: On phones and tablets, swiping across button-style answers could make two options look selected (#5657) (Tim Willig)
+-Fixed issue #20901: The new editor didn't follow survey permissions; it now hides or locks actions users may not use, and the REST API filters survey data and refuses changes by permission (#5670) (Ahmed Abd El-Azeem)
+#Updated translation: Polish by translations_bot
+#Updated translation: Polish (Informal) by elissa
+#Updated translation: Japanese by d_inoue, translations_bot
+#Updated translation: Hungarian by kkd
+#Updated translation: Hungarian (Informal) by kkd
+#Updated translation: Catalan by qualitatuvic, translations_bot
+
+
 Changes from 7.15.0 (build 261215) to 7.15.1 (build 261217) December 17, 2026
 -Fixed issue: Saving the welcome text, description or end text in the new editor failed on cloud because all language settings were sent (CT-2168) (#5735) (haythem chibani)
 -Fixed issue: A11y user group name was not marked as required, the user select had no label, and the empty members list took the focus away from status messages (LS-NEW-485 to LS-NEW-494) (#5706) (Anblik Audit Team)

@@ -114,6 +114,18 @@ class GeneralSettings
             throw new NotFoundException();
         }
 
+        // Moving the survey to another group can give other users access to it.
+        // A null gsid (e.g. the disabled group select of the settings form) leaves the group unchanged.
+        if (
+            isset($input['gsid'])
+            && (int) $input['gsid'] !== (int) $survey->gsid
+            && !$survey->canChangeSurveyGroup()
+        ) {
+            throw new PermissionDeniedException(
+                'Permission denied'
+            );
+        }
+
         // Before setting the owner, check if the user exists and can be seen
         // by the current user (in case the request was forged)
         // NOTE: Internally, the getUserList function will use objects (like the Yii App and Permission model) that

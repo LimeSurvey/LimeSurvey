@@ -105,7 +105,7 @@ export const SurveySettings = ({ id }) => {
       // Get the update key
       const updateKey = getUpdateKey(setting, updateInfo)
 
-      // Create and apply the survey update
+      // Create the survey update: Applied once the change is queued
       const surveyUpdate = createSurveyUpdate(
         setting,
         updateInfo,
@@ -113,10 +113,9 @@ export const SurveySettings = ({ id }) => {
         entity,
         survey
       )
-      update(surveyUpdate)
-
       // Handle helper settings or buffer operations
       if (setting?.helperSetting) {
+        update(surveyUpdate)
         setHelperSettings({
           ...helperSettings,
           [setting.keyPath]: updateInfo.updateValue,
@@ -132,7 +131,11 @@ export const SurveySettings = ({ id }) => {
           createBufferOperation
         )
 
-        addToBuffer(operation)
+        // Refused by the save queue: The saved value stays shown
+        if (!addToBuffer(operation)) {
+          return
+        }
+        update(surveyUpdate)
 
         // refreshing the survey if it's a survey entity to be updated
         if (operationEntity === Entities.survey) {

@@ -19,6 +19,7 @@ import {
   isDateInLimits,
   normalizeDateToViews,
 } from 'helpers'
+import { useAreaUpdatePermission } from 'providers/PermissionArea'
 
 // The UI language's short date format ("L"), which MUI shows when no format is given
 const getLocaleShortDateFormat = () =>
@@ -86,9 +87,8 @@ export const DateTimePickerComponent = ({
 }) => {
   const valueInfo = values?.[0]
 
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
+  // The permission of the field's area, by default the survey content
+  const hasSurveyUpdatePermission = useAreaUpdatePermission()
   const [open, setOpen] = useState(false)
   const [value, setValue] = useState(() =>
     parseInitialValue(valueInfo?.value || defaultValue)
@@ -222,6 +222,18 @@ export const DateTimePickerComponent = ({
   }
 
   /**
+   * Opens the picker, unless the field is locked: The buttons and the input
+   * around it are not locked by MUI.
+   *
+   * @returns {void}
+   */
+  const openPicker = () => {
+    if (!disabled) {
+      setOpen(true)
+    }
+  }
+
+  /**
    * Clears the date and any error shown for it, and closes the picker.
    *
    * @param {MouseEvent} e The click event of the clear button
@@ -257,7 +269,7 @@ export const DateTimePickerComponent = ({
                   readOnly: !participantMode,
                 },
                 textField: {
-                  onClick: () => setOpen(true),
+                  onClick: openPicker,
                   inputProps: {
                     'readOnly': !participantMode,
                     'aria-label': ariaLabel,
@@ -267,19 +279,23 @@ export const DateTimePickerComponent = ({
                   InputProps: {
                     endAdornment: (
                       <div className="settings-buttons position-absolute end-0 top-0 h-100 d-flex align-items-center">
-                        {value && (
+                        {/* A locked field keeps its date */}
+                        {value && !disabled && (
                           <button
                             type="button"
                             onClick={handleClear}
                             className={'settings-button ps-3'}
+                            aria-label={t('Clear')}
                           >
                             <CloseIcon className="fill-current" />
                           </button>
                         )}
                         <button
                           type="button"
-                          onClick={() => setOpen(true)}
+                          onClick={openPicker}
+                          disabled={disabled}
                           className={'settings-button ps-3 pe-3'}
+                          aria-label={t('Open calendar')}
                         >
                           <DateIcon className="fill-current" />
                         </button>
@@ -303,7 +319,7 @@ export const DateTimePickerComponent = ({
               disabled={disabled}
               closeOnSelect={closeOnSelect}
               open={open}
-              onOpen={() => setOpen(true)}
+              onOpen={openPicker}
               onClose={() => setOpen(false)}
             />
           </LocalizationProvider>

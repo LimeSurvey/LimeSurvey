@@ -20005,6 +20005,12 @@ input[type=datetime-local] {
 .jumbotron .container {
   max-width: 100%;
 }
+@media (max-width: 575.98px) {
+  .jumbotron {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
 
 .container .jumbotron {
   border-radius: 4px;
