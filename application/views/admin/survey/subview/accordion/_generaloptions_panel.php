@@ -304,7 +304,12 @@ if ($bShowInherited) {
                         'yiiwheels.widgets.select2.WhSelect2',
                         array(
                             'asDropDownList' => true,
-                            'htmlOptions' => array('style' => "width: 100%", 'aria-labelledby' => 'gsid_label'),
+                            'htmlOptions' => array(
+                                'style' => "width: 100%",
+                                'aria-labelledby' => 'gsid_label',
+                                /* Moving the survey to another group can give other users access to it */
+                                'disabled' => !$oSurvey->isNewRecord && !$oSurvey->canChangeSurveyGroup(),
+                            ),
                             'data' => isset($aSurveyGroupList) ? $aSurveyGroupList : [],
                             'value' => $oSurvey->gsid,
                             'name' => 'gsid',
@@ -327,6 +332,15 @@ if ($bShowInherited) {
                 ]); ?>
             </div>
         </div>
+        <!-- Internal title: survey-only, visible only when question codes are shown (resolved through inheritance) -->
+        <?php if ($bShowAllOptions === true && $oSurvey instanceof Survey && $oSurvey->getShowsQuestionCodes()) { ?>
+            <div class="mb-3" >
+                <label id="internal_title_label" class="form-label" for='code'><?php eT("Internal title:"); ?></label>
+                <div class="">
+                    <input type='text' size='30' maxlength='128' class="form-control" id='code' name='code' value='<?php echo htmlspecialchars((string) $oSurvey->code); ?>'/>
+                </div>
+            </div>
+        <?php } ?>
         <!-- Theme -->
         <div class="mb-3" >
             <label id="template_label" class="form-label" for='template'><?php eT("Theme:"); ?></label>

@@ -4,8 +4,8 @@ import classNames from 'classnames'
 
 import { useAppState } from '../../../hooks'
 import { STATES } from '../../../helpers'
-import { getTooltipMessages } from 'helpers/options'
 import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
+import { useFieldLock } from 'hooks/useFieldLock'
 
 export const CheckboxRadio = ({
   id,
@@ -26,18 +26,15 @@ export const CheckboxRadio = ({
 }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
   const [optionsValues, setOptionsValues] = useState(value)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
-  const disabled =
-    (isSurveyActive && activeDisabled) ||
-    (!hasSurveyUpdatePermission && noPermissionDisabled) ||
-    noAccessDisabled
-
-  const toolTip =
-    isSurveyActive && activeDisabled
-      ? getTooltipMessages().ACTIVE_DISABLED
-      : getTooltipMessages().NO_PERMISSION
+  const {
+    isDisabled: disabled,
+    isPermissionLocked,
+    toolTip,
+  } = useFieldLock({
+    activeDisabled: isSurveyActive && activeDisabled,
+    noPermissionDisabled,
+    noAccessDisabled,
+  })
 
   const handleOnChange = (selectedOption) => {
     const selectedOptionsValues = {
@@ -50,6 +47,9 @@ export const CheckboxRadio = ({
   }
 
   const handleReset = () => {
+    if (disabled) {
+      return
+    }
     let falsifiedOptions = {}
     Object.keys(optionsValues).forEach((key) => {
       falsifiedOptions[key] = false
@@ -85,10 +85,16 @@ export const CheckboxRadio = ({
               checked={value[option.value]}
             />
           ))}
-          {hasReset && (
-            <span className={'reset'} onClick={() => handleReset()}>
+          {/* Users who may not change the field don't see the reset at all */}
+          {hasReset && !isPermissionLocked && (
+            <button
+              type="button"
+              className="reset"
+              disabled={disabled}
+              onClick={handleReset}
+            >
               {t('Reset')}
-            </span>
+            </button>
           )}
         </Form>
       </TooltipContainer>

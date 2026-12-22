@@ -2,14 +2,14 @@ import 'tests/mocks'
 
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { renderWithProviders } from 'tests/testUtils'
+import {
+  renderWithProviders,
+  setAppState,
+  setSurveyUpdatePermission,
+} from 'tests/testUtils'
+import { STATES } from 'helpers'
 
 import { RowQuestion } from './RowQuestion'
-
-const mockSetFocused = jest.fn()
-jest.mock('hooks/useFocused', () => ({
-  useFocused: () => ({ setFocused: mockSetFocused, focused: {} }),
-}))
 
 const question = {
   qid: 1,
@@ -20,6 +20,7 @@ const question = {
 
 const setup = async (props = {}) => {
   const handlers = {
+    onSelect: jest.fn(),
     duplicateQuestion: jest.fn(),
     deleteQuestion: jest.fn(),
     toggleQuestionCodes: jest.fn(),
@@ -28,9 +29,7 @@ const setup = async (props = {}) => {
     <RowQuestion
       question={question}
       language="en"
-      provided={{}}
-      snapshot={{}}
-      focused={{}}
+      questionIndex={0}
       areCodesVisible
       {...handlers}
       {...props}
@@ -42,10 +41,6 @@ const setup = async (props = {}) => {
 }
 
 describe('RowQuestion menu', () => {
-  beforeEach(() => {
-    mockSetFocused.mockClear()
-  })
-
   test('renders heading, items in order, and separator', async () => {
     await setup()
     expect(screen.getByText('Question actions')).toBeInTheDocument()
@@ -86,10 +81,10 @@ describe('RowQuestion menu', () => {
   })
 
   test('toggle calls the handler and menu clicks do not activate the row', async () => {
-    const { toggleQuestionCodes } = await setup()
+    const { toggleQuestionCodes, onSelect } = await setup()
     await userEvent.click(screen.getByTestId('toggle-question-codes-button'))
     expect(toggleQuestionCodes).toHaveBeenCalledTimes(1)
-    expect(mockSetFocused).not.toHaveBeenCalled()
+    expect(onSelect).not.toHaveBeenCalled()
   })
 
   test('Escape closes the menu and focuses the toggle', async () => {
@@ -104,20 +99,8 @@ describe('RowQuestion menu', () => {
   test('opening a second menu closes the first', async () => {
     await renderWithProviders(
       <>
-        <RowQuestion
-          question={question}
-          language="en"
-          provided={{}}
-          snapshot={{}}
-          focused={{}}
-        />
-        <RowQuestion
-          question={{ ...question, qid: 2 }}
-          language="en"
-          provided={{}}
-          snapshot={{}}
-          focused={{}}
-        />
+        <RowQuestion question={question} language="en" />
+        <RowQuestion question={{ ...question, qid: 2 }} language="en" />
       </>
     )
     const [a, b] = await screen.findAllByRole('button', {
@@ -129,5 +112,162 @@ describe('RowQuestion menu', () => {
     expect(b).toHaveAttribute('aria-expanded', 'true')
     await waitFor(() => expect(a).toHaveAttribute('aria-expanded', 'false'))
     expect(document.querySelectorAll('.dropdown-menu.show')).toHaveLength(1)
+  })
+})
+
+describe('RowQuestion subquestion relevance item', () => {
+  const multipleChoice = { ...question, type: 'M', answers: [] }
+
+  test('is not shown for questions without subquestions', async () => {
+    await setup({ question: { ...question, type: 'L' } })
+    expect(
+      screen.queryByTestId('toggle-subquestion-relevance-button')
+    ).not.toBeInTheDocument()
+  })
+
+  test('follows the question codes item for questions with subquestions', async () => {
+    await setup({ question: multipleChoice })
+    const labels = Array.from(document.querySelectorAll('.dropdown-item'))
+      .map((i) => i.textContent)
+      .filter((t) => t.includes('question codes') || t.includes('relevance'))
+    expect(labels).toEqual([
+      'Hide question codes',
+      'Show subquestion relevance',
+    ])
+    expect(
+      screen.getByTestId('toggle-subquestion-relevance-button-trailing-icon')
+    ).toHaveClass('ri-eye-line')
+  })
+
+  test('offers to hide the relevance when it is shown', async () => {
+    await setup({ question: multipleChoice, isRelevanceVisible: true })
+    expect(screen.getByText('Hide subquestion relevance')).toBeInTheDocument()
+    expect(
+      screen.getByTestId('toggle-subquestion-relevance-button-trailing-icon')
+    ).toHaveClass('ri-eye-off-line')
+  })
+
+  test('calls the handler without activating the row', async () => {
+    const toggleSubquestionRelevance = jest.fn()
+    const { onSelect } = await setup({
+      question: multipleChoice,
+      toggleSubquestionRelevance,
+    })
+    await userEvent.click(
+      screen.getByTestId('toggle-subquestion-relevance-button')
+    )
+    expect(toggleSubquestionRelevance).toHaveBeenCalledTimes(1)
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+})
+
+describe('RowQuestion menu without survey update permission', () => {
+  afterEach(async () => {
+    await setSurveyUpdatePermission(true)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, true)
+  })
+
+  const renderMenu = async ({ canDelete }) => {
+    await renderWithProviders(
+      <RowQuestion
+        question={question}
+        language="en"
+        duplicateQuestion={jest.fn()}
+        deleteQuestion={jest.fn()}
+        toggleQuestionCodes={jest.fn()}
+      />
+    )
+    await setSurveyUpdatePermission(false)
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, canDelete)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Question menu' })
+    )
+  }
+
+  test('hides the question actions and keeps the read-only items', async () => {
+    await renderMenu({ canDelete: false })
+
+    expect(screen.queryByText('Question actions')).toBeNull()
+    expect(screen.queryByText('Duplicate question')).toBeNull()
+    expect(screen.queryByText('Delete question')).toBeNull()
+    expect(screen.getByText('Check logic')).toBeInTheDocument()
+  })
+
+  // Deleting a question only needs the content delete permission
+  test('keeps deleting with content delete permission', async () => {
+    await renderMenu({ canDelete: true })
+
+    expect(screen.getByText('Question actions')).toBeInTheDocument()
+    expect(screen.getByText('Delete question')).toBeInTheDocument()
+    expect(screen.queryByText('Duplicate question')).toBeNull()
+  })
+})
+
+describe('RowQuestion menu without content delete permission', () => {
+  afterEach(async () => {
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, true)
+  })
+
+  test('hides deleting and keeps duplicating', async () => {
+    await renderWithProviders(
+      <RowQuestion
+        question={question}
+        language="en"
+        duplicateQuestion={jest.fn()}
+        deleteQuestion={jest.fn()}
+        toggleQuestionCodes={jest.fn()}
+      />
+    )
+    await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, false)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Question menu' })
+    )
+
+    expect(screen.queryByText('Delete question')).toBeNull()
+    expect(screen.getByText('Duplicate question')).toBeInTheDocument()
+  })
+})
+
+describe('RowQuestion menu without content create permission', () => {
+  afterEach(async () => {
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, true)
+  })
+
+  // A copy is a new question
+  test('hides duplicating and keeps deleting', async () => {
+    await renderWithProviders(
+      <RowQuestion
+        question={question}
+        language="en"
+        duplicateQuestion={jest.fn()}
+        deleteQuestion={jest.fn()}
+        toggleQuestionCodes={jest.fn()}
+      />
+    )
+    await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Question menu' })
+    )
+
+    expect(screen.queryByText('Duplicate question')).toBeNull()
+    expect(screen.getByText('Delete question')).toBeInTheDocument()
+  })
+})
+
+describe('RowQuestion handlers', () => {
+  test('pass the question and its index, so the list can share them between rows', async () => {
+    const { toggle, onSelect, duplicateQuestion, deleteQuestion } = await setup(
+      { questionIndex: 3 }
+    )
+
+    await userEvent.click(screen.getByTestId('duplicate-button'))
+    expect(duplicateQuestion).toHaveBeenCalledWith(question, 3)
+
+    await userEvent.click(toggle)
+    await userEvent.click(screen.getByTestId('delete-button'))
+    expect(deleteQuestion).toHaveBeenCalledWith(3)
+
+    await userEvent.click(screen.getByTestId('sidebar-row-question'))
+    expect(onSelect).toHaveBeenCalledWith(question, 3)
   })
 })

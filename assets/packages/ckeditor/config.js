@@ -266,8 +266,35 @@ CKEDITOR.editorConfig = function (a) {
             'xml',
         ];
     
-        a.filebrowserBrowseUrl = CKEDITOR.basePath + "../kcfinder/browse.php?type\x3dfiles";
-        a.filebrowserImageBrowseUrl = CKEDITOR.basePath + "../kcfinder/browse.php?type\x3dimages";
+        // Dark mode of the admin pages (data-bs-theme, set by AdminTheme::registerAppearanceMode()): The file browser
+        // gets its dark theme and the text area dark colours. Both are light in the light mode
+        var isDarkMode = document.documentElement.getAttribute("data-bs-theme") === "dark";
+        var fileBrowserTheme = isDarkMode ? "\x26theme\x3ddark" : "";
+        if (isDarkMode) {
+            // Also loaded by the dropdown lists of the toolbar (format, font, ...)
+            a.contentsCss = [CKEDITOR.getUrl("contents.css"), CKEDITOR.getUrl("contents-dark.css")];
+            // HTML source view
+            a.codemirror_theme = "material-darker";
+            // Editors in the full page mode (email templates) do not load contentsCss, so the dark colours are added
+            // to their document. "data-cke-temp" keeps the link out of the saved HTML
+            this.on("contentDom", function () {
+                if (!this.config.fullPage) {
+                    return;
+                }
+                this.document.getHead().append(
+                    this.document.createElement("link", {
+                        attributes: {
+                            rel: "stylesheet",
+                            href: CKEDITOR.getUrl("contents-dark.css"),
+                            "data-cke-temp": "1"
+                        }
+                    })
+                );
+            });
+        }
+
+        a.filebrowserBrowseUrl = CKEDITOR.basePath + "../kcfinder/browse.php?type\x3dfiles" + fileBrowserTheme;
+        a.filebrowserImageBrowseUrl = CKEDITOR.basePath + "../kcfinder/browse.php?type\x3dimages" + fileBrowserTheme;
         a.filebrowserUploadUrl = CKEDITOR.basePath + "../kcfinder/upload.php?type\x3dfiles";
         a.filebrowserImageUploadUrl = CKEDITOR.basePath + "../kcfinder/upload.php?type\x3dimages";
         a.removeDialogTabs = "link:upload;image:Upload;html5video:Upload";

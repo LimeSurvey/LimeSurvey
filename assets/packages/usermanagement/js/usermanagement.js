@@ -446,28 +446,32 @@ var UserManagement = function () {
         });
     };
 
+    /**
+     * The password fields are only shown when a password is set here. They are marked with an asterisk,
+     * so they are required while they are shown (a disabled field is never validated).
+     */
+    var setPasswordFieldsEnabled = function (enabled) {
+        $('#User_Form_password, #password_repeat').prop('disabled', !enabled).prop('required', enabled);
+    };
+
     var wirePasswordOptions = function () {
         $('#utility_change_password').on('change', function () {
             if ($(this).prop('checked')) {
                 $('#utility_change_password_container').removeClass('d-none');
-                $('#User_Form_password').prop('disabled', false);
-                $('#password_repeat').prop('disabled', false);
+                setPasswordFieldsEnabled(true);
             } else {
                 $('#utility_change_password_container').addClass('d-none');
-                $('#User_Form_password').prop('disabled', true);
-                $('#password_repeat').prop('disabled', true);
+                setPasswordFieldsEnabled(false);
             }
         });
         $('#utility_set_password').find('input[type=radio]').on('change', function () {
             console.log('#utility_set_password changed');
             if ($(this).attr('value') == '1') {
                 $('#utility_change_password_container').removeClass('d-none');
-                $('#User_Form_password').prop('disabled', false);
-                $('#password_repeat').prop('disabled', false);
+                setPasswordFieldsEnabled(true);
             } else {
                 $('#utility_change_password_container').addClass('d-none');
-                $('#User_Form_password').prop('disabled', true);
-                $('#password_repeat').prop('disabled', true);
+                setPasswordFieldsEnabled(false);
             }
         });
     };
