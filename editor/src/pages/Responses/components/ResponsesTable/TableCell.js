@@ -7,7 +7,7 @@ export const TableCell = ({ cell, question = {}, baseLanguage }) => {
   const cellValue = cell.getContext().getValue()
   let value = ''
 
-  if (typeof cellValue === 'object') {
+  if (Array.isArray(cellValue)) {
     value = cellValue?.map(
       (
         {
