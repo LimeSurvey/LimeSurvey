@@ -19938,11 +19938,10 @@ input[type=datetime-local] {
   background-color: #F9F9FB;
   color: #333641;
 }
-
 #questionexplorer .questiongroup-link:focus-visible,
 #questionexplorer .question-link:focus-visible,
 #questionexplorer .toggle-questiongroup:focus-visible,
-#questionexplorer .scoped-toolbuttons-left .btn:focus-visible {
+#questionexplorer .scoped-toolbuttons-right .btn:focus-visible {
   outline: 2px solid rgba(123, 97, 255, 0.9);
   outline-offset: 2px;
   border-radius: 2px;

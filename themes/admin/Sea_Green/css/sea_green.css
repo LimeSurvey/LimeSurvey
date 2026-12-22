@@ -19963,6 +19963,7 @@ input[type=datetime-local] {
   color: #333641;
 }
 
+/*rtl:ignore*/
 #questionexplorer .questiongroup-link:focus-visible,
 #questionexplorer .question-link:focus-visible,
 #questionexplorer .toggle-questiongroup:focus-visible,

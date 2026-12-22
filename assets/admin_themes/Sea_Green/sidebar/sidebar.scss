@@ -52,14 +52,14 @@
 }
 
 // Question explorer (Structure tab of the survey side menu): keyboard focus indicator
-// of the group and question links and of the icon buttons
-#questionexplorer {
-    .questiongroup-link:focus-visible,
-    .question-link:focus-visible,
-    .toggle-questiongroup:focus-visible,
-    .scoped-toolbuttons-right .btn:focus-visible {
-        outline: 2px solid $grape90;
-        outline-offset: 2px;
-        border-radius: 2px;
-    }
+// of the group and question links and of the icon buttons.
+// rtl:ignore keeps the RTL build from renaming .scoped-toolbuttons-right, the class the toolbar has in both directions
+/*rtl:ignore*/
+#questionexplorer .questiongroup-link:focus-visible,
+#questionexplorer .question-link:focus-visible,
+#questionexplorer .toggle-questiongroup:focus-visible,
+#questionexplorer .scoped-toolbuttons-right .btn:focus-visible {
+    outline: 2px solid $grape90;
+    outline-offset: 2px;
+    border-radius: 2px;
 }
