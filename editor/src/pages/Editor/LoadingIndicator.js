@@ -1,17 +1,12 @@
-import React from 'react'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
-export const LoadingIndicator = ({ isLoadingSurvey }) => {
-  return (
-    <div
-      style={{ height: '100vh' }}
-      className="d-flex flex-column justify-content-center align-items-center"
-    >
-      <span style={{ width: 48, height: 48 }} className="loader mb-4"></span>
-      <h1>
-        {isLoadingSurvey
-          ? t('Loading survey...')
-          : t('Loading translations...')}
-      </h1>
-    </div>
-  )
-}
+export const LoadingIndicator = ({ isLoadingSurvey }) => (
+  <Loader
+    fullPage
+    showBranding
+    labelAs="h1"
+    label={
+      isLoadingSurvey ? t('Loading survey...') : t('Loading translations...')
+    }
+  />
+)

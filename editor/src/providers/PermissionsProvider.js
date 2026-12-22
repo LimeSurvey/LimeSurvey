@@ -9,6 +9,7 @@ import {
   markSurveyPermissionsHashOutdated,
   rememberLoadedPermissionsHash,
 } from 'helpers/surveyPermissionsHash'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 /**
  * Sets the app states of the effective permissions, all false while none are loaded.
@@ -191,15 +192,12 @@ export const PermissionsProvider = ({ children }) => {
     !!permissions && String(permissions.surveyId) !== String(surveyId)
   if (loading || !permissions || isOtherSurvey) {
     return (
-      <>
-        <div className="d-flex vh-100 flex-column justify-content-center align-items-center">
-          <span
-            style={{ width: 48, height: 48 }}
-            className="loader mb-4"
-          ></span>
-          <h1>{t('Checking permissions...')}</h1>
-        </div>
-      </>
+      <Loader
+        fullPage
+        showBranding
+        label={t('Checking permissions...')}
+        labelAs="h1"
+      />
     )
   }
 

@@ -8,6 +8,7 @@ import { Button, TooltipContainer } from 'components'
 import { CheckIcon, StopIcon } from 'components/icons'
 
 import { getActivationTip } from './getActivationTip'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 export const PublishSettings = ({
   operationsLength = 0,
@@ -72,7 +73,7 @@ export const PublishSettings = ({
           id="activate-survey-button"
         >
           {surveyPublishRunning ? (
-            <div style={{ width: 24, height: 24 }} className="loader"></div>
+            <Loader size={24} />
           ) : (
             <>
               <div

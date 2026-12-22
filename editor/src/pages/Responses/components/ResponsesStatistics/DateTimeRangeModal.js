@@ -12,6 +12,7 @@ import {
   sumCounts,
   toDate,
 } from './dateTimeUtils'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 /**
  * How many answers entered each date and time in a range of days (`from` and
@@ -68,7 +69,7 @@ export const DateTimeRangeModal = ({
           role="status"
           aria-label={t('Loading')}
         >
-          <span className="loader"></span>
+          <Loader size={32} />
         </div>
       )
     }

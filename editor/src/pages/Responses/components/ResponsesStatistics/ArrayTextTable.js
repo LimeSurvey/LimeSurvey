@@ -12,6 +12,7 @@ import { useQuestionResponses } from 'hooks'
 import { useIsInViewport } from 'hooks/useInViewport'
 
 import { formatAnswerDate } from './ChartsUtils.js'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 // Two-tone subquestion header: "<Y subquestion> - <X subquestion>" with the X
 // part styled as secondary, matching the responses grid.
@@ -153,7 +154,7 @@ export const ArrayTextTable = ({
     if (!shouldLoad || isLoading) {
       return (
         <div className="responses-statistics-comments-status">
-          <span className="loader"></span>
+          <Loader size={32} />
         </div>
       )
     }

@@ -17,6 +17,7 @@ import {
   ImageEditor,
 } from 'components/UIComponents'
 import { useFileService } from 'hooks'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 // Border around an option's image.
 const IMAGE_BORDER_CLASSES = 'border border-3 border-secondary rounded'
@@ -231,7 +232,7 @@ export const ImageChoice = ({
           />
         )}
         {isFocused && initLoading && !isNoAnswer && (
-          <div style={{ width: 44, height: 44 }} className="loader ms-4"></div>
+          <Loader size={44} className="ms-4" />
         )}
       </div>
     </div>

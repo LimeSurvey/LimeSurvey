@@ -5,6 +5,7 @@ import { useDateTimeValues } from 'hooks'
 import { DateTimeCalendar } from './DateTimeCalendar.js'
 import { EncryptedDateTimeGate } from './EncryptedDateTimeGate.js'
 import { toDayMap } from './dateTimeUtils'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 const DecryptedCalendar = ({
   surveyId,
@@ -29,7 +30,7 @@ const DecryptedCalendar = ({
         role="status"
         aria-label={t('Loading')}
       >
-        <span className="loader"></span>
+        <Loader size={32} />
       </div>
     )
   }

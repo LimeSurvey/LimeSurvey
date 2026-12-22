@@ -5,6 +5,7 @@ import classNames from 'classnames'
 import { useOperationCallback, useSurvey } from 'hooks'
 import { Entities, getSiteUrl, Operations } from 'helpers'
 import { ExpandPreviewIcon, MinimizeIcon } from 'components/icons'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 const addPopupPreviewParam = (url) => {
   const parsedUrl = new URL(url, window.location.origin)
@@ -24,7 +25,8 @@ const ThemeOptionsPreview = ({ shouldBeVisible = true }) => {
   const iframeRef = useRef(null)
   const prevVisibleRef = useRef(shouldBeVisible)
   const [isPreviewLarge, setIsPreviewLarge] = useState(false)
-  const [previewLoading, setPreviewLoading] = useState(false)
+  // Also loading at first, when the page is opened with the preview visible
+  const [previewLoading, setPreviewLoading] = useState(shouldBeVisible)
 
   const togglePreviewSize = useCallback(
     () => setIsPreviewLarge((prev) => !prev),
@@ -80,7 +82,11 @@ const ThemeOptionsPreview = ({ shouldBeVisible = true }) => {
           src={iframeSrc}
         />
         {previewLoading && shouldBeVisible && (
-          <span className="theme-options-preview-loading loader"></span>
+          <Loader
+            showBranding
+            label={t('Loading...')}
+            className="theme-options-preview-loading"
+          />
         )}
         {shouldBeVisible && (
           <div

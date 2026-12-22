@@ -1,11 +1,12 @@
 import { useEffect, useId, useState } from 'react'
-import { Modal, Spinner } from 'react-bootstrap'
+import { Modal } from 'react-bootstrap'
 
 import { Button } from 'components/UIComponents'
 import { ImportSurveyForm } from './ImportSurveyForm'
 import { ImportSurveySummary } from './ImportSurveySummary'
 import { IMPORT_SURVEY_GROUP_STRATEGIES } from './importSurveyConfig'
 import { showImportError, showImportSuccess } from './importSurveyNotifications'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 export const ImportSurveyModal = ({
   maxFileSize,
@@ -146,14 +147,7 @@ export const ImportSurveyModal = ({
               onClick={handleSubmit}
               variant="primary"
             >
-              {submitting && (
-                <Spinner
-                  animation="border"
-                  aria-hidden="true"
-                  className="me-2"
-                  size="sm"
-                />
-              )}
+              {submitting && <Loader size={16} className="me-2" />}
               {t('Import survey')}
             </Button>
           </>

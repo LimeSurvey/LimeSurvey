@@ -15,6 +15,7 @@ import {
   getLocaleCode,
   parseAnswerDateTime,
 } from './dateTimeUtils'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 // The card shows a short preview; the full list lives in the modal.
 const INLINE_LIMIT = 5
@@ -152,7 +153,7 @@ const DateTimeTableContent = ({ surveyId, question, filters, filterSet }) => {
     if (!shouldLoad || isLoading) {
       return (
         <div className="responses-statistics-comments-status">
-          <span className="loader"></span>
+          <Loader size={32} />
         </div>
       )
     }

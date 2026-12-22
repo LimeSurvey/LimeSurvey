@@ -40,6 +40,7 @@ import {
   buildQuestionOptions,
   toFilterSet,
 } from './components/ResponsesStatistics/StatisticsFiltersModal/utils'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 export const Responses = () => {
   const { t } = useTranslation()
@@ -480,13 +481,7 @@ export const Responses = () => {
             <p className="mt-2">{responsesError.message}</p>
           </>
         ) : (
-          <>
-            <span
-              style={{ width: 48, height: 48 }}
-              className="loader mb-4"
-            ></span>
-            <h1 className="">{t('Loading responses...')}</h1>
-          </>
+          <Loader showBranding label={t('Loading responses...')} labelAs="h1" />
         )}
       </div>
     )
@@ -496,7 +491,7 @@ export const Responses = () => {
     <Container className="responses" fluid>
       {isFetching && (
         <div className="responses-refreshing-loader">
-          <div className="spinner-border text-primary"> </div>
+          <Loader />
         </div>
       )}
       <Toaster />
