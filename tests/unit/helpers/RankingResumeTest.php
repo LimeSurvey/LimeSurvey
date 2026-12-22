@@ -314,6 +314,67 @@ class RankingResumeTest extends TestBaseClass
     }
 
     /**
+     * If a submitted item is hidden by the array filter, it is removed before the
+     * ranks beyond the maximum: The remaining items move up and fill the maximum.
+     *
+     * @param string $move The navigation method that submits the page
+     * @return void
+     * @testWith ["NavigateForwards"]
+     *           ["NavigateBackwards"]
+     */
+    public function testFilteredItemsAreRemovedBeforeSubmittedRanksBeyondMaxAnswers(string $move): void
+    {
+        $ranking = $this->getRankingFromFilteredItems();
+        $responseId = $this->insertResponse($ranking, array_slice($ranking, 1));
+        $this->setRankingAttribute('max_answers', '3');
+
+        try {
+            $this->resumeResponse($responseId);
+            $this->startSurvey();
+            \LimeExpressionManager::JumpTo(2, false, false);
+            $_POST = ['relevance' . self::$rankingQuestion->qid => 1, 'relevanceG1' => 1];
+            foreach (array_slice($ranking, 0, 4) as $index => $code) {
+                $_POST[$this->getRankFields()[$index]] = $code;
+            }
+            \LimeExpressionManager::$move();
+        } finally {
+            $this->setRankingAttribute('max_answers', '');
+        }
+
+        $this->assertSame(array_slice($ranking, 1, 3), $this->getStoredRanking($responseId));
+    }
+
+    /**
+     * The updates returned for a submitted page do not contain the ranks beyond
+     * the maximum either.
+     *
+     * @return void
+     */
+    public function testReturnedUpdatesDoNotContainRanksBeyondMaxAnswers(): void
+    {
+        $ranking = $this->getRankingFromFilteredItems();
+        $responseId = $this->insertResponse($ranking);
+        $this->setRankingAttribute('max_answers', '3');
+
+        try {
+            $this->resumeResponse($responseId);
+            $this->startSurvey();
+            \LimeExpressionManager::JumpTo(2, false, false);
+            $rankFields = $this->getRankFields();
+            $_POST = ['relevance' . self::$rankingQuestion->qid => 1, 'relevanceG1' => 1];
+            foreach ($ranking as $index => $code) {
+                $_POST[$rankFields[$index]] = $code;
+            }
+            $updatedValues = \LimeExpressionManager::ProcessCurrentResponses();
+        } finally {
+            $this->setRankingAttribute('max_answers', '');
+        }
+
+        $this->assertSame($ranking[2], $updatedValues[$rankFields[2]]['value']);
+        $this->assertSame('', $updatedValues[$rankFields[3]]['value']);
+    }
+
+    /**
      * Another page can have hidden inputs for the ranks, if one of its
      * expressions uses them: Submitting it does not count as submitting the
      * ranking.

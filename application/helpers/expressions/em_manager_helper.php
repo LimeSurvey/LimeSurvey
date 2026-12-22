@@ -9362,6 +9362,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         }
         $sessionState = $LEM->sessionState();
         $updatedValues = [];
+        // The relevant ranking questions of the submitted page
+        $submittedRankings = [];
         // Number of files kept per file upload count field (…_Cfilecount), set while processing the answer field
         $uploadFileCounts = [];
         $radixchange = (($LEM->surveyOptions['radix'] == ',') ? true : false);
@@ -9523,10 +9525,18 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                     }
                 }
             }
-            // Already here, as the page is not validated when the participant goes back
             if ($relevant && $grelevant && !$qinfo['info']['hidden'] && $qinfo['info']['type'] == Question::QT_R_RANKING) {
-                $LEM->resetRanksBeyondMaxAnswers($qinfo['info']);
+                $submittedRankings[] = $qinfo['info'];
             }
+        }
+        // Remove the ranks beyond the maximum already here, as the page is not validated when the participant goes back.
+        // After all questions, as the array filter comes first and can depend on another question of the page
+        foreach ($submittedRankings as $rankingInfo) {
+            if (!empty($LEM->subQrelInfo[$rankingInfo['qid']])) {
+                $LEM->resetFilteredAnswerOptions($rankingInfo);
+            }
+            $LEM->resetRanksBeyondMaxAnswers($rankingInfo);
+            $updatedValues = array_merge($updatedValues, $LEM->updatedValues);
         }
         if (isset($_POST['timerquestion'])) {
             $sessionState->setFieldValue($_POST['timerquestion'], sanitize_float($_POST[$_POST['timerquestion']]));
