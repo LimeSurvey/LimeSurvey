@@ -6,7 +6,7 @@ import { renderWithProviders } from 'tests/testUtils'
 import { queryClient } from 'queryClient'
 import { STATES } from 'helpers'
 import { ToggleButtons } from './ToggleButtons'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 function BasicWrapper() {
@@ -135,6 +135,59 @@ describe('ToggleButtons with activeDisabled', () => {
     expect(
       document.getElementById('toggleButton-locked-option-0')
     ).toBeDisabled()
+  })
+
+  test('Should not change when its locked option is clicked', async () => {
+    const onChange = jest.fn()
+    const update = jest.fn()
+    // In a wrapper: The test wrapper would replace the update prop of its child
+    await renderWithProviders(
+      <div>
+        <ToggleButtons
+          id="locked-click"
+          activeDisabled={true}
+          onChange={onChange}
+          update={update}
+        />
+      </div>
+    )
+
+    // The label takes the click, although its input is disabled
+    fireEvent.click(screen.getByTestId('toggleButton-locked-click-option-0'))
+
+    expect(onChange).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  // The label is the visible control: Keyboard and screen reader users must
+  // not reach a locked option as a usable button
+  test('Should mark the label of a locked option as disabled and take it out of the tab order', async () => {
+    await renderWithProviders(
+      <ToggleButtons id="locked-label" activeDisabled={true} />
+    )
+
+    const label = screen.getByTestId('toggleButton-locked-label-option-0')
+    expect(label).toHaveAttribute('aria-disabled', 'true')
+    expect(label).toHaveAttribute('tabindex', '-1')
+  })
+
+  test('Should keep the label of a single disabled option apart from the others', async () => {
+    await renderWithProviders(
+      <ToggleButtons
+        id="one-locked"
+        toggleOptions={[
+          { name: 'A', value: 'a', disabled: true },
+          { name: 'B', value: 'b' },
+        ]}
+      />
+    )
+
+    const locked = screen.getByTestId('toggleButton-one-locked-option-0')
+    const open = screen.getByTestId('toggleButton-one-locked-option-1')
+    expect(locked).toHaveAttribute('aria-disabled', 'true')
+    expect(locked).toHaveAttribute('tabindex', '-1')
+    expect(open).toHaveAttribute('aria-disabled', 'false')
+    expect(open).toHaveAttribute('tabindex', '0')
   })
 
   test('Should stay enabled without activeDisabled', async () => {

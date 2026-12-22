@@ -10,6 +10,8 @@ export const RadioUnselectedIcon = ({ size = 32 }) => {
       xmlns="http://www.w3.org/2000/svg"
     >
       <rect
+        // The dark mode gives the white background of the radio button a dark colour (themes/dark-mode.scss)
+        className="radio-icon-background"
         x="0.665"
         y="0.665"
         width="30.67"

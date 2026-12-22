@@ -216,7 +216,7 @@ class questionHelper
             'sortorder' => 110,
             'inputtype' => 'text',
             'expression' => 2, /* What for "tomorrow" etc ....*/
-            "help" => gT('Minimum allowed date. Enter a date in YYYY-MM-DD format or a textual description (e.g. "now", "tomorrow", "+1 month"). Expressions are supported but must use YYYY-MM-DD format. For dropdown display: only the year is restricted when the date variable is on a different page.'),
+            "help" => gT('Minimum allowed date: a year (YYYY), a date in YYYY-MM-DD format or an expression without curly braces, e.g. a question code. Write relative dates in quotes, e.g. "today" or "+1 month". For dropdown display: only the year is restricted when the date variable is on a different page.'),
             "caption" => gT('Minimum date')
         );
 
@@ -226,7 +226,7 @@ class questionHelper
             'sortorder' => 111,
             'inputtype' => 'text',
             'expression' => 2,
-            "help" => gT('Maximum allowed date. Enter a date in YYYY-MM-DD format or a textual description (e.g. "now", "tomorrow", "+1 month"). Expressions are supported but must use YYYY-MM-DD format. For dropdown display: only the year is restricted when the date variable is on a different page.'),
+            "help" => gT('Maximum allowed date: a year (YYYY), a date in YYYY-MM-DD format or an expression without curly braces, e.g. a question code. Write relative dates in quotes, e.g. "today" or "+1 month". For dropdown display: only the year is restricted when the date variable is on a different page.'),
             "caption" => gT('Maximum date')
         );
 
@@ -1542,7 +1542,7 @@ class questionHelper
             "inputtype" => "integer",
             'default' => 10240,
             "help" => isFileUploadSizeLimited()
-                ? sprintf(gT("The participant cannot upload a single file larger than this size. Server configuration allow a maximum file size of %s KB."), getMaximumFileUploadSize() / 1024)
+                ? sprintf(gT("The participant cannot upload a single file larger than this size. Server configuration allow a maximum file size of %s KB."), getFileUploadQuestionSizeLimit())
                 : gT("The participant cannot upload a single file larger than this size."),
             "caption" => gT("Maximum file size allowed (in KB)")
          );

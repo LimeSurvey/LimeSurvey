@@ -23,19 +23,18 @@ import { SideBarHeader } from 'components/SideBar'
 import { CloseIcon } from 'components/icons'
 import { ToggleButtons } from 'components/UIComponents'
 import { ConfirmModal } from 'components/Modals'
+import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 
 import { Setting } from './Setting'
 import { getQuestionSettings } from './getQuestionSettings'
 import { buildSettingsFromAttributes } from './dynamic'
 import { typeChangeKeepsAnswerOptions } from './typeChangeKeepsAnswerOptions'
 import { getQuestionTypeInfo } from '../QuestionTypes'
-import { ScenarioList } from 'components/ConditionDesigner/ScenarioList'
 import { ConditionDesigner } from 'components/ConditionDesigner/ConditionDesigner'
-import { AddScenario } from 'components/ConditionDesigner/AddScenario'
 
 import { ExpressionScript } from '../ConditionDesigner/ExpressionScript'
 
-import { ExpressionScriptInputBox } from '../ConditionDesigner/ExpressionScript/ExpressionScriptInputBox'
+import { ConditionDesignerSection } from '../ConditionDesigner/ConditionDesignerSection'
 
 export const QuestionSettings = ({ surveyId }) => {
   const [questionSettingsOptions, setQuestionSettingsOptions] = useAppState(
@@ -399,15 +398,35 @@ export const QuestionSettings = ({ surveyId }) => {
         </div>
         <div className="d-flex align-items-center gap-2">
           {shouldShowExpandCollapseAll && (
-            <Button
-              variant="link"
-              className="p-0 text-primary"
-              onClick={handleToggleAllSections}
+            <TooltipContainer
+              tip={
+                areAllAdvancedSectionsExpanded
+                  ? t('Collapse all')
+                  : t('Expand all')
+              }
+              placement="bottom"
             >
-              {areAllAdvancedSectionsExpanded
-                ? t('Collapse all')
-                : t('Expand all')}
-            </Button>
+              <Button
+                variant="link"
+                className="p-0 text-black"
+                data-testid="btn-toggle-all-sections"
+                aria-label={
+                  areAllAdvancedSectionsExpanded
+                    ? t('Collapse all')
+                    : t('Expand all')
+                }
+                onClick={handleToggleAllSections}
+              >
+                <i
+                  className={classNames(
+                    'fs-5 lh-1',
+                    areAllAdvancedSectionsExpanded
+                      ? 'ri-collapse-vertical-line'
+                      : 'ri-expand-vertical-line'
+                  )}
+                />
+              </Button>
+            </TooltipContainer>
           )}
 
           <Button variant="link" style={{ padding: 0 }} onClick={unFocus}>
@@ -471,31 +490,15 @@ export const QuestionSettings = ({ surveyId }) => {
       )}
       <div id="condition-designer">
         {!question || isTempId(focused.qid) ? null : (
-          <>
-            <AddScenario
-              key={`add-scenario-${focused.qid}`}
-              onShowPanel={toggleConditionDesignerPanels}
-            />
-
-            {question.scenarios?.length ? (
-              <ScenarioList
-                key={`scenario-list-${focused.qid}-${question.scenarios.length}`}
-                question={question}
-                setScenarioToPatch={setScenarioToPatch}
-                pendingScenarioName={pendingScenarioName}
-                setPendingScenarioName={setPendingScenarioName}
-              />
-            ) : null}
-
-            {question.relevance != null && (
-              <ExpressionScriptInputBox
-                key={`condition-expression-trigger-${focused.qid}`}
-                question={question}
-                onShowPanel={toggleConditionDesignerPanels}
-                onNavigateBack={closeConditionDesignerPanels}
-              />
-            )}
-          </>
+          <ConditionDesignerSection
+            key={`condition-designer-${focused.qid}`}
+            question={question}
+            onShowPanel={toggleConditionDesignerPanels}
+            onNavigateBack={closeConditionDesignerPanels}
+            setScenarioToPatch={setScenarioToPatch}
+            pendingScenarioName={pendingScenarioName}
+            setPendingScenarioName={setPendingScenarioName}
+          />
         )}
       </div>
     </div>

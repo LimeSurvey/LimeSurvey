@@ -1,7 +1,11 @@
 import { DragDropContext, Droppable } from '@hello-pangea/dnd'
 
 import { useAppState } from '../../../hooks'
-import { errorToast, STATES } from '../../../helpers'
+import {
+  errorToast,
+  runWithSyncQueryNotifications,
+  STATES,
+} from '../../../helpers'
 import { getTooltipMessages } from 'helpers/options'
 
 /** Droppable list wrapper that blocks dropping when the survey is active or the user lacks update permission. */
@@ -28,8 +32,9 @@ export const DragAndDrop = ({
   /** Shows an error toast and passes the drop on as cancelled (`destination: null`) when reordering is not allowed, so consumers can still clean up drag state. */
   const handleOnDragEnd = (result) => {
     if ((isSurveyActive && surveyActiveDisable) || !hasSurveyUpdatePermission) {
+      // A missing permission comes first: Deactivating wouldn't help
       errorToast(
-        isSurveyActive && surveyActiveDisable
+        hasSurveyUpdatePermission
           ? getTooltipMessages().ACTIVE_DISABLED
           : getTooltipMessages().NO_PERMISSION
       )
@@ -38,7 +43,7 @@ export const DragAndDrop = ({
       return
     }
 
-    onDragEnd(result)
+    runWithSyncQueryNotifications(() => onDragEnd(result))
   }
 
   return (

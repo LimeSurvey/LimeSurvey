@@ -114,4 +114,60 @@ class TokenDeleteSurveyLinksTest extends TestBaseClass
             ->queryColumn();
         $this->assertSame(['linked-a'], $remainingLinks);
     }
+
+    /**
+     * A participant that is changed while the participants are deleted, so it is not deleted any more,
+     * keeps its link to the central participant database.
+     *
+     * @return void
+     */
+    public function testParticipantChangedDuringTheDeleteKeepsItsSurveyLink()
+    {
+        Token::model(self::$surveyId)->deleteAll();
+        \SurveyLink::model()->deleteAllByAttributes(['survey_id' => self::$surveyId]);
+        foreach (['changed', 'deleted'] as $participantId) {
+            $tokenId = $this->addParticipant(['participant_id' => $participantId, 'language' => 'de']);
+            \Yii::app()->db->createCommand()->insert('{{survey_links}}', [
+                'participant_id' => $participantId,
+                'token_id' => $tokenId,
+                'survey_id' => self::$surveyId,
+                'date_created' => date('Y-m-d H:i:s'),
+            ]);
+        }
+        // Simulates a change by another request: Just before the delete, one participant gets another language
+        $pluginManager = \Yii::app()->getPluginManager();
+        $listener = new class ($pluginManager, 'participantChangeListener') extends \PluginBase {
+            /** @var integer Survey ID */
+            public $surveyId;
+
+            /**
+             * Changes the language of the participant "changed", so it does not match the delete condition any more
+             * @return void
+             */
+            public function beforeTokenDeleteMany()
+            {
+                \Yii::app()->db->createCommand()->update(
+                    '{{tokens_' . $this->surveyId . '}}',
+                    ['language' => 'en'],
+                    'participant_id = :participantId',
+                    [':participantId' => 'changed']
+                );
+            }
+        };
+        $listener->surveyId = self::$surveyId;
+        $pluginManager->subscribe($listener, 'beforeTokenDeleteMany');
+        try {
+            $deleted = Token::model(self::$surveyId)->deleteAllByAttributes(['language' => 'de']);
+        } finally {
+            $pluginManager->unsubscribe($listener, 'beforeTokenDeleteMany');
+        }
+
+        $this->assertEquals(1, $deleted, 'Only the participant that was not changed is deleted.');
+        $remainingLinks = \Yii::app()->db->createCommand()
+            ->select('participant_id')
+            ->from('{{survey_links}}')
+            ->where('survey_id = :sid', [':sid' => self::$surveyId])
+            ->queryColumn();
+        $this->assertSame(['changed'], $remainingLinks, 'The changed participant still exists and keeps its link.');
+    }
 }

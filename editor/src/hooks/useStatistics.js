@@ -6,9 +6,7 @@ import { StatisticsService } from 'services'
 
 import { useAppState } from './useAppState'
 import useAuth from './useAuth'
-
-const isApiError = (payload) =>
-  typeof payload === 'object' && payload !== null && 'httpStatus' in payload
+import { isApiError } from 'helpers/network/axiosErrorHandler'
 
 /**
  * Fetch the survey's charts, one page at a time.
