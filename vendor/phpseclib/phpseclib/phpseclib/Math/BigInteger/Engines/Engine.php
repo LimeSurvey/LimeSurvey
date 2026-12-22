@@ -16,6 +16,7 @@ namespace phpseclib3\Math\BigInteger\Engines;
 use phpseclib3\Common\Functions\Strings;
 use phpseclib3\Crypt\Random;
 use phpseclib3\Exception\BadConfigurationException;
+use phpseclib3\Exception\DivisionByZeroException;
 use phpseclib3\Math\BigInteger;
 
 /**
@@ -313,6 +314,9 @@ abstract class Engine implements \JsonSerializable
         if ($this->compare(static::$zero[static::class]) < 0) {
             $temp = $this->abs();
             $temp = $temp->modInverse($n);
+            if ($temp === false) {
+                return false;
+            }
             return $this->normalize($n->subtract($temp));
         }
 
@@ -498,7 +502,7 @@ abstract class Engine implements \JsonSerializable
      */
     public function bitwise_not()
     {
-        // calculuate "not" without regard to $this->precision
+        // calculate "not" without regard to $this->precision
         // (will always result in a smaller number.  ie. ~1 isn't 1111 1110 - it's 0)
         $temp = $this->toBytes();
         if ($temp == '') {
@@ -669,6 +673,10 @@ abstract class Engine implements \JsonSerializable
     {
         $n = $this->bitmask !== false && $this->bitmask->compare($n) < 0 ? $this->bitmask : $n->abs();
 
+        if ($n->equals(new static())) {
+            throw new DivisionByZeroException('Division by zero');
+        }
+
         if ($n->equals(static::$one[static::class])) {
             return $this->normalize(new static());
         }
@@ -696,7 +704,7 @@ abstract class Engine implements \JsonSerializable
      * Sliding Window k-ary Modular Exponentiation
      *
      * Based on {@link http://www.cacr.math.uwaterloo.ca/hac/about/chap14.pdf#page=27 HAC 14.85} /
-     * {@link http://math.libtomcrypt.com/files/tommath.pdf#page=210 MPM 7.7}.  In a departure from those algorithims,
+     * {@link http://math.libtomcrypt.com/files/tommath.pdf#page=210 MPM 7.7}.  In a departure from those algorithms,
      * however, this function performs a modular reduction after every multiplication and squaring operation.
      * As such, this function has the same preconditions that the reductions being used do.
      *
@@ -1020,7 +1028,7 @@ abstract class Engine implements \JsonSerializable
     }
 
     /**
-     * Checks a numer to see if it's prime
+     * Checks a number to see if it's prime
      *
      * Assuming the $t parameter is not set, this function has an error rate of 2**-80.  The main motivation for the
      * $t parameter is distributability.  BigInteger::randomPrime() can be distributed across multiple pageloads
@@ -1038,6 +1046,15 @@ abstract class Engine implements \JsonSerializable
         $length = $this->getLength();
         if ($length > 8196) {
             throw new \RuntimeException("Primality testing is not supported for numbers larger than 8196 bits ($length)");
+        }
+
+        // 0, 1 and negative numbers are not prime; 2 is, but the Miller-Rabin
+        // loop in testPrimality() has no valid base to pick for it
+        if ($this->compare(static::$two[static::class]) < 0) {
+            return false;
+        }
+        if ($this->equals(static::$two[static::class])) {
+            return true;
         }
 
         if (!$t) {
@@ -1148,6 +1165,9 @@ abstract class Engine implements \JsonSerializable
      */
     protected static function minHelper(array $nums)
     {
+        if (!count($nums)) {
+            throw new \InvalidArgumentException('min() expects at least one BigInteger');
+        }
         if (count($nums) == 1) {
             return $nums[0];
         }
@@ -1159,13 +1179,16 @@ abstract class Engine implements \JsonSerializable
     }
 
     /**
-     * Return the minimum BigInteger between an arbitrary number of BigIntegers.
+     * Return the maximum BigInteger between an arbitrary number of BigIntegers.
      *
      * @param array $nums
      * @return Engine
      */
     protected static function maxHelper(array $nums)
     {
+        if (!count($nums)) {
+            throw new \InvalidArgumentException('max() expects at least one BigInteger');
+        }
         if (count($nums) == 1) {
             return $nums[0];
         }
@@ -1240,6 +1263,13 @@ abstract class Engine implements \JsonSerializable
             $temp = $b;
             $b = $d;
             $d = $temp->subtract($b->multiply($q));
+        }
+
+        // the remainders take the sign of the numbers, but the gcd is positive
+        if ($u->isNegative()) {
+            $u = $u->negate();
+            $a = $a->negate();
+            $b = $b->negate();
         }
 
         return [

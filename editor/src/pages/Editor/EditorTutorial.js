@@ -8,8 +8,13 @@ import {
   toastComponent,
   TUTORIALS,
 } from 'helpers'
+import { SURVEY_MENU_TITLES } from 'helpers/constants/constants'
 import { getSurveyPanels } from 'helpers/options'
-import { useAppState, useAuth, useFocused } from 'hooks'
+import {
+  canSeeSurveyPage,
+  getSurveyMenuEntries,
+} from 'helpers/surveyPagePermissions'
+import { useAppState, useAuth, useFocused, useSurvey } from 'hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { UserSettingsService } from 'services'
@@ -33,11 +38,45 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
     STATES.START_EDITOR_TUTORIAL,
     false
   )
+  const [hasSurveyUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  )
+  const [hasCreatePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
+  )
+  const [hasDeletePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION
+  )
+  const [hasActivationPermission] = useAppState(
+    STATES.HAS_SURVEY_ACTIVATION_PERMISSION
+  )
+  const [hasTextsUpdatePermission] = useAppState(
+    STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION
+  )
+  const [permissions] = useAppState(STATES.USER_PERMISSIONS)
+  const { surveyMenus } = useSurvey(surveyId)
   const auth = useAuth()
 
   const navigate = useNavigate()
   const surveyPanels = getSurveyPanels()
   const { unFocus, setFocused } = useFocused()
+
+  // A step whose button the user doesn't see would stop the tutorial. Built on
+  // every render: The tour can start before the permissions are loaded
+  const access = {
+    canUpdate: !!hasSurveyUpdatePermission,
+    // The question steps work on the question the user adds
+    canAddQuestions: !!(hasCreatePermission && hasSurveyUpdatePermission),
+    canDelete: !!hasDeletePermission,
+    canActivate: !!hasActivationPermission,
+    canUpdateTexts: !!hasTextsUpdatePermission,
+    canPreview: !!hasSurveyUpdatePermission,
+    canSeeThemeOptions: canSeeSurveyPage(
+      SURVEY_MENU_TITLES.themeOptions,
+      getSurveyMenuEntries(surveyMenus),
+      permissions?.effective
+    ),
+  }
 
   const tutorialSteps = [
     {
@@ -58,6 +97,7 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
     },
     {
       title: t('Survey title'),
+      isAvailable: (access) => access.canUpdateTexts,
       content: t(
         'Click on the survey title to edit it, your changes will be saved automatically.'
       ),
@@ -66,6 +106,7 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
     },
     {
       title: t('Add content'),
+      isAvailable: (access) => access.canAddQuestions,
       content: t(
         "Select the plus symbol to add questions, groups or logic to the survey. For now, let's add a simple multiple-choice question."
       ),
@@ -83,6 +124,7 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
     },
     {
       title: t('Select a question type'),
+      isAvailable: (access) => access.canAddQuestions,
       content: t(
         'Select the question type for your new question from this menu. Try it and add a simple multiple-choice question for now.'
       ),
@@ -115,6 +157,7 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
     },
     {
       title: t('Edit text'),
+      isAvailable: (access) => access.canAddQuestions,
       content: t(
         'Click and type to fill in your question text. You can also use the toolbar for formatting and more options.'
       ),
@@ -125,6 +168,7 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
     },
     {
       title: t('Delete question'),
+      isAvailable: (access) => access.canAddQuestions && access.canDelete,
       content: t(
         'Use the trash icon to delete questions or the X icon to delete answer options.'
       ),
@@ -138,6 +182,7 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
     },
     {
       title: t('Question settings'),
+      isAvailable: (access) => access.canAddQuestions,
       content: t(
         'Use this panel to change question types, logic, and display settings. You can also switch between simple and advanced question settings.'
       ),
@@ -150,6 +195,7 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
     },
     {
       title: t('Reorder questions'),
+      isAvailable: (access) => access.canUpdate,
       content: t(
         'You can reorder your questions and groups by drag and drop inside the survey structure.'
       ),
@@ -159,6 +205,7 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
     },
     {
       title: t('Theme options'),
+      isAvailable: (access) => access.canSeeThemeOptions,
       content: t(
         "Open the settings to access theme options and change your survey's design. Try it and change the style of your survey."
       ),
@@ -183,6 +230,7 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
     },
     {
       title: t('Theme options'),
+      isAvailable: (access) => access.canSeeThemeOptions,
       content: t(
         'The theme options allow you to change the appearance of your survey. Try it and change a style of your survey.'
       ),
@@ -190,13 +238,17 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
       placement: 'left',
       target: `#survey-settings`,
       onPreviousStep: () => {
-        const firstQuestion = survey.questionGroups[0].questions[0]
+        // None if the question steps were skipped on a survey without questions
+        const firstQuestion = survey?.questionGroups?.[0]?.questions?.[0]
         navigate(`/survey/${surveyId}/${getSurveyPanels().structure.panel}`)
-        setFocused(firstQuestion, 0, 0)
+        if (firstQuestion) {
+          setFocused(firstQuestion, 0, 0)
+        }
       },
     },
     {
       title: t('Theme options'),
+      isAvailable: (access) => access.canSeeThemeOptions,
       content: t('You will see a preview of your changes on the right side.'),
       spotlightPadding: 40,
       placement: 'left',
@@ -233,6 +285,10 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
       placement: 'bottom',
       target: `#auto-saved`,
       onPreviousStep: () => {
+        // The step before is on the theme options only when the tour shows them
+        if (!access.canSeeThemeOptions) {
+          return
+        }
         navigate(
           `/survey/${surveyId}/${getSurveyPanels().presentation.panel}/${getSurveyPanels().presentation.defaultMenu}`
         )
@@ -240,6 +296,7 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
     },
     {
       title: t('Preview survey'),
+      isAvailable: (access) => access.canPreview,
       content: t(
         'Use the survey preview to see how your survey will look like for your participants.'
       ),
@@ -249,6 +306,7 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
     },
     {
       title: t('Activate survey'),
+      isAvailable: (access) => access.canActivate,
       content: t(
         'When your survey is ready, use this button to activate it. Once activated, you can access the options for sharing your survey.'
       ),
@@ -355,7 +413,12 @@ export const EditorTutorial = ({ isSurveyActive = false, survey }) => {
   return (
     <>
       <Tutorial
-        tutorialState={tutorialState}
+        tutorialState={{
+          ...tutorialState,
+          steps: tutorialSteps.filter(
+            (step) => !step.isAvailable || step.isAvailable(access)
+          ),
+        }}
         setTutorialState={setTutorialState}
         onStepChange={handleOnStepChange}
         onTutorialFinish={handleOnTutorialFinish}

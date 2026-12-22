@@ -1,7 +1,11 @@
 import classNames from 'classnames'
+
 import pluginManager from 'plugins/PluginManager'
 import { PluginSlot } from 'plugins/PluginSlot'
 import { PLUGIN_SLOTS } from 'plugins/slots'
+import { Entities } from 'helpers'
+import { getOperationPermissionState } from 'helpers/Buffer/getOperationPermissionState'
+import { PermissionArea } from 'providers/PermissionArea'
 
 /**
  * Component for rendering a single survey setting item
@@ -49,15 +53,23 @@ export const SettingItem = ({
         'survey-border-top': !setting.noBorderTop,
       })}
     >
-      {pluginManager.hasPlugin(PLUGIN_SLOTS.SURVEY_SETTING_ITEM) ? (
-        <PluginSlot
-          slotName={PLUGIN_SLOTS.SURVEY_SETTING_ITEM}
-          setting={setting}
-          renderSetting={renderSetting}
-        />
-      ) : (
-        renderSetting()
-      )}
+      {/* Locked by the permission the server checks for the setting's entity */}
+      <PermissionArea
+        permission={getOperationPermissionState({
+          entity: setting.entity ?? Entities.survey,
+          op: 'update',
+        })}
+      >
+        {pluginManager.hasPlugin(PLUGIN_SLOTS.SURVEY_SETTING_ITEM) ? (
+          <PluginSlot
+            slotName={PLUGIN_SLOTS.SURVEY_SETTING_ITEM}
+            setting={setting}
+            renderSetting={renderSetting}
+          />
+        ) : (
+          renderSetting()
+        )}
+      </PermissionArea>
     </div>
   )
 }
