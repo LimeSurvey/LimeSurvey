@@ -19913,6 +19913,10 @@ input[type=datetime-local] {
   border-radius: 2px;
   border: 1px solid #C9B8FF;
 }
+#sidebar .ls-questiongroup-tools.btn:focus-visible, #sidebar .ls-question-tools.btn:focus-visible {
+  outline: 2px solid #C9B8FF;
+  outline-offset: 2px;
+}
 
 .sidebar {
   display: flex;
@@ -21003,8 +21007,10 @@ table [class^=ri-], table [class*=" ri-"] {
 }
 #advanced-question-editor .question-option-general-setting-block a[data-bs-toggle=collapse]:focus-visible,
 #advanced-question-editor .ri-information-fill[tabindex]:focus-visible,
+#advanced-question-editor .ri-earth-fill[tabindex]:focus-visible,
 #copy-question .question-option-general-setting-block a[data-bs-toggle=collapse]:focus-visible,
-#copy-question .ri-information-fill[tabindex]:focus-visible {
+#copy-question .ri-information-fill[tabindex]:focus-visible,
+#copy-question .ri-earth-fill[tabindex]:focus-visible {
   outline: 2px solid #C9B8FF;
   outline-offset: 2px;
   border-radius: 2px;
