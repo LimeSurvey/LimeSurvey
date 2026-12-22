@@ -7131,7 +7131,7 @@ class LimeExpressionManager
             }
         }
 
-        // Ranks of a completed response were only left out of the validation
+        // Ranks that were not submitted now were only left out of the validation
         foreach ($keptRanks as $rankField => $rank) {
             $sessionState->setFieldValue($rankField, $rank);
         }
@@ -9523,6 +9523,10 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                     }
                 }
             }
+            // Already here, as the page is not validated when the participant goes back
+            if ($relevant && $grelevant && !$qinfo['info']['hidden'] && $qinfo['info']['type'] == Question::QT_R_RANKING) {
+                $LEM->resetRanksBeyondMaxAnswers($qinfo['info']);
+            }
         }
         if (isset($_POST['timerquestion'])) {
             $sessionState->setFieldValue($_POST['timerquestion'], sanitize_float($_POST[$_POST['timerquestion']]));
@@ -10946,9 +10950,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
      * Clears the ranks of a ranking question beyond its maximum number of answers. The survey page has no
      * fields for them, so the participant could not correct the error of the maximum answers validation.
      * Only done if the maximum is a plain number: With an expression, the ranks beyond its current result
-     * can be on the page. A completed response keeps its ranks until the participant submits the page again:
-     * They are only cleared for the validation, and the caller has to restore them afterwards. Ranks submitted
-     * now are always cleared (e.g. the page was opened before the maximum was lowered).
+     * can be on the page. If the question was not submitted now, the ranks are only cleared for the validation
+     * and the caller has to restore them afterwards: Opening a response must not change its answers.
      *
      * @param array $qInfo The question information from questionSeq2relevance
      * @return array<string, string> The ranks to restore after the validation, by rank field name
@@ -10976,15 +10979,14 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         // The question field is only updated if the question was on the submitted page. The rank fields can also be
         // posted by other pages: as hidden inputs for expressions
         $isSubmitted = array_key_exists('Q' . $qid, $this->updatedValues);
-        $isKept = !$isSubmitted && $this->isResponseCompleted();
         $keptRanks = [];
         foreach ($filledRankFields as $rankField) {
-            if ($isKept) {
+            if (!$isSubmitted) {
                 $keptRanks[$rankField] = $sessionState->getFieldValue($rankField);
             }
             // Not null: A field without value would be filled again with its prefilled or default value
             $sessionState->setFieldValue($rankField, '');
-            if (!$isKept) {
+            if ($isSubmitted) {
                 $this->updatedValues[$rankField] = [
                     'type'  => $qInfo['type'],
                     'value' => '',
@@ -10992,23 +10994,6 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
             }
         }
         return $keptRanks;
-    }
-
-    /**
-     * Whether the current response is already completed, i.e. the participant edits it after completion.
-     *
-     * @return boolean True if the response has a submit date, or had one that was reset to validate all pages again
-     */
-    private function isResponseCompleted()
-    {
-        $responseId = $this->sessionState()->getResponseId();
-        if ($responseId === null || !$this->surveyOptions['active']) {
-            return false;
-        }
-        if ($this->sessionState()->isResponseReopened()) {
-            return true;
-        }
-        return Response::model($this->sid)->exists('id = :id AND submitdate IS NOT NULL', [':id' => $responseId]);
     }
 
     /**

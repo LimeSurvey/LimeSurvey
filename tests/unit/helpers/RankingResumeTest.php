@@ -87,9 +87,9 @@ class RankingResumeTest extends TestBaseClass
 
     /**
      * If the maximum number of answers was lowered after a longer ranking was
-     * saved, the ranks beyond it are not shown: They are cleared, so that the
-     * participant can submit the resumed response. A ranking within the maximum
-     * is kept.
+     * saved, the ranks beyond it are not shown: They are ignored by the validation,
+     * so that the participant can submit the resumed response. They are kept, as
+     * the participant did not submit the ranking page again.
      *
      * @param string $maxAnswers The new value of the "Maximum answers" setting
      * @param int[] $filteredRanks The indexes of the saved ranks whose items are now hidden by the array filter
@@ -127,11 +127,11 @@ class RankingResumeTest extends TestBaseClass
     public function loweredMaxAnswersProvider(): array
     {
         return [
-            'number' => ['3', [], [0, 1, 2]],
-            'decimal number' => ['3.0', [], [0, 1, 2]],
-            'number with a decimal point only' => ['3.', [], [0, 1, 2]],
-            'number with a plus sign' => ['+3', [], [0, 1, 2]],
-            'first rank hidden by the array filter' => ['3', [0], [1, 2, 3]],
+            'number' => ['3', [], [0, 1, 2, 3, 4]],
+            'decimal number' => ['3.0', [], [0, 1, 2, 3, 4]],
+            'number with a decimal point only' => ['3.', [], [0, 1, 2, 3, 4]],
+            'number with a plus sign' => ['+3', [], [0, 1, 2, 3, 4]],
+            'first rank hidden by the array filter' => ['3', [0], [1, 2, 3, 4]],
             'exactly the maximum' => ['5', [], [0, 1, 2, 3, 4]],
         ];
     }
@@ -193,16 +193,21 @@ class RankingResumeTest extends TestBaseClass
     }
 
     /**
-     * Reopening a completed response keeps the ranks beyond a lowered maximum,
-     * until the participant submits the ranking page again.
+     * Resuming a response keeps the ranks beyond a lowered maximum, until the
+     * participant submits the ranking page again.
      *
+     * @param bool $isCompleted Whether the response was already completed
      * @return void
+     * @testWith [false]
+     *           [true]
      */
-    public function testRanksOfCompletedResponseAreKeptUntilPageIsSubmitted(): void
+    public function testRanksBeyondMaxAnswersAreKeptUntilPageIsSubmitted(bool $isCompleted): void
     {
         $ranking = $this->getRankingFromFilteredItems();
         $responseId = $this->insertResponse($ranking);
-        \SurveyDynamic::model(self::$surveyId)->updateByPk($responseId, ['submitdate' => date('Y-m-d H:i:s')]);
+        if ($isCompleted) {
+            \SurveyDynamic::model(self::$surveyId)->updateByPk($responseId, ['submitdate' => date('Y-m-d H:i:s')]);
+        }
         $this->setRankingAttribute('max_answers', '3');
         \Survey::model()->updateByPk(self::$surveyId, ['alloweditaftercompletion' => 'Y']);
         \Survey::model()->resetCache();
@@ -239,16 +244,21 @@ class RankingResumeTest extends TestBaseClass
     }
 
     /**
-     * If the page of a completed response was opened before the maximum was
-     * lowered, it still submits the ranks beyond it: They are not saved.
+     * If the page was opened before the maximum was lowered, it still submits the
+     * ranks beyond it: They are not saved.
      *
+     * @param bool $isCompleted Whether the response was already completed
      * @return void
+     * @testWith [false]
+     *           [true]
      */
-    public function testSubmittedRanksBeyondMaxAnswersOfCompletedResponseAreNotSaved(): void
+    public function testSubmittedRanksBeyondMaxAnswersAreNotSaved(bool $isCompleted): void
     {
         $ranking = $this->getRankingFromFilteredItems();
         $responseId = $this->insertResponse($ranking);
-        \SurveyDynamic::model(self::$surveyId)->updateByPk($responseId, ['submitdate' => date('Y-m-d H:i:s')]);
+        if ($isCompleted) {
+            \SurveyDynamic::model(self::$surveyId)->updateByPk($responseId, ['submitdate' => date('Y-m-d H:i:s')]);
+        }
         $this->setRankingAttribute('max_answers', '3');
         \Survey::model()->updateByPk(self::$surveyId, ['alloweditaftercompletion' => 'Y']);
         \Survey::model()->resetCache();
@@ -273,17 +283,53 @@ class RankingResumeTest extends TestBaseClass
     }
 
     /**
-     * Another page can have hidden inputs for the ranks, if one of its
-     * expressions uses them: Submitting it does not count as submitting the
-     * ranking of a completed response.
+     * Leaving the ranking page with "Previous" saves the submitted ranks without
+     * validating them: Ranks beyond the maximum are not saved either.
      *
      * @return void
      */
-    public function testRanksOfCompletedResponseAreKeptIfAnotherPageSubmitsThemAsHiddenInputs(): void
+    public function testSubmittedRanksBeyondMaxAnswersAreNotSavedWhenGoingBack(): void
     {
         $ranking = $this->getRankingFromFilteredItems();
         $responseId = $this->insertResponse($ranking);
-        \SurveyDynamic::model(self::$surveyId)->updateByPk($responseId, ['submitdate' => date('Y-m-d H:i:s')]);
+        $this->setRankingAttribute('max_answers', '3');
+
+        try {
+            $this->resumeResponse($responseId);
+            $this->startSurvey();
+            \LimeExpressionManager::JumpTo(2, false, false);
+            $_POST = ['relevance' . self::$rankingQuestion->qid => 1, 'relevanceG1' => 1];
+            foreach ($ranking as $index => $code) {
+                $_POST[$this->getRankFields()[$index]] = $code;
+            }
+            \LimeExpressionManager::NavigateBackwards();
+            $_POST = [];
+            $result = \LimeExpressionManager::JumpTo(3, false, false);
+        } finally {
+            $this->setRankingAttribute('max_answers', '');
+        }
+
+        $this->assertTrue($result['finished'], 'The survey is submitted');
+        $this->assertSame(array_slice($ranking, 0, 3), $this->getStoredRanking($responseId));
+    }
+
+    /**
+     * Another page can have hidden inputs for the ranks, if one of its
+     * expressions uses them: Submitting it does not count as submitting the
+     * ranking.
+     *
+     * @param bool $isCompleted Whether the response was already completed
+     * @return void
+     * @testWith [false]
+     *           [true]
+     */
+    public function testRanksAreKeptIfAnotherPageSubmitsThemAsHiddenInputs(bool $isCompleted): void
+    {
+        $ranking = $this->getRankingFromFilteredItems();
+        $responseId = $this->insertResponse($ranking);
+        if ($isCompleted) {
+            \SurveyDynamic::model(self::$surveyId)->updateByPk($responseId, ['submitdate' => date('Y-m-d H:i:s')]);
+        }
         $this->setRankingAttribute('max_answers', '3');
         \Survey::model()->updateByPk(self::$surveyId, ['alloweditaftercompletion' => 'Y']);
         \Survey::model()->resetCache();
@@ -314,7 +360,7 @@ class RankingResumeTest extends TestBaseClass
 
     /**
      * With the full question index, the submit date is reset before all pages are
-     * validated again: The response still counts as completed and keeps its ranks.
+     * validated again: The completed response keeps its ranks.
      *
      * @return void
      */
@@ -381,7 +427,12 @@ class RankingResumeTest extends TestBaseClass
                 SurveySessionState::forSurvey(self::$surveyId)->setStartingValue($rankFields[$index], $code);
             }
             $this->startSurvey();
-            $result = \LimeExpressionManager::JumpTo(3, false, false);
+            \LimeExpressionManager::JumpTo(2, false, false);
+            $_POST = ['relevance' . self::$rankingQuestion->qid => 1, 'relevanceG1' => 1];
+            foreach (array_slice($rankFields, 0, 3) as $index => $rankField) {
+                $_POST[$rankField] = $ranking[$index];
+            }
+            $result = \LimeExpressionManager::NavigateForwards();
         } finally {
             $this->setRankingAttribute('max_answers', '');
         }

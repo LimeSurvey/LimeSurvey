@@ -322,26 +322,6 @@ class SurveySessionState
     }
 
     /**
-     * Remembers that the current response was already completed, before its submit date is reset.
-     *
-     * @return void
-     */
-    public function markResponseReopened(): void
-    {
-        $this->set('reopenedSrid', $this->getResponseId());
-    }
-
-    /**
-     * Whether the current response was already completed before its submit date was reset.
-     *
-     * @return bool
-     */
-    public function isResponseReopened(): bool
-    {
-        return $this->getResponseId() !== null && $this->getInt('reopenedSrid') === $this->getResponseId();
-    }
-
-    /**
      * Returns the participant's access code.
      *
      * @return string|null
