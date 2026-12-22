@@ -34,6 +34,63 @@ class LayoutHelperDocumentTitleTest extends TestBaseClass
     }
 
     /**
+     * Parent pages of the topbar title follow it, most specific first; their plain text is not decoded.
+     */
+    public function testTopbarTitleWithParents()
+    {
+        $title = LayoutHelper::getDocumentTitle([
+            'topbar' => [
+                'title' => \CHtml::encode('Audit & log'),
+                'titleParents' => [
+                    ['text' => 'Plugins &amp; more', 'href' => '/admin/pluginmanager'],
+                    ['text' => 'Settings', 'href' => '/admin/settings'],
+                ],
+            ],
+        ]);
+        $this->assertSame('Audit & log - Settings - Plugins &amp; more', $title);
+    }
+
+    /**
+     * Parents without text or link are left out of the topbar and the document title.
+     */
+    public function testTopbarTitleParentsWithoutTextOrLink()
+    {
+        $pageData = [
+            'topbar' => [
+                'title' => 'AuditLog',
+                'titleParents' => [
+                    ['href' => '/admin/a'],
+                    ['text' => '', 'href' => '/admin/b'],
+                    ['text' => 'No link'],
+                    'not an array',
+                    ['text' => 'Plugins', 'href' => '/admin/pluginmanager'],
+                ],
+            ],
+        ];
+        $this->assertSame(
+            [['text' => 'Plugins', 'href' => '/admin/pluginmanager']],
+            LayoutHelper::getTitleParents($pageData)
+        );
+        $this->assertSame('AuditLog - Plugins', LayoutHelper::getDocumentTitle($pageData));
+    }
+
+    /**
+     * Parents are not shown with a survey title bar, so the document title doesn't get them either.
+     */
+    public function testTopbarTitleParentsIgnoredWithTitleBar()
+    {
+        $pageData = [
+            'topbar' => [
+                'title' => 'AuditLog',
+                'titleParents' => [['text' => 'Plugins', 'href' => '/admin/pluginmanager']],
+            ],
+            'title_bar' => ['title' => 'My survey'],
+        ];
+        $this->assertSame([], LayoutHelper::getTitleParents($pageData));
+        $this->assertSame('AuditLog', LayoutHelper::getDocumentTitle($pageData));
+    }
+
+    /**
      * Pages without topbar or title bar title (e.g. the dashboard) use the page title.
      */
     public function testPageTitleWithoutTopbarAndTitleBar()

@@ -418,7 +418,7 @@ class DataEntry extends SurveyCommonAction
             }
             $skipped = 0;
             $isPgsql = App()->db->getDriverName() === 'pgsql';
-            $rankingMap = getRankingColumnMap($survey);
+            $rankingColumns = getRankingColumns($survey);
             $otherCheckedFromText = [];
             foreach ($targetSchema->getColumnNames() as $checkedColumn) {
                 $otherColumn = substr((string) $checkedColumn, 0, -7);
@@ -448,6 +448,10 @@ class DataEntry extends SurveyCommonAction
                 $isExplicitId = !$isUpdate && isset($targetResponse->id);
 
                 foreach ($fieldMap as $sourceField => $targetField) {
+                    if (isset($rankingColumns[$targetField])) {
+                        // Ranking answers are converted below, an encrypted one can't be decrypted as a whole
+                        continue;
+                    }
                     $targetResponse[$targetField] = $sourceResponse[$sourceField];
                     if (in_array($sourceField, $archivedEncryptedAttributes, false) && !in_array($targetField, $encryptedAttributes, false)) {
                         $targetResponse[$targetField] = $sourceResponse->decryptSingle($sourceResponse[$sourceField]);
@@ -459,9 +463,8 @@ class DataEntry extends SurveyCommonAction
                 foreach ($otherCheckedFromText as $checkedColumn => $otherColumn) {
                     $targetResponse[$checkedColumn] = $targetResponse[$otherColumn] === null ? null : '';
                 }
-                $rankingAnswers = getArchivedRankingAnswers($sourceResponse, $rankingMap, $archivedEncryptedAttributes, $encryptedAttributes);
-                foreach ($rankingAnswers as $newFieldName => $value) {
-                    $targetResponse[$newFieldName] = $value;
+                foreach (getArchivedRankingValues($sourceResponse, $rankingColumns, $encryptedAttributes) as $rankingColumn => $value) {
+                    $targetResponse[$rankingColumn] = $value;
                 }
 
                 if (isset($targetSchema->columns['startdate']) && empty($targetResponse['startdate'])) {

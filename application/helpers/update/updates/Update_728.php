@@ -2,293 +2,228 @@
 
 namespace LimeSurvey\Helpers\Update;
 
+use Yii;
+
 /**
- * Repairs the settings of archived response tables, so that restoring or importing an archive made before
- * LimeSurvey 7.0.5 knows which answers are encrypted and doesn't encrypt them a second time.
+ * Repairs the answers of ranking questions that Update_709 converted without taking encryption into account
  *
- * - LimeSurvey 6.6.0 to 6.16.x saved the settings of the response archive under the name of the participant archive
- *   (old_tokens_<sid>_<date>), and LimeSurvey 7.0.0 to 7.0.4 under old_survey_<sid>_<date>. They are renamed to the
- *   name of the response archive, which also keeps the data integrity check from deleting them as orphans.
- * - Update_700 renamed the columns of archived response tables (123X4X56SQ001 to Q56_S78) but not the encrypted
- *   columns listed in their settings. Encryption is a question setting and LimeSurvey 6 listed every column of an
- *   encrypted question, so a legacy name is replaced by all columns of its question in the archived table. This
- *   doesn't depend on the current subquestions, which may have been changed since Update_700 ran. A name that fits
- *   several questions of the archive is resolved with the groups of the archived question table (since LimeSurvey
- *   6.15.0), never with the current groups; without archived questions, the name is kept.
+ * Update_709 merged the per-rank columns of a ranking question into one JSON column with SQL only. For encrypted
+ * questions it put the separately encrypted item codes into a plain JSON array (an empty ranking became a plain "[]"),
+ * and it created the column as JSON, which can't hold encrypted values. Survey activation and saving a response
+ * instead store the encrypted JSON array of plain item codes in a text column.
+ *
+ * This update changes the column of encrypted ranking questions to text, decrypts the item codes and encrypts the
+ * whole array again. It also decrypts the item codes of ranking questions whose encryption was turned off after the
+ * conversion, and leaves values that are already correct alone, so it can run on any installation.
  */
 class Update_728 extends DatabaseUpdateBase
 {
-    /** @var int Number of archive settings whose archived tables' columns are read with one query */
-    private const TABLE_CHUNK_SIZE = 50;
+    /** @var int Number of responses read at once */
+    private const BATCH_SIZE = 1000;
 
     /**
-     * Renames the misnamed settings of archived response tables and translates their legacy encrypted column names.
+     * Shortest possible encrypted value: the base64 encoded 16 byte MAC plus at least one byte of data
+     */
+    private const MIN_ENCRYPTED_LENGTH = 24;
+
+    /**
+     * Repairs the ranking answers of all active surveys, one response table at a time
      *
+     * A table that can't be repaired is logged and skipped, so it doesn't block the update of the others.
+     *
+     * @inheritDoc
      * @return void
-     * @throws \CException If a database query fails
      */
     #[\Override]
     public function up()
     {
-        $this->renameMisnamedResponseSettings();
-        $this->translateLegacyEncryptedColumns();
-    }
-
-    /**
-     * Renames response archive settings saved under old_tokens_<sid>_<date> or old_survey_<sid>_<date> to
-     * old_responses_<sid>_<date>, unless settings with that name already exist.
-     * There is one settings row per archived table, and only the misnamed ones are updated.
-     *
-     * @return void
-     * @throws \CException If a database query fails
-     */
-    private function renameMisnamedResponseSettings(): void
-    {
-        $rows = $this->db->createCommand()
-            ->select('id, tbl_name')
-            ->from('{{archived_table_settings}}')
-            ->where("tbl_type = 'response'")
+        $rankingQuestions = $this->db->createCommand()
+            ->select('q.sid AS sid, q.qid AS qid, q.encrypted AS encrypted')
+            ->from('{{questions}} q')
+            ->join('{{surveys}} s', 's.sid = q.sid')
+            ->where(
+                "s.active = 'Y' AND q.parent_qid = 0 AND q." . $this->db->quoteColumnName('type') . " = :type",
+                [':type' => 'R']
+            )
+            ->order('q.sid, q.qid')
             ->queryAll();
-        $responseTableNames = array_fill_keys(array_column($rows, 'tbl_name'), true);
-        foreach ($rows as $row) {
-            if (!preg_match('/^old_(?:tokens|survey)_(\d+_\d+)$/', (string) $row['tbl_name'], $matches)) {
-                continue;
-            }
-            $newName = "old_responses_{$matches[1]}";
-            if (isset($responseTableNames[$newName])) {
-                continue;
-            }
-            $this->db->createCommand()->update(
-                '{{archived_table_settings}}',
-                ['tbl_name' => $newName],
-                'id = :id',
-                [':id' => $row['id']]
-            );
-            $responseTableNames[$newName] = true;
+        $questionsBySurvey = [];
+        foreach ($rankingQuestions as $rankingQuestion) {
+            $questionsBySurvey[(int) $rankingQuestion['sid']][(int) $rankingQuestion['qid']] =
+                $rankingQuestion['encrypted'] === 'Y';
         }
-    }
-
-    /**
-     * Replaces the legacy (SGQA) column names in the encrypted columns of response archive settings by the columns
-     * of their question in the archived table. Names that are still columns of the table, or whose question can't be
-     * determined, are kept. The settings are processed in chunks: one query reads the columns of the chunk's archived
-     * response and question tables. Only an archive with a legacy name that fits several of its questions needs one
-     * more query, on its archived question table.
-     *
-     * @return void
-     * @throws \CException If a database query fails
-     */
-    private function translateLegacyEncryptedColumns(): void
-    {
-        $rows = $this->db->createCommand()
-            ->select('id, tbl_name, properties')
-            ->from('{{archived_table_settings}}')
-            ->where("tbl_type = 'response'")
-            ->queryAll();
-        $pending = [];
-        foreach ($rows as $row) {
-            if (!preg_match('/^old_responses_(\d+_\d+)$/', (string) $row['tbl_name'], $matches)) {
-                continue;
-            }
-            $encryptedColumns = json_decode((string) $row['properties'], true);
-            if (!is_array($encryptedColumns) || !preg_grep('/^\d+X\d+X\d/', array_filter($encryptedColumns, 'is_string'))) {
-                continue;
-            }
-            $row['tableName'] = $this->db->tablePrefix . $row['tbl_name'];
-            // Archived with the response table since LimeSurvey 6.15.0, with the groups the questions had then
-            $row['questionTableName'] = $this->db->tablePrefix . "old_questions_{$matches[1]}";
-            $row['encryptedColumns'] = $encryptedColumns;
-            // Indexed by ID: several settings rows may name the same table
-            $pending[$row['id']] = $row;
-        }
-        unset($rows);
-
-        foreach (array_chunk($pending, self::TABLE_CHUNK_SIZE, true) as $chunk) {
-            $columnsByTable = $this->getColumnsOfTables(array_unique(array_merge(
-                array_column($chunk, 'tableName'),
-                array_column($chunk, 'questionTableName')
-            )));
-            foreach ($chunk as $row) {
-                if (empty($columnsByTable[$row['tableName']])) {
-                    continue;
-                }
-                $columnsByQid = $this->groupColumnsByQid($columnsByTable[$row['tableName']]);
-                $legacyCandidates = $this->getLegacyCandidates($row['encryptedColumns'], $columnsByTable[$row['tableName']], $columnsByQid);
-                $archivedGroups = $this->getArchivedQuestionGroups(
-                    $legacyCandidates,
-                    isset($columnsByTable[$row['questionTableName']]) ? $row['questionTableName'] : null
+        foreach ($questionsBySurvey as $surveyId => $questions) {
+            try {
+                setTransactionBookmark();
+                $this->repairTable($surveyId, $questions);
+            } catch (\Exception $e) {
+                rollBackToTransactionBookmark();
+                Yii::log(
+                    sprintf(
+                        "Could not repair the ranking answers of responses_%d: %s",
+                        $surveyId,
+                        $e->getMessage()
+                    ),
+                    \CLogger::LEVEL_ERROR,
+                    'application.db.update'
                 );
-                $translated = [];
-                foreach ($row['encryptedColumns'] as $index => $encryptedColumn) {
-                    $qid = isset($legacyCandidates[$index])
-                        ? $this->resolveQuestionId($legacyCandidates[$index], $archivedGroups)
-                        : null;
-                    if ($qid === null) {
-                        $translated[] = $encryptedColumn;
-                        continue;
-                    }
-                    foreach ($columnsByQid[$qid] as $column) {
-                        $translated[] = $column;
-                    }
+            }
+        }
+    }
+
+    /**
+     * Repairs the column types and the stored answers of the ranking questions of one survey
+     *
+     * @param int $surveyId ID of the survey
+     * @param array<int, bool> $questions Whether each ranking question is encrypted, indexed by question ID
+     * @return void
+     */
+    protected function repairTable(int $surveyId, array $questions)
+    {
+        $tableName = "{{responses_{$surveyId}}}";
+        $table = $this->db->schema->getTable($tableName, true);
+        if (!$table) {
+            return;
+        }
+        $columns = [];
+        $columnsToConvert = [];
+        foreach ($questions as $qid => $encrypted) {
+            $columnName = "Q{$qid}";
+            if (!isset($table->columns[$columnName])) {
+                continue;
+            }
+            $columns[$columnName] = $encrypted;
+            // An encrypted value isn't valid JSON: MySQL and PostgreSQL reject it in a JSON column, and MariaDB in
+            // the longtext column with a JSON check that it creates for JSON
+            if ($encrypted && strtolower((string) $table->columns[$columnName]->dbType) !== 'text') {
+                $columnsToConvert[] = $columnName;
+            }
+        }
+        $this->convertColumnsToText($table, $columnsToConvert);
+        foreach ($columns as $columnName => $encrypted) {
+            $this->repairColumn($tableName, $columnName, $encrypted);
+        }
+    }
+
+    /**
+     * Changes the given columns of a response table to text with a single statement, so the table is rebuilt once
+     *
+     * Only MySQL/MariaDB and PostgreSQL need it: on MSSQL, both JSON and text columns are nvarchar(max).
+     *
+     * @param \CDbTableSchema $table The response table
+     * @param string[] $columnNames The columns to change
+     * @return void
+     */
+    protected function convertColumnsToText(\CDbTableSchema $table, array $columnNames)
+    {
+        if (empty($columnNames)) {
+            return;
+        }
+        $alterations = [];
+        switch ($this->db->getDriverName()) {
+            case 'mysqli':
+            case 'mysql':
+                foreach ($columnNames as $columnName) {
+                    $alterations[] = 'MODIFY ' . $this->db->quoteColumnName($columnName) . ' TEXT NULL';
                 }
-                $translated = array_values(array_unique($translated, SORT_REGULAR));
-                if ($translated !== $row['encryptedColumns']) {
+                break;
+            case 'pgsql':
+                foreach ($columnNames as $columnName) {
+                    $alterations[] = 'ALTER COLUMN ' . $this->db->quoteColumnName($columnName) . ' TYPE text';
+                }
+                break;
+            default:
+                return;
+        }
+        $this->db->createCommand('ALTER TABLE ' . $table->rawName . ' ' . implode(', ', $alterations))->execute();
+        $this->db->schema->getTable($table->name, true);
+    }
+
+    /**
+     * Repairs the stored answers of one ranking question, reading the responses in batches
+     *
+     * @param string $tableName The response table name, with the {{ }} prefix placeholder
+     * @param string $columnName The column of the ranking question
+     * @param bool $encrypted Whether the question is encrypted
+     * @return void
+     */
+    protected function repairColumn(string $tableName, string $columnName, bool $encrypted)
+    {
+        $quotedColumn = $this->db->quoteColumnName($columnName);
+        $lastId = 0;
+        do {
+            $rows = $this->db->createCommand()
+                ->select(['id', "{$columnName} AS rankingvalue"])
+                ->from($tableName)
+                ->where("id > :lastid AND {$quotedColumn} IS NOT NULL", [':lastid' => $lastId])
+                ->order('id')
+                ->limit(self::BATCH_SIZE)
+                ->queryAll();
+            foreach ($rows as $row) {
+                $lastId = (int) $row['id'];
+                $repairedValue = $this->repairValue((string) $row['rankingvalue'], $encrypted);
+                if ($repairedValue !== null) {
                     $this->db->createCommand()->update(
-                        '{{archived_table_settings}}',
-                        ['properties' => json_encode($translated)],
+                        $tableName,
+                        [$columnName => $repairedValue],
                         'id = :id',
-                        [':id' => $row['id']]
+                        [':id' => $lastId]
                     );
                 }
             }
-        }
+        } while (count($rows) === self::BATCH_SIZE);
     }
 
     /**
-     * Groups the columns of an archived response table by the ID of their question (Q56, Q56_S78, Q56_Cother, ...).
+     * Returns the repaired value of a stored ranking answer, or null if it doesn't need a change
      *
-     * @param string[] $columns Column names of the archived table
-     * @return array<string,string[]> Column names indexed by question ID
+     * Only a plain JSON array can need a repair: encrypted item codes in it are decrypted, and for an encrypted
+     * question the whole array is encrypted. Anything else, like a value that is already encrypted as a whole, is
+     * left alone.
+     *
+     * @param string $value The stored ranking answer
+     * @param bool $encrypted Whether the question is encrypted
+     * @return string|null The repaired value, or null if the stored value stays as it is
      */
-    private function groupColumnsByQid(array $columns): array
+    protected function repairValue(string $value, bool $encrypted)
     {
-        $columnsByQid = [];
-        foreach ($columns as $column) {
-            if (preg_match('/^Q(\d+)(?:_|$)/', $column, $matches)) {
-                $columnsByQid[$matches[1]][] = $column;
+        $codes = json_decode($value, true);
+        if (!is_array($codes) || !array_is_list($codes)) {
+            return null;
+        }
+        $changed = false;
+        foreach ($codes as $index => $code) {
+            $decryptedCode = $this->decryptCode($code);
+            if ($decryptedCode !== null) {
+                $codes[$index] = $decryptedCode;
+                $changed = true;
             }
         }
-        return $columnsByQid;
+        if ($encrypted) {
+            // Without the sodium library, encrypt() returns the value unchanged: don't write it again on every run
+            $repairedValue = Yii::app()->sodium->encrypt(json_encode($codes));
+            return $repairedValue === $value ? null : $repairedValue;
+        }
+        return $changed ? json_encode($codes) : null;
     }
 
     /**
-     * Returns the candidate questions of the legacy names among the encrypted columns. The question ID in a legacy
-     * name is followed by the subquestion code, which may start with a digit, so every leading number that is a
-     * question of the archived table is a candidate. Names that are still columns of the table are not legacy names.
+     * Returns the decrypted item code if the given item is an encrypted value, or null if it isn't
      *
-     * @param array $encryptedColumns Encrypted column names stored in the archive settings
-     * @param string[] $columns Column names of the archived table
-     * @param array<string,string[]> $columnsByQid Column names of the archived table indexed by question ID
-     * @return array<int|string,array{gid:int,qids:string[]}> Group ID and candidate question IDs, indexed like the
-     *     encrypted columns, for the legacy names only
+     * @param mixed $code An item of the stored JSON array
+     * @return string|null The decrypted item code, or null if the item isn't encrypted
      */
-    private function getLegacyCandidates(array $encryptedColumns, array $columns, array $columnsByQid): array
+    protected function decryptCode($code)
     {
-        $isColumn = array_fill_keys($columns, true);
-        $legacyCandidates = [];
-        foreach ($encryptedColumns as $index => $encryptedColumn) {
-            if (
-                !is_string($encryptedColumn)
-                || isset($isColumn[$encryptedColumn])
-                || !preg_match('/^\d+X(\d+)X(\d+)/', $encryptedColumn, $matches)
-            ) {
-                continue;
-            }
-            $qids = [];
-            for ($length = strlen($matches[2]); $length > 0; $length--) {
-                $qid = substr($matches[2], 0, $length);
-                if (isset($columnsByQid[$qid])) {
-                    $qids[] = $qid;
-                }
-            }
-            $legacyCandidates[$index] = ['gid' => (int) $matches[1], 'qids' => $qids];
+        // Item codes are short, so only try to decrypt what can be an encrypted value
+        if (!is_string($code) || strlen($code) < self::MIN_ENCRYPTED_LENGTH) {
+            return null;
         }
-        return $legacyCandidates;
-    }
-
-    /**
-     * Returns the question a legacy name belongs to: the only candidate, or among several the only one that was in the
-     * group of the legacy name when the survey was deactivated. Doesn't guess otherwise, e.g. for archives without
-     * archived questions (before LimeSurvey 6.15.0): the current groups may have changed since, and marking unencrypted
-     * columns as encrypted would make restoring the archive fail.
-     *
-     * @param array{gid:int,qids:string[]} $candidates Group ID and candidate question IDs of the legacy name
-     * @param array<int,int> $archivedGroups Group IDs at deactivation, indexed by question ID
-     * @return string|null Question ID, or null if it can't be determined
-     */
-    private function resolveQuestionId(array $candidates, array $archivedGroups): ?string
-    {
-        if (count($candidates['qids']) <= 1) {
-            return $candidates['qids'][0] ?? null;
+        try {
+            $decryptedCode = Yii::app()->sodium->decrypt($code);
+        } catch (\Throwable $e) {
+            return null;
         }
-        $inGroup = array_filter($candidates['qids'], function ($qid) use ($candidates, $archivedGroups) {
-            return ($archivedGroups[(int) $qid] ?? null) === $candidates['gid'];
-        });
-        return count($inGroup) === 1 ? (string) reset($inGroup) : null;
-    }
-
-    /**
-     * Returns the groups the ambiguous candidates had when the survey was deactivated, read from the archived
-     * question table with one query. Archives without ambiguous legacy names or without archived questions need none.
-     *
-     * @param array<int|string,array{gid:int,qids:string[]}> $legacyCandidates Candidates of the legacy names
-     * @param string|null $questionTableName Archived question table, including the table prefix, null if there is none
-     * @return array<int,int> Group IDs indexed by question ID
-     * @throws \CException If a database query fails
-     */
-    private function getArchivedQuestionGroups(array $legacyCandidates, ?string $questionTableName): array
-    {
-        $ambiguousQids = [];
-        foreach ($legacyCandidates as $candidates) {
-            if (count($candidates['qids']) > 1) {
-                $ambiguousQids = array_merge($ambiguousQids, array_map('intval', $candidates['qids']));
-            }
-        }
-        if ($questionTableName === null || empty($ambiguousQids)) {
-            return [];
-        }
-        $rows = $this->db->createCommand()
-            ->select('qid, gid')
-            ->from($questionTableName)
-            ->where(['and', 'parent_qid = 0', ['in', 'qid', array_values(array_unique($ambiguousQids))]])
-            ->queryAll();
-        $archivedGroups = [];
-        foreach ($rows as $row) {
-            $archivedGroups[(int) $row['qid']] = (int) $row['gid'];
-        }
-        return $archivedGroups;
-    }
-
-    /**
-     * Returns the column names of the given tables with one query on the information schema.
-     *
-     * @param string[] $tableNames Table names, including the table prefix
-     * @return array<string,string[]> Column names indexed by table name
-     * @throws \CException If a database query fails
-     */
-    private function getColumnsOfTables(array $tableNames): array
-    {
-        switch ($this->db->getDriverName()) {
-            case 'mysql':
-            case 'mysqli':
-                $databaseCondition = 'TABLE_SCHEMA = DATABASE()';
-                break;
-            case 'pgsql':
-                $databaseCondition = 'TABLE_CATALOG = current_database() AND TABLE_SCHEMA = current_schema()';
-                break;
-            case 'sqlsrv':
-            case 'mssql':
-            case 'dblib':
-                $databaseCondition = 'TABLE_CATALOG = db_name() AND TABLE_SCHEMA = SCHEMA_NAME()';
-                break;
-            default:
-                return [];
-        }
-        // Unquoted identifiers: the query builder would quote them, which doesn't match PostgreSQL's lowercase names
-        $placeholders = [];
-        $params = [];
-        foreach (array_values($tableNames) as $index => $tableName) {
-            $placeholders[] = ":table{$index}";
-            $params[":table{$index}"] = $tableName;
-        }
-        $rows = $this->db->createCommand(
-            'SELECT TABLE_NAME AS tablename, COLUMN_NAME AS columnname FROM information_schema.columns'
-            . " WHERE {$databaseCondition} AND TABLE_NAME IN (" . implode(', ', $placeholders) . ')'
-        )->queryAll(true, $params);
-        $columnsByTable = [];
-        foreach ($rows as $row) {
-            $columnsByTable[$row['tablename']][] = $row['columnname'];
-        }
-        return $columnsByTable;
+        return ($decryptedCode !== '' && $decryptedCode !== $code) ? $decryptedCode : null;
     }
 }

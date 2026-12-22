@@ -8,6 +8,7 @@ import {
   useBuffer,
   useChildKeyboardShortcuts,
   useToggleQuestionCodes,
+  useToggleSubquestionRelevance,
 } from 'hooks'
 import {
   canUpdateChildren,
@@ -25,6 +26,10 @@ import { ImageChoice } from 'components/QuestionTypes/ImageChoice'
 import { singleChoiceThemes } from '../singleChoiceThemes'
 import { CodeInput } from '../codeComponents'
 import { ChildDragIcon } from '../ChildDragIcon'
+import {
+  SubquestionRelevanceHeader,
+  SubquestionRelevanceInput,
+} from '../SubquestionRelevance'
 import { AssessmentValueInput } from '../AssessmentValueInput'
 import {
   applyImageSettings,
@@ -58,6 +63,8 @@ import {
  * @param {Function} handleChildCodeUpdate called when an option code changes
  * @param {Function} handleChildAssessmentValueUpdate called when an assessment
  *   value changes
+ * @param {Function} handleChildRelevanceUpdate called when a subquestion
+ *   relevance changes
  * @param {Object[]} _children the answers or subquestions
  * @param {boolean} isTitleFocused whether the question title has the focus
  * @returns {JSX.Element} the options in edit mode
@@ -73,6 +80,7 @@ export const OptionQuestionEditMode = ({
   language,
   handleChildCodeUpdate,
   handleChildAssessmentValueUpdate,
+  handleChildRelevanceUpdate,
   _children = [],
   isTitleFocused,
 }) => {
@@ -117,6 +125,7 @@ export const OptionQuestionEditMode = ({
     return false
   }
   const { areCodesVisible } = useToggleQuestionCodes()
+  const { isRelevanceVisible } = useToggleSubquestionRelevance()
   const isSingleChoiceTheme = singleChoiceThemes.includes(questionThemeName)
   const isImageTheme = getImageSelectThemes().includes(questionThemeName)
 
@@ -535,6 +544,10 @@ export const OptionQuestionEditMode = ({
 
   return (
     <div>
+      {isFocused &&
+        isRelevanceVisible &&
+        !isSingleChoiceTheme &&
+        _children.length > 0 && <SubquestionRelevanceHeader />}
       <DragAndDrop
         className="children-parent edit-mode"
         onDragEnd={handleOnDragEnd}
@@ -647,6 +660,30 @@ export const OptionQuestionEditMode = ({
                     {...getImageOptionProps(child)}
                   />
                 </div>
+                {isFocused && isRelevanceVisible && !isSingleChoiceTheme && (
+                  <SubquestionRelevanceInput
+                    className="ms-auto"
+                    questionId={question.qid}
+                    code={child.title}
+                    label={
+                      isImageTheme
+                        ? ''
+                        : L10ns({
+                            prop: childrenInfo.titleKey,
+                            language,
+                            l10ns: child.l10ns,
+                          })
+                    }
+                    relevance={child.relevance}
+                    onUpdate={(value) =>
+                      handleChildRelevanceUpdate({
+                        newRelevance: value,
+                        childIndex: index,
+                        childArray: _children,
+                      })
+                    }
+                  />
+                )}
                 {showAssessmentValue && (
                   <AssessmentValueInput
                     assessmentValue={child.assessmentValue}
@@ -665,27 +702,30 @@ export const OptionQuestionEditMode = ({
           </Draggable>
         ))}
       </DragAndDrop>
-      <div className="add-child-button-container mt-4">
-        <TooltipContainer
-          tip={getTooltipMessages().ACTIVE_DISABLED}
-          showTip={!isChildUpdateAllowed}
-        >
-          <div>
-            <Button
-              onClick={() => handleChildAdd(_children, childrenInfo.entity)}
-              variant={'outline'}
-              className={
-                'text-primary d-flex add-choice-button align-items-center p-0 gap-2 border-none'
-              }
-              data-testid="add-child-button"
-              disabled={!isChildUpdateAllowed}
-            >
-              <PlusLg />
-              {isSingleChoiceTheme ? t('Add answer') : t('Add subquestion')}
-            </Button>
-          </div>
-        </TooltipContainer>
-      </div>
+      {/* isFocused includes the survey content update permission */}
+      {isFocused && (
+        <div className="add-child-button-container mt-4">
+          <TooltipContainer
+            tip={getTooltipMessages().ACTIVE_DISABLED}
+            showTip={!isChildUpdateAllowed}
+          >
+            <div>
+              <Button
+                onClick={() => handleChildAdd(_children, childrenInfo.entity)}
+                variant={'outline'}
+                className={
+                  'text-primary d-flex add-choice-button align-items-center p-0 gap-2 border-none'
+                }
+                data-testid="add-child-button"
+                disabled={!isChildUpdateAllowed}
+              >
+                <PlusLg />
+                {isSingleChoiceTheme ? t('Add answer') : t('Add subquestion')}
+              </Button>
+            </div>
+          </TooltipContainer>
+        </div>
+      )}
     </div>
   )
 }

@@ -4,6 +4,8 @@ import Col from 'react-bootstrap/Col'
 
 import { useAppState, useSurvey } from 'hooks'
 import { STATES, getSurveyDateFormatsByLanguage } from 'helpers'
+import { SURVEY_MENU_TITLES } from 'helpers/constants/constants'
+import { canSeeSurveyPage } from 'helpers/surveyPagePermissions'
 
 import { SurveyHeader } from './SurveyHeader'
 import { SurveyFooter } from './SurveyFooter'
@@ -16,6 +18,14 @@ export const Survey = ({ id }) => {
   const [numberOfQuestions] = useAppState(STATES.NUMBER_OF_QUESTIONS, 0)
   const { survey = {}, update } = useSurvey(id)
   const [allLanguages] = useAppState(STATES.ALL_AVAILABLE_LANGUAGES)
+  const [permissions] = useAppState(STATES.USER_PERMISSIONS)
+  // The page is also shown for its welcome and end screens alone, as the
+  // classic text elements page: The questions need their own permission
+  const canSeeQuestions = canSeeSurveyPage(
+    SURVEY_MENU_TITLES.listQuestions,
+    null,
+    permissions?.effective
+  )
   const surveySettings = useMemo(() => {
     // we could pass all needed surveysettings down the tree from here so far only showNoAnswer is used here
     return {
@@ -60,13 +70,15 @@ export const Survey = ({ id }) => {
         survey={survey}
         allLanguages={allLanguages}
       />
-      <SurveyBody
-        language={activeLanguage}
-        update={update}
-        questionGroups={survey.questionGroups}
-        surveyId={survey.sid}
-        surveySettings={surveySettings}
-      />
+      {canSeeQuestions && (
+        <SurveyBody
+          language={activeLanguage}
+          update={update}
+          questionGroups={survey.questionGroups}
+          surveyId={survey.sid}
+          surveySettings={surveySettings}
+        />
+      )}
       <SurveyFooter
         language={activeLanguage}
         survey={survey}
