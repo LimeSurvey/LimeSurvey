@@ -98,7 +98,8 @@ var RoleControl = function () {
         var modal = $('#RoleControl-action-modal');
         var status = $('#RoleControl-action-modal-status');
         var title = modal.find('.modal-title').first().text().trim();
-        modal.find('.modal-footer button, .btn-close').first().trigger('focus');
+        var closeButton = modal.find('.modal-footer button').first();
+        (closeButton.length ? closeButton : modal.find('.btn-close').first()).trigger('focus');
         status.text('');
         window.setTimeout(function () {
             status.text(title);
@@ -246,6 +247,10 @@ var RoleControl = function () {
         if (gridUpdated || !grid.hasClass('grid-view-loading')) {
             restoreFocusPending = false;
         }
+        var active = document.activeElement;
+        if (gridUpdated && active && active !== document.body) {
+            return;
+        }
         var target = $();
         $('.RoleControl--action--openmodal').each(function () {
             if ($(this).data('href') !== focusReturnHref) {
@@ -261,6 +266,10 @@ var RoleControl = function () {
             target = grid.attr('tabindex', '-1');
         }
         target.trigger('focus');
+    };
+
+    var clearRestoreFocus = function () {
+        restoreFocusPending = false;
     };
 
     /**
@@ -342,6 +351,7 @@ var RoleControl = function () {
         bindButtons: bindButtons,
         bindModals: bindModals,
         restoreFocus: restoreFocus,
+        clearRestoreFocus: clearRestoreFocus,
         triggerRunAction: triggerRunAction,
         wirePermissions: wirePermissions,
         wireMassPermissions: wireMassPermissions
