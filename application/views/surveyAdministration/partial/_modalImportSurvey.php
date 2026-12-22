@@ -2,7 +2,7 @@
 
 ?>
 
-<div id="importSurvey_modal" class="modal fade" role="dialog" aria-modal="true" aria-labelledby="importSurveyModalTitle importSurveyModalTitle-dialogsr">
+<div id="importSurvey_modal" class="modal fade" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="importSurveyModalTitle importSurveyModalTitle-dialogsr">
     <div class="modal-dialog">
         <!-- Modal content-->
         <div class="modal-content">

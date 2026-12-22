@@ -123,6 +123,11 @@ $(document).on('ready  pjax:scriptcomplete', function(){
         return true;
     });
 
+    // Move the focus to the file field when the modal is open (after Bootstrap focused the dialog itself)
+    $('#importSurvey_modal').off('shown.bs.modal.importSurvey').on('shown.bs.modal.importSurvey', function () {
+        inputFieldFile.focus();
+    });
+
     // Clear the error when the modal is closed, so it doesn't show up again on the next open
     $('#importSurvey_modal').off('hidden.bs.modal.importSurvey').on('hidden.bs.modal.importSurvey', function () {
         setFileError('');
