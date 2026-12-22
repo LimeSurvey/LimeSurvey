@@ -5,9 +5,11 @@ import { Badge } from 'react-bootstrap'
 
 export const TableCell = ({ cell, question = {}, baseLanguage }) => {
   const cellValue = cell.getContext().getValue()
+  // Only question columns hold answer arrays, other columns render their own values
+  const isQuestionColumn = Boolean(cell.column.columnDef?.meta?.question)
   let value = ''
 
-  if (Array.isArray(cellValue)) {
+  if (isQuestionColumn && Array.isArray(cellValue)) {
     value = cellValue?.map(
       (
         {
