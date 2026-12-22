@@ -6,6 +6,7 @@ import {
   useFocused,
   useSurveyRequestTimestamp,
   useAppState,
+  useQuestionGroupPermissions,
 } from 'hooks'
 import {
   createBufferOperation,
@@ -56,10 +57,9 @@ export const QuestionGroups = ({
     STATES.SURVEY_REFRESH_REQUIRED
   )
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
-  const canModifyGroups = !isSurveyActive && hasSurveyUpdatePermission
+  const { mayDuplicate, mayDelete } = useQuestionGroupPermissions()
+  const canDeleteGroups = !isSurveyActive && mayDelete
+  const canDuplicateGroups = !isSurveyActive && mayDuplicate
 
   const [range, setRange] = useState({ start: 0, end: QUESTION_BATCH_SIZE })
   // Kept here so a collapsed group stays collapsed after it is unloaded.
@@ -165,13 +165,13 @@ export const QuestionGroups = ({
   }
 
   const handleGroupDeletion = (index) => {
-    if (!canModifyGroups) return
+    if (!canDeleteGroups) return
     setDeleteState({ show: true, index, gid: questionGroups[index]?.gid })
   }
 
   const handleConfirmGroupDeletion = () => {
     const index = getGroupIndexForDeletion(questionGroups, deleteState.gid)
-    if (!canModifyGroups || index === -1) {
+    if (!canDeleteGroups || index === -1) {
       setDeleteState({ show: false, index: null, gid: null })
       return
     }
@@ -193,7 +193,7 @@ export const QuestionGroups = ({
   }
 
   const handleQuestionGroupDuplication = (questionGroup, index) => {
-    if (!canModifyGroups) return
+    if (!canDuplicateGroups) return
     const duplicatedQuestionGroup = DuplicateQuestionGroup(questionGroup)
     const updatedQuestionGroups = InsertElementAndIncrementProperty(
       questionGroups,

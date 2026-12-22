@@ -22,17 +22,18 @@ Yii::app()->getController()->renderPartial(
     <?php endif; ?>
     <input type='hidden' name='userid' value='<?php echo (isset($oUser) ? $oUser->uid : ''); ?>' />
     <table id='UserManagement--userpermissions-table' class='activecell table table-striped'>
+        <caption class="visually-hidden"><?php eT('Edit permissions'); ?></caption>
         <thead>
             <tr>
-                <th></th>
-                <th><?php eT("Permission"); ?></th>
-                <th><?php eT("General"); ?></th>
-                <th><?php eT("Create"); ?></th>
-                <th><?php eT("View/read"); ?></th>
-                <th><?php eT("Update"); ?></th>
-                <th><?php eT("Delete"); ?></th>
-                <th><?php eT("Import"); ?></th>
-                <th><?php eT("Export"); ?></th>
+                <th scope="col"><span class="visually-hidden"><?php eT("Description"); ?></span></th>
+                <th scope="col"><?php eT("Permission"); ?></th>
+                <th scope="col" id="user-permission-col-general"><?php eT("General"); ?></th>
+                <th scope="col" id="user-permission-col-create"><?php eT("Create"); ?></th>
+                <th scope="col" id="user-permission-col-read"><?php eT("View/read"); ?></th>
+                <th scope="col" id="user-permission-col-update"><?php eT("Update"); ?></th>
+                <th scope="col" id="user-permission-col-delete"><?php eT("Delete"); ?></th>
+                <th scope="col" id="user-permission-col-import"><?php eT("Import"); ?></th>
+                <th scope="col" id="user-permission-col-export"><?php eT("Export"); ?></th>
             </tr>
         </thead>
 
@@ -58,6 +59,7 @@ Yii::app()->getController()->renderPartial(
                 <!-- Warning super admin -->
                 <td>
                     <span
+                        id="user-permission-row-<?= $sPermissionKey ?>"
                         tabindex="0"
                         data-bs-toggle="tooltip"
                         data-bs-placement="right"
@@ -86,7 +88,7 @@ Yii::app()->getController()->renderPartial(
 
                 <!-- checkbox  -->
                 <td>
-                    <input type="checkbox" class="general-row-selector" id='all_<?php echo $sPermissionKey; ?>' name='PermissionAll[<?php echo $sPermissionKey; ?>]' />
+                    <input type="checkbox" class="general-row-selector" id='all_<?php echo $sPermissionKey; ?>' name='PermissionAll[<?php echo $sPermissionKey; ?>]' aria-labelledby="user-permission-row-<?= $sPermissionKey ?> user-permission-col-general" />
                 </td>
 
                 <!-- CRUD -->
@@ -112,6 +114,7 @@ Yii::app()->getController()->renderPartial(
                                     class="specific-permission-selector"
                                     name='Permission[<?php echo $sPermissionKey . '][' . $sCRUDKey; ?>]'
                                     id='perm_<?php echo $sPermissionKey . '_' . $sCRUDKey; ?>'
+                                    aria-labelledby="user-permission-row-<?= $sPermissionKey ?> user-permission-col-<?= $sCRUDKey ?>"
                                     <?= $isChecked ? 'checked="checked"' : '' ?>
                                     <?= $isIndeterminate ? 'data-indeterminate="1" aria-describedby="permission-indeterminate-help"' : '' ?>
                                     <?= $isHidden ? 'style="visibility:hidden"' : '' ?>

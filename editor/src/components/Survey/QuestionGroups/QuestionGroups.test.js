@@ -9,6 +9,7 @@ jest.mock('hooks', () => ({
   useAppState: () => [],
   useBuffer: () => ({}),
   useFocused: jest.fn(),
+  useQuestionGroupPermissions: () => ({}),
   useSurveyRequestTimestamp: () => ({}),
 }))
 jest.mock('helpers', () => ({ STATES: {} }))

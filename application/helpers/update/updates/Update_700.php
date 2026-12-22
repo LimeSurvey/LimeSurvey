@@ -1499,7 +1499,7 @@ class Update_700 extends DatabaseUpdateBase
         }
         $sid = (int)$parts[$index];
         $rankingQuestions = $this->db->createCommand()
-            ->select('qid, gid')
+            ->select('qid, gid, encrypted')
             ->from('{{questions}}')
             ->where("sid = :sid AND type = 'R' AND (parent_qid = 0 OR parent_qid IS NULL)", [':sid' => $sid])
             ->queryAll();
@@ -1530,7 +1530,12 @@ class Update_700 extends DatabaseUpdateBase
                 ->from('{{questions}}')
                 ->where('parent_qid = :qid', [':qid' => $qid])
                 ->queryColumn();
-            $this->compactRankingColumns($tableName, $rankColumns, array_flip(array_map('strval', $validTitles)));
+            $this->compactRankingColumns(
+                $tableName,
+                $rankColumns,
+                array_flip(array_map('strval', $validTitles)),
+                ($rankingQuestion['encrypted'] ?? 'N') === 'Y'
+            );
         }
     }
 
@@ -1538,13 +1543,21 @@ class Update_700 extends DatabaseUpdateBase
      * Rewrites the given rank slot columns row by row: unmappable values are removed and the
      * remaining ones are packed to the left, the freed trailing slots are set to NULL.
      *
-     * @param string $tableName
+     * The values of an encrypted question are decrypted only to compare them with the titles,
+     * and stay encrypted. A value that can't be decrypted is kept, so no answer is lost.
+     *
+     * @param string $tableName legacy (old) response table name
      * @param string[] $rankColumns rank slot columns, ordered by rank
      * @param array<string,mixed> $validTitles subquestion titles, used as a lookup set
+     * @param bool $encrypted whether the ranking question is encrypted
      * @return void
      */
-    protected function compactRankingColumns(string $tableName, array $rankColumns, array $validTitles): void
-    {
+    protected function compactRankingColumns(
+        string $tableName,
+        array $rankColumns,
+        array $validTitles,
+        bool $encrypted = false
+    ): void {
         $chunkSize = 1000;
         $offset = 0;
         do {
@@ -1562,7 +1575,8 @@ class Update_700 extends DatabaseUpdateBase
                     if (($value === null) || ($value === '')) {
                         continue;
                     }
-                    if (isset($validTitles[(string)$value])) {
+                    $code = $encrypted ? $this->decryptRankingValue((string)$value) : (string)$value;
+                    if (($code === null) || isset($validTitles[$code])) {
                         $keptValues[] = $value;
                     }
                 }
@@ -1581,6 +1595,21 @@ class Update_700 extends DatabaseUpdateBase
             }
             $offset += $chunkSize;
         } while (count($rows) === $chunkSize);
+    }
+
+    /**
+     * Returns the decrypted answer code of an encrypted rank slot value, or null if it can't be decrypted
+     *
+     * @param string $value the stored, encrypted rank slot value
+     * @return string|null the decrypted answer code, or null if decryption fails
+     */
+    protected function decryptRankingValue(string $value): ?string
+    {
+        try {
+            return \Yii::app()->sodium->decrypt($value);
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
     // -------------------------------------------------------------------------
     // INSERTANS conversion helpers – self-contained (no AR models)

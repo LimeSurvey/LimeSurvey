@@ -4,8 +4,8 @@ import { useNavigate } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 
 import { ResponseService } from 'services'
-import { useAuth, useUserDateFormat } from 'hooks'
-import { getApiUrl, getDayMonthFormat, toDateFnsFormat } from 'helpers'
+import { useAppState, useAuth, useUserDateFormat } from 'hooks'
+import { getApiUrl, getDayMonthFormat, STATES, toDateFnsFormat } from 'helpers'
 
 import { ChartRenderer } from '../ChartRenderer'
 import {
@@ -21,13 +21,30 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
   const [dailyActivityData, setDailyActivityData] = useState(null)
   const [lurkerData, setLurkerData] = useState(null)
   const [overview = {}, setOverview] = useState(null)
+  const [hasLoadingFailed, setHasLoadingFailed] = useState(false)
   const auth = useAuth()
+  // The link opens the responses list, which needs the response read permission
+  const [canViewResponses = false] = useAppState(
+    STATES.HAS_RESPONSES_LIST_PERMISSION
+  )
 
   useEffect(() => {
+    // The overview of a survey the user already left must not replace the
+    // one of the open survey
+    let isStale = false
+    setHasLoadingFailed(false)
     new ResponseService(auth, surveyId, getApiUrl())
       .getResponsesOverview(surveyId)
       .then((result) => {
-        setData(result?.overview)
+        if (isStale) {
+          return
+        }
+        // A refused or failed request returns an error instead of the overview
+        if (!result?.overview) {
+          setHasLoadingFailed(true)
+          return
+        }
+        setData(result.overview)
         const statistics = result.overview.statistics
         const lurkerData = {
           title: t('Response rate'),
@@ -53,6 +70,15 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
           getDataWithPercentages(result.overview.dailyActivity)
         )
       })
+      .catch(() => {
+        if (!isStale) {
+          setHasLoadingFailed(true)
+        }
+      })
+
+    return () => {
+      isStale = true
+    }
   }, [surveyId])
 
   // The days of the last 30 days chart, labeled in the user's date format without the year
@@ -68,6 +94,17 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
       })),
     [dailyActivityData, dayFormat]
   )
+
+  if (hasLoadingFailed) {
+    return (
+      <div
+        role="alert"
+        className="d-flex flex-column justify-content-center align-items-center mt-5"
+      >
+        <h1>{t('The results overview could not be loaded.')}</h1>
+      </div>
+    )
+  }
 
   if (!data || !dailyActivityData || !lurkerData || !survey.sid) {
     return (
@@ -170,28 +207,32 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
           />
         </div>
       </div>
-      <div className="position-relative mt-4">
-        <ResponsesTable
-          responsesData={{ responses: data.responses.slice(0, 3) }}
-          pagination={{}}
-          survey={survey}
-          surveyQuestions={surveyQuestions}
-          hidePaginationButtons={true}
-          hideActions={true}
-          hideSelect={true}
-          disableUpdatingResponses={true}
-        />
-        <div
-          onClick={() =>
-            navigate(
-              `/responses/${surveyId}/${getResponsesPanels().results.panel}/${panelItemsKeys.list}`
-            )
-          }
-          className="text-end mt-2 med14-c cursor-pointer text-primary"
-        >
-          {t('View all responses')} <i className="ri-arrow-right-line"></i>
+      {/* The latest responses need the permission to list them: The
+          statistics alone don't show them */}
+      {canViewResponses && (
+        <div className="position-relative mt-4">
+          <ResponsesTable
+            responsesData={{ responses: data.responses.slice(0, 3) }}
+            pagination={{}}
+            survey={survey}
+            surveyQuestions={data.surveyQuestions ?? surveyQuestions}
+            hidePaginationButtons={true}
+            hideActions={true}
+            hideSelect={true}
+            disableUpdatingResponses={true}
+          />
+          <div
+            onClick={() =>
+              navigate(
+                `/responses/${surveyId}/${getResponsesPanels().results.panel}/${panelItemsKeys.list}`
+              )
+            }
+            className="text-end mt-2 med14-c cursor-pointer text-primary"
+          >
+            {t('View all responses')} <i className="ri-arrow-right-line"></i>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }
