@@ -2724,7 +2724,7 @@ class QuestionAdministrationController extends LSBaseController
             $questionThemeData['type'] = $questionTheme->question_type;
             $questionThemeData['detailpage'] = '
                 <div class="col-12 currentImageContainer">
-                <img src="' . $questionTheme->image_path . '" alt="' . CHtml::encode(sprintf(gT('Example of the question type: %s'), $questionTheme->title)) . '" />
+                <img src="' . $questionTheme->image_path . '" alt="' . CHtml::encode(sprintf(gT('Example of the question type: %s', 'unescaped'), $questionTheme->title)) . '" />
                 </div>';
 
             $aQuestionTypeGroups[$htmlReadyGroup]['questionTypes'][] = $questionThemeData;

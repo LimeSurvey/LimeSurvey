@@ -29,7 +29,7 @@ $labelAttr .= CHtml::getIdByName($inputBaseName) . '"';
                 data-bs-toggle="tooltip"
                 data-bs-html="true"
                 title="<?= CHtml::encode($this->setting['help']) ?>"
-            > </i><span class="visually-hidden"><?= gT("Show help") . ': ' . CHtml::encode(strip_tags((string) gT($this->setting['caption']))); ?></span> </a>
+            > </i><span class="visually-hidden"><?= CHtml::encode(sprintf(gT('Show help: %s', 'unescaped'), strip_tags((string) gT($this->setting['caption'], 'unescaped')))); ?></span> </a>
             <div class="help-block collapse" id="help-<?= CHtml::getIdByName($inputBaseName); ?>"><?= $this->setting['help']; ?></div>
         <?php endif; ?>
         </div>

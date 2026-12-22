@@ -1271,8 +1271,26 @@ class QuestionExplorer {
         return '.' + toolbarButtons[i];
       }
     }
+    var gid = _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].parseIntOr(focused.getAttribute('data-gid'), 0);
+    var qid = _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].parseIntOr(focused.getAttribute('data-qid'), 0);
     if (focused.tagName === 'BUTTON' && focused.classList.contains('toggle-questiongroup')) {
-      return 'button.toggle-questiongroup[data-gid="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].parseIntOr(focused.getAttribute('data-gid'), 0) + '"]';
+      return 'button.toggle-questiongroup[data-gid="' + gid + '"]';
+    }
+    if (focused.classList.contains('questiongroup-link')) {
+      return 'a.questiongroup-link[data-gid="' + gid + '"]';
+    }
+    if (focused.classList.contains('question-link')) {
+      return 'a.question-link[data-qid="' + qid + '"]';
+    }
+    if (focused.classList.contains('questiongroup-dropdown-toggle')) {
+      return 'button.questiongroup-dropdown-toggle[data-gid="' + gid + '"]';
+    }
+    if (focused.classList.contains('question-dropdown-toggle')) {
+      return 'button.question-dropdown-toggle[data-qid="' + qid + '"]';
+    }
+    var createButtons = ['adminsidepanel__sidebar--selectorCreateQuestion', 'adminsidepanel__sidebar--selectorCreateQuestionGroup'];
+    if (createButtons.indexOf(focused.id) !== -1) {
+      return '#' + focused.id;
     }
     return null;
   }
@@ -2485,7 +2503,32 @@ class Sidebar {
   }
 
   /**
+   * Largest width the side menu may be resized to with the keyboard
+   *
+   * @returns {number} half of the screen, never wider than the window, at least the minimum of 250px
+   */
+  getMaxSidebarWidth() {
+    return Math.max(250, Math.min(Math.floor(screen.width / 2), window.innerWidth - 24));
+  }
+
+  /**
+   * Keep the current width of the side menu on the resize handle (role "separator"), so screen readers announce it
+   *
+   * @param {number} width current width in pixels
+   * @returns {void}
+   */
+  updateResizeHandleValue(width) {
+    $(this.container).find('.resize-btn').attr({
+      'aria-valuenow': Math.round(width),
+      'aria-valuemax': this.getMaxSidebarWidth()
+    });
+  }
+
+  /**
    * Resize with the keyboard: the left and right arrow keys change the width in steps
+   *
+   * @param {KeyboardEvent} e the keydown event on the resize handle
+   * @returns {void}
    */
   handleResizeKeyDown(e) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') {
@@ -2507,11 +2550,12 @@ class Sidebar {
       return;
     }
     // Same limits as dragging: half of the screen, and never wider than the window
-    const maxWidth = Math.max(250, Math.min(Math.floor(screen.width / 2), window.innerWidth - 24));
+    const maxWidth = this.getMaxSidebarWidth();
     const newWidth = Math.max(250, Math.min(maxWidth, current + (grow ? 20 : -20)));
     this.sideBarWidth = newWidth;
     _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].commit('changeSidebarwidth', newWidth);
     $('#sidebar').css('width', newWidth + 'px');
+    this.updateResizeHandleValue(newWidth);
   }
 
   /**
@@ -2526,6 +2570,7 @@ class Sidebar {
         _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].commit('changeSidebarwidth', 340);
       } else {
         _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].commit('changeSidebarwidth', widthNum);
+        this.updateResizeHandleValue(widthNum);
       }
       $('#sidebar').addClass('transition-animate-width');
       $('#pjax-content').addClass('transition-animate-width');
@@ -2785,7 +2830,8 @@ class Sidebar {
       if (_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].useMobileView() && !this.smallScreenHidden || !_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].useMobileView()) {
         html += '<div class="resize-handle ls-flex-column">';
         if (!isCollapsed) {
-          html += '<button class="btn resize-btn" type="button" aria-label="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].escapeHtml(_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('resizeSidebar')) + '">' + '<svg aria-hidden="true" focusable="false" width="9" height="14" viewBox="0 0 9 14" fill="none" xmlns="http://www.w3.org/2000/svg">' + '<path fill-rule="evenodd" clip-rule="evenodd" d="M0.4646 0.125H3.24762V2.625H0.4646V0.125ZM6.03064 0.125H8.81366V2.625H6.03064V0.125ZM0.4646 5.75H3.24762V8.25H0.4646V5.75ZM6.03064 5.75H8.81366V8.25H6.03064V5.75ZM0.4646 11.375H3.24762V13.875H0.4646V11.375ZM6.03064 11.375H8.81366V13.875H6.03064V11.375Z" fill="currentColor"/>' + '</svg>' + '</button>';
+          // Window splitter pattern: a focusable separator, so screen readers pass the arrow keys on and announce the width
+          html += '<div class="btn resize-btn" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="sidebar"' + ' aria-valuenow="' + Math.round(currentSidebarWidth) + '" aria-valuemin="250" aria-valuemax="' + this.getMaxSidebarWidth() + '"' + ' aria-label="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].escapeHtml(_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('resizeSidebar')) + '">' + '<svg aria-hidden="true" focusable="false" width="9" height="14" viewBox="0 0 9 14" fill="none" xmlns="http://www.w3.org/2000/svg">' + '<path fill-rule="evenodd" clip-rule="evenodd" d="M0.4646 0.125H3.24762V2.625H0.4646V0.125ZM6.03064 0.125H8.81366V2.625H6.03064V0.125ZM0.4646 5.75H3.24762V8.25H0.4646V5.75ZM6.03064 5.75H8.81366V8.25H6.03064V5.75ZM0.4646 11.375H3.24762V13.875H0.4646V11.375ZM6.03064 11.375H8.81366V13.875H6.03064V11.375Z" fill="currentColor"/>' + '</svg>' + '</div>';
         }
         html += '</div>';
       }
@@ -2929,6 +2975,8 @@ class Sidebar {
     $(this.container).off('click', '.expand-sidebar-btn').on('click', '.expand-sidebar-btn', e => {
       e.preventDefault();
       this.toggleCollapse();
+      // Re-rendering removed the focused button: continue on the resize handle, where a keyboard collapse started
+      $(this.container).find('.resize-btn').trigger('focus');
     });
 
     // Resize handle

@@ -571,8 +571,26 @@ class QuestionExplorer {
                 return '.' + toolbarButtons[i];
             }
         }
+        var gid = UIHelpers.parseIntOr(focused.getAttribute('data-gid'), 0);
+        var qid = UIHelpers.parseIntOr(focused.getAttribute('data-qid'), 0);
         if (focused.tagName === 'BUTTON' && focused.classList.contains('toggle-questiongroup')) {
-            return 'button.toggle-questiongroup[data-gid="' + UIHelpers.parseIntOr(focused.getAttribute('data-gid'), 0) + '"]';
+            return 'button.toggle-questiongroup[data-gid="' + gid + '"]';
+        }
+        if (focused.classList.contains('questiongroup-link')) {
+            return 'a.questiongroup-link[data-gid="' + gid + '"]';
+        }
+        if (focused.classList.contains('question-link')) {
+            return 'a.question-link[data-qid="' + qid + '"]';
+        }
+        if (focused.classList.contains('questiongroup-dropdown-toggle')) {
+            return 'button.questiongroup-dropdown-toggle[data-gid="' + gid + '"]';
+        }
+        if (focused.classList.contains('question-dropdown-toggle')) {
+            return 'button.question-dropdown-toggle[data-qid="' + qid + '"]';
+        }
+        var createButtons = ['adminsidepanel__sidebar--selectorCreateQuestion', 'adminsidepanel__sidebar--selectorCreateQuestionGroup'];
+        if (createButtons.indexOf(focused.id) !== -1) {
+            return '#' + focused.id;
         }
         return null;
     }

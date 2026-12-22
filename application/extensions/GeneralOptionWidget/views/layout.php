@@ -19,7 +19,7 @@ $labelAttr .= CHtml::getIdByName($this->generalOption->name) . '"';
                 class="ri-information-fill"
                 data-bs-toggle="tooltip"
                 title="<?= CHtml::encode(strip_tags((string) $this->generalOption->formElement->help)) ?>"
-            > </i><span class="visually-hidden"><?= gT("Show help") . ': ' . CHtml::encode(strip_tags((string) $this->generalOption->title)); ?></span> </a>
+            > </i><span class="visually-hidden"><?= sprintf(gT('Show help: %s'), strip_tags((string) $this->generalOption->title)); ?></span> </a>
             <div class="help-block collapse" id="help-<?= CHtml::getIdByName($this->generalOption->name); ?>"><?= $this->generalOption->formElement->help; ?></div>
         <?php endif; ?>
         </div>
