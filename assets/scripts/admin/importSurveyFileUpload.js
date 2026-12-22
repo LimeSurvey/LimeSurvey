@@ -17,7 +17,8 @@ $(document).on('ready  pjax:scriptcomplete', function(){
     const heading = document.getElementById('fileUpload-label');
     if (heading) {
         heading.style.cursor = 'pointer';
-        heading.addEventListener('click', function () {
+        //the modal stays in the page across pjax loads: replace the handler instead of adding another one
+        $(heading).off('click.importSurvey').on('click.importSurvey', function () {
             inputFieldFile.click();
         });
     }
