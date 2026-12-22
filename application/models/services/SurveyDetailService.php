@@ -6,7 +6,8 @@ use Survey;
 
 class SurveyDetailService
 {
-    private const CACHE_KEY_PREFIX = 'survey_detail_';
+    // Changed when the cached data changes, so entries of older versions are not used
+    private const CACHE_KEY_PREFIX = 'survey_detail_v2_';
     private const CACHE_DURATION = 3600; // Cache duration in seconds (1 hour)
 
     /** @var array<int, string> Last lastmodified value written per survey id in this request */

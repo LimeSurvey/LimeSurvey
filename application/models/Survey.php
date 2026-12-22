@@ -146,6 +146,7 @@ use LimeSurvey\PluginManager\PluginEvent;
  * @property bool $isShowQnumCode Show question number and/or code
  * @property bool $isShowWelcome Show welcome screen
  * @property bool $isShowProgress how progress bar
+ * @property string $code Survey code / internal title
  * @property bool $showsurveypolicynotice Show the security notice
  * @property bool $isAllowEditAfterCompletion Allow multiple responses or update responses with one token
  * @property string $access_mode Whether the access mode is open (O) or closed (C), if O token-based participation may be supported, if C, it's enforced
@@ -553,7 +554,10 @@ class Survey extends LSActiveRecord implements PermissionInterface
         );
     }
 
-    /** @inheritdoc */
+    /**
+     * Returns the validation rules of the survey model
+     * @return array The validation rules
+     */
     public function rules()
     {
         return array(
@@ -609,6 +613,10 @@ class Survey extends LSActiveRecord implements PermissionInterface
             array('showqnumcode', 'in', 'range' => array('B', 'N', 'C', 'X', 'I'), 'allowEmpty' => true),
             array('format', 'in', 'range' => array('G', 'S', 'A', 'I'), 'allowEmpty' => true),
             array('googleanalyticsstyle', 'numerical', 'integerOnly' => true, 'min' => '0', 'max' => '3', 'allowEmpty' => true),
+            // Plain text, stored exactly as typed ("Q1<Q2 test", "R&D"): Every output HTML-encodes it.
+            // Not strip_tags: It cuts everything after a "<" followed by a letter.
+            array('code', 'LSYii_FilterValidator', 'filter' => 'trim', 'skipOnEmpty' => true),
+            array('code', 'length', 'max' => 128, 'allowEmpty' => true),
             array('autonumber_start', 'numerical', 'integerOnly' => true, 'allowEmpty' => true),
             array('tokenlength', 'default', 'value' => 15),
             array('tokenlength', 'numerical', 'integerOnly' => true, 'allowEmpty' => false),
@@ -616,15 +624,17 @@ class Survey extends LSActiveRecord implements PermissionInterface
             array('bouncetime', 'numerical', 'integerOnly' => true, 'allowEmpty' => true),
             array('navigationdelay', 'numerical', 'integerOnly' => true, 'allowEmpty' => true),
             array('template', 'filter', 'filter' => array($this, 'filterTemplateSave')),
+            // Same as the participant attribute editor: Import and RemoteControl must not store HTML in the descriptions
+            array('attributedescriptions', 'filter', 'filter' => array($this, 'filterAttributeDescriptions')),
             array('language', 'LSYii_Validators', 'isLanguage' => true),
             array('language', 'required', 'on' => 'insert'),
             array('language', 'LSYii_FilterValidator', 'filter' => 'trim', 'skipOnEmpty' => true),
             array('additional_languages', 'LSYii_FilterValidator', 'filter' => 'trim', 'skipOnEmpty' => true),
             array('additional_languages', 'LSYii_Validators', 'isLanguageMulti' => true),
             array('running', 'safe', 'on' => 'search'),
-            array('expires', 'date', 'format' => ['yyyy-MM-dd HH:mm:ss','yyyy-M-d H:m:s.???','yyyy-M-d H:m:s','yyyy-M-d H:m'], 'allowEmpty' => true),
-            array('startdate', 'date','format' => ['yyyy-MM-dd HH:mm:ss','yyyy-M-d H:m:s.???','yyyy-M-d H:m:s','yyyy-M-d H:m'],'allowEmpty' => true),
-            array('datecreated', 'date','format' => ['yyyy-MM-dd HH:mm:ss','yyyy-M-d H:m:s.???','yyyy-M-d H:m:s','yyyy-M-d H:m'],'allowEmpty' => true),
+            array('expires', 'date', 'format' => ['yyyy-MM-dd HH:mm:ss', 'yyyy-M-d H:m:s.???', 'yyyy-M-d H:m:s', 'yyyy-M-d H:m'], 'allowEmpty' => true),
+            array('startdate', 'date', 'format' => ['yyyy-MM-dd HH:mm:ss', 'yyyy-M-d H:m:s.???', 'yyyy-M-d H:m:s', 'yyyy-M-d H:m'], 'allowEmpty' => true),
+            array('datecreated', 'date', 'format' => ['yyyy-MM-dd HH:mm:ss', 'yyyy-M-d H:m:s.???', 'yyyy-M-d H:m:s', 'yyyy-M-d H:m'], 'allowEmpty' => true),
             array('expires', 'checkExpireAfterStart'),
             // The Google Analytics Tracking ID is inserted in a JS script. If the following rule is changed, make sure
             // that it doesn't render it vulnerable to XSS attacks.
@@ -678,6 +688,39 @@ class Survey extends LSActiveRecord implements PermissionInterface
     public static function getInvalidTokenLengthMessage()
     {
         return sprintf(gT('Access code length must be between %d and %d.'), Token::MIN_LENGTH, Token::MAX_LENGTH);
+    }
+
+    /**
+     * Removes HTML tags from the participant attribute descriptions with strip_tags, as the participant attribute
+     * editor does, and makes every description a string. Descriptions without anything like a tag are kept as they
+     * are, like "Age <18", which strip_tags would cut.
+     * @param string|null $attributeDescriptions The JSON-encoded participant attribute settings
+     * @return string|null The attribute settings with tag-free descriptions, unchanged if there was nothing to remove
+     */
+    public function filterAttributeDescriptions($attributeDescriptions)
+    {
+        if (!is_string($attributeDescriptions) || $attributeDescriptions === '') {
+            return $attributeDescriptions;
+        }
+        $attributes = json_decode($attributeDescriptions, true);
+        if (!is_array($attributes)) {
+            return $attributeDescriptions;
+        }
+        $changed = false;
+        foreach ($attributes as $name => $attribute) {
+            if (!is_array($attribute) || !array_key_exists('description', $attribute)) {
+                continue;
+            }
+            $description = is_scalar($attribute['description']) ? (string) $attribute['description'] : '';
+            if (preg_match('/<[a-z!\/?]/i', $description)) {
+                $description = strip_tags($description);
+            }
+            if ($description !== $attribute['description']) {
+                $attributes[$name]['description'] = $description;
+                $changed = true;
+            }
+        }
+        return $changed ? json_encode($attributes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : $attributeDescriptions;
     }
 
     /**
@@ -757,8 +800,10 @@ class Survey extends LSActiveRecord implements PermissionInterface
     /**
      * Returns the additional token attributes
      *
+     * Only attributes named attribute_<number> are returned.
+     *
      * @access public
-     * @return array
+     * @return array Attribute settings (description, mandatory, encrypted, …) indexed by attribute name
      */
     public function getTokenAttributes()
     {
@@ -810,7 +855,7 @@ class Survey extends LSActiveRecord implements PermissionInterface
         }
         $aCompleteData = array();
         foreach ($allKnowAttributes as $sKey => $aValues) {
-            if (preg_match("/^attribute_[0-9]{1,}$/", (string) $sKey)) { // Select only extra attributes here
+            if (preg_match("/^attribute_[0-9]{1,}$/D", (string) $sKey)) { // Select only extra attributes here
                 if (!is_array($aValues)) {
                     $aValues = array();
                 }
@@ -1593,6 +1638,26 @@ class Survey extends LSActiveRecord implements PermissionInterface
     {
         return ($this->oOptions->showqnumcode === 'Y');
     }
+
+    /**
+     * Whether question codes are shown for this survey ("Show both" or
+     * "Show question code only"), resolving the inherited value if needed.
+     * The survey code (internal title) follows the same visibility.
+     *
+     * @return bool
+     */
+    public function getShowsQuestionCodes(): bool
+    {
+        $showQNumCode = $this->showqnumcode;
+        if ($showQNumCode === 'I') {
+            if ($this->oOptions === null || !property_exists($this->oOptions, 'showqnumcode')) {
+                $this->setOptions($this->gsid);
+            }
+            $showQNumCode = $this->oOptions->showqnumcode ?? null;
+        }
+        return in_array($showQNumCode, ['B', 'C'], true);
+    }
+
     /**
      * @return bool
      */
@@ -1918,7 +1983,14 @@ class Survey extends LSActiveRecord implements PermissionInterface
                 'type'        => 'raw',
                 'value'       => '$data->hasTokensTable ? gT("Yes"):gT("No")',
                 'htmlOptions' => ['class' => 'has-link'],
-            ]
+            ],
+            'code' => [
+                'header'            => gT('Internal title'),
+                'name'              => 'code',
+                'value'             => '$data->code',
+                'headerHtmlOptions' => ['class' => 'text-nowrap'],
+                'htmlOptions'       => ['class' => 'has-link'],
+            ],
         ];
 
         return $additionalColumns;
@@ -1999,6 +2071,13 @@ class Survey extends LSActiveRecord implements PermissionInterface
                 'desc' => 'surveygroup.title desc',
             ),
 
+            // Surveys without internal title are stored as NULL or as empty string: Sort both the same way on all
+            // databases (PostgreSQL puts NULL last). Most surveys have none, the survey ID keeps the pages stable.
+            'code' => array(
+                'asc'  => "COALESCE(t.code, '') asc, t.sid asc",
+                'desc' => "COALESCE(t.code, '') desc, t.sid desc",
+            ),
+
         );
         $sort->defaultOrder = array('creation_date' => CSort::SORT_DESC);
 
@@ -2021,6 +2100,7 @@ class Survey extends LSActiveRecord implements PermissionInterface
         $criteria->compare('t.admin', $this->searched_value, true, 'OR');
         $criteria->compare('owner.users_name', $this->searched_value, true, 'OR');
         $criteria->compare('correct_relation_defaultlanguage.surveyls_title', $this->searched_value, true, 'OR');
+        $criteria->compare('t.code', $this->searched_value, true, 'OR');
         $criteria->compare('surveygroup.title', $this->searched_value, true, 'OR');
 
         // Survey group filter
@@ -2736,6 +2816,58 @@ class Survey extends LSActiveRecord implements PermissionInterface
             return true;
         }
         return Permission::model()->hasPermission($this->getPrimaryKey(), 'survey', $sPermission, $sCRUD, $iUserID);
+    }
+
+    /**
+     * Returns true if the user may move this survey to another survey group.
+     *
+     * A survey group passes its permissions on to the surveys inside it, so moving a survey into
+     * a group can give users more rights on it. The user must therefore already have every survey
+     * permission on this survey, however they got it (owner, global, survey group or the survey's
+     * own permissions): then a move can't give them anything new.
+     *
+     * @param integer|null $iUserID User ID, if not given the current user is used
+     * @return boolean True if the user may change the survey group of this survey
+     */
+    public function canChangeSurveyGroup($iUserID = null)
+    {
+        $iUserID = Permission::model()->getUserId($iUserID);
+        if (empty($iUserID)) {
+            return false;
+        }
+        /* Shortcuts with the same result as the full check: every survey permission falls back to these rights */
+        $fullAccessCruds = ['read', 'update', 'delete', 'export'];
+        $hasGlobalFullAccess = true;
+        foreach ($fullAccessCruds as $sCRUD) {
+            $hasGlobalFullAccess = $hasGlobalFullAccess
+                && Permission::model()->hasPermission(0, 'global', 'surveys', $sCRUD, $iUserID);
+        }
+        if ($hasGlobalFullAccess) {
+            return true;
+        }
+        $sig = SurveysInGroup::model()->findByPk($this->gsid);
+        if ($sig) {
+            $hasGroupFullAccess = true;
+            foreach ($fullAccessCruds as $sCRUD) {
+                $hasGroupFullAccess = $hasGroupFullAccess && $sig->hasPermission('surveys', $sCRUD, $iUserID);
+            }
+            if ($hasGroupFullAccess) {
+                return true;
+            }
+        }
+        /* Every survey permission, through Survey::hasPermission() as everywhere else (owner and plugins included) */
+        foreach (self::getPermissionData() as $sPermission => $aPermissionDetails) {
+            foreach (['create', 'read', 'update', 'delete', 'import', 'export'] as $sCRUD) {
+                if (isset($aPermissionDetails[$sCRUD]) && !$aPermissionDetails[$sCRUD]) {
+                    // Not available for this permission
+                    continue;
+                }
+                if (!$this->hasPermission($sPermission, $sCRUD, $iUserID)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /*

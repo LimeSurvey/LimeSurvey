@@ -1,15 +1,16 @@
 import classNames from 'classnames'
 import { Fragment, useEffect, useState } from 'react'
-import { ToggleButton, ButtonGroup, Form } from 'react-bootstrap'
+import { ToggleButton, ButtonGroup } from 'react-bootstrap'
 
-import { useAppState } from 'hooks'
-import { STATES } from 'helpers'
 import {
   getOnOffOptions,
   getTooltipMessages,
   ONOFF_BOOLEAN,
 } from 'helpers/options'
 import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
+import { useAreaUpdatePermission } from 'providers/PermissionArea'
+
+import { SettingLabel, useSettingLabelIds } from '../SettingLabel/SettingLabel'
 
 const getTwoConditions = () => getOnOffOptions(ONOFF_BOOLEAN)
 
@@ -26,6 +27,7 @@ export const ToggleButtons = ({
   value = '',
   defaultValue,
   labelText,
+  helpText = '',
   onOffToggle = true,
   name,
   height,
@@ -41,17 +43,16 @@ export const ToggleButtons = ({
   overlayMessage,
 }) => {
   const [options, setOptions] = useState([])
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
-  const isDisabled =
-    disabled ||
-    activeDisabled ||
-    (!hasSurveyUpdatePermission && noPermissionDisabled) ||
-    noAccessDisabled
+  const settingIds = useSettingLabelIds(helpText)
+  // The permission of the field's area, by default the survey content
+  const hasSurveyUpdatePermission = useAreaUpdatePermission()
+  const isPermissionMissing =
+    (!hasSurveyUpdatePermission && noPermissionDisabled) || noAccessDisabled
+  const isDisabled = disabled || activeDisabled || isPermissionMissing
+  // Deactivating the survey wouldn't unlock it: A missing permission comes first
   const toolTip = overlayMessage
     ? overlayMessage
-    : activeDisabled
+    : activeDisabled && !isPermissionMissing
       ? getTooltipMessages().ACTIVE_DISABLED
       : getTooltipMessages().NO_PERMISSION
 
@@ -71,7 +72,16 @@ export const ToggleButtons = ({
     }
   }, [onOffToggle, toggleOptions])
 
+  /**
+   * Applies the clicked option, unless it is locked: The option's label
+   * still gets clicks when its input is disabled.
+   * @param {Object} option The clicked option.
+   * @returns {void}
+   */
   const handleChange = (option) => {
+    if (isDisabled || option.disabled) {
+      return
+    }
     onChange(option.value)
     // if option.value is string like "yes", we have to pass same value to API
     update(option.value)
@@ -89,13 +99,28 @@ export const ToggleButtons = ({
           isSecondary,
         })}
       >
-        {labelText && <Form.Label className="ui-label">{labelText}</Form.Label>}
-        <ButtonGroup id={id}>
+        {labelText && (
+          <SettingLabel
+            labelText={labelText}
+            helpText={helpText}
+            id={settingIds.labelId}
+            helpId={settingIds.helpId}
+          />
+        )}
+        <ButtonGroup
+          id={id}
+          aria-labelledby={labelText ? settingIds.labelId : undefined}
+          aria-describedby={settingIds.describedBy}
+        >
           {options.map((option, index) => (
             <Fragment key={`toggleButton-${id}-option-${index}`}>
               {option.control ?? (
                 <ToggleButton
                   data-testid={`toggleButton-${id}-option-${index}`}
+                  // The label is the visible button, but only the hidden input
+                  // gets disabled: Lock the label for keyboard and screen readers
+                  aria-disabled={!!(isDisabled || option.disabled)}
+                  tabIndex={isDisabled || option.disabled ? -1 : 0}
                   id={`toggleButton-${id}-option-${index}`}
                   name={name || id || labelText}
                   variant="outline-lime-toggle"
@@ -113,7 +138,8 @@ export const ToggleButtons = ({
                     {option.icon && (
                       <option.icon
                         size={24}
-                        color={isChecked(option) ? '#515567' : '#6e748c'} // $g-750 and $g-700
+                        // The text colour of the button, which also follows the admin theme and the dark mode
+                        color="currentColor"
                       />
                     )}
                     {option.name}
@@ -127,3 +153,6 @@ export const ToggleButtons = ({
     </TooltipContainer>
   )
 }
+
+// Shows the lock tooltip itself, so Setting doesn't add a second one
+ToggleButtons.handlesLockTooltip = true

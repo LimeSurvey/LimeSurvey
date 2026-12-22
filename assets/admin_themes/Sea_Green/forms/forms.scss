@@ -46,11 +46,26 @@ input[type="file"]::file-selector-button {
     transform     : translateY(-50%);
     margin        : 0;
     padding       : 6px 12px;
-    background    : $white;
+    background    : $surface-bg;
     color         : $g-900;
     border        : 1px solid $g-900 !important;
     border-radius : $btn-border-radius;
     font-weight   : 500;
+}
+
+// Small screens: The button covered the text of a narrow field ("No file chosen" or the file name was cut off),
+// so it gets its own line above the text
+// The visually hidden input of the survey import drop zone keeps its 1px height, otherwise it moves the drop zone text
+@include media-breakpoint-down(sm) {
+    input[type="file"]:not(.upload-input) {
+        height : auto;
+    }
+    input[type="file"]::file-selector-button {
+        position      : static;
+        display       : block;
+        transform     : none;
+        margin-bottom : $input-padding-y;
+    }
 }
 
 // Single-line inputs and selects get a fixed height: Firefox doesn't allow a line height below "normal" in text inputs,

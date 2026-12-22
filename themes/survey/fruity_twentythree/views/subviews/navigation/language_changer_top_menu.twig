@@ -30,9 +30,11 @@ The language change is done via javascript
     {% set aLCD  = aSurveyInfo.alanguageChanger.datas %}
 
     <!-- Language Changer, top menu version -->
-    <li class="dropdown-header text-uppercase">{{ gT("Select language") }}</li>
+    <li class="dropdown-header text-uppercase" id="language-changer-top-menu-label">{{ gT("Select language") }}</li>
     <li class="ls-no-js-hidden form-change-lang dropdown nav-item">
+        {# The visible label "Select language" is part of the accessible name, together with the selected language #}
         <button type="button" class="nav-link dropdown-toggle dropdown-item" data-bs-toggle="dropdownCustom"
+           id="language-changer-top-menu-button" aria-labelledby="language-changer-top-menu-label language-changer-top-menu-button"
            data-bs-target="#language-dropdown" data-navtargetid="language-dropdown">
             {# NOTE:  {{gT( aLCD.aListLang[aLCD.sSelected] )}}: retrieves the language name of the selected language and translates it #}
             {{ aLCD.aListLang[aLCD.sSelected] }}
