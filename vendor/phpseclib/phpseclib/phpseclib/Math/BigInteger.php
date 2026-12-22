@@ -749,7 +749,7 @@ class BigInteger implements \JsonSerializable
     }
 
     /**
-     * Checks a numer to see if it's prime
+     * Checks a number to see if it's prime
      *
      * Assuming the $t parameter is not set, this function has an error rate of 2**-80.  The main motivation for the
      * $t parameter is distributability.  BigInteger::randomPrime() can be distributed across multiple pageloads
@@ -795,6 +795,8 @@ class BigInteger implements \JsonSerializable
      */
     public static function min(BigInteger ...$nums)
     {
+        self::initialize_static_variables();
+
         $class = self::$mainEngine;
         $nums = array_map(function ($num) {
             return $num->value;
@@ -810,6 +812,8 @@ class BigInteger implements \JsonSerializable
      */
     public static function max(BigInteger ...$nums)
     {
+        self::initialize_static_variables();
+
         $class = self::$mainEngine;
         $nums = array_map(function ($num) {
             return $num->value;

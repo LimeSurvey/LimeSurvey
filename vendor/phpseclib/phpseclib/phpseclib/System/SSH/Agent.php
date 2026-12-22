@@ -60,19 +60,6 @@ class Agent
     const SSH_AGENTC_SIGN_REQUEST = 13;
     // the SSH1 response is SSH_AGENT_RSA_RESPONSE (4)
     const SSH_AGENT_SIGN_RESPONSE = 14;
-
-    // Agent forwarding status
-
-    // no forwarding requested and not active
-    const FORWARD_NONE = 0;
-    // request agent forwarding when opportune
-    const FORWARD_REQUEST = 1;
-    // forwarding has been request and is active
-    const FORWARD_ACTIVE = 2;
-
-    /**
-     * Unused
-     */
     const SSH_AGENT_FAILURE = 5;
 
     /**
@@ -83,11 +70,13 @@ class Agent
     private $fsock;
 
     /**
-     * Agent forwarding status
+     * Should agent forwarding be requested the next time a channel is opened?
      *
-     * @var int
+     * Whether or not agent forwarding is actually active is tracked by SSH2, per connection
+     *
+     * @var bool
      */
-    private $forward_status = self::FORWARD_NONE;
+    private $forwarding_requested = false;
 
     /**
      * Buffer for accumulating forwarded authentication
@@ -97,15 +86,6 @@ class Agent
      * @var string
      */
     private $socket_buffer = '';
-
-    /**
-     * Tracking the number of bytes we are expecting
-     * to arrive for the agent socket on the SSH data
-     * channel
-     *
-     * @var int
-     */
-    private $expected_bytes = 0;
 
     /**
      * Default Constructor
@@ -228,9 +208,7 @@ class Agent
      */
     public function startSSHForwarding()
     {
-        if ($this->forward_status == self::FORWARD_NONE) {
-            $this->forward_status = self::FORWARD_REQUEST;
-        }
+        $this->forwarding_requested = true;
     }
 
     /**
@@ -245,7 +223,7 @@ class Agent
             return false;
         }
 
-        $this->forward_status = self::FORWARD_ACTIVE;
+        $this->forwarding_requested = false;
 
         return true;
     }
@@ -261,7 +239,7 @@ class Agent
      */
     public function registerChannelOpen(SSH2 $ssh)
     {
-        if ($this->forward_status == self::FORWARD_REQUEST) {
+        if ($this->forwarding_requested) {
             $this->request_forwarding($ssh);
         }
     }
@@ -275,31 +253,45 @@ class Agent
      */
     public function forwardData($data)
     {
-        if ($this->expected_bytes > 0) {
-            $this->socket_buffer .= $data;
-            $this->expected_bytes -= strlen($data);
-        } else {
-            $agent_data_bytes = current(unpack('N', $data));
-            $current_data_bytes = strlen($data);
-            $this->socket_buffer = $data;
-            if ($current_data_bytes != $agent_data_bytes + 4) {
-                $this->expected_bytes = ($agent_data_bytes + 4) - $current_data_bytes;
-                return false;
+        // the server decides how agent messages are split up into SSH_MSG_CHANNEL_DATA packets. a packet can hold part of
+        // a message (even less than its length), the end of one message and the start of another or several messages
+        $this->socket_buffer .= $data;
+
+        $response = '';
+        while (strlen($this->socket_buffer) >= 4) {
+            $agent_data_bytes = current(unpack('N', substr($this->socket_buffer, 0, 4)));
+            // 256 * 1024 is what AGENT_MAX_LEN is set to in OpenSSH's ssh-agent.c, per
+            // https://github.com/openssh/openssh-portable/blob/V_9_9_P1/ssh-agent.c#L99
+            if ($agent_data_bytes < 1 || $agent_data_bytes > 256 * 1024) {
+                $this->socket_buffer = '';
+                return $response . pack('NC', 1, self::SSH_AGENT_FAILURE);
             }
+            if (strlen($this->socket_buffer) < $agent_data_bytes + 4) {
+                break;
+            }
+            $message = substr($this->socket_buffer, 0, $agent_data_bytes + 4);
+            $this->socket_buffer = (string) substr($this->socket_buffer, $agent_data_bytes + 4);
+
+            // the server can list keys and get signatures but key management (adding and removing keys, locking the
+            // agent, etc) can only be done locally. that includes extensions. session-bind@openssh.com is how the agent
+            // finds out that it's being used through forwarding and that has to come from the client. if the server could send it
+            // then it could get around the restrictions put on a key by ssh-add -h
+            if (!in_array(ord($message[4]), [self::SSH_AGENTC_REQUEST_IDENTITIES, self::SSH_AGENTC_SIGN_REQUEST])) {
+                $response .= pack('NC', 1, self::SSH_AGENT_FAILURE);
+                continue;
+            }
+
+            if (strlen($message) != fwrite($this->fsock, $message)) {
+                throw new \RuntimeException('Connection closed attempting to forward data to SSH agent');
+            }
+
+            $agent_reply_bytes = current(unpack('N', $this->readBytes(4)));
+
+            $agent_reply_data = $this->readBytes($agent_reply_bytes);
+
+            $response .= pack('Na*', $agent_reply_bytes, $agent_reply_data);
         }
 
-        if (strlen($this->socket_buffer) != fwrite($this->fsock, $this->socket_buffer)) {
-            throw new \RuntimeException('Connection closed attempting to forward data to SSH agent');
-        }
-
-        $this->socket_buffer = '';
-        $this->expected_bytes = 0;
-
-        $agent_reply_bytes = current(unpack('N', $this->readBytes(4)));
-
-        $agent_reply_data = $this->readBytes($agent_reply_bytes);
-        $agent_reply_data = current(unpack('a*', $agent_reply_data));
-
-        return pack('Na*', $agent_reply_bytes, $agent_reply_data);
+        return strlen($response) ? $response : false;
     }
 }

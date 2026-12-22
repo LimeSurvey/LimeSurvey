@@ -1235,18 +1235,18 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
 }
 
 /**
- * XMLImportLabelsets()
- * Function resp[onsible to import a labelset from XML format.
- * @param string $sFullFilePath
- * @param mixed $options
- * @return array Array with count of imported labelsets, labels, warning, etc.
+ * Imports one or more label sets from a LimeSurvey label set XML file (.lsl).
+ *
+ * @param string $sFullFilePath Full path of the uploaded file
+ * @param array $options Import options; 'checkforduplicates' ('on' or 'off') skips label sets identical to existing ones
+ * @return array Counts of imported label sets and labels plus 'warnings', or only 'fatalerror' when the file is not a valid label set file
  */
 function XMLImportLabelsets($sFullFilePath, $options)
 {
     $sXMLdata = (string) file_get_contents($sFullFilePath);
-    $xml = simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
-    if ($xml->LimeSurveyDocType != 'Label set') {
-        throw new Exception('This is not a valid LimeSurvey label set structure XML file.');
+    $xml = @simplexml_load_string($sXMLdata, 'SimpleXMLElement', LIBXML_NONET);
+    if ($xml === false || $xml->LimeSurveyDocType != 'Label set') {
+        return ['fatalerror' => gT('This is not a valid LimeSurvey label set structure XML file.')];
     }
     $aLSIDReplacements = $results = [];
     $results['labelsets'] = 0;
@@ -2090,6 +2090,162 @@ function copyFromOneTableToTheOther($source, $destination, $preserveIDs = false)
 }
 
 /**
+ * Returns the response column of each ranking question of a survey, with the rank columns an archive from
+ * LimeSurvey 6 has for it
+ *
+ * @param Survey $survey The survey
+ * @return array<string, string[]> The rank columns (Q<qid>_S<subquestion qid>) indexed by ranking column (Q<qid>)
+ */
+function getRankingColumns(Survey $survey): array
+{
+    $rankingColumns = [];
+    foreach ($survey->questions as $question) {
+        if ((!$question->parent_qid) && ($question->type === Question::QT_R_RANKING)) {
+            $rankingColumns["Q{$question->qid}"] = [];
+            foreach ($question->subquestions as $subquestion) {
+                $rankingColumns["Q{$question->qid}"][] = "Q{$question->qid}_S{$subquestion->qid}";
+            }
+        }
+    }
+    return $rankingColumns;
+}
+
+/**
+ * Returns the ranking answers of an archived response, stored the way the current survey expects them
+ *
+ * @param CActiveRecord $archivedResponse The archived response
+ * @param array<string, string[]> $rankingColumns The rank columns indexed by ranking column, see getRankingColumns()
+ * @param string[] $encryptedAttributes The encrypted columns of the survey's response table
+ * @param string[]|null $storedColumns The ranking columns that may be read from the archive, for example only those
+ *     of questions that were ranking questions in the archive too; null for all
+ * @return array<string, string|null> The values to store, indexed by ranking column; questions the archive has no
+ *     column for are left out
+ */
+function getArchivedRankingValues(
+    CActiveRecord $archivedResponse,
+    array $rankingColumns,
+    array $encryptedAttributes,
+    $storedColumns = null
+): array {
+    $values = [];
+    foreach ($rankingColumns as $rankingColumn => $rankColumns) {
+        $rankValues = [];
+        foreach ($rankColumns as $rankColumn) {
+            if ($archivedResponse->hasAttribute($rankColumn)) {
+                $rankValues[$rankColumn] = $archivedResponse->getAttribute($rankColumn);
+            }
+        }
+        $hasStoredColumn = $archivedResponse->hasAttribute($rankingColumn)
+            && ($storedColumns === null || in_array($rankingColumn, $storedColumns, true));
+        $storedValue = $hasStoredColumn ? $archivedResponse->getAttribute($rankingColumn) : null;
+        $value = getArchivedRankingValue($rankValues, $storedValue, in_array($rankingColumn, $encryptedAttributes, true));
+        if ($value !== null || $hasStoredColumn) {
+            $values[$rankingColumn] = $value;
+        }
+    }
+    return $values;
+}
+
+/**
+ * Returns the ranking answer of an archived response, stored the way the current survey expects it
+ *
+ * Archives can hold the answer in three forms: one column per rank (LimeSurvey 6, the items encrypted one by one for an
+ * encrypted question), a JSON array of item codes encrypted as a whole (LimeSurvey 7), or a plain JSON array of
+ * encrypted item codes (left by the first LimeSurvey 7 database update for an encrypted question). The result is the
+ * JSON array of plain item codes, encrypted as a whole if the question is encrypted now.
+ *
+ * A value that can't be read as a ranking answer isn't imported. Only an encrypted value that can't be decrypted (for
+ * example because the key changed) is kept for an encrypted question, where it stays encrypted.
+ *
+ * @param array<string, string> $rankColumns The archived values of the rank columns, in rank order (LimeSurvey 6)
+ * @param string|null $storedValue The archived value of the ranking column (LimeSurvey 7), null if there is none
+ * @param bool $encrypted Whether the ranking question of the survey is encrypted
+ * @return string|null The value to store, or null if the archive has no answer for the question
+ */
+function getArchivedRankingValue(array $rankColumns, $storedValue, bool $encrypted)
+{
+    $codes = null;
+    if ($storedValue !== null && $storedValue !== '') {
+        $codes = decodeArchivedRankingValue((string) $storedValue);
+        if ($codes === null) {
+            return ($encrypted && isEncryptedRankingValue((string) $storedValue)) ? (string) $storedValue : null;
+        }
+    } else {
+        foreach ($rankColumns as $rankValue) {
+            // An item code can be "0"
+            if ($rankValue !== null && $rankValue !== '') {
+                $codes[] = (string) $rankValue;
+            }
+        }
+        if ($codes === null) {
+            return $storedValue;
+        }
+    }
+    $codes = array_map('decryptArchivedRankingItem', $codes);
+    if (in_array(null, $codes, true)) {
+        // An item can't be decrypted, so the answer can't be read
+        return null;
+    }
+    $value = json_encode($codes);
+    return $encrypted ? Yii::app()->sodium->encrypt($value) : $value;
+}
+
+/**
+ * Returns the item codes of an archived ranking answer that is stored as one value
+ *
+ * @param string $storedValue The archived value, a JSON array that may be encrypted as a whole
+ * @return array|null The items of the JSON array, still encrypted if they were encrypted one by one, or null if the
+ *     value isn't a JSON array
+ */
+function decodeArchivedRankingValue(string $storedValue)
+{
+    $codes = json_decode($storedValue, true);
+    if (!is_array($codes)) {
+        try {
+            $codes = json_decode(Yii::app()->sodium->decrypt($storedValue), true);
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+    return (is_array($codes) && array_is_list($codes)) ? $codes : null;
+}
+
+/**
+ * Returns whether a value has the form of an encrypted value: base64 and at least as long as the shortest encrypted
+ * value (the 16 byte MAC plus one byte of data)
+ *
+ * Item codes have at most 20 characters, so an item code never has this form.
+ *
+ * @param string $value The value
+ * @return bool Whether the value can be an encrypted value
+ */
+function isEncryptedRankingValue(string $value): bool
+{
+    return strlen($value) >= 24 && base64_decode($value, true) !== false;
+}
+
+/**
+ * Returns the plain item code of an archived ranking item, which may be encrypted on its own
+ *
+ * An item that has the form of an encrypted value but can't be decrypted was encrypted with another key.
+ *
+ * @param mixed $item The archived item code
+ * @return mixed The decrypted item code, the item as it is if it isn't encrypted, or null if it can't be decrypted
+ */
+function decryptArchivedRankingItem($item)
+{
+    if (!is_string($item) || !isEncryptedRankingValue($item)) {
+        return $item;
+    }
+    try {
+        $decryptedItem = Yii::app()->sodium->decrypt($item);
+    } catch (\Throwable $e) {
+        return null;
+    }
+    return $decryptedItem !== '' ? $decryptedItem : $item;
+}
+
+/**
  * Recovers archived survey responses
  *
  * @param int $surveyId survey ID
@@ -2124,14 +2280,7 @@ function recoverSurveyResponses(int $surveyId, string $archivedResponseTableName
     $batchData = [];
     $batchModels = [];
     $survey = Survey::model()->findByPk($surveyId);
-    $rankingMap = [];
-    foreach ($survey->questions as $q) {
-        if ((!$q->parent_qid) && ($q->type === Question::QT_R_RANKING)) {
-            foreach ($q->subquestions as $s) {
-                $rankingMap["Q{$s->parent_qid}_S{$s->qid}"] = "Q{$s->parent_qid}";
-            }
-        }
-    }
+    $rankingColumns = getRankingColumns($survey);
     foreach ($archivedResponses as $archivedResponse) {
         $dataRow = [];
         // Using plugindynamic model because I dont trust surveydynamic.
@@ -2146,6 +2295,10 @@ function recoverSurveyResponses(int $surveyId, string $archivedResponseTableName
         for ($index = 0; $index < count($validatedColumns[$to]); $index++) {
             $source = $validatedColumns[$from][$index];
             $target = $validatedColumns[$to][$index];
+            if (isset($rankingColumns[$target])) {
+                // Ranking answers are converted below, an encrypted one can't be decrypted as a whole
+                continue;
+            }
             $targetResponse->{$target} = $archivedResponse[$source];
             if (in_array($source, $archivedEncryptedAttributes, false) && !in_array($target, $encryptedAttributes, false)) {
                 $targetResponse->{$target} = $archivedResponse->decryptSingle($archivedResponse[$source]);
@@ -2157,20 +2310,15 @@ function recoverSurveyResponses(int $surveyId, string $archivedResponseTableName
             $dataRow[$target] = $targetResponse->{$target};
         }
 
-        $rankingJSONs = [];
-
-        foreach ($rankingMap as $oldFieldName => $newFieldName) {
-            if (!empty($archivedResponse[$oldFieldName])) {
-                if (!isset($rankingJSONs[$newFieldName])) {
-                    $rankingJSONs[$newFieldName] = [];
-                }
-
-                $rankingJSONs[$newFieldName][] = $archivedResponse[$oldFieldName];
-            }
-        }
-
-        foreach ($rankingJSONs as $newFieldName => $value) {
-            $dataRow[$newFieldName] = json_encode($value);
+        // Only the validated columns belong to questions that had the same type in the archive
+        $rankingValues = getArchivedRankingValues(
+            $archivedResponse,
+            $rankingColumns,
+            $encryptedAttributes,
+            $validatedColumns['new_c'] ?? []
+        );
+        foreach ($rankingValues as $rankingColumn => $value) {
+            $dataRow[$rankingColumn] = $value;
         }
         $additionalFields = [
             'token',
@@ -4426,6 +4574,14 @@ function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
     return $results;
 }
 
+function unmaskFormula(string $value): string
+{
+    if (preg_match("/^'+=/", $value)) {
+        return substr($value, 1);
+    }
+    return $value;
+}
+
 /**
  * Import survey from an TSV file template that does not require assigning of GID or QID values.
  * If ID's are presented, they would be respected and used
@@ -4444,6 +4600,7 @@ function TSVImportSurvey($sFullFilePath)
 
     $rowheaders = fgetcsv($tmp, 0, "\t", '"', "\\");
     $rowheaders = array_map('trim', $rowheaders);
+    $rowheaders = array_map('unmaskFormula', $rowheaders);
     // remove BOM from the first header cell, if needed
     $rowheaders[0] = preg_replace("/^\W+/", "", $rowheaders[0]);
     if (preg_match('/class$/', $rowheaders[0])) {
@@ -4460,6 +4617,7 @@ function TSVImportSurvey($sFullFilePath)
             if (preg_match('/^".*"$/', (string) $val)) {
                 $val = str_replace('""', '"', substr((string) $val, 1, -1));
             }
+            $val = unmaskFormula((string) $val);
             if (mb_strlen((string) $val) > 0) {
                 $rowarray[$rowheaders[$i]] = $val;
             }

@@ -6782,7 +6782,8 @@ class LimeExpressionManager
                     '/survey/questions/question_help/softmandatory_input.twig',
                     [
                         'sCheckboxLabel' => $LEM->gT("Continue without answering to this question."),
-                        'qInfo'          => $qInfo
+                        'qInfo'          => $qInfo,
+                        'basename'       => 'Q' . $qInfo['qid'],
                     ]
                 );
             }
@@ -10340,7 +10341,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                         continue;   // since continuing from within a switch statement doesn't work
                     }
                     ++$count;
-                    $attrTable .= "<tr><td>$key</td><td>" . viewHelper::stripTagsEM($value) . "</td></tr>\n";
+                    $attrTable .= "<tr><td>" . CHtml::encode($key) . "</td><td>" . viewHelper::stripTagsEM($value) . "</td></tr>\n";
                 }
                 $attrTable .= "</table>\n";
                 if ($count == 0) {
@@ -10508,7 +10509,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                 }
                 $sqRows .= "<tr class='LEMsubq'>"
                     . "<td>SQ-$i</td>"
-                    . "<td><b>" . $varName . "</b></td>"
+                    . "<td><b>" . CHtml::encode($varName) . "</b></td>"
                     . "<td>$subQeqn</td>"
                     . "<td>" . $subqText . "</td>"
                     . "</tr>";
@@ -10584,8 +10585,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                     $aWarnings = array_merge($aWarnings, $LEM->em->GetWarnings());
                     $LEM->em->ResetErrorsAndWarnings();
                     $answerRows .= "<tr class='LEManswer'>"
-                        . "<td>A[" . $ansInfo[0] . "]-" . $i++ . "</td>"
-                        . "<td><b>" . $ansInfo[1] . "</b></td>"
+                        . "<td>A[" . CHtml::encode($ansInfo[0]) . "]-" . $i++ . "</td>"
+                        . "<td><b>" . CHtml::encode($ansInfo[1]) . "</b></td>"
                         . "<td>" . $valueText . $subQeqn . "</td>"
                         . "<td>" . $sAnswerText . "</td>"
                         . "</tr>\n";
@@ -10615,7 +10616,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                 . "<td><b>" . $mandatory;
 
             $editlink = App()->getController()->createUrl('questionAdministration/view/surveyid/' . $sid . '/gid/' . $gid . '/qid/' . $qid);
-            $questionRow .= $rootVarName;
+            $questionRow .= CHtml::encode($rootVarName);
             $varNameErrText = '';
             if ($varNameErrorMsg != '') {
                 $varNameErrText = "<br><em class='badge bg-danger text-wrap text-start'>" . CHtml::encode($varNameError['message']) . "</em>";
@@ -10629,8 +10630,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                 . "<br/>"
                 . "[<a target='_blank' href='$editlink'>" . sprintf(gT("Question ID %s"), $qid) . "</a>]"
                 . "<br/>"
-                . "<span class='question-type'>$typedesc [$type]</span> "
-                . "<span class='question-theme'>$themeDesc</span> "
+                . "<span class='question-type'>" . CHtml::encode($typedesc . " [" . $type . "]") . "</span> "
+                . "<span class='question-theme'>" . CHtml::encode($themeDesc) . "</span> "
                 . $varNameErrText
                 . $errText . " "
                 . $sWarningsText
