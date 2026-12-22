@@ -101,8 +101,10 @@ class TwoFactorSecretTest extends TestBaseClass
     {
         $twoFactorAuth = new TwoFactorAuth('LimeSurvey', 6, 30, \RobThree\Auth\Algorithm::Sha1, new TFAQrCodeGenerator());
         $time = 1700000000;
-        $code = $twoFactorAuth->getCode('K4SUGQXJV5XSZR25EF6DXYFCUU', $time);
+        // Calculated independently of the library (RFC 6238)
+        $code = '934188';
 
+        $this->assertSame($code, $twoFactorAuth->getCode('K4SUGQXJV5XSZR25EF6DXYFCUU', $time));
         $this->assertSame($code, $twoFactorAuth->getCode('K4SUGQXJV5XSZR25EF6DXYFCUX', $time));
         $this->assertTrue($twoFactorAuth->verifyCode('K4SUGQXJV5XSZR25EF6DXYFCUX', $code, 1, $time));
     }
