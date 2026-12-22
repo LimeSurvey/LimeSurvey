@@ -58,7 +58,6 @@ App()->getClientScript()->registerScriptFile(
 </script>
 
 <!-- Modal for editing participants-->
-<?php // The content is loaded with Ajax: participantpanel.js references the title (aria-labelledby) once it exists ?>
 <div class="modal fade" id="participantPanel_edit_modal" tabindex="-1" role="dialog" aria-modal="true">
     <div class="modal-dialog">
         <div class="modal-content">

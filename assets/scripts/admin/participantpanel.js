@@ -37,14 +37,6 @@ LS.CPDB = (function() {
             callback(result);
         };
 
-        /**
-         * @param {string} page - Modal HTML fetched with Ajax
-         * @todo
-         */
-        /**
-         * Name the modal by the title of the loaded content. Before content is loaded
-         * the reference would point to elements that do not exist.
-         */
         var nameModal = function() {
             var ids = ['participant_edit_modal', 'participant_edit_modal-dialogsr'].filter(function(id) {
                 return $(baseModal).find('#' + id).length > 0;
@@ -56,6 +48,10 @@ LS.CPDB = (function() {
             }
         };
 
+        /**
+         * @param {string} page - Modal HTML fetched with Ajax
+         * @todo
+         */
         var firstSuccess = function(json){
             if (json && json.hasPermission === false) {
                 window.LS.ajaxAlerts(json.noPermissionText, 'danger', {showCloseButton: true});
