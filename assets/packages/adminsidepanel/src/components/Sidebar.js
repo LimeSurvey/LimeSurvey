@@ -316,9 +316,8 @@ class Sidebar {
         if (newWidth === current) {
             return;
         }
-        this.sideBarWidth = newWidth;
+        // handleStateChange stores the new width and applies it to the side menu
         StateManager.commit('changeSidebarwidth', newWidth);
-        $('#sidebar').css('width', newWidth + 'px');
         this.updateResizeHandleValue(newWidth);
     }
 
@@ -815,8 +814,12 @@ class Sidebar {
         $(this.container).off('click', '.expand-sidebar-btn').on('click', '.expand-sidebar-btn', (e) => {
             e.preventDefault();
             this.toggleCollapse();
-            // Re-rendering removed the focused button: continue on the resize handle, where a keyboard collapse started
-            $(this.container).find('.resize-btn').trigger('focus');
+            // The re-render removed the focused button: continue on the resize handle (or the active tab)
+            let $target = $(this.container).find('.resize-btn');
+            if ($target.length === 0) {
+                $target = $(this.container).find('.sidebar-tab-link[aria-selected="true"]');
+            }
+            $target.first().trigger('focus');
         });
 
         // Resize handle

@@ -17,7 +17,7 @@ $(document).on('ready  pjax:scriptcomplete', function(){
     const heading = document.getElementById('fileUpload-label');
     if (heading) {
         heading.style.cursor = 'pointer';
-        // The modal stays in the page across pjax navigations: bind the handler only once
+        //the modal stays in the page across pjax loads: replace the handler instead of adding another one
         $(heading).off('click.importSurvey').on('click.importSurvey', function () {
             inputFieldFile.click();
         });
@@ -121,6 +121,11 @@ $(document).on('ready  pjax:scriptcomplete', function(){
 
         // submit form here
         return true;
+    });
+
+    // Move the focus to the file field when the modal is open (after Bootstrap focused the dialog itself)
+    $('#importSurvey_modal').off('shown.bs.modal.importSurvey').on('shown.bs.modal.importSurvey', function () {
+        inputFieldFile.focus();
     });
 
     // Clear the error when the modal is closed, so it doesn't show up again on the next open
