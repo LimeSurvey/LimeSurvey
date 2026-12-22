@@ -39,7 +39,7 @@ echo viewHelper::getViewTestTag('roles');
                         'LS.RoleControl.bindButtons();',
                         'LS.RoleControl.restoreFocus(true);',
                     ],
-                    'ajaxUpdateError' => 'function(xhr, textStatus, errorThrown, err){LS.RoleControl.clearRestoreFocus();if(xhr.status !== 401 && err){alert(err);}}',
+                    'beforeAjaxUpdate' => 'function(){LS.RoleControl.clearRestoreFocus();}',
                     'lsPageSizeCurrentValue' => $pageSize,
                 ]
             );

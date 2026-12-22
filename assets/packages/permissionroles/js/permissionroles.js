@@ -77,6 +77,7 @@ var RoleControl = function () {
         }
         $('#RoleControl-action-modal').modal('show');
     };
+    var statusTimer = null;
     /**
      * Announces the loader of the modal to screen readers (WCAG 4.1.3 Status Messages).
      * The text is set again each time, an unchanged status region is not announced.
@@ -84,7 +85,8 @@ var RoleControl = function () {
     var announceLoading = function () {
         var status = $('#RoleControl-action-modal-status');
         status.text('');
-        window.setTimeout(function () {
+        window.clearTimeout(statusTimer);
+        statusTimer = window.setTimeout(function () {
             if ($('#loader-rolecontrol').length) {
                 status.text(status.data('loading-text'));
             }
@@ -101,7 +103,8 @@ var RoleControl = function () {
         var closeButton = modal.find('.modal-footer button').first();
         (closeButton.length ? closeButton : modal.find('.btn-close').first()).trigger('focus');
         status.text('');
-        window.setTimeout(function () {
+        window.clearTimeout(statusTimer);
+        statusTimer = window.setTimeout(function () {
             status.text(title);
         }, 300);
     };
@@ -222,6 +225,7 @@ var RoleControl = function () {
     var applyModalHtml = function (html) {
         $('#RoleControl-action-modal').find('.modal-content').html(html);
         nameModal();
+        window.clearTimeout(statusTimer);
         $('#RoleControl-action-modal-status').text('');
         wirePermissions();
         wireForm();
