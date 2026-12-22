@@ -2724,10 +2724,12 @@ class QuestionAdministrationController extends LSBaseController
             $questionThemeData['title'] = $questionTheme->title;
             $questionThemeData['name'] = $questionTheme->name;
             $questionThemeData['type'] = $questionTheme->question_type;
-            // The title is already HTML-escaped (findAllQuestionMetaDataForSelector), like the escaped pattern
+            // The title is already HTML-escaped (findAllQuestionMetaDataForSelector), like the escaped pattern.
+            // The detail page is put raw into a single-quoted data attribute (decoded once by the browser)
+            // and then inserted with .html() (decoded again): so the completed alt is encoded once more.
             $questionThemeData['detailpage'] = '
                 <div class="col-12 currentImageContainer">
-                <img src="' . $questionTheme->image_path . '" alt="' . sprintf(gT('Example of the question type: %s'), $questionTheme->title) . '" />
+                <img src="' . $questionTheme->image_path . '" alt="' . CHtml::encode(sprintf(gT('Example of the question type: %s'), $questionTheme->title)) . '" />
                 </div>';
 
             $aQuestionTypeGroups[$htmlReadyGroup]['questionTypes'][] = $questionThemeData;

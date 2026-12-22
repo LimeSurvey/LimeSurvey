@@ -308,7 +308,14 @@ class Sidebar {
         }
         // Same limits as dragging: half of the screen, and never wider than the window
         const maxWidth = this.getMaxSidebarWidth();
-        const newWidth = Math.max(250, Math.min(maxWidth, current + (grow ? 20 : -20)));
+        // Dragging or a saved width can be above the keyboard maximum: growing then keeps the width
+        // instead of jumping back to the maximum, shrinking still works in steps
+        const newWidth = grow
+            ? Math.max(current, Math.min(maxWidth, current + 20))
+            : Math.max(250, current - 20);
+        if (newWidth === current) {
+            return;
+        }
         this.sideBarWidth = newWidth;
         StateManager.commit('changeSidebarwidth', newWidth);
         $('#sidebar').css('width', newWidth + 'px');
