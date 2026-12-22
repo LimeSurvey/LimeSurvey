@@ -340,6 +340,53 @@ describe('SubquestionUpdateJoi Schema Tests', () => {
     expect(value).toEqual(validObject)
   })
 
+  test('Validates an empty relevance', () => {
+    const validObject = {
+      id: 4684,
+      op: Operations.update,
+      entity: 'subquestion',
+      props: [
+        {
+          qid: 4690,
+          type: 'T',
+          title: 'SQ395',
+          sortOrder: 0,
+          scaleId: 0,
+          gid: 528,
+          relevance: '',
+          l10ns: { en: { question: 'Row', language: 'en' } },
+          attributes: [],
+          answers: [],
+        },
+      ],
+    }
+
+    expect(subquestionUpdateJoi.validate(validObject).error).toBeUndefined()
+  })
+
+  test('Fails validation when "relevance" is missing in props', () => {
+    const invalidObject = {
+      id: 4684,
+      op: Operations.update,
+      entity: 'subquestion',
+      props: [
+        {
+          qid: 4690,
+          type: 'T',
+          title: 'SQ395',
+          sortOrder: 0,
+          scaleId: 0,
+          gid: 528,
+          l10ns: { en: { question: 'Row', language: 'en' } },
+          attributes: [],
+          answers: [],
+        },
+      ],
+    }
+
+    expect(subquestionUpdateJoi.validate(invalidObject).error).toBeDefined()
+  })
+
   test('Fails validation when "qid" is missing in props', () => {
     const invalidObject = {
       id: 4684,

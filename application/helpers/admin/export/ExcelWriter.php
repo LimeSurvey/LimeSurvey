@@ -43,14 +43,6 @@ class ExcelWriter extends Writer
         $this->forceDownload = !($oOptions->output == 'file');
     }
 
-    /**
-     * Excel cells are always written as text (see LSXLSXWriter), so no quote is added.
-     */
-    protected function maskEquation($value, FormattingOptions $oOptions)
-    {
-        return $value;
-    }
-
     protected function outputRecord($headers, $values, FormattingOptions $oOptions, $fieldNames = [])
     {
         if (!$this->hasOutputHeader) {

@@ -37,7 +37,6 @@ export const TinyMCE = ({
 }) => {
   const editorRef = useRef(null)
   const [firstLoad, setFirstLoad] = useState(true)
-  const [isDisabled, setIsDisabled] = useState(disabled)
   const [editorValue, setEditorValue] = useState(
     wrapPlaceholdersInBadges(value)
   )
@@ -45,6 +44,23 @@ export const TinyMCE = ({
   const codeToQuestionRef = useRef(codeToQuestion)
   const attributeDescriptionsRef = useRef(attributeDescriptions)
   const editorValueRef = useRef(editorValue)
+
+  /**
+   * Hands a change on, unless it was refused, e.g. because the permission was
+   * taken away while editing: Nothing was saved then, so the saved text is
+   * shown again.
+   * @param {string} newValue The changed text.
+   * @returns {boolean} Whether the change was accepted.
+   */
+  const applyChange = (newValue) => {
+    if (handleOnChange(newValue) === false) {
+      editorRef.current?.setContent(encodeExpressionsForEditor(value))
+      editorValueRef.current = value
+      return false
+    }
+    editorValueRef.current = newValue
+    return true
+  }
 
   const openHtmlEditorRef = useRef()
   // If we don't use a ref, the value will be outdated and things will break.
@@ -77,9 +93,9 @@ export const TinyMCE = ({
         const newHtmlContent =
           document.getElementById('code-mirror').dataset.value
 
-        setEditorValue(newHtmlContent)
-        handleOnChange(newHtmlContent)
-        editorValueRef.current = newHtmlContent
+        if (applyChange(newHtmlContent)) {
+          setEditorValue(newHtmlContent)
+        }
       }
     })
   }
@@ -93,18 +109,16 @@ export const TinyMCE = ({
       return
     }
 
-    const newValue = decodeExpressionsFromEditor(content)
-    handleOnChange(newValue)
-    editorValueRef.current = newValue
+    applyChange(decodeExpressionsFromEditor(content))
   }
 
   const updateTitle = (newValue) => {
     if (firstLoad || disabled) {
       return
     }
-    setEditorValue(newValue)
-    handleOnChange(newValue)
-    editorValueRef.current = newValue
+    if (applyChange(newValue)) {
+      setEditorValue(newValue)
+    }
   }
 
   const normalizeContent = () => {
@@ -128,14 +142,12 @@ export const TinyMCE = ({
   }
 
   const handleOnFocus = () => {
-    setIsDisabled(false)
     setIsFocused(true)
     normalizeContent()
     onFocus()
   }
 
   const handleOnBlur = () => {
-    setIsDisabled(disabled || false)
     setIsFocused(false)
     transformTokensToBadges()
     onBlur()
@@ -170,7 +182,8 @@ export const TinyMCE = ({
         tinymceScriptSrc={`${process.env.PUBLIC_URL}/tinymce/js/tinymce/tinymce.min.js`}
         onEditorChange={onEditorChange}
         id={id}
-        disabled={isDisabled}
+        // Changes, e.g. by the permission check, lock or unlock it right away
+        disabled={disabled}
         initialValue={encodeExpressionsForEditor(editorValue)}
         onFocus={handleOnFocus}
         onBlur={handleOnBlur}

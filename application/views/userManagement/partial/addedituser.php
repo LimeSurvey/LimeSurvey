@@ -128,10 +128,11 @@ Yii::app()->getController()->renderPartial(
                 $oUser,
                 'password',
                 ($oUser->isNewRecord
-                    ? ['id' => 'User_Form_password', 'value' => '']
+                    ? ['id' => 'User_Form_password', 'value' => '', 'autocomplete' => 'new-password']
                     : ['id'          => 'User_Form_password',
                        'value'       => '',
-                       "disabled"    => "disabled"
+                       "disabled"    => "disabled",
+                       'autocomplete' => 'new-password'
                     ]
                 )
             ); ?>
@@ -142,7 +143,7 @@ Yii::app()->getController()->renderPartial(
                     class="required">*</span></label>
             <input name="password_repeat"
                    <?= ($oUser->isNewRecord ? '' : 'disabled="disabled"') ?> id="password_repeat"
-                   class="form-control" type="password">
+                   class="form-control" type="password" autocomplete="new-password">
         </div>
         <?php if ($oUser->isNewRecord) { ?>
             <div class="mb-3">

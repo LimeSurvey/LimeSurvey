@@ -304,7 +304,12 @@ if ($bShowInherited) {
                         'yiiwheels.widgets.select2.WhSelect2',
                         array(
                             'asDropDownList' => true,
-                            'htmlOptions' => array('style' => "width: 100%", 'aria-labelledby' => 'gsid_label'),
+                            'htmlOptions' => array(
+                                'style' => "width: 100%",
+                                'aria-labelledby' => 'gsid_label',
+                                /* Moving the survey to another group can give other users access to it */
+                                'disabled' => !$oSurvey->isNewRecord && !$oSurvey->canChangeSurveyGroup(),
+                            ),
                             'data' => isset($aSurveyGroupList) ? $aSurveyGroupList : [],
                             'value' => $oSurvey->gsid,
                             'name' => 'gsid',
