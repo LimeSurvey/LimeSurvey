@@ -10947,7 +10947,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
      * fields for them, so the participant could not correct the error of the maximum answers validation.
      * Only done if the maximum is a plain number: With an expression, the ranks beyond its current result
      * can be on the page. A completed response keeps its ranks until the participant submits the page again:
-     * They are only cleared for the validation, and the caller has to restore them afterwards.
+     * They are only cleared for the validation, and the caller has to restore them afterwards. Ranks submitted
+     * now are always cleared (e.g. the page was opened before the maximum was lowered).
      *
      * @param array $qInfo The question information from questionSeq2relevance
      * @return array<string, string> The ranks to restore after the validation, by rank field name
@@ -10956,8 +10957,8 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
     {
         $qid = $qInfo['qid'];
         $maxAnswers = trim((string) ($this->qattr[$qid]['max_answers'] ?? ''));
-        // Same check as in RenderRanking, which decides how many rank fields are on the page
-        if (!is_numeric($maxAnswers) || (int) $maxAnswers <= 0) {
+        // Only the number formats that expressions can read too: Not e.g. 3e0
+        if (!preg_match('/^\d+(\.\d+)?$/', $maxAnswers) || (int) $maxAnswers === 0) {
             return [];
         }
         $sessionState = $this->sessionState();
@@ -10972,15 +10973,18 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
         if (empty($filledRankFields)) {
             return [];
         }
-        $isCompleted = $this->isResponseCompleted();
+        // The question field is only updated if the question was on the submitted page. The rank fields can also be
+        // posted by other pages: as hidden inputs for expressions
+        $isSubmitted = array_key_exists('Q' . $qid, $this->updatedValues);
+        $isKept = !$isSubmitted && $this->isResponseCompleted();
         $keptRanks = [];
         foreach ($filledRankFields as $rankField) {
-            if ($isCompleted) {
+            if ($isKept) {
                 $keptRanks[$rankField] = $sessionState->getFieldValue($rankField);
             }
             // Not null: A field without value would be filled again with its prefilled or default value
             $sessionState->setFieldValue($rankField, '');
-            if (!$isCompleted) {
+            if (!$isKept) {
                 $this->updatedValues[$rankField] = [
                     'type'  => $qInfo['type'],
                     'value' => '',

@@ -139,13 +139,16 @@ class RankingResumeTest extends TestBaseClass
      * The page can show more rank fields than the current result of the
      * expression, so exceeding it stays an error the participant has to correct.
      *
+     * @param string $maxAnswers The new value of the "Maximum answers" setting
      * @return void
+     * @testWith ["1 + 2"]
+     *           ["3e0"]
      */
-    public function testRanksAreKeptIfMaxAnswersIsAnExpression(): void
+    public function testRanksAreKeptIfMaxAnswersIsAnExpression(string $maxAnswers): void
     {
         $ranking = $this->getRankingFromFilteredItems();
         $responseId = $this->insertResponse($ranking);
-        $this->setRankingAttribute('max_answers', '1 + 2');
+        $this->setRankingAttribute('max_answers', $maxAnswers);
 
         try {
             $this->resumeResponse($responseId);
@@ -231,6 +234,80 @@ class RankingResumeTest extends TestBaseClass
         $this->assertSame($ranking, $skippedRanking, 'Submitting without the ranking page does not change the ranking');
         $this->assertTrue($result['finished'], 'The survey is submitted again');
         $this->assertSame(array_slice($ranking, 0, 3), $this->getStoredRanking($responseId));
+    }
+
+    /**
+     * If the page of a completed response was opened before the maximum was
+     * lowered, it still submits the ranks beyond it: They are not saved.
+     *
+     * @return void
+     */
+    public function testSubmittedRanksBeyondMaxAnswersOfCompletedResponseAreNotSaved(): void
+    {
+        $ranking = $this->getRankingFromFilteredItems();
+        $responseId = $this->insertResponse($ranking);
+        \SurveyDynamic::model(self::$surveyId)->updateByPk($responseId, ['submitdate' => date('Y-m-d H:i:s')]);
+        $this->setRankingAttribute('max_answers', '3');
+        \Survey::model()->updateByPk(self::$surveyId, ['alloweditaftercompletion' => 'Y']);
+        \Survey::model()->resetCache();
+
+        try {
+            $this->resumeResponse($responseId);
+            $this->startSurvey();
+            \LimeExpressionManager::JumpTo(2, false, false);
+            $_POST = ['relevance' . self::$rankingQuestion->qid => 1, 'relevanceG1' => 1];
+            foreach ($ranking as $index => $code) {
+                $_POST[$this->getRankFields()[$index]] = $code;
+            }
+            $result = \LimeExpressionManager::NavigateForwards();
+        } finally {
+            $this->setRankingAttribute('max_answers', '');
+            \Survey::model()->updateByPk(self::$surveyId, ['alloweditaftercompletion' => 'N']);
+            \Survey::model()->resetCache();
+        }
+
+        $this->assertTrue($result['finished'], 'The survey is submitted again');
+        $this->assertSame(array_slice($ranking, 0, 3), $this->getStoredRanking($responseId));
+    }
+
+    /**
+     * Another page can have hidden inputs for the ranks, if one of its
+     * expressions uses them: Submitting it does not count as submitting the
+     * ranking of a completed response.
+     *
+     * @return void
+     */
+    public function testRanksOfCompletedResponseAreKeptIfAnotherPageSubmitsThemAsHiddenInputs(): void
+    {
+        $ranking = $this->getRankingFromFilteredItems();
+        $responseId = $this->insertResponse($ranking);
+        \SurveyDynamic::model(self::$surveyId)->updateByPk($responseId, ['submitdate' => date('Y-m-d H:i:s')]);
+        $this->setRankingAttribute('max_answers', '3');
+        \Survey::model()->updateByPk(self::$surveyId, ['alloweditaftercompletion' => 'Y']);
+        \Survey::model()->resetCache();
+
+        try {
+            $this->resumeResponse($responseId);
+            $this->startSurvey();
+            \LimeExpressionManager::JumpTo(1, false, false);
+            $_POST = ['relevance' . self::$filterQuestion->qid => 1, 'relevanceG0' => 1];
+            foreach ($this->getSubquestions(self::$filterQuestion) as $subquestion) {
+                if (in_array($subquestion->title, $ranking, true)) {
+                    $_POST['Q' . self::$filterQuestion->qid . '_S' . $subquestion->qid] = 'Y';
+                }
+            }
+            foreach ($ranking as $index => $code) {
+                $_POST[$this->getRankFields()[$index]] = $code;
+            }
+            $result = \LimeExpressionManager::NavigateForwards();
+        } finally {
+            $this->setRankingAttribute('max_answers', '');
+            \Survey::model()->updateByPk(self::$surveyId, ['alloweditaftercompletion' => 'N']);
+            \Survey::model()->resetCache();
+        }
+
+        $this->assertSame(2, $result['seq'] + 1, 'The ranking page is shown');
+        $this->assertSame($ranking, $this->getStoredRanking($responseId));
     }
 
     /**
