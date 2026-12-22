@@ -49,16 +49,6 @@ var UserManagement = function () {
         $('#UserManagement-action-modal').modal('hide');
     };
 
-    /**
-     *
-     * @param {string} modalSize empty string means ---> a default size (modal-dialog) 600px is taken
-     *                           otherwise it could be 'modal-lg' or 'modal-sm' defining the size of
-     *                           modal view
-     */
-    /**
-     * Name the modal by the title of its content. Without content (closed, loading) the reference
-     * would point to elements that do not exist, then the aria-label of the modal names it.
-     */
     var nameModal = function () {
         var modal = $('#UserManagement-action-modal');
         var ids = ['UserManagement-action-modal-title', 'UserManagement-action-modal-title-dialogsr'].filter(function (id) {
@@ -71,6 +61,12 @@ var UserManagement = function () {
         }
     };
 
+    /**
+     *
+     * @param {string} modalSize empty string means ---> a default size (modal-dialog) 600px is taken
+     *                           otherwise it could be 'modal-lg' or 'modal-sm' defining the size of
+     *                           modal view
+     */
     var startModalLoader = function (modalSize) {
         $('#UserManagement-action-modal').find('.modal-content').html(loaderHtml);
         nameModal();
