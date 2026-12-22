@@ -17,6 +17,7 @@ import {
   useCloseConditionPopups,
   useFocused,
   useQuestionAttributes,
+  useQuestionTypes,
   useSurvey,
 } from 'hooks'
 import { SideBarHeader } from 'components/SideBar'
@@ -24,6 +25,7 @@ import { CloseIcon } from 'components/icons'
 import { ToggleButtons } from 'components/UIComponents'
 import { ConfirmModal } from 'components/Modals'
 import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
+import { hasOtherQuestionTheme } from 'components/QuestionTypeSelector'
 
 import { Setting } from './Setting'
 import { getQuestionSettings } from './getQuestionSettings'
@@ -60,6 +62,19 @@ export const QuestionSettings = ({ surveyId }) => {
   const [pendingTypeChange, setPendingTypeChange] = useState(null)
 
   const { focused = {}, unFocus, setFocused } = useFocused()
+  const { categories, questionTypes } = useQuestionTypes()
+  // Once for all setting sections, only the theme setting needs it: In an active survey the question type is
+  // kept, so its theme can only be changed if the selector offers another theme of that type
+  const canSwitchQuestionTheme = useMemo(
+    () =>
+      hasOtherQuestionTheme(
+        focused.type,
+        focused.questionThemeName,
+        categories,
+        questionTypes
+      ),
+    [focused.type, focused.questionThemeName, categories, questionTypes]
+  )
 
   // The survey is the source of truth; `focused` is only a snapshot. Its qid
   // can be missing from the survey, and its stored indices are only corrected
@@ -474,6 +489,7 @@ export const QuestionSettings = ({ surveyId }) => {
                 }
                 sectionExpanded={expandedAdvancedSections[setting.title]}
                 onSectionToggle={handleSectionToggle}
+                canSwitchQuestionTheme={canSwitchQuestionTheme}
               />
             )
           })}

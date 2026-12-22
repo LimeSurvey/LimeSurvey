@@ -297,6 +297,47 @@ describe('Setting lock tooltip', () => {
     ).toHaveLength(1)
   })
 
+  test.each([
+    [false, 1],
+    [true, 0],
+  ])(
+    'locks the theme on an active survey unless another theme can be chosen (can switch: %s)',
+    async (canSwitchQuestionTheme, lockTipCount) => {
+      await renderWithProviders(
+        <Setting
+          question={{
+            qid: 1,
+            type: 'L',
+            questionThemeName: 'bootstrap_buttons',
+            attributes: {},
+          }}
+          handleUpdate={() => {}}
+          title="General"
+          simpleSettings
+          canSwitchQuestionTheme={canSwitchQuestionTheme}
+          attributes={[
+            {
+              component: Input,
+              attributePath: 'questionThemeName',
+              props: { dataTestId: 'question-theme' },
+            },
+          ]}
+        />
+      )
+      await setAppState(STATES.IS_SURVEY_ACTIVE, true)
+
+      await userEvent.hover(screen.getByTestId('question-theme'))
+
+      if (lockTipCount) {
+        expect(
+          await screen.findAllByText('Deactivate survey to edit')
+        ).toHaveLength(lockTipCount)
+      } else {
+        expect(screen.queryByText('Deactivate survey to edit')).toBeNull()
+      }
+    }
+  )
+
   test('explains why an action of an unsaved question is disabled', async () => {
     await setAppState(STATES.IS_SURVEY_ACTIVE, false)
     await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)

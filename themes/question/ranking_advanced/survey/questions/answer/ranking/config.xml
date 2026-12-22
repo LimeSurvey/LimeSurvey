@@ -25,6 +25,8 @@
         <hasdefaultvalues>0</hasdefaultvalues>
         <assessable>1</assessable>
         <class>ranking</class>
+        <editorCategory>rankingRating</editorCategory>
+        <editorSortOrder>20</editorSortOrder>
     </metadata>
 
     <compatibility>

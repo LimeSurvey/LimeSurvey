@@ -101,6 +101,7 @@ export const STATES = {
   SURVEY_LOGIC: 'survey_logic',
   TOPBAR_CONFIG: 'topbar_config',
   QUESTION_THEME_ATTRIBUTES: 'question_theme_attributes',
+  QUESTION_TYPES: 'question_types',
 }
 
 // Query key of whether the survey had a participant table before a queued

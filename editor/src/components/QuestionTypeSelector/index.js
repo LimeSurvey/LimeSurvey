@@ -1,2 +1,2 @@
 export * from './QuestionTypeSelector'
-export { getQuestionThemesOfType } from './constants'
+export { getQuestionThemesOfType, hasOtherQuestionTheme } from './constants'
