@@ -2,7 +2,7 @@
 
 ?>
 
-<div id="importSurvey_modal" class="modal fade" role="dialog" aria-modal="true" aria-labelledby="importSurveyModalTitle importSurveyModalTitle-dialogsr">
+<div id="importSurvey_modal" class="modal fade" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="importSurveyModalTitle importSurveyModalTitle-dialogsr">
     <div class="modal-dialog">
         <!-- Modal content-->
         <div class="modal-content">
@@ -29,7 +29,7 @@
                 <p class="note"><?php echo sprintf(gT('Fields with %s are required.'), '<span class="required">*</span>'); ?></p>
                 <div class="row">
                     <div class="mb-3">
-                        <label class='form-label ' id="fileUpload-instructions">
+                        <div class="form-label" id="fileUpload-instructions">
                             <?php if (isFileUploadSizeLimited()) {
                                 printf(
                                     gT(
@@ -40,9 +40,9 @@
                             } else {
                                 eT("Select survey structure file (*.lss, *.txt) or survey archive (*.lsa)");
                             } ?>
-                        </label>
+                        </div>
                         <div class="upload-container">
-                            <label id="fileUpload-label" for="fileUpload"><b><?php eT("Select or drop a file here"); ?> <span class="required" aria-hidden="true">*</span></b></label>
+                            <div class="form-label" id="fileUpload-label"><b><?php eT("Select or drop a file here"); ?> <span class="required" aria-hidden="true">*</span></b></div>
                             <label for="fileUpload" class="upload-label" id="drop_zone">
                                 <div class="upload-text" id="file-upload-text">
                                     <span class="ri-upload-line">&nbsp;</span> </br>
@@ -108,17 +108,8 @@ $('#importsurvey').on('submit', function(e) {
     // If validation fails, the form submission is cancelled before the spinner is shown.
     setTimeout(function() {
         if (!e.isDefaultPrevented()) {
+            // Announced to screen readers by adminbasics (accessibility/announceLoading.js)
             $('#ls-loading').show();
-            // Set the text of the status region again, so the screen reader announces it
-            var loadingText = $('#ls-loading .visually-hidden');
-            // Keep the original text: A second submit must not read the temporarily emptied text
-            var text = loadingText.data('loadingText');
-            if (text === undefined) {
-                text = loadingText.text();
-                loadingText.data('loadingText', text);
-            }
-            loadingText.text('');
-            setTimeout(function () { loadingText.text(text); }, 100);
         }
     }, 100);
 });

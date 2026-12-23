@@ -23,6 +23,16 @@ abstract class SmtpOAuthPluginBase extends EmailPluginBase
     }
 
     /**
+     * Returns true if the application is served over HTTPS, also behind a reverse proxy that handles HTTPS
+     * (detected with the X-Forwarded-Proto header)
+     * @return bool
+     */
+    protected function isServedOverHttps()
+    {
+        return App()->getRequest()->getIsSecureConnection();
+    }
+
+    /**
      * Returns the OAuth provider object for the specified credentials
      * @param array<string,mixed> $credentials
      * @return League\OAuth2\Client\Provider\AbstractProvider
@@ -308,7 +318,7 @@ abstract class SmtpOAuthPluginBase extends EmailPluginBase
     public function getHealthStatusText()
     {
         // Check prerequisites
-        if (!(isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on')) {
+        if (!$this->isServedOverHttps()) {
             return $this->getHealthStatusIcon('danger') . " " . gT("OAuth authentication requires the application to be served over HTTPS.");
         }
 

@@ -1,6 +1,6 @@
 import 'tests/mocks'
 
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from 'tests/testUtils'
 import { queryClient } from 'queryClient'
@@ -101,6 +101,29 @@ describe('SideBarRow', () => {
     expect(arrow).toHaveAttribute('aria-expanded', 'true')
     expect(onRowClick).not.toHaveBeenCalled()
     expect(onTitleClick).not.toHaveBeenCalled()
+  })
+
+  test('group arrow leaves the open state to the parent when onToggle is set', async () => {
+    const onToggle = jest.fn()
+    await renderWithProviders(
+      <SideBarRow
+        title="Group"
+        isQuestionGroup
+        isOpen
+        onToggle={onToggle}
+        menuItems={menuItems}
+      >
+        <span>Group content</span>
+      </SideBarRow>
+    )
+    const arrow = await screen.findByTestId('sidebar-row-toggler-button')
+    expect(arrow).toHaveAttribute('aria-expanded', 'true')
+
+    await userEvent.click(arrow)
+
+    expect(onToggle).toHaveBeenCalledWith(false)
+    expect(arrow).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Group content')).toBeInTheDocument()
   })
 
   test('menu toggle opens the menu without activating the row', async () => {
@@ -259,5 +282,21 @@ describe('SideBarRow', () => {
     await userEvent.click(b)
     expect(b).toHaveAttribute('aria-expanded', 'true')
     expect(a).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('opens the question context menu on right click and closes it on an outside click', async () => {
+    await renderWithProviders(
+      <SideBarRow title="Q" code="Q006" testId="row" menuItems={menuItems} />
+    )
+    const row = await screen.findByTestId('row')
+    expect(screen.queryByText('Copy question code')).toBeNull()
+
+    fireEvent.contextMenu(row, { clientX: 10, clientY: 10 })
+    expect(screen.getByText('Copy question code').closest('menu')).toHaveClass(
+      'active'
+    )
+
+    await userEvent.click(document.body)
+    expect(screen.queryByText('Copy question code')).toBeNull()
   })
 })

@@ -833,6 +833,10 @@ class QuestionExplorer {
       createQuestionTooltip = _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('addGroupFirst');
     }
     var createQuestionGroupTooltip = surveyIsActive ? _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('deactivateSurvey') : '';
+    // The buttons have a visible label, so the explanation is a plain browser tooltip. The wrapper shows it
+    // on hover (a disabled button gets no pointer events), the button itself exposes it to screen readers.
+    var createQuestionTitle = createQuestionTooltip ? ' title="' + createQuestionTooltip + '"' : '';
+    var createQuestionGroupTitle = createQuestionGroupTooltip ? ' title="' + createQuestionGroupTooltip + '"' : '';
     var orderedQuestionGroups = LS.ld.orderBy(questiongroups, function (a) {
       return _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].parseIntOr(a.group_order, 999999);
     }, ['asc']);
@@ -857,13 +861,13 @@ class QuestionExplorer {
     if (createPermission) {
       html += '<div class="ls-flex-row wrap align-content-center align-items-center button-sub-bar">';
       html += '<div class="scoped-toolbuttons-left mb-2 d-flex align-items-center">';
-      html += '<div class="create-question px-3" data-bs-toggle="tooltip" data-bs-placement="top" title="' + createQuestionTooltip + '">';
-      html += '<a id="adminsidepanel__sidebar--selectorCreateQuestion" href="' + this.createFullQuestionLink(createQuestionLink) + '" class="btn btn-primary pjax ' + createQuestionAllowedClass + '">';
+      html += '<div class="create-question px-3"' + createQuestionTitle + '>';
+      html += '<a id="adminsidepanel__sidebar--selectorCreateQuestion" href="' + this.createFullQuestionLink(createQuestionLink) + '" class="btn btn-primary pjax ' + createQuestionAllowedClass + '"' + createQuestionTitle + '>';
       html += '<i class="ri-add-circle-fill"></i>&nbsp;' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('createQuestion');
       html += '</a>';
       html += '</div>';
-      html += '<div data-bs-toggle="tooltip" data-bs-placement="top" title="' + createQuestionGroupTooltip + '">';
-      html += '<a id="adminsidepanel__sidebar--selectorCreateQuestionGroup" href="' + createQuestionGroupLink + '" class="btn btn-secondary pjax ' + createQuestionGroupAllowedClass + '">';
+      html += '<div' + createQuestionGroupTitle + '>';
+      html += '<a id="adminsidepanel__sidebar--selectorCreateQuestionGroup" href="' + createQuestionGroupLink + '" class="btn btn-secondary pjax ' + createQuestionGroupAllowedClass + '"' + createQuestionGroupTitle + '>';
       html += _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('createPage');
       html += '</a>';
       html += '</div>';
@@ -929,7 +933,8 @@ class QuestionExplorer {
         } catch (e) {}
       }
       new bootstrap.Tooltip(el, {
-        placement: 'top',
+        // Beside the entry (Bootstrap mirrors it for RTL), so it does not cover the neighbouring entries
+        placement: 'right',
         container: 'body',
         popperConfig: {
           strategy: 'fixed'
@@ -1933,7 +1938,9 @@ class QuickMenu {
     const classes = this.compileEntryClasses(menuItem);
     const tooltip = _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].reConvertHTML(menuItem.menu_description);
     const target = menuItem.link_external ? '_blank' : '_self';
-    let html = '<a href="' + menuItem.link + '"' + ' title="' + tooltip + '"' + ' target="' + target + '"' + ' data-bs-toggle="tooltip"' + ' class="btn ' + classes + '"' + ' data-menu-item-id="' + menuItem.id + '">';
+    let html = '<a href="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.link) + '"' + ' title="' + tooltip + '"' + ' target="' + target + '"' + ' data-bs-toggle="tooltip"' +
+    // Beside the button (Bootstrap mirrors it for RTL), so it does not cover the neighbouring buttons
+    ' data-bs-placement="right"' + ' class="btn ' + classes + '"' + ' data-menu-item-id="' + menuItem.id + '">';
 
     // Render icon based on type
     html += this.renderIcon(menuItem);
@@ -2110,8 +2117,11 @@ class SideMenu {
       const href = menuItem.disabled ? '#' : menuItem.link;
       const target = menuItem.link_external === true ? '_blank' : '';
       const tooltip = menuItem.disabled ? menuItem.disabled_tooltip : _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].reConvertHTML(menuItem.menu_description);
-      html += '<a href="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(href) + '"' + (target ? ' target="' + target + '"' : '') + ' id="sidemenu_' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.name) + '"' + ' class="list-group-item w-100 ' + linkClass + '"' + ' data-menu-item-id="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.id) + '"' + ' data-menu-id="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.menu_id) + '">';
-      html += '<div class="d-flex ' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.menu_class || '') + '"' + ' title="' + tooltip + '"' + ' data-bs-toggle="tooltip">';
+      html += '<a href="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(href) + '"' + (target ? ' target="' + target + '"' : '') + ' id="sidemenu_' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.name) + '"' + ' class="list-group-item w-100 ' + linkClass + '"' + ' data-menu-item-id="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.id) + '"' + ' data-menu-id="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.menu_id) + '"' +
+      // The entry has a visible label, so its description is a plain browser tooltip:
+      // shown after a delay, never covering the neighbouring entries, and read by screen readers
+      ' title="' + tooltip + '">';
+      html += '<div class="d-flex ' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].escapeHtml(menuItem.menu_class || '') + '">';
       html += '<div class="ls-space padding all-0 me-auto wrapper">';
       html += _UIHelpers_js__WEBPACK_IMPORTED_MODULE_1__["default"].renderMenuIcon(menuItem.menu_icon_type, menuItem.menu_icon);
       html += '<span class="title">' + (menuItem.menu_title || '') + '</span>';
@@ -2230,6 +2240,7 @@ class Sidebar {
     // Bind methods
     this.handleMouseDown = this.handleMouseDown.bind(this);
     this.handleMouseUp = this.handleMouseUp.bind(this);
+    this.handleResizeKeyDown = this.handleResizeKeyDown.bind(this);
     this.handleMouseMove = this.handleMouseMove.bind(this);
     this.handleQuestionGroupOrderChange = this.handleQuestionGroupOrderChange.bind(this);
     this.controlActiveLink = this.controlActiveLink.bind(this);
@@ -2433,6 +2444,38 @@ class Sidebar {
     this.isMouseDown = !_StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].getComputed('isCollapsed');
     $('#sidebar').removeClass('transition-animate-width');
     $('#pjax-content').removeClass('transition-animate-width');
+  }
+
+  /**
+   * Resize with the keyboard: the left and right arrow keys change the width in steps
+   *
+   * @param {KeyboardEvent} e Keydown event on the resize handle
+   * @return {void}
+   */
+  handleResizeKeyDown(e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') {
+      return;
+    }
+    if (_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].useMobileView() || _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].getComputed('isCollapsed')) {
+      return;
+    }
+    e.preventDefault();
+    const isRTL = _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].getComputed('isRTL');
+    const grow = e.key === 'ArrowRight' !== !!isRTL;
+    const current = typeof this.sideBarWidth === 'string' ? parseInt(this.sideBarWidth) : this.sideBarWidth;
+    if (!grow && current <= 250) {
+      // Same as dragging the handle below the minimum width: collapse the side menu
+      this.toggleCollapse();
+      _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].commit('changeSidebarwidth', 340);
+      // The handle is not available while collapsed: continue on the button that expands the side menu again
+      $(this.container).find('.expand-sidebar-btn').trigger('focus');
+      return;
+    }
+    // Same limits as dragging: half of the screen, and never wider than the window
+    const maxWidth = Math.max(250, Math.min(Math.floor(screen.width / 2), window.innerWidth - 24));
+    const newWidth = Math.max(250, Math.min(maxWidth, current + (grow ? 20 : -20)));
+    // handleStateChange stores the new width and applies it to the side menu
+    _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].commit('changeSidebarwidth', newWidth);
   }
 
   /**
@@ -2706,7 +2749,7 @@ class Sidebar {
       if (_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].useMobileView() && !this.smallScreenHidden || !_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].useMobileView()) {
         html += '<div class="resize-handle ls-flex-column">';
         if (!isCollapsed) {
-          html += '<button class="btn resize-btn" type="button">' + '<svg width="9" height="14" viewBox="0 0 9 14" fill="none" xmlns="http://www.w3.org/2000/svg">' + '<path fill-rule="evenodd" clip-rule="evenodd" d="M0.4646 0.125H3.24762V2.625H0.4646V0.125ZM6.03064 0.125H8.81366V2.625H6.03064V0.125ZM0.4646 5.75H3.24762V8.25H0.4646V5.75ZM6.03064 5.75H8.81366V8.25H6.03064V5.75ZM0.4646 11.375H3.24762V13.875H0.4646V11.375ZM6.03064 11.375H8.81366V13.875H6.03064V11.375Z" fill="currentColor"/>' + '</svg>' + '</button>';
+          html += '<button class="btn resize-btn" type="button" aria-label="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].escapeHtml(_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('resizeSidebar')) + '">' + '<svg aria-hidden="true" focusable="false" width="9" height="14" viewBox="0 0 9 14" fill="none" xmlns="http://www.w3.org/2000/svg">' + '<path fill-rule="evenodd" clip-rule="evenodd" d="M0.4646 0.125H3.24762V2.625H0.4646V0.125ZM6.03064 0.125H8.81366V2.625H6.03064V0.125ZM0.4646 5.75H3.24762V8.25H0.4646V5.75ZM6.03064 5.75H8.81366V8.25H6.03064V5.75ZM0.4646 11.375H3.24762V13.875H0.4646V11.375ZM6.03064 11.375H8.81366V13.875H6.03064V11.375Z" fill="currentColor"/>' + '</svg>' + '</button>';
         }
         html += '</div>';
       }
@@ -2774,10 +2817,10 @@ class Sidebar {
     if (!isCollapsed) {
       const settingsSelected = currentTab === 'settings';
       const structureSelected = currentTab === 'questiontree';
-      html += '<div class="ls-flex-item grow-10 col-12">' + '<ul class="nav nav-tabs" id="adminsidepanel-sidebar-tablist" role="tablist">' + '<li class="nav-item">' + '<a id="adminsidepanel__sidebar--selectorSettingsButton" class="nav-link sidebar-tab-link' + (settingsSelected ? ' active' : '') + '" href="#settings" data-tab="settings" role="tab" aria-controls="sidemenu-container" aria-selected="' + (settingsSelected ? 'true' : 'false') + '" tabindex="' + (settingsSelected ? '0' : '-1') + '">' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('settings') + '</a>' + '</li>' + '<li class="nav-item">' + '<a id="adminsidepanel__sidebar--selectorStructureButton" class="nav-link sidebar-tab-link' + (structureSelected ? ' active' : '') + '" href="#structure" data-tab="questiontree" role="tab" aria-controls="questionexplorer-container" aria-selected="' + (structureSelected ? 'true' : 'false') + '" tabindex="' + (structureSelected ? '0' : '-1') + '">' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('structure') + '</a>' + '</li>' + '</ul>' + '</div>';
+      html += '<div class="ls-flex-item grow-10 col-12">' + '<ul class="nav nav-tabs" id="adminsidepanel-sidebar-tablist" role="tablist">' + '<li class="nav-item" role="presentation">' + '<a id="adminsidepanel__sidebar--selectorSettingsButton" class="nav-link sidebar-tab-link' + (settingsSelected ? ' active' : '') + '" href="#settings" data-tab="settings" role="tab" aria-controls="sidemenu-container" aria-selected="' + (settingsSelected ? 'true' : 'false') + '" tabindex="' + (settingsSelected ? '0' : '-1') + '">' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('settings') + '</a>' + '</li>' + '<li class="nav-item" role="presentation">' + '<a id="adminsidepanel__sidebar--selectorStructureButton" class="nav-link sidebar-tab-link' + (structureSelected ? ' active' : '') + '" href="#structure" data-tab="questiontree" role="tab" aria-controls="questionexplorer-container" aria-selected="' + (structureSelected ? 'true' : 'false') + '" tabindex="' + (structureSelected ? '0' : '-1') + '">' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('structure') + '</a>' + '</li>' + '</ul>' + '</div>';
     } else {
       const arrowClass = isRTL ? 'ri-arrow-left-s-line' : 'ri-arrow-right-s-line';
-      html += '<button class="btn btn-outline-secondary ls-space padding left-15 right-15 expand-sidebar-btn">' + '<i class="' + arrowClass + '"></i>' + '</button>';
+      html += '<button type="button" class="btn btn-outline-secondary ls-space padding left-15 right-15 expand-sidebar-btn" aria-label="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].escapeHtml(_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('expandSidebar')) + '">' + '<i class="' + arrowClass + '" aria-hidden="true"></i>' + '</button>';
     }
     html += '</div>';
     html += '</div>';
@@ -2850,10 +2893,17 @@ class Sidebar {
     $(this.container).off('click', '.expand-sidebar-btn').on('click', '.expand-sidebar-btn', e => {
       e.preventDefault();
       this.toggleCollapse();
+      // The re-render removed the focused button: continue on the resize handle (or the active tab)
+      let $target = $(this.container).find('.resize-btn');
+      if ($target.length === 0) {
+        $target = $(this.container).find('.sidebar-tab-link[aria-selected="true"]');
+      }
+      $target.first().trigger('focus');
     });
 
     // Resize handle
     $(this.container).off('mousedown', '.resize-btn').on('mousedown', '.resize-btn', this.handleMouseDown);
+    $(this.container).off('keydown', '.resize-btn').on('keydown', '.resize-btn', this.handleResizeKeyDown);
     $(document).off('mouseup.sidebar-resize').on('mouseup.sidebar-resize', this.handleMouseUp);
 
     // Placeholder click (mobile)

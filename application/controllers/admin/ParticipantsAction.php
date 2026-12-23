@@ -963,6 +963,8 @@ class ParticipantsAction extends SurveyCommonAction
      * Requires global 'participantpanel' 'import' permission. Existing participants are only
      * overwritten if Participant::userHasPermissionToEdit() allows it, and core participant
      * columns (owner_uid, created_by, ...) are never accepted as mapped attribute names.
+     * If an attribute can't be created or filled (e.g. its name is reserved, see ParticipantAttributeName::getReservedNames()),
+     * the import stops before any participant is imported, and the summary shows the attributes.
      * Existing participants the user may not edit are reported separately when an overwrite was requested.
      *
      * @return void
@@ -995,9 +997,16 @@ class ParticipantsAction extends SurveyCommonAction
             $mappedarray = array();
         }
         /* Core participant columns (e.g. owner_uid, created_by) can never be used as attribute names */
-        $participantColumns = array_map('strtolower', Participant::model()->getTableSchema()->getColumnNames());
-        $mappedarray = array_filter($mappedarray, function ($mappedName) use ($participantColumns) {
-            return is_scalar($mappedName) && !in_array(strtolower((string) $mappedName), $participantColumns);
+        $refusedAttributes = array(); // Plain text messages, for the attributes that can't be created or filled
+        $mappedarray = array_filter($mappedarray, function ($mappedName) use (&$refusedAttributes) {
+            if (!is_scalar($mappedName)) {
+                return false;
+            }
+            if (ParticipantAttributeName::isReservedName($mappedName)) {
+                $refusedAttributes[] = ParticipantAttributeName::getReservedNameMessage($mappedName);
+                return false;
+            }
+            return true;
         });
         /* Adjust system settings to read file with MAC line endings */
         @ini_set('auto_detect_line_endings', '1');
@@ -1010,30 +1019,68 @@ class ParticipantsAction extends SurveyCommonAction
         /* The $newarray contains a list of fields that will be used
         to create attributes */
         $newarray = Yii::app()->request->getPost('newarray');
-        if (!empty($newarray)) {
-            /* Create a new entry in the lime_participant_attribute_names table,
-            and it's associated lime_participant_attribute_names_lang table
-            for each NEW attribute being created in this import process */
-            foreach ($newarray as $key => $value) {
-                // Trimmed like the CSV header line parsed below
-                $csvFieldName = trim((string) $key);
-                // Neither the attribute name nor the CSV field it is filled from may be a core participant column
-                if (
-                    !is_scalar($value)
-                    || in_array(strtolower((string) $value), $participantColumns)
-                    || in_array(strtolower($csvFieldName), $participantColumns)
-                ) {
-                    continue;
-                }
-                $aData = array('attribute_type' => 'TB', 'defaultname' => $value, 'visible' => 'FALSE');
-                $insertid = ParticipantAttributeName::model()->storeAttributeCSV($aData);
-                /* Keep a record of the attribute_id for this new attribute
-                in the $mappedarray string, with the CSV field name (not the attribute name
-                the user may have typed), since that is what the CSV columns are matched against.
-                For example, if the new attribute has attribute_id of 35 and is created from
-                the CSV field "gender", $mappedarray['35']='gender' */
-                $mappedarray[$insertid] = $csvFieldName;
+        $newAttributes = array(); // CSV field name => name of the attribute to create from it
+        foreach ((is_array($newarray) ? $newarray : array()) as $key => $value) {
+            // Trimmed like the CSV header line parsed below
+            $csvFieldName = trim((string) $key);
+            if (!is_scalar($value)) {
+                continue;
             }
+            // Neither the attribute name nor the CSV field it is filled from may be a core participant column
+            $reservedName = ParticipantAttributeName::isReservedName($value) ? $value
+                : (ParticipantAttributeName::isReservedName($csvFieldName) ? $csvFieldName : null);
+            if ($reservedName !== null) {
+                $refusedAttributes[] = ParticipantAttributeName::getReservedNameMessage($reservedName);
+                continue;
+            }
+            $newAttributes[$csvFieldName] = $value;
+        }
+        /* Create a new entry in the lime_participant_attribute_names table,
+        and it's associated lime_participant_attribute_names_lang table
+        for each NEW attribute being created in this import process,
+        only if all attributes can be created or filled.
+        Either all of them are created or none, so a failed import leaves no attributes behind */
+        if (empty($refusedAttributes) && !empty($newAttributes)) {
+            $transaction = Yii::app()->db->beginTransaction();
+            try {
+                foreach ($newAttributes as $csvFieldName => $value) {
+                    $aData = array('attribute_type' => 'TB', 'defaultname' => $value, 'visible' => 'FALSE');
+                    $insertid = ParticipantAttributeName::model()->storeAttributeCSV($aData);
+                    if ($insertid === false) {
+                        $refusedAttributes[] = sprintf(gT('The attribute "%s" could not be created.', 'unescaped'), $value);
+                        break;
+                    }
+                    /* Keep a record of the attribute_id for this new attribute
+                    in the $mappedarray string, with the CSV field name (not the attribute name
+                    the user may have typed), since that is what the CSV columns are matched against.
+                    For example, if the new attribute has attribute_id of 35 and is created from
+                    the CSV field "gender", $mappedarray['35']='gender' */
+                    $mappedarray[$insertid] = (string) $csvFieldName;
+                }
+            } catch (Throwable $exception) {
+                $transaction->rollback();
+                throw $exception;
+            }
+            if (empty($refusedAttributes)) {
+                $transaction->commit();
+            } else {
+                $transaction->rollback();
+            }
+        }
+        /* Stop before importing participants without the data of these attributes */
+        if (!empty($refusedAttributes)) {
+            unlink($sFilePath);
+            $refusedList = '';
+            foreach ($refusedAttributes as $refusedAttribute) {
+                $refusedList .= '<li>' . CHtml::encode($refusedAttribute) . '</li>';
+            }
+            $this->getController()->renderPartial('/admin/participants/uploadSummary_view', array(
+                'errorinupload' => array(
+                    'error' => gT('Nothing was imported. Correct the attribute mapping and import the file again:')
+                        . '<ul>' . $refusedList . '</ul>',
+                ),
+            ));
+            return;
         }
         if (!isset($uploadcharset)) {
             $uploadcharset = 'auto';
@@ -1739,13 +1786,17 @@ class ParticipantsAction extends SurveyCommonAction
      * Method to edit a global Attribute
      * Requires POST
      *   'ParticipantAttributeName' (array),
-     *   'ParticipantAttributeNameLanguages' (array),
+     *   'ParticipantAttributeNameLanguages' (array) [language code => name],
+     *   'ParticipantAttributeStoredLanguages' (array|null) [['lang' => language code, 'attribute_name' => name], ...],
      *   'ParticipantAttributeNamesDropdown' (array|null),
      *   'oper' (string) ['edit'|'new']
      * Requires global 'participantpanel' 'update' permission when editing, 'create' when adding
-     * Echoes json-encoded array 'success' (array), 'successMessage' (string),
-     * or an error when neither the default name nor any translation is filled in
-     * @return void|false False if saving failed and the transaction was rolled back
+     * Core attributes can't be edited.
+     * Echoes json-encoded array 'success' (array), 'successMessage' (string), or an error (plain text) when
+     * neither the default name nor any translation is filled in, the attribute to edit doesn't exist or is a core
+     * attribute, or the attribute doesn't validate (e.g. a default name reserved for a participants table column,
+     * or a translation with an invalid language code)
+     * @return void|false False if an exception rolled back the transaction
      */
     public function editAttributeName()
     {
@@ -1761,16 +1812,45 @@ class ParticipantsAction extends SurveyCommonAction
         $AttributeNameAttributes['visible'] = $AttributeNameAttributes['visible'] == '1' ? 'TRUE' : 'FALSE';
         $AttributeNameAttributes['core_attribute'] = 'N';
         $AttributeNameLanguages = Yii::app()->request->getPost('ParticipantAttributeNameLanguages');
+        $AttributeNameLanguages = is_array($AttributeNameLanguages) ? $AttributeNameLanguages : [];
+        foreach ((array) Yii::app()->request->getPost('ParticipantAttributeStoredLanguages', []) as $storedLanguage) {
+            if (isset($storedLanguage['lang'], $storedLanguage['attribute_name']) && is_string($storedLanguage['lang'])) {
+                $AttributeNameLanguages += [$storedLanguage['lang'] => $storedLanguage['attribute_name']];
+            }
+        }
         $ParticipantAttributeNamesDropdown = Yii::app()->request->getPost('ParticipantAttributeNamesDropdown');
         $sEncryptedAfterChange = $AttributeNameAttributes['encrypted'];
 
         // The default name is optional, but the attribute needs a name in at least one place
-        $aNames = array_merge([$AttributeNameAttributes['defaultname'] ?? ''], is_array($AttributeNameLanguages) ? $AttributeNameLanguages : []);
+        $aNames = array_merge([$AttributeNameAttributes['defaultname'] ?? ''], $AttributeNameLanguages);
         $aNonEmptyNames = array_filter($aNames, function ($name) {
             return !ParticipantAttributeName::isBlankName($name);
         });
         if (empty($aNonEmptyNames)) {
             $this->ajaxHelper::outputError(gT('Name can not be empty.'));
+            return;
+        }
+
+        if ($operation === 'edit') {
+            $ParticipantAttributeNames = ParticipantAttributeName::model()->findByPk($AttributeNameAttributes['attribute_id'] ?? null);
+            if ($ParticipantAttributeNames === null) {
+                $this->ajaxHelper::outputError(gT('Your changes could not be saved.', 'unescaped'));
+                return;
+            }
+            // Core attributes (firstname, lastname, email) are columns of the participants table, set up elsewhere
+            if ($ParticipantAttributeNames->core_attribute === 'Y') {
+                $this->ajaxHelper::outputError(gT('Core attributes can not be edited.', 'unescaped'));
+                return;
+            }
+        }
+
+        // Checked before saving anything: MyISAM tables can't roll back
+        $languageError = $this->getLanguageCodeError(
+            array_map('strval', array_keys($AttributeNameLanguages)),
+            $operation === 'edit' ? $ParticipantAttributeNames : null
+        );
+        if ($languageError !== null) {
+            $this->ajaxHelper::outputError($languageError);
             return;
         }
 
@@ -1780,16 +1860,23 @@ class ParticipantsAction extends SurveyCommonAction
         try {
             // save attribute
             if ($operation === 'edit') {
-                $iAttributeId = $AttributeNameAttributes['attribute_id'];
-                $ParticipantAttributeNames = ParticipantAttributeName::model()->findByPk($iAttributeId);
+                $iAttributeId = $ParticipantAttributeNames->attribute_id;
                 $sEncryptedBeforeChange = $ParticipantAttributeNames->encrypted;
-                $ParticipantAttributeNames->saveAttribute($AttributeNameAttributes);
+                $saved = $ParticipantAttributeNames->saveAttribute($AttributeNameAttributes);
             } else {
                 $ParticipantAttributeNames = new ParticipantAttributeName();
                 $sEncryptedBeforeChange = 'N';
                 $ParticipantAttributeNames->setAttributes($AttributeNameAttributes);
-                $ParticipantAttributeNames->save();
+                $saved = $ParticipantAttributeNames->save();
                 $iAttributeId = $ParticipantAttributeNames->attribute_id;
+            }
+            if (!$saved) {
+                $oTransaction->rollback();
+                $errors = $ParticipantAttributeNames->getErrors();
+                $firstError = $errors ? reset($errors)[0] : gT('Your changes could not be saved.', 'unescaped');
+                // Plain text: the alert shown by the attribute modal encodes the message
+                $this->ajaxHelper::outputError($firstError);
+                return;
             }
 
             // encrypt/decrypt participant data on attribute setting change
@@ -1829,15 +1916,13 @@ class ParticipantsAction extends SurveyCommonAction
             }
 
             // save attribute translations
-            if (is_array($AttributeNameLanguages)) {
-                foreach ($AttributeNameLanguages as $lnKey => $lnValue) {
-                    $saveLanguageArray = array(
-                        'attribute_id' => $ParticipantAttributeNames->attribute_id,
-                        'attribute_name' => $lnValue,
-                        'lang' => $lnKey
-                    );
-                    $ParticipantAttributeNames->saveAttributeLanguages($saveLanguageArray);
-                }
+            foreach ($AttributeNameLanguages as $lnKey => $lnValue) {
+                $saveLanguageArray = array(
+                    'attribute_id' => $ParticipantAttributeNames->attribute_id,
+                    'attribute_name' => $lnValue,
+                    'lang' => (string) $lnKey
+                );
+                $ParticipantAttributeNames->saveAttributeLanguages($saveLanguageArray);
             }
             $oTransaction->commit();
             $this->ajaxHelper::outputSuccess(gT("Attribute successfully updated"));
@@ -1845,6 +1930,26 @@ class ParticipantsAction extends SurveyCommonAction
             $oTransaction->rollback();
             return false;
         }
+    }
+
+    /**
+     * Checks the language codes of submitted attribute translations. Codes the attribute already has are accepted.
+     *
+     * @param array $languageCodes The submitted language codes
+     * @param ParticipantAttributeName|null $attribute The attribute to edit, null for a new one
+     * @return string|null Error message (plain text) for the first invalid code, null if all codes can be saved
+     */
+    private function getLanguageCodeError(array $languageCodes, $attribute = null)
+    {
+        $storedCodes = $attribute ? array_column($attribute->participant_attribute_names_lang, 'lang') : [];
+        foreach ($languageCodes as $languageCode) {
+            $nameLang = new ParticipantAttributeNameLang();
+            $nameLang->lang = $languageCode;
+            if (!in_array($languageCode, $storedCodes, true) && !$nameLang->validate(['lang'])) {
+                return $nameLang->getError('lang');
+            }
+        }
+        return null;
     }
 
     /**
@@ -1942,8 +2047,12 @@ class ParticipantsAction extends SurveyCommonAction
     }
 
     /**
-     * Takes the edit call from the share panel, which either edits or deletes the share information
-     * Basically takes the call on can_edit
+     * Adds, edits (translation, type and visibility) or deletes attributes
+     * Requires global 'participantpanel' 'create', 'update' or 'delete' permission, core attributes can't be edited.
+     * Echoes the new attribute id ('add') or a confirmation ('edit'), or a json-encoded error
+     *
+     * @deprecated 7.14.1 Not used by core anymore, will be removed in a future version, use editAttributeName()
+     *             and deleteSingleAttribute()
      * @return void
      */
     public function editAttributeInfo()
@@ -1973,9 +2082,20 @@ class ParticipantsAction extends SurveyCommonAction
                 'defaultname' => Yii::app()->request->getPost('attribute_name'),
                 'attribute_name' => Yii::app()->request->getPost('attribute_name'),
                 'attribute_type' => Yii::app()->request->getPost('attribute_type'),
-                'visible' => Yii::app()->request->getPost('visible') ? 'TRUE' : 'FALSE'
+                'visible' => Yii::app()->request->getPost('visible') ? 'TRUE' : 'FALSE',
+                'encrypted' => 'N',
+                'core_attribute' => 'N'
             );
-            echo ParticipantAttributeName::model()->storeAttribute($aData);
+            if (ParticipantAttributeName::isReservedName($aData['defaultname'])) {
+                $this->ajaxHelper::outputError(ParticipantAttributeName::getReservedNameMessage($aData['defaultname']));
+                return;
+            }
+            $attributeId = ParticipantAttributeName::model()->storeAttribute($aData);
+            if ($attributeId === false) {
+                $this->ajaxHelper::outputError(gT('Your changes could not be saved.', 'unescaped'));
+                return;
+            }
+            echo $attributeId;
         } elseif ($operation == 'edit' && Yii::app()->request->getPost('id')) {
             if (!Permission::model()->hasGlobalPermission('participantpanel', 'update')) {
                 $this->ajaxHelper::outputNoPermission();
@@ -1988,7 +2108,16 @@ class ParticipantsAction extends SurveyCommonAction
                 'attribute_type' => Yii::app()->request->getPost('attribute_type'),
                 'visible' => Yii::app()->request->getPost('visible', 'FALSE') != 'FALSE' ? 'TRUE' : 'FALSE'
             );
-            ParticipantAttributeName::model()->saveAttribute($aData);
+            $attribute = ParticipantAttributeName::model()->findByPk($aData['attribute_id']);
+            if ($attribute === null || $attribute->core_attribute === 'Y') {
+                $this->ajaxHelper::outputError(gT('Your changes could not be saved.', 'unescaped'));
+                return;
+            }
+            if (!$attribute->saveAttribute($aData)) {
+                $errors = $attribute->getErrors();
+                $this->ajaxHelper::outputError($errors ? reset($errors)[0] : gT('Your changes could not be saved.', 'unescaped'));
+                return;
+            }
             eT("Attribute display setting updated");
         }
     }
@@ -2089,10 +2218,11 @@ class ParticipantsAction extends SurveyCommonAction
     }
 
     /**
-     * Responsible for saving the additional attribute. It iterates through all the new attributes added dynamically
-     * and iterates through them
-     * Requires global 'participantpanel' 'update' permission (existing attribute) or 'create' (new attribute)
+     * Responsible for saving an existing additional attribute, with its translations and dropdown values
+     * Requires global 'participantpanel' 'update' permission (existing attribute) or 'create' (new attribute),
+     * core attributes can't be edited. Redirects to the attribute list with a flash message.
      *
+     * @deprecated 7.14.1 Not used by core anymore, will be removed in a future version, use editAttributeName()
      * @return void
      */
     public function saveAttribute()
@@ -2106,7 +2236,26 @@ class ParticipantsAction extends SurveyCommonAction
             'defaultname' => Yii::app()->request->getPost('defaultname'),
             'visible' => Yii::app()->request->getPost('visible')
         );
-        ParticipantAttributeName::model()->saveAttribute($aData);
+        $attribute = $iAttributeId ? ParticipantAttributeName::model()->findByPk($iAttributeId) : null;
+        if ($attribute === null || $attribute->core_attribute === 'Y') {
+            Yii::app()->setFlashMessage(gT('Your changes could not be saved.'), 'error');
+            Yii::app()->getController()->redirect(array('admin/participants/sa/attributeControl'));
+        }
+        $translations = Yii::app()->request->getPost('lang');
+        $languageCodes = is_array($translations) ? array_map('strval', array_keys($translations)) : [];
+        if (Yii::app()->request->getPost('langdata')) {
+            $languageCodes[] = Yii::app()->request->getPost('langdata');
+        }
+        $languageError = $this->getLanguageCodeError($languageCodes, $attribute);
+        if ($languageError !== null) {
+            Yii::app()->setFlashMessage(CHtml::encode($languageError), 'error');
+            Yii::app()->getController()->redirect(array('admin/participants/sa/attributeControl'));
+        }
+        if (!$attribute->saveAttribute($aData)) {
+            $errors = $attribute->getErrors();
+            Yii::app()->setFlashMessage($errors ? CHtml::encode(reset($errors)[0]) : gT('Your changes could not be saved.'), 'error');
+            Yii::app()->getController()->redirect(array('admin/participants/sa/attributeControl'));
+        }
         Yii::app()->setFlashMessage(gT('Attribute was saved.'), 'info');
 
         // Save translations
@@ -2433,14 +2582,14 @@ class ParticipantsAction extends SurveyCommonAction
         $this->getParticipantsJson($search);
     }
 
-    /*
-     * Sends the data in JSON format extracted from the database to be displayed using the datatable
-     * Echoes json
-     * @return void
-     */
-
     /**
-     * @param CDbCriteria $search
+     * Sends the central participants as a JSON document, one page at a time.
+     *
+     * Text values are HTML-escaped, and the response is sent as JSON with nosniff,
+     * so a browser never renders it as an HTML page.
+     *
+     * @param CDbCriteria|null $search Search criteria to filter the participants, null for all of them
+     * @return void
      */
     public function getParticipantsJson($search = null)
     {
@@ -2491,18 +2640,20 @@ class ParticipantsAction extends SurveyCommonAction
             if (trim((string) $row['ownername']) == '') {
                 $row['ownername'] = $row['username'];
             }
-            $aRowToAdd['cell'] = array($row['participant_id'], $sCanEdit, htmlspecialchars((string) $row['firstname']), htmlspecialchars((string) $row['lastname']), htmlspecialchars((string) $row['email']), $row['blacklisted'], $row['survey'], $row['language'], $row['ownername']);
+            $aRowToAdd['cell'] = array($row['participant_id'], $sCanEdit, htmlspecialchars((string) $row['firstname']), htmlspecialchars((string) $row['lastname']), htmlspecialchars((string) $row['email']), $row['blacklisted'], $row['survey'], htmlspecialchars((string) $row['language']), htmlspecialchars((string) $row['ownername']));
             $aRowToAdd['id'] = $row['participant_id'];
             // add attribute values
             foreach ($row as $key => $attvalue) {
                 if (preg_match('/^a\d+$/', (string) $key)) {
-                    $aRowToAdd['cell'][] = $attvalue;
+                    $aRowToAdd['cell'][] = htmlspecialchars((string) $attvalue);
                 }
             }
 
             $aData->rows[] = $aRowToAdd;
         }
 
+        header('Content-Type: application/json; charset=utf-8');
+        header('X-Content-Type-Options: nosniff');
         echo ls_json_encode($aData);
     }
 
@@ -2738,6 +2889,7 @@ class ParticipantsAction extends SurveyCommonAction
      * Responsible for copying the participant from tokens to the central Database
      * Requires global 'participantpanel' 'create' permission and 'tokens' 'read' permission on the survey,
      * plus 'tokens' 'update' on the survey when the attribute mapping is saved (createautomap).
+     * Nothing is created or copied if the name of a new attribute is reserved (see ParticipantAttributeName::getReservedNames()).
      * Echoes a result message (HTML) which will be displayed in a bootstrap modal
      *
      * TODO: Most of the work for this function is in the participants model file
@@ -2760,6 +2912,19 @@ class ParticipantsAction extends SurveyCommonAction
             || ($createautomap == "true" && !Permission::model()->hasSurveyPermission($surveyId, 'tokens', 'update'))
         ) {
             echo gT('No permission');
+            return;
+        }
+
+        // Check the names of the new attributes first, so nothing is created or copied if one is refused
+        $refusedAttributes = array();
+        foreach ((is_array($newarr) ? $newarr : array()) as $newAttributeName) {
+            $newAttributeName = urldecode((string) $newAttributeName); // Like copyToCentral()
+            if (ParticipantAttributeName::isReservedName($newAttributeName)) {
+                $refusedAttributes[] = CHtml::encode(ParticipantAttributeName::getReservedNameMessage($newAttributeName));
+            }
+        }
+        if (!empty($refusedAttributes)) {
+            echo CHtml::tag('div', ['class' => 'alert alert-danger', 'role' => 'alert'], implode('<br>', $refusedAttributes));
             return;
         }
 

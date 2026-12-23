@@ -597,8 +597,11 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * Deletes a question and ALL its relations (subquestions, answers, etc, etc)
-     * @return bool
+     * Deletes a question and ALL its relations (subquestions, answers, etc, etc).
+     * Deleting a question renumbers the other questions of its group, deleting a
+     * subquestion doesn't.
+     *
+     * @return bool Whether the question was deleted
      * @throws CDbException
      */
     public function delete()
@@ -624,7 +627,10 @@ class Question extends LSActiveRecord
         $this->removeFromLastVisited();
 
         if (parent::delete()) {
-            Question::model()->updateQuestionOrder($this->gid);
+            // Renumbers the questions of the group: A subquestion isn't one of them
+            if (empty($this->parent_qid)) {
+                Question::model()->updateQuestionOrder($this->gid);
+            }
             if (!empty($this->sid)) {
                 (new SurveyDetailService())->touchSurveyLastModified((int) $this->sid);
             }
@@ -1144,10 +1150,10 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * Make sure we don't save a new question group
-     * while the survey is active.
+     * Make sure we don't save a new question
+     * or change the question type while the survey is active.
      *
-     * @return bool
+     * @return bool Whether the question may be saved
      */
     protected function beforeSave()
     {
@@ -1161,8 +1167,13 @@ class Question extends LSActiveRecord
             if ($surveyIsActive) {
                 //don't override questiontype when survey is active, set it back to what it was...
                 $oActualValue = Question::model()->findByPk(array("qid" => $this->qid));
-                if (!empty($oActualValue)) {
+                if (!empty($oActualValue) && $this->type !== $oActualValue->type) {
                     $this->type = $oActualValue->type;
+                    // The theme was validated for the refused type: Keep it only if it fits the stored type, else the stored theme
+                    $themeName = $this->question_theme_name;
+                    if ($this->questionThemeNameValidator() !== $themeName) {
+                        $this->question_theme_name = $oActualValue->question_theme_name;
+                    }
                 }
             }
             return true;
@@ -1666,6 +1677,9 @@ class Question extends LSActiveRecord
 
     /**
      * Override update() method to "clean" subquestions after saving a parent question
+     *
+     * @param array|null $attributes The attributes to save, null for all
+     * @return bool Whether the update succeeded
      */
     public function update($attributes = null)
     {
@@ -1679,17 +1693,26 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * Remove subquestion if needed when update question type
+     * Removes the subquestions the question type doesn't have after a type change: all of
+     * them for a type without subquestions, the ones on a scale the type doesn't have for
+     * the others (e.g. the columns of an Array (numbers) changed to Multiple choice).
+     * In an active survey, only a type without subquestions deletes them: The response
+     * table has columns for the subquestions on a scale the type doesn't have.
+     *
      * @return void
      */
     protected function removeInvalidSubquestions()
     {
-        if ($this->getAllowSubquestions()) {
+        // Same check as getAllowSubquestions(), with the type built only once
+        $questionType = $this->parent_qid ? null : $this->getQuestionType();
+        $scales = $questionType ? (int) $questionType->subquestions : 0;
+        if ($scales > 0 && !empty($this->survey) && $this->survey->isActive) {
             return;
         }
-
-        // Remove subquestions if the question's type doesn't allow subquestions
-        $aSubquestions = Question::model()->findAll("parent_qid=:parent_qid", array("parent_qid" => $this->qid));
+        $aSubquestions = Question::model()->findAll(
+            "parent_qid=:parent_qid AND scale_id>=:scales",
+            array("parent_qid" => $this->qid, "scales" => $scales)
+        );
         if (!empty($aSubquestions)) {
             foreach ($aSubquestions as $oSubquestion) {
                 /* Use delete to delete related model */

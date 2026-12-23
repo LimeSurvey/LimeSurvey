@@ -287,10 +287,21 @@ class QuestionAdministrationController extends LSBaseController
 
         $selectormodeclass = $this->getSelectorModeClass();
 
+        $questionThemes = $this->aData['aQuestionTypeList'];
+        if ($question->survey->isActive) {
+            // An active survey keeps the question type, only its theme can be changed
+            $questionThemes = array_filter(
+                $questionThemes,
+                function ($questionTheme) use ($question) {
+                    return $questionTheme->question_type === $question->type;
+                }
+            );
+        }
+
         $viewData = [
             'oSurvey'                => $question->survey,
             'oQuestion'              => $question,
-            'aQuestionTypeGroups'    => $this->getQuestionTypeGroups($this->aData['aQuestionTypeList']),
+            'aQuestionTypeGroups'    => $this->getQuestionTypeGroups($questionThemes),
             'advancedSettings'       => $advancedSettings,
             'generalSettings'        => $generalSettings,
             'showScriptField'       => $showScriptField,

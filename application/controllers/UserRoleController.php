@@ -194,8 +194,7 @@ class UserRoleController extends LSBaseController
         $oPermissionTemplate = Permissiontemplates::model()->findByPk((int)$ptid);
         $results = $this->applyPermissionFromArray($ptid, $aPermissions);
 
-        $oPermissionTemplate->renewed_last = date('Y-m-d H:i:s');
-        $oPermissionTemplate->save();
+        $oPermissionTemplate->saveAttributes(['renewed_last' => date('Y-m-d H:i:s')]);
 
         $html = $this->renderPartial('/userManagement/partial/permissionsuccess', ['results' => $results], true);
         return $this->renderPartial('/userManagement/partial/json', ["data" => [

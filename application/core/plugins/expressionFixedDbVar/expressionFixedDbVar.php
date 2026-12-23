@@ -80,7 +80,7 @@ class expressionFixedDbVar extends PluginBase
             'type' => 'boolean',
             'label' => 'Add REFURL variable',
             'default' => '0',
-            'column' => 'ipaddr',
+            'column' => 'refurl',
         ),
         'QUOTA_EXIT' => array(
             'type' => 'boolean',

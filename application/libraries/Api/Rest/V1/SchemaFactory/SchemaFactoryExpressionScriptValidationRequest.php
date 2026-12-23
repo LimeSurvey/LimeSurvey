@@ -17,6 +17,8 @@ class SchemaFactoryExpressionScriptValidationRequest
             ->properties(
                 Schema::string('expression'),
                 Schema::integer('questionId'),
+                Schema::boolean('dateLimit')
+                    ->description('Value of date_min/date_max: a year or YYYY-MM-DD date is also valid, outer braces are not allowed'),
                 ...$properties
             );
     }

@@ -25,6 +25,12 @@
   .container {
     max-width : 100%;
   }
+
+  // Small viewports (reflow at 320px): the side padding left hardly any room for the content
+  @media (max-width : 575.98px) {
+    padding-left  : 12px;
+    padding-right : 12px;
+  }
 }
 
 .container .jumbotron {
