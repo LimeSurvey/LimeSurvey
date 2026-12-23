@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   MapContainer,
-  TileLayer,
   Popup,
   Marker as LeafLetMarker,
   useMap,
@@ -10,11 +9,15 @@ import {
 import L from 'leaflet'
 
 import { getAttributeValue } from 'helpers'
+import {
+  DEFAULT_MAP_SERVICE,
+  GOOGLE_MAPS_SERVICE,
+  MapBaseLayer,
+} from 'shared/mapServices'
 
 const DEFAULT_CENTER = [53.61422133647984, 9.972816890552014]
 const DEFAULT_ZOOM = 11
 const DEFAULT_HEIGHT = 300
-const GOOGLE_MAPS_SERVICE = '1'
 
 /**
  * Reads the scalar value of a question attribute.
@@ -49,8 +52,9 @@ const parseLatLng = (value, separator) => {
 }
 
 /**
- * OpenStreetMap map with a draggable marker to pick a location.
+ * Leaflet map with a draggable marker to pick a location.
  * @param {Object} props
+ * @param {string} props.service Mapping service that provides the tiles.
  * @param {string} props.value Stored "lat;lng" value.
  * @param {string} props.defaultCoordinates Default "lat lng" coordinates.
  * @param {number} props.zoom Map zoom level.
@@ -58,6 +62,7 @@ const parseLatLng = (value, separator) => {
  * @param {Function} props.onChange Called with the new "lat;lng" value.
  */
 const LeafletMapComponent = ({
+  service,
   value,
   defaultCoordinates,
   zoom,
@@ -140,7 +145,7 @@ const LeafletMapComponent = ({
       zoom={zoom}
       style={{ height: `${height}px`, width: '100%' }}
     >
-      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+      <MapBaseLayer service={service} />
       <MapClickHandler />
       <MapViewSyncer />
       <LeafLetMarker
@@ -159,7 +164,7 @@ const LeafletMapComponent = ({
 }
 
 /**
- * Map question rendering Google Maps or OpenStreetMap based on the configured service.
+ * Map question rendering Google Maps or a Leaflet map based on the configured service.
  * @param {Object} props
  * @param {Object} props.question Question with its attributes.
  * @param {Object[]} props.values Answer values.
@@ -172,7 +177,7 @@ export const MapQuestion = ({
 }) => {
   const value = values?.[0] || {}
   const locationMapService = String(
-    attributeScalar(attributes.location_mapservice) ?? '100'
+    attributeScalar(attributes.location_mapservice) ?? DEFAULT_MAP_SERVICE
   )
   const zoom =
     Number(attributeScalar(attributes.location_mapzoom)) || DEFAULT_ZOOM
@@ -202,6 +207,7 @@ export const MapQuestion = ({
         ></iframe>
       ) : (
         <LeafletMapComponent
+          service={locationMapService}
           value={value.value}
           defaultCoordinates={defaultCoordinates}
           zoom={zoom}
