@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 
@@ -29,7 +29,12 @@ import { ActiveFilters } from './components/ActiveFilters'
 import { withTimeFrame } from './components/TimeFrame'
 import { TAB_KEYS } from './utils'
 import { ResponsesOverview } from './components/Overview/ResponsesOverview'
-import { panelItemsKeys } from './Sidebars'
+import {
+  getDefaultResultsMenu,
+  getResponsesPanels,
+  isResultsMenuAllowed,
+  panelItemsKeys,
+} from './Sidebars'
 import { RightSideBar } from './Sidebars/RightSideBar'
 import {
   buildQuestionOptions,
@@ -38,7 +43,8 @@ import {
 
 export const Responses = () => {
   const { t } = useTranslation()
-  const { surveyId, menu } = useParams()
+  const { surveyId, panel, menu } = useParams()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const deepLinkResponseId = searchParams.get('id')
   const [pagination, setPagination] = useState(() => ({
@@ -65,6 +71,23 @@ export const Responses = () => {
   const [hasResponsesUpdatePermission] = useAppState(
     STATES.HAS_RESPONSES_UPDATE_PERMISSION
   )
+  const [canViewStatistics = false] = useAppState(
+    STATES.HAS_STATISTICS_READ_PERMISSION
+  )
+  const [canExportResponses = false] = useAppState(
+    STATES.HAS_RESPONSES_EXPORT_PERMISSION
+  )
+  const [canViewResponses = false] = useAppState(
+    STATES.HAS_RESPONSES_LIST_PERMISSION
+  )
+  // The overview and the statistics need the statistics permission, the
+  // responses list the response read permission: Without it, the menu entry
+  // the user may open is shown instead
+  const isMenuAllowed = isResultsMenuAllowed(
+    menu,
+    canViewStatistics,
+    canViewResponses
+  )
   const [, setTopbarConfig] = useAppState(STATES.TOPBAR_CONFIG, {})
   const [, setSiteSettings] = useAppState(STATES.SITE_SETTINGS, {})
   const {
@@ -89,7 +112,10 @@ export const Responses = () => {
     exportResponses,
     isExporting,
     findResponsePageIndex,
-  } = useResponses(surveyId, pagination, sorting, filterSet)
+  } = useResponses(surveyId, pagination, sorting, filterSet, {
+    // Users who may only see the statistics get a refused request
+    enabled: canViewResponses,
+  })
   const locatedDeepLinkRef = useRef(null)
 
   // Responses page isn't wrapped by EditorContextController, so fetch languages here
@@ -149,6 +175,20 @@ export const Responses = () => {
     () => buildQuestionOptions(survey, activeLanguage),
     [survey?.questionGroups, activeLanguage]
   )
+
+  useEffect(() => {
+    // Without a panel, the sidebar opens the first menu entry
+    if (!panel || isMenuAllowed) {
+      return
+    }
+    navigate(
+      {
+        pathname: `/responses/${surveyId}/${getResponsesPanels().results.panel}/${getDefaultResultsMenu(canViewStatistics)}`,
+        search: searchParams.toString(),
+      },
+      { replace: true }
+    )
+  }, [panel, isMenuAllowed, surveyId])
 
   useEffect(() => {
     if (menu === panelItemsKeys.statistics) {
@@ -238,12 +278,17 @@ export const Responses = () => {
   }
 
   // Keep page/size in the URL at all times so links are always shareable.
+  // Not while a refused menu redirects: Setting the search params would
+  // navigate back to it.
   useEffect(() => {
+    if (panel && !isMenuAllowed) {
+      return
+    }
     const next = new URLSearchParams(searchParams)
     next.set('page', String(pagination.pageIndex + 1))
     next.set('size', String(pagination.pageSize))
     setSearchParams(next, { replace: true })
-  }, [pagination.pageIndex, pagination.pageSize])
+  }, [pagination.pageIndex, pagination.pageSize, panel, isMenuAllowed])
 
   const handleResponseModalOpen = (responseId) => {
     const next = new URLSearchParams(searchParams)
@@ -335,21 +380,28 @@ export const Responses = () => {
       showPublishSettings: false,
       showShareButton: false,
       showPreviewButton: false,
-      showExportResponsesButton: tabKey !== TAB_KEYS.STATISTICS,
-      showExportStatisticsButton: tabKey === TAB_KEYS.STATISTICS,
+      // Each export needs its own permission
+      showExportResponsesButton:
+        tabKey !== TAB_KEYS.STATISTICS && canExportResponses,
+      showExportStatisticsButton:
+        tabKey === TAB_KEYS.STATISTICS && canViewStatistics,
       onExportResponsesClick,
       pageName: PAGES.RESPONSES,
     })
-  }, [tabKey, surveyId])
+  }, [tabKey, surveyId, canExportResponses, canViewStatistics])
 
   const renderCurrentMenu = () => {
+    // Waits for the switch to the responses list
+    if (!isMenuAllowed) {
+      return null
+    }
     switch (menu) {
       case panelItemsKeys.overview:
         return (
           <ResponsesOverview
             surveyId={surveyId}
             survey={survey}
-            surveyQuestions={responses.surveyQuestions}
+            surveyQuestions={responses?.surveyQuestions}
           />
         )
       case panelItemsKeys.statistics:
@@ -405,7 +457,7 @@ export const Responses = () => {
           <ResponsesOverview
             surveyId={surveyId}
             survey={survey}
-            surveyQuestions={responses.surveyQuestions}
+            surveyQuestions={responses?.surveyQuestions}
           />
         )
     }
@@ -415,7 +467,7 @@ export const Responses = () => {
   // there are no earlier rows to fall back on, and a loader that never resolves
   // would read as "still working" — so the reason takes its place. The Toaster
   // lives here too, or the message the effect above raises has nowhere to go.
-  if (!survey?.sid || !responses) {
+  if (!survey?.sid || (canViewResponses && !responses)) {
     return (
       <div
         style={{ height: '100vh' }}

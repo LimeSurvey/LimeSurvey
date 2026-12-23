@@ -13,7 +13,7 @@ if ($model->isNewRecord) {
 }
 Yii::app()->getController()->renderPartial(
     '/layouts/partial_modals/modal_header',
-    ['modalTitle' => $modalTitle]
+    ['modalTitle' => $modalTitle, 'modalTitleId' => 'modalTitle-addedit']
 );
 ?>
 
@@ -27,6 +27,7 @@ Yii::app()->getController()->renderPartial(
 
             <div class="mb-3" id="RoleControl--errors">
             </div>
+            <p class="note"><?php echo sprintf(gT('Fields with %s are required.'), '<span class="required">*</span>'); ?></p>
             <?php echo $form->hiddenField($model, 'ptid'); ?>
 
             <?php

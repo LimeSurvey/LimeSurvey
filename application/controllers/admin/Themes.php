@@ -585,6 +585,11 @@ class Themes extends SurveyCommonAction
         $redo    = gT("Redo (Ctrl-Y)", "js");
         $find    = gT("Find (Ctrl-F)", "js");
         $replace = gT("Replace (Ctrl-H)", "js");
+        $editorLabel = gT("Code editor", "js");
+        $editorHelp = gT("Press Enter to start editing and Escape to leave the editor.", "js");
+        $close = gT("Close", "js");
+        $previous = gT("Previous", "js");
+        $next = gT("Next", "js");
         App()->getClientScript()->registerScript(
             "SurveyThemeEditorLanguageData",
             <<<JAVASCRIPT
@@ -592,7 +597,12 @@ surveyThemeEditorLanguageData = {
     undo: "$undo",
     redo: "$redo",
     find: "$find",
-    replace: "$replace"
+    replace: "$replace",
+    editorLabel: "$editorLabel",
+    editorHelp: "$editorHelp",
+    close: "$close",
+    previous: "$previous",
+    next: "$next"
 };
 JAVASCRIPT
             ,
@@ -756,8 +766,9 @@ JAVASCRIPT
                 $mkdirresult = mkdir_p($newdirname);
 
                 if ($mkdirresult == 1) {
-                    // We just copy the whole directory structure, but only the xml and image files
-                    $oFileHelper->copyDirectory($copydirname, $newdirname, array('fileTypes' => array('xml', 'png', 'jpg', 'svg'), 'newDirMode' => 0755));
+                    // We just copy the whole directory structure, but only the xml and image files.
+                    // The home screen icon is not copied: The new theme inherits it from its parent until an own one is uploaded.
+                    $oFileHelper->copyDirectory($copydirname, $newdirname, array('fileTypes' => array('xml', 'png', 'jpg', 'svg'), 'exclude' => array('/files/home-screen-icon-192.png'), 'newDirMode' => 0755));
                     //TemplateConfiguration::removeAllNodes($newdirname);
                     TemplateManifest::extendsConfig($copydir, $newname);
                     TemplateManifest::importManifest($newname, ['extends' => $copydir]);
