@@ -236,5 +236,10 @@
             box-shadow    : none !important;
             @include state-border(1px, $grape75);
         }
+        // Keyboard focus: same clearly visible outline as the other controls of the question explorer
+        &.btn:focus-visible {
+            outline: 2px solid $grape90;
+            outline-offset: 2px;
+        }
     }
 }
