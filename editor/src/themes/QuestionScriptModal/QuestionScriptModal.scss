@@ -17,9 +17,14 @@
     margin-bottom: 24px;
   }
 
-  // Language tabs
+  .question-script-tabs {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
   .question-script-tab {
     @include reg16;
+    white-space: nowrap;
     background-color: $g-200;
     border: 0;
     border-top: 2px solid transparent;
@@ -39,6 +44,7 @@
   }
 
   .question-script-preview {
+    flex-shrink: 0;
     align-items: center;
     background-color: $g-200;
     border: 0;
