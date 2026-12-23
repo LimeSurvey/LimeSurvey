@@ -97,6 +97,10 @@ $(document).ready(function () {
                 });
                 $dotsContainer.append($dot);
             });
+            $dotsContainer.attr({
+                role: "tablist",
+                "aria-label": $dotsContainer.attr("data-label"),
+            });
         }
 
         /**
