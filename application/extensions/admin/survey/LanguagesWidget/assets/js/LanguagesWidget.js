@@ -166,12 +166,24 @@ $.fn.select2.amd.define(
 
           if (evt.key === 'Enter' || evt.key === ' ' || evt.keyCode === 13 || evt.keyCode === 32) {
             evt.preventDefault();
-            evt.stopPropagation();
-            $(this).trigger('click');
+          }
+          evt.stopPropagation();
+        }
+      );
+
+      this.$selection.on(
+        'keyup',
+        '.select2-selection__choice__remove',
+        function (evt) {
+          if (self.options.get('disabled')) {
             return;
           }
 
-          evt.stopPropagation();
+          if (evt.key === 'Enter' || evt.key === ' ' || evt.keyCode === 13 || evt.keyCode === 32) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            $(this).trigger('click');
+          }
         }
       );
 
