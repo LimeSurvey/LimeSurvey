@@ -5,7 +5,7 @@ namespace ls\tests\unit\helpers;
 use ls\tests\TestBaseClass;
 
 /**
- * Imports of non-well-formed XML files report an import error.
+ * Imports of damaged or incomplete XML files report an import error or warning.
  */
 class ImportInvalidXmlTest extends TestBaseClass
 {
@@ -216,6 +216,139 @@ class ImportInvalidXmlTest extends TestBaseClass
             ->from(\Survey::model()->findByPk($result['newsid'])->responsesTableName)
             ->queryColumn();
         $this->assertSame([], $responseIds);
+    }
+
+    /**
+     * A label set file without a label set section returns an import error.
+     *
+     * @return void
+     */
+    public function testLabelSetFileWithoutLabelSetsReturnsError(): void
+    {
+        $file = $this->createTempFile('lsl', '<?xml version="1.0" encoding="UTF-8"?><document><LimeSurveyDocType>Label set</LimeSurveyDocType></document>');
+
+        $result = XMLImportLabelsets($file, ['checkforduplicates' => 'off']);
+
+        $this->assertSame('This is not a valid LimeSurvey label set structure XML file.', $result['fatalerror']);
+    }
+
+    /**
+     * Responses that cannot be saved are skipped and reported as one warning, the other responses are imported.
+     *
+     * @return void
+     */
+    public function testArchiveWithUnsavableResponseImportsOtherResponses(): void
+    {
+        $archive = $this->createArchive(
+            ['survey_368399_responses.lsr' => $this->createResponsesXml([1, 1, 3])],
+            false
+        );
+
+        $result = importSurveyFile($archive, false);
+        $this->assertNotEmpty($result['newsid']);
+        $this->deleteSurveyAfterTest($result['newsid']);
+
+        $this->assertArrayNotHasKey('error', $result);
+        $this->assertSame(2, $result['responses']);
+        $this->assertContains('1 responses cannot be inserted or updated.', $result['importwarnings']);
+        $responseIds = \Yii::app()->db->createCommand()
+            ->select('id')
+            ->from(\Survey::model()->findByPk($result['newsid'])->responsesTableName)
+            ->order('id')
+            ->queryColumn();
+        $this->assertEquals([1, 3], $responseIds);
+    }
+
+    /**
+     * Timings that cannot be saved are skipped and reported as one warning, the other timings are imported.
+     *
+     * @return void
+     */
+    public function testArchiveWithUnsavableTimingsImportsOtherTimings(): void
+    {
+        $archive = $this->createArchive(
+            [
+                'survey_368399_responses.lsr' => $this->createResponsesXml([1, 2]),
+                'survey_368399_timings.lsi' => '<?xml version="1.0" encoding="UTF-8"?><document><LimeSurveyDocType>Timings</LimeSurveyDocType>'
+                    . '<languages><language>en</language></languages><timings><fields><fieldname>id</fieldname></fields>'
+                    . '<rows><row><id>1</id></row><row><id>1</id></row><row><id>2</id></row></rows></timings></document>',
+            ],
+            true
+        );
+
+        $result = importSurveyFile($archive, false);
+        $this->assertNotEmpty($result['newsid']);
+        $this->deleteSurveyAfterTest($result['newsid']);
+
+        $this->assertArrayNotHasKey('error', $result);
+        $this->assertContains('1 timing entries could not be imported.', $result['importwarnings']);
+        $timingIds = \Yii::app()->db->createCommand()
+            ->select('id')
+            ->from('{{timings_' . $result['newsid'] . '}}')
+            ->order('id')
+            ->queryColumn();
+        $this->assertEquals([1, 2], $timingIds);
+    }
+
+    /**
+     * Participants of a file without a field list are imported into the existing columns.
+     *
+     * @return void
+     */
+    public function testArchiveWithParticipantsWithoutFieldListImportsParticipants(): void
+    {
+        $archive = $this->createArchive(
+            ['survey_368399_tokens.lst' => '<?xml version="1.0" encoding="UTF-8"?><document><LimeSurveyDocType>Tokens</LimeSurveyDocType>'
+                . '<tokens><rows><row><tid>1</tid><firstname>Ada</firstname></row></rows></tokens></document>'],
+            false
+        );
+
+        $result = importSurveyFile($archive, false);
+        $this->assertNotEmpty($result['newsid']);
+        $this->deleteSurveyAfterTest($result['newsid']);
+
+        $this->assertSame(1, $result['tokens']);
+        $this->assertSame('Ada', \Token::model($result['newsid'])->findByPk(1)->firstname);
+    }
+
+    /**
+     * Participant and timings files without entries import as empty files.
+     *
+     * @return void
+     */
+    public function testArchiveWithEmptyParticipantAndTimingsFilesImportsSurvey(): void
+    {
+        $archive = $this->createArchive(
+            [
+                'survey_368399_tokens.lst' => '<?xml version="1.0" encoding="UTF-8"?><document><LimeSurveyDocType>Tokens</LimeSurveyDocType>'
+                    . '<tokens><fields><fieldname>tid</fieldname></fields></tokens></document>',
+                'survey_368399_timings.lsi' => '<?xml version="1.0" encoding="UTF-8"?><document><LimeSurveyDocType>Timings</LimeSurveyDocType></document>',
+            ],
+            true
+        );
+
+        $result = importSurveyFile($archive, false);
+        $this->assertNotEmpty($result['newsid']);
+        $this->deleteSurveyAfterTest($result['newsid']);
+
+        $this->assertArrayNotHasKey('error', $result);
+        $this->assertSame(0, $result['tokens']);
+    }
+
+    /**
+     * Builds the content of a well-formed response file.
+     *
+     * @param int[] $responseIds ID of each response row
+     * @return string The XML
+     */
+    private function createResponsesXml(array $responseIds): string
+    {
+        $rows = '';
+        foreach ($responseIds as $responseId) {
+            $rows .= "<row><id>$responseId</id><submitdate>1980-01-01 00:00:00</submitdate><lastpage>1</lastpage><startlanguage>en</startlanguage></row>";
+        }
+        return '<?xml version="1.0" encoding="UTF-8"?><document><LimeSurveyDocType>Responses</LimeSurveyDocType><DBVersion>632</DBVersion>'
+            . "<languages><language>en</language></languages><responses><rows>$rows</rows></responses></document>";
     }
 
     /**

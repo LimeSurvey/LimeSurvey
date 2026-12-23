@@ -1244,7 +1244,7 @@ function XMLImportQuestion($sFullFilePath, $iNewSID, $iNewGID, $options = array(
 function XMLImportLabelsets($sFullFilePath, $options)
 {
     $xml = loadXMLImportFile($sFullFilePath);
-    if ($xml === null || $xml->LimeSurveyDocType != 'Label set') {
+    if ($xml === null || $xml->LimeSurveyDocType != 'Label set' || !isset($xml->labelsets->rows)) {
         return ['fatalerror' => gT('This is not a valid LimeSurvey label set structure XML file.')];
     }
     $aLSIDReplacements = $results = [];
@@ -1561,7 +1561,7 @@ function importSurveyFile($sFullFilePath, $bTranslateLinksFields, $sNewSurveyNam
                         unset($aResponseImportResults['error']);
                     }
                     $aImportResults = array_merge($aResponseImportResults, $aImportResults);
-                    $aImportResults['importwarnings'] = array_merge($aImportResults['importwarnings'], $aResponseImportResults['warnings'] ?? []);
+                    $aImportResults['importwarnings'] = array_merge($aImportResults['importwarnings'], $aResponseImportResults['warnings']);
                     unlink(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename);
                     break;
                 }
@@ -1599,10 +1599,11 @@ function importSurveyFile($sFullFilePath, $bTranslateLinksFields, $sNewSurveyNam
                     $aTimingsImportResults = XMLImportTimings(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename, $aImportResults['newsid'], $aImportResults['FieldReMap']);
                     if (!empty($aTimingsImportResults['error'])) {
                         // The survey is already imported: Report the invalid timings file as a warning
-                        $aImportResults['importwarnings'][] = $aTimingsImportResults['error'];
+                        $aTimingsImportResults['warnings'][] = $aTimingsImportResults['error'];
                         unset($aTimingsImportResults['error']);
                     }
                     $aImportResults = array_merge($aTimingsImportResults, $aImportResults);
+                    $aImportResults['importwarnings'] = array_merge($aImportResults['importwarnings'], $aTimingsImportResults['warnings']);
                     unlink(Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . $filename);
                     break;
                 }
@@ -4042,7 +4043,7 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
         return $results;
     }
 
-    if (!isset($xml->tokens->fields)) {
+    if (!isset($xml->tokens->rows)) {
         $results['tokens'] = 0;
         return $results;
     }
@@ -4050,7 +4051,7 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
     $results['tokens'] = 0;
     $results['tokenfieldscreated'] = 0;
 
-    if ($sCreateMissingAttributeFields) {
+    if ($sCreateMissingAttributeFields && isset($xml->tokens->fields->fieldname)) {
         // Get a list with all fieldnames in the XML
         $aXLMFieldNames = array();
         foreach ($xml->tokens->fields->fieldname as $sFieldName) {
@@ -4105,12 +4106,12 @@ function XMLImportTokens($sFullFilePath, $iSurveyID, $sCreateMissingAttributeFie
 
 /**
  * Imports responses from a LimeSurvey response data XML file (.lsr).
+ * Responses that cannot be saved are skipped, and their number is reported as a warning.
  *
  * @param string $sFullFilePath Full path of the .lsr file
  * @param integer $iSurveyID Survey ID whose response table receives the data
  * @param array $aFieldReMap Map of old field names to new field names after the survey import
  * @return array Number of imported responses and warnings, or 'error' if the file is not a valid response data file
- * @throws Exception If a response cannot be saved
  */
 function XMLImportResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
 {
@@ -4121,6 +4122,7 @@ function XMLImportResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
     $results = [];
     $results['responses'] = 0;
     $results['warnings'] = [];
+    $iFailedResponses = 0;
     // Check the whole file first, so no response of a damaged file is imported
     if (!isValidXMLImportFile($sFullFilePath, 'Responses')) {
         $results['error'] = gT("This is not a valid response data XML file.");
@@ -4130,7 +4132,7 @@ function XMLImportResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
 
     $oXMLReader = new XMLReader();
     $oXMLReader->open($sFullFilePath);
- 
+
     $rankings = [];
     foreach ($survey->questions as $q) {
         if ((!$q->parent_qid) && ($q->type === Question::QT_R_RANKING)) {
@@ -4244,15 +4246,19 @@ function XMLImportResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
                             if (!$response->encryptSave()) {
                                 throw new Exception("Failed to save response data.");
                             }
+                            $results['responses']++;
                         } catch (Exception $e) {
-                            throw new Exception(gT("Error") . ": Failed to insert data in response table<br />");
+                            Yii::log('Response not imported: ' . $e->getMessage(), CLogger::LEVEL_ERROR, 'application.helpers.admin.import');
+                            $iFailedResponses++;
                         }
-                        $results['responses']++;
                     }
                 }
             }
         }
         $oXMLReader->close();
+        if ($iFailedResponses > 0) {
+            $results['warnings'][] = sprintf(gT("%s responses cannot be inserted or updated."), $iFailedResponses);
+        }
 
         switchMSSQLIdentityInsert('responses_' . $iSurveyID, false);
         if (Yii::app()->db->getDriverName() == 'pgsql') {
@@ -4589,11 +4595,12 @@ function CSVImportResponses($sFullFilePath, $iSurveyId, $aOptions = array())
 
 /**
  * Imports response timings from a LimeSurvey timings data XML file (.lsi).
+ * Timings that cannot be saved are skipped, and their number is reported as a warning.
  *
  * @param string $sFullFilePath Full path of the .lsi file
  * @param integer $iSurveyID Survey ID whose timings table receives the data
  * @param array $aFieldReMap Map of old field names to new field names after the survey import
- * @return array Number of imported timing rows, or 'error' if the file is not a valid timings data file
+ * @return array Number of imported timing rows and warnings, or 'error' if the file is not a valid timings data file
  */
 function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
 {
@@ -4601,6 +4608,7 @@ function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
 
     $xml = loadXMLImportFile($sFullFilePath);
     $results = [];
+    $results['warnings'] = [];
     if ($xml === null || $xml->LimeSurveyDocType != 'Timings') {
         $results['error'] = gT("This is not a valid timings data XML file.");
         return $results;
@@ -4610,8 +4618,10 @@ function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
 
     $aLanguagesSupported = array();
 
-    foreach ($xml->languages->language as $language) {
-        $aLanguagesSupported[] = (string) $language;
+    if (isset($xml->languages->language)) {
+        foreach ($xml->languages->language as $language) {
+            $aLanguagesSupported[] = (string) $language;
+        }
     }
 
     $results['languages'] = count($aLanguagesSupported);
@@ -4619,6 +4629,7 @@ function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
     if (!isset($xml->timings->rows)) {
         return $results;
     }
+    $iFailedTimings = 0;
     switchMSSQLIdentityInsert('timings_' . $iSurveyID, true);
     foreach ($xml->timings->rows->row as $row) {
         $insertdata = array();
@@ -4638,11 +4649,18 @@ function XMLImportTimings($sFullFilePath, $iSurveyID, $aFieldReMap = array())
             $insertdata[$key] = (string) $value;
         }
 
-        if (!SurveyTimingDynamic::model($iSurveyID)->insertRecords($insertdata)) {
-            throw new Exception(gT("Error") . ": Failed to insert timings data");
+        try {
+            if (!SurveyTimingDynamic::model($iSurveyID)->insertRecords($insertdata)) {
+                throw new Exception("Failed to save timings data.");
+            }
+            $results['responses']++;
+        } catch (Exception $e) {
+            Yii::log('Timings not imported: ' . $e->getMessage(), CLogger::LEVEL_ERROR, 'application.helpers.admin.import');
+            $iFailedTimings++;
         }
-
-        $results['responses']++;
+    }
+    if ($iFailedTimings > 0) {
+        $results['warnings'][] = sprintf(gT("%s timing entries could not be imported."), $iFailedTimings);
     }
     switchMSSQLIdentityInsert('timings_' . $iSurveyID, false);
     return $results;
