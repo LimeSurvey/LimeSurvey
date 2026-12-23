@@ -236,6 +236,17 @@
   &--error {
     border-left-color: $danger;
   }
+
+  &--warning {
+    border-left-color: $warning;
+    font-size: 14px;
+    max-width: 560px;
+  }
+
+  &__list {
+    margin: 4px 0 0;
+    padding-left: 20px;
+  }
 }
 
 @media (max-width: 767px) {

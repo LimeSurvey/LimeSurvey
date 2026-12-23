@@ -243,6 +243,26 @@ class QuestionImportTest extends TestBaseClass
     }
 
     /**
+     * The warnings come HTML encoded from the classic import and are given as plain text.
+     *
+     * @return void
+     */
+    public function testEncodedWarningsGivePlainText(): void
+    {
+        $command = $this->makeCommand($this->mockSurvey(false), $this->mockGroup(true), $this->mockPermission(true));
+        $command->importResult = [
+            'newqid' => '77',
+            'importwarnings' => ['Question code Q&amp;1 was updated to &quot;Q2&quot;.'],
+        ];
+        $response = $command->run(new Request(['_id' => 123, 'gid' => 5]));
+
+        $this->assertSame(
+            ['Question code Q&1 was updated to "Q2".'],
+            $response->getData()['importwarnings']
+        );
+    }
+
+    /**
      * Each toggle sets its own option (the classic import used autorename for both).
      *
      * @return void

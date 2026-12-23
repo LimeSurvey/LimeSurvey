@@ -38,7 +38,7 @@ export const getImportQuestionErrorMessage = (error) =>
  * @param {number} props.maxFileSize The largest file the server accepts, in bytes.
  * @param {boolean} props.isWaitingForSave Whether changes are still being saved: The survey can't be reloaded until then.
  * @param {Function} props.onImport Imports the question, resolves with the endpoint's result.
- * @param {Function} props.onImported Called with the endpoint's result after a successful import.
+ * @param {Function} props.onImported Called with the endpoint's result after a successful import; the dialog waits while it runs.
  * @param {Function} props.onHide Called when the dialog is closed without importing.
  * @param {Function} props.onExited Called once the dialog is closed, to move the focus.
  * @returns {JSX.Element} The dialog.
@@ -120,8 +120,9 @@ export const ImportQuestionModal = ({
   const handleSubmit = async () => {
     setSubmitting(true)
     setImportError('')
+    let result
     try {
-      const result = await onImport({
+      result = await onImport({
         autoRename,
         convertResourceLinks,
         file,
@@ -130,11 +131,15 @@ export const ImportQuestionModal = ({
       if (!result?.newqid) {
         throw new Error('The import completed without a new question ID.')
       }
-      setSubmitting(false)
-      onImported(result)
     } catch (error) {
       setSubmitting(false)
       setImportError(getImportQuestionErrorMessage(error))
+      return
+    }
+    try {
+      await onImported(result)
+    } finally {
+      setSubmitting(false)
     }
   }
 

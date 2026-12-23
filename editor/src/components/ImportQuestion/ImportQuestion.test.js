@@ -16,6 +16,11 @@ let mockAppStateValues = {}
 const mockSetAppState = jest.fn()
 let mockOperations = []
 const mockImportQuestion = jest.fn()
+const mockFetchSurvey = jest.fn()
+const mockSetFocused = jest.fn()
+const mockClearSurveyRequestTimestamp = jest.fn()
+const mockShowSuccess = jest.fn()
+const mockShowWarnings = jest.fn()
 
 jest.mock('hooks/useAppState', () => ({
   useAppState: (key, initValue) => [
@@ -24,7 +29,20 @@ jest.mock('hooks/useAppState', () => ({
   ],
 }))
 jest.mock('hooks/useSurvey', () => ({
-  useSurvey: () => ({ survey: mockSurvey, language: 'en' }),
+  useSurvey: () => ({
+    survey: mockSurvey,
+    language: 'en',
+    fetchSurvey: mockFetchSurvey,
+  }),
+}))
+jest.mock('hooks/useSurveyRequestTimestamp', () => ({
+  useSurveyRequestTimestamp: () => ({
+    clearSurveyRequestTimestamp: mockClearSurveyRequestTimestamp,
+  }),
+}))
+jest.mock('./importQuestionNotifications', () => ({
+  showQuestionImportSuccess: () => mockShowSuccess(),
+  showQuestionImportWarnings: (warnings) => mockShowWarnings(warnings),
 }))
 jest.mock('hooks/useBuffer', () => ({
   useBuffer: () => ({
@@ -32,7 +50,7 @@ jest.mock('hooks/useBuffer', () => ({
   }),
 }))
 jest.mock('hooks/useFocused', () => ({
-  useFocused: () => ({ groupIndex: undefined }),
+  useFocused: () => ({ groupIndex: undefined, setFocused: mockSetFocused }),
 }))
 jest.mock('hooks/useQuestionImportService', () => ({
   useQuestionImportService: () => ({ importQuestion: mockImportQuestion }),
@@ -51,6 +69,11 @@ describe('ImportQuestion', () => {
     mockOperations = []
     mockSetAppState.mockReset()
     mockImportQuestion.mockReset()
+    mockFetchSurvey.mockReset()
+    mockSetFocused.mockReset()
+    mockClearSurveyRequestTimestamp.mockReset()
+    mockShowSuccess.mockReset()
+    mockShowWarnings.mockReset()
     opener = document.createElement('button')
     opener.dataset.inserterOpener = ':r5:'
     document.body.appendChild(opener)
@@ -80,15 +103,30 @@ describe('ImportQuestion', () => {
     expect(screen.queryByText('Not saved yet')).toBeNull()
   })
 
-  test('imports into the survey and closes', async () => {
-    mockImportQuestion.mockResolvedValue({ newqid: 77 })
-    render(<ImportQuestion surveyId={123456} />)
+  const reloadedQuestion = { qid: 77, title: 'Q77' }
+  const reloadedSurvey = {
+    ...mockSurvey,
+    questionGroups: [
+      { gid: 5, questions: [{ qid: 70 }] },
+      { gid: '6', questions: [{ qid: 71 }, reloadedQuestion] },
+    ],
+  }
 
+  const importFile = async () => {
     const file = new File(['question'], 'question.lsq')
     await userEvent.upload(await screen.findByLabelText('Select file'), file)
     await userEvent.click(
       screen.getByRole('button', { name: 'Import question' })
     )
+    return file
+  }
+
+  test('imports into the survey, reloads it, selects the question and closes', async () => {
+    mockImportQuestion.mockResolvedValue({ newqid: 77, importwarnings: [] })
+    mockFetchSurvey.mockResolvedValue({ survey: reloadedSurvey })
+    render(<ImportQuestion surveyId={123456} />)
+
+    const file = await importFile()
 
     expect(mockImportQuestion).toHaveBeenCalledWith({
       autoRename: true,
@@ -97,10 +135,82 @@ describe('ImportQuestion', () => {
       gid: 5,
       surveyId: 123456,
     })
-    expect(mockSetAppState).toHaveBeenCalledWith(
-      STATES.IS_IMPORTING_QUESTION,
-      false
+    await waitFor(() =>
+      expect(mockSetAppState).toHaveBeenCalledWith(
+        STATES.IS_IMPORTING_QUESTION,
+        false
+      )
     )
+    expect(mockClearSurveyRequestTimestamp).toHaveBeenCalledWith(123456)
+    expect(mockFetchSurvey).toHaveBeenCalledWith(123456)
+    expect(mockSetFocused).toHaveBeenCalledWith(reloadedQuestion, 1, 1)
+    expect(mockShowSuccess).toHaveBeenCalledTimes(1)
+    expect(mockShowWarnings).not.toHaveBeenCalled()
+  })
+
+  test('shows the import warnings', async () => {
+    const warnings = ['Question code Q1 was updated to Q2.']
+    mockImportQuestion.mockResolvedValue({
+      newqid: 77,
+      importwarnings: warnings,
+    })
+    mockFetchSurvey.mockResolvedValue({ survey: reloadedSurvey })
+    render(<ImportQuestion surveyId={123456} />)
+
+    await importFile()
+
+    await waitFor(() => expect(mockShowWarnings).toHaveBeenCalledWith(warnings))
+    expect(mockShowSuccess).toHaveBeenCalledTimes(1)
+    expect(mockFetchSurvey.mock.invocationCallOrder[0]).toBeLessThan(
+      mockShowSuccess.mock.invocationCallOrder[0]
+    )
+  })
+
+  test('focuses the imported question once closed', async () => {
+    mockImportQuestion.mockResolvedValue({ newqid: 77 })
+    mockFetchSurvey.mockResolvedValue({ survey: reloadedSurvey })
+    const questionElement = document.createElement('div')
+    questionElement.id = '77-question'
+    document.body.appendChild(questionElement)
+    const { rerender } = render(<ImportQuestion surveyId={123456} />)
+
+    await importFile()
+    await waitFor(() =>
+      expect(mockSetAppState).toHaveBeenCalledWith(
+        STATES.IS_IMPORTING_QUESTION,
+        false
+      )
+    )
+    mockAppStateValues[STATES.IS_IMPORTING_QUESTION] = false
+    rerender(<ImportQuestion surveyId={123456} />)
+
+    await waitFor(() => expect(questionElement).toHaveFocus())
+    expect(opener).not.toHaveFocus()
+
+    questionElement.blur()
+    expect(questionElement).not.toHaveAttribute('tabindex')
+    questionElement.remove()
+  })
+
+  test('closes and focuses the add button when the survey reload fails', async () => {
+    mockImportQuestion.mockResolvedValue({ newqid: 77 })
+    mockFetchSurvey.mockRejectedValue(new Error('Network Error'))
+    const { rerender } = render(<ImportQuestion surveyId={123456} />)
+
+    await importFile()
+    await waitFor(() =>
+      expect(mockSetAppState).toHaveBeenCalledWith(
+        STATES.IS_IMPORTING_QUESTION,
+        false
+      )
+    )
+    expect(mockSetFocused).not.toHaveBeenCalled()
+    expect(mockShowSuccess).toHaveBeenCalledTimes(1)
+
+    mockAppStateValues[STATES.IS_IMPORTING_QUESTION] = false
+    rerender(<ImportQuestion surveyId={123456} />)
+
+    await waitFor(() => expect(opener).toHaveFocus())
   })
 
   test('closes with Cancel and focuses the add button that opened the inserter', async () => {

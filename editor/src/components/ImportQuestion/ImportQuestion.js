@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 
 import {
   useAppState,
@@ -6,13 +6,36 @@ import {
   useFocused,
   useQuestionImportService,
   useSurvey,
+  useSurveyRequestTimestamp,
 } from 'hooks'
-import { STATES } from 'helpers'
+import { getQuestionById, STATES } from 'helpers'
 import { focusQuestionInserterOpener } from 'components/Survey/AddQuestion/AddQuestion'
 
 import { ImportQuestionModal } from './ImportQuestionModal'
+import {
+  showQuestionImportSuccess,
+  showQuestionImportWarnings,
+} from './importQuestionNotifications'
 
 const isSavedGroup = (group) => Number.isInteger(Number(group?.gid))
+
+/**
+ * Moves the keyboard focus to a question of the survey.
+ * @param {number} qid The id of the question.
+ * @returns {boolean} Whether the question was found.
+ */
+const focusQuestion = (qid) => {
+  const element = document.getElementById(`${qid}-question`)
+  if (!element) {
+    return false
+  }
+  element.setAttribute('tabindex', '-1')
+  element.addEventListener('blur', () => element.removeAttribute('tabindex'), {
+    once: true,
+  })
+  element.focus({ preventScroll: true })
+  return true
+}
 
 /**
  * Opens the question import dialog when the question inserter asks for it.
@@ -21,9 +44,10 @@ const isSavedGroup = (group) => Number.isInteger(Number(group?.gid))
  * @returns {JSX.Element} The dialog.
  */
 export const ImportQuestion = ({ surveyId }) => {
-  const { survey, language } = useSurvey(surveyId)
+  const { survey, language, fetchSurvey } = useSurvey(surveyId)
   const { operationsBuffer } = useBuffer()
-  const { groupIndex } = useFocused()
+  const { groupIndex, setFocused } = useFocused()
+  const { clearSurveyRequestTimestamp } = useSurveyRequestTimestamp()
   const questionImportService = useQuestionImportService()
   const [isImportingQuestion, setIsImportingQuestion] = useAppState(
     STATES.IS_IMPORTING_QUESTION,
@@ -42,6 +66,7 @@ export const ImportQuestion = ({ surveyId }) => {
     false
   )
   const [siteSettings = {}] = useAppState(STATES.SITE_SETTINGS, {})
+  const importedQuestionId = useRef(null)
 
   const questionGroups = survey?.questionGroups ?? []
   const groupOptions = useMemo(
@@ -60,8 +85,34 @@ export const ImportQuestion = ({ surveyId }) => {
 
   const close = () => setIsImportingQuestion(false)
 
+  const handleImported = async ({ newqid, importwarnings }) => {
+    try {
+      clearSurveyRequestTimestamp(surveyId)
+      const data = await fetchSurvey(surveyId)
+      const { question, groupIndex, questionIndex } = getQuestionById(
+        newqid,
+        data?.survey
+      )
+      if (question) {
+        importedQuestionId.current = question.qid
+        setFocused(question, groupIndex, questionIndex)
+      }
+    } catch {
+      // The question is saved: It shows with the next reload of the survey
+    }
+    if (importwarnings?.length) {
+      showQuestionImportWarnings(importwarnings)
+    }
+    showQuestionImportSuccess()
+    close()
+  }
+
   const returnFocus = () => {
-    focusQuestionInserterOpener(inserterOpener)
+    const qid = importedQuestionId.current
+    importedQuestionId.current = null
+    if (!qid || !focusQuestion(qid)) {
+      focusQuestionInserterOpener(inserterOpener)
+    }
     setInserterOpener(null)
   }
 
@@ -75,7 +126,7 @@ export const ImportQuestion = ({ surveyId }) => {
       onImport={(options) =>
         questionImportService.importQuestion({ ...options, surveyId })
       }
-      onImported={close}
+      onImported={handleImported}
       onHide={close}
       onExited={returnFocus}
     />

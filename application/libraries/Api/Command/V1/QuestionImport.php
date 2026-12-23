@@ -153,7 +153,10 @@ class QuestionImport implements CommandInterface
             return $this->responseFactory->makeSuccess([
                 'newqid' => (int) $result['newqid'],
                 'gid' => $groupId,
-                'importwarnings' => array_values($result['importwarnings'] ?? []),
+                'importwarnings' => array_map(
+                    fn($warning) => $this->toPlainText((string) $warning),
+                    array_values($result['importwarnings'] ?? [])
+                ),
             ]);
         } catch (\Throwable $exception) {
             \Yii::log((string) $exception, \CLogger::LEVEL_ERROR, __METHOD__);

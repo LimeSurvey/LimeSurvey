@@ -106,6 +106,27 @@ describe('ImportQuestionModal', () => {
     expect(onImported).toHaveBeenCalledWith(result)
   })
 
+  test('stays busy until the work after the import is done', async () => {
+    const user = userEvent.setup()
+    let finishImported
+    const onImport = jest.fn().mockResolvedValue({ newqid: 77 })
+    const onImported = jest.fn(
+      () => new Promise((resolve) => (finishImported = resolve))
+    )
+    await renderModal({ onImport, onImported })
+
+    await selectFile(user, questionFile())
+    await user.click(submitButton())
+
+    await waitFor(() => expect(onImported).toHaveBeenCalled())
+    expect(submitButton()).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+
+    await act(async () => finishImported())
+
+    expect(submitButton()).toBeEnabled()
+  })
+
   test('sends the options switched to No', async () => {
     const user = userEvent.setup()
     const onImport = jest.fn().mockResolvedValue({ newqid: 77 })
