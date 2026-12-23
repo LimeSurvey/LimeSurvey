@@ -1,6 +1,7 @@
 <?php
 
 use LimeSurvey\Models\Services\QuestionAggregateService;
+use LimeSurvey\Models\Services\QuestionTypeRegistry;
 use LimeSurvey\Models\Services\SurveyDetailService;
 use LimeSurvey\Models\Services\Exception\{
     NotFoundException,
@@ -2552,15 +2553,18 @@ class QuestionAdministrationController extends LSBaseController
     }
 
     /**
-     * @todo document me
+     * Returns the general settings of a question for the classic editor, from the data set of its question type.
+     * A type that no active plugin adds (e.g. the type of a deactivated plugin) gets the general settings of
+     * the core type its answers are stored like.
      *
-     * @param int $iQuestionId
-     * @param string $sQuestionType
-     * @param int $gid
-     * @param string $questionThemeName
+     * @param int|null $iQuestionId the question ID, null for a new question
+     * @param string|null $sQuestionType the question type code, null for the type of the question
+     * @param int|null $gid the question group ID, null to keep the group of the question
+     * @param string|null $questionThemeName the question theme name, null for the theme of the question
      *
-     * @return void|array
+     * @return array the general settings
      * @throws CException
+     * @throws InvalidArgumentException If the question type is unknown and its answers aren't stored like a core type
      */
     private function getGeneralOptions(
         $iQuestionId = null,
@@ -2569,10 +2573,18 @@ class QuestionAdministrationController extends LSBaseController
         $questionThemeName = null
     ) {
         $oQuestion = $this->getQuestionObject($iQuestionId, $sQuestionType, $gid, $questionThemeName);
-        $result = $oQuestion
-            ->getDataSetObject()
-            ->getGeneralSettingsArray($oQuestion->qid, $sQuestionType, null, $questionThemeName);
-        return $result;
+        try {
+            $dataSet = $oQuestion->getDataSetObject();
+        } catch (InvalidArgumentException $exception) {
+            // A type that no active plugin adds, e.g. the type of a deactivated plugin: The general settings of the
+            // core type its answers are stored like, see QuestionTypeRegistry::getStorageType()
+            $storageType = (new QuestionTypeRegistry())->getStorageType((string) $oQuestion->type);
+            if ($storageType === (string) $oQuestion->type) {
+                throw $exception;
+            }
+            $dataSet = $oQuestion->getDataSetObject($storageType);
+        }
+        return $dataSet->getGeneralSettingsArray($oQuestion->qid, $sQuestionType, null, $questionThemeName);
     }
 
     /**

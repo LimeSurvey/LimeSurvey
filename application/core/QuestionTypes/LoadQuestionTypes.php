@@ -48,6 +48,8 @@ class LoadQuestionTypes
      *
      * @param string|null $type Question type code
      * @return void
+     * @throws InvalidArgumentException If the import alias of the type is invalid, e.g. a plugin type whose alias
+     *      root isn't set: The callers handle it like a missing class, see QuestionTypeRegistry::getImplementationClass()
      */
     public static function load($type)
     {
@@ -55,7 +57,19 @@ class LoadQuestionTypes
         if ($implementation === null) {
             Yii::import('questiontypes.DummyQuestion.*');
         } elseif (!empty($implementation['import'])) {
-            Yii::import($implementation['import']);
+            try {
+                Yii::import($implementation['import']);
+            } catch (CException $exception) {
+                throw new InvalidArgumentException(
+                    sprintf(
+                        'The classes of question type "%s" can not be imported: %s',
+                        (string) $type,
+                        $exception->getMessage()
+                    ),
+                    0,
+                    $exception
+                );
+            }
         }
     }
 }

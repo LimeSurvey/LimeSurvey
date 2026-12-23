@@ -3525,8 +3525,8 @@ class LimeExpressionManager
 
         $this->multiflexiAnswers = [];
         $questionTypeRegistry = new \LimeSurvey\Models\Services\QuestionTypeRegistry();
-        /** @var array<string, bool> question type => whether it exists, see QuestionTypeRegistry::has() */
-        $knownQuestionTypes = [];
+        /** @var array<string, bool> question type => whether it can be shown, see QuestionTypeRegistry::canBeRendered() */
+        $renderableQuestionTypes = [];
         foreach ($fieldmap as $fielddata) {
             if (!isset($fielddata['fieldname']) || !preg_match('#^Q\d+#', $fielddata['fieldname'])) {
                 continue;   // not an SGQA value
@@ -3538,13 +3538,14 @@ class LimeExpressionManager
                 continue;
             }
             $mandatory = $fielddata['mandatory'];
-            // A question whose type is gone, like the type of a deactivated plugin, is shown without answer input
-            // (see retrieveAnswers()): It can't be answered, so it isn't mandatory
+            // A question whose type is gone, like the type of a deactivated plugin, or whose renderer can't be
+            // loaded, is shown without answer input (see retrieveAnswers()): It can't be answered, so it isn't
+            // mandatory
             $questionType = (string) ($fielddata['questiontype'] ?? $type);
-            if (!isset($knownQuestionTypes[$questionType])) {
-                $knownQuestionTypes[$questionType] = $questionTypeRegistry->has($questionType);
+            if (!isset($renderableQuestionTypes[$questionType])) {
+                $renderableQuestionTypes[$questionType] = $questionTypeRegistry->canBeRendered($questionType);
             }
-            if (!$knownQuestionTypes[$questionType]) {
+            if (!$renderableQuestionTypes[$questionType]) {
                 $mandatory = 'N';
             }
             $groupNum = (isset($fielddata['gid']) ? $fielddata['gid'] : '');

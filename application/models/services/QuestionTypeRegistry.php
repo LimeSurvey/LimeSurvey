@@ -189,6 +189,62 @@ class QuestionTypeRegistry
     }
 
     /**
+     * Return the class that implements one part of a question type, e.g. its renderer, after importing the classes
+     * of the type: A plugin can name a class with a typo or a wrong import alias, so the class is checked, and the
+     * callers handle an InvalidArgumentException (e.g. the survey shows the question without answer input) instead
+     * of the error of creating a class that doesn't exist.
+     *
+     * @param string $code the question type code
+     * @param string $key the implementation key of the class, 'renderer' or 'dataSet'
+     * @param string $baseClass the class it must extend
+     * @return string|null the class name, or null if the type is unknown or names no class for this key
+     * @throws \InvalidArgumentException If the classes of the type can't be imported, or the class can't be loaded
+     *      or doesn't extend $baseClass
+     */
+    public function getImplementationClass(string $code, string $key, string $baseClass): ?string
+    {
+        \LoadQuestionTypes::load($code);
+        $className = $this->getImplementation($code)[$key] ?? null;
+        if (!is_string($className) || $className === '') {
+            return null;
+        }
+        // @: For a class that doesn't exist, the Yii autoloader includes a file that doesn't exist either, which
+        // would be a warning before the exception
+        if (!@class_exists($className) || !is_subclass_of($className, $baseClass)) {
+            throw new \InvalidArgumentException(
+                sprintf(
+                    'The class "%s" of question type "%s" is missing or does not extend %s',
+                    $className,
+                    $code,
+                    $baseClass
+                )
+            );
+        }
+        return $className;
+    }
+
+    /**
+     * Check if the survey can show a question of this type with its answer input: The type exists and its renderer
+     * can be loaded. The survey shows any other question without answer input, and the expression manager doesn't
+     * make it mandatory, see retrieveAnswers().
+     *
+     * @param string $code the question type code
+     * @return bool true if the renderer of the type can be used
+     */
+    public function canBeRendered(string $code): bool
+    {
+        if (isset(\QuestionType::coreImplementations()[$code])) {
+            // Core classes always exist: The expression manager checks every type of the survey, without loading them
+            return true;
+        }
+        try {
+            return $this->getImplementationClass($code, 'renderer', \QuestionBaseRenderer::class) !== null;
+        } catch (\InvalidArgumentException $exception) {
+            return false;
+        }
+    }
+
+    /**
      * Return the core question type whose answers are stored like the answers of this question type: The
      * response columns, the expression manager, the exports and the statistics handle the question like a
      * question of that type. For a core type and an unknown type, it's the type itself.
@@ -281,15 +337,16 @@ class QuestionTypeRegistry
     }
 
     /**
-     * Call a formatter of a plugin question type ('answerFormatter' or 'exportFormatter'). A formatter that
-     * can't be called or that fails is logged, and the answer is shown or exported like an answer of the
-     * 'storesLike' type: An error in a plugin must not break the response view, a notification or an export.
+     * Call a formatter of a plugin question type ('answerFormatter' or 'exportFormatter'). A formatter whose
+     * classes can't be imported, that can't be called or that fails is logged, and the answer is shown or
+     * exported like an answer of the 'storesLike' type: An error in a plugin must not break the response view,
+     * a notification or an export.
      *
      * @param string $key the implementation key of the formatter
      * @param string $code the question type code
      * @param array $arguments the arguments of the formatter: the stored answer, the language and the field
-     * @return string|null the text of the formatter, or null if the type has no formatter, it can't be called,
-     *      it fails or it returns no string
+     * @return string|null the text of the formatter, or null if the type has no formatter, it can't be imported
+     *      or called, it fails or it returns no string
      */
     private function callFormatter(string $key, string $code, array $arguments): ?string
     {
@@ -297,8 +354,13 @@ class QuestionTypeRegistry
         if ($formatter === null) {
             return null;
         }
-        // The formatter may be one of the classes of the type
-        \LoadQuestionTypes::load($code);
+        try {
+            // The formatter may be one of the classes of the type
+            \LoadQuestionTypes::load($code);
+        } catch (\InvalidArgumentException $exception) {
+            $this->logFormatterProblem($key, $formatter, $code, 'can not be loaded: ' . $exception->getMessage());
+            return null;
+        }
         if (!is_callable($formatter)) {
             $this->logFormatterProblem($key, $formatter, $code, 'can not be called');
             return null;

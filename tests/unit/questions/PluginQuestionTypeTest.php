@@ -8,6 +8,8 @@ use LimeSurvey\Api\Command\V1\QuestionTypeList;
 use LimeSurvey\Models\Services\QuestionTypeRegistry;
 use LimeSurvey\Models\Services\ReactQuestionTypeConfig;
 
+require_once __DIR__ . '/../../../application/controllers/QuestionAdministrationController.php';
+
 /**
  * A question type added by a plugin works through the whole backend: The test plugin adds 'registry_test_text',
  * which reuses the classes of short free text and stores its answers like it. Its base question theme is
@@ -514,6 +516,98 @@ class PluginQuestionTypeTest extends TestBaseClass
     }
 
     /**
+     * A mandatory question whose type can't be shown, because the plugin names no renderer, a renderer class that
+     * doesn't exist or an import alias that doesn't exist, is shown without answer input and isn't mandatory: The
+     * survey and the expression manager agree, so the participant isn't stuck on the page. A question of a working
+     * type stays mandatory.
+     *
+     * @dataProvider implementationProvider
+     * @param array $overrides the keys of the definition to replace
+     * @param int $inputCount the expected number of answer inputs
+     * @param string $mandatory the expected mandatory state in the expression manager
+     * @return void
+     */
+    public function testQuestionIsMandatoryOnlyIfItCanBeShown(array $overrides, int $inputCount, string $mandatory): void
+    {
+        $question = \Question::model()->findByPk(self::$qid);
+        $question->mandatory = 'Y';
+        $this->assertTrue($question->save(), json_encode($question->errors));
+        try {
+            [$questionInfo, $inputNames] = $this->withChangedPlugin($overrides, function () use ($question) {
+                $this->startSurvey();
+                list(, $inputNames) = \retrieveAnswers($this->getFieldArray($question));
+                return [\LimeExpressionManager::GetQuestionStatus(self::$qid)['info'], $inputNames];
+            });
+        } finally {
+            $question->mandatory = 'N';
+            $question->save();
+        }
+
+        $this->assertCount($inputCount, $inputNames, 'The question is shown with answer input only if it can be');
+        $this->assertSame($mandatory, $questionInfo['mandatory'], 'The expression manager asks for an answer only if it can be given');
+    }
+
+    /**
+     * Definitions of the test type, with the answer inputs and the mandatory state of a mandatory question.
+     *
+     * @return array<string, array{array, int, string}> case => the keys of the definition to replace, the number
+     *      of answer inputs, the mandatory state in the expression manager
+     */
+    public function implementationProvider(): array
+    {
+        return [
+            'working type'         => [[], 1, 'Y'],
+            'no renderer'          => [['renderer' => null], 0, 'N'],
+            'missing class'        => [['renderer' => 'RenderMissingQuestionType'], 0, 'N'],
+            'invalid import alias' => [['import' => 'missingPluginAlias.questiontypes.*'], 0, 'N'],
+        ];
+    }
+
+    /**
+     * A formatter of a type whose classes can't be imported is skipped, like a formatter that can't be called:
+     * The response view shows the stored answer instead of failing.
+     *
+     * @return void
+     */
+    public function testFormatterIsSkippedWhenTheClassesCanNotBeImported(): void
+    {
+        $text = $this->withChangedPlugin(['import' => 'missingPluginAlias.questiontypes.*'], function () {
+            return (new QuestionTypeRegistry())->formatAnswer(self::TYPE, self::ANSWER, 'en');
+        });
+
+        $this->assertNull($text);
+    }
+
+    /**
+     * Without the plugin, the classic editor can still open a question of the type: The question gets the
+     * question type and the general settings of the core type its answers are stored like.
+     *
+     * @return void
+     */
+    public function testClassicEditorUsesTheStorageTypeWithoutThePlugin(): void
+    {
+        $question = \Question::model()->findByPk(self::$qid);
+        \Yii::app()->getPluginManager()->unsubscribe(self::$plugin, QuestionTypeRegistry::EVENT);
+        try {
+            $questionType = $question->getQuestionType();
+            $allowAnswerOptions = $question->getAllowAnswerOptions();
+            $controller = new \QuestionAdministrationController('questionAdministration');
+            \Yii::app()->setController($controller);
+            $getGeneralOptions = new \ReflectionMethod($controller, 'getGeneralOptions');
+            $getGeneralOptions->setAccessible(true);
+            $generalSettings = $getGeneralOptions->invoke($controller, self::$qid);
+        } finally {
+            self::subscribeTestPlugin();
+        }
+
+        $this->assertNotNull($questionType, 'The question has a question type');
+        $this->assertSame(\Question::QT_S_SHORT_FREE_TEXT, $questionType->code);
+        $this->assertSame(0, (int) $questionType->answerscales);
+        $this->assertFalse($allowAnswerOptions, 'Like short free text, the question has no answer options');
+        $this->assertArrayHasKey('mandatory', $generalSettings);
+    }
+
+    /**
      * Return the question types the new editor gets from the API, keyed by theme name.
      *
      * @return array<string, array> the question types
@@ -553,11 +647,13 @@ class PluginQuestionTypeTest extends TestBaseClass
         \buildsurveysession(self::$surveyId);
         // The session is reset after each test, the renderers need the survey ID of EM in it
         \LimeExpressionManager::SetSurveyId(self::$surveyId);
+        // Force refresh: The tests change the plugins, and the expression manager would keep the question
+        // information of the previous test
         \LimeExpressionManager::StartSurvey(
             self::$surveyId,
             'group',
             self::$testHelper->getSurveyOptions(self::$surveyId),
-            false,
+            true,
             0
         );
         \LimeExpressionManager::NavigateForwards();
@@ -606,9 +702,10 @@ class PluginQuestionTypeTest extends TestBaseClass
     /**
      * Create the test plugin: It adds the test type, implemented by the short free text classes.
      *
+     * @param array $overrides keys of the definition to replace, e.g. to break the type
      * @return \PluginBase the test plugin
      */
-    private static function createTestPlugin(): \PluginBase
+    private static function createTestPlugin(array $overrides = []): \PluginBase
     {
         $plugin = new class (\Yii::app()->getPluginManager(), null) extends \PluginBase {
             /** @var string the code of the test type */
@@ -616,6 +713,9 @@ class PluginQuestionTypeTest extends TestBaseClass
 
             /** @var string the theme folder of the test type */
             public $themeFolder;
+
+            /** @var array keys of the definition to replace */
+            public $overrides = [];
 
             /**
              * Nothing to initialize: The test subscribes the plugin itself.
@@ -634,7 +734,7 @@ class PluginQuestionTypeTest extends TestBaseClass
             public function listQuestionTypes()
             {
                 $this->getEvent()->append('questionTypes', [
-                    $this->questionType => [
+                    $this->questionType => array_merge([
                         'description'     => 'Demo text &amp;',
                         'group'           => 'Text questions',
                         'class'           => 'demo-text',
@@ -645,13 +745,35 @@ class PluginQuestionTypeTest extends TestBaseClass
                         'themeFolder'     => $this->themeFolder,
                         'answerFormatter' => PluginQuestionTypeTest::class . '::formatAnswer',
                         'exportFormatter' => PluginQuestionTypeTest::class . '::formatExportAnswer',
-                    ],
+                    ], $this->overrides),
                 ]);
             }
         };
         $plugin->questionType = self::TYPE;
         $plugin->themeFolder = self::$themeFolder;
+        $plugin->overrides = $overrides;
         return $plugin;
+    }
+
+    /**
+     * Run a test with a copy of the test plugin whose definition is changed, instead of the test plugin.
+     *
+     * @param array $overrides the keys of the definition to replace
+     * @param callable $test the test, called while the changed copy is subscribed
+     * @return mixed what the test returns
+     */
+    private function withChangedPlugin(array $overrides, callable $test)
+    {
+        $pluginManager = \Yii::app()->getPluginManager();
+        $changedPlugin = self::createTestPlugin($overrides);
+        $pluginManager->unsubscribe(self::$plugin, QuestionTypeRegistry::EVENT);
+        $pluginManager->subscribe($changedPlugin, QuestionTypeRegistry::EVENT, 'listQuestionTypes');
+        try {
+            return $test();
+        } finally {
+            $pluginManager->unsubscribe($changedPlugin, QuestionTypeRegistry::EVENT);
+            self::subscribeTestPlugin();
+        }
     }
 
     /**

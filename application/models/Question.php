@@ -1311,13 +1311,28 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * @return null|QuestionType
+     * Returns the question type of this question, see QuestionTypeRegistry. For a type that no active plugin adds
+     * but whose answers are still stored like a core type (e.g. the type of a deactivated plugin), it's that core
+     * type, see QuestionTypeRegistry::getStorageType().
+     *
+     * @return null|QuestionType the question type, or null if the type is unknown
      */
     public function getQuestionType()
     {
         $model = QuestionType::findOne($this->type);
         if (!empty($model)) {
             $model->applyToQuestion($this);
+            return $model;
+        }
+        // A type that no active plugin adds, e.g. the type of a deactivated plugin: Its answers are still stored like
+        // its storage type, so the admin pages can still handle the question like a question of that type
+        $storageType = (new QuestionTypeRegistry())->getStorageType((string) $this->type);
+        if ($storageType === (string) $this->type) {
+            return null;
+        }
+        $model = QuestionType::findOne($storageType);
+        if (!empty($model)) {
+            $model->question = $this;
         }
         return $model;
     }
@@ -1337,72 +1352,50 @@ class Question extends LSActiveRecord
     }
 
     /**
-     * Returns the renderer object for this question type (or theme), see QuestionTypeRegistry::getImplementation().
+     * Returns the renderer object for this question type (or theme), see
+     * QuestionTypeRegistry::getImplementationClass().
      *
      * @param array $aFieldArray Question field array
      * @param string|null $type Question type code, defaults to the type of this question
      * @return QuestionBaseRenderer
-     * @throws InvalidArgumentException If the question type is unknown, has no renderer, or its renderer class
-     *      can't be loaded or doesn't extend QuestionBaseRenderer
+     * @throws InvalidArgumentException If the question type is unknown, has no renderer, its classes can't be
+     *      imported, or its renderer class can't be loaded or doesn't extend QuestionBaseRenderer
      */
     public function getRenderererObject($aFieldArray, $type = null)
     {
         $type = $type ?? $this->type;
-        LoadQuestionTypes::load($type);
-        $rendererClass = (new QuestionTypeRegistry())->getImplementation((string) $type)['renderer'] ?? null;
-        if (!is_string($rendererClass) || $rendererClass === '') {
+        $rendererClass = (new QuestionTypeRegistry())->getImplementationClass(
+            (string) $type,
+            'renderer',
+            QuestionBaseRenderer::class
+        );
+        if ($rendererClass === null) {
             throw new InvalidArgumentException('Missing question type in getRenderererObject');
         }
-        self::checkImplementationClass($rendererClass, QuestionBaseRenderer::class, (string) $type);
         return new $rendererClass($aFieldArray);
     }
 
     /**
-     * Returns the data set object for this question type (or theme), see QuestionTypeRegistry::getImplementation().
+     * Returns the data set object for this question type (or theme), see
+     * QuestionTypeRegistry::getImplementationClass().
      *
      * @param string|null $type Question type code, defaults to the type of this question
      * @return QuestionBaseDataSet
-     * @throws InvalidArgumentException If the question type is unknown, has no data set, or its data set class
-     *      can't be loaded or doesn't extend QuestionBaseDataSet
+     * @throws InvalidArgumentException If the question type is unknown, has no data set, its classes can't be
+     *      imported, or its data set class can't be loaded or doesn't extend QuestionBaseDataSet
      */
     public function getDataSetObject($type = null)
     {
         $type = $type ?? $this->type;
-        LoadQuestionTypes::load($type);
-        $dataSetClass = (new QuestionTypeRegistry())->getImplementation((string) $type)['dataSet'] ?? null;
-        if (!is_string($dataSetClass) || $dataSetClass === '') {
+        $dataSetClass = (new QuestionTypeRegistry())->getImplementationClass(
+            (string) $type,
+            'dataSet',
+            QuestionBaseDataSet::class
+        );
+        if ($dataSetClass === null) {
             throw new InvalidArgumentException('Missing question type in getDataSetObject');
         }
-        self::checkImplementationClass($dataSetClass, QuestionBaseDataSet::class, (string) $type);
         return new $dataSetClass($this->qid);
-    }
-
-    /**
-     * Checks that a class named by a question type (see QuestionTypeRegistry::getImplementation()) can be loaded
-     * and extends the expected base class: A plugin can name a class with a typo or a wrong import alias, and the
-     * callers handle an InvalidArgumentException (e.g. the survey shows the question without answer input),
-     * but not the error of creating a class that doesn't exist.
-     *
-     * @param string $className the class named by the question type
-     * @param string $baseClass the class it must extend
-     * @param string $type the question type code, for the message
-     * @return void
-     * @throws InvalidArgumentException If the class can't be loaded or doesn't extend $baseClass
-     */
-    private static function checkImplementationClass(string $className, string $baseClass, string $type): void
-    {
-        // @: For a class that doesn't exist, the Yii autoloader includes a file that doesn't exist either, which
-        // would be a warning before the exception
-        if (!@class_exists($className) || !is_subclass_of($className, $baseClass)) {
-            throw new InvalidArgumentException(
-                sprintf(
-                    'The class "%s" of question type "%s" is missing or does not extend %s',
-                    $className,
-                    $type,
-                    $baseClass
-                )
-            );
-        }
     }
 
     /**
