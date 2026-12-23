@@ -421,15 +421,14 @@ echo viewHelper::getViewTestTag('dataEntryView');
         </script>
 
         <table border='0'>
-                <?php if ($qidattributes['show_title'] && $qidattributes['show_comment']) { ?>
-                <tr><th>Title</th><th>Comment</th>
-                <?php } elseif ($qidattributes['show_title']) { ?>
-                    <tr><th>Title</th>
-                <?php } elseif ($qidattributes['show_comment']) { ?>
-                        <tr><th>Comment</th>
+                <tr>
+                <?php if ($qidattributes['show_title']) { ?>
+                    <th>Title</th>
                 <?php } ?>
-
-                <th>Select file</th></tr>
+                <?php if ($qidattributes['show_comment']) { ?>
+                    <th>Comment</th>
+                <?php } ?>
+                    <th>Select file</th></tr>
 
                 <?php for ($i = 0; $i < $maxfiles; $i++) { ?>
                 <tr>
