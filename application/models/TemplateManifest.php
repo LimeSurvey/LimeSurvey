@@ -668,8 +668,8 @@ class TemplateManifest extends TemplateConfiguration
                 'name' => 'form_install_theme'
             ]
         ) .
-                "<input type='hidden' name='templatename' value='" . $this->sTemplateName . "'>
-                <button id='template_options_link_" . $this->sTemplateName . "'
+                "<input type='hidden' name='templatename' value='" . CHtml::encode($this->sTemplateName) . "'>
+                <button id='template_options_link_" . CHtml::encode($this->sTemplateName) . "'
                 aria-label='" . CHtml::encode(sprintf(gT('Install theme %s', 'unescaped'), $this->sTemplateName)) . "'
                 class='btn btn-outline-secondary btn-sm w-100'>
                     <span class='ri-download-fill'></span>
@@ -683,7 +683,7 @@ class TemplateManifest extends TemplateConfiguration
         Yii::import('application.helpers.SurveyThemeHelper');
         if (Permission::model()->hasGlobalPermission('templates', 'delete') && !SurveyThemeHelper::isStandardTemplate($this->sTemplateName)) {
             $sDeleteLink = '<a
-              id="template_delete_link_' . $this->sTemplateName . '"
+              id="template_delete_link_' . CHtml::encode($this->sTemplateName) . '"
               href="' . $sDeleteUrl . '"
               data-post=\'{ "templatename": "' . CHtml::encode($this->sTemplateName) . '" }\'
               data-text="' . gT('Are you sure you want to delete this theme? ') . '"
