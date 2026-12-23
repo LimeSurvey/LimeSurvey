@@ -32,14 +32,15 @@ function doDualScaleRadio(qID) {
       $noAnswers.first().closest(".ls-js-hidden").remove();
       $noAnswer.attr("name", $noAnswer.attr("name").replace(/#\d$/, ""));
     }
-    $noAnswer.on("click",function(){
+    $noAnswers.on("click",function(){
       $choices.prop("checked", false);
+      $noAnswers.prop("checked", true);
       $javaValues.val("").each(function(){
         ExprMgr_process_relevance_and_tailoring('change',this.id.replace(/^java/, ""),'hidden');
       });
     });
     $choices.on("click",function(){
-      $noAnswer.prop("checked", false);
+      $noAnswers.prop("checked", false);
       var name = $(this).attr("name").replace('#','_');
       $("#java"+name).val($(this).val());
       ExprMgr_process_relevance_and_tailoring('change',name,'radio');
