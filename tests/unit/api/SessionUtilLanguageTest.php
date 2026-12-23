@@ -17,8 +17,14 @@ class SessionUtilLanguageTest extends TestBaseClass
     /** @var string the application language before the test */
     private $originalAppLanguage;
 
+    /** @var array the PHP session before the test */
+    private $originalSession;
+
+    /** @var int|string|null the id of the logged-in user before the test */
+    private $originalUserId;
+
     /**
-     * Remember the language of the admin user and of the application.
+     * Remember the language of the admin user and of the application, the session and the logged-in user.
      *
      * @return void
      */
@@ -27,10 +33,13 @@ class SessionUtilLanguageTest extends TestBaseClass
         parent::setUp();
         $this->originalUserLanguage = (string) \User::model()->findByPk(1)->lang;
         $this->originalAppLanguage = \Yii::app()->getLanguage();
+        $this->originalSession = $_SESSION ?? [];
+        $this->originalUserId = \Yii::app()->user->getId();
     }
 
     /**
-     * Restore the language of the admin user and of the application.
+     * Restore the language of the admin user and of the application, the session and the logged-in user, so that
+     * the session started by jumpStartSession doesn't leak into later tests.
      *
      * @return void
      */
@@ -38,7 +47,9 @@ class SessionUtilLanguageTest extends TestBaseClass
     {
         \User::model()->updateByPk(1, ['lang' => $this->originalUserLanguage]);
         \Yii::app()->setLanguage($this->originalAppLanguage, false);
-        $_SESSION = [];
+        \Yii::app()->user->setId($this->originalUserId);
+        // Last: setId writes into the session, and the session data of other components is restored, too
+        $_SESSION = $this->originalSession;
         parent::tearDown();
     }
 

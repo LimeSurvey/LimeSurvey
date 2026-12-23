@@ -48,6 +48,8 @@ export const useQuestionTypes = () => {
     queryFn: () => questionTypeService.getQuestionTypes(),
     // Demo mode and storybook have no backend: They use the default question types below
     enabled: !isDemoMode,
+    // Retried only once: Until the request succeeds or fails, no question type can be added
+    retry: 1,
     // After a language change, keep the previous titles until the translated ones arrive
     placeholderData: keepPreviousData,
     staleTime: Infinity,

@@ -20,16 +20,8 @@ class ReactQuestionTypeConfig
     /** Position of a theme that declares a category but no sort order: After the themes that declare one */
     public const DEFAULT_SORT_ORDER = 1000;
 
-    /** Names of the selector categories, in order: Must match getCategories() */
-    private const CATEGORY_NAMES = [
-        'singleChoice',
-        'multipleChoice',
-        'rankingRating',
-        'datesData',
-        'text',
-        'number',
-        'array',
-    ];
+    /** @var string[]|null Names of the selector categories, taken once from getCategories() */
+    private ?array $categoryNames = null;
 
     /**
      * @var array<string, array{category: string, sortOrder: int, title: string, devOnly: bool}|null>
@@ -135,7 +127,7 @@ class ReactQuestionTypeConfig
         $metadata = $xml->metadata;
 
         $category = trim((string) $metadata->editorCategory);
-        if (!in_array($category, self::CATEGORY_NAMES, true)) {
+        if (!in_array($category, $this->getCategoryNames(), true)) {
             return null;
         }
         $sortOrder = filter_var(trim((string) $metadata->editorSortOrder), FILTER_VALIDATE_INT);
@@ -147,6 +139,20 @@ class ReactQuestionTypeConfig
             'title' => trim((string) $metadata->editorTitle),
             'devOnly' => $devOnly !== '' && $devOnly !== '0',
         ];
+    }
+
+    /**
+     * Returns the names of the selector categories. They are taken from getCategories(), so that a new category
+     * is added in one place, and only once per instance, so that the titles are not translated for every theme.
+     *
+     * @return string[] Category names, in order
+     */
+    private function getCategoryNames(): array
+    {
+        if ($this->categoryNames === null) {
+            $this->categoryNames = array_column($this->getCategories(), 'name');
+        }
+        return $this->categoryNames;
     }
 
     /**

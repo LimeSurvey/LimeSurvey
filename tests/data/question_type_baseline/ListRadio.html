@@ -39,8 +39,8 @@
 </li>
 <!-- end of answer_row -->
 
-<!-- answer_row_other -->
-<li id='javatbdQ{QID}_Cother' class='row answer-item radio-text-item radio-item d-flex ' role='group'  >
+    <!-- answer_row_other -->
+<li id='javatbdQ{QID}_Cother' class='row answer-item radio-text-item radio-item d-flex ' role='group' aria-labelledby="label-id-Q{QID}"  >
         <!-- Checkbox + label -->
         <div class="othertext-label-checkox-container  col-auto">
             <input
@@ -49,8 +49,8 @@
             name="Q{QID}"
             id="SOTHQ{QID}"
             
-                            aria-labelledby="label-id-Q{QID}"
-                        />
+            aria-labelledby="label-id-Q{QID}"
+            />
 
             <label for="SOTHQ{QID}" class="control-label label-radio" id="label-id-Q{QID}">Other:</label>
         </div>
@@ -64,12 +64,13 @@
             name="Q{QID}_Cother"
             title="Other:"
              value=""
-                            aria-labelledby="label-id-Q{QID}"
-                                                            />
+            aria-labelledby="label-id-Q{QID}"
+                                                />
+            <span hidden id="hint-Q{QID}-othertext">Typing here selects this option.</span>
         </div>
 
             <script>
-        $("#answerQ{QID}othertext").on("keyup",function(){
+        $("#answerQ{QID}othertext").on("input",function(){
             if($.trim($(this).val())!=''){ $('#SOTHQ{QID}').click(); };
         });
         (function () {
@@ -78,6 +79,25 @@
             var item      = document.getElementById('javatbdQ{QID}_Cother');
 
             var preClickChecked = false;
+
+            /* The text input is in the tab sequence only when "other" is checked, else it tells that typing selects "other" */
+            /* tabindex, not hidden: keeps "From|to 100" readable ; set here: without javascript the input stays reachable */
+            var updateOtherText = function () {
+                if (cb.checked) {
+                    inputText.removeAttribute('tabindex');
+                    inputText.removeAttribute('aria-describedby');
+                } else {
+                    inputText.setAttribute('tabindex', '-1');
+                    inputText.setAttribute('aria-describedby', 'hint-Q{QID}-othertext');
+                }
+            };
+            updateOtherText();
+            /* On the list: rows after this one (e.g. "No answer") are not rendered yet */
+            item.closest('ul').addEventListener('change', function (event) {
+                if (event.target.name === 'Q{QID}') {
+                    updateOtherText();
+                }
+            });
 
             ['.other-text-item', '.othertext-suffix-label'].forEach(function (sel) {
                 var el = item.querySelector(sel);
