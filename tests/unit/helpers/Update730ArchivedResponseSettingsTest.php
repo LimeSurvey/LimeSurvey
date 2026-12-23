@@ -319,8 +319,9 @@ class Update730ArchivedResponseSettingsTest extends TestBaseClass
                 "{$sid}X" . self::GID_1 . "X3000001",
                 "{$sid}X99003X" . self::QID_MULTI . "2A",
             ]),
-            // Misnamed settings of the same archive: the name is already taken
-            $this->saveSettings('old_survey_987654_20260101000000', 'response', [$shortName]),
+            // Misnamed settings of another archive that already has settings: the name is taken in any row order
+            $this->saveSettings('old_responses_987654_20260102000000', 'response', ['Q' . self::QID_SHORT]),
+            $this->saveSettings('old_survey_987654_20260102000000', 'response', [$shortName]),
             // Encryption status unknown
             $this->saveSettings(self::ARCHIVE . '1', 'response', ['unknown']),
             $this->saveSettings('old_tokens_987654_20260101000000', 'token', ['columns' => ['email' => 'Y']]),
