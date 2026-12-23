@@ -21812,6 +21812,11 @@ a.list-group-item.active .list-group-item-text, a.list-group-item.active:hover .
   color: #fff;
 }
 
+.alert .alert-link:focus-visible {
+  outline: 2px solid currentColor !important;
+  box-shadow: none !important;
+}
+
 p a:not(.btn),
 li > a.ls-link,
 .alert a:not(.btn),
