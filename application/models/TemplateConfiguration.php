@@ -781,7 +781,7 @@ class TemplateConfiguration extends TemplateConfig
                                         "class" => "form-control col-md-12",
                                         // Plain text: The dialog sets the label as text. The flags keep the JSON
                                         // intact in the HTML attribute, whatever characters a translation contains
-                                        "label" => gT('New theme name:', 'unescaped') ]
+                                        "label" => gT('Theme name', 'unescaped') ]
                         ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
                 ]
             ];

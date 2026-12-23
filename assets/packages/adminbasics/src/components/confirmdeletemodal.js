@@ -178,6 +178,8 @@ const ConfirmDeleteModal = function (options) {
                         runAjaxRequest();
                     }
                 });
+                // Bootstrap focuses the dialog itself before this event: Move focus on to the first field to fill in
+                modalObject.find('form').find('input:not([type="hidden"]), textarea').first().trigger('focus');
                 options.fnOnShown.call(this);
             });
             modalObject.on('hide.bs.modal', options.fnOnHide);

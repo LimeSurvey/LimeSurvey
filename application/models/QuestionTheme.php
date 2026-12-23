@@ -282,15 +282,16 @@ class QuestionTheme extends LSActiveRecord
 
     /**
      * Render the install button form for available (uninstalled) question themes.
+     * The form id and the button's accessible name carry the theme name, since the form is repeated per row.
      * @return string HTML form with an install button
      */
     public function getManifestButtons()
     {
-        $sLoadLink = CHtml::form(array("themeOptions/importManifest/"), 'post', array('id' => 'forminstallquestiontheme', 'name' => 'forminstallquestiontheme')) .
+        $sLoadLink = CHtml::form(array("themeOptions/importManifest/"), 'post', array('id' => 'forminstallquestiontheme_' . $this->name, 'name' => 'forminstallquestiontheme')) .
             "<input type='hidden' name='templatefolder' value='" . $this->getRelativeXmlPath() . "'>
             <input type='hidden' name='theme_type' value='" . $this->getThemeType() . "'>
             <input type='hidden' name='theme' value='questiontheme'>
-            <button id='template_options_link_" . $this->name . "'class='btn btn-outline-secondary btn-block'>
+            <button id='questiontheme_install_link_" . $this->name . "' aria-label='" . CHtml::encode(sprintf(gT('Install theme %s'), $this->name)) . "' class='btn btn-outline-secondary btn-block'>
             <span class='ri-download-fill'></span>
             " . gT('Install') . "
             </button>
