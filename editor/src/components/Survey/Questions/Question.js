@@ -21,6 +21,7 @@ import { QuestionHeader } from './QuestionHeader'
 import { QuestionBody } from './QuestionBody'
 import { QuestionFooter } from './QuestionFooter'
 import { getQuestionTypeInfo } from '../../QuestionTypes'
+import { isPluginQuestionTheme } from '../../QuestionTypes/getQuestionComponent'
 import { QuestionContainer } from './QuestionContainer'
 import { AssessmentValueBadge } from '../../QuestionTypes/AssessmentValueBadge'
 
@@ -63,9 +64,11 @@ export const Question = ({
       (q) => q.theme
     )
 
+    // Unsupported: a disabled theme, or one that neither core nor a plugin shows in the editor
     return (
       (getDisabledQuestionTypes().includes(question.questionThemeName) ||
-        !filteredThemeName.includes(question.questionThemeName)) &&
+        (!filteredThemeName.includes(question.questionThemeName) &&
+          !isPluginQuestionTheme(question.questionThemeName))) &&
       !isInTestMode
     )
   }, [question.questionThemeName])

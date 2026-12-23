@@ -3,6 +3,7 @@ import { mapValues, pick } from 'lodash'
 
 import { QuestionTypeSelector } from 'components/QuestionTypeSelector'
 import { getQuestionTypeInfo } from 'components/QuestionTypes'
+import { getPluginQuestionStarter } from 'components/QuestionTypes/getPluginQuestionStarter'
 import {
   RandomNumber,
   SCALE_2,
@@ -17,7 +18,13 @@ import {
   getNextSubQuestionCode,
   isTrue,
 } from 'helpers'
-import { useAppState, useBuffer, useFocused, useSurvey } from 'hooks'
+import {
+  useAppState,
+  useBuffer,
+  useFocused,
+  useQuestionTypes,
+  useSurvey,
+} from 'hooks'
 
 export const TopBarQuestionInserter = ({ surveyID }) => {
   const [, setIsAddingQuestionOrGroup] = useAppState(
@@ -31,6 +38,7 @@ export const TopBarQuestionInserter = ({ surveyID }) => {
     null
   )
   const { survey, update, language } = useSurvey(surveyID)
+  const { questionTypes } = useQuestionTypes()
   const { addToBuffer } = useBuffer()
   const { setFocused, groupIndex } = useFocused()
   // The survey has no question groups until it is loaded: Adding questions stays disabled until then
@@ -196,10 +204,27 @@ export const TopBarQuestionInserter = ({ surveyID }) => {
       getQuestionTypeInfo().ARRAY_NUMBERS.theme,
     ]
 
+    // A plugin question type isn't in the lists above: The settings of its question theme say with what it starts
+    const { answerScales, subquestionScales } = getPluginQuestionStarter(
+      questionThemeName,
+      questionTypes
+    )
+    const withAnswers =
+      questionWithAnswersTheme.includes(questionThemeName) || answerScales >= 1
+    const withSubquestions =
+      questionWithSubquestionsTheme.includes(questionThemeName) ||
+      subquestionScales >= 1
+    const withAnswersOnScale2 =
+      questionWithAnswersDualScale2Theme.includes(questionThemeName) ||
+      answerScales >= 2
+    const withSubquestionsOnScale2 =
+      questionWithSubquestionsDualScale2Theme.includes(questionThemeName) ||
+      subquestionScales >= 2
+
     let answers = []
     let subQuestions = []
 
-    if (questionWithAnswersTheme.includes(questionThemeName)) {
+    if (withAnswers) {
       answers.push(
         getAnswerExample({
           qid: questionId,
@@ -217,7 +242,7 @@ export const TopBarQuestionInserter = ({ surveyID }) => {
       )
     }
 
-    if (questionWithSubquestionsTheme.includes(questionThemeName)) {
+    if (withSubquestions) {
       subQuestions.push(
         getQuestionExample({
           sortOrder: 1,
@@ -242,7 +267,7 @@ export const TopBarQuestionInserter = ({ surveyID }) => {
       )
     }
 
-    if (questionWithAnswersDualScale2Theme.includes(questionThemeName)) {
+    if (withAnswersOnScale2) {
       answers.push(
         getAnswerExample({
           qid: questionId,
@@ -261,7 +286,7 @@ export const TopBarQuestionInserter = ({ surveyID }) => {
       )
     }
 
-    if (questionWithSubquestionsDualScale2Theme.includes(questionThemeName)) {
+    if (withSubquestionsOnScale2) {
       subQuestions.push(
         getQuestionExample({
           sortOrder: 3,
@@ -303,9 +328,7 @@ export const TopBarQuestionInserter = ({ surveyID }) => {
         questionTypeInfo.type
       ),
       languages: survey.languages,
-      showAssessmentValue:
-        isTrue(survey.assessments) &&
-        questionWithAnswersTheme.includes(questionThemeName),
+      showAssessmentValue: isTrue(survey.assessments) && withAnswers,
     })
 
     handleAddQuestion(newQuestion)

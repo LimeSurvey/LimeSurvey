@@ -23,7 +23,8 @@ class TransformerInputQuestion extends Transformer
             'sid' => ['type' => 'int'],
             'type' => [
                 'required' => 'create',
-                'length' => ['min' => 1, 'max' => 1]
+                // Core types have one character, plugin types up to 30 (see QuestionTypeRegistry)
+                'length' => ['min' => 1, 'max' => 30]
             ],
             'title' => [
                 'required' => 'create',
