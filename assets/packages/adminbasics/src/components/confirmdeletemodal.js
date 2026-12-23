@@ -106,6 +106,13 @@ const ConfirmDeleteModal = function (options) {
             }
 
             formObject.append($("<input type='hidden'>").attr("name", LS.data.csrfTokenName).attr("value", LS.data.csrfToken));
+            // Focus moves into the form when the dialog opens: An Enter key still held down from opening
+            // the dialog must not submit it, only a new key press does
+            formObject.on('keydown', function (e) {
+                if (e.key === 'Enter' && e.originalEvent && e.originalEvent.repeat) {
+                    e.preventDefault();
+                }
+            });
             modalObject.find('.modal-body').append(formObject)
             modalObject.find('.modal-body').append($('<p></p>').attr('id', textId).html(confirmText));
             // Filled on show, like the body: The markup isn't rendered before the dialog opens
