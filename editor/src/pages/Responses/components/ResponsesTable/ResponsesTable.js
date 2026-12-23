@@ -23,6 +23,7 @@ import {
   writeColumnVisibility,
 } from '../../utils'
 import { Toast, getSurveyDateFormatsByLanguage } from 'helpers'
+import { getResponsesExtraColumns } from 'shared/getResponsesExtraColumns'
 import { useUserDateFormat } from 'hooks'
 
 import { BulkActions, ResponseDetailView } from '../'
@@ -53,6 +54,7 @@ export const ResponsesTable = ({
   hideActions = false,
   hideSelect = false,
   disableUpdatingResponses = false,
+  showExtraColumns = true,
   deepLinkResponseId = null,
   onResponseModalOpen = () => {},
   onResponseModalClose = () => {},
@@ -197,6 +199,7 @@ export const ResponsesTable = ({
       showColumnsManagment: () => setShowColumnManagementModal(true),
       onDownloadAllFilesClick: () => handleDownloadAllFiles(false),
       onDeleteResponseFilesClick: () => handleOnActionFilesDeleteClick(),
+      survey,
     })
 
     /**
@@ -210,11 +213,22 @@ export const ResponsesTable = ({
       questionLabel: meta.questionLabel,
       title: meta.title,
     })
-    const generatedResponseColumns = generateColumns(
-      responsesData.surveyQuestions || surveyQuestions,
-      survey,
-      responsesData.timingFields
-    )
+    const generatedResponseColumns = [
+      ...generateColumns(
+        responsesData.surveyQuestions || surveyQuestions,
+        survey,
+        responsesData.timingFields
+      ),
+      // Columns of other editions (shared override), not sortable or filterable: Both run on the server.
+      // Part of the column ids compared below.
+      ...(showExtraColumns
+        ? getResponsesExtraColumns({ survey }).map((column) => ({
+            ...column,
+            enableSorting: false,
+            enableColumnFilter: false,
+          }))
+        : []),
+    ]
     const generatedTimingColumns = generatedResponseColumns.filter(
       (column) => column.meta?.columnCategory === 'timing'
     )
