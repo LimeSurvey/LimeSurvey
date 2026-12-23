@@ -649,7 +649,7 @@ class TemplateManifest extends TemplateConfiguration
         $sExportLink = "<a
             id='template_export_link_" . CHtml::encode($this->sTemplateName) . "'
             href='" . $templatezip . "'
-            aria-label='" . CHtml::encode(sprintf(gT('Export theme %s'), $this->sTemplateName)) . "'
+            aria-label='" . CHtml::encode(sprintf(gT('Export theme %s', 'unescaped'), $this->sTemplateName)) . "'
             class='btn btn-outline-secondary btn-sm'>
                 <span class='ri-upload-2-fill'></span>
                 " . gT('Export') . "
@@ -670,7 +670,7 @@ class TemplateManifest extends TemplateConfiguration
         ) .
                 "<input type='hidden' name='templatename' value='" . $this->sTemplateName . "'>
                 <button id='template_options_link_" . $this->sTemplateName . "'
-                aria-label='" . CHtml::encode(sprintf(gT('Install theme %s'), $this->sTemplateName)) . "'
+                aria-label='" . CHtml::encode(sprintf(gT('Install theme %s', 'unescaped'), $this->sTemplateName)) . "'
                 class='btn btn-outline-secondary btn-sm w-100'>
                     <span class='ri-download-fill'></span>
                     " . gT('Install') . "
@@ -691,7 +691,7 @@ class TemplateManifest extends TemplateConfiguration
               data-button-yes="' . gT('Delete') . '"
               data-button-type="btn-danger"
               title="' . gT('Delete') . '"
-              aria-label="' . CHtml::encode(sprintf(gT('Delete theme %s'), $this->sTemplateName)) . '"
+              aria-label="' . CHtml::encode(sprintf(gT('Delete theme %s', 'unescaped'), $this->sTemplateName)) . '"
               role="button"
               class="btn btn-danger btn-sm selector--ConfirmModal">
                   <span class="ri-delete-bin-fill "></span>

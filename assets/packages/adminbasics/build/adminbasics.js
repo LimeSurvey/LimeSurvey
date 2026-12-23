@@ -17753,7 +17753,9 @@
 	 */
 	const BUTTON_LINK_SELECTORS = ['#notification-li .admin-notification-link', '#notification-clear-all > a', '#feature-preview-button', '#admin-menu-user-button',
 	// Icons of the dashboard box form
-	'.option-icon-link'].join(', ');
+	'.option-icon-link',
+	// Links that open a confirm dialog (e.g. Delete in the theme list and the theme editor)
+	'a.selector--ConfirmModal[role="button"]'].join(', ');
 
 	/**
 	 * Lets Space activate the admin links that are announced as buttons.
@@ -17768,7 +17770,10 @@
 	  $(document).on('keydown', BUTTON_LINK_SELECTORS, function (e) {
 	    if (e.key === ' ') {
 	      e.preventDefault();
-	      this.click();
+	      // Holding Space down must not activate the link again and again
+	      if (!(e.originalEvent && e.originalEvent.repeat)) {
+	        this.click();
+	      }
 	    }
 	  });
 	};
@@ -18055,7 +18060,8 @@
 	      // Without ids: The copy must not duplicate ids of the question in the body
 	      modalObject.find('#' + nameId).html(confirmText).find('[id]').removeAttr('id');
 	      if (showTextArea !== '') {
-	        modalObject.find('form').append('<textarea id="modalTextArea" name="modalTextArea" class="form-control mb-3"></textarea>');
+	        // Focus moves to the field when the dialog opens: The instructions give it its accessible name
+	        modalObject.find('form').append($('<textarea id="modalTextArea" name="modalTextArea" class="form-control mb-3"></textarea>').attr('aria-labelledby', textId));
 	      }
 	    },
 	    runAjaxRequest = function () {
@@ -18156,20 +18162,6 @@
 	    }
 	    $(this).confirmModal({});
 	    $(this).trigger('click.confirmmodal');
-	  });
-
-	  // Links with the role button: Space activates them like a native button, Enter already does
-	  $(document).off('keydown.confirmModalSelector', 'a.selector--ConfirmModal[role="button"]');
-	  $(document).on('keydown.confirmModalSelector', 'a.selector--ConfirmModal[role="button"]', function (e) {
-	    if (e.key !== ' ' && e.key !== 'Spacebar' || e.isDefaultPrevented()) {
-	      return;
-	    }
-	    e.preventDefault();
-	    // Pages can bring their own handler for the Space key (theme editor), the link is activated only once
-	    e.stopImmediatePropagation();
-	    if (!(e.originalEvent && e.originalEvent.repeat)) {
-	      this.click();
-	    }
 	  });
 	}
 

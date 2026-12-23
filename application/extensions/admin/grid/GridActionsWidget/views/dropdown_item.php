@@ -19,7 +19,9 @@ $linkAttributes = isset($linkAttributes) && is_array($linkAttributes) ? $linkAtt
 $isAction = empty($url) || $url === '#' || stripos((string) $url, 'javascript:') === 0
     || in_array($linkAttributes['data-bs-toggle'] ?? null, ['modal', 'offcanvas', 'collapse', 'dropdown', 'tab', 'pill', 'button'], true)
     || isset($linkAttributes['onclick'])
-    || isset($linkAttributes['data-post-url']);
+    || isset($linkAttributes['data-post-url'])
+    // Opens a confirm dialog instead of navigating to its url
+    || strpos((string) ($linkClass ?? ''), 'selector--ConfirmModal') !== false;
 // Disabled items lose their href in rowLink.js, so navigation items need an explicit link role
 $role = $linkAttributes['role'] ?? ($isAction ? 'button' : ($enabledCondition ? null : 'link'));
 unset($linkAttributes['role']);

@@ -282,16 +282,17 @@ class QuestionTheme extends LSActiveRecord
 
     /**
      * Render the install button form for available (uninstalled) question themes.
-     * The form id and the button's accessible name carry the theme name, since the form is repeated per row.
+     * The form is repeated per row: The form and button ids carry the theme name and question type
+     * (themes of different types can share a name), the button's accessible name carries the theme name.
      * @return string HTML form with an install button
      */
     public function getManifestButtons()
     {
-        $sLoadLink = CHtml::form(array("themeOptions/importManifest/"), 'post', array('id' => 'forminstallquestiontheme_' . $this->name, 'name' => 'forminstallquestiontheme')) .
+        $sLoadLink = CHtml::form(array("themeOptions/importManifest/"), 'post', array('id' => 'forminstallquestiontheme_' . $this->name . '_' . $this->question_type, 'name' => 'forminstallquestiontheme')) .
             "<input type='hidden' name='templatefolder' value='" . $this->getRelativeXmlPath() . "'>
             <input type='hidden' name='theme_type' value='" . $this->getThemeType() . "'>
             <input type='hidden' name='theme' value='questiontheme'>
-            <button id='questiontheme_install_link_" . $this->name . "' aria-label='" . CHtml::encode(sprintf(gT('Install theme %s'), $this->name)) . "' class='btn btn-outline-secondary btn-block'>
+            <button id='questiontheme_install_link_" . $this->name . '_' . $this->question_type . "' aria-label='" . CHtml::encode(sprintf(gT('Install theme %s', 'unescaped'), $this->name)) . "' class='btn btn-outline-secondary btn-block'>
             <span class='ri-download-fill'></span>
             " . gT('Install') . "
             </button>

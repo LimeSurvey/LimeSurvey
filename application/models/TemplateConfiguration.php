@@ -698,7 +698,7 @@ class TemplateConfiguration extends TemplateConfig
     /**
      * Displays survey theme action buttons
      *
-     * @return string
+     * @return string HTML of the row action dropdown (theme editor, options, extend, uninstall, reset), or an empty string without permission
      */
     public function getButtons()
     {

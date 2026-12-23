@@ -76,7 +76,7 @@ echo viewHelper::getViewTestTag('templateOptions');
                                             <div class="d-grid gap-2">
                                                 <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal"
                                                         data-bs-target="#templates_no_db_error_<?= $surveyThemeIterator ?>"
-                                                        aria-label="<?= CHtml::encode(sprintf(gT('Show errors for theme %s'), $oTemplate->sTemplateName)) ?>">
+                                                        aria-label="<?= CHtml::encode(sprintf(gT('Show errors for theme %s', 'unescaped'), $oTemplate->sTemplateName)) ?>">
                                                     <i class="ri-error-warning-fill"></i><?= gT('Show errors') ?>
                                                 </button>
                                                 <div class="modal fade" id="templates_no_db_error_<?= $surveyThemeIterator ?>" tabindex="-1"
@@ -105,7 +105,7 @@ echo viewHelper::getViewTestTag('templateOptions');
                                                 <?php if (Permission::model()->hasGlobalPermission('templates', 'export') && class_exists('ZipArchive')) : ?>
                                                     <a class="btn btn-outline-secondary btn-sm" id="template_export_link_<?= CHtml::encode($oTemplate->sTemplateName) ?>"
                                                        href="<?php echo $this->createUrl('admin/themes/sa/templatezip/templatename/' . $oTemplate->sTemplateName) ?>"
-                                                       aria-label="<?= CHtml::encode(sprintf(gT('Export theme %s'), $oTemplate->sTemplateName)) ?>">
+                                                       aria-label="<?= CHtml::encode(sprintf(gT('Export theme %s', 'unescaped'), $oTemplate->sTemplateName)) ?>">
                                                         <span class="ri-upload-fill"></span>
                                                         <?php eT("Export"); ?>
                                                     </a>
@@ -119,7 +119,7 @@ echo viewHelper::getViewTestTag('templateOptions');
                                                        data-button-no="<?= gT('Cancel'); ?>"
                                                        data-button-yes="<?= gT('Delete'); ?>"
                                                        title="<?php eT('Delete'); ?>"
-                                                       aria-label="<?= CHtml::encode(sprintf(gT('Delete theme %s'), $oTemplate->sTemplateName)) ?>"
+                                                       aria-label="<?= CHtml::encode(sprintf(gT('Delete theme %s', 'unescaped'), $oTemplate->sTemplateName)) ?>"
                                                        class="btn btn-danger btn-sm selector--ConfirmModal"
                                                        role="button">
                                                         <span class="ri-delete-bin-fill"></span>
@@ -164,7 +164,7 @@ echo viewHelper::getViewTestTag('templateOptions');
                                             <?php if (Permission::model()->hasGlobalPermission('templates', 'export') && class_exists('ZipArchive')) : ?>
                                                 <a class="btn btn-outline-secondary btn-sm" id="broken_template_export_link_<?= CHtml::encode($sName) ?>"
                                                    href="<?php echo $this->createUrl('admin/themes/sa/brokentemplatezip/templatename/' . $sName) ?>"
-                                                   aria-label="<?= CHtml::encode(sprintf(gT('Export theme %s'), $sName)) ?>">
+                                                   aria-label="<?= CHtml::encode(sprintf(gT('Export theme %s', 'unescaped'), $sName)) ?>">
                                                     <span class="ri-upload-fill"></span>
                                                     <?php eT("Export"); ?>
                                                 </a>
@@ -178,7 +178,7 @@ echo viewHelper::getViewTestTag('templateOptions');
                                                    data-button-no="<?= gT('Cancel'); ?>"
                                                    data-button-yes="<?= gT('Delete'); ?>"
                                                    title="<?php eT('Delete'); ?>"
-                                                   aria-label="<?= CHtml::encode(sprintf(gT('Delete theme %s'), $sName)) ?>"
+                                                   aria-label="<?= CHtml::encode(sprintf(gT('Delete theme %s', 'unescaped'), $sName)) ?>"
                                                    class="btn btn-danger btn-sm selector--ConfirmModal"
                                                    role="button">
                                                     <span class="ri-delete-bin-fill"></span>
@@ -217,7 +217,7 @@ echo viewHelper::getViewTestTag('templateOptions');
                                             <?php if (Permission::model()->hasGlobalPermission('templates', 'export') && class_exists('ZipArchive')) : ?>
                                                 <a class="btn btn-outline-secondary btn-sm" id="deprecated_template_export_link_<?= CHtml::encode($aDeprecatedTheme['name']) ?>"
                                                    href="<?php echo $this->createUrl('admin/themes/sa/deprecatedtemplatezip/templatename/' . $aDeprecatedTheme['name']) ?>"
-                                                   aria-label="<?= CHtml::encode(sprintf(gT('Export theme %s'), $aDeprecatedTheme['name'])) ?>"
+                                                   aria-label="<?= CHtml::encode(sprintf(gT('Export theme %s', 'unescaped'), $aDeprecatedTheme['name'])) ?>"
                                                    role="button">
                                                     <span class="ri-upload-fill"></span>
                                                     <?php eT("Export"); ?>
@@ -263,14 +263,14 @@ echo viewHelper::getViewTestTag('templateOptions');
                                             <h3 role="presentation"><strong class="text-info"><?php eT("Selected") ?></strong></h3>
                                         <?php else : ?>
                                             <a href="<?= $this->createUrl("themeOptions/setAdminTheme/", ['sAdminThemeName' => $oTheme->name]) ?>"
-                                               aria-label="<?= CHtml::encode(sprintf(gT('Select theme %s'), $oTheme->metadata->name)) ?>"
+                                               aria-label="<?= CHtml::encode(sprintf(gT('Select theme %s', 'unescaped'), $oTheme->metadata->name)) ?>"
                                                class="btn btn-outline-secondary btn-sm">
                                                 <?= gT("Select") ?>
                                             </a>
                                         <?php endif; ?>
                                     <?php else : ?>
                                         <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#admin_theme_error_<?= $adminThemeIterator ?>"
-                                                aria-label="<?= CHtml::encode(sprintf(gT('Show errors for theme %s'), $oTheme->metadata->name)) ?>">
+                                                aria-label="<?= CHtml::encode(sprintf(gT('Show errors for theme %s', 'unescaped'), $oTheme->metadata->name)) ?>">
                                             <i class="ri-error-warning-fill"></i><?= gT('Show errors') ?>
                                         </button>
                                         <div class="modal fade" id="admin_theme_error_<?= $adminThemeIterator ?>" tabindex="-1"
