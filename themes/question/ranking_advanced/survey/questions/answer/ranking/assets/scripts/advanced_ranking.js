@@ -38,7 +38,16 @@ var AdvancedRankingQuestion = function (options) {
     var screenReader = "<div class='visually-hidden'>" + $('#question' + questionId + ' .em_default').html() + "</div><div aria-hidden='true'>" + LSvar.lang.rankadvancedhelp + "</div>"
 
     //define functions
-    var createSorting = function(){
+    /**
+     * Whether the rank list already holds the maximum number of items
+     * @param {HTMLElement} [ignoredItem] An item that is not counted
+     * @return {boolean}
+     */
+    var isMaxAnswersReached = function (ignoredItem) {
+        var $rankedItems = $('#sortable-rank-' + questionId + ' .answer-item.sortable-item.ls-choice');
+        return max_answers > 0 && $rankedItems.not(ignoredItem).length >= max_answers;
+    },
+    createSorting = function(){
         //Add a class to the question
         $('#question' + questionId + '').addClass('sortable-activated');
         // Set up the connected sortable
@@ -49,7 +58,8 @@ var AdvancedRankingQuestion = function (options) {
                 updateRankingNumber();
             },
             onMove: function (ev) {
-                if (max_answers > 0 && $('#sortable-rank-' + questionId + ' li').length >= max_answers) {
+                // The dragged item is already in the rank list while it is held over it
+                if (isMaxAnswersReached(ev.dragged)) {
                     return false;
                 }
             }
@@ -102,7 +112,7 @@ var AdvancedRankingQuestion = function (options) {
         // Allow users to double click to move to selections from list to list
         $('#sortable-choice-' + questionId).on('dblclick', '.answer-item.sortable-item.ls-choice:not(.disabled)', function () {
 
-            if (max_answers > 0 && $('#sortable-rank-' + questionId + ' .answer-item.sortable-item.ls-choice').length >= max_answers) {
+            if (isMaxAnswersReached()) {
                 sortableAlert();
                 return false;
             } else {
