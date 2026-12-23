@@ -227,4 +227,18 @@ export default function confirmDeletemodal() {
         $(this).confirmModal({});
         $(this).trigger('click.confirmmodal');
     });
+
+    // Links with the role button: Space activates them like a native button, Enter already does
+    $(document).off('keydown.confirmModalSelector', 'a.selector--ConfirmModal[role="button"]');
+    $(document).on('keydown.confirmModalSelector', 'a.selector--ConfirmModal[role="button"]', function (e) {
+        if ((e.key !== ' ' && e.key !== 'Spacebar') || e.isDefaultPrevented()) {
+            return;
+        }
+        e.preventDefault();
+        // Pages can bring their own handler for the Space key (theme editor), the link is activated only once
+        e.stopImmediatePropagation();
+        if (!(e.originalEvent && e.originalEvent.repeat)) {
+            this.click();
+        }
+    });
 };

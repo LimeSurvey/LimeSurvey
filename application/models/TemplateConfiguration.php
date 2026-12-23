@@ -779,8 +779,10 @@ class TemplateConfiguration extends TemplateConfig
                         "newname" => [ "value" => "extends_" . $templateName,
                                         "type" => "text",
                                         "class" => "form-control col-md-12",
-                                        "label" => gT('New theme name:') ]
-                        ]),
+                                        // Plain text: The dialog sets the label as text. The flags keep the JSON
+                                        // intact in the HTML attribute, whatever characters a translation contains
+                                        "label" => gT('New theme name:', 'unescaped') ]
+                        ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
                 ]
             ];
         }
