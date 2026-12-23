@@ -101,7 +101,8 @@ $.fn.select2.amd.define(
           $first.data('isBaseLanguage', true);
           $first.addClass("select2-selection__baselanguage");
           // The base language cannot be removed: keep its remove button out of the tab order
-          $first.find('.select2-selection__choice__remove').attr('tabindex', '-1');
+          // and away from screen readers
+          $first.find('.select2-selection__choice__remove').attr({ tabindex: '-1', 'aria-hidden': 'true' });
           continue;
         }
 
