@@ -140,6 +140,12 @@ class DateTimePicker extends CInputWidget
         $script = "var picker_$id = new tempusDominus.TempusDominus(document.getElementById('$this->mainId'), $config);
         ";
         $script .= $this->getMomentJsOverrideString();
+        // Keyboard handling (Escape, Tab) while the picker is open, see datepickerInit.js
+        $script .= "
+        if (typeof bindDatePickerKeyboard === 'function') {
+            bindDatePickerKeyboard(document.getElementById('$id'), picker_$id);
+        }
+        ";
 
         if ($allowInputToggle) {
             $script .= "

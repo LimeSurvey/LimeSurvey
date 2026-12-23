@@ -2818,6 +2818,58 @@ class Survey extends LSActiveRecord implements PermissionInterface
         return Permission::model()->hasPermission($this->getPrimaryKey(), 'survey', $sPermission, $sCRUD, $iUserID);
     }
 
+    /**
+     * Returns true if the user may move this survey to another survey group.
+     *
+     * A survey group passes its permissions on to the surveys inside it, so moving a survey into
+     * a group can give users more rights on it. The user must therefore already have every survey
+     * permission on this survey, however they got it (owner, global, survey group or the survey's
+     * own permissions): then a move can't give them anything new.
+     *
+     * @param integer|null $iUserID User ID, if not given the current user is used
+     * @return boolean True if the user may change the survey group of this survey
+     */
+    public function canChangeSurveyGroup($iUserID = null)
+    {
+        $iUserID = Permission::model()->getUserId($iUserID);
+        if (empty($iUserID)) {
+            return false;
+        }
+        /* Shortcuts with the same result as the full check: every survey permission falls back to these rights */
+        $fullAccessCruds = ['read', 'update', 'delete', 'export'];
+        $hasGlobalFullAccess = true;
+        foreach ($fullAccessCruds as $sCRUD) {
+            $hasGlobalFullAccess = $hasGlobalFullAccess
+                && Permission::model()->hasPermission(0, 'global', 'surveys', $sCRUD, $iUserID);
+        }
+        if ($hasGlobalFullAccess) {
+            return true;
+        }
+        $sig = SurveysInGroup::model()->findByPk($this->gsid);
+        if ($sig) {
+            $hasGroupFullAccess = true;
+            foreach ($fullAccessCruds as $sCRUD) {
+                $hasGroupFullAccess = $hasGroupFullAccess && $sig->hasPermission('surveys', $sCRUD, $iUserID);
+            }
+            if ($hasGroupFullAccess) {
+                return true;
+            }
+        }
+        /* Every survey permission, through Survey::hasPermission() as everywhere else (owner and plugins included) */
+        foreach (self::getPermissionData() as $sPermission => $aPermissionDetails) {
+            foreach (['create', 'read', 'update', 'delete', 'import', 'export'] as $sCRUD) {
+                if (isset($aPermissionDetails[$sCRUD]) && !$aPermissionDetails[$sCRUD]) {
+                    // Not available for this permission
+                    continue;
+                }
+                if (!$this->hasPermission($sPermission, $sCRUD, $iUserID)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     /*
      * Find all public surveys
      * @return Survey[]
