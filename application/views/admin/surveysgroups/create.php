@@ -12,3 +12,7 @@ echo viewHelper::getViewTestTag('createSurveyGroups');
         <?php $this->renderPartial('./surveysgroups/_form', $_data_); ?>
     </div>
 </div>
+<?php
+// Focus on the error summary, registered once per page (update.php registers it too)
+App()->getClientScript()->registerScriptFile(App()->getConfig('adminscripts') . 'surveysGroups.js', LSYii_ClientScript::POS_BEGIN);
+?>
