@@ -2271,7 +2271,7 @@ function recoverSurveyResponses(int $surveyId, string $archivedResponseTableName
     $archivedTableSettings = ArchivedTableSettings::model()->findByAttributes(['tbl_name' => $tbl_name, 'tbl_type' => 'response']);
     $archivedEncryptedAttributes = [];
     if ($archivedTableSettings) {
-        $archivedEncryptedAttributes = json_decode($archivedTableSettings->properties, true);
+        $archivedEncryptedAttributes = (array) json_decode((string) $archivedTableSettings->properties, true);
     }
     $archivedResponses = new CDataProviderIterator(new CActiveDataProvider($pluginDynamicArchivedResponseModel), 500);
 
