@@ -117,7 +117,9 @@ class TbModal extends CWidget
     public $footer;
 
     /**
-     * Widget's initialization method
+     * Initializes the widget and renders the opening markup of the modal and its header.
+     * The dialog is named by its title (aria-labelledby) when a header is set.
+     * @return void
      */
     public function init()
     {
@@ -126,6 +128,12 @@ class TbModal extends CWidget
         TbArray::defaultValue('id', $this->getId(), $this->htmlOptions);
         TbArray::defaultValue('role', 'dialog', $this->htmlOptions);
         TbArray::defaultValue('tabindex', '-1', $this->htmlOptions);
+        // The dialog is named by its title, announced as "<title>, Dialog"
+        $titleId = $this->htmlOptions['id'] . '-title';
+        TbArray::defaultValue('aria-modal', 'true', $this->htmlOptions);
+        if ($this->header !== null && $this->header !== '') {
+            TbArray::defaultValue('aria-labelledby', $titleId . ' ' . $titleId . '-dialogsr', $this->htmlOptions);
+        }
 
         TbHtml::addCssClass('modal', $this->htmlOptions);
         if ($this->fade) {
@@ -138,11 +146,15 @@ class TbModal extends CWidget
 
         $this->initOptions();
         $this->initEvents();
+        // Bootstrap 5 has no jQuery plugin to pass options to: it reads them from data attributes
+        $backdrop = $this->options['backdrop'];
+        TbArray::defaultValue('data-bs-backdrop', is_bool($backdrop) ? ($backdrop ? 'true' : 'false') : $backdrop, $this->htmlOptions);
+        TbArray::defaultValue('data-bs-keyboard', $this->options['keyboard'] ? 'true' : 'false', $this->htmlOptions);
 
         echo TbHtml::openTag('div', $this->htmlOptions) . PHP_EOL;
         echo TbHtml::openTag('div', array('class' => 'modal-dialog' . $this->size)) . PHP_EOL;
         echo TbHtml::openTag('div', array('class' => 'modal-content')) . PHP_EOL;
-        echo TbHtml::modalHeader($this->header);
+        echo TbHtml::modalHeader($this->header, array('headingOptions' => array('id' => $titleId)));
 
         if (!isset($this->content)) {
             ob_start();
@@ -219,16 +231,21 @@ class TbModal extends CWidget
     }
 
     /**
-     * Registers necessary client scripts.
+     * Registers the client scripts of the modal: opening it on page load when requested, and its event handlers.
+     * The other options are set as data attributes in init(), the jQuery modal plugin doesn't exist in Bootstrap 5.
+     * @return void
      */
     public function registerClientScript()
     {
         $selector = '#' . $this->htmlOptions['id'];
 
-        // do we render a button? If so, bootstrap will handle its behavior through its
-        // mark-up, otherwise, register the plugin.
-        if (empty($this->buttonOptions)) {
-            $this->registerPlugin('modal', $selector, $this->options);
+        // Without a trigger button the modal can only be opened on page load
+        if (empty($this->buttonOptions) && !empty($this->options['show'])) {
+            Yii::app()->clientScript->registerScript(
+                __CLASS__ . '#show#' . $this->htmlOptions['id'],
+                'bootstrap.Modal.getOrCreateInstance(document.querySelector(' . CJavaScript::encode($selector) . ')).show();',
+                CClientScript::POS_END
+            );
         }
 
         $this->registerEvents($selector, $this->events);

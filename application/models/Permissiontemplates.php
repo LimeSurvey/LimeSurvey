@@ -34,6 +34,7 @@ class Permissiontemplates extends CActiveRecord
             array('name, description, renewed_last, created_at, created_by', 'required'),
             array('created_by', 'numerical', 'integerOnly' => true),
             array('name', 'length', 'max' => 192),
+            array('name', 'unique', 'message' => gT('A user role with this name already exists.')),
             // The following rule is used by search().
             // @todo Please remove those attributes that should not be searched.
             array('ptid, name, description, renewed_last, created_at, created_by', 'safe', 'on' => 'search'),

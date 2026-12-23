@@ -23,14 +23,57 @@ $(document).on('ready  pjax:scriptcomplete', function(){
     });
 
     var getStorageUrl = '';
+    // Only one calculation at a time: a second one would end the loading state of the first too early
+    var storageRequestPending = false;
     $('#global-settings-calculate-storage').on(
         'click',
         function(ev) {
             ev.preventDefault();
+            if (storageRequestPending) {
+                return false;
+            }
+            storageRequestPending = true;
             var url = $('input[name="global-settings-storage-url"]').val();
+            var $container = $('#global-settings-storage');
+            var $status = $('#global-settings-storage-status');
+            var $error = $('#global-settings-storage-error');
+            $error.text('');
+            $status.text($status.data('loading') || '');
+            $container.attr('aria-busy', 'true');
             LS.AjaxHelper.ajax({
                 url: url,
                 method: 'GET'
+            }).done(function (response) {
+                if (response && response.loggedIn && response.hasPermission && !response.error && response.outputType === 'jsonoutputhtml') {
+                    $status.text('');
+                    // The result replaced the button. If focus was lost with it, move focus to the result heading.
+                    // If the user has moved on to another field meanwhile, leave focus there.
+                    if (!document.activeElement || document.activeElement === document.body) {
+                        $('#global-settings-storage-heading').trigger('focus');
+                    }
+                    // Focusing the heading only reads "Overview": also announce the storage totals (the first list of
+                    // the result). Set a moment later, so the announcement isn't dropped in favour of the focus change.
+                    var totals = $.trim($('#global-settings-storage dl').first().text().replace(/\s+/g, ' '));
+                    setTimeout(function () {
+                        $status.text(totals);
+                    }, 500);
+                    return;
+                }
+                $status.text('');
+                if (response && response.error && response.error.message) {
+                    $error.text(response.error.message);
+                } else if (response && response.loggedIn && !response.hasPermission) {
+                    $error.text(response.noPermissionText || $error.data('error'));
+                }
+            }).fail(function (jqXHR) {
+                $status.text('');
+                // 401: the "logged out" modal is shown instead (ajaxHelper.js)
+                if (jqXHR.status !== 401) {
+                    $error.text($error.data('error'));
+                }
+            }).always(function () {
+                storageRequestPending = false;
+                $container.attr('aria-busy', 'false');
             });
             return false;
         }
@@ -84,6 +127,7 @@ function removeLanguages(ui,evt)
         alert (msgCantRemoveDefaultLanguage);
     }
     var options = $('#includedLanguages option:selected').sort().clone();
+    announceLanguageChange('removed', options);
     $('#excludedLanguages').append(options);    
     $('#includedLanguages option:selected').remove();
     var options = $("#excludedLanguages option");                    // Collect options         
@@ -98,6 +142,7 @@ function removeLanguages(ui,evt)
 function addLanguages(ui,evt)
 {
     var options = $('#excludedLanguages option:selected').sort().clone();
+    announceLanguageChange('added', options);
     $('#includedLanguages').append(options);    
     $('#excludedLanguages option:selected').remove();
     var options = $("#includedLanguages option");                    // Collect options         
@@ -107,6 +152,25 @@ function addLanguages(ui,evt)
         return (at > bt)?1:((at < bt)?-1:0);            // Tell the sort function how to order
     });
     options.appendTo("#includedLanguages");     
+}
+
+/**
+ * Announces the languages that were moved between the visible and hidden list to screen readers.
+ * @param {string} type 'added' or 'removed'
+ * @param {jQuery} options The moved options
+ */
+function announceLanguageChange(type, options)
+{
+    var $status = $('#languageSelection-status');
+    if (!$status.length || !options.length) {
+        return;
+    }
+    var names = options.map(function () {
+        return $.trim($(this).text());
+    }).get().join(', ');
+    $status.text(String($status.data(type) || '%s').replace(/%(1\$)?s/, function () {
+        return names;
+    }));
 }
 
 function UpdateRestrictedLanguages(){
