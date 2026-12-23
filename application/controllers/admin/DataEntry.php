@@ -365,13 +365,16 @@ class DataEntry extends SurveyCommonAction
             ]);
             $archivedEncryptedAttributes = [];
             if ($archivedTableSettings) {
-                $archivedEncryptedAttributes = json_decode((string) $archivedTableSettings->properties);
+                $archivedEncryptedAttributes = (array) json_decode((string) $archivedTableSettings->properties, true);
             }
+
+            // Functions for archived responses. Functions aren't autoloaded, and require_once (unlike loadHelper())
+            // doesn't include the file a second time if other code already loaded it with require_once
+            require_once "application/helpers/admin/import_helper.php";
 
             // Subquestions deleted and re-created with the same code since the archive was made
             $recreatedSubquestionColumns = [];
             if (preg_match('/^old_responses_(\d+_\d+)$/', (string) $tbl_name, $tableMatches) && tableExists("{{old_questions_{$tableMatches[1]}}}")) {
-                require_once "application/helpers/admin/import_helper.php";
                 $recreatedSubquestionColumns = getRecreatedSubquestionColumns(
                     $iSurveyId,
                     $sourceSchema->name,
@@ -415,7 +418,6 @@ class DataEntry extends SurveyCommonAction
             }
             $skipped = 0;
             $isPgsql = App()->db->getDriverName() === 'pgsql';
-            require_once "application/helpers/admin/import_helper.php";
             $rankingColumns = getRankingColumns($survey);
             $otherCheckedFromText = [];
             foreach ($targetSchema->getColumnNames() as $checkedColumn) {
