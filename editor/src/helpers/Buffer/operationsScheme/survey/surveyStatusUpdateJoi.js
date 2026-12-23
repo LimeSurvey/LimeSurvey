@@ -12,5 +12,8 @@ export const surveyStatusUpdateJoi = Joi.object({
     activate: Joi.boolean(),
     deactivate: Joi.boolean(),
     expire: Joi.boolean(),
+    // Restores the archived responses with the activation
+    restore: Joi.boolean(),
+    timestamp: Joi.alternatives().try(Joi.string(), Joi.number()),
   }).required(), // `props` is required
 })

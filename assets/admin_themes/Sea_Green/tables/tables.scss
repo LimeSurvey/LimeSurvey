@@ -18,6 +18,17 @@ table {
     [class^="ri-"], [class*=" ri-"]  {
         vertical-align: 0;
     }
+    // On very small screens (e.g. 320px wide, 400% zoom) the sticky first and last column
+    // would leave almost no room for the columns scrolled between them
+    @media (max-width: 575.98px) {
+        .ls-sticky-column {
+            &:first-child,
+            &:last-child {
+                position   : static;
+                box-shadow : none;
+            }
+        }
+    }
 }
 
 .table {

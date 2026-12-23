@@ -4,9 +4,13 @@
  */
 ?>
 
-<div class="modal-header">
-    <h5 class="modal-title"><?= gT('Saved successfully') ?></h5>
-</div>
+<?php
+// Only rendered in the modal of the user roles list, which is named by this title
+Yii::app()->getController()->renderPartial(
+    '/layouts/partial_modals/modal_header',
+    ['modalTitle' => gT('Saved successfully'), 'modalTitleId' => 'modalTitle-addedit']
+);
+?>
 <div class="modal-body">
     <div class="row">
         <div class="col-12 text-center">
