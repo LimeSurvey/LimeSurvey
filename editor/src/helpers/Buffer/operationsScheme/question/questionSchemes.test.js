@@ -409,6 +409,22 @@ describe('Joi Schema Validation Tests', () => {
       expect(value).toEqual(validObject)
     })
 
+    test('Validates a script-only update, also an empty script', () => {
+      const validObject = {
+        entity: 'questionL10n',
+        op: 'update',
+        id: 12345,
+        props: {
+          en: { script: "$('#question{QID}').hide();" },
+          de: { script: '' },
+        },
+      }
+
+      const { error, value } = questionL10nUpdateJoi.validate(validObject)
+      expect(error).toBeUndefined()
+      expect(value).toEqual(validObject)
+    })
+
     test('Strips unknown fields from input when stripUnknown is enabled', () => {
       const inputObject = {
         entity: 'questionL10n',
