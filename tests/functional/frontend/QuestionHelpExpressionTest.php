@@ -18,6 +18,12 @@ class QuestionHelpExpressionTest extends TestBaseClassWeb
         self::importSurvey(self::$surveysFolder . '/limesurvey_survey_groupEMupdateAndGoodQID.lss');
     }
 
+    /**
+     * Survey themes and help contents to test: the themes have separate scripts, and a help can
+     * contain only an image.
+     *
+     * @return array<string, array{string, string}> Name of the survey theme and HTML of the help
+     */
     public function helpProvider(): array
     {
         $text = 'LimeSurvey: made in Europe';
@@ -31,6 +37,12 @@ class QuestionHelpExpressionTest extends TestBaseClassWeb
     }
 
     /**
+     * The help is hidden while its expression is empty, shown when the expression has a result, and
+     * hidden again when the expression is empty again.
+     *
+     * @param string $theme Name of the survey theme
+     * @param string $help HTML that the expression in the help returns when the first question is answered
+     * @return void
      * @dataProvider helpProvider
      */
     public function testHelpFollowsExpression(string $theme, string $help): void
