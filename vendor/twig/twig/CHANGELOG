@@ -1,3 +1,42 @@
+# 3.32.1 (2026-12-21)
+
+ * Fix a security issue in the sandbox mode allowing operators like the array union `+` to call `__toString()` on objects without checking the policy
+ * Fix a security issue in the sandbox mode where leaving a `sandbox` tag or a sandboxed `include()` disabled the sandbox for other renders running interleaved
+ * Fix a security issue where macros and the blocks defined in macros ignored the strategy of an enclosing `autoescape` tag
+ * Fix a security issue where the blocks of `embed` tags ignored the strategy of an enclosing `autoescape` tag
+
+# 3.32.0 (2026-12-19)
+
+ * Fix the `??` operator reading a non-null attribute twice
+ * Fix macros imported in a template body staying available after its render
+ * Fix the `slice` and `first` filters reading one item past the requested length of an iterator
+ * Fix loop metadata missing from parent blocks called from inside loops
+ * Fix the `empty` test exhausting a non-empty generator
+ * Deprecate passing a different number of dynamic arguments than wildcards in a callable name
+ * Add the `twig/clock-extra` package, with the `now` and `today` functions that read a PSR-20 clock
+ * Deprecate using an integer name for a global as Twig might reindex it
+ * Fix filters and functions dropping items of a traversable that yields repeated keys in sandboxed templates
+ * Fix blank text nested in tags outside of blocks in a child template being rendered
+ * Fix compiled template cache collisions between regular extensions and their attribute wrappers
+ * Add the `true` and `false` tests
+ * Fix `html_cva()` ignoring default variants when resolving compound variants
+ * Fix the `merge` and `reverse` filters dropping items when a traversable yields repeated integer keys
+ * Deprecate passing a traversable that yields keys other than integers and strings to the `merge` and `reverse` filters
+ * Fix `IntlExtension` applying the style and locale settings of a number formatter prototype to other styles and locales
+ * Use the locale of a number formatter prototype when no locale is given, as for date formatter prototypes
+ * Add `BlockChain::getBlockSource()` to locate a block's definition
+ * Fix compiled template cache collisions for the filters, functions, tests, tags and node visitors added to the environment
+ * Fix the `join` filter throwing a `TypeError` for a single `null` element when a last-pair separator is given
+ * Fix the `column` filter dropping rows when a traversable yields repeated keys
+ * Fix the `random` function ignoring items of a traversable that yields repeated keys
+ * Fix float timestamps being parsed as date strings when converting dates
+ * Fix the Intl date filters failing or showing the wrong time for dates whose timezone is an abbreviation like `EDT`, `Z` or `PST`
+ * Fix the `include` function not compiling in a `for` loop when its `with_context` argument is an expression
+ * Fix PHP warnings when the targets of a `for` loop are used in its `else` clause or in a `with` tag with `only`
+ * Fix the spread operator dropping items of a traversable that yields repeated integer keys in sandboxed templates
+ * Fix the `loop` variable missing from `_context`, and `loop.parent.loop` missing from blocks, in `for` loops that don't use them directly
+ * Fix the `twig_extra.commonmark.commonmark` options of `twig/extra-bundle` failing validation because of an invalid `unordered_list_markers` default
+
 # 3.31.1 (2026-11-24)
 
  * Fix a security issue in the sandbox mode allowing the `join` filter to expose the properties of non-iterable objects

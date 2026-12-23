@@ -8,8 +8,10 @@ import {
   useBuffer,
   useChildKeyboardShortcuts,
   useToggleQuestionCodes,
+  useToggleSubquestionRelevance,
 } from 'hooks'
 import {
+  canUpdateChildren,
   createBufferOperation,
   Entities,
   hasTempId,
@@ -19,10 +21,15 @@ import {
 import { getTooltipMessages } from 'helpers/options'
 import { errorToast } from 'helpers/Alert'
 import { ContentEditor, DragAndDrop, TooltipContainer } from 'components'
-import { CloseCircleFillIcon, DragIcon } from 'components/icons'
+import { CloseCircleFillIcon } from 'components/icons'
 import { ImageChoice } from 'components/QuestionTypes/ImageChoice'
 import { singleChoiceThemes } from '../singleChoiceThemes'
-import { SubquestionCodeInput } from '../subquestionCodeComponents'
+import { CodeInput } from '../codeComponents'
+import { ChildDragIcon } from '../ChildDragIcon'
+import {
+  SubquestionRelevanceHeader,
+  SubquestionRelevanceInput,
+} from '../SubquestionRelevance'
 import { AssessmentValueInput } from '../AssessmentValueInput'
 import {
   applyImageSettings,
@@ -56,6 +63,8 @@ import {
  * @param {Function} handleChildCodeUpdate called when an option code changes
  * @param {Function} handleChildAssessmentValueUpdate called when an assessment
  *   value changes
+ * @param {Function} handleChildRelevanceUpdate called when a subquestion
+ *   relevance changes
  * @param {Object[]} _children the answers or subquestions
  * @param {boolean} isTitleFocused whether the question title has the focus
  * @returns {JSX.Element} the options in edit mode
@@ -71,6 +80,7 @@ export const OptionQuestionEditMode = ({
   language,
   handleChildCodeUpdate,
   handleChildAssessmentValueUpdate,
+  handleChildRelevanceUpdate,
   _children = [],
   isTitleFocused,
 }) => {
@@ -115,6 +125,7 @@ export const OptionQuestionEditMode = ({
     return false
   }
   const { areCodesVisible } = useToggleQuestionCodes()
+  const { isRelevanceVisible } = useToggleSubquestionRelevance()
   const isSingleChoiceTheme = singleChoiceThemes.includes(questionThemeName)
   const isImageTheme = getImageSelectThemes().includes(questionThemeName)
 
@@ -124,13 +135,17 @@ export const OptionQuestionEditMode = ({
     entity: isSingleChoiceTheme ? Entities.answer : Entities.subquestion,
   }
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
+  const isChildUpdateAllowed = canUpdateChildren(
+    childrenInfo.entity,
+    isSurveyActive
+  )
 
   const { getKeyDownHandler } = useChildKeyboardShortcuts({
     children: _children,
     entityType: childrenInfo.entity,
     handleChildAdd,
     handleChildDelete,
-    isSurveyActive,
+    isChildUpdateAllowed,
   })
 
   const getSubquestionStyle = (draggableStyle) => ({
@@ -529,16 +544,22 @@ export const OptionQuestionEditMode = ({
 
   return (
     <div>
+      {isFocused &&
+        isRelevanceVisible &&
+        !isSingleChoiceTheme &&
+        _children.length > 0 && <SubquestionRelevanceHeader />}
       <DragAndDrop
         className="children-parent edit-mode"
         onDragEnd={handleOnDragEnd}
         droppableId={'droppable'}
+        surveyActiveDisable={!canUpdateChildren(childrenInfo.entity, true)}
       >
         {_children?.map((child, index) => (
           <Draggable
             key={`${child.appKey || child[childrenInfo.idKey]}-choice`}
             draggableId={`${child.appKey || child[childrenInfo.idKey]}-choice`}
             index={index}
+            isDragDisabled={!isChildUpdateAllowed}
           >
             {(provided, snapshot) => (
               // A direct child of the list: The drag library measures this
@@ -567,24 +588,28 @@ export const OptionQuestionEditMode = ({
                     className={classNames(
                       'text-danger fill-current cursor-pointer edit-mode-remove-option remove-option-button',
                       {
-                        'd-none': !isFocused || isSurveyActive,
+                        'd-none': !isFocused || !isChildUpdateAllowed,
                       }
                     )}
                   />
                 </div>
                 <div
-                  className="question-drag-handle"
+                  className={classNames('question-drag-handle', {
+                    'cursor-not-allowed': !isChildUpdateAllowed,
+                  })}
                   {...provided.dragHandleProps}
                 >
-                  <DragIcon
+                  <ChildDragIcon
+                    isLocked={!isChildUpdateAllowed}
                     className={classNames('text-secondary fill-current', {
                       'd-none': !isFocused,
                     })}
                   />
                 </div>
                 {areCodesVisible && (
-                  <SubquestionCodeInput
-                    isSurveyActive={isSurveyActive}
+                  <CodeInput
+                    isEditable={isChildUpdateAllowed}
+                    isAnswerCode={isSingleChoiceTheme}
                     code={isSingleChoiceTheme ? child.code : child.title}
                     onChange={(e) =>
                       handleChildCodeUpdate({
@@ -635,6 +660,30 @@ export const OptionQuestionEditMode = ({
                     {...getImageOptionProps(child)}
                   />
                 </div>
+                {isFocused && isRelevanceVisible && !isSingleChoiceTheme && (
+                  <SubquestionRelevanceInput
+                    className="ms-auto"
+                    questionId={question.qid}
+                    code={child.title}
+                    label={
+                      isImageTheme
+                        ? ''
+                        : L10ns({
+                            prop: childrenInfo.titleKey,
+                            language,
+                            l10ns: child.l10ns,
+                          })
+                    }
+                    relevance={child.relevance}
+                    onUpdate={(value) =>
+                      handleChildRelevanceUpdate({
+                        newRelevance: value,
+                        childIndex: index,
+                        childArray: _children,
+                      })
+                    }
+                  />
+                )}
                 {showAssessmentValue && (
                   <AssessmentValueInput
                     assessmentValue={child.assessmentValue}
@@ -653,27 +702,30 @@ export const OptionQuestionEditMode = ({
           </Draggable>
         ))}
       </DragAndDrop>
-      <div className="add-child-button-container mt-4">
-        <TooltipContainer
-          tip={getTooltipMessages().ACTIVE_DISABLED}
-          showTip={isSurveyActive}
-        >
-          <div>
-            <Button
-              onClick={() => handleChildAdd(_children, childrenInfo.entity)}
-              variant={'outline'}
-              className={
-                'text-primary d-flex add-choice-button align-items-center p-0 gap-2 border-none'
-              }
-              data-testid="add-child-button"
-              disabled={isSurveyActive}
-            >
-              <PlusLg />
-              {isSingleChoiceTheme ? t('Add answer') : t('Add subquestion')}
-            </Button>
-          </div>
-        </TooltipContainer>
-      </div>
+      {/* isFocused includes the survey content update permission */}
+      {isFocused && (
+        <div className="add-child-button-container mt-4">
+          <TooltipContainer
+            tip={getTooltipMessages().ACTIVE_DISABLED}
+            showTip={!isChildUpdateAllowed}
+          >
+            <div>
+              <Button
+                onClick={() => handleChildAdd(_children, childrenInfo.entity)}
+                variant={'outline'}
+                className={
+                  'text-primary d-flex add-choice-button align-items-center p-0 gap-2 border-none'
+                }
+                data-testid="add-child-button"
+                disabled={!isChildUpdateAllowed}
+              >
+                <PlusLg />
+                {isSingleChoiceTheme ? t('Add answer') : t('Add subquestion')}
+              </Button>
+            </div>
+          </TooltipContainer>
+        </div>
+      )}
     </div>
   )
 }

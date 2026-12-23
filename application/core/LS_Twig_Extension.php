@@ -313,9 +313,10 @@ class LS_Twig_Extension extends AbstractExtension
     }
 
     /**
-     * @var $sImagePath  string                 the image path relative to the template root
-     * @var $default     string|false                 an alternative image if the provided one can't be found
-     * @return string|false
+     * Returns the URL of a theme image.
+     * @param string $sImagePath the image path
+     * @param string|false $default the image used if it can't be found
+     * @return string|false the URL, or false
      */
     public static function imageSrc($sImagePath, $default = false)
     {
@@ -328,6 +329,14 @@ class LS_Twig_Extension extends AbstractExtension
             // If it's not a virtual path, only paths relative to a theme (and within the theme) are allowed.
             // Recurrence on templates to find the file
             $oTemplate = self::getTemplateForRessource($sImagePath);
+            if (!$oTemplate) {
+                // Theme options of survey owners keep markup characters of image file names HTML-encoded
+                $sDecodedPath = htmlspecialchars_decode((string) $sImagePath, ENT_QUOTES);
+                if ($sDecodedPath !== (string) $sImagePath) {
+                    $sImagePath = $sDecodedPath;
+                    $oTemplate = self::getTemplateForRessource($sImagePath);
+                }
+            }
 
             if ($oTemplate) {
                 $sFullPath = $oTemplate->path . $sImagePath;
@@ -349,7 +358,31 @@ class LS_Twig_Extension extends AbstractExtension
         }
 
         $sUrlImgAsset = App()->assetManager->publish($sFullPath);
-        return $sUrlImgAsset;
+        $iFileNamePos = strrpos($sUrlImgAsset, '/') + 1;
+        return substr($sUrlImgAsset, 0, $iFileNamePos) . rawurlencode(substr($sUrlImgAsset, $iFileNamePos));
+    }
+
+    /**
+     * Returns the URL of the home screen icon, unless it would undermine the theme's own branding.
+     *
+     * The icon is only used if it comes from the same theme as the favicon or from a theme closer
+     * to the current one. A theme that replaced the favicon but not the home screen icon therefore
+     * gets no home screen icon instead of the one inherited from its parent theme.
+     *
+     * @return string|false The published URL of the home screen icon, or false if none should be shown
+     */
+    public static function homeScreenIconSrc()
+    {
+        $sIconPath = './files/home-screen-icon-192.png';
+        $iIconLevel = self::getRessourceInheritanceLevel($sIconPath);
+        if ($iIconLevel === false) {
+            return false;
+        }
+        $iFaviconLevel = self::getRessourceInheritanceLevel('./files/favicon.ico');
+        if ($iFaviconLevel !== false && $iFaviconLevel < $iIconLevel) {
+            return false;
+        }
+        return self::imageSrc($sIconPath);
     }
 
     /**
@@ -456,6 +489,30 @@ class LS_Twig_Extension extends AbstractExtension
             return false;
         }
         return $oRTemplate;
+    }
+
+    /**
+     * Returns how many steps up the theme inheritance chain a resource is found.
+     *
+     * @param string $sRessource The resource path relative to the theme root (e.g. './files/favicon.ico')
+     * @return int|false 0 if the current theme has the resource, 1 if its parent theme has it, and so on; false if no theme in the chain has it
+     */
+    private static function getRessourceInheritanceLevel($sRessource)
+    {
+        $oFoundTemplate = self::getTemplateForRessource($sRessource);
+        if (!$oFoundTemplate) {
+            return false;
+        }
+        $iLevel = 0;
+        $oRTemplate = Template::getLastInstance();
+        while ($oRTemplate->path !== $oFoundTemplate->path) {
+            $oRTemplate = $oRTemplate->oMotherTemplate;
+            if (!($oRTemplate instanceof TemplateConfiguration)) {
+                return false;
+            }
+            $iLevel++;
+        }
+        return $iLevel;
     }
 
     public static function getPost($sName, $sDefaultValue = null)

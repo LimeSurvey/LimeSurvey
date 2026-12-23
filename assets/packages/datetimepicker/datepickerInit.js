@@ -117,10 +117,37 @@ function initDatePicker(element, locale, dateFormat) {
     pickers[constName] = new tempusDominus.TempusDominus(element, config);
     setDatePickerFormat(pickers[constName], dateFormat, elementDate);
     attachCalendarIconToDatepicker(options);
+    bindDatePickerKeyboard(element, pickers[constName]);
     if(getValueFromConfigObject(options, 'allowinputtoggle', false)) {
         fixAllowInputToggle(element.id);
     }
 
+}
+
+/**
+ * Keyboard handling of the input field while the date picker is open:
+ * - Escape only closes the date picker and not a surrounding dialog
+ * - Tab closes the date picker, so it does not stay open while the focus moves on
+ *
+ * @param {HTMLElement} input input field of the datepicker
+ * @param {object} picker Tempus Dominus instance
+ */
+function bindDatePickerKeyboard(input, picker) {
+    if (!input || !picker) {
+        return;
+    }
+    input.addEventListener('keydown', function (e) {
+        if (!picker.display || !picker.display.isVisible) {
+            return;
+        }
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            picker.hide();
+        } else if (e.key === 'Tab') {
+            picker.hide();
+        }
+    });
 }
 
 /**
