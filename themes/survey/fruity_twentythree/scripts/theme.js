@@ -867,6 +867,78 @@ function triggerEmClassChange() {
   $(document).on('classChangeGood', 'input,select,textarea', function (event) {
     $(this).closest(".form-control").removeClass("has-warning");
   });
+  triggerEmAlertErrors();
+}
+
+/**
+ * Errors of the questions announced when they happen (WCAG 4.1.3) : all the tips in error of the question, as a list, in its alert (valid_message_and_help.twig), as triggerEmAlertErrors in survey.js (removed by this theme)
+ * Only the items added are announced (aria-atomic false) : an error still there is not announced again at each key, a new one is announced even if another one is already there.
+ * Alert added at load for the themes without it : before any update.
+ * The tips get classChangeError or classChangeGood at each ExpressionScript run, the first run at load included : ignored until the first action of the participant on the page (capture : before any other handler).
+ */
+function triggerEmAlertErrors(){
+  $('.question-container').each(function(){
+    if (!$(this).find('.ls-question-alert').length) {
+      $(this).append($('<div>', {'class': 'ls-question-alert visually-hidden', 'role': 'alert', 'aria-atomic': 'false'}));
+    }
+  });
+  var initialRun = true;
+  var actionEvents = ['keydown', 'mousedown', 'touchstart'];
+  var endInitialRun = function() {
+    initialRun = false;
+    actionEvents.forEach(function(eventName) {
+      document.removeEventListener(eventName, endInitialRun, true);
+    });
+  };
+  actionEvents.forEach(function(eventName) {
+    document.addEventListener(eventName, endInitialRun, true);
+  });
+  $(document).on('classChangeError classChangeGood', '.ls-em-tip', function(){
+    if (initialRun) {
+      return;
+    }
+    var $question = $(this).closest('.question-container');
+    var $alert = $question.find('.ls-question-alert');
+    /* Question view changed by the theme (the alert of another question inside) : not handled */
+    if ($alert.length !== 1) {
+      return;
+    }
+    /* After the classes of the tips are updated, once for all the tips changed during the same ExpressionScript run */
+    clearTimeout($alert.data('lsAlertTimeout'));
+    $alert.data('lsAlertTimeout', setTimeout(function() {
+      var texts = [];
+      $question.find('.ls-em-tip.ls-em-error').each(function() {
+        var text = $(this).text().replace(/\s+/g, ' ').trim();
+        if (text !== '' && texts.indexOf(text) === -1) {
+          texts.push(text);
+        }
+      });
+      /* The items not in the texts are removed, the new texts are added at the end, the others are not changed (not announced again) */
+      var $list = $alert.children('ul');
+      var current = [];
+      $list.children('li').each(function() {
+        var text = $(this).text();
+        if (texts.indexOf(text) === -1 || current.indexOf(text) !== -1) {
+          $(this).remove();
+        } else {
+          current.push(text);
+        }
+      });
+      /* No empty list : added with the first error, removed with the last one */
+      if (!texts.length) {
+        $list.remove();
+        return;
+      }
+      if (!$list.length) {
+        $list = $('<ul>').appendTo($alert);
+      }
+      texts.forEach(function(text) {
+        if (current.indexOf(text) === -1) {
+          $list.append($('<li>').text(text));
+        }
+      });
+    }, 0));
+  });
 }
 
 /**
