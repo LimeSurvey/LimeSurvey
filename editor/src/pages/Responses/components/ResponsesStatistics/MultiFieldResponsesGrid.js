@@ -9,6 +9,7 @@ import { useIsInViewport } from 'hooks/useInViewport'
 
 import { StatisticsDetailModal } from './StatisticsDetailModal.js'
 import { formatAnswerDate } from './ChartsUtils.js'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 const INLINE_LIMIT = 5
 const INLINE_FIELD_LIMIT = 4
@@ -178,7 +179,7 @@ export const MultiFieldResponsesGrid = ({
     if (!shouldLoad || isLoading) {
       return (
         <div className="responses-statistics-comments-status">
-          <span className="loader"></span>
+          <Loader size={32} />
         </div>
       )
     }

@@ -19,6 +19,7 @@ export const PLUGIN_SLOTS = {
   CONTENT_EDITOR: 'content:editor:extra', // extra logic for editable content ( contentEditable & tinymce)
   SURVEY_SETTING_ITEM: 'surveysettings:item',
   SURVEY_SETTINGS_BLOCK: 'surveysettings:block',
+  LOADER_BRANDING: 'loader:branding', // Replaces "Powered by LimeSurvey" below the page loaders, a component that returns null removes it.
   // Below the response details in the response detail view. Props: survey, response
   RESPONSE_DETAIL_EXTRA: 'responsedetail:extra',
 }

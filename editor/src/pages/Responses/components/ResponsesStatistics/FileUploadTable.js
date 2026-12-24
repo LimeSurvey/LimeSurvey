@@ -15,6 +15,7 @@ import { useAppState, useQuestionFiles } from 'hooks'
 import { useIsInViewport } from 'hooks/useInViewport'
 
 import { StatisticsDetailModal } from './StatisticsDetailModal.js'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 const FILES_PER_PAGE = 5
 
@@ -315,7 +316,7 @@ export const FileUploadTable = ({
     if (!shouldLoad || isLoading) {
       return (
         <div className="responses-statistics-comments-status">
-          <span className="loader"></span>
+          <Loader size={32} />
         </div>
       )
     }

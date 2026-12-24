@@ -20,12 +20,6 @@ $statistics-tooltip-bg: #1f1f1f;
   border: 1px solid $g-400;
 }
 
-@mixin loader-size($size) {
-  position: relative;
-  width: $size;
-  height: $size;
-}
-
 .recharts-tooltip-wrapper {
   z-index: 2;
 }

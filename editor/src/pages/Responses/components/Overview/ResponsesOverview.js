@@ -14,6 +14,7 @@ import {
 } from '../ResponsesStatistics'
 import { ResponsesTable } from '../ResponsesTable'
 import { getResponsesPanels, panelItemsKeys } from '../../Sidebars'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
   const navigate = useNavigate()
@@ -108,18 +109,12 @@ export const ResponsesOverview = ({ surveyId, survey, surveyQuestions }) => {
 
   if (!data || !dailyActivityData || !lurkerData || !survey.sid) {
     return (
-      <>
-        <div
-          style={{ height: '100vh' }}
-          className="d-flex flex-column justify-content-center align-items-center"
-        >
-          <span
-            style={{ width: 48, height: 48 }}
-            className="loader mb-4"
-          ></span>
-          <h1>{t('Loading statistics...')}</h1>
-        </div>
-      </>
+      <Loader
+        fullPage
+        showBranding
+        label={t('Loading statistics...')}
+        labelAs="h1"
+      />
     )
   }
 
