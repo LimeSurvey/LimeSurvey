@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 import { useFocused } from 'hooks'
+import { getCanvasAnchorId } from 'helpers/canvasPosition'
 
 import { QuestionGroups } from './QuestionGroups'
 
@@ -13,6 +14,7 @@ jest.mock('hooks', () => ({
   useSurveyRequestTimestamp: () => ({}),
 }))
 jest.mock('helpers', () => ({ STATES: {} }))
+jest.mock('helpers/canvasPosition', () => ({ getCanvasAnchorId: jest.fn() }))
 jest.mock('components/Modals', () => ({ ConfirmModal: () => null }))
 jest.mock('components/QuestionTypes', () => ({
   getQuestionTypeInfo: () => ({
@@ -30,24 +32,39 @@ jest.mock('./QuestionGroup', () => ({
     update,
     isOpen,
     onOpenChange,
-  }) => (
-    <div data-testid="visible-group" data-open={isOpen}>
-      {questionGroup.gid} {language}
-      {questionGroup.questions
-        .slice(firstVisibleQuestion, endVisibleQuestion)
-        .map(({ qid }, offset) => (
-          <div key={qid} id={`${qid}-question`} data-testid="visible-question">
-            {qid} ({firstQuestionNumber + firstVisibleQuestion + offset + 1})
-          </div>
-        ))}
-      <button onClick={() => update({ ...questionGroup, edited: true })}>
-        Edit group {questionGroup.gid}
-      </button>
-      <button onClick={() => onOpenChange(!isOpen)}>
-        Toggle group {questionGroup.gid}
-      </button>
-    </div>
-  ),
+  }) => {
+    const { sidebarJump } = require('hooks').useFocused()
+    const skipScroll = require('./draggedAwayFocus').useSkipScrollOnRemount(
+      `group-${questionGroup.gid}`,
+      sidebarJump
+    )
+    return (
+      <div
+        data-testid="visible-group"
+        data-open={isOpen}
+        data-skip-scroll={skipScroll.current}
+      >
+        {questionGroup.gid} {language}
+        {questionGroup.questions
+          .slice(firstVisibleQuestion, endVisibleQuestion)
+          .map(({ qid }, offset) => (
+            <div
+              key={qid}
+              id={`${qid}-question`}
+              data-testid="visible-question"
+            >
+              {qid} ({firstQuestionNumber + firstVisibleQuestion + offset + 1})
+            </div>
+          ))}
+        <button onClick={() => update({ ...questionGroup, edited: true })}>
+          Edit group {questionGroup.gid}
+        </button>
+        <button onClick={() => onOpenChange(!isOpen)}>
+          Toggle group {questionGroup.gid}
+        </button>
+      </div>
+    )
+  },
 }))
 
 const questionGroups = Array.from({ length: 50 }, (_, index) => ({
@@ -68,6 +85,7 @@ const reachBoundary = (element, isIntersecting = true) => {
 
 beforeEach(() => {
   useFocused.mockReturnValue({})
+  getCanvasAnchorId.mockReturnValue(null)
   jest.spyOn(globalThis, 't').mockImplementation((message) => message)
   globalThis.IntersectionObserver = class {
     constructor(callback) {
@@ -250,4 +268,54 @@ test('keeps the loaded questions when an end screen is selected on the canvas', 
   rerender(editor({ info: { type: 'end' } }))
 
   expect(visibleQuestions()).toHaveLength(20)
+})
+
+test.each([
+  [
+    'the focused group to the end',
+    { gid: 1, qid: 1 },
+    ([first, ...rest]) => [...rest, first],
+  ],
+  [
+    'a long group above, with nothing focused',
+    {},
+    (groups) => [
+      { gid: 50, questions: groups.slice(40).flatMap((g) => g.questions) },
+      ...groups.slice(0, 40),
+    ],
+  ],
+])('keeps the viewed question loaded after dragging %s', (_, focused, move) => {
+  useFocused.mockReturnValue({ focused })
+  const editor = (groups) => <QuestionGroups questionGroups={groups} />
+  const { rerender } = render(editor(questionGroups), { wrapper: MemoryRouter })
+  for (const gid of [1, 2, 3]) {
+    reachBoundary(visibleGroup(gid).parentElement.nextElementSibling)
+  }
+  const viewed = document.getElementById('25-question')
+
+  getCanvasAnchorId.mockReturnValue('25-question')
+  const reordered = move(questionGroups)
+  rerender(editor(reordered))
+  expect(document.getElementById('25-question')).toBe(viewed)
+
+  // The drop is over: The moved focus must not pull the canvas to it.
+  getCanvasAnchorId.mockReturnValue(null)
+  rerender(editor([...reordered]))
+  expect(document.getElementById('25-question')).toBe(viewed)
+})
+
+test('does not let a focused group scroll to itself when it is dragged back', () => {
+  useFocused.mockReturnValue({ focused: { gid: 1 }, sidebarJump: 1 })
+  const editor = (groups) => <QuestionGroups questionGroups={groups} />
+  const { rerender } = render(editor(questionGroups), { wrapper: MemoryRouter })
+  const [first, ...rest] = questionGroups
+
+  getCanvasAnchorId.mockReturnValue('15-question')
+  rerender(editor([...rest, first]))
+  expect(
+    screen.queryByRole('button', { name: 'Edit group 1' })
+  ).not.toBeInTheDocument()
+
+  rerender(editor(questionGroups))
+  expect(visibleGroup(1)).toHaveAttribute('data-skip-scroll', 'true')
 })

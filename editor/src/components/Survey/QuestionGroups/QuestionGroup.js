@@ -9,6 +9,7 @@ import { useFocused } from 'hooks'
 import { QuestionGroupHeader } from './QuestionGroupHeader'
 import { QuestionGroupFooter } from './QuestionGroupFooter'
 import { QuestionGroupBody } from './QuestionGroupBody'
+import { useSkipScrollOnRemount } from './draggedAwayFocus'
 
 export const QuestionGroup = ({
   language = 'en',
@@ -34,6 +35,10 @@ export const QuestionGroup = ({
   const questionGroupTitleRef = useRef(null)
 
   const { focused = {}, setFocused, questionIndex, sidebarJump } = useFocused()
+  const skipScroll = useSkipScrollOnRemount(
+    `group-${questionGroup.gid}`,
+    sidebarJump
+  )
 
   useEffect(() => {
     const isQuestionGroupFocused = focused.gid === questionGroup.gid
@@ -59,6 +64,10 @@ export const QuestionGroup = ({
     const notFocusingAQuestion = questionIndex === undefined
 
     if (isQuestionGroupFocused && notFocusingAQuestion) {
+      if (skipScroll.current) {
+        skipScroll.current = false
+        return
+      }
       return ScrollToElement(questionGroupTitleRef.current)
     }
   }, [focused, questionGroup.gid, questionIndex, sidebarJump])

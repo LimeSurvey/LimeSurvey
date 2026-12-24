@@ -20,9 +20,11 @@ import {
 } from 'helpers'
 import { ConfirmModal } from 'components/Modals'
 import { useIsInViewport } from 'hooks/useInViewport'
+import { getCanvasAnchorId } from 'helpers/canvasPosition'
 
 import { getQuestionTypeInfo } from '../../QuestionTypes'
 
+import { DraggedAwayFocusContext } from './draggedAwayFocus'
 import { QuestionGroup } from './QuestionGroup'
 
 const QUESTION_BATCH_SIZE = 10
@@ -75,6 +77,8 @@ export const QuestionGroups = ({
     })
   const prependAnchor = useRef(null)
   const handledJump = useRef()
+  // The focused entity a reorder moved out of the loaded questions.
+  const draggedAwayFocus = useRef(null)
   const { groups, itemCount, questionItems } = useMemo(() => {
     let itemCount = 0
     const questionItems = []
@@ -108,17 +112,57 @@ export const QuestionGroups = ({
   const isFocusOutsideRange =
     focusedItem !== -1 && (focusedItem < start || focusedItem >= end)
 
+  // Returns the batches around a question, or around a group without one.
+  const getRangeAround = (group, questionIndex) => {
+    if (questionIndex >= 0) {
+      const index = group.firstQuestionNumber + questionIndex
+      return {
+        start: questionItems[index - QUESTION_BATCH_SIZE] ?? 0,
+        end: (questionItems[index + QUESTION_BATCH_SIZE] ?? itemCount - 1) + 1,
+      }
+    }
+    return {
+      start: Math.max(0, group.firstItem - QUESTION_BATCH_SIZE),
+      end: Math.min(itemCount, group.firstItem + QUESTION_BATCH_SIZE + 1),
+    }
+  }
+
+  const focusKey = focused.qid ?? `group-${focused.gid}`
+  const anchorId = getCanvasAnchorId()
   const isNewJump =
     sidebarJump !== undefined && sidebarJump !== handledJump.current
   const { WELCOME_SCREEN, END_SCREEN } = getQuestionTypeInfo()
   const isWelcomeJump = isNewJump && focused.info?.type === WELCOME_SCREEN.type
   const isEndJump = isNewJump && focused.info?.type === END_SCREEN.type
 
+  // A reorder that moves the focused item is not a request to navigate to it.
   const shouldCenter =
     canObserve &&
     (isWelcomeJump ||
       isEndJump ||
-      (focusedItem !== -1 && (isFocusOutsideRange || isNewJump)))
+      (focusedItem !== -1 &&
+        (isNewJump ||
+          (isFocusOutsideRange &&
+            !anchorId &&
+            draggedAwayFocus.current?.key !== focusKey))))
+
+  // The question a reorder keeps in place must stay loaded.
+  let anchorRange
+  if (canObserve && anchorId && !shouldCenter) {
+    questionGroups.some((group, groupIndex) => {
+      const questionIndex = group.questions.findIndex(
+        ({ qid }) => `${qid}-question` === anchorId
+      )
+      const isAnchor =
+        questionIndex >= 0 || `question-group-${group.gid}` === anchorId
+      if (!isAnchor) return false
+      const item = groups[groupIndex].firstItem + Math.max(0, questionIndex)
+      if (item < start || item >= end) {
+        anchorRange = getRangeAround(groups[groupIndex], questionIndex)
+      }
+      return true
+    })
+  }
 
   // Load only the batch next to the screen, not everything on the way there.
   if (shouldCenter && isWelcomeJump) {
@@ -127,25 +171,25 @@ export const QuestionGroups = ({
   } else if (shouldCenter && isEndJump) {
     start = Math.max(0, itemCount - QUESTION_BATCH_SIZE)
     end = itemCount
-  } else if (shouldCenter) {
-    start = Math.max(0, focusedItem - QUESTION_BATCH_SIZE)
-    end = Math.min(itemCount, focusedItem + QUESTION_BATCH_SIZE + 1)
-    if (focusedQuestionIndex >= 0) {
-      const questionIndex =
-        focusedGroup.firstQuestionNumber + focusedQuestionIndex
-      start = questionItems[questionIndex - QUESTION_BATCH_SIZE] ?? 0
-      end =
-        (questionItems[questionIndex + QUESTION_BATCH_SIZE] ?? itemCount - 1) +
-        1
-    }
+  } else if (shouldCenter || anchorRange) {
+    const range =
+      anchorRange ?? getRangeAround(focusedGroup, focusedQuestionIndex)
+    start = range.start
+    end = range.end
   }
 
   useLayoutEffect(() => {
-    if (shouldCenter) {
-      handledJump.current = sidebarJump
-      setRange({ start, end })
+    if (focusedItem === -1 || (focusedItem >= start && focusedItem < end)) {
+      draggedAwayFocus.current = null
+    } else if (anchorId) {
+      draggedAwayFocus.current = { key: focusKey, sidebarJump }
     }
-  }, [shouldCenter, sidebarJump, start, end])
+  })
+
+  useLayoutEffect(() => {
+    if (shouldCenter) handledJump.current = sidebarJump
+    if (shouldCenter || anchorRange) setRange({ start, end })
+  }, [shouldCenter, Boolean(anchorRange), sidebarJump, start, end])
 
   useLayoutEffect(() => {
     const anchor = prependAnchor.current
@@ -257,61 +301,63 @@ export const QuestionGroups = ({
   }
 
   return (
-    <div>
-      <ConfirmModal
-        show={deleteState.show}
-        onHide={() => setDeleteState({ show: false, index: null, gid: null })}
-        onConfirm={handleConfirmGroupDeletion}
-        title={t('Delete question group')}
-        description={t(
-          'Are you sure you want to delete this question group? This action cannot be reverted.'
+    <DraggedAwayFocusContext.Provider value={draggedAwayFocus}>
+      <div>
+        <ConfirmModal
+          show={deleteState.show}
+          onHide={() => setDeleteState({ show: false, index: null, gid: null })}
+          onConfirm={handleConfirmGroupDeletion}
+          title={t('Delete question group')}
+          description={t(
+            'Are you sure you want to delete this question group? This action cannot be reverted.'
+          )}
+          confirmButtonText={t('Delete group')}
+          id="delete-question-group-modal"
+        />
+        {start > 0 && (
+          <QuestionBatchBoundary
+            key={`before-${start}`}
+            onReach={loadPreviousQuestions}
+          />
         )}
-        confirmButtonText={t('Delete group')}
-        id="delete-question-group-modal"
-      />
-      {start > 0 && (
-        <QuestionBatchBoundary
-          key={`before-${start}`}
-          onReach={loadPreviousQuestions}
-        />
-      )}
-      {questionGroups.map((questionGroup, index) => {
-        const { firstItem, endItem, firstQuestionNumber } = groups[index]
-        if (firstItem >= end || endItem <= start) return null
-        const groupKey = questionGroup.appKey || questionGroup.gid
+        {questionGroups.map((questionGroup, index) => {
+          const { firstItem, endItem, firstQuestionNumber } = groups[index]
+          if (firstItem >= end || endItem <= start) return null
+          const groupKey = questionGroup.appKey || questionGroup.gid
 
-        return (
-          <div key={`questionGroup-${groupKey}`}>
-            <QuestionGroup
-              isOpen={!collapsedGroups.has(groupKey)}
-              onOpenChange={(isOpen) => setGroupOpen(groupKey, isOpen)}
-              language={language}
-              questionGroup={questionGroup}
-              update={(questionGroup) => handleUpdate(index, questionGroup)}
-              duplicateGroup={() =>
-                handleQuestionGroupDuplication(questionGroup, index)
-              }
-              groupIndex={index}
-              deleteGroup={() => handleGroupDeletion(index)}
-              firstQuestionNumber={firstQuestionNumber}
-              firstVisibleQuestion={Math.max(0, start - firstItem)}
-              endVisibleQuestion={end - firstItem}
-              surveySettings={surveySettings}
-            />
-          </div>
-        )
-      })}
-      {end < itemCount && (
-        <QuestionBatchBoundary
-          key={`after-${end}`}
-          onReach={() =>
-            setRange((current) => ({
-              ...current,
-              end: end + QUESTION_BATCH_SIZE,
-            }))
-          }
-        />
-      )}
-    </div>
+          return (
+            <div key={`questionGroup-${groupKey}`}>
+              <QuestionGroup
+                isOpen={!collapsedGroups.has(groupKey)}
+                onOpenChange={(isOpen) => setGroupOpen(groupKey, isOpen)}
+                language={language}
+                questionGroup={questionGroup}
+                update={(questionGroup) => handleUpdate(index, questionGroup)}
+                duplicateGroup={() =>
+                  handleQuestionGroupDuplication(questionGroup, index)
+                }
+                groupIndex={index}
+                deleteGroup={() => handleGroupDeletion(index)}
+                firstQuestionNumber={firstQuestionNumber}
+                firstVisibleQuestion={Math.max(0, start - firstItem)}
+                endVisibleQuestion={end - firstItem}
+                surveySettings={surveySettings}
+              />
+            </div>
+          )
+        })}
+        {end < itemCount && (
+          <QuestionBatchBoundary
+            key={`after-${end}`}
+            onReach={() =>
+              setRange((current) => ({
+                ...current,
+                end: end + QUESTION_BATCH_SIZE,
+              }))
+            }
+          />
+        )}
+      </div>
+    </DraggedAwayFocusContext.Provider>
   )
 }

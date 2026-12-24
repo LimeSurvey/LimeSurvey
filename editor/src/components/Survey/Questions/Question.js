@@ -23,6 +23,7 @@ import { QuestionFooter } from './QuestionFooter'
 import { getQuestionTypeInfo } from '../../QuestionTypes'
 import { QuestionContainer } from './QuestionContainer'
 import { AssessmentValueBadge } from '../../QuestionTypes/AssessmentValueBadge'
+import { useSkipScrollOnRemount } from '../QuestionGroups/draggedAwayFocus'
 
 const isInTestMode = process.env.STORYBOOK_DEV === 'true'
 
@@ -46,6 +47,7 @@ export const Question = ({
   const questionBodyRef = useRef(null)
   const { focused = {}, setFocused, sidebarJump } = useFocused()
   const isFocused = focused.qid === question.qid
+  const skipScroll = useSkipScrollOnRemount(question.qid, sidebarJump)
   const [, isInView] = useIsInViewport(questionRef, {
     // The test IntersectionObserver mock never calls back.
     initialInView: process.env.NODE_ENV === 'test',
@@ -94,6 +96,10 @@ export const Question = ({
 
   useEffect(() => {
     if (isFocused && questionGroupIsOpen) {
+      if (skipScroll.current) {
+        skipScroll.current = false
+        return
+      }
       return ScrollToElement(questionRef.current, undefined, 'instant')
     }
   }, [
