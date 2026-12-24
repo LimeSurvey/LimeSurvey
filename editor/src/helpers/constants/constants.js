@@ -220,3 +220,6 @@ export const SURVEY_NOT_MODIFIED = 'not changed'
 
 // Query key set once the login was confirmed, so the editor was shown on this page
 export const EDITOR_SHOWN_KEY = 'editorShown'
+
+// Query key set when the login ended before all changes were saved
+export const UNSAVED_CHANGES_LOST_KEY = 'unsavedChangesLost'

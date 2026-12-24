@@ -15,7 +15,8 @@ import { useAuth } from './useAuth'
  * @returns {{isLoggedIn: boolean, isConfirmed: boolean, isRechecking: boolean, isCheckFailed: boolean}}
  * isConfirmed is true when the editor can be shown, isRechecking when it was
  * shown before and may have unsaved changes, isCheckFailed when the server gave
- * no answer. It is asked again when the user returns to the tab.
+ * no answer. It is asked again when the user returns to the tab or the
+ * connection is back.
  */
 export const useAuthCheck = () => {
   const { isLoggedIn, checkAuth } = useAuth()
@@ -26,6 +27,8 @@ export const useAuthCheck = () => {
     queryFn: checkAuth,
     enabled: isLoggedIn && !isDemoMode,
     networkMode: 'always',
+    // Off by default with this network mode
+    refetchOnReconnect: true,
     staleTime: Infinity,
     gcTime: Infinity,
     retry: 3,

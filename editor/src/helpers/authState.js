@@ -1,4 +1,5 @@
 import { queryClient } from 'queryClient'
+import { STATES, UNSAVED_CHANGES_LOST_KEY } from 'helpers/constants/constants'
 
 import { readAuthInitCookie } from './readAuthInitCookie'
 
@@ -91,8 +92,44 @@ export const getAuthPollInterval = (auth) =>
     : MAX_POLL_INTERVAL_MILLISECONDS
 
 /**
+ * Remembers that changes of the open editor are lost, if there are unsaved ones
+ * when the login ends, so AuthGate tells the user.
+ *
+ * @param {Object} [options] The options.
+ * @param {boolean} [options.isSaveRefused] Whether the server refused a save.
+ * @returns {boolean} Whether changes are lost: a save was refused, or one is
+ *   running or waiting.
+ */
+const markUnsavedChangesLost = ({ isSaveRefused = false } = {}) => {
+  // Not while the login is checked again after the browser restored the page:
+  // the browser already warned about unsaved changes when the user left it
+  const isEditorOpen =
+    queryClient.getQueryState(AUTH_CHECK_QUERY_KEY)?.status === 'success'
+  const hasUnsavedChanges =
+    isSaveRefused ||
+    queryClient.getQueryData(['appState', STATES.IS_PATCH_SURVEY_RUNNING]) ===
+      true ||
+    queryClient.getQueryData([STATES.BUFFER])?.length > 0
+
+  if (!isEditorOpen || !hasUnsavedChanges) {
+    return false
+  }
+  queryClient.setQueryData([UNSAVED_CHANGES_LOST_KEY], true)
+  return true
+}
+
+/**
+ * Remembers lost changes when the login expired in the browser, e.g. while the
+ * computer was asleep. A refused token is gone already, see clearRefusedAuth().
+ *
+ * @returns {boolean} Whether changes are lost.
+ */
+export const markChangesLostByExpiry = () =>
+  !!queryClient.getQueryData(AUTH_QUERY_KEY)?.token && markUnsavedChangesLost()
+
+/**
  * Ends the editor session when the server refused its token, so AuthGate
- * leaves the editor.
+ * leaves the editor, or first tells the user that changes are lost.
  *
  * @param {Object} error The Axios error.
  */
@@ -105,6 +142,7 @@ export const clearRefusedAuth = (error) => {
     token &&
     token === refusedToken
   ) {
+    markUnsavedChangesLost({ isSaveRefused: error.config.method === 'patch' })
     queryClient.setQueryData(AUTH_QUERY_KEY, {})
   }
 }

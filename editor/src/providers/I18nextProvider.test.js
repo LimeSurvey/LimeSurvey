@@ -1,12 +1,15 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 
 import { I18Provider } from './I18nextProvider'
 
 const mockGetUserDetail = jest.fn()
 const mockSetUserDetail = jest.fn()
 
+const mockLogin = { isLoggedIn: true, userId: 1, token: 'token' }
+let mockAuth = mockLogin
+
 jest.mock('hooks', () => ({
-  useAuth: () => ({ isLoggedIn: true, userId: 1, token: 'token' }),
+  useAuth: () => mockAuth,
   useAppState: (key) =>
     key === 'userDetail' ? [{}, mockSetUserDetail] : [[], jest.fn()],
   useUserService: () => ({ getUserDetail: mockGetUserDetail }),
@@ -42,6 +45,34 @@ const renderProvider = () => {
 describe('I18Provider', () => {
   afterEach(() => {
     jest.clearAllMocks()
+    mockAuth = mockLogin
+  })
+
+  test('keeps the language of the user when the login ends', async () => {
+    mockGetUserDetail.mockResolvedValue({ lang: 'de' })
+    const i18n = jest.fn((language) => ({ language }))
+    const getProvider = () => (
+      <I18Provider i18n={i18n}>
+        <div>editor content</div>
+      </I18Provider>
+    )
+    const { rerender } = render(getProvider())
+    await waitFor(() => expect(i18n).toHaveBeenCalledWith('de', ...extraArgs))
+    // The translations are loaded
+    await act(async () => i18n.mock.calls[0][5]())
+
+    mockAuth = { isLoggedIn: false }
+    rerender(getProvider())
+
+    expect(i18n).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('editor content')).toBeInTheDocument()
+  })
+
+  test('uses English without a login', async () => {
+    mockAuth = { isLoggedIn: false }
+    const i18n = renderProvider()
+
+    await waitFor(() => expect(i18n).toHaveBeenCalledWith('en', ...extraArgs))
   })
 
   test('uses the language of the user', async () => {

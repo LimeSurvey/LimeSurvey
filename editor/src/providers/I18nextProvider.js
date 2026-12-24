@@ -33,6 +33,12 @@ export const I18Provider = ({ i18n, children, language }) => {
       }
     }
 
+    // The login ended while the editor was open: Its last message is shown in
+    // the language of the user
+    if (!auth.isLoggedIn && isTranslationLoaded && i18nInstance) {
+      return
+    }
+
     if (!auth.isLoggedIn || auth.userId == 0 || process.env.STORYBOOK_DEV) {
       setIsTranslationLoaded(false)
       setUserDetail({ lang: 'en' })

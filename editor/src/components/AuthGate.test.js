@@ -1,12 +1,17 @@
 import axios from 'axios'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { focusManager, QueryClientProvider } from '@tanstack/react-query'
+import {
+  focusManager,
+  dehydrate,
+  onlineManager,
+  QueryClientProvider,
+} from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 
 import { STATES, URLS } from 'helpers'
 import { recheckAuthOnPageRestore } from 'helpers/authState'
 import { handleAxiosError } from 'helpers/network/axiosErrorHandler'
-import { queryClient } from 'queryClient'
+import { persistOptions, queryClient } from 'queryClient'
 
 import { AuthGate } from './AuthGate'
 
@@ -218,6 +223,32 @@ describe('AuthGate', () => {
     }
   })
 
+  it('checks the login again when the connection is back', async () => {
+    jest.useFakeTimers()
+    try {
+      renderGate()
+      await act(async () => jest.advanceTimersByTimeAsync(10))
+      axios.put.mockImplementation(() => Promise.reject({ request: {} }))
+      await act(async () => answer.reject({ request: {} }))
+      await act(async () => {
+        onlineManager.setOnline(false)
+        await jest.advanceTimersByTimeAsync(20 * 1000)
+      })
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+
+      axios.put.mockImplementation(() => Promise.resolve({ data: tokenData() }))
+      await act(async () => {
+        onlineManager.setOnline(true)
+        await jest.advanceTimersByTimeAsync(10)
+      })
+
+      expect(screen.getByText('Editor content')).toBeInTheDocument()
+    } finally {
+      onlineManager.setOnline(true)
+      jest.useRealTimers()
+    }
+  })
+
   it('does not restore a login that ended while the token was refreshed', async () => {
     renderGate()
     await act(async () => {})
@@ -251,29 +282,129 @@ describe('AuthGate', () => {
     }
   })
 
-  it('leaves an open editor when a save is refused after a logout', async () => {
-    // jsdom only supports navigating to a hash
-    jest.replaceProperty(URLS, 'ADMIN', '#left')
-    window.location.hash = ''
-    renderGate()
-    await act(async () => {})
-    await act(async () => answer.resolve({ data: tokenData() }))
-    await screen.findByText('Editor content')
-    queryClient.setQueryData([STATES.BUFFER], [{ id: 1 }])
+  describe('when the login of an open editor expires in the browser', () => {
+    const openEditorAndExpire = async (buffer) => {
+      jest.replaceProperty(URLS, 'ADMIN', '#left')
+      window.location.hash = ''
+      renderGate()
+      await act(async () => {})
+      await act(async () => answer.resolve({ data: tokenData() }))
+      await screen.findByText('Editor content')
+      queryClient.setQueryData([STATES.BUFFER], buffer)
 
-    await act(async () => {
-      handleAxiosError({
-        config: { method: 'patch', headers: { 'X-Auth-Token': 'stored' } },
-        response: {
-          status: 401,
-          data: { error: { code: 'INVALID_SESSION_KEY' } },
-        },
-      })
+      // e.g. the computer was asleep for longer than the session lifetime
+      await act(async () =>
+        queryClient.setQueryData(['auth'], (auth) => ({
+          ...auth,
+          expires: new Date(Date.now() - 1000).toISOString(),
+        }))
+      )
+      await waitFor(() =>
+        expect(screen.queryByText('Editor content')).toBeNull()
+      )
+    }
+
+    afterEach(() => {
+      window.location.hash = ''
     })
 
-    await waitFor(() => expect(window.location.hash).toBe('#left'))
-    expect(screen.queryByText('Editor content')).toBeNull()
-    expect(screen.queryByRole('alert')).toBeNull()
-    window.location.hash = ''
+    it('tells the user that changes are lost', async () => {
+      await openEditorAndExpire([{ id: 1 }])
+
+      expect(await screen.findByRole('link')).toHaveAttribute('href', '#left')
+      // Longer than the redirect takes
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+      expect(window.location.hash).toBe('')
+    })
+
+    it('goes to the login page at once when everything is saved', async () => {
+      await openEditorAndExpire([])
+
+      await waitFor(() => expect(window.location.hash).toBe('#left'))
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+  })
+
+  describe('when the server refuses the token of an open editor', () => {
+    const openEditorAndRefuse = async (method, prepare = () => {}) => {
+      // jsdom only supports navigating to a hash
+      jest.replaceProperty(URLS, 'ADMIN', '#left')
+      window.location.hash = ''
+      renderGate()
+      await act(async () => {})
+      await act(async () => answer.resolve({ data: tokenData() }))
+      await screen.findByText('Editor content')
+      prepare()
+
+      await act(async () => {
+        handleAxiosError({
+          config: { method, headers: { 'X-Auth-Token': 'stored' } },
+          response: {
+            status: 401,
+            data: { error: { code: 'INVALID_SESSION_KEY' } },
+          },
+        })
+      })
+      // Longer than the redirect takes
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+      expect(screen.queryByText('Editor content')).toBeNull()
+    }
+
+    afterEach(() => {
+      window.location.hash = ''
+    })
+
+    it.each([
+      ['the refused request was a save', 'patch', () => {}],
+      [
+        'changes are waiting to be saved',
+        'get',
+        () => queryClient.setQueryData([STATES.BUFFER], [{ id: 1 }]),
+      ],
+      [
+        'a save is still running',
+        'get',
+        () =>
+          queryClient.setQueryData(
+            ['appState', STATES.IS_PATCH_SURVEY_RUNNING],
+            true
+          ),
+      ],
+    ])(
+      'tells the user that changes are lost when %s',
+      async (unused, method, prepare) => {
+        await openEditorAndRefuse(method, prepare)
+
+        expect(screen.getByRole('alert')).toBeInTheDocument()
+        expect(screen.getByRole('link')).toHaveAttribute('href', '#left')
+        expect(window.location.hash).toBe('')
+      }
+    )
+
+    // Otherwise the editor shows the lost changes after the next login, as if
+    // they were saved
+    it.each([
+      ['does not store the survey when changes are lost', 'patch', false],
+      ['stores the survey when everything is saved', 'get', true],
+    ])('%s', async (unused, method, isStored) => {
+      const storedKeys = () =>
+        dehydrate(queryClient, persistOptions.dehydrateOptions).queries.map(
+          ({ queryKey }) => queryKey[0]
+        )
+      queryClient.setQueryDefaults([STATES.SURVEY], { meta: { persist: true } })
+      queryClient.setQueryData([STATES.SURVEY], { survey: { sid: 1 } })
+      expect(storedKeys()).toContain(STATES.SURVEY)
+
+      await openEditorAndRefuse(method)
+
+      expect(storedKeys().includes(STATES.SURVEY)).toBe(isStored)
+    })
+
+    it('goes to the login page at once when everything is saved', async () => {
+      await openEditorAndRefuse('get')
+
+      await waitFor(() => expect(window.location.hash).toBe('#left'))
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
   })
 })

@@ -16,6 +16,7 @@ use LimeSurvey\Api\Transformer\Formatter\FormatterDateTimeToJson;
 use LimeSurvey\DI;
 use LimeSurvey\PluginManager\PluginManager;
 use Session;
+use User;
 
 
 /**
@@ -23,6 +24,9 @@ use Session;
  */
 class AuthTokenSimpleTest extends TestBaseClass
 {
+    /** @var string The cookie that identifies the browser */
+    private const BROWSER_COOKIE = 'LS_EDITOR_BROWSER';
+
     /** @var string[] Ids of the sessions table rows to delete after each test */
     private $sessionIds = [];
 
@@ -47,7 +51,19 @@ class AuthTokenSimpleTest extends TestBaseClass
         foreach ($this->sessionIds as $id) {
             Session::model()->deleteByPk($id);
         }
+        $this->switchBrowser();
         parent::tearDown();
+    }
+
+    /**
+     * Continues the test in another browser, which has neither the cookies nor the PHP session.
+     *
+     * @return void
+     */
+    private function switchBrowser()
+    {
+        App()->request->cookies->remove(self::BROWSER_COOKIE);
+        $_SESSION = [];
     }
 
     /**
@@ -110,6 +126,33 @@ class AuthTokenSimpleTest extends TestBaseClass
         $this->assertIsString($result['token']);
         $this->assertIsString($result['expires']);
         $this->assertIsInt($result['userId']);
+    }
+
+    /**
+     * @testdox The token of a login with the email address instead of the username is accepted.
+     */
+    public function testTokenOfLoginWithEmailAddressIsAccepted()
+    {
+        $user = User::model()->findByAttributes(['users_name' => $this->getAdminName()]);
+        $originalEmail = $user->email;
+        $user->saveAttributes(['email' => 'login-21008@example.org']);
+
+        try {
+            $result = $this->makeAuth()->login(
+                'login-21008@example.org',
+                getenv('PASSWORD') ?: 'password'
+            );
+            $this->sessionIds[] = $result['token'];
+
+            $this->assertTrue($this->makeAuth()->isAuthenticated($result['token']));
+            $this->assertSame((int) $user->uid, $result['userId']);
+            $this->assertSame(
+                $this->getAdminName(),
+                Session::model()->findByPk($result['token'])->data
+            );
+        } finally {
+            $user->saveAttributes(['email' => $originalEmail]);
+        }
     }
 
     /**
@@ -263,6 +306,153 @@ class AuthTokenSimpleTest extends TestBaseClass
         // The PHP session expired while the editor stayed open
         $_SESSION = [];
         $this->assertTrue($this->makeAuth()->isAuthenticated($session->id));
+
+        App()->user->logout();
+
+        $this->assertNull(Session::model()->findByPk($session->id));
+    }
+
+    /**
+     * @testdox Logging out revokes a token whose PHP session was lost, without a request of the editor in between.
+     */
+    public function testWebLogoutRevokesTokenOfALostPhpSession()
+    {
+        $first = $this->createToken();
+        $second = $this->createToken();
+        // The browser was closed, then the user logs in to the administration again
+        $_SESSION = [];
+        (new SessionUtil())->jumpStartSession($this->getAdminName());
+
+        App()->user->logout();
+
+        $this->assertNull(Session::model()->findByPk($first->id));
+        $this->assertNull(Session::model()->findByPk($second->id));
+    }
+
+    /**
+     * @testdox An editor left open by another user is refused and does not touch the current login.
+     */
+    public function testEditorTokenOfAnotherUserKeepsTheCurrentLogin()
+    {
+        $left = $this->createToken();
+        $_SESSION = [];
+        $this->startLoginOf('next-user-21008', 21008);
+
+        $this->assertFalse($this->makeAuth()->isAuthenticated($left->id));
+
+        $this->assertSame('next-user-21008', App()->session['user']);
+        $this->assertSame(21008, App()->session['loginID']);
+    }
+
+    /**
+     * @testdox An editor and an API token are accepted while their user is logged in, an API token also for others.
+     */
+    public function testTokensAreAcceptedDuringALogin()
+    {
+        $admin = User::model()->findByAttributes(['users_name' => $this->getAdminName()]);
+        $editor = $this->createToken();
+        $api = $this->makeAuth()->createSession($this->getAdminName());
+        $this->sessionIds[] = $api->id;
+
+        $this->startLoginOf($admin->users_name, $admin->uid);
+        $this->assertTrue($this->makeAuth()->isAuthenticated($editor->id));
+
+        $this->startLoginOf('next-user-21008', 21008);
+        $this->assertTrue($this->makeAuth()->isAuthenticated($api->id));
+    }
+
+    /**
+     * Sets the values of the PHP session that a login to the administration sets.
+     *
+     * @param string $username The login name
+     * @param int $userId The ID of the user
+     * @return void
+     */
+    private function startLoginOf($username, $userId)
+    {
+        App()->session['user'] = $username;
+        App()->session['loginID'] = (int) $userId;
+        App()->session['session_hash'] = hash('sha256', App()->getConfig('SessionName') . $username . $userId);
+    }
+
+    /**
+     * @testdox Logging out keeps the editor in another browser of the same user.
+     */
+    public function testWebLogoutKeepsEditorTokenOfAnotherBrowser()
+    {
+        $other = $this->createToken();
+        $this->switchBrowser();
+        $session = $this->createToken();
+
+        App()->user->logout();
+
+        $this->assertNull(Session::model()->findByPk($session->id));
+        $this->assertNotNull(Session::model()->findByPk($other->id));
+    }
+
+    /**
+     * @testdox A manipulated browser cookie revokes no tokens of other browsers.
+     * @dataProvider manipulatedBrowserCookies
+     *
+     * @param mixed $value The value of the cookie
+     */
+    public function testManipulatedBrowserCookieRevokesNothing($value)
+    {
+        $other = $this->createToken();
+        $this->switchBrowser();
+        App()->request->cookies[self::BROWSER_COOKIE] = new \CHttpCookie(self::BROWSER_COOKIE, 'x');
+        App()->request->cookies[self::BROWSER_COOKIE]->value = $value;
+
+        App()->user->logout();
+
+        $this->assertNotNull(Session::model()->findByPk($other->id));
+    }
+
+    /**
+     * Values that must not match the tokens of other browsers.
+     *
+     * @return array<string, array<mixed>> The cookie values
+     */
+    public function manipulatedBrowserCookies()
+    {
+        return [
+            'empty' => [''],
+            'wildcard' => ['%'],
+            'wildcards of the right length' => ['__________'],
+            'trailing line break' => ["aaaaaaaaaa\n"],
+            'array' => [['a']],
+        ];
+    }
+
+    /**
+     * @testdox The browser cookie is hidden from scripts and valid as long as the token, also after a refresh.
+     */
+    public function testBrowserCookieLivesAsLongAsTheToken()
+    {
+        App()->setConfig('iSessionExpirationTime', 1800);
+        $session = $this->createToken();
+        $cookie = App()->request->cookies[self::BROWSER_COOKIE];
+        $this->assertTrue($cookie->httpOnly);
+        $this->assertEquals($session->expire, $cookie->expire);
+        $this->assertSame(32, strlen($session->id));
+
+        App()->setConfig('iSessionExpirationTime', 3600);
+        $this->makeAuth()->refresh($session->id);
+
+        $refreshed = App()->request->cookies[self::BROWSER_COOKIE];
+        $this->assertSame($cookie->value, $refreshed->value);
+        $this->assertEqualsWithDelta(time() + 3600, $refreshed->expire, 5);
+    }
+
+    /**
+     * @testdox A refresh restores a missing browser cookie, so a later logout finds the token.
+     */
+    public function testRefreshRestoresTheBrowserCookie()
+    {
+        $session = $this->createToken();
+        $this->switchBrowser();
+        $this->makeAuth()->refresh($session->id);
+        $_SESSION = [];
 
         App()->user->logout();
 

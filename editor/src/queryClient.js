@@ -6,6 +6,7 @@ import {
   EFFECTIVE_PERMISSION_STATES,
   QUEUED_ACCESS_MODE_SWITCH_HAS_TOKENS_KEY,
   STATES,
+  UNSAVED_CHANGES_LOST_KEY,
 } from 'helpers/constants/constants'
 
 const millisecondsPerDay = 1000 * 60 * 60 * 24
@@ -52,6 +53,12 @@ queryClient.setQueryDefaults([STATES.SURVEY_PERMISSIONS_HASH], {
 // is checked again or ends
 queryClient.setQueryDefaults([EDITOR_SHOWN_KEY], { gcTime: Infinity })
 
+// The survey in the cache contains the lost changes: Stored, the editor would
+// show them after the next login as if they were saved
+const isSurveyWithLostChanges = (query) =>
+  query.queryKey[0] === STATES.SURVEY &&
+  queryClient.getQueryData([UNSAVED_CHANGES_LOST_KEY]) === true
+
 const persister = createSyncStoragePersister({
   storage: process.env.NODE_ENV === 'test' ? null : window.localStorage,
   serialize: (data) => {
@@ -83,7 +90,8 @@ export const persistOptions = {
       return (
         defaultShouldDehydrateQuery(query) &&
         query.meta &&
-        query.meta.persist === true
+        query.meta.persist === true &&
+        !isSurveyWithLostChanges(query)
       )
     },
   },

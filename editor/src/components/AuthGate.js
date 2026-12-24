@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect } from 'react'
-import { useIsRestoring } from '@tanstack/react-query'
+import { useIsRestoring, useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 
+import { markChangesLostByExpiry } from 'helpers/authState'
+import { UNSAVED_CHANGES_LOST_KEY } from 'helpers/constants/constants'
 import { useAuthCheck } from 'hooks'
 
 import { URLS } from '../helpers'
+import { FullPageMessage } from './UIComponents/FullPageMessage/FullPageMessage'
 import { PageLoader } from './UIComponents/PageLoader/PageLoader'
 
 // todo: discuss this with kevin .. about making this for authorized users and anonymous users.
@@ -13,6 +16,13 @@ export const AuthGate = ({ children }) => {
     useAuthCheck()
   const isRestoring = useIsRestoring()
   const { surveyId } = useParams()
+  // Set when the login ends, see helpers/authState
+  const { data: unsavedChangesLost = false } = useQuery({
+    queryKey: [UNSAVED_CHANGES_LOST_KEY],
+    queryFn: () => false,
+    enabled: false,
+  })
+  const isMessageShown = !isLoggedIn && unsavedChangesLost
   const loginUrl = surveyId
     ? URLS.SURVEY_OVERVIEW + '?surveyid=' + surveyId
     : URLS.ADMIN
@@ -20,7 +30,11 @@ export const AuthGate = ({ children }) => {
   // React strict-mode runs effects twice: the timeout makes sure that only
   // the last run redirects
   useEffect(() => {
-    if (isRestoring || isLoggedIn) {
+    if (isRestoring || isLoggedIn || isMessageShown) {
+      return
+    }
+    // Shows the message instead
+    if (markChangesLostByExpiry()) {
       return
     }
 
@@ -32,7 +46,7 @@ export const AuthGate = ({ children }) => {
       clearTimeout(timeoutId)
       window.removeEventListener('pageshow', redirect)
     }
-  }, [isRestoring, isLoggedIn, loginUrl])
+  }, [isRestoring, isLoggedIn, isMessageShown, loginUrl])
 
   // Popups are rendered outside of the editor
   useLayoutEffect(() => {
@@ -49,17 +63,26 @@ export const AuthGate = ({ children }) => {
           {children}
         </div>
       )}
-      {!isConfirmed && !isCheckFailed && <PageLoader />}
+      {!isConfirmed && !isCheckFailed && !isMessageShown && <PageLoader />}
       {isCheckFailed && (
-        <div
-          className="d-flex vh-100 flex-column justify-content-center align-items-center"
-          role="alert"
+        <FullPageMessage
+          icon="ri-error-warning-line"
+          title={t('Sorry, we encountered an issue while fetching the data.')}
+          text={t('Please try again later!')}
+        />
+      )}
+      {isMessageShown && (
+        <FullPageMessage
+          icon="ri-logout-box-r-line"
+          title={t('You have been logged out')}
+          text={t(
+            'Please log in again. Changes on this page that have not been saved yet will be lost.'
+          )}
         >
-          <h1>
-            {t('Sorry, we encountered an issue while fetching the data.')}
-          </h1>
-          <p>{t('Please try again later!')}</p>
-        </div>
+          <a className="btn btn-success" href={loginUrl}>
+            {t('Log in')}
+          </a>
+        </FullPageMessage>
       )}
     </>
   )

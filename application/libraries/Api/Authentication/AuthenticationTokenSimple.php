@@ -5,10 +5,12 @@ namespace LimeSurvey\Api\Authentication;
 use LimeSurvey\Api\Authentication\AuthenticationInterface;
 use LimeSurvey\Api\Command\V1\Exception\ExceptionInvalidUser;
 use LimeSurvey\Api\Transformer\Formatter\FormatterDateTimeToJson;
+use CHttpCookie;
 use LSUserIdentity;
 use PluginEvent;
 use CDbCriteria;
 use Session;
+use User;
 use Yii;
 
 class AuthenticationTokenSimple implements AuthenticationInterface
@@ -20,6 +22,12 @@ class AuthenticationTokenSimple implements AuthenticationInterface
 
     /** @var string Start of the editor tokens, which tells them from API tokens when they are refreshed */
     private const EDITOR_TOKEN_PREFIX = 'editor-';
+
+    /** @var string Cookie with the ID of the browser, which its editor tokens contain after the prefix */
+    private const BROWSER_COOKIE = 'LS_EDITOR_BROWSER';
+
+    /** @var int Length of the ID of a browser */
+    private const BROWSER_ID_LENGTH = 10;
 
     /** @var int Length of a token, limited by the id column of the sessions table */
     private const TOKEN_LENGTH = 32;
@@ -49,9 +57,10 @@ class AuthenticationTokenSimple implements AuthenticationInterface
     /**
      * Login with username and password
      *
-     * @param string $username
-     * @param string $password
-     * @return array<array-key, mixed>
+     * @param string $username The username or email address
+     * @param string $password The password
+     * @return array<array-key, mixed> The data of the new token
+     * @throws ExceptionInvalidUser When the login is refused
      */
     public function login($username, $password)
     {
@@ -72,7 +81,8 @@ class AuthenticationTokenSimple implements AuthenticationInterface
             }
             throw new ExceptionInvalidUser('Invalid user name or password');
         } else {
-            $session = $this->createSession($username);
+            // The user may have logged in with the email address: the identity has the real username
+            $session = $this->createSession($identity->username);
             return $this->getTokenData(
                 $session,
                 $identity->getId()
@@ -123,6 +133,8 @@ class AuthenticationTokenSimple implements AuthenticationInterface
             $this->sessionUtil->jumpStartSession($existingSession->data);
             $session = $existingSession;
             $session->saveAttributes(['expire' => $this->getExpireTime($session->id)]);
+            $tokenBrowserId = substr($session->id, strlen(self::EDITOR_TOKEN_PREFIX), self::BROWSER_ID_LENGTH);
+            $this->rememberBrowser($this->getBrowserId() ?? $tokenBrowserId, $session->expire);
         } else {
             $session = $this->createSession($existingSession->data);
             // Requests that are already on their way can still use the old token
@@ -154,7 +166,59 @@ class AuthenticationTokenSimple implements AuthenticationInterface
      */
     public function createEditorSession($username)
     {
-        return $this->createSessionWithPrefix($username, self::EDITOR_TOKEN_PREFIX);
+        $browserId = $this->getBrowserId() ?? $this->generateBrowserId();
+        $session = $this->createSessionWithPrefix($username, self::EDITOR_TOKEN_PREFIX . $browserId);
+        $this->rememberBrowser($browserId, $session->expire);
+        return $session;
+    }
+
+    /**
+     * Generate the ID of a browser that has none yet
+     *
+     * @return string Lowercase letters and digits only, so it has no wildcards of an SQL LIKE condition
+     */
+    private function generateBrowserId()
+    {
+        $random = Yii::app()->securityManager->generateRandomString(self::BROWSER_ID_LENGTH);
+        return strtolower(strtr($random, '_~', '01'));
+    }
+
+    /**
+     * Get the ID of the browser that sent the request
+     *
+     * @return string|null The ID, null if the browser has none or the cookie was manipulated
+     */
+    private function getBrowserId()
+    {
+        $cookie = Yii::app()->request->cookies[self::BROWSER_COOKIE];
+        $browserId = $cookie->value ?? null;
+        $pattern = '/^[a-z0-9]{' . self::BROWSER_ID_LENGTH . '}$/D';
+        return is_string($browserId) && preg_match($pattern, $browserId) ? $browserId : null;
+    }
+
+    /**
+     * Remember the ID of the browser in a cookie
+     *
+     * Unlike the PHP session, the cookie is kept when the browser is closed, so a later logout
+     * finds the editor tokens of the browser.
+     *
+     * @param string $browserId The ID of the browser
+     * @param int $expire Unix timestamp at which the last editor token of the browser expires
+     * @return void
+     */
+    private function rememberBrowser($browserId, $expire)
+    {
+        $request = Yii::app()->request;
+        // Other installations on the same host have their own cookie
+        $path = rtrim($request->baseUrl, '/') . '/';
+        // Setting a cookie first deletes the previous one, which has to happen for the same path
+        $request->cookies->remove(self::BROWSER_COOKIE, ['path' => $path]);
+        $request->cookies[self::BROWSER_COOKIE] = new CHttpCookie(self::BROWSER_COOKIE, $browserId, [
+            'expire' => (int) $expire,
+            'path' => $path,
+            'httpOnly' => true,
+            'secure' => $request->isSecureConnection,
+        ]);
     }
 
     /**
@@ -226,7 +290,7 @@ class AuthenticationTokenSimple implements AuthenticationInterface
     }
 
     /**
-     * Revoke all editor tokens created or used in the PHP session
+     * Revoke all editor tokens of the browser, and those created or used in the PHP session
      *
      * Other tokens of the same user, e.g. RemoteControl session keys or the editor in another
      * browser, stay valid.
@@ -235,6 +299,10 @@ class AuthenticationTokenSimple implements AuthenticationInterface
      */
     public function releaseSessionTokens()
     {
+        $browserId = $this->getBrowserId();
+        if ($browserId !== null) {
+            Session::model()->deleteAll('id LIKE :id', [':id' => self::EDITOR_TOKEN_PREFIX . $browserId . '%']);
+        }
         $phpSession = Yii::app()->session;
         $tokens = $phpSession[self::SESSION_TOKENS_KEY] ?? [];
         if (empty($tokens)) {
@@ -262,6 +330,27 @@ class AuthenticationTokenSimple implements AuthenticationInterface
     }
 
     /**
+     * Whether another user is logged in to the administration in the PHP session
+     *
+     * An editor left open by the previous user must not replace the login of the current one: the
+     * mixed session would count as stale and log the current user out.
+     *
+     * @param string $username The user of the token
+     * @return bool False also when nobody is logged in
+     */
+    private function isOtherUserLoggedIn($username)
+    {
+        // Only set by a login, not by a request with a token
+        $loginHash = Yii::app()->session['session_hash'];
+        if (empty($loginHash)) {
+            return false;
+        }
+        $user = User::model()->findByAttributes(['users_name' => $username]);
+        return !$user
+            || $loginHash !== hash('sha256', Yii::app()->getConfig('SessionName') . $user->users_name . $user->uid);
+    }
+
+    /**
      * Check Key
      *
      * Check if the session key is valid. If yes returns true,
@@ -276,6 +365,10 @@ class AuthenticationTokenSimple implements AuthenticationInterface
         $criteria->condition = 'expire < ' . time();
         Session::model()->deleteAll($criteria);
         $oResult = Session::model()->findByPk($token);
+
+        if (!is_null($oResult) && $this->isEditorToken($token) && $this->isOtherUserLoggedIn($oResult->data)) {
+            return false;
+        }
 
         // The user may have been deleted or renamed meanwhile
         if (is_null($oResult) || !$this->sessionUtil->jumpStartSession($oResult->data)) {
