@@ -89,6 +89,7 @@ class ComposerStaticInit1022e9823ff73693f3eb7c0c5841c5b8
         ),
         'I' =>
         array (
+            'IpwSystems\\OAuth2\\Client\\Provider\\' => 34,
             'Invoker\\' => 8,
         ),
         'H' =>
@@ -100,7 +101,6 @@ class ComposerStaticInit1022e9823ff73693f3eb7c0c5841c5b8
             'GuzzleHttp\\Psr7\\' => 16,
             'GuzzleHttp\\Promise\\' => 19,
             'GuzzleHttp\\' => 11,
-            'Greew\\OAuth2\\Client\\Provider\\' => 29,
             'GoogleTranslate\\' => 16,
             'GoldSpecDigital\\ObjectOrientedOAS\\' => 34,
         ),
@@ -257,6 +257,10 @@ class ComposerStaticInit1022e9823ff73693f3eb7c0c5841c5b8
         array (
             0 => __DIR__ . '/..' . '/laravel/serializable-closure/src',
         ),
+        'IpwSystems\\OAuth2\\Client\\Provider\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/ipwsystems/oauth2-entraid-provider/src/Provider',
+        ),
         'Invoker\\' =>
         array (
             0 => __DIR__ . '/..' . '/php-di/invoker/src',
@@ -276,10 +280,6 @@ class ComposerStaticInit1022e9823ff73693f3eb7c0c5841c5b8
         'GuzzleHttp\\' =>
         array (
             0 => __DIR__ . '/..' . '/guzzlehttp/guzzle/src',
-        ),
-        'Greew\\OAuth2\\Client\\Provider\\' =>
-        array (
-            0 => __DIR__ . '/..' . '/greew/oauth2-azure-provider/src/Provider',
         ),
         'GoogleTranslate\\' =>
         array (
