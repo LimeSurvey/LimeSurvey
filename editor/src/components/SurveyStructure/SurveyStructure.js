@@ -561,7 +561,7 @@ export const SurveyStructure = () => {
             }
             onRowClick={() => {
               scrollToElement('survey-header')
-              setFocused({ info: getQuestionTypeInfo().WELCOME_SCREEN })
+              jumpTo({ info: getQuestionTypeInfo().WELCOME_SCREEN })
             }}
           />
           <DragDropContext
@@ -649,7 +649,7 @@ export const SurveyStructure = () => {
               }
               onRowClick={() => {
                 scrollToElement('survey-footer-title')
-                setFocused({ info: getQuestionTypeInfo().END_SCREEN })
+                jumpTo({ info: getQuestionTypeInfo().END_SCREEN })
               }}
             />
           ) : (

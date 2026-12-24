@@ -21,6 +21,8 @@ import {
 import { ConfirmModal } from 'components/Modals'
 import { useIsInViewport } from 'hooks/useInViewport'
 
+import { getQuestionTypeInfo } from '../../QuestionTypes'
+
 import { QuestionGroup } from './QuestionGroup'
 
 const QUESTION_BATCH_SIZE = 10
@@ -106,13 +108,26 @@ export const QuestionGroups = ({
   const isFocusOutsideRange =
     focusedItem !== -1 && (focusedItem < start || focusedItem >= end)
 
+  const isNewJump =
+    sidebarJump !== undefined && sidebarJump !== handledJump.current
+  const { WELCOME_SCREEN, END_SCREEN } = getQuestionTypeInfo()
+  const isWelcomeJump = isNewJump && focused.info?.type === WELCOME_SCREEN.type
+  const isEndJump = isNewJump && focused.info?.type === END_SCREEN.type
+
   const shouldCenter =
     canObserve &&
-    focusedItem !== -1 &&
-    (isFocusOutsideRange ||
-      (sidebarJump !== undefined && sidebarJump !== handledJump.current))
+    (isWelcomeJump ||
+      isEndJump ||
+      (focusedItem !== -1 && (isFocusOutsideRange || isNewJump)))
 
-  if (shouldCenter) {
+  // Load only the batch next to the screen, not everything on the way there.
+  if (shouldCenter && isWelcomeJump) {
+    start = 0
+    end = Math.min(itemCount, QUESTION_BATCH_SIZE)
+  } else if (shouldCenter && isEndJump) {
+    start = Math.max(0, itemCount - QUESTION_BATCH_SIZE)
+    end = itemCount
+  } else if (shouldCenter) {
     start = Math.max(0, focusedItem - QUESTION_BATCH_SIZE)
     end = Math.min(itemCount, focusedItem + QUESTION_BATCH_SIZE + 1)
     if (focusedQuestionIndex >= 0) {

@@ -14,6 +14,12 @@ jest.mock('hooks', () => ({
 }))
 jest.mock('helpers', () => ({ STATES: {} }))
 jest.mock('components/Modals', () => ({ ConfirmModal: () => null }))
+jest.mock('components/QuestionTypes', () => ({
+  getQuestionTypeInfo: () => ({
+    WELCOME_SCREEN: { type: 'welcome' },
+    END_SCREEN: { type: 'end' },
+  }),
+}))
 jest.mock('./QuestionGroup', () => ({
   QuestionGroup: ({
     questionGroup,
@@ -214,4 +220,34 @@ test('keeps a collapsed group collapsed after it was unloaded', () => {
   rerender(editor({ gid: 1 }))
   expect(visibleGroup(1)).toHaveAttribute('data-open', 'false')
   expect(visibleGroup(2)).toHaveAttribute('data-open', 'true')
+})
+
+test('loads only the last batch for End and the first one for Welcome', () => {
+  const editor = (type, sidebarJump) => {
+    useFocused.mockReturnValue({ focused: { info: { type } }, sidebarJump })
+    return <QuestionGroups questionGroups={questionGroups} />
+  }
+  const { rerender } = render(editor(), { wrapper: MemoryRouter })
+
+  rerender(editor('end', 1))
+  expect(visibleQuestions()).toHaveLength(10)
+  expect(visibleQuestions()[0]).toHaveTextContent('491 (491)')
+  expect(visibleQuestions()[9]).toHaveTextContent('500 (500)')
+
+  rerender(editor('welcome', 2))
+  expect(visibleQuestions()).toHaveLength(10)
+  expect(visibleQuestions()[0]).toHaveTextContent('1 (1)')
+})
+
+test('keeps the loaded questions when an end screen is selected on the canvas', () => {
+  const editor = (focused) => {
+    useFocused.mockReturnValue({ focused })
+    return <QuestionGroups questionGroups={questionGroups} />
+  }
+  const { rerender } = render(editor({}), { wrapper: MemoryRouter })
+  reachBoundary(visibleGroup(1).parentElement.nextElementSibling)
+
+  rerender(editor({ info: { type: 'end' } }))
+
+  expect(visibleQuestions()).toHaveLength(20)
 })
