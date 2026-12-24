@@ -872,6 +872,7 @@ function triggerEmClassChange() {
 
 /**
  * Errors of the questions announced when they happen (WCAG 4.1.3) : all the tips in error of the question, as a list, in its alert (valid_message_and_help.twig), as triggerEmAlertErrors in survey.js (removed by this theme)
+ * Not the tips announced by a status region of the question (ls-em-tip-in-status : the sum of a multiple numerical with Remaining or Total, see multiplenumeric-total.js).
  * Only the items added are announced (aria-atomic false) : an error still there is not announced again at each key, a new one is announced even if another one is already there.
  * Alert added at load for the themes without it : before any update.
  * The tips get classChangeError or classChangeGood at each ExpressionScript run, the first run at load included : ignored until the first action of the participant on the page (capture : before any other handler).
@@ -907,7 +908,7 @@ function triggerEmAlertErrors(){
     clearTimeout($alert.data('lsAlertTimeout'));
     $alert.data('lsAlertTimeout', setTimeout(function() {
       var texts = [];
-      $question.find('.ls-em-tip.ls-em-error').each(function() {
+      $question.find('.ls-em-tip.ls-em-error').not('.ls-em-tip-in-status').each(function() {
         var text = $(this).text().replace(/\s+/g, ' ').trim();
         if (text !== '' && texts.indexOf(text) === -1) {
           texts.push(text);
