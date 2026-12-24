@@ -160,7 +160,15 @@ class AdminController extends LSYii_Controller
                         App()->user->releaseEditorTokens();
                     }
                     App()->user->endInvalidSession();
-                    $this->redirect(array('/admin/authentication/sa/login'));
+                    // An open editor may cause such a session at any time, also after the login form was opened
+                    $isLoginFormSubmitted = $action === 'authentication'
+                        && App()->request->getPost('login_submit') !== null;
+                    if (!$isLoginFormSubmitted) {
+                        $this->redirect(array('/admin/authentication/sa/login'));
+                    }
+                    App()->session->open();
+                    $this->user_id = null;
+                    $this->sessioncontrol();
                 }
             }
         }

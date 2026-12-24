@@ -4,12 +4,17 @@ import { queryClient } from 'queryClient'
 import { dayJsHelper } from 'helpers'
 import { EDITOR_SHOWN_KEY } from 'helpers/constants/constants'
 import {
+  endExpiredLogin,
   getAuthPollInterval,
   getRefreshAgeSeconds,
+  hasExpired,
   toAuthState,
 } from 'helpers/authState'
+import { isAuthValid } from 'helpers/isAuthValid'
 
 import { useAuthService } from './'
+
+const EXPIRED_RETRY_DELAYS_SECONDS = [1, 2, 4]
 
 export const useAuth = () => {
   const { authService } = useAuthService()
@@ -19,13 +24,25 @@ export const useAuth = () => {
     queryFn: async () => {
       const initData = queryClient.getQueryData(['auth']) || {}
       if (
-        isLoggedIn(initData) &&
+        isAuthValid(initData) &&
         getTokenAgeSeconds(initData) >= getRefreshAgeSeconds(initData)
       ) {
-        return refreshAuth()
+        let auth = await refreshAuth()
+        // Without an answer, an expired login only ends after some attempts:
+        // The connection may not be ready yet after the computer woke up
+        for (const seconds of EXPIRED_RETRY_DELAYS_SECONDS) {
+          if (!hasExpired(auth)) {
+            return auth
+          }
+          await new Promise((resolve) => setTimeout(resolve, seconds * 1000))
+          auth = await refreshAuth()
+        }
+        return hasExpired(auth) ? endExpiredLogin(auth) : auth
       }
       return initData
     },
+    // The login also expires without a connection
+    networkMode: 'always',
     refetchOnMount: 'always',
     staleTime: Infinity,
     refetchInterval: (query) => getAuthPollInterval(query.state.data),
@@ -44,9 +61,9 @@ export const useAuth = () => {
     const refreshedAuth = queryClient.getQueryData(['auth'])
     const tokenData = await authService.refresh(getRestHeaders(refreshedAuth))
     const currentAuth = queryClient.getQueryData(['auth'])
-    // Keep the current state if the refresh failed, or if the login ended or
-    // was replaced meanwhile
-    return tokenData && currentAuth?.token === refreshedAuth?.token
+    // Keep the current state if the refresh failed or something else than the
+    // server answered, or if the login ended or was replaced meanwhile
+    return tokenData?.token && currentAuth?.token === refreshedAuth?.token
       ? toAuthState(tokenData)
       : currentAuth
   }
@@ -83,13 +100,6 @@ export const useAuth = () => {
     }
   }
 
-  const isLoggedIn = (auth) => {
-    return (
-      process.env.REACT_APP_DEMO_MODE === 'true' ||
-      (!!auth && !!auth.expires && new Date(auth.expires) >= new Date())
-    )
-  }
-
   const getTokenAgeSeconds = (auth) => {
     return dayJsHelper().diff(dayJsHelper(auth.created), 'second')
   }
@@ -99,7 +109,7 @@ export const useAuth = () => {
   }
 
   return {
-    isLoggedIn: isLoggedIn(auth),
+    isLoggedIn: isAuthValid(auth),
     checkAuth,
     logout,
     restHeaders: getRestHeaders(auth),

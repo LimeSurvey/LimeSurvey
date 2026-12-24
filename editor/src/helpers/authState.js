@@ -1,6 +1,7 @@
-import { persistOptions, queryClient } from 'queryClient'
+import { persistOptions, queryClient, STORED_DATA_KEY } from 'queryClient'
 import { STATES, UNSAVED_CHANGES_LOST_KEY } from 'helpers/constants/constants'
 
+import { isSaveRunning } from './network/runningSaves'
 import { readAuthInitCookie } from './readAuthInitCookie'
 
 const AUTH_QUERY_KEY = ['auth']
@@ -67,6 +68,38 @@ export const recheckAuthOnPageRestore = () => {
 }
 
 /**
+ * Checks the login again when another tab removes the stored survey data, as the
+ * login page does after a logout. The editor stays visible meanwhile. If its
+ * login is still valid, it stores its data again.
+ *
+ * @returns {Function} Stops the check.
+ */
+export const recheckAuthOnDataRemoval = () => {
+  const handleStorage = ({ key, newValue }) => {
+    if (key === STORED_DATA_KEY && newValue === null) {
+      queryClient.invalidateQueries({ queryKey: AUTH_CHECK_QUERY_KEY })
+    }
+  }
+
+  window.addEventListener('storage', handleStorage)
+  return () => window.removeEventListener('storage', handleStorage)
+}
+
+/**
+ * Returns whether a popup or dialog with input fields is open, e.g. the image
+ * editor. Its input is only added to the survey when the user confirms it.
+ *
+ * @returns {boolean} Whether there is such a popup or dialog.
+ */
+const isInputPopupOpen = () =>
+  Array.from(document.querySelectorAll('.swal2-html-container, .modal')).some(
+    (popup) =>
+      popup.querySelector(
+        ':is(input, select, textarea, [contenteditable="true"]):not(:disabled, [readonly])'
+      )
+  )
+
+/**
  * Returns the age at which a token is refreshed: early enough for the
  * session lifetime configured in the global settings.
  *
@@ -98,40 +131,55 @@ export const getAuthPollInterval = (auth) =>
  * @param {Object} [options] The options.
  * @param {boolean} [options.isSaveRefused] Whether the server refused a save.
  * @returns {boolean} Whether changes are lost: a save was refused, or one is
- *   running or waiting.
+ *   running or waiting, or a popup with input is open.
  */
 const markUnsavedChangesLost = ({ isSaveRefused = false } = {}) => {
   // Not while the login is checked again after the browser restored the page:
   // the browser already warned about unsaved changes when the user left it
-  const isEditorOpen =
-    queryClient.getQueryState(AUTH_CHECK_QUERY_KEY)?.status === 'success'
+  const isEditorOpen = queryClient.getQueryData(AUTH_CHECK_QUERY_KEY) === true
   const hasUnsavedChanges =
     isSaveRefused ||
+    isSaveRunning() ||
     queryClient.getQueryData(['appState', STATES.IS_PATCH_SURVEY_RUNNING]) ===
       true ||
-    queryClient.getQueryData([STATES.BUFFER])?.length > 0
+    queryClient.getQueryData([STATES.BUFFER])?.length > 0 ||
+    isInputPopupOpen()
 
   if (!isEditorOpen || !hasUnsavedChanges) {
     return false
   }
   queryClient.setQueryData([UNSAVED_CHANGES_LOST_KEY], true)
-  // The next regular update may come too late if the page is left now
-  persistOptions.persister.removeClient()
   return true
 }
 
 /**
- * Remembers lost changes when the login expired in the browser, e.g. while the
- * computer was asleep. A refused token is gone already, see clearRefusedAuth().
+ * Returns whether the token has passed its expiry time. Another tab with the
+ * same token may have extended it, so only the server knows whether it is valid.
  *
- * @returns {boolean} Whether changes are lost.
+ * @param {Object} [auth] The auth state.
+ * @returns {boolean} Whether there is such a token.
  */
-export const markChangesLostByExpiry = () =>
-  !!queryClient.getQueryData(AUTH_QUERY_KEY)?.token && markUnsavedChangesLost()
+export const hasExpired = (auth) =>
+  !!auth?.token && new Date(auth.expires) < new Date()
+
+/**
+ * Ends the editor session when the login expired and the server gave no answer.
+ * Like clearRefusedAuth(), but called before the auth state changes: Open
+ * dialogs are gone afterwards.
+ *
+ * @param {Object} auth The auth state.
+ * @returns {Object} The new auth state, see isAuthValid().
+ */
+export const endExpiredLogin = (auth) => {
+  markUnsavedChangesLost()
+  persistOptions.persister.removeClient()
+  return { ...auth, isExpired: true }
+}
 
 /**
  * Ends the editor session when the server refused its token, so AuthGate
- * leaves the editor, or first tells the user that changes are lost.
+ * leaves the editor, or first tells the user that changes are lost. Also
+ * removes the stored survey data.
  *
  * @param {Object} error The Axios error.
  */
@@ -144,7 +192,10 @@ export const clearRefusedAuth = (error) => {
     token &&
     token === refusedToken
   ) {
-    markUnsavedChangesLost({ isSaveRefused: error.config.method === 'patch' })
+    markUnsavedChangesLost({
+      isSaveRefused: error.config.method === 'patch' || !!error.config.isSave,
+    })
     queryClient.setQueryData(AUTH_QUERY_KEY, {})
+    persistOptions.persister.removeClient()
   }
 }

@@ -22,7 +22,7 @@ export const useAuthCheck = () => {
   const { isLoggedIn, checkAuth } = useAuth()
   const isDemoMode = process.env.REACT_APP_DEMO_MODE === 'true'
 
-  const { isSuccess, isError } = useQuery({
+  const { data: isAccepted, isError } = useQuery({
     queryKey: AUTH_CHECK_QUERY_KEY,
     queryFn: checkAuth,
     enabled: isLoggedIn && !isDemoMode,
@@ -34,7 +34,8 @@ export const useAuthCheck = () => {
     retry: 3,
   })
 
-  const isConfirmed = isLoggedIn && (isSuccess || isDemoMode)
+  // Stays confirmed when a later check gets no answer
+  const isConfirmed = isLoggedIn && (isAccepted === true || isDemoMode)
 
   return {
     isLoggedIn,
@@ -43,7 +44,7 @@ export const useAuthCheck = () => {
       isLoggedIn &&
       !isConfirmed &&
       queryClient.getQueryData([EDITOR_SHOWN_KEY]) === true,
-    isCheckFailed: isLoggedIn && isError,
+    isCheckFailed: isLoggedIn && !isConfirmed && isError,
   }
 }
 

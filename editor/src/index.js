@@ -5,6 +5,7 @@ import { applyAdminThemeTokens } from './helpers/adminThemeTokens'
 import { applyAppearanceMode } from './helpers/appearanceMode'
 import {
   initAuthFromCookie,
+  recheckAuthOnDataRemoval,
   recheckAuthOnPageRestore,
 } from './helpers/authState'
 import reportWebVitals from './reportWebVitals'
@@ -13,6 +14,7 @@ applyAppearanceMode()
 applyAdminThemeTokens()
 initAuthFromCookie()
 recheckAuthOnPageRestore()
+recheckAuthOnDataRemoval()
 
 const root = ReactDOM.createRoot(document.getElementById('root'))
 root.render(<App />)

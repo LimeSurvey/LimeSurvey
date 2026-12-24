@@ -8,7 +8,10 @@ import {
 import { MemoryRouter } from 'react-router-dom'
 
 import { htmlPopup, STATES, SwalAlert, URLS } from 'helpers'
-import { recheckAuthOnPageRestore } from 'helpers/authState'
+import {
+  recheckAuthOnDataRemoval,
+  recheckAuthOnPageRestore,
+} from 'helpers/authState'
 import { handleAxiosError } from 'helpers/network/axiosErrorHandler'
 import { queryClient } from 'queryClient'
 
@@ -18,7 +21,8 @@ import { AuthGate } from './AuthGate'
 jest.unmock('sweetalert2')
 jest.unmock('sweetalert2-react-content')
 
-const HOUR = 60 * 60 * 1000
+const MINUTE = 60 * 1000
+const HOUR = 60 * MINUTE
 
 const tokenData = () => ({
   userId: 1,
@@ -27,14 +31,32 @@ const tokenData = () => ({
   expires: new Date(Date.now() + 2 * HOUR).toISOString(),
 })
 
-const renderGate = (children = <p>Editor content</p>) =>
-  render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
-        <AuthGate>{children}</AuthGate>
-      </MemoryRouter>
-    </QueryClientProvider>
+const gate = (children = <p>Editor content</p>) => (
+  <QueryClientProvider client={queryClient}>
+    <MemoryRouter>
+      <AuthGate>{children}</AuthGate>
+    </MemoryRouter>
+  </QueryClientProvider>
+)
+
+const renderGate = (children) => render(gate(children))
+
+// A dialog that is part of the editor, e.g. the image editor
+const editorWithDialog = (
+  <>
+    <p>Editor content</p>
+    <div className="modal">
+      <input aria-label="Alternative text" />
+    </div>
+  </>
+)
+
+const openPopupWithField = async () => {
+  htmlPopup({ title: 'Question HTML', html: '<textarea></textarea>' })
+  await waitFor(() =>
+    expect(SwalAlert.getPopup()).toHaveTextContent('Question HTML')
   )
+}
 
 describe('AuthGate', () => {
   const demoMode = process.env.REACT_APP_DEMO_MODE
@@ -286,54 +308,235 @@ describe('AuthGate', () => {
   })
 
   describe('when the login of an open editor expires in the browser', () => {
-    const openEditorAndExpire = async (buffer) => {
+    // Resolves after the server was asked, with its answer
+    const openEditorAndExpire = async (
+      buffer,
+      {
+        prepare = () => {},
+        serverAnswer = () => Promise.reject({}),
+        children,
+      } = {}
+    ) => {
       jest.replaceProperty(URLS, 'ADMIN', '#left')
       window.location.hash = ''
-      renderGate()
+      const { rerender } = renderGate(children)
       await act(async () => {})
       await act(async () => answer.resolve({ data: tokenData() }))
       await screen.findByText('Editor content')
       queryClient.setQueryData([STATES.BUFFER], buffer)
+      await prepare()
+      axios.put.mockImplementation(serverAnswer)
 
-      // e.g. the computer was asleep for longer than the session lifetime
-      await act(async () =>
-        queryClient.setQueryData(['auth'], (auth) => ({
-          ...auth,
-          expires: new Date(Date.now() - 1000).toISOString(),
-        }))
-      )
-      await waitFor(() =>
-        expect(screen.queryByText('Editor content')).toBeNull()
-      )
+      // The computer was asleep for longer than the session lifetime: Only the
+      // clock moved on, no timer ran
+      jest.setSystemTime(Date.now() + 3 * HOUR)
+      rerender(gate(children))
+      await act(async () => jest.advanceTimersByTimeAsync(MINUTE))
+      // The page reacts to the check, which is repeated without an answer
+      await act(async () => jest.advanceTimersByTimeAsync(10 * 1000))
+      // The redirect
+      await act(async () => jest.advanceTimersByTimeAsync(10))
     }
 
+    beforeEach(() => jest.useFakeTimers())
+
     afterEach(() => {
+      jest.useRealTimers()
       window.location.hash = ''
     })
 
     it('tells the user that changes are lost', async () => {
       await openEditorAndExpire([{ id: 1 }])
 
-      expect(await screen.findByRole('link')).toHaveAttribute('href', '#left')
-      // Longer than the redirect takes
-      await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+      expect(screen.queryByText('Editor content')).toBeNull()
+      expect(screen.getByRole('link')).toHaveAttribute('href', '#left')
       expect(window.location.hash).toBe('')
     })
 
     it('goes to the login page at once when everything is saved', async () => {
       await openEditorAndExpire([])
 
-      await waitFor(() => expect(window.location.hash).toBe('#left'))
+      expect(screen.queryByText('Editor content')).toBeNull()
+      expect(window.location.hash).toBe('#left')
       expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('tells the user that the input of an open popup is lost', async () => {
+      await openEditorAndExpire([], { prepare: openPopupWithField })
+
+      expect(screen.getByRole('link')).toHaveAttribute('href', '#left')
+      await waitFor(() => expect(SwalAlert.getPopup()).toBeNull())
+    })
+
+    it('tells the user that the input of an open dialog is lost', async () => {
+      await openEditorAndExpire([], { children: editorWithDialog })
+
+      expect(screen.queryByText('Editor content')).toBeNull()
+      expect(screen.getByRole('link')).toHaveAttribute('href', '#left')
+    })
+
+    it('leaves the editor also without a network connection', async () => {
+      try {
+        await openEditorAndExpire([], {
+          prepare: () => onlineManager.setOnline(false),
+        })
+
+        expect(screen.queryByText('Editor content')).toBeNull()
+        expect(window.location.hash).toBe('#left')
+      } finally {
+        onlineManager.setOnline(true)
+      }
+    })
+
+    it('keeps the editor when only the first request gets no answer', async () => {
+      let isFirst = true
+      await openEditorAndExpire([{ id: 1 }], {
+        serverAnswer: () => {
+          if (isFirst) {
+            isFirst = false
+            return Promise.reject({})
+          }
+          return Promise.resolve({ data: tokenData() })
+        },
+      })
+
+      expect(screen.getByText('Editor content')).toBeVisible()
+      expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([{ id: 1 }])
+    })
+
+    it('leaves the editor when the server does not respond at all', async () => {
+      await openEditorAndExpire([], {
+        serverAnswer: (url, data, { timeout }) =>
+          new Promise((resolve, reject) => {
+            if (timeout) {
+              setTimeout(() => reject({}), timeout)
+            }
+          }),
+      })
+      await act(async () => jest.advanceTimersByTimeAsync(MINUTE))
+      await act(async () => jest.advanceTimersByTimeAsync(10))
+
+      expect(screen.queryByText('Editor content')).toBeNull()
+      expect(window.location.hash).toBe('#left')
+    })
+
+    // E.g. the login page of a public network
+    it('leaves the editor when the answer is a web page', async () => {
+      await openEditorAndExpire([], {
+        serverAnswer: () => Promise.resolve({ data: '<html></html>' }),
+      })
+
+      expect(screen.queryByText('Editor content')).toBeNull()
+      expect(window.location.hash).toBe('#left')
+    })
+
+    // Another tab with the same login extended it
+    it('keeps the editor when the server still accepts the login', async () => {
+      await openEditorAndExpire([{ id: 1 }], {
+        serverAnswer: () => Promise.resolve({ data: tokenData() }),
+      })
+
+      expect(screen.getByText('Editor content')).toBeVisible()
+      expect(window.location.hash).toBe('')
+      expect(queryClient.getQueryData([STATES.BUFFER])).toEqual([{ id: 1 }])
+    })
+  })
+
+  describe('when another tab removes the data stored in the browser', () => {
+    let stopRechecking
+
+    const removeStoredData = (key = 'REACT_QUERY_OFFLINE_CACHE') =>
+      act(async () =>
+        window.dispatchEvent(new StorageEvent('storage', { key }))
+      )
+
+    beforeEach(async () => {
+      stopRechecking = recheckAuthOnDataRemoval()
+      renderGate()
+      await act(async () => {})
+      await act(async () => answer.resolve({ data: tokenData() }))
+      await screen.findByText('Editor content')
+      axios.put.mockClear()
+    })
+
+    afterEach(() => stopRechecking())
+
+    it('leaves the editor when the login has ended', async () => {
+      await removeStoredData()
+      expect(axios.put).toHaveBeenCalledTimes(1)
+      await act(async () =>
+        answer.reject({
+          config: { method: 'put', headers: { 'X-Auth-Token': 'stored' } },
+          response: {
+            status: 401,
+            data: { error: { code: 'INVALID_SESSION_KEY' } },
+          },
+        })
+      )
+
+      await waitFor(() =>
+        expect(screen.queryByText('Editor content')).toBeNull()
+      )
+    })
+
+    it('keeps showing the editor when the login is still valid', async () => {
+      await removeStoredData()
+      expect(screen.getByText('Editor content')).toBeVisible()
+
+      await act(async () => answer.resolve({ data: tokenData() }))
+      expect(screen.getByText('Editor content')).toBeVisible()
+    })
+
+    describe('and the server gives no answer', () => {
+      beforeEach(async () => {
+        jest.useFakeTimers()
+        axios.put.mockImplementation(() => Promise.reject({}))
+        await removeStoredData()
+        // Longer than all attempts take
+        await act(async () => jest.advanceTimersByTimeAsync(20 * 1000))
+      })
+
+      afterEach(() => jest.useRealTimers())
+
+      it('keeps showing the editor', () => {
+        expect(axios.put).toHaveBeenCalled()
+        expect(screen.getByText('Editor content')).toBeVisible()
+        expect(screen.queryByRole('alert')).toBeNull()
+      })
+
+      it('still tells the user when changes are lost later', async () => {
+        queryClient.setQueryData([STATES.BUFFER], [{ id: 1 }])
+        await act(async () => {
+          handleAxiosError({
+            config: { method: 'get', headers: { 'X-Auth-Token': 'stored' } },
+            response: {
+              status: 401,
+              data: { error: { code: 'INVALID_SESSION_KEY' } },
+            },
+          })
+          await jest.advanceTimersByTimeAsync(10)
+        })
+
+        expect(screen.getByRole('link')).toBeInTheDocument()
+      })
+    })
+
+    it('does not check the login when other data is removed', async () => {
+      await removeStoredData('other')
+      expect(axios.put).not.toHaveBeenCalled()
     })
   })
 
   describe('when the server refuses the token of an open editor', () => {
-    const openEditorAndRefuse = async (method, prepare = () => {}) => {
+    const openEditorAndRefuse = async (
+      method,
+      prepare = () => {},
+      children
+    ) => {
       // jsdom only supports navigating to a hash
       jest.replaceProperty(URLS, 'ADMIN', '#left')
       window.location.hash = ''
-      renderGate()
+      renderGate(children)
       await act(async () => {})
       await act(async () => answer.resolve({ data: tokenData() }))
       await screen.findByText('Editor content')
@@ -394,6 +597,28 @@ describe('AuthGate', () => {
 
       await waitFor(() => expect(SwalAlert.getPopup()).toBeNull())
       expect(screen.getByRole('alert')).toBeInTheDocument()
+    })
+
+    it('tells the user that the input of an open popup is lost', async () => {
+      await openEditorAndRefuse('get', openPopupWithField)
+
+      expect(screen.getByRole('link')).toHaveAttribute('href', '#left')
+    })
+
+    it('tells the user that the input of an open dialog is lost', async () => {
+      await openEditorAndRefuse('get', undefined, editorWithDialog)
+
+      expect(screen.getByRole('link')).toHaveAttribute('href', '#left')
+    })
+
+    it('goes to the login page at once when an open popup has no input', async () => {
+      await openEditorAndRefuse('get', async () => {
+        htmlPopup({ title: 'Are you sure?', html: '<p>Text</p>' })
+        await waitFor(() => expect(SwalAlert.getPopup()).not.toBeNull())
+      })
+
+      await waitFor(() => expect(window.location.hash).toBe('#left'))
+      expect(screen.queryByRole('link')).toBeNull()
     })
 
     it('goes to the login page at once when everything is saved', async () => {

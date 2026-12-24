@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect } from 'react'
 import { useIsRestoring, useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 
-import { markChangesLostByExpiry } from 'helpers/authState'
 import { UNSAVED_CHANGES_LOST_KEY } from 'helpers/constants/constants'
 import { useAuthCheck } from 'hooks'
 
@@ -31,10 +30,6 @@ export const AuthGate = ({ children }) => {
   // the last run redirects
   useEffect(() => {
     if (isRestoring || isLoggedIn || isMessageShown) {
-      return
-    }
-    // Shows the message instead
-    if (markChangesLostByExpiry()) {
       return
     }
 

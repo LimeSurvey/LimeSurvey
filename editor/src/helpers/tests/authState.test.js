@@ -80,61 +80,104 @@ describe('authState', () => {
   describe('the data stored in the browser', () => {
     const nodeEnv = process.env.NODE_ENV
 
-    beforeEach(() => jest.useFakeTimers())
+    const demoMode = process.env.REACT_APP_DEMO_MODE
+
+    beforeEach(() => {
+      jest.useFakeTimers()
+      // The demo mode of the test script needs no login
+      process.env.REACT_APP_DEMO_MODE = 'false'
+    })
 
     afterEach(() => {
       process.env.NODE_ENV = nodeEnv
+      process.env.REACT_APP_DEMO_MODE = demoMode
       window.localStorage.clear()
       jest.useRealTimers()
     })
 
-    // Refuses a request while the survey is stored and about to be stored again
-    const refuseWithStoredSurvey = (method) =>
+    const storedData = () =>
+      window.localStorage.getItem('REACT_QUERY_OFFLINE_CACHE') ?? ''
+
+    // Runs the callback while the survey is stored and about to be stored again
+    const withStoredSurvey = (callback) =>
       jest.isolateModules(() => {
         // Nothing is stored in the test environment
         process.env.NODE_ENV = 'development'
         const { queryClient: client, persistOptions } = require('queryClient')
-        const {
-          handleAxiosError: handleError,
-        } = require('helpers/network/axiosErrorHandler')
         const storeSurvey = () =>
           persistOptions.persister.persistClient({
             clientState: { queries: [{ title: 'edited' }], mutations: [] },
           })
-        storeSurvey()
-        jest.advanceTimersByTime(1000)
-        expect(storedData()).toContain('edited')
-        storeSurvey()
-
         client.setQueryData(['authCheck'], true)
         client.setQueryData(
           ['auth'],
           tokenData('current', Date.now(), minutes(120))
         )
-        handleError({
-          response: {
-            status: 401,
-            data: { error: { code: 'INVALID_SESSION_KEY' } },
-          },
-          config: { method, headers: { 'X-Auth-Token': 'current' } },
-        })
+        storeSurvey()
+        jest.advanceTimersByTime(1000)
+        expect(storedData()).toContain('edited')
+        storeSurvey()
+
+        callback(storeSurvey)
       })
 
-    const storedData = () =>
-      window.localStorage.getItem('REACT_QUERY_OFFLINE_CACHE') ?? ''
+    const refuse = (method) =>
+      require('helpers/network/axiosErrorHandler').handleAxiosError({
+        response: {
+          status: 401,
+          data: { error: { code: 'INVALID_SESSION_KEY' } },
+        },
+        config: { method, headers: { 'X-Auth-Token': 'current' } },
+      })
 
-    // Otherwise the editor shows the lost changes after the next login, as if
-    // they were saved
-    it('is removed at once and for good when changes are lost', () => {
-      refuseWithStoredSurvey('patch')
-      expect(storedData()).not.toContain('edited')
+    // Otherwise the next person at the computer can read the survey, and the
+    // editor shows lost changes after the next login as if they were saved
+    it.each([
+      ['changes are lost', 'patch'],
+      ['everything is saved', 'get'],
+    ])(
+      'is removed at once and for good after a logout when %s',
+      (_, method) => {
+        withStoredSurvey(() => refuse(method))
+        expect(storedData()).toBe('')
+
+        jest.advanceTimersByTime(1000)
+        expect(storedData()).toBe('')
+      }
+    )
+
+    it('is removed at once and for good when the login expired', () => {
+      withStoredSurvey(() => {
+        require('queryClient').queryClient.setQueryData(
+          ['auth'],
+          require('helpers/authState').endExpiredLogin
+        )
+      })
+      expect(storedData()).toBe('')
 
       jest.advanceTimersByTime(1000)
-      expect(storedData()).not.toContain('edited')
+      expect(storedData()).toBe('')
     })
 
-    it('is kept when everything is saved', () => {
-      refuseWithStoredSurvey('get')
+    it('is not replaced by a tab whose login has ended', () => {
+      withStoredSurvey((storeSurvey) => {
+        refuse('patch')
+        window.localStorage.setItem('REACT_QUERY_OFFLINE_CACHE', 'other tab')
+        storeSurvey()
+      })
+
+      jest.advanceTimersByTime(1000)
+      expect(storedData()).toBe('other tab')
+    })
+
+    it('is kept in the demo mode, which has no login', () => {
+      process.env.REACT_APP_DEMO_MODE = 'true'
+      withStoredSurvey((storeSurvey) => {
+        require('queryClient').queryClient.setQueryData(['auth'], {})
+        window.localStorage.clear()
+        storeSurvey()
+      })
+
       jest.advanceTimersByTime(1000)
       expect(storedData()).toContain('edited')
     })
