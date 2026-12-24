@@ -62,7 +62,7 @@ class EditorLinkController extends LSYii_Controller
         $authTokenSimple = $diContainer->get(
             AuthenticationTokenSimple::class
         );
-        $session = $authTokenSimple->createSession(
+        $session = $authTokenSimple->createEditorSession(
             App()->session['user']
         );
 

@@ -1,5 +1,6 @@
 export * from './useAppState'
 export * from './useAuth'
+export * from './useAuthCheck'
 export * from './useAuthService'
 export * from './useFileService'
 export * from './useFocused'

@@ -6,6 +6,7 @@ use LimeSurvey\Api\Rest\Renderer\RendererBasic;
 use LimeSurvey\Api\Command\{
     CommandInterface,
     Response\ResponseFactory,
+    ResponseData\ResponseDataError,
     Request\Request
 };
 use LimeSurvey\Api\Authentication\{
@@ -95,6 +96,9 @@ class Endpoint
     /**
      * Run Command
      *
+     * An invalid or expired token is reported with its own error code, because commands also
+     * answer with "unauthorized" when only a permission is missing.
+     *
      * @return void
      */
     public function run()
@@ -110,7 +114,12 @@ class Endpoint
             ) {
                 $renderer->returnResponse(
                     $this->responseFactory
-                        ->makeErrorUnauthorised()
+                        ->makeErrorUnauthorised(
+                            (new ResponseDataError(
+                                AuthenticationTokenSimple::ERROR_INVALID_SESSION_KEY,
+                                'Invalid session key'
+                            ))->toArray()
+                        )
                 );
                 return;
             }

@@ -1,37 +1,44 @@
-import { useAuth } from 'hooks'
 import { useEffect } from 'react'
+import { useIsRestoring } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 
+import { useAuthCheck } from 'hooks'
+
 import { URLS } from '../helpers'
+import { PageLoader } from './UIComponents/PageLoader/PageLoader'
 
 // todo: discuss this with kevin .. about making this for authorized users and anonymous users.
 export const AuthGate = ({ children }) => {
-  const auth = useAuth()
+  const { isLoggedIn, isConfirmed } = useAuthCheck()
+  const isRestoring = useIsRestoring()
   const { surveyId } = useParams()
 
-  const isLoggedIn = !!auth && !!auth.isLoggedIn
-
-  // React strict-mode can cause useEffect to run multiple times
-  // - even when there are no changes in dependencies, to ensure we
-  // - only redirect after the final call of the useEffect callback
-  // - use setTimeout to delay executing our effect code until
-  // - the final call of the useEffect callback
+  // React strict-mode runs effects twice: the timeout makes sure that only
+  // the last run redirects
   useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      if (auth && !isLoggedIn) {
-        if (!surveyId) {
-          window.location = URLS.ADMIN
-        } else {
-          window.location = URLS.SURVEY_OVERVIEW + '?surveyid=' + surveyId
-        }
-      }
-    }, 1000)
-    return () => clearTimeout(timeoutId)
-  }, [auth])
+    if (isRestoring || isLoggedIn) {
+      return
+    }
 
-  if (isLoggedIn) {
+    const redirect = () => {
+      window.location.assign(
+        surveyId ? URLS.SURVEY_OVERVIEW + '?surveyid=' + surveyId : URLS.ADMIN
+      )
+    }
+    const timeoutId = setTimeout(redirect)
+    // The back button can restore this page as it was left, already redirected
+    window.addEventListener('pageshow', redirect)
+    return () => {
+      clearTimeout(timeoutId)
+      window.removeEventListener('pageshow', redirect)
+    }
+  }, [isRestoring, isLoggedIn, surveyId])
+
+  if (isConfirmed) {
     return children
   }
+
+  return <PageLoader />
 }
 
 export default AuthGate

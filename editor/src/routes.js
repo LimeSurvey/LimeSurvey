@@ -11,15 +11,16 @@ import {
   PermissionsProvider,
 } from 'providers/PermissionsProvider'
 import { TopBar } from 'components/TopBar'
-import { useAppState } from 'hooks'
+import { useAppState, useAuthCheck } from 'hooks'
 import { STATES } from 'helpers'
 
 const RootLayout = () => {
   const [topbarConfig] = useAppState(STATES.TOPBAR_CONFIG)
+  const { isConfirmed } = useAuthCheck()
 
   return (
     <>
-      {topbarConfig && <TopBar {...topbarConfig} />}
+      {isConfirmed && topbarConfig && <TopBar {...topbarConfig} />}
       <Outlet />
     </>
   )

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useLocation } from 'react-router-dom'
 
+import { PageLoader } from 'components/UIComponents/PageLoader/PageLoader'
 import { useAppState, useAuth, useCanViewResults, useUserService } from 'hooks'
 import { STATES } from 'helpers'
 import { EFFECTIVE_PERMISSION_STATES } from 'helpers/constants/constants'
@@ -190,17 +191,7 @@ export const PermissionsProvider = ({ children }) => {
   const isOtherSurvey =
     !!permissions && String(permissions.surveyId) !== String(surveyId)
   if (loading || !permissions || isOtherSurvey) {
-    return (
-      <>
-        <div className="d-flex vh-100 flex-column justify-content-center align-items-center">
-          <span
-            style={{ width: 48, height: 48 }}
-            className="loader mb-4"
-          ></span>
-          <h1>{t('Checking permissions...')}</h1>
-        </div>
-      </>
-    )
+    return <PageLoader label={t('Checking permissions...')} />
   }
 
   const noPermission = (

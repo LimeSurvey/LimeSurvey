@@ -1,3 +1,4 @@
+import { PageLoader } from 'components/UIComponents/PageLoader/PageLoader'
 import { useAppState, useAuth, useUserService } from 'hooks'
 import { I18nextProvider } from 'react-i18next'
 import { STATES, loadDayjsLocale } from '../helpers'
@@ -100,14 +101,7 @@ export const I18Provider = ({ i18n, children, language }) => {
   }, [auth.token, language])
 
   const loadingTranslations = (
-    <div
-      data-testid="editor"
-      style={{ height: '100vh' }}
-      className="d-flex flex-column justify-content-center align-items-center"
-    >
-      <span style={{ width: 48, height: 48 }} className="loader mb-4"></span>
-      <h1>Loading translations...</h1>
-    </div>
+    <PageLoader label="Loading translations..." data-testid="editor" />
   )
 
   if (!isTranslationLoaded) {

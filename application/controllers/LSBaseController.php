@@ -138,6 +138,7 @@ class LSBaseController extends LSYii_Controller
                 /** @var string */
                 $hash = hash('sha256', Yii::app()->getConfig('SessionName') . $user->getName() . $user->getId());
                 if (Yii::app()->session['session_hash'] != $hash) {
+                    App()->user->releaseEditorTokens();
                     Yii::app()->session->clear();
                     Yii::app()->session->close();
                     $this->redirect(array('/admin/authentication/sa/login'));

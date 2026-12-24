@@ -15,6 +15,21 @@ class AuthenticationTokenSimple implements AuthenticationInterface
 {
     public const ERROR_INVALID_SESSION_KEY = 'INVALID_SESSION_KEY';
 
+    /** @var string PHP session key of the tokens created or used in the PHP session */
+    private const SESSION_TOKENS_KEY = 'apiAuthTokens';
+
+    /** @var string Start of the editor tokens, which tells them from API tokens when they are refreshed */
+    private const EDITOR_TOKEN_PREFIX = 'editor-';
+
+    /** @var int Length of a token, limited by the id column of the sessions table */
+    private const TOKEN_LENGTH = 32;
+
+    /** @var int Lifetime of the tokens of API clients in seconds: 7 days */
+    private const API_TOKEN_LIFETIME = 604800;
+
+    /** @var int Lifetime of editor tokens in seconds if the configured one is not positive */
+    private const DEFAULT_EDITOR_TOKEN_LIFETIME = 7200;
+
     protected SessionUtil $sessionUtil;
     protected FormatterDateTimeToJson $formatterDateTimeToJson;
 
@@ -86,8 +101,12 @@ class AuthenticationTokenSimple implements AuthenticationInterface
     /**
      * Refresh token
      *
-     * @param string $token
-     * @return array<array-key, mixed>
+     * Extends the token instead of replacing it: other browser tabs use the same token, and a
+     * logout has to find it (see releaseSessionTokens()).
+     *
+     * @param string $token The token to extend
+     * @return array<array-key, mixed> The token data with the new expiry date
+     * @throws ExceptionInvalidUser When the token does not exist
      */
     public function refresh($token)
     {
@@ -100,36 +119,106 @@ class AuthenticationTokenSimple implements AuthenticationInterface
         /** @var \LSYii_Application */
         $app = Yii::app();
 
-        $session = $this->createSession($existingSession->data);
-        $result = $this->getTokenData(
-            $session,
+        $this->sessionUtil->jumpStartSession($existingSession->data);
+        $existingSession->saveAttributes(['expire' => $this->getExpireTime($existingSession->id)]);
+
+        return $this->getTokenData(
+            $existingSession,
             $app->user->id
         );
-
-        // Expire existing token
-        $existingSession->expire = time() + 5;
-        $existingSession->save();
-
-        return $result;
     }
 
     /**
-     * Create session key
+     * Create session key for an API client
      *
      * @param string $username The username
-     * @return Session
+     * @return Session The sessions table row of the new key
      */
     public function createSession($username)
     {
+        return $this->createSessionWithPrefix($username, '');
+    }
+
+    /**
+     * Create session key for the new editor, valid as long as the configured session lifetime
+     *
+     * @param string $username The username
+     * @return Session The sessions table row of the new key
+     */
+    public function createEditorSession($username)
+    {
+        return $this->createSessionWithPrefix($username, self::EDITOR_TOKEN_PREFIX);
+    }
+
+    /**
+     * Create session key that starts with the given prefix
+     *
+     * @param string $username The username
+     * @param string $prefix The start of the key
+     * @return Session The sessions table row of the new key
+     */
+    private function createSessionWithPrefix($username, $prefix)
+    {
         $this->sessionUtil->jumpStartSession($username);
-        $sessionKey = (string) Yii::app()->securityManager
-            ->generateRandomString(32);
+        $sessionKey = $prefix . Yii::app()->securityManager
+            ->generateRandomString(self::TOKEN_LENGTH - strlen($prefix));
         $session = new Session();
         $session->id = $sessionKey;
-        $session->expire = time() + (60 * 60 * 24 * 7);
+        $session->expire = $this->getExpireTime($sessionKey);
         $session->data = $username;
         $session->save();
+        $this->rememberSessionToken($sessionKey);
         return $session;
+    }
+
+    /**
+     * Remember a token in the PHP session, so a logout from the administration revokes it
+     *
+     * @param string $token The token created or used in the PHP session
+     * @return void
+     */
+    private function rememberSessionToken($token)
+    {
+        $phpSession = Yii::app()->session;
+        $tokens = $phpSession[self::SESSION_TOKENS_KEY] ?? [];
+        if (!in_array($token, $tokens, true)) {
+            $tokens[] = $token;
+            $phpSession[self::SESSION_TOKENS_KEY] = $tokens;
+        }
+    }
+
+    /**
+     * Get the time at which a token created or refreshed now expires
+     *
+     * @param string $token The token
+     * @return int Unix timestamp, for editor tokens based on the configured session lifetime
+     */
+    private function getExpireTime($token)
+    {
+        if (strpos($token, self::EDITOR_TOKEN_PREFIX) !== 0) {
+            return time() + self::API_TOKEN_LIFETIME;
+        }
+        $lifetime = (int) Yii::app()->getConfig('iSessionExpirationTime');
+        return time() + ($lifetime > 0 ? $lifetime : self::DEFAULT_EDITOR_TOKEN_LIFETIME);
+    }
+
+    /**
+     * Revoke all tokens created or used in the PHP session
+     *
+     * Other tokens of the same user, e.g. RemoteControl session keys or the editor in another
+     * browser, stay valid.
+     *
+     * @return void
+     */
+    public function releaseSessionTokens()
+    {
+        $phpSession = Yii::app()->session;
+        $tokens = $phpSession[self::SESSION_TOKENS_KEY] ?? [];
+        if (empty($tokens)) {
+            return;
+        }
+        Session::model()->deleteAllByAttributes(['id' => $tokens]);
+        unset($phpSession[self::SESSION_TOKENS_KEY]);
     }
 
     /**
@@ -138,8 +227,8 @@ class AuthenticationTokenSimple implements AuthenticationInterface
      * Check if the session key is valid. If yes returns true,
      * otherwise false and sends an error message with error code 1
      *
-     * @param string $token
-     * @return bool
+     * @param string $token The token to check
+     * @return bool Whether the token is valid
      */
     public function isAuthenticated($token)
     {
@@ -148,10 +237,12 @@ class AuthenticationTokenSimple implements AuthenticationInterface
         Session::model()->deleteAll($criteria);
         $oResult = Session::model()->findByPk($token);
 
-        if (is_null($oResult)) {
+        // The user may have been deleted or renamed meanwhile
+        if (is_null($oResult) || !$this->sessionUtil->jumpStartSession($oResult->data)) {
             return false;
         } else {
-            $this->sessionUtil->jumpStartSession($oResult->data);
+            // The token can outlive the PHP session it was created in
+            $this->rememberSessionToken($oResult->id);
             return true;
         }
     }

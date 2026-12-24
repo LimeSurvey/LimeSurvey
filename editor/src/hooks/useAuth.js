@@ -1,30 +1,31 @@
-import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useCookies } from 'react-cookie'
 
 import { queryClient } from 'queryClient'
 import { dayJsHelper } from 'helpers'
+import { getRefreshAgeSeconds, toAuthState } from 'helpers/authState'
 
 import { useAuthService } from './'
 
 export const useAuth = () => {
   const { authService } = useAuthService()
-  const [cookies, removeCookie] = useCookies(['LS_AUTH_INIT'])
 
   const { data: auth } = useQuery({
     queryKey: ['auth'],
     queryFn: async () => {
       const initData = queryClient.getQueryData(['auth']) || {}
-      const restHeaders = getRestHeaders(initData)
-      let result = initData
-      if (isLoggedIn(initData) && getTokenAgeSeconds(initData) >= 60 * 30) {
-        result = await authService.refresh(restHeaders)
+      if (
+        isLoggedIn(initData) &&
+        getTokenAgeSeconds(initData) >= getRefreshAgeSeconds(initData)
+      ) {
+        return refreshAuth()
       }
-      return result
+      return initData
     },
     refetchOnMount: 'always',
     staleTime: Infinity,
     refetchInterval: 1000 * 60,
+    // Work in another tab must not end the session of a hidden editor
+    refetchIntervalInBackground: true,
     meta: {
       persist: true,
     },
@@ -32,6 +33,24 @@ export const useAuth = () => {
 
   const setAuth = (value) => {
     return queryClient.setQueryData(['auth'], value)
+  }
+
+  const refreshAuth = async () => {
+    const tokenData = await authService.refresh(
+      getRestHeaders(queryClient.getQueryData(['auth']))
+    )
+    // Without data the refresh failed: keep the state, which was cleared
+    // if the server no longer accepts the token
+    return tokenData
+      ? toAuthState(tokenData)
+      : queryClient.getQueryData(['auth'])
+  }
+
+  // Resolves once the server confirmed or refused the token. When it could
+  // not be reached, the login is kept.
+  const checkAuth = async () => {
+    setAuth(await refreshAuth())
+    return true
   }
 
   const getRestHeaders = (auth) => {
@@ -62,28 +81,13 @@ export const useAuth = () => {
     return dayJsHelper().diff(dayJsHelper(auth.created), 'second')
   }
 
-  // If we are not logged-in and not in the process of logging-in
-  // - and there is an auth-init cookie init auth from the cookie
-  useEffect(() => {
-    if (isLoggedIn(auth) || !cookies.LS_AUTH_INIT?.token) {
-      return
-    }
-
-    setAuth({
-      userId: cookies.LS_AUTH_INIT?.userId,
-      token: cookies.LS_AUTH_INIT?.token,
-      created: cookies.LS_AUTH_INIT?.created,
-      expires: cookies.LS_AUTH_INIT?.expires,
-    })
-  }, [cookies.LS_AUTH_INIT])
-
   const logout = () => {
-    removeCookie('LS_AUTH_INIT')
     setAuth({})
   }
 
   return {
     isLoggedIn: isLoggedIn(auth),
+    checkAuth,
     logout,
     restHeaders: getRestHeaders(auth),
     userId: auth?.userId,

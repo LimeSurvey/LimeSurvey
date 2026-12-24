@@ -12,27 +12,33 @@ use LimeSurvey\Api\Command\{
 
 class AuthTokenSimpleRelease implements CommandInterface
 {
+    protected AuthenticationTokenSimple $auth;
     protected ResponseFactory $responseFactory;
 
     /**
      * Constructor
      *
-     * @param ResponseFactory $responseFactory
+     * @param AuthenticationTokenSimple $auth The authenticator that owns the tokens
+     * @param ResponseFactory $responseFactory Creates the response of the command
      */
     public function __construct(
+        AuthenticationTokenSimple $auth,
         ResponseFactory $responseFactory
     ) {
+        $this->auth = $auth;
         $this->responseFactory = $responseFactory;
     }
 
     /**
      * Run session key release command.
      *
-     * @param Request $request
-     * @return Response
+     * @param Request $request The request with the token to release
+     * @return Response The success response
      */
     public function run(Request $request)
     {
+        $this->auth->logout((string) $request->getData('authToken'));
+
         return $this->responseFactory
             ->makeSuccess('OK');
     }
