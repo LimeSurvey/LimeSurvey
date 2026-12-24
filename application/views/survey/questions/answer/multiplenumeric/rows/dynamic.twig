@@ -11,7 +11,7 @@
  */
 #}
 {% if sumRemainingEqn %}
-    <li class="mb-3 ls-group-remaining ls-group-dynamic align-items-center row" aria-live="polite" aria-atomic="true">
+    <li class="mb-3 ls-group-remaining ls-group-dynamic align-items-center row">
         <div class="control-label mb-md-0 col-12 col-md-{{sLabelWidth}}{% if sLabelWidth == 0 %} d-none{% endif %}">
             {{ gT('Remaining') }}:
         </div>
@@ -41,7 +41,7 @@
             <hr>
         </div>
     </li>
-    <li class="mb-3 ls-group-total ls-group-dynamic align-items-center row" aria-live="polite" aria-atomic="true">
+    <li class="mb-3 ls-group-total ls-group-dynamic align-items-center row">
         <div class="control-label mb-md-0 col-12 col-md-{{sLabelWidth}}{% if sLabelWidth == 0 %} d-none{% endif %}">
             {{ gT('Total:') }}
         </div>
@@ -60,5 +60,12 @@
                 </div>
             {% endif %}
         </div>
+    </li>
+{% endif %}
+
+{# "Remaining" and "Total" announced with their label (survey.js, theme.js of fruity_twentythree), not only the value updated by ExpressionScript : screen readers read only this value even with aria-atomic on the row #}
+{% if sumRemainingEqn or sumEqn %}
+    <li class="visually-hidden">
+        <div class="ls-group-dynamic-status" role="status"></div>
     </li>
 {% endif %}
