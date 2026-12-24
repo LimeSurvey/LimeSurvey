@@ -20,6 +20,8 @@ jest.mock('../helpers', () => ({
   loadDayjsLocale: jest.fn(async () => 'en'),
 }))
 
+jest.mock('plugins/PluginSlot', () => ({ PluginSlot: () => null }))
+
 // auth, setLanguages, languages, isSurveyTranslation and onReady, passed through to the i18n factory
 const extraArgs = [
   expect.anything(),
