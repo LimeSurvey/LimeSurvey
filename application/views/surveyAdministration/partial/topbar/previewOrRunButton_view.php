@@ -63,8 +63,8 @@ $this->widget('ext.ButtonWidget.ButtonWidget', [
         'role' => 'button',
         'disabled' => 'disabled',
     ] : [
+        // No button role: without the language dropdown this is a link that opens the survey in a new tab
         'class' => 'btn btn-secondary btntooltip',
-        'role' => 'button',
         'target' => '_blank',
     ],
 ]); ?>

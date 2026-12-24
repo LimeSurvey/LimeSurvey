@@ -478,7 +478,7 @@ class TwoFactorAdminLogin extends AuthPluginBase
         if ($SecretLength < 128) {
             $SecretLength = 128;
         }
-        $oTFAModel->secretKey = $o2FA->createSecret($SecretLength);
+        $oTFAModel->secretKey = TFAHelper::createSecret($SecretLength);
         $sQRCodeContent = '<img src="' . $o2FA->getQRCodeImageAsDataUri('LimeSurvey - User ID: ' . Yii::app()->user->id, $oTFAModel->secretKey) . '">';
 
         return $this->renderPartial('_partial/create', [

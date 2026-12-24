@@ -2,18 +2,18 @@
 
 namespace ls\tests\unit\helpers;
 
-use LimeSurvey\Helpers\Update\Update_729;
+use LimeSurvey\Helpers\Update\Update_730;
 use ls\tests\TestBaseClass;
 use Yii;
 
 /**
- * Tests that Update_729 repairs the settings of response archives made before LimeSurvey 7.0.5: misnamed settings
+ * Tests that Update_730 repairs the settings of response archives made before LimeSurvey 7.0.5: misnamed settings
  * are renamed to the response archive's name, and legacy encrypted column names are replaced by the columns of their
  * question in the archived table.
  * The update runs on all archive settings of the database, so the settings that existed before a test are restored
  * afterwards (a transaction wouldn't help on MyISAM tables).
  */
-class Update729ArchivedResponseSettingsTest extends TestBaseClass
+class Update730ArchivedResponseSettingsTest extends TestBaseClass
 {
     /** @var int Survey ID of the test data */
     private const SID = 987654;
@@ -166,7 +166,7 @@ class Update729ArchivedResponseSettingsTest extends TestBaseClass
      */
     private function runUpdate(): void
     {
-        (new Update_729(Yii::app()->db, ''))->up();
+        (new Update_730(Yii::app()->db, ''))->up();
     }
 
     /**
@@ -299,5 +299,41 @@ class Update729ArchivedResponseSettingsTest extends TestBaseClass
         $misnamedSettings = $this->getSettings($misnamed);
         $this->assertSame('old_tokens_987654_20260101000000', $misnamedSettings['tbl_name']);
         $this->assertSame([$legacyName], json_decode($misnamedSettings['properties'], true));
+    }
+
+    /**
+     * Running the update a second time leaves all settings as the first run left them. Installations that already ran
+     * this repair as database version 729 run it again. Covers renamed, translated and kept names and settings.
+     *
+     * @return void
+     */
+    public function testSecondRunKeepsRepairedSettings(): void
+    {
+        $sid = self::SID;
+        $shortName = "{$sid}X" . self::GID_2 . "X" . self::QID_SHORT;
+        $ids = [
+            // Renamed and translated, with an unknown question and an undecidable name that are kept
+            $this->saveSettings('old_tokens_987654_20260101000000', 'response', [
+                "{$sid}X" . self::GID_1 . "X" . self::QID_MULTI . "2A",
+                $shortName,
+                "{$sid}X" . self::GID_1 . "X3000001",
+                "{$sid}X99003X" . self::QID_MULTI . "2A",
+            ]),
+            // Misnamed settings of another archive that already has settings: the name is taken in any row order
+            $this->saveSettings('old_responses_987654_20260102000000', 'response', ['Q' . self::QID_SHORT]),
+            $this->saveSettings('old_survey_987654_20260102000000', 'response', [$shortName]),
+            // Encryption status unknown
+            $this->saveSettings(self::ARCHIVE . '1', 'response', ['unknown']),
+            $this->saveSettings('old_tokens_987654_20260101000000', 'token', ['columns' => ['email' => 'Y']]),
+        ];
+
+        $this->runUpdate();
+        $afterFirstRun = array_map([$this, 'getSettings'], $ids);
+        $this->assertSame(self::ARCHIVE, $afterFirstRun[0]['tbl_name']);
+        $this->assertContains('Q' . self::QID_SHORT, json_decode($afterFirstRun[0]['properties'], true));
+
+        $this->runUpdate();
+
+        $this->assertSame($afterFirstRun, array_map([$this, 'getSettings'], $ids));
     }
 }

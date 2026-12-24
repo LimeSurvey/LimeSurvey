@@ -19894,6 +19894,10 @@ input[type=datetime-local] {
   border-radius: 2px;
   border: 1px solid #5B1FD6;
 }
+#sidebar .ls-questiongroup-tools.btn:focus-visible, #sidebar .ls-question-tools.btn:focus-visible {
+  outline: 2px solid #5B1FD6;
+  outline-offset: 2px;
+}
 
 .sidebar {
   display: flex;
@@ -19938,6 +19942,14 @@ input[type=datetime-local] {
 #survey-settings-panel .survey-settings a:active {
   background-color: #F9F9FB;
   color: #333641;
+}
+#questionexplorer .questiongroup-link:focus-visible,
+#questionexplorer .question-link:focus-visible,
+#questionexplorer .toggle-questiongroup:focus-visible,
+#questionexplorer .scoped-toolbuttons-right .btn:focus-visible {
+  outline: 2px solid #5B1FD6;
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 .badge {
@@ -20984,6 +20996,16 @@ table [class^=ri-], table [class*=" ri-"] {
   border-right: none;
   border-left: none;
   border-bottom: 1px solid #D3D5DA;
+}
+#advanced-question-editor .question-option-general-setting-block a[data-bs-toggle=collapse]:focus-visible,
+#advanced-question-editor .ri-information-fill[tabindex]:focus-visible,
+#advanced-question-editor .ri-earth-fill[tabindex]:focus-visible,
+#copy-question .question-option-general-setting-block a[data-bs-toggle=collapse]:focus-visible,
+#copy-question .ri-information-fill[tabindex]:focus-visible,
+#copy-question .ri-earth-fill[tabindex]:focus-visible {
+  outline: 2px solid #5B1FD6;
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 /* See https://manual.limesurvey.org/Expression_Manager#Syntax_Highlighting for color,  */

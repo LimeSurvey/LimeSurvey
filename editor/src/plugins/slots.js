@@ -4,6 +4,7 @@ export const PLUGIN_SLOTS = {
   EDITOR_TOP: 'editor:top',
   EDITOR_LAYOUT_EXTRA: 'editor:layout:extra',
   SHARING_PANEL_EXTRA_MENU: 'sharingpanel:extra:menu',
+  SURVEY_SETTINGS_EXTRA_MENU: 'surveysettings:extra:menu', // extra menu in settings panel
   SURVEY_SETTINGS_BLOCK_TOKENS_BOTTOM: 'surveysettingsblock:tokens:bottom',
   SHARING_OVERVIEW_BOTTOM_LEFT: 'sharingoverview:bottom:left',
   SHARING_OVERVIEW_BOTTOM_RIGHT: 'sharingoverview:bottom:right',
@@ -16,4 +17,6 @@ export const PLUGIN_SLOTS = {
   TRANSLATIONS_PANEL: 'translations:panel:content',
   FEEDBACK_FORM_OPEN: 'feedback:form:open',
   CONTENT_EDITOR: 'content:editor:extra', // extra logic for editable content ( contentEditable & tinymce)
+  // Below the response details in the response detail view. Props: survey, response
+  RESPONSE_DETAIL_EXTRA: 'responsedetail:extra',
 }

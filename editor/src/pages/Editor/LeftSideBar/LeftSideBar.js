@@ -9,12 +9,12 @@ import { getSurveyPanels } from 'helpers/options'
 import {
   menuOptions,
   presentationOptions,
-  settingsOptions,
 } from 'components/SurveySettings/panelOptions'
 import { PAGES, STATES } from 'helpers'
 import { getSharingPanels } from 'shared/getSharingPanels'
 import { getSharingPanelOptions } from 'shared/sharingPanelOptions'
 import { translationsPanelOptions } from 'shared/translationPanelOptions'
+import { settingsPanelOptions } from 'shared/settingsPanelOptions'
 import {
   getSurveyMenuEntries,
   getSurveyPanelTarget,
@@ -73,7 +73,9 @@ export const LeftSideBar = ({
       [panels.presentation?.panel]: visible(
         presentationOptions(surveyId, menuTitles)
       ),
-      [panels.settings?.panel]: visible(settingsOptions(surveyId, menuTitles)),
+      [panels.settings?.panel]: visible(
+        settingsPanelOptions(surveyId, menuTitles)
+      ),
       [panels.menu?.panel]: visible(
         menuOptions(surveyId, menuTitles, survey.active)
       ),

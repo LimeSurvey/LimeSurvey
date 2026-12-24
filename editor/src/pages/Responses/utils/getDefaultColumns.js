@@ -8,6 +8,7 @@ import {
 import { MeatballMenu } from 'components/MeatballMenu/MeatballMenu'
 import { STATES } from 'helpers'
 import { useAppState } from 'hooks'
+import { useResponseExtraActions } from 'shared/useResponseExtraActions'
 
 export const SelectColumnId = 'column-select'
 export const ActionsColumnId = 'response-actions'
@@ -18,6 +19,7 @@ export const getDefaultColumns = ({
   showColumnsManagment = () => {},
   onDownloadAllFilesClick = () => {},
   onDeleteResponseFilesClick = () => {},
+  survey = {},
 }) => {
   return {
     SELECT: {
@@ -47,31 +49,30 @@ export const getDefaultColumns = ({
           <ColumnsIcon />
         </span>
       ),
-      cell: () => (
+      cell: ({ row, table }) => (
         <ResponseActionsMenu
+          survey={survey}
+          response={row?.original}
+          table={table}
           onResponseDetailViewClick={onResponseDetailViewClick}
-          deleteCallback={deleteCallback}
           onDownloadAllFilesClick={onDownloadAllFilesClick}
           onDeleteResponseFilesClick={onDeleteResponseFilesClick}
+          deleteCallback={deleteCallback}
         />
       ),
     },
   }
 }
 
-/**
- * The action menu of a response row. It reads the permissions itself: The
- * table keeps its columns, so a permission reload must still reach the menu.
- * Deleting the files changes the response and needs the update permission,
- * deleting the response needs the delete permission, as the server checks.
- * @param {Object} props The component props.
- * @param {Function} props.onResponseDetailViewClick Opens the response details.
- * @param {Function} props.deleteCallback Asks to delete the response.
- * @param {Function} props.onDownloadAllFilesClick Downloads the response's files.
- * @param {Function} props.onDeleteResponseFilesClick Asks to delete the response's files.
- * @returns {JSX.Element} The menu.
- */
+// The action menu of a response row. It reads the permissions itself: The table keeps its
+// columns, so a permission reload must still reach the menu. Deleting the files changes the
+// response and needs the update permission, deleting the response needs the delete permission,
+// as the server checks. Items of other editions (shared override) come right before deleting
+// the response.
 const ResponseActionsMenu = ({
+  survey,
+  response,
+  table,
   onResponseDetailViewClick,
   deleteCallback,
   onDownloadAllFilesClick,
@@ -83,6 +84,7 @@ const ResponseActionsMenu = ({
   const [canDeleteResponses] = useAppState(
     STATES.HAS_RESPONSES_DELETE_PERMISSION
   )
+  const extraActions = useResponseExtraActions({ survey, response, table })
 
   return (
     <MeatballMenu
@@ -108,6 +110,7 @@ const ResponseActionsMenu = ({
           icon: <DeleteIcon height={16} width={16} />,
           onClick: onDeleteResponseFilesClick,
         },
+        ...extraActions,
         canDeleteResponses === true && {
           label: t('Delete this response'),
           icon: <DeleteIcon height={16} width={16} />,
