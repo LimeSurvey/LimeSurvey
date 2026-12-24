@@ -6,7 +6,7 @@ import { markChangesLostByExpiry } from 'helpers/authState'
 import { UNSAVED_CHANGES_LOST_KEY } from 'helpers/constants/constants'
 import { useAuthCheck } from 'hooks'
 
-import { URLS } from '../helpers'
+import { SwalAlert, URLS } from '../helpers'
 import { FullPageMessage } from './UIComponents/FullPageMessage/FullPageMessage'
 import { PageLoader } from './UIComponents/PageLoader/PageLoader'
 
@@ -53,6 +53,14 @@ export const AuthGate = ({ children }) => {
     document.body.classList.toggle('hide-popups', isRechecking)
     return () => document.body.classList.remove('hide-popups')
   }, [isRechecking])
+
+  // Popups stay open without the editor: They would cover the message and show
+  // survey data
+  useLayoutEffect(() => {
+    if (!isLoggedIn) {
+      SwalAlert.close()
+    }
+  }, [isLoggedIn])
 
   return (
     <>

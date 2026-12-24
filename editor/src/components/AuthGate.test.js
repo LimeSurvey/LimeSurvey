@@ -7,12 +7,16 @@ import {
 } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 
-import { STATES, URLS } from 'helpers'
+import { htmlPopup, STATES, SwalAlert, URLS } from 'helpers'
 import { recheckAuthOnPageRestore } from 'helpers/authState'
 import { handleAxiosError } from 'helpers/network/axiosErrorHandler'
 import { queryClient } from 'queryClient'
 
 import { AuthGate } from './AuthGate'
+
+// The real popups instead of the shared stubs, to test that they are closed
+jest.unmock('sweetalert2')
+jest.unmock('sweetalert2-react-content')
 
 const HOUR = 60 * 60 * 1000
 
@@ -333,7 +337,7 @@ describe('AuthGate', () => {
       await act(async () => {})
       await act(async () => answer.resolve({ data: tokenData() }))
       await screen.findByText('Editor content')
-      prepare()
+      await prepare()
 
       await act(async () => {
         handleAxiosError({
@@ -379,6 +383,18 @@ describe('AuthGate', () => {
         expect(window.location.hash).toBe('')
       }
     )
+
+    it('closes an open popup, which is not part of the editor', async () => {
+      await openEditorAndRefuse('patch', async () => {
+        htmlPopup({ title: 'Question HTML' })
+        await waitFor(() =>
+          expect(SwalAlert.getPopup()).toHaveTextContent('Question HTML')
+        )
+      })
+
+      await waitFor(() => expect(SwalAlert.getPopup()).toBeNull())
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+    })
 
     it('goes to the login page at once when everything is saved', async () => {
       await openEditorAndRefuse('get')
