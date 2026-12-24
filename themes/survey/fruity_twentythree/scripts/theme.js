@@ -869,11 +869,12 @@ function triggerEmClassChange() {
   });
   triggerEmParticipantAction();
   triggerEmAlertErrors();
+  triggerEmFieldErrors();
 }
 
 /**
  * The first action of the participant on the page happened (key, mouse, touch : capture, before any other handler).
- * ExpressionScript triggers classChangeError and classChangeGood at each run, the first run at load included : states not announced before (triggerEmAlertErrors).
+ * ExpressionScript triggers classChangeError and classChangeGood at each run, the first run at load included : states not announced before (triggerEmAlertErrors, triggerEmFieldErrors).
  */
 var emParticipantActed = false;
 function triggerEmParticipantAction(){
@@ -945,6 +946,93 @@ function triggerEmAlertErrors(){
         if (current.indexOf(text) === -1) {
           $list.append($('<li>').text(text));
         }
+      });
+    }, 0));
+  });
+}
+
+/**
+ * Fields in error identified with the error (WCAG 3.3.1) : aria-invalid on the field, the tips of its error in its aria-describedby (the tips shown, no other text).
+ * State of the field set by ExpressionScript (classChangeError or classChangeGood on the field) : the rules on each entry, every rule for a question with only one field.
+ * ExpressionScript does not tell which rule : the tips in error of the question, then by the value, as the format is checked before the value :
+ * - not a number : the format tips (numbers only, integer) if one is in error,
+ * - a number : the other tips, and integer if it is not an integer.
+ * The rules on the whole question (sum, number of answers, question validation) for a question with more than one field, the tips announced by a status region : not with the field.
+ * As triggerEmFieldErrors in survey.js (removed by this theme).
+ * Not a tip already in an element of aria-describedby (validation container of the theme). Only aria-invalid and the ids set here are removed : the ones of the theme stay. Not before the first action of the participant (emParticipantActed).
+ */
+function triggerEmFieldErrors(){
+  var formatTips = '.em_numbers_only, .em_input_boxes, .em_value_integer, .em_default';
+  var integerTips = '.em_value_integer';
+  var questionTips = '.em_sum_equals, .em_sum_range, .em_num_answers, .em_q_fn_validation, .em_commented_checkbox';
+  var fieldsSelector = 'input:not([type="hidden"]):not([type="button"]):not([type="submit"]), select, textarea';
+  var updateField = function($field, $tips) {
+    var ids = ($field.attr('aria-describedby') || '').split(/\s+/).filter(Boolean);
+    var previousIds = $field.data('lsTipsIds') || [];
+    ids = ids.filter(function(id) {
+      return previousIds.indexOf(id) === -1;
+    });
+    var tipsIds = [];
+    if ($tips) {
+      /* Not a tip already in the description (inside an element of aria-describedby : the validation container of the theme), not read twice */
+      var describedBy = ids.map(function(id) {
+        return document.getElementById(id);
+      }).filter(Boolean);
+      tipsIds = $tips.filter(function() {
+        var tip = this;
+        return tip.id && !describedBy.some(function(element) {
+          return element.contains(tip);
+        });
+      }).map(function() {
+        return this.id;
+      }).get();
+      $field.attr('aria-invalid', 'true').data('lsAriaInvalid', true);
+    } else if ($field.data('lsAriaInvalid')) {
+      $field.removeAttr('aria-invalid').data('lsAriaInvalid', false);
+    }
+    ids = ids.concat(tipsIds);
+    $field.data('lsTipsIds', tipsIds);
+    if (ids.length) {
+      $field.attr('aria-describedby', ids.join(' '));
+    } else {
+      $field.removeAttr('aria-describedby');
+    }
+  };
+  var fieldTips = function($field, $tips) {
+    var value = String($field.val() || '').trim();
+    if (value === '') {
+      return $tips.not(formatTips).length ? $tips.not(formatTips) : $tips;
+    }
+    var isNumber = /^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(value);
+    if (!isNumber) {
+      return $tips.filter(formatTips).length ? $tips.filter(formatTips) : $tips;
+    }
+    var $valueTips = $tips.not(formatTips);
+    if (!/^-?\d+$/.test(value)) {
+      $valueTips = $valueTips.add($tips.filter(integerTips));
+    }
+    return $valueTips.length ? $valueTips : $tips;
+  };
+  $(document).on('classChangeError classChangeGood', fieldsSelector, function(event) {
+    $(this).data('lsFieldError', event.type === 'classChangeError');
+    if (!emParticipantActed) {
+      return;
+    }
+    var $question = $(this).closest('.question-container');
+    /* After the classes of the tips are updated, once for all the fields changed during the same ExpressionScript run */
+    clearTimeout($question.data('lsFieldTimeout'));
+    $question.data('lsFieldTimeout', setTimeout(function() {
+      var $fields = $question.find(fieldsSelector);
+      var $tips = $question.find('.ls-em-tip.ls-em-error').not('.ls-question-mandatory, .ls-em-tip-in-status');
+      if ($fields.length > 1) {
+        $tips = $tips.not(questionTips);
+      }
+      $fields.each(function() {
+        var fieldError = $(this).data('lsFieldError');
+        if (fieldError === undefined) {
+          return;
+        }
+        updateField($(this), fieldError && $tips.length ? fieldTips($(this), $tips) : null);
       });
     }, 0));
   });
