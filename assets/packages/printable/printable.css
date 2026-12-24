@@ -97,4 +97,4 @@ h1,h2,h3,h4 {
   .other-item .input-radio,.other-item .input-checkbox{margin-right:0.4em}
   /* Question tips : list items without bullets, no state icon (no error state in printable survey). Specificity: font-awesome .fa (display:inline-block) is loaded after */
   .tip-help ul{list-style:none;padding-left:0;margin:0}
-  .tip-help .ls-em-tip-icon,.tip-help .ls-em-tip-state{display:none}
+  .tip-help .ls-em-tip-icon{display:none}

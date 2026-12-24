@@ -12847,8 +12847,7 @@ textarea:not(.form-control),
 }
 
 /* Validation tips are list items (em_tip.twig) : no state icon (no error state in data entry). Specificity : font-awesome .fa is loaded after */
-.data-entry-explanation .ls-em-tip-icon,
-.data-entry-explanation .ls-em-tip-state {
+.data-entry-explanation .ls-em-tip-icon {
   display: none;
 }
 

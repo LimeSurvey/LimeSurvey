@@ -392,19 +392,9 @@ function triggerEmClassChange(){
     /* The tips */
     $(document).on('classChangeError','.ls-em-tip', function(event){
         $(this).removeClass("ls-em-success").addClass("ls-em-error text-danger");
-        /* Hidden state text (em_tip.twig) : only in error, updated only if changed (inside role=alert : no re-announce on each check) */
-        var $state = $(this).find('.ls-em-tip-state');
-        var errorText = $state.attr('data-error-text') || '';
-        if ($state.text() !== errorText) {
-            $state.text(errorText);
-        }
     });
     $(document).on('classChangeGood','.ls-em-tip', function(event){
         $(this).removeClass("ls-em-error text-danger").addClass("ls-em-success");
-        var $state = $(this).find('.ls-em-tip-state');
-        if ($state.text() !== '') {
-            $state.text('');
-        }
     });
     /* The dynamic sum */
     $(document).on('classChangeError','.dynamic-total', function(event){
