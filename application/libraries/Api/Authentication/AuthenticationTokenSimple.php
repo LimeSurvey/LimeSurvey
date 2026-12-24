@@ -101,11 +101,11 @@ class AuthenticationTokenSimple implements AuthenticationInterface
     /**
      * Refresh token
      *
-     * Extends the token instead of replacing it: other browser tabs use the same token, and a
-     * logout has to find it (see releaseSessionTokens()).
+     * An editor token is extended instead of replaced: other browser tabs use the same token, and
+     * a logout has to find it (see releaseSessionTokens()). An API token is replaced by a new one.
      *
-     * @param string $token The token to extend
-     * @return array<array-key, mixed> The token data with the new expiry date
+     * @param string $token The token to refresh
+     * @return array<array-key, mixed> The data of the extended or new token
      * @throws ExceptionInvalidUser When the token does not exist
      */
     public function refresh($token)
@@ -119,11 +119,18 @@ class AuthenticationTokenSimple implements AuthenticationInterface
         /** @var \LSYii_Application */
         $app = Yii::app();
 
-        $this->sessionUtil->jumpStartSession($existingSession->data);
-        $existingSession->saveAttributes(['expire' => $this->getExpireTime($existingSession->id)]);
+        if ($this->isEditorToken($existingSession->id)) {
+            $this->sessionUtil->jumpStartSession($existingSession->data);
+            $session = $existingSession;
+            $session->saveAttributes(['expire' => $this->getExpireTime($session->id)]);
+        } else {
+            $session = $this->createSession($existingSession->data);
+            // Requests that are already on their way can still use the old token
+            $existingSession->saveAttributes(['expire' => time() + 5]);
+        }
 
         return $this->getTokenData(
-            $existingSession,
+            $session,
             $app->user->id
         );
     }

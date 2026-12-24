@@ -155,20 +155,25 @@ class AuthTokenSimpleTest extends TestBaseClass
     }
 
     /**
-     * @testdox An API token is valid for 7 days, also after a refresh.
+     * @testdox refresh() replaces an API token by a new one that is valid for 7 days.
      */
-    public function testApiTokenKeepsItsLongLifetime()
+    public function testRefreshReplacesAnApiToken()
     {
         App()->setConfig('iSessionExpirationTime', 1800);
         $session = $this->makeAuth()->createSession($this->getAdminName());
         $this->sessionIds[] = $session->id;
         $this->assertEqualsWithDelta(time() + 604800, (int) $session->expire, 5);
-        $session->saveAttributes(['expire' => time() + 60]);
 
-        $this->makeAuth()->refresh($session->id);
+        $result = $this->makeAuth()->refresh($session->id);
+        $this->sessionIds[] = $result['token'];
 
-        $stored = Session::model()->findByPk($session->id);
-        $this->assertEqualsWithDelta(time() + 604800, (int) $stored->expire, 5);
+        $this->assertNotSame($session->id, $result['token']);
+        $new = Session::model()->findByPk($result['token']);
+        $this->assertEqualsWithDelta(time() + 604800, (int) $new->expire, 5);
+        $this->assertSame($this->getAdminName(), $new->data);
+        // Requests that are already on their way can still use the old token
+        $old = Session::model()->findByPk($session->id);
+        $this->assertEqualsWithDelta(time() + 5, (int) $old->expire, 5);
     }
 
     /**
