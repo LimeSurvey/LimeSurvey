@@ -269,6 +269,54 @@ class AuthTokenSimpleTest extends TestBaseClass
     }
 
     /**
+     * @testdox Without its PHP session, a login only loses the editor token when the user logs out.
+     * @dataProvider requestsWithoutPhpSession
+     *
+     * @param string $controllerClass The controller that handles the request
+     * @param string $action The requested action
+     * @param string|null $subAction The requested sub-action
+     * @param bool $keepsToken Whether the editor stays usable
+     */
+    public function testLostPhpSessionKeepsEditorTokenUntilLogout($controllerClass, $action, $subAction, $keepsToken)
+    {
+        \Yii::import('application.controllers.' . $controllerClass, true);
+        $session = $this->createToken();
+        // The request of the editor started a new PHP session, which has no session hash
+        unset(App()->session['session_hash']);
+        $_GET['sa'] = $subAction;
+        $controller = $this->getMockBuilder($controllerClass)
+            ->setConstructorArgs(['test'])
+            ->onlyMethods(['redirect'])
+            ->getMock();
+        $controller->method('redirect')->willThrowException(new \RuntimeException('redirected'));
+
+        try {
+            $controller->run($action);
+            $this->fail('The user was not sent to the login page');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('redirected', $e->getMessage());
+        } finally {
+            unset($_GET['sa']);
+        }
+
+        $this->assertSame($keepsToken, Session::model()->findByPk($session->id) !== null);
+    }
+
+    /**
+     * Requests to the administration after the PHP session was lost.
+     *
+     * @return array<string, array<mixed>> Controller, action, sub-action and whether the token is kept
+     */
+    public function requestsWithoutPhpSession()
+    {
+        return [
+            'admin page' => ['AdminController', 'globalsettings', null, true],
+            'page of a newer controller' => ['SurveyAdministrationController', 'listsurveys', null, true],
+            'logout' => ['AdminController', 'authentication', 'logout', false],
+        ];
+    }
+
+    /**
      * @testdox Tokens are already revoked when plugins handle the logout, as those may end the request.
      */
     public function testWebLogoutRevokesTokensBeforePluginsRun()

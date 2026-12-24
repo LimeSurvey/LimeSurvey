@@ -67,8 +67,7 @@ class LSWebUser extends CWebUser
     /**
      * Revoke the tokens the new editor uses in this session
      *
-     * They would stay valid without the PHP session, so this is needed whenever the session of a
-     * user is ended.
+     * They stay valid without the PHP session, so this is needed whenever the user logs out.
      *
      * @return void
      */

@@ -114,8 +114,8 @@ class AdminController extends LSYii_Controller
      * REFACTORED ( in LSBaseController)
      *
      * @access public
-     * @param string $action
-     * @return boolean|null
+     * @param string $action The requested action
+     * @return boolean|null The result of the action, null if the request ends at the login page
      */
     public function run($action)
     {
@@ -155,7 +155,10 @@ class AdminController extends LSYii_Controller
                 $this->redirect(array('/admin/authentication/sa/login'));
             } elseif (!empty($this->user_id) && $action != "remotecontrol") {
                 if (Yii::app()->session['session_hash'] != hash('sha256', Yii::app()->getConfig('SessionName') . Yii::app()->user->getName() . Yii::app()->user->getId())) {
-                    App()->user->releaseEditorTokens();
+                    // The editor may still be in use, so only a logout ends it
+                    if ($action === 'authentication' && App()->request->getParam('sa') === 'logout') {
+                        App()->user->releaseEditorTokens();
+                    }
                     Yii::app()->session->clear();
                     Yii::app()->session->close();
                     $this->redirect(array('/admin/authentication/sa/login'));

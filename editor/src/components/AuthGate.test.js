@@ -3,8 +3,9 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { focusManager, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 
-import { URLS } from 'helpers'
+import { STATES, URLS } from 'helpers'
 import { recheckAuthOnPageRestore } from 'helpers/authState'
+import { handleAxiosError } from 'helpers/network/axiosErrorHandler'
 import { queryClient } from 'queryClient'
 
 import { AuthGate } from './AuthGate'
@@ -203,5 +204,68 @@ describe('AuthGate', () => {
     } finally {
       jest.useRealTimers()
     }
+  })
+
+  describe('when the server refuses the token of an open editor', () => {
+    const openEditorAndRefuse = async (method, prepare = () => {}) => {
+      // jsdom only supports navigating to a hash
+      jest.replaceProperty(URLS, 'ADMIN', '#left')
+      window.location.hash = ''
+      renderGate()
+      await act(async () => {})
+      await act(async () => answer.resolve({ data: tokenData() }))
+      await screen.findByText('Editor content')
+      prepare()
+
+      await act(async () => {
+        handleAxiosError({
+          config: { method, headers: { 'X-Auth-Token': 'stored' } },
+          response: {
+            status: 401,
+            data: { error: { code: 'INVALID_SESSION_KEY' } },
+          },
+        })
+      })
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+      expect(screen.queryByText('Editor content')).toBeNull()
+    }
+
+    afterEach(() => {
+      window.location.hash = ''
+    })
+
+    const expectMessage = () => {
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+      expect(screen.getByRole('link')).toHaveAttribute('href', '#left')
+      expect(window.location.hash).toBe('')
+    }
+
+    it('tells the user when the refused request was a save', async () => {
+      await openEditorAndRefuse('patch')
+      expectMessage()
+    })
+
+    it('tells the user when changes are waiting to be saved', async () => {
+      await openEditorAndRefuse('get', () =>
+        queryClient.setQueryData([STATES.BUFFER], [{ id: 1 }])
+      )
+      expectMessage()
+    })
+
+    it('tells the user when a save is still running', async () => {
+      await openEditorAndRefuse('get', () =>
+        queryClient.setQueryData(
+          ['appState', STATES.IS_PATCH_SURVEY_RUNNING],
+          true
+        )
+      )
+      expectMessage()
+    })
+
+    it('leaves the editor at once when everything is saved', async () => {
+      await openEditorAndRefuse('get')
+      await waitFor(() => expect(window.location.hash).toBe('#left'))
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
   })
 })
