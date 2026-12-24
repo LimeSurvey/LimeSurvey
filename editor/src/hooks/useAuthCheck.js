@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 
+import { queryClient } from 'queryClient'
 import { AUTH_CHECK_QUERY_KEY } from 'helpers/authState'
+import { EDITOR_SHOWN_KEY } from 'helpers/constants/constants'
 
 import { useAuth } from './useAuth'
 
@@ -10,9 +12,10 @@ import { useAuth } from './useAuth'
  * the server confirmed it, nothing of the survey data stored in the browser may
  * be shown.
  *
- * @returns {{isLoggedIn: boolean, isConfirmed: boolean, isCheckFailed: boolean}}
- * isConfirmed is true when the editor can be shown, isCheckFailed when the
- * server gave no answer. It is asked again when the user returns to the tab.
+ * @returns {{isLoggedIn: boolean, isConfirmed: boolean, isRechecking: boolean, isCheckFailed: boolean}}
+ * isConfirmed is true when the editor can be shown, isRechecking when it was
+ * shown before and may have unsaved changes, isCheckFailed when the server gave
+ * no answer. It is asked again when the user returns to the tab.
  */
 export const useAuthCheck = () => {
   const { isLoggedIn, checkAuth } = useAuth()
@@ -28,9 +31,15 @@ export const useAuthCheck = () => {
     retry: 3,
   })
 
+  const isConfirmed = isLoggedIn && (isSuccess || isDemoMode)
+
   return {
     isLoggedIn,
-    isConfirmed: isLoggedIn && (isSuccess || isDemoMode),
+    isConfirmed,
+    isRechecking:
+      isLoggedIn &&
+      !isConfirmed &&
+      queryClient.getQueryData([EDITOR_SHOWN_KEY]) === true,
     isCheckFailed: isLoggedIn && isError,
   }
 }

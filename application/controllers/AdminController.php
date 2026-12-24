@@ -159,8 +159,7 @@ class AdminController extends LSYii_Controller
                     if ($action === 'authentication' && App()->request->getParam('sa') === 'logout') {
                         App()->user->releaseEditorTokens();
                     }
-                    Yii::app()->session->clear();
-                    Yii::app()->session->close();
+                    App()->user->endInvalidSession();
                     $this->redirect(array('/admin/authentication/sa/login'));
                 }
             }

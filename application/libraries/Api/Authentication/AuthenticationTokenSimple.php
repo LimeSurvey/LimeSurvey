@@ -245,6 +245,23 @@ class AuthenticationTokenSimple implements AuthenticationInterface
     }
 
     /**
+     * Clear the PHP session, but remember its editor tokens
+     *
+     * The tokens stay valid, so the next logout in this browser has to find them.
+     *
+     * @return void
+     */
+    public function clearSessionExceptTokens()
+    {
+        $phpSession = Yii::app()->session;
+        $tokens = $phpSession[self::SESSION_TOKENS_KEY] ?? [];
+        $phpSession->clear();
+        if (!empty($tokens)) {
+            $phpSession[self::SESSION_TOKENS_KEY] = $tokens;
+        }
+    }
+
+    /**
      * Check Key
      *
      * Check if the session key is valid. If yes returns true,

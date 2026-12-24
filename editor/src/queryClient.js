@@ -2,6 +2,7 @@ import { QueryClient, defaultShouldDehydrateQuery } from '@tanstack/react-query'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 
 import {
+  EDITOR_SHOWN_KEY,
   EFFECTIVE_PERMISSION_STATES,
   QUEUED_ACCESS_MODE_SWITCH_HAS_TOKENS_KEY,
   STATES,
@@ -46,6 +47,10 @@ queryClient.setQueryDefaults([QUEUED_ACCESS_MODE_SWITCH_HAS_TOKENS_KEY], {
 queryClient.setQueryDefaults([STATES.SURVEY_PERMISSIONS_HASH], {
   gcTime: Infinity,
 })
+
+// And whether the editor was shown on this page: It is only read when the login
+// is checked again or ends
+queryClient.setQueryDefaults([EDITOR_SHOWN_KEY], { gcTime: Infinity })
 
 const persister = createSyncStoragePersister({
   storage: process.env.NODE_ENV === 'test' ? null : window.localStorage,

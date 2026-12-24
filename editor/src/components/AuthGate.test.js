@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { focusManager, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -19,13 +19,11 @@ const tokenData = () => ({
   expires: new Date(Date.now() + 2 * HOUR).toISOString(),
 })
 
-const renderGate = () =>
+const renderGate = (children = <p>Editor content</p>) =>
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <AuthGate>
-          <p>Editor content</p>
-        </AuthGate>
+        <AuthGate>{children}</AuthGate>
       </MemoryRouter>
     </QueryClientProvider>
   )
@@ -96,20 +94,67 @@ describe('AuthGate', () => {
     expect(queryClient.getQueryData(['auth'])?.token).toBeUndefined()
   })
 
-  it('checks the login again when the browser restores the page', async () => {
-    const stopRechecking = recheckAuthOnPageRestore()
-    renderGate()
-    await act(async () => {})
-    await act(async () => answer.resolve({ data: tokenData() }))
-    expect(await screen.findByText('Editor content')).toBeInTheDocument()
+  describe('when the browser restores the page', () => {
+    let stopRechecking
 
-    const restored = new Event('pageshow')
-    restored.persisted = true
-    await act(async () => window.dispatchEvent(restored))
+    const restorePage = async () => {
+      stopRechecking = recheckAuthOnPageRestore()
+      renderGate(<input aria-label="Editor content" />)
+      await act(async () => {})
+      await act(async () => answer.resolve({ data: tokenData() }))
+      const field = await screen.findByLabelText('Editor content')
+      fireEvent.change(field, { target: { value: 'not saved yet' } })
+      queryClient.setQueryData([STATES.BUFFER], [{ id: 1 }])
 
-    await waitFor(() => expect(screen.queryByText('Editor content')).toBeNull())
-    expect(axios.put).toHaveBeenCalledTimes(2)
-    stopRechecking()
+      const restored = new Event('pageshow')
+      restored.persisted = true
+      await act(async () => window.dispatchEvent(restored))
+      await waitFor(() => expect(axios.put).toHaveBeenCalledTimes(2))
+    }
+
+    afterEach(() => stopRechecking())
+
+    it('hides the editor and its popups until the login is confirmed again', async () => {
+      await restorePage()
+
+      expect(screen.getByLabelText('Editor content')).not.toBeVisible()
+      expect(document.body).toHaveClass('hide-popups')
+
+      await act(async () => answer.resolve({ data: tokenData() }))
+
+      await waitFor(() =>
+        expect(screen.getByLabelText('Editor content')).toBeVisible()
+      )
+      expect(document.body).not.toHaveClass('hide-popups')
+    })
+
+    it('keeps the unsaved changes', async () => {
+      await restorePage()
+      await act(async () => answer.resolve({ data: tokenData() }))
+
+      expect(screen.getByLabelText('Editor content')).toHaveValue(
+        'not saved yet'
+      )
+    })
+
+    it('leaves the editor when the login has ended', async () => {
+      jest.replaceProperty(URLS, 'ADMIN', '#left')
+      window.location.hash = ''
+      await restorePage()
+      await act(async () =>
+        answer.reject({
+          config: { method: 'put', headers: { 'X-Auth-Token': 'stored' } },
+          response: {
+            status: 401,
+            data: { error: { code: 'INVALID_SESSION_KEY' } },
+          },
+        })
+      )
+
+      await waitFor(() => expect(window.location.hash).toBe('#left'))
+      expect(screen.queryByLabelText('Editor content')).toBeNull()
+      window.location.hash = ''
+    })
   })
 
   it('leaves the editor again when a page without login is restored', async () => {
@@ -206,66 +251,29 @@ describe('AuthGate', () => {
     }
   })
 
-  describe('when the server refuses the token of an open editor', () => {
-    const openEditorAndRefuse = async (method, prepare = () => {}) => {
-      // jsdom only supports navigating to a hash
-      jest.replaceProperty(URLS, 'ADMIN', '#left')
-      window.location.hash = ''
-      renderGate()
-      await act(async () => {})
-      await act(async () => answer.resolve({ data: tokenData() }))
-      await screen.findByText('Editor content')
-      prepare()
+  it('leaves an open editor when a save is refused after a logout', async () => {
+    // jsdom only supports navigating to a hash
+    jest.replaceProperty(URLS, 'ADMIN', '#left')
+    window.location.hash = ''
+    renderGate()
+    await act(async () => {})
+    await act(async () => answer.resolve({ data: tokenData() }))
+    await screen.findByText('Editor content')
+    queryClient.setQueryData([STATES.BUFFER], [{ id: 1 }])
 
-      await act(async () => {
-        handleAxiosError({
-          config: { method, headers: { 'X-Auth-Token': 'stored' } },
-          response: {
-            status: 401,
-            data: { error: { code: 'INVALID_SESSION_KEY' } },
-          },
-        })
+    await act(async () => {
+      handleAxiosError({
+        config: { method: 'patch', headers: { 'X-Auth-Token': 'stored' } },
+        response: {
+          status: 401,
+          data: { error: { code: 'INVALID_SESSION_KEY' } },
+        },
       })
-      await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
-      expect(screen.queryByText('Editor content')).toBeNull()
-    }
-
-    afterEach(() => {
-      window.location.hash = ''
     })
 
-    const expectMessage = () => {
-      expect(screen.getByRole('alert')).toBeInTheDocument()
-      expect(screen.getByRole('link')).toHaveAttribute('href', '#left')
-      expect(window.location.hash).toBe('')
-    }
-
-    it('tells the user when the refused request was a save', async () => {
-      await openEditorAndRefuse('patch')
-      expectMessage()
-    })
-
-    it('tells the user when changes are waiting to be saved', async () => {
-      await openEditorAndRefuse('get', () =>
-        queryClient.setQueryData([STATES.BUFFER], [{ id: 1 }])
-      )
-      expectMessage()
-    })
-
-    it('tells the user when a save is still running', async () => {
-      await openEditorAndRefuse('get', () =>
-        queryClient.setQueryData(
-          ['appState', STATES.IS_PATCH_SURVEY_RUNNING],
-          true
-        )
-      )
-      expectMessage()
-    })
-
-    it('leaves the editor at once when everything is saved', async () => {
-      await openEditorAndRefuse('get')
-      await waitFor(() => expect(window.location.hash).toBe('#left'))
-      expect(screen.queryByRole('alert')).toBeNull()
-    })
+    await waitFor(() => expect(window.location.hash).toBe('#left'))
+    expect(screen.queryByText('Editor content')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    window.location.hash = ''
   })
 })

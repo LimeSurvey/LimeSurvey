@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { queryClient } from 'queryClient'
 import { dayJsHelper } from 'helpers'
+import { EDITOR_SHOWN_KEY } from 'helpers/constants/constants'
 import {
   getAuthPollInterval,
   getRefreshAgeSeconds,
@@ -59,6 +60,9 @@ export const useAuth = () => {
       throw new Error('The login could not be checked')
     }
     setAuth(checkedAuth)
+    if (checkedAuth?.token) {
+      queryClient.setQueryData([EDITOR_SHOWN_KEY], true)
+    }
     return true
   }
 

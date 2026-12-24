@@ -217,3 +217,6 @@ export const SURVEY_ARCHIVES_QUERY_KEY_PREFIX = 'survey_archived_'
 export const ARCHIVE_BASE_TABLE_TOKENS = 'tokens'
 
 export const SURVEY_NOT_MODIFIED = 'not changed'
+
+// Query key set once the login was confirmed, so the editor was shown on this page
+export const EDITOR_SHOWN_KEY = 'editorShown'

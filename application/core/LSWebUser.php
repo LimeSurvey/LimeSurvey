@@ -77,6 +77,17 @@ class LSWebUser extends CWebUser
     }
 
     /**
+     * End a session that is no valid login to the administration, without ending the new editor
+     *
+     * @return void
+     */
+    public function endInvalidSession()
+    {
+        DI::getContainer()->get(AuthenticationTokenSimple::class)->clearSessionExceptTokens();
+        \Yii::app()->session->close();
+    }
+
+    /**
      * @inheritdoc
      */
     public function checkAccess($operation, $params = array(), $allowCaching = true)

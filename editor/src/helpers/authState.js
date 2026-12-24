@@ -1,13 +1,10 @@
 import { queryClient } from 'queryClient'
-import { STATES } from 'helpers/constants/constants'
 
 import { readAuthInitCookie } from './readAuthInitCookie'
 
 const AUTH_QUERY_KEY = ['auth']
 
 export const AUTH_CHECK_QUERY_KEY = ['authCheck']
-
-export const UNSAVED_CHANGES_LOST_QUERY_KEY = ['unsavedChangesLost']
 
 const MAX_REFRESH_AGE_SECONDS = 60 * 30
 const MAX_POLL_INTERVAL_MILLISECONDS = 60 * 1000
@@ -94,22 +91,8 @@ export const getAuthPollInterval = (auth) =>
     : MAX_POLL_INTERVAL_MILLISECONDS
 
 /**
- * Returns whether a refused request leaves changes of the open editor unsaved.
- *
- * @param {Object} error The Axios error of the request.
- * @returns {boolean} True when it was a save, or a save is running or waiting.
- */
-const hasUnsavedChanges = (error) =>
-  // Before the login is confirmed the editor is not shown yet
-  queryClient.getQueryState(AUTH_CHECK_QUERY_KEY)?.status === 'success' &&
-  (error.config.method === 'patch' ||
-    queryClient.getQueryData(['appState', STATES.IS_PATCH_SURVEY_RUNNING]) ===
-      true ||
-    queryClient.getQueryData([STATES.BUFFER])?.length > 0)
-
-/**
  * Ends the editor session when the server refused its token, so AuthGate
- * leaves the editor, or first tells the user that changes are lost.
+ * leaves the editor.
  *
  * @param {Object} error The Axios error.
  */
@@ -122,9 +105,6 @@ export const clearRefusedAuth = (error) => {
     token &&
     token === refusedToken
   ) {
-    if (hasUnsavedChanges(error)) {
-      queryClient.setQueryData(UNSAVED_CHANGES_LOST_QUERY_KEY, true)
-    }
     queryClient.setQueryData(AUTH_QUERY_KEY, {})
   }
 }

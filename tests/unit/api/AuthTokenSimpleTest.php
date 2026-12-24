@@ -8,6 +8,7 @@ use LimeSurvey\Api\Authentication\SessionUtil;
 use LimeSurvey\Api\Command\Request\Request;
 use LimeSurvey\Api\Command\Response\Response;
 use LimeSurvey\Api\Command\Response\ResponseFactory;
+use LimeSurvey\Api\Command\V1\AuthTokenSimpleRefresh;
 use LimeSurvey\Api\Command\V1\AuthTokenSimpleRelease;
 use LimeSurvey\Api\Rest\Endpoint;
 use LimeSurvey\Api\Rest\Renderer\RendererBasic;
@@ -300,6 +301,10 @@ class AuthTokenSimpleTest extends TestBaseClass
         }
 
         $this->assertSame($keepsToken, Session::model()->findByPk($session->id) !== null);
+
+        // The user logs in again and out, without a request of the editor in between
+        App()->user->logout();
+        $this->assertNull(Session::model()->findByPk($session->id));
     }
 
     /**
@@ -355,6 +360,18 @@ class AuthTokenSimpleTest extends TestBaseClass
             ->run(new Request(['authToken' => $session->id]));
 
         $this->assertNull(Session::model()->findByPk($session->id));
+    }
+
+    /**
+     * @testdox Refreshing a token that a logout just deleted is reported like any other invalid token.
+     */
+    public function testRefreshOfADeletedTokenReportsAnInvalidToken()
+    {
+        $response = DI::getContainer()->get(AuthTokenSimpleRefresh::class)
+            ->run(new Request(['authToken' => 'deleted-key']));
+
+        $this->assertSame('error_unauthorised', $response->getStatus()->getCode());
+        $this->assertSame('INVALID_SESSION_KEY', $response->getData()['error']['code'] ?? null);
     }
 
     /**
