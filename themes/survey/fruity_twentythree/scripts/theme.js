@@ -962,9 +962,10 @@ function triggerEmAlertErrors(){
  * Not a tip already in an element of aria-describedby (validation container of the theme). Only aria-invalid and the ids set here are removed : the ones of the theme stay. Not before the first action of the participant (emParticipantActed).
  */
 function triggerEmFieldErrors(){
-  var formatTips = '.em_numbers_only, .em_input_boxes, .em_value_integer, .em_default';
+  /* The default tip (em_default) : format in numerical and multiple numerical (Only numbers may be entered), rule on the whole question in ranking (all different), never in error in the other types */
+  var formatTips = '.em_numbers_only, .em_input_boxes, .em_value_integer, .question-container.numeric .em_default, .question-container.numeric-multi .em_default';
   var integerTips = '.em_value_integer';
-  var questionTips = '.em_sum_equals, .em_sum_range, .em_num_answers, .em_q_fn_validation, .em_commented_checkbox';
+  var questionTips = '.em_sum_equals, .em_sum_range, .em_num_answers, .em_q_fn_validation, .em_commented_checkbox, .question-container.ranking .em_default';
   var fieldsSelector = 'input:not([type="hidden"]):not([type="button"]):not([type="submit"]), select, textarea';
   var updateField = function($field, $tips) {
     var ids = ($field.attr('aria-describedby') || '').split(/\s+/).filter(Boolean);
