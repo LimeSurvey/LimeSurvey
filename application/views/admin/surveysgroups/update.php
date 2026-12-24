@@ -61,14 +61,7 @@
         </div>
     </div>
 </div>
-<script>
-    $('#surveygrouptabsystem a').click(function (e) {
-        var target = $(e.target).attr('href');
-        if (target === '#settingsForThisGroup') {
-            $('#save-form-button').attr('data-form-id', 'surveys-groups-form').prop('disabled', false);
-        } else { //by now on all other tabs, the save button should be disabled, because no use.
-            $('#save-form-button').prop('disabled', true);
-        }
-
-    });
-</script>
+<?php
+// Save button per tab and focus on the error summary, registered once per page (create.php registers it too)
+App()->getClientScript()->registerScriptFile(App()->getConfig('adminscripts') . 'surveysGroups.js', LSYii_ClientScript::POS_BEGIN);
+?>

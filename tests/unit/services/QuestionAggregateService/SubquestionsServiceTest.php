@@ -94,8 +94,8 @@ class SubquestionsServiceTest extends TestBaseClass
         );
 
         $subquestions = [
-            [
-                123 => [
+            123 => [
+                0 => [
                     'code' => 'ABC123',
                     'relevance' => 1
                 ]
@@ -167,8 +167,8 @@ class SubquestionsServiceTest extends TestBaseClass
         );
 
         $subquestions = [
-            [
-                123 => [
+            123 => [
+                0 => [
                     'code' => 'ABC123',
                     'relevance' => 1
                 ]
@@ -239,8 +239,8 @@ class SubquestionsServiceTest extends TestBaseClass
         );
 
         $subquestions = [
-            [
-                123 => [
+            123 => [
+                0 => [
                     'code' => 'ABC123',
                     'relevance' => 1
                 ]
@@ -307,8 +307,8 @@ class SubquestionsServiceTest extends TestBaseClass
         );
 
         $subquestions = [
-            [
-                123 => [
+            123 => [
+                0 => [
                     'relevance' => 1
                 ]
             ]
@@ -379,8 +379,8 @@ class SubquestionsServiceTest extends TestBaseClass
         );
 
         $subquestions = [
-            [
-                123 => [
+            123 => [
+                0 => [
                     'relevance' => 1
                 ]
             ]

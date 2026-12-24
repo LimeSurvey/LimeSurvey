@@ -100,6 +100,9 @@ $.fn.select2.amd.define(
           $first = $selection.clone(true);
           $first.data('isBaseLanguage', true);
           $first.addClass("select2-selection__baselanguage");
+          // The base language cannot be removed: keep its remove button out of the tab order
+          // and away from screen readers
+          $first.find('.select2-selection__choice__remove').attr({ tabindex: '-1', 'aria-hidden': 'true' });
           continue;
         }
 
@@ -126,6 +129,10 @@ $.fn.select2.amd.define(
       var self = this;
 
       MultipleSelection.__super__.bind.apply(this, arguments);
+
+      // Same ID as the default multiple selection adapter sets: The search field
+      // and the remove buttons refer to it (aria-describedby)
+      this.$selection.find('.select2-selection__rendered').attr('id', container.id + '-container');
 
       this.$selection.on('click', function (evt) {
         self.trigger('toggle', {
@@ -166,12 +173,24 @@ $.fn.select2.amd.define(
 
           if (evt.key === 'Enter' || evt.key === ' ' || evt.keyCode === 13 || evt.keyCode === 32) {
             evt.preventDefault();
-            evt.stopPropagation();
-            $(this).trigger('click');
+          }
+          evt.stopPropagation();
+        }
+      );
+
+      this.$selection.on(
+        'keyup',
+        '.select2-selection__choice__remove',
+        function (evt) {
+          if (self.options.get('disabled')) {
             return;
           }
 
-          evt.stopPropagation();
+          if (evt.key === 'Enter' || evt.key === ' ' || evt.keyCode === 13 || evt.keyCode === 32) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            $(this).trigger('click');
+          }
         }
       );
 

@@ -415,7 +415,7 @@ div[class*=" col-"] {
 
 @media (max-width: 768px) {
     #sidebar .resize-handle {
-        &>button {
+        &>.resize-btn {
             width: 20px;
             background: var(--LS-admintheme-basecolor);
         }
