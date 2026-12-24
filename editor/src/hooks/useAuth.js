@@ -2,7 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 
 import { queryClient } from 'queryClient'
 import { dayJsHelper } from 'helpers'
-import { getRefreshAgeSeconds, toAuthState } from 'helpers/authState'
+import {
+  getAuthPollInterval,
+  getRefreshAgeSeconds,
+  toAuthState,
+} from 'helpers/authState'
 
 import { useAuthService } from './'
 
@@ -23,7 +27,7 @@ export const useAuth = () => {
     },
     refetchOnMount: 'always',
     staleTime: Infinity,
-    refetchInterval: 1000 * 60,
+    refetchInterval: (query) => getAuthPollInterval(query.state.data),
     // Work in another tab must not end the session of a hidden editor
     refetchIntervalInBackground: true,
     meta: {
@@ -36,20 +40,25 @@ export const useAuth = () => {
   }
 
   const refreshAuth = async () => {
-    const tokenData = await authService.refresh(
-      getRestHeaders(queryClient.getQueryData(['auth']))
-    )
-    // Without data the refresh failed: keep the state, which was cleared
-    // if the server no longer accepts the token
-    return tokenData
+    const refreshedAuth = queryClient.getQueryData(['auth'])
+    const tokenData = await authService.refresh(getRestHeaders(refreshedAuth))
+    const currentAuth = queryClient.getQueryData(['auth'])
+    // Keep the current state if the refresh failed, or if the login ended or
+    // was replaced meanwhile
+    return tokenData && currentAuth?.token === refreshedAuth?.token
       ? toAuthState(tokenData)
-      : queryClient.getQueryData(['auth'])
+      : currentAuth
   }
 
-  // Resolves once the server confirmed or refused the token. When it could
-  // not be reached, the login is kept.
+  // Resolves once the server confirmed or refused the token. Rejects without
+  // an answer: the login is kept, but it is not known whether it is valid.
   const checkAuth = async () => {
-    setAuth(await refreshAuth())
+    const uncheckedAuth = queryClient.getQueryData(['auth'])
+    const checkedAuth = await refreshAuth()
+    if (checkedAuth === uncheckedAuth) {
+      throw new Error('The login could not be checked')
+    }
+    setAuth(checkedAuth)
     return true
   }
 

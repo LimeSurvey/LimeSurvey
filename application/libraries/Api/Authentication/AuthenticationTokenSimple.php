@@ -15,7 +15,7 @@ class AuthenticationTokenSimple implements AuthenticationInterface
 {
     public const ERROR_INVALID_SESSION_KEY = 'INVALID_SESSION_KEY';
 
-    /** @var string PHP session key of the tokens created or used in the PHP session */
+    /** @var string PHP session key of the editor tokens created or used in the PHP session */
     private const SESSION_TOKENS_KEY = 'apiAuthTokens';
 
     /** @var string Start of the editor tokens, which tells them from API tokens when they are refreshed */
@@ -172,19 +172,35 @@ class AuthenticationTokenSimple implements AuthenticationInterface
     }
 
     /**
-     * Remember a token in the PHP session, so a logout from the administration revokes it
+     * Remember an editor token in the PHP session, so a logout from the administration revokes it
+     *
+     * API tokens are independent of the browser session, also when a request sends both.
      *
      * @param string $token The token created or used in the PHP session
      * @return void
      */
     private function rememberSessionToken($token)
     {
+        if (!$this->isEditorToken($token)) {
+            return;
+        }
         $phpSession = Yii::app()->session;
         $tokens = $phpSession[self::SESSION_TOKENS_KEY] ?? [];
         if (!in_array($token, $tokens, true)) {
             $tokens[] = $token;
             $phpSession[self::SESSION_TOKENS_KEY] = $tokens;
         }
+    }
+
+    /**
+     * Whether a token was created for the new editor, not for an API client
+     *
+     * @param string $token The token
+     * @return bool True for an editor token
+     */
+    private function isEditorToken($token)
+    {
+        return strpos($token, self::EDITOR_TOKEN_PREFIX) === 0;
     }
 
     /**
@@ -195,7 +211,7 @@ class AuthenticationTokenSimple implements AuthenticationInterface
      */
     private function getExpireTime($token)
     {
-        if (strpos($token, self::EDITOR_TOKEN_PREFIX) !== 0) {
+        if (!$this->isEditorToken($token)) {
             return time() + self::API_TOKEN_LIFETIME;
         }
         $lifetime = (int) Yii::app()->getConfig('iSessionExpirationTime');
@@ -203,7 +219,7 @@ class AuthenticationTokenSimple implements AuthenticationInterface
     }
 
     /**
-     * Revoke all tokens created or used in the PHP session
+     * Revoke all editor tokens created or used in the PHP session
      *
      * Other tokens of the same user, e.g. RemoteControl session keys or the editor in another
      * browser, stay valid.

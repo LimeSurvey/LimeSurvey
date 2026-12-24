@@ -9,7 +9,7 @@ import { PageLoader } from './UIComponents/PageLoader/PageLoader'
 
 // todo: discuss this with kevin .. about making this for authorized users and anonymous users.
 export const AuthGate = ({ children }) => {
-  const { isLoggedIn, isConfirmed } = useAuthCheck()
+  const { isLoggedIn, isConfirmed, isCheckFailed } = useAuthCheck()
   const isRestoring = useIsRestoring()
   const { surveyId } = useParams()
 
@@ -36,6 +36,18 @@ export const AuthGate = ({ children }) => {
 
   if (isConfirmed) {
     return children
+  }
+
+  if (isCheckFailed) {
+    return (
+      <div
+        className="d-flex vh-100 flex-column justify-content-center align-items-center"
+        role="alert"
+      >
+        <h1>{t('Sorry, we encountered an issue while fetching the data.')}</h1>
+        <p>{t('Please try again later!')}</p>
+      </div>
+    )
   }
 
   return <PageLoader />

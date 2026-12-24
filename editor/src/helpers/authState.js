@@ -7,6 +7,7 @@ const AUTH_QUERY_KEY = ['auth']
 export const AUTH_CHECK_QUERY_KEY = ['authCheck']
 
 const MAX_REFRESH_AGE_SECONDS = 60 * 30
+const MAX_POLL_INTERVAL_MILLISECONDS = 60 * 1000
 
 // Error code of the REST API for a token that expired or was revoked by a
 // logout. A missing permission is also a 401, but without this code.
@@ -73,6 +74,21 @@ export const recheckAuthOnPageRestore = () => {
  */
 export const getRefreshAgeSeconds = (auth) =>
   Math.min(MAX_REFRESH_AGE_SECONDS, getLifetimeMilliseconds(auth) / 1000 / 2)
+
+/**
+ * Returns how often to check whether the token has to be refreshed: at least
+ * twice between the refresh age and the expiry, also in a very short session.
+ *
+ * @param {Object} [auth] The auth state, empty when not logged in.
+ * @returns {number} The interval in milliseconds.
+ */
+export const getAuthPollInterval = (auth) =>
+  auth?.expires
+    ? Math.min(
+        MAX_POLL_INTERVAL_MILLISECONDS,
+        (getRefreshAgeSeconds(auth) * 1000) / 2
+      )
+    : MAX_POLL_INTERVAL_MILLISECONDS
 
 /**
  * Ends the editor session when the server refused its token, so AuthGate

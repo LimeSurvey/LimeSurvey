@@ -56,9 +56,19 @@ class AuthTokenSimpleTest extends TestBaseClass
      */
     private function createToken()
     {
-        $session = $this->makeAuth()->createEditorSession('admin');
+        $session = $this->makeAuth()->createEditorSession($this->getAdminName());
         $this->sessionIds[] = $session->id;
         return $session;
+    }
+
+    /**
+     * Returns the login name of the administrator of the test installation.
+     *
+     * @return string The login name
+     */
+    private function getAdminName()
+    {
+        return getenv('ADMINUSERNAME') ?: 'admin';
     }
 
     /**
@@ -79,10 +89,7 @@ class AuthTokenSimpleTest extends TestBaseClass
      */
     public function testDoLogin()
     {
-        $username = getenv('ADMINUSERNAME');
-        if (!$username) {
-            $username = 'admin';
-        }
+        $username = $this->getAdminName();
 
         $password = getenv('PASSWORD');
         if (!$password) {
@@ -144,7 +151,7 @@ class AuthTokenSimpleTest extends TestBaseClass
         $this->assertSame($session->id, $result['token']);
         $stored = Session::model()->findByPk($session->id);
         $this->assertEqualsWithDelta(time() + 1800, (int) $stored->expire, 5);
-        $this->assertSame('admin', $stored->data);
+        $this->assertSame($this->getAdminName(), $stored->data);
     }
 
     /**
@@ -153,7 +160,7 @@ class AuthTokenSimpleTest extends TestBaseClass
     public function testApiTokenKeepsItsLongLifetime()
     {
         App()->setConfig('iSessionExpirationTime', 1800);
-        $session = $this->makeAuth()->createSession('admin');
+        $session = $this->makeAuth()->createSession($this->getAdminName());
         $this->sessionIds[] = $session->id;
         $this->assertEqualsWithDelta(time() + 604800, (int) $session->expire, 5);
         $session->saveAttributes(['expire' => time() + 60]);
@@ -210,7 +217,7 @@ class AuthTokenSimpleTest extends TestBaseClass
         $other = new Session();
         $other->id = App()->securityManager->generateRandomString(32);
         $other->expire = time() + 600;
-        $other->data = 'admin';
+        $other->data = $this->getAdminName();
         $other->save();
         $this->sessionIds[] = $other->id;
         $first = $this->createToken();
@@ -225,6 +232,20 @@ class AuthTokenSimpleTest extends TestBaseClass
         $this->assertFalse($auth->isAuthenticated($refreshed['token']));
         $this->assertFalse($auth->isAuthenticated($second->id));
         $this->assertTrue($auth->isAuthenticated($other->id));
+    }
+
+    /**
+     * @testdox Logging out keeps an API token valid, even if it was created and used in the same PHP session.
+     */
+    public function testWebLogoutKeepsApiTokens()
+    {
+        $session = $this->makeAuth()->createSession($this->getAdminName());
+        $this->sessionIds[] = $session->id;
+        $this->assertTrue($this->makeAuth()->isAuthenticated($session->id));
+
+        App()->user->logout();
+
+        $this->assertNotNull(Session::model()->findByPk($session->id));
     }
 
     /**

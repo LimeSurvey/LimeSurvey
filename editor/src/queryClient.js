@@ -61,9 +61,18 @@ const commitHash = process.env.REACT_APP_COMMIT_HASH
   ? process.env.REACT_APP_COMMIT_HASH
   : ''
 
+// Part of the buster: Raise it when data stored by an older editor must not be
+// used anymore. 2: Tokens that a logout does not revoke (issue #21008)
+const STORED_DATA_VERSION = 2
+
 export const persistOptions = {
   persister,
-  buster: process.env.REACT_APP_RELEASE + '-' + commitHash.substring(0, 10),
+  buster:
+    process.env.REACT_APP_RELEASE +
+    '-' +
+    commitHash.substring(0, 10) +
+    '-' +
+    STORED_DATA_VERSION,
   dehydrateOptions: {
     shouldDehydrateQuery: (query) => {
       return (

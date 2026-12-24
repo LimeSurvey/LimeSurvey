@@ -143,11 +143,65 @@ describe('AuthGate', () => {
     }
   })
 
-  it('shows the editor when the login could not be checked', async () => {
+  it('hides the editor while the login cannot be checked, and tries again', async () => {
+    jest.useFakeTimers()
+    try {
+      renderGate()
+      await act(async () => jest.advanceTimersByTimeAsync(10))
+      // The server can't be reached
+      axios.put.mockImplementation(() => Promise.reject({ request: {} }))
+      await act(async () => answer.reject({ request: {} }))
+      await act(async () => jest.advanceTimersByTimeAsync(20 * 1000))
+
+      expect(screen.queryByText('Editor content')).toBeNull()
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+      expect(queryClient.getQueryData(['auth']).token).toBe('stored')
+
+      // Back online: the user returns to the tab
+      axios.put.mockImplementation(() => Promise.resolve({ data: tokenData() }))
+      await act(async () => {
+        focusManager.setFocused(false)
+        focusManager.setFocused(true)
+        await jest.advanceTimersByTimeAsync(10)
+      })
+
+      expect(screen.getByText('Editor content')).toBeInTheDocument()
+    } finally {
+      focusManager.setFocused(undefined)
+      jest.useRealTimers()
+    }
+  })
+
+  it('does not restore a login that ended while the token was refreshed', async () => {
     renderGate()
     await act(async () => {})
-    await act(async () => answer.reject({ request: {} }))
 
-    expect(await screen.findByText('Editor content')).toBeInTheDocument()
+    // Another request was refused after a logout
+    await act(async () => queryClient.setQueryData(['auth'], {}))
+    await act(async () => answer.resolve({ data: tokenData() }))
+
+    expect(queryClient.getQueryData(['auth']).token).toBeUndefined()
+    expect(screen.queryByText('Editor content')).toBeNull()
+  })
+
+  it('refreshes the token of a very short session in time', async () => {
+    jest.useFakeTimers()
+    try {
+      const shortTokenData = () => ({
+        ...tokenData(),
+        expires: new Date(Date.now() + 30 * 1000).toISOString(),
+      })
+      axios.put.mockImplementation(() =>
+        Promise.resolve({ data: shortTokenData() })
+      )
+      queryClient.setQueryData(['auth'], shortTokenData())
+      renderGate()
+
+      await act(async () => jest.advanceTimersByTimeAsync(5 * 60 * 1000))
+
+      expect(screen.getByText('Editor content')).toBeInTheDocument()
+    } finally {
+      jest.useRealTimers()
+    }
   })
 })
