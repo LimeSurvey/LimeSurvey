@@ -56,14 +56,16 @@ queryClient.setQueryDefaults([EDITOR_SHOWN_KEY], { gcTime: Infinity })
 // The key in the local storage, also used by the login page of the administration
 export const STORED_DATA_KEY = 'REACT_QUERY_OFFLINE_CACHE'
 
-// Nothing is stored once the login has ended, see helpers/authState: The next
-// person at the computer could read the survey, and lost changes would show up
-// after the next login as if they were saved. Checked when storing, as the data
-// was collected up to a second before
+// Nothing is stored once the login has ended, or while it is checked again after
+// another tab removed the data, see helpers/authState: The next person at the
+// computer could read the survey, and lost changes would show up after the next
+// login as if they were saved. Checked when storing, as the data was collected
+// up to a second before
 const loginStorage = {
   getItem: (key) => window.localStorage.getItem(key),
   setItem: (key, value) => {
-    if (isAuthValid(queryClient.getQueryData(['auth']))) {
+    const isRechecking = queryClient.getQueryState(['authCheck'])?.isInvalidated
+    if (isAuthValid(queryClient.getQueryData(['auth'])) && !isRechecking) {
       window.localStorage.setItem(key, value)
     }
   },

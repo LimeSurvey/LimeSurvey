@@ -170,6 +170,28 @@ describe('authState', () => {
       expect(storedData()).toBe('other tab')
     })
 
+    it('is only stored again after a removal once the login is confirmed', () => {
+      withStoredSurvey((storeSurvey) => {
+        const { queryClient: client } = require('queryClient')
+        const stopRechecking =
+          require('helpers/authState').recheckAuthOnDataRemoval()
+        // The login page after a logout in another tab
+        window.localStorage.clear()
+        window.dispatchEvent(
+          new StorageEvent('storage', { key: 'REACT_QUERY_OFFLINE_CACHE' })
+        )
+        storeSurvey()
+        jest.advanceTimersByTime(1000)
+        expect(storedData()).toBe('')
+
+        client.setQueryData(['authCheck'], true)
+        storeSurvey()
+        jest.advanceTimersByTime(1000)
+        expect(storedData()).toContain('edited')
+        stopRechecking()
+      })
+    })
+
     it('is kept in the demo mode, which has no login', () => {
       process.env.REACT_APP_DEMO_MODE = 'true'
       withStoredSurvey((storeSurvey) => {

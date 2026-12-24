@@ -86,17 +86,21 @@ export const recheckAuthOnDataRemoval = () => {
 }
 
 /**
- * Returns whether a popup or dialog with input fields is open, e.g. the image
- * editor. Its input is only added to the survey when the user confirms it.
+ * Returns whether a popup, dialog or form with input fields is open, e.g. the
+ * image editor or the internal title in the top bar. Its input is only added to
+ * the survey when the user confirms it.
  *
- * @returns {boolean} Whether there is such a popup or dialog.
+ * @returns {boolean} Whether there is such a popup, dialog or form.
  */
 const isInputPopupOpen = () =>
-  Array.from(document.querySelectorAll('.swal2-html-container, .modal')).some(
-    (popup) =>
-      popup.querySelector(
-        ':is(input, select, textarea, [contenteditable="true"]):not(:disabled, [readonly])'
-      )
+  Array.from(
+    document.querySelectorAll(
+      '.swal2-html-container, .modal, .internal-title-form'
+    )
+  ).some((popup) =>
+    popup.querySelector(
+      ':is(input, select, textarea, [contenteditable="true"]):not(:disabled, [readonly])'
+    )
   )
 
 /**

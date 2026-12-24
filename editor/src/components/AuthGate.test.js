@@ -16,6 +16,7 @@ import { handleAxiosError } from 'helpers/network/axiosErrorHandler'
 import { queryClient } from 'queryClient'
 
 import { AuthGate } from './AuthGate'
+import { SurveyCodeForm } from './TopBar/SurveyCodeForm'
 
 // The real popups instead of the shared stubs, to test that they are closed
 jest.unmock('sweetalert2')
@@ -607,6 +608,22 @@ describe('AuthGate', () => {
 
     it('tells the user that the input of an open dialog is lost', async () => {
       await openEditorAndRefuse('get', undefined, editorWithDialog)
+
+      expect(screen.getByRole('link')).toHaveAttribute('href', '#left')
+    })
+
+    it('tells the user that a typed internal title is lost', async () => {
+      await openEditorAndRefuse(
+        'get',
+        () =>
+          fireEvent.change(document.getElementById('internal-title-input'), {
+            target: { value: 'not saved yet' },
+          }),
+        <>
+          <p>Editor content</p>
+          <SurveyCodeForm isNew onSave={() => {}} onCancel={() => {}} />
+        </>
+      )
 
       expect(screen.getByRole('link')).toHaveAttribute('href', '#left')
     })
