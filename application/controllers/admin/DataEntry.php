@@ -672,6 +672,8 @@ class DataEntry extends SurveyCommonAction
      * @param int    $id        Given ID
      * @param int    $surveyid  Given Survey ID
      * @return void
+     * @throws CHttpException 400 if the identifier or access code of a saved response isn't a plain text,
+     *                        403 without permission, 404 if the response doesn't exist
      * TODO: This function has to be smaller. Create subfunctions for this or move it to another place!
      */
     public function editdata($subaction, $id, $surveyid)
@@ -718,16 +720,20 @@ class DataEntry extends SurveyCommonAction
             $idresult->decrypt();
             $results[] = $idresult->attributes;
         } elseif ($subaction == "editsaved") {
+            $identifier = Yii::app()->request->getParam('identifier');
+            $password = Yii::app()->request->getParam('accesscode', '');
+            // A list would be used as list of possible values
+            if (!is_string($identifier) || !is_string($password)) {
+                throw new CHttpException(400, gT("Invalid request"));
+            }
             if (isset($_GET['public']) && $_GET['public'] == "true") {
-                $password = hash('sha256', Yii::app()->request->getParam('accesscode', ''));
-            } else {
-                $password = Yii::app()->request->getParam('accesscode', '');
+                $password = hash('sha256', $password);
             }
 
             $svresult = SavedControl::model()->findAllByAttributes(
                 array(
                 'sid'         => $surveyid,
-                'identifier'  => Yii::app()->request->getParam('identifier'),
+                'identifier'  => $identifier,
                 'access_code' => $password)
             );
 
