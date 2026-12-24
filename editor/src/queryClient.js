@@ -53,16 +53,19 @@ queryClient.setQueryDefaults([STATES.SURVEY_PERMISSIONS_HASH], {
 // is checked again or ends
 queryClient.setQueryDefaults([EDITOR_SHOWN_KEY], { gcTime: Infinity })
 
-// The survey in the cache contains the lost changes: Stored, the editor would
-// show them after the next login as if they were saved
-const isSurveyWithLostChanges = (query) =>
-  query.queryKey[0] === STATES.SURVEY &&
-  queryClient.getQueryData([UNSAVED_CHANGES_LOST_KEY]) === true
-
 const persister = createSyncStoragePersister({
   storage: process.env.NODE_ENV === 'test' ? null : window.localStorage,
+  // The survey in the cache contains changes that are lost: Stored, the editor
+  // would show them after the next login as if they were saved. Checked here,
+  // as the data to store was collected up to a second before
   serialize: (data) => {
-    return JSON.stringify(data)
+    const areChangesLost =
+      queryClient.getQueryData([UNSAVED_CHANGES_LOST_KEY]) === true
+    return JSON.stringify(
+      areChangesLost
+        ? { ...data, clientState: { queries: [], mutations: [] } }
+        : data
+    )
   },
   deserialize: (data) => {
     return JSON.parse(data)
@@ -90,8 +93,7 @@ export const persistOptions = {
       return (
         defaultShouldDehydrateQuery(query) &&
         query.meta &&
-        query.meta.persist === true &&
-        !isSurveyWithLostChanges(query)
+        query.meta.persist === true
       )
     },
   },

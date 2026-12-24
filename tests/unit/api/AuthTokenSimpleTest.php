@@ -445,6 +445,38 @@ class AuthTokenSimpleTest extends TestBaseClass
     }
 
     /**
+     * @testdox Editors opened at the same time belong to the same browser, although it had no cookie yet.
+     */
+    public function testEditorsOpenedAtTheSameTimeShareTheBrowser()
+    {
+        $first = $this->createToken();
+        // The second request was sent before the cookie of the first response arrived
+        App()->request->cookies->remove(self::BROWSER_COOKIE);
+        $second = $this->createToken();
+        $_SESSION = [];
+
+        App()->user->logout();
+
+        $this->assertNull(Session::model()->findByPk($first->id));
+        $this->assertNull(Session::model()->findByPk($second->id));
+    }
+
+    /**
+     * @testdox The browser cookie outlives all tokens of the browser, also after the session lifetime was shortened.
+     */
+    public function testBrowserCookieOutlivesOlderTokens()
+    {
+        App()->setConfig('iSessionExpirationTime', 3600);
+        $older = $this->createToken();
+        App()->setConfig('iSessionExpirationTime', 600);
+        $newer = $this->createToken();
+        $this->assertEquals($older->expire, App()->request->cookies[self::BROWSER_COOKIE]->expire);
+
+        $this->makeAuth()->refresh($newer->id);
+        $this->assertEquals($older->expire, App()->request->cookies[self::BROWSER_COOKIE]->expire);
+    }
+
+    /**
      * @testdox A refresh restores a missing browser cookie, so a later logout finds the token.
      */
     public function testRefreshRestoresTheBrowserCookie()

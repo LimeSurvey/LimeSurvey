@@ -2,7 +2,6 @@ import axios from 'axios'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
   focusManager,
-  dehydrate,
   onlineManager,
   QueryClientProvider,
 } from '@tanstack/react-query'
@@ -11,7 +10,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { STATES, URLS } from 'helpers'
 import { recheckAuthOnPageRestore } from 'helpers/authState'
 import { handleAxiosError } from 'helpers/network/axiosErrorHandler'
-import { persistOptions, queryClient } from 'queryClient'
+import { queryClient } from 'queryClient'
 
 import { AuthGate } from './AuthGate'
 
@@ -380,25 +379,6 @@ describe('AuthGate', () => {
         expect(window.location.hash).toBe('')
       }
     )
-
-    // Otherwise the editor shows the lost changes after the next login, as if
-    // they were saved
-    it.each([
-      ['does not store the survey when changes are lost', 'patch', false],
-      ['stores the survey when everything is saved', 'get', true],
-    ])('%s', async (unused, method, isStored) => {
-      const storedKeys = () =>
-        dehydrate(queryClient, persistOptions.dehydrateOptions).queries.map(
-          ({ queryKey }) => queryKey[0]
-        )
-      queryClient.setQueryDefaults([STATES.SURVEY], { meta: { persist: true } })
-      queryClient.setQueryData([STATES.SURVEY], { survey: { sid: 1 } })
-      expect(storedKeys()).toContain(STATES.SURVEY)
-
-      await openEditorAndRefuse(method)
-
-      expect(storedKeys().includes(STATES.SURVEY)).toBe(isStored)
-    })
 
     it('goes to the login page at once when everything is saved', async () => {
       await openEditorAndRefuse('get')

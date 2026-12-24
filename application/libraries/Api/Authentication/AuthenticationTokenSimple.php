@@ -133,8 +133,7 @@ class AuthenticationTokenSimple implements AuthenticationInterface
             $this->sessionUtil->jumpStartSession($existingSession->data);
             $session = $existingSession;
             $session->saveAttributes(['expire' => $this->getExpireTime($session->id)]);
-            $tokenBrowserId = substr($session->id, strlen(self::EDITOR_TOKEN_PREFIX), self::BROWSER_ID_LENGTH);
-            $this->rememberBrowser($this->getBrowserId() ?? $tokenBrowserId, $session->expire);
+            $this->rememberBrowser($this->getBrowserId() ?? $this->getBrowserIdOfToken($session->id), $session->expire);
         } else {
             $session = $this->createSession($existingSession->data);
             // Requests that are already on their way can still use the old token
@@ -184,37 +183,59 @@ class AuthenticationTokenSimple implements AuthenticationInterface
     }
 
     /**
+     * Get the ID of the browser an editor token was created for
+     *
+     * @param string $token The editor token
+     * @return string The ID
+     */
+    private function getBrowserIdOfToken($token)
+    {
+        return substr($token, strlen(self::EDITOR_TOKEN_PREFIX), self::BROWSER_ID_LENGTH);
+    }
+
+    /**
      * Get the ID of the browser that sent the request
      *
-     * @return string|null The ID, null if the browser has none or the cookie was manipulated
+     * @return string|null The ID, null if the browser has none yet
      */
     private function getBrowserId()
     {
         $cookie = Yii::app()->request->cookies[self::BROWSER_COOKIE];
         $browserId = $cookie->value ?? null;
         $pattern = '/^[a-z0-9]{' . self::BROWSER_ID_LENGTH . '}$/D';
-        return is_string($browserId) && preg_match($pattern, $browserId) ? $browserId : null;
+        if (is_string($browserId) && preg_match($pattern, $browserId)) {
+            return $browserId;
+        }
+        // The editor was opened twice at once: the second request had no cookie yet
+        $tokens = Yii::app()->session[self::SESSION_TOKENS_KEY] ?? [];
+        return empty($tokens) ? null : $this->getBrowserIdOfToken(end($tokens));
     }
 
     /**
      * Remember the ID of the browser in a cookie
      *
      * Unlike the PHP session, the cookie is kept when the browser is closed, so a later logout
-     * finds the editor tokens of the browser.
+     * finds the editor tokens of the browser. It lasts as long as the last of them: an older token
+     * can be valid for longer than a new one if the session lifetime was shortened meanwhile.
      *
      * @param string $browserId The ID of the browser
-     * @param int $expire Unix timestamp at which the last editor token of the browser expires
+     * @param int $expire Unix timestamp at which the created or refreshed token expires
      * @return void
      */
     private function rememberBrowser($browserId, $expire)
     {
+        $lastExpire = Yii::app()->db->createCommand()
+            ->select('MAX(expire)')
+            ->from('{{sessions}}')
+            ->where('id LIKE :id', [':id' => self::EDITOR_TOKEN_PREFIX . $browserId . '%'])
+            ->queryScalar();
         $request = Yii::app()->request;
         // Other installations on the same host have their own cookie
         $path = rtrim($request->baseUrl, '/') . '/';
         // Setting a cookie first deletes the previous one, which has to happen for the same path
         $request->cookies->remove(self::BROWSER_COOKIE, ['path' => $path]);
         $request->cookies[self::BROWSER_COOKIE] = new CHttpCookie(self::BROWSER_COOKIE, $browserId, [
-            'expire' => (int) $expire,
+            'expire' => max((int) $expire, (int) $lastExpire),
             'path' => $path,
             'httpOnly' => true,
             'secure' => $request->isSecureConnection,

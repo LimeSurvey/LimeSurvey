@@ -1,4 +1,4 @@
-import { queryClient } from 'queryClient'
+import { persistOptions, queryClient } from 'queryClient'
 import { STATES, UNSAVED_CHANGES_LOST_KEY } from 'helpers/constants/constants'
 
 import { readAuthInitCookie } from './readAuthInitCookie'
@@ -115,6 +115,8 @@ const markUnsavedChangesLost = ({ isSaveRefused = false } = {}) => {
     return false
   }
   queryClient.setQueryData([UNSAVED_CHANGES_LOST_KEY], true)
+  // The next regular update may come too late if the page is left now
+  persistOptions.persister.removeClient()
   return true
 }
 

@@ -77,6 +77,69 @@ describe('authState', () => {
     })
   })
 
+  describe('the data stored in the browser', () => {
+    const nodeEnv = process.env.NODE_ENV
+
+    beforeEach(() => jest.useFakeTimers())
+
+    afterEach(() => {
+      process.env.NODE_ENV = nodeEnv
+      window.localStorage.clear()
+      jest.useRealTimers()
+    })
+
+    // Refuses a request while the survey is stored and about to be stored again
+    const refuseWithStoredSurvey = (method) =>
+      jest.isolateModules(() => {
+        // Nothing is stored in the test environment
+        process.env.NODE_ENV = 'development'
+        const { queryClient: client, persistOptions } = require('queryClient')
+        const {
+          handleAxiosError: handleError,
+        } = require('helpers/network/axiosErrorHandler')
+        const storeSurvey = () =>
+          persistOptions.persister.persistClient({
+            clientState: { queries: [{ title: 'edited' }], mutations: [] },
+          })
+        storeSurvey()
+        jest.advanceTimersByTime(1000)
+        expect(storedData()).toContain('edited')
+        storeSurvey()
+
+        client.setQueryData(['authCheck'], true)
+        client.setQueryData(
+          ['auth'],
+          tokenData('current', Date.now(), minutes(120))
+        )
+        handleError({
+          response: {
+            status: 401,
+            data: { error: { code: 'INVALID_SESSION_KEY' } },
+          },
+          config: { method, headers: { 'X-Auth-Token': 'current' } },
+        })
+      })
+
+    const storedData = () =>
+      window.localStorage.getItem('REACT_QUERY_OFFLINE_CACHE') ?? ''
+
+    // Otherwise the editor shows the lost changes after the next login, as if
+    // they were saved
+    it('is removed at once and for good when changes are lost', () => {
+      refuseWithStoredSurvey('patch')
+      expect(storedData()).not.toContain('edited')
+
+      jest.advanceTimersByTime(1000)
+      expect(storedData()).not.toContain('edited')
+    })
+
+    it('is kept when everything is saved', () => {
+      refuseWithStoredSurvey('get')
+      jest.advanceTimersByTime(1000)
+      expect(storedData()).toContain('edited')
+    })
+  })
+
   describe('a refused request', () => {
     const refuse = (token, code) =>
       handleAxiosError({
