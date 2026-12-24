@@ -410,26 +410,19 @@ function triggerEmClassChange(){
     $(document).on('classChangeGood','input,select,textarea', function(event){
         $(this).closest(".form-control").removeClass("has-warning");
     });
+    triggerEmParticipantAction();
     triggerEmAlertErrors();
 }
 
 /**
- * Errors of the questions announced when they happen (WCAG 4.1.3) : all the tips in error of the question, as a list, in its alert (valid_message_and_help.twig)
- * Not the tips announced by a status region of the question (ls-em-tip-in-status : the sum of a multiple numerical with Remaining or Total, see multiplenumeric-total.js).
- * Only the items added are announced (aria-atomic false) : an error still there is not announced again at each key, a new one is announced even if another one is already there.
- * Alert added at load for the themes without it : before any update.
- * The tips get classChangeError or classChangeGood at each ExpressionScript run, the first run at load included : ignored until the first action of the participant on the page (capture : before any other handler).
+ * The first action of the participant on the page happened (key, mouse, touch : capture, before any other handler).
+ * ExpressionScript triggers classChangeError and classChangeGood at each run, the first run at load included : states not announced before (triggerEmAlertErrors).
  */
-function triggerEmAlertErrors(){
-    $('.question-container').each(function(){
-        if (!$(this).find('.ls-question-alert').length) {
-            $(this).append($('<div>', {'class': 'ls-question-alert visually-hidden', 'role': 'alert', 'aria-atomic': 'false'}));
-        }
-    });
-    var initialRun = true;
+var emParticipantActed = false;
+function triggerEmParticipantAction(){
     var actionEvents = ['keydown', 'mousedown', 'touchstart'];
     var endInitialRun = function() {
-        initialRun = false;
+        emParticipantActed = true;
         actionEvents.forEach(function(eventName) {
             document.removeEventListener(eventName, endInitialRun, true);
         });
@@ -437,8 +430,23 @@ function triggerEmAlertErrors(){
     actionEvents.forEach(function(eventName) {
         document.addEventListener(eventName, endInitialRun, true);
     });
+}
+
+/**
+ * Errors of the questions announced when they happen (WCAG 4.1.3) : all the tips in error of the question, as a list, in its alert (valid_message_and_help.twig)
+ * Not the tips announced by a status region of the question (ls-em-tip-in-status : the sum of a multiple numerical with Remaining or Total, see multiplenumeric-total.js).
+ * Only the items added are announced (aria-atomic false) : an error still there is not announced again at each key, a new one is announced even if another one is already there.
+ * Alert added at load for the themes without it : before any update.
+ * The tips get classChangeError or classChangeGood at each ExpressionScript run, the first run at load included : ignored until the first action of the participant on the page (emParticipantActed).
+ */
+function triggerEmAlertErrors(){
+    $('.question-container').each(function(){
+        if (!$(this).find('.ls-question-alert').length) {
+            $(this).append($('<div>', {'class': 'ls-question-alert visually-hidden', 'role': 'alert', 'aria-atomic': 'false'}));
+        }
+    });
     $(document).on('classChangeError classChangeGood', '.ls-em-tip', function(){
-        if (initialRun) {
+        if (!emParticipantActed) {
             return;
         }
         var $question = $(this).closest('.question-container');
