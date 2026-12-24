@@ -98,8 +98,13 @@ export const I18Provider = ({ i18n, children, language }) => {
       }
     }
 
-    // Render right away: The user's language is applied once it is loaded, so
-    // a slow user detail request never blocks the editor
+    // Render right away in English: The user's language is applied once it is
+    // loaded, so a slow user detail request never blocks the editor
+    if (!i18nInstance) {
+      setI18nInstance(
+        i18n('en', auth, setLanguages, languages, undefined, onReady)
+      )
+    }
     loadUserLanguage()
     setIsTranslationLoaded(true)
 

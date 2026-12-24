@@ -223,3 +223,6 @@ export const EDITOR_SHOWN_KEY = 'editorShown'
 
 // Query key set when the login ended before all changes were saved
 export const UNSAVED_CHANGES_LOST_KEY = 'unsavedChangesLost'
+
+// Mutation key of changes that are lost when the login ends before they are saved
+export const SAVE_MUTATION_KEY = 'save'

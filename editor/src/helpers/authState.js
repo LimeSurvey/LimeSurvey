@@ -1,5 +1,9 @@
 import { persistOptions, queryClient, STORED_DATA_KEY } from 'queryClient'
-import { STATES, UNSAVED_CHANGES_LOST_KEY } from 'helpers/constants/constants'
+import {
+  SAVE_MUTATION_KEY,
+  STATES,
+  UNSAVED_CHANGES_LOST_KEY,
+} from 'helpers/constants/constants'
 
 import { isSaveRunning } from './network/runningSaves'
 import { readAuthInitCookie } from './readAuthInitCookie'
@@ -144,6 +148,8 @@ const markUnsavedChangesLost = ({ isSaveRefused = false } = {}) => {
   const hasUnsavedChanges =
     isSaveRefused ||
     isSaveRunning() ||
+    // Also counts changes that wait for a connection
+    queryClient.isMutating({ mutationKey: [SAVE_MUTATION_KEY] }) > 0 ||
     queryClient.getQueryData(['appState', STATES.IS_PATCH_SURVEY_RUNNING]) ===
       true ||
     queryClient.getQueryData([STATES.BUFFER])?.length > 0 ||

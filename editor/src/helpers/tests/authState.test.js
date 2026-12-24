@@ -1,7 +1,19 @@
+import { act, renderHook } from '@testing-library/react'
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query'
+
 import { queryClient } from 'queryClient'
+import {
+  EDITOR_SHOWN_KEY,
+  UNSAVED_CHANGES_LOST_KEY,
+} from 'helpers/constants/constants'
+import { useResponses } from 'hooks/useResponses'
 import { handleAxiosError } from 'helpers/network/axiosErrorHandler'
 
-import { getRefreshAgeSeconds, initAuthFromCookie } from '../authState'
+import {
+  endExpiredLogin,
+  getRefreshAgeSeconds,
+  initAuthFromCookie,
+} from '../authState'
 
 const minutes = (count) => count * 60 * 1000
 
@@ -192,6 +204,29 @@ describe('authState', () => {
       })
     })
 
+    it('is only stored again after the back button once the login is confirmed', () => {
+      withStoredSurvey((storeSurvey) => {
+        const { queryClient: client } = require('queryClient')
+        const stopRechecking =
+          require('helpers/authState').recheckAuthOnPageRestore()
+        client.setQueryData([EDITOR_SHOWN_KEY], true)
+        // The login page after a logout in this tab, then the back button
+        window.localStorage.clear()
+        const restored = new Event('pageshow')
+        restored.persisted = true
+        window.dispatchEvent(restored)
+        storeSurvey()
+        jest.advanceTimersByTime(1000)
+        expect(storedData()).toBe('')
+
+        client.setQueryData(['authCheck'], true)
+        storeSurvey()
+        jest.advanceTimersByTime(1000)
+        expect(storedData()).toContain('edited')
+        stopRechecking()
+      })
+    })
+
     it('is kept in the demo mode, which has no login', () => {
       process.env.REACT_APP_DEMO_MODE = 'true'
       withStoredSurvey((storeSurvey) => {
@@ -203,6 +238,38 @@ describe('authState', () => {
       jest.advanceTimersByTime(1000)
       expect(storedData()).toContain('edited')
     })
+  })
+
+  // It is held back until the connection is back, so no request is running
+  it('remembers that a response changed without a connection is lost', async () => {
+    queryClient.setQueryData(['authCheck'], true)
+    queryClient.setQueryData(
+      ['auth'],
+      tokenData('current', Date.now(), minutes(120))
+    )
+    onlineManager.setOnline(false)
+    try {
+      const { result } = renderHook(
+        () =>
+          useResponses(1, { pageIndex: 0, pageSize: 10 }, [], [], {
+            enabled: false,
+          }),
+        {
+          wrapper: ({ children }) => (
+            <QueryClientProvider client={queryClient}>
+              {children}
+            </QueryClientProvider>
+          ),
+        }
+      )
+      await act(async () => result.current.mutateOperations([{ id: 1 }]))
+      endExpiredLogin(queryClient.getQueryData(['auth']))
+
+      expect(queryClient.getQueryData([UNSAVED_CHANGES_LOST_KEY])).toBe(true)
+    } finally {
+      queryClient.getMutationCache().clear()
+      onlineManager.setOnline(true)
+    }
   })
 
   describe('a refused request', () => {
