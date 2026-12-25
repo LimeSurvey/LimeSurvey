@@ -10,7 +10,7 @@
  */ #}
 
 {% if sumRemainingEqn %}
-    <li class="row mb-3 ls-group-remaining" aria-live="polite" aria-atomic="true">
+    <li class="row mb-3 ls-group-remaining">
         <div class="col-12 col-md-{{ sInputContainerWidth }} offset-md-{{ sLabelWidth }} px-md-5">
             {{ gT('Remaining') }}:
             {% if prefix %}
@@ -31,12 +31,19 @@
 {% endif %}
 
 {% if sumEqn %}
-    <li class="row mb-3 ls-group-total" aria-live="polite" aria-atomic="true">
+    <li class="row mb-3 ls-group-total">
         <div class="col-12 col-md-{{ sInputContainerWidth }} offset-md-{{ sLabelWidth }} px-md-5">
             {{ gT('Total:') }}
             <span id="totalvalue_{{ id }}" class="form-control-static numeric dynamic-total" data-number="1">
                 {{ sumEqn }}
             </span>
         </div>
+    </li>
+{% endif %}
+
+{# "Remaining" and "Total" announced with their label (survey.js, theme.js of fruity_twentythree), not only the value updated by ExpressionScript : screen readers read only this value even with aria-atomic on the row #}
+{% if sumRemainingEqn or sumEqn %}
+    <li class="visually-hidden">
+        <div class="ls-group-dynamic-status" role="status"></div>
     </li>
 {% endif %}

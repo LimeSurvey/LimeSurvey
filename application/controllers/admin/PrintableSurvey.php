@@ -541,7 +541,8 @@ class PrintableSurvey extends SurveyCommonAction
                         'answer' => ''
                     );
                     if (trim((string) $question['type_help']) != "") {
-                        $question['type_help'] = CHtml::tag("div", array("class" => "tip-help"), $question['type_help']);
+                        // Tips are list items (em_tip.twig)
+                        $question['type_help'] = CHtml::tag("div", array("class" => "tip-help"), CHtml::tag("ul", array("class" => "list-unstyled mb-0"), $question['type_help']));
                     }
                    /* if (isset($aQuestionAttributes['cssclass']) && $aQuestionAttributes['cssclass'] != "") {
                         $attributeClass = trim(LimeExpressionManager::ProcessString($aQuestionAttributes['cssclass'], null, array(), 1, 1, false, false, true));
