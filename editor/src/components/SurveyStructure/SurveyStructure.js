@@ -50,7 +50,7 @@ import { arrayInsertItem } from '../../helpers/arrayInsertItem'
 export const SurveyStructure = () => {
   const { surveyId } = useParams()
   const navigate = useNavigate()
-  const { setFocused, unFocus, focused } = useFocused()
+  const { setFocused, unFocus, focused, jumpTo } = useFocused()
   const {
     survey: { questionGroups = [], language, showWelcome, sid } = {},
     update,
@@ -286,11 +286,13 @@ export const SurveyStructure = () => {
     if (focused?.qid === undefined || focused.qid !== movedQuestion.qid) {
       return
     }
-    queryClient.setQueryData([STATES.FOCUSED_ENTITY], {
+    // Keeps the sidebar jump, so the canvas does not scroll to the question.
+    queryClient.setQueryData([STATES.FOCUSED_ENTITY], (previous) => ({
+      ...previous,
       focused: cloneDeep(movedQuestion),
       groupIndex,
       questionIndex,
-    })
+    }))
   }
 
   const reorderGroup = (type, currentIndex, newIndex) => {
@@ -480,11 +482,9 @@ export const SurveyStructure = () => {
   const handleGroupUpdate = useEventCallback(handleUpdateQuestionGroup)
   const handleGroupDuplicate = useEventCallback(handleQuestionGroupDuplication)
   const handleGroupDelete = useEventCallback(handleGroupDeletion)
-  const handleGroupTitleClick = useEventCallback((questionGroup, index) => {
-    setFocused(questionGroup, index, undefined, false)
-    scrollToElement(`question-group-${questionGroup.gid}`)
-    setFocused({ ...questionGroup }, index)
-  })
+  const handleGroupTitleClick = useEventCallback((questionGroup, index) =>
+    jumpTo(questionGroup, index)
+  )
   const handleGroupToggle = useEventCallback((questionGroup, isOpen) => {
     setOpenGroups((previousState) => ({
       ...previousState,
@@ -561,7 +561,7 @@ export const SurveyStructure = () => {
             }
             onRowClick={() => {
               scrollToElement('survey-header')
-              setFocused({ info: getQuestionTypeInfo().WELCOME_SCREEN })
+              jumpTo({ info: getQuestionTypeInfo().WELCOME_SCREEN })
             }}
           />
           <DragDropContext
@@ -649,7 +649,7 @@ export const SurveyStructure = () => {
               }
               onRowClick={() => {
                 scrollToElement('survey-footer-title')
-                setFocused({ info: getQuestionTypeInfo().END_SCREEN })
+                jumpTo({ info: getQuestionTypeInfo().END_SCREEN })
               }}
             />
           ) : (

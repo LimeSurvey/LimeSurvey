@@ -72,6 +72,7 @@ export const Survey = ({ id }) => {
       />
       {canSeeQuestions && (
         <SurveyBody
+          key={survey.sid}
           language={activeLanguage}
           update={update}
           questionGroups={survey.questionGroups}

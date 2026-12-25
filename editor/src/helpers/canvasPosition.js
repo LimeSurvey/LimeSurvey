@@ -11,6 +11,16 @@ const CANVAS_QUESTIONS_SELECTOR = '.question[id$="-question"]'
 
 const getTop = (element) => element.getBoundingClientRect().top
 
+let anchorElementId = null
+
+/**
+ * Returns the id of the element a running reorder keeps in place, so the canvas
+ * can keep it loaded.
+ *
+ * @returns {string|null} The element id, or null when no reorder is running.
+ */
+export const getCanvasAnchorId = () => anchorElementId
+
 const isOnScreen = (element) => {
   const { top, bottom } = element.getBoundingClientRect()
   return bottom > 0 && top < window.innerHeight
@@ -91,6 +101,7 @@ export const captureCanvasPosition = (
     overflowAnchor: root.style.overflowAnchor,
   }
   root.style.overflowAnchor = 'none'
+  anchorElementId = position.elementId
   return position
 }
 
@@ -104,6 +115,7 @@ export const captureCanvasPosition = (
  * @returns {void}
  */
 export const restoreCanvasPosition = ({ elementId, top, overflowAnchor }) => {
+  anchorElementId = null
   // Looked up again: The element may have been replaced by the reorder
   const element = document.getElementById(elementId)
   if (element) {

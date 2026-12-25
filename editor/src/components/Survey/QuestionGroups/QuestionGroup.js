@@ -9,6 +9,7 @@ import { useFocused } from 'hooks'
 import { QuestionGroupHeader } from './QuestionGroupHeader'
 import { QuestionGroupFooter } from './QuestionGroupFooter'
 import { QuestionGroupBody } from './QuestionGroupBody'
+import { useSkipScrollOnRemount } from './draggedAwayFocus'
 
 export const QuestionGroup = ({
   language = 'en',
@@ -18,16 +19,26 @@ export const QuestionGroup = ({
   duplicateGroup = () => {},
   deleteGroup = () => {},
   firstQuestionNumber,
+  firstVisibleQuestion,
+  endVisibleQuestion,
   surveySettings,
+  isOpen,
+  onOpenChange,
 }) => {
-  const [showQuestions, setShowQuestions] = useState(true)
+  const [ownShowQuestions, setOwnShowQuestions] = useState(true)
+  const showQuestions = isOpen ?? ownShowQuestions
+  const setShowQuestions = onOpenChange ?? setOwnShowQuestions
   const [, setFocusDescription] = useState(false)
   const [highlightQuestionGroup, setHighlightQuestionGroup] = useState(false)
   const [errors, setErrors] = useState('')
 
   const questionGroupTitleRef = useRef(null)
 
-  const { focused = {}, setFocused, questionIndex } = useFocused()
+  const { focused = {}, setFocused, questionIndex, sidebarJump } = useFocused()
+  const skipScroll = useSkipScrollOnRemount(
+    `group-${questionGroup.gid}`,
+    sidebarJump
+  )
 
   useEffect(() => {
     const isQuestionGroupFocused = focused.gid === questionGroup.gid
@@ -53,9 +64,13 @@ export const QuestionGroup = ({
     const notFocusingAQuestion = questionIndex === undefined
 
     if (isQuestionGroupFocused && notFocusingAQuestion) {
-      ScrollToElement(questionGroupTitleRef.current)
+      if (skipScroll.current) {
+        skipScroll.current = false
+        return
+      }
+      return ScrollToElement(questionGroupTitleRef.current)
     }
-  }, [focused, questionGroup.gid, questionIndex])
+  }, [focused, questionGroup.gid, questionIndex, sidebarJump])
 
   const handleUpdate = (change) => {
     update({
@@ -102,6 +117,7 @@ export const QuestionGroup = ({
       })}
     >
       <QuestionGroupHeader
+        titleRef={questionGroupTitleRef}
         deleteGroup={deleteGroup}
         duplicateGroup={duplicateGroup}
         groupIndex={groupIndex}
@@ -118,6 +134,8 @@ export const QuestionGroup = ({
       <Card className="question-group-editor-area">
         <QuestionGroupBody
           firstQuestionNumber={firstQuestionNumber}
+          firstVisibleQuestion={firstVisibleQuestion}
+          endVisibleQuestion={endVisibleQuestion}
           focused={focused}
           setFocused={setFocused}
           handleUpdateQuestions={handleUpdateQuestions}
