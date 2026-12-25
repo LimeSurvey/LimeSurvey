@@ -14,7 +14,9 @@ export class FileService {
       `${this.baseurl}/file-upload-survey-image/${this.surveyId}`,
       data,
       {},
-      true
+      true,
+      // Tells helpers/authState that changes are lost when the login ends
+      { isSave: true }
     )
   }
 }

@@ -1,0 +1,52 @@
+.full-page-message {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px;
+  background-color: $g-100;
+
+  .full-page-message-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 480px;
+    padding: 40px 32px;
+    border-radius: $border-radius;
+    background-color: $surface-bg;
+    box-shadow: $overview-boxShadow;
+    text-align: center;
+  }
+
+  .full-page-message-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    margin-bottom: 24px;
+    border-radius: 50%;
+    background-color: $g-200;
+    color: $grape-text;
+    font-size: 32px;
+  }
+
+  h1 {
+    @include reg24;
+    margin-bottom: 8px;
+  }
+
+  p {
+    @include reg16;
+    margin-bottom: 0;
+    color: $g-700;
+    text-align: center;
+  }
+
+  .btn {
+    justify-content: center;
+    min-width: 160px;
+    margin-top: 32px;
+  }
+}

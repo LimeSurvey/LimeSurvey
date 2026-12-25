@@ -1,30 +1,53 @@
-import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useCookies } from 'react-cookie'
 
 import { queryClient } from 'queryClient'
 import { dayJsHelper } from 'helpers'
+import { EDITOR_SHOWN_KEY } from 'helpers/constants/constants'
+import {
+  endExpiredLogin,
+  getAuthPollInterval,
+  getRefreshAgeSeconds,
+  hasExpired,
+  toAuthState,
+} from 'helpers/authState'
+import { isAuthValid } from 'helpers/isAuthValid'
 
 import { useAuthService } from './'
 
+const EXPIRED_RETRY_DELAYS_SECONDS = [1, 2, 4]
+
 export const useAuth = () => {
   const { authService } = useAuthService()
-  const [cookies, removeCookie] = useCookies(['LS_AUTH_INIT'])
 
   const { data: auth } = useQuery({
     queryKey: ['auth'],
     queryFn: async () => {
       const initData = queryClient.getQueryData(['auth']) || {}
-      const restHeaders = getRestHeaders(initData)
-      let result = initData
-      if (isLoggedIn(initData) && getTokenAgeSeconds(initData) >= 60 * 30) {
-        result = await authService.refresh(restHeaders)
+      if (
+        isAuthValid(initData) &&
+        getTokenAgeSeconds(initData) >= getRefreshAgeSeconds(initData)
+      ) {
+        let auth = await refreshAuth()
+        // Without an answer, an expired login only ends after some attempts:
+        // The connection may not be ready yet after the computer woke up
+        for (const seconds of EXPIRED_RETRY_DELAYS_SECONDS) {
+          if (!hasExpired(auth)) {
+            return auth
+          }
+          await new Promise((resolve) => setTimeout(resolve, seconds * 1000))
+          auth = await refreshAuth()
+        }
+        return hasExpired(auth) ? endExpiredLogin(auth) : auth
       }
-      return result
+      return initData
     },
+    // The login also expires without a connection
+    networkMode: 'always',
     refetchOnMount: 'always',
     staleTime: Infinity,
-    refetchInterval: 1000 * 60,
+    refetchInterval: (query) => getAuthPollInterval(query.state.data),
+    // Work in another tab must not end the session of a hidden editor
+    refetchIntervalInBackground: true,
     meta: {
       persist: true,
     },
@@ -32,6 +55,32 @@ export const useAuth = () => {
 
   const setAuth = (value) => {
     return queryClient.setQueryData(['auth'], value)
+  }
+
+  const refreshAuth = async () => {
+    const refreshedAuth = queryClient.getQueryData(['auth'])
+    const tokenData = await authService.refresh(getRestHeaders(refreshedAuth))
+    const currentAuth = queryClient.getQueryData(['auth'])
+    // Keep the current state if the refresh failed or something else than the
+    // server answered, or if the login ended or was replaced meanwhile
+    return tokenData?.token && currentAuth?.token === refreshedAuth?.token
+      ? toAuthState(tokenData)
+      : currentAuth
+  }
+
+  // Resolves once the server confirmed or refused the token. Rejects without
+  // an answer: the login is kept, but it is not known whether it is valid.
+  const checkAuth = async () => {
+    const uncheckedAuth = queryClient.getQueryData(['auth'])
+    const checkedAuth = await refreshAuth()
+    if (checkedAuth === uncheckedAuth) {
+      throw new Error('The login could not be checked')
+    }
+    setAuth(checkedAuth)
+    if (checkedAuth?.token) {
+      queryClient.setQueryData([EDITOR_SHOWN_KEY], true)
+    }
+    return true
   }
 
   const getRestHeaders = (auth) => {
@@ -51,39 +100,17 @@ export const useAuth = () => {
     }
   }
 
-  const isLoggedIn = (auth) => {
-    return (
-      process.env.REACT_APP_DEMO_MODE === 'true' ||
-      (!!auth && !!auth.expires && new Date(auth.expires) >= new Date())
-    )
-  }
-
   const getTokenAgeSeconds = (auth) => {
     return dayJsHelper().diff(dayJsHelper(auth.created), 'second')
   }
 
-  // If we are not logged-in and not in the process of logging-in
-  // - and there is an auth-init cookie init auth from the cookie
-  useEffect(() => {
-    if (isLoggedIn(auth) || !cookies.LS_AUTH_INIT?.token) {
-      return
-    }
-
-    setAuth({
-      userId: cookies.LS_AUTH_INIT?.userId,
-      token: cookies.LS_AUTH_INIT?.token,
-      created: cookies.LS_AUTH_INIT?.created,
-      expires: cookies.LS_AUTH_INIT?.expires,
-    })
-  }, [cookies.LS_AUTH_INIT])
-
   const logout = () => {
-    removeCookie('LS_AUTH_INIT')
     setAuth({})
   }
 
   return {
-    isLoggedIn: isLoggedIn(auth),
+    isLoggedIn: isAuthValid(auth),
+    checkAuth,
     logout,
     restHeaders: getRestHeaders(auth),
     userId: auth?.userId,

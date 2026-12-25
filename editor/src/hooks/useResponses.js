@@ -6,6 +6,7 @@ import { ResponseService } from 'services'
 import { queryClient } from 'queryClient'
 
 import useAuth from './useAuth'
+import { SAVE_MUTATION_KEY } from 'helpers/constants/constants'
 import { isApiError } from 'helpers/network/axiosErrorHandler'
 
 /**
@@ -72,6 +73,7 @@ export function useResponses(
   }
 
   const patchMutation = useMutation({
+    mutationKey: [SAVE_MUTATION_KEY],
     mutationFn: (operations) => responseService.patchResponses(operations),
     onSuccess: invalidate,
     onSettled: refetch,

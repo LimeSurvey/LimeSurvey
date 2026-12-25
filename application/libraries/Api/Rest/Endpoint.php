@@ -109,8 +109,7 @@ class Endpoint
                 )
             ) {
                 $renderer->returnResponse(
-                    $this->responseFactory
-                        ->makeErrorUnauthorised()
+                    $this->responseFactory->makeErrorInvalidToken()
                 );
                 return;
             }

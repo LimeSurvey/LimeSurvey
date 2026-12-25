@@ -1,5 +1,8 @@
 <?php
 
+use LimeSurvey\Api\Authentication\AuthenticationTokenSimple;
+use LimeSurvey\DI;
+
 /**
  * @inheritdoc
  */
@@ -42,10 +45,15 @@ class LSWebUser extends CWebUser
 
     /**
      * @inheritDoc
-     * Add the specific plugin event and regenerate CSRF
+     * Add the specific plugin event, revoke the editor tokens and regenerate CSRF
+     *
+     * @param bool $destroySession Whether to destroy the whole session instead of only the user's states
+     * @return void
      */
     public function logout($destroySession = true)
     {
+        /* Before the event: a plugin may end the request, e.g. to log out of a single sign-on service */
+        $this->releaseEditorTokens();
         /* Adding beforeLogout event */
         $beforeLogout = new PluginEvent('beforeLogout');
         App()->getPluginManager()->dispatchEvent($beforeLogout);
@@ -54,6 +62,29 @@ class LSWebUser extends CWebUser
         /* Adding afterLogout event */
         $event = new PluginEvent('afterLogout');
         App()->getPluginManager()->dispatchEvent($event);
+    }
+
+    /**
+     * Revoke the tokens the new editor uses in this session
+     *
+     * They stay valid without the PHP session, so this is needed whenever the user logs out.
+     *
+     * @return void
+     */
+    public function releaseEditorTokens()
+    {
+        DI::getContainer()->get(AuthenticationTokenSimple::class)->releaseSessionTokens();
+    }
+
+    /**
+     * End a session that is no valid login to the administration, without ending the new editor
+     *
+     * @return void
+     */
+    public function endInvalidSession()
+    {
+        DI::getContainer()->get(AuthenticationTokenSimple::class)->clearSessionExceptTokens();
+        \Yii::app()->session->close();
     }
 
     /**

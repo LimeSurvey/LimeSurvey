@@ -11,15 +11,22 @@ import {
   PermissionsProvider,
 } from 'providers/PermissionsProvider'
 import { TopBar } from 'components/TopBar'
-import { useAppState } from 'hooks'
+import { useAppState, useAuthCheck } from 'hooks'
 import { STATES } from 'helpers'
 
 const RootLayout = () => {
   const [topbarConfig] = useAppState(STATES.TOPBAR_CONFIG)
+  const { isConfirmed, isRechecking } = useAuthCheck()
 
   return (
     <>
-      {topbarConfig && <TopBar {...topbarConfig} />}
+      {/* Only hidden while the login is checked again, like the editor in
+          AuthGate: unmounting it would discard its input */}
+      {(isConfirmed || isRechecking) && topbarConfig && (
+        <div style={{ display: isConfirmed ? 'contents' : 'none' }}>
+          <TopBar {...topbarConfig} />
+        </div>
+      )}
       <Outlet />
     </>
   )

@@ -33,8 +33,8 @@ class AuthTokenSimpleRefresh implements CommandInterface
     /**
      * Run refresh token command
      *
-     * @param Request $request
-     * @return Response
+     * @param Request $request The request with the token
+     * @return Response The data of the refreshed token, or an error if the token is invalid
      */
     public function run(Request $request)
     {
@@ -47,7 +47,7 @@ class AuthTokenSimpleRefresh implements CommandInterface
                 )
             );
         } catch (ExceptionInvalidUser $e) {
-            return $this->responseFactory->makeErrorUnauthorised();
+            return $this->responseFactory->makeErrorInvalidToken();
         }
     }
 }

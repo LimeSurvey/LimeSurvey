@@ -2,6 +2,8 @@
 
 namespace LimeSurvey\Api\Command\Response;
 
+use LimeSurvey\Api\Authentication\AuthenticationTokenSimple;
+use LimeSurvey\Api\Command\ResponseData\ResponseDataError;
 use LimeSurvey\Api\Command\Response\{
     Response,
     Status,
@@ -79,6 +81,24 @@ class ResponseFactory
         return $this->make(
             $data,
             new StatusErrorUnauthorised()
+        );
+    }
+
+    /**
+     * Make the response for an invalid or expired token
+     *
+     * It has its own error code, because commands also answer with "unauthorized" when only a
+     * permission is missing.
+     *
+     * @return Response The response
+     */
+    public function makeErrorInvalidToken(): Response
+    {
+        return $this->makeErrorUnauthorised(
+            (new ResponseDataError(
+                AuthenticationTokenSimple::ERROR_INVALID_SESSION_KEY,
+                'Invalid session key'
+            ))->toArray()
         );
     }
 

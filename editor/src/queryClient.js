@@ -2,10 +2,12 @@ import { QueryClient, defaultShouldDehydrateQuery } from '@tanstack/react-query'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 
 import {
+  EDITOR_SHOWN_KEY,
   EFFECTIVE_PERMISSION_STATES,
   QUEUED_ACCESS_MODE_SWITCH_HAS_TOKENS_KEY,
   STATES,
 } from 'helpers/constants/constants'
+import { isAuthValid } from 'helpers/isAuthValid'
 
 const millisecondsPerDay = 1000 * 60 * 60 * 24
 const persistenceMaxAgeMilliseconds = millisecondsPerDay * 30
@@ -47,8 +49,38 @@ queryClient.setQueryDefaults([STATES.SURVEY_PERMISSIONS_HASH], {
   gcTime: Infinity,
 })
 
+// And whether the editor was shown on this page: It is only read when the login
+// is checked again or ends
+queryClient.setQueryDefaults([EDITOR_SHOWN_KEY], { gcTime: Infinity })
+
+// The key in the local storage, also used by the login page of the administration
+export const STORED_DATA_KEY = 'REACT_QUERY_OFFLINE_CACHE'
+
+// Nothing is stored once the login has ended, or while the login of an open
+// editor is checked again, see helpers/authState: The next person at the
+// computer could read the survey, and lost changes would show up after the next
+// login as if they were saved. Checked when storing, as the data was collected
+// up to a second before
+const loginStorage = {
+  getItem: (key) => window.localStorage.getItem(key),
+  setItem: (key, value) => {
+    // Invalidated after another tab removed the data, without data after the
+    // browser restored the page
+    const authCheck = queryClient.getQueryState(['authCheck'])
+    const isRechecking =
+      authCheck?.isInvalidated ||
+      (authCheck?.data !== true &&
+        queryClient.getQueryData([EDITOR_SHOWN_KEY]) === true)
+    if (isAuthValid(queryClient.getQueryData(['auth'])) && !isRechecking) {
+      window.localStorage.setItem(key, value)
+    }
+  },
+  removeItem: (key) => window.localStorage.removeItem(key),
+}
+
 const persister = createSyncStoragePersister({
-  storage: process.env.NODE_ENV === 'test' ? null : window.localStorage,
+  key: STORED_DATA_KEY,
+  storage: process.env.NODE_ENV === 'test' ? null : loginStorage,
   serialize: (data) => {
     return JSON.stringify(data)
   },
@@ -61,9 +93,18 @@ const commitHash = process.env.REACT_APP_COMMIT_HASH
   ? process.env.REACT_APP_COMMIT_HASH
   : ''
 
+// Part of the buster: Raise it when data stored by an older editor must not be
+// used anymore. 2: Tokens that a logout does not revoke (issue #21008)
+const STORED_DATA_VERSION = 2
+
 export const persistOptions = {
   persister,
-  buster: process.env.REACT_APP_RELEASE + '-' + commitHash.substring(0, 10),
+  buster:
+    process.env.REACT_APP_RELEASE +
+    '-' +
+    commitHash.substring(0, 10) +
+    '-' +
+    STORED_DATA_VERSION,
   dehydrateOptions: {
     shouldDehydrateQuery: (query) => {
       return (

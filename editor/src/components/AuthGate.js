@@ -1,37 +1,94 @@
-import { useAuth } from 'hooks'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
+import { useIsRestoring, useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 
-import { URLS } from '../helpers'
+import { UNSAVED_CHANGES_LOST_KEY } from 'helpers/constants/constants'
+import { useAuthCheck } from 'hooks'
+
+import { SwalAlert, URLS } from '../helpers'
+import { FullPageMessage } from './UIComponents/FullPageMessage/FullPageMessage'
+import { PageLoader } from './UIComponents/PageLoader/PageLoader'
 
 // todo: discuss this with kevin .. about making this for authorized users and anonymous users.
 export const AuthGate = ({ children }) => {
-  const auth = useAuth()
+  const { isLoggedIn, isConfirmed, isRechecking, isCheckFailed } =
+    useAuthCheck()
+  const isRestoring = useIsRestoring()
   const { surveyId } = useParams()
+  // Set when the login ends, see helpers/authState
+  const { data: unsavedChangesLost = false } = useQuery({
+    queryKey: [UNSAVED_CHANGES_LOST_KEY],
+    queryFn: () => false,
+    enabled: false,
+  })
+  const isMessageShown = !isLoggedIn && unsavedChangesLost
+  const loginUrl = surveyId
+    ? URLS.SURVEY_OVERVIEW + '?surveyid=' + surveyId
+    : URLS.ADMIN
 
-  const isLoggedIn = !!auth && !!auth.isLoggedIn
-
-  // React strict-mode can cause useEffect to run multiple times
-  // - even when there are no changes in dependencies, to ensure we
-  // - only redirect after the final call of the useEffect callback
-  // - use setTimeout to delay executing our effect code until
-  // - the final call of the useEffect callback
+  // React strict-mode runs effects twice: the timeout makes sure that only
+  // the last run redirects
   useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      if (auth && !isLoggedIn) {
-        if (!surveyId) {
-          window.location = URLS.ADMIN
-        } else {
-          window.location = URLS.SURVEY_OVERVIEW + '?surveyid=' + surveyId
-        }
-      }
-    }, 1000)
-    return () => clearTimeout(timeoutId)
-  }, [auth])
+    if (isRestoring || isLoggedIn || isMessageShown) {
+      return
+    }
 
-  if (isLoggedIn) {
-    return children
-  }
+    const redirect = () => window.location.assign(loginUrl)
+    const timeoutId = setTimeout(redirect)
+    // The back button can restore this page as it was left, already redirected
+    window.addEventListener('pageshow', redirect)
+    return () => {
+      clearTimeout(timeoutId)
+      window.removeEventListener('pageshow', redirect)
+    }
+  }, [isRestoring, isLoggedIn, isMessageShown, loginUrl])
+
+  // Popups are rendered outside of the editor
+  useLayoutEffect(() => {
+    document.body.classList.toggle('hide-popups', isRechecking)
+    return () => document.body.classList.remove('hide-popups')
+  }, [isRechecking])
+
+  // Popups stay open without the editor: They would cover the message and show
+  // survey data
+  useLayoutEffect(() => {
+    if (!isLoggedIn) {
+      SwalAlert.close()
+    }
+  }, [isLoggedIn])
+
+  return (
+    <>
+      {/* Only hidden while the login is checked again: unmounting the editor
+          would discard its unsaved changes */}
+      {(isConfirmed || isRechecking) && (
+        <div style={{ display: isConfirmed ? 'contents' : 'none' }}>
+          {children}
+        </div>
+      )}
+      {!isConfirmed && !isCheckFailed && !isMessageShown && <PageLoader />}
+      {isCheckFailed && (
+        <FullPageMessage
+          icon="ri-error-warning-line"
+          title={t('Sorry, we encountered an issue while fetching the data.')}
+          text={t('Please try again later!')}
+        />
+      )}
+      {isMessageShown && (
+        <FullPageMessage
+          icon="ri-logout-box-r-line"
+          title={t('You have been logged out')}
+          text={t(
+            'Please log in again. Changes on this page that have not been saved yet will be lost.'
+          )}
+        >
+          <a className="btn btn-success" href={loginUrl}>
+            {t('Log in')}
+          </a>
+        </FullPageMessage>
+      )}
+    </>
+  )
 }
 
 export default AuthGate

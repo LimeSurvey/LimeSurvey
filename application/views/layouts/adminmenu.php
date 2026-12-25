@@ -94,9 +94,10 @@
 
                         <li class="dropdown-divider"></li>
 
-                        <!-- Logout -->
+                        <!-- Logout: a single sign-on plugin may skip the login page, which removes the editor data too -->
                         <li>
                             <a class="dropdown-item"
+                                onclick="<?php $this->renderPartial('/admin/authentication/removeEditorData'); ?>"
                                 href="<?php echo $this->createUrl("admin/authentication/sa/logout"); ?>">
                                 <?php eT("Logout"); ?>
                             </a>
