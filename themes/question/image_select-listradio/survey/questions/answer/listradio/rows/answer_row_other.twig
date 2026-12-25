@@ -19,8 +19,13 @@
  */
 #}
 
+{# Name of the radio: text before, text input and text after (in other_replace_text: "left|right") ; name of the text input: text before and text after #}
+{# Rendered text: an expression (LEMtailor span) can be filled later on the page, it is kept #}
+{% set EMothertext = processString(othertext) %}
+{% set EMotherTextRight = (otherTextRight is defined and otherTextRight|length > 0) ? processString(otherTextRight) : '' %}
+{% set otherSuffixId = (EMotherTextRight|trim is not empty) ? ' suffix-id-' ~ name : '' %}
 <!-- answer_row_other -->
-<li id='javatbd{{ myfname }}' class='row answer-item radio-text-item radio-item d-flex imageselect-other {{ otherItemExtraClass }}' role='group' {{ sDisplayStyle }} >
+<li id='javatbd{{ myfname }}' class='row answer-item radio-text-item radio-item d-flex imageselect-other {{ otherItemExtraClass }}' {{ sDisplayStyle }} >
         <!-- Radio + label -->
         <div class="othertext-label-checkox-container col-auto">
             <input
@@ -29,9 +34,10 @@
             name="{{ name }}"
             id="SOTH{{ name }}"
             {{ checkedState }}
+            aria-labelledby="label-id-{{ name }} answer{{ name }}othertext{{ otherSuffixId }}"
             />
 
-            <label for="SOTH{{ name }}" class="control-label label-radio" id="label-id-{{ name }}">{{ processString(othertext) }}</label>
+            <label for="SOTH{{ name }}" class="control-label label-radio" id="label-id-{{ name }}">{{ EMothertext }}</label>
         </div>
 
         <!-- comment -->
@@ -41,13 +47,8 @@
             class="form-control input-sm"
             id="answer{{ name }}othertext"
             name="{{ name }}_Cother"
-            title="{{ flatString(processString(othertext,1),1) }}"
             {{ answer_other }}
-            {% if othertext is empty and otherTextRight is defined and otherTextRight|length > 0 %}
-                aria-labelledby="suffix-id-{{ name }}"
-            {% else %}
-                aria-labelledby="label-id-{{ name }}"
-            {% endif %}
+            aria-labelledby="label-id-{{ name }}{{ otherSuffixId }}"
             {% if numbers_only %} data-number="1" {% endif %}
             {% if otherInputSize %} size="{{ otherInputSize }}" {% endif %}
             {% if otherMaxLength %} maxlength="{{ otherMaxLength }}" {% endif %}
@@ -56,7 +57,7 @@
 
         {% if otherTextRight is defined and otherTextRight|length > 0 %}
             <div class="othertext-suffix-label col-auto" id="suffix-id-{{ name }}">
-                {{ processString(otherTextRight) }}
+                {{ EMotherTextRight }}
             </div>
         {% endif %}
     <script>
