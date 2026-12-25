@@ -93,7 +93,10 @@ class Endpoint
     }
 
     /**
-     * Run Command
+     * Runs the command of the endpoint and renders its response.
+     *
+     * Endpoints that need authentication answer with an "unauthorised" error
+     * when the token is not valid.
      *
      * @return void
      */
@@ -114,11 +117,32 @@ class Endpoint
                 );
                 return;
             }
+            $this->releaseSession();
         }
 
         $response = $this->getCommand()->run(
             new Request($this->commandParams)
         );
         $renderer->returnResponse($response);
+    }
+
+    /**
+     * Saves the PHP session and releases its lock after the token was accepted.
+     *
+     * The REST API shares the PHP session of the administration, and the token
+     * check writes the login data into it. The command keeps this data in
+     * memory, so the session can be released before the command runs. Page
+     * requests of the same browser then don't wait for the REST requests of
+     * the editor. On servers whose session storage does not wait for a locked
+     * session, they were even seen as logged out (issue #20992).
+     *
+     * @return void
+     */
+    protected function releaseSession()
+    {
+        $session = \Yii::app()->getSession();
+        if ($session->getIsStarted()) {
+            $session->close();
+        }
     }
 }
