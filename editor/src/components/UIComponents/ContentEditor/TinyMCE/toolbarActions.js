@@ -7,7 +7,8 @@ export const toolbarActions = (
   attributeDescriptionsRef = {},
   questionNumber,
   language,
-  surveyHeader
+  surveyHeader,
+  openScriptEditorRef = {}
 ) => {
   editor.ui.registry.addMenuButton('toolbarActions', {
     icon: 'verticalThreeDots',
@@ -116,6 +117,18 @@ export const toolbarActions = (
             openHtmlEditorRef.current()
           },
         },
+        // Only for editors that pass a script editor (the question title)
+        ...(openScriptEditorRef.current
+          ? [
+              {
+                text: t('Edit as JavaScript'),
+                type: 'menuitem',
+                onAction: () => {
+                  openScriptEditorRef.current()
+                },
+              },
+            ]
+          : []),
         {
           text: t('Placeholder fields'),
           type: 'nestedmenuitem',

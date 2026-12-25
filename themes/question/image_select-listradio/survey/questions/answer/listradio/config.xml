@@ -25,6 +25,9 @@
         <hasdefaultvalues>1</hasdefaultvalues>
         <assessable>1</assessable>
         <class>list-radio</class>
+        <editorCategory>singleChoice</editorCategory>
+        <editorSortOrder>30</editorSortOrder>
+        <editorTitle>List image select (Radio)</editorTitle>
     </metadata>
 
     <compatibility>
