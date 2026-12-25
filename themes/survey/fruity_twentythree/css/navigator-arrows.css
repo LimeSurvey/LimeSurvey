@@ -1,0 +1,92 @@
+/*
+ * Previous and Next as arrow buttons on the right.
+ * "Start survey" and "Submit" are on the left in a row above. See navigator.twig.
+ * For an embedded survey this file is loaded into the website around it: Only match elements of the navigator here.
+ */
+
+#navigator-container.ls-navigator-arrows {
+    --bs-gutter-x: 0;
+
+    gap: 4px;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.ls-navigator-arrows.row > * {
+    flex: 0 0 auto;
+    width: auto;
+    order: 1;
+}
+
+/* Column of "Next", its replacements on the welcome and last page */
+.ls-navigator-arrows.row > :is(.text-end, .ls-arrow-next) {
+    order: 2;
+}
+
+/* A column without a button, e.g. in the preview of a question */
+.ls-navigator-arrows.row > div:not(:has(button)) {
+    display: none;
+}
+
+/* The column of "Start survey" or "Submit" */
+.ls-navigator-arrows.row > .order-first {
+    flex-basis: 100%;
+    margin-bottom: 36px;
+}
+
+@media (min-width: 768px) {
+    .ls-navigator-arrows.row > .order-first {
+        margin-bottom: 112px;
+    }
+}
+
+/*
+ * The arrows. "Previous" and "Next" keep their text in the markup, it is only not visible: The countdown of the
+ * navigation delay shows it with the seconds, while the buttons are disabled.
+ * No "display" for these buttons, as a theme extending this one can hide them.
+ */
+#navigator-container.ls-navigator-arrows :is(.ls-arrow, .ls-move-previous-btn:not(.disabled), .text-end > .ls-move-next-btn:not(.disabled)) {
+    min-width: 44px;
+    min-height: 36px;
+    margin: 0;
+    padding: 7px 8px;
+    font-size: 0;
+    line-height: 1;
+}
+
+#navigator-container.ls-navigator-arrows :is(.ls-arrow, .ls-move-previous-btn:not(.disabled), .text-end > .ls-move-next-btn:not(.disabled))::before {
+    display: inline-block;
+    font-family: "remixicon";
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1;
+    vertical-align: middle;
+    content: "\ea64";
+}
+
+/* An icon that a theme extending this one has in its own template of the buttons */
+#navigator-container.ls-navigator-arrows :is(.ls-move-previous-btn, .text-end > .ls-move-next-btn):not(.disabled) > * {
+    display: none;
+}
+
+#navigator-container.ls-navigator-arrows :is(.ls-arrow-next, .text-end > .ls-move-next-btn:not(.disabled))::before,
+[dir="rtl"] #navigator-container.ls-navigator-arrows :is(.ls-arrow-previous, .ls-move-previous-btn:not(.disabled))::before {
+    content: "\ea6e";
+}
+
+[dir="rtl"] #navigator-container.ls-navigator-arrows :is(.ls-arrow-next, .text-end > .ls-move-next-btn:not(.disabled))::before {
+    content: "\ea64";
+}
+
+/* The arrow of the welcome page only clicks "Start survey", which is disabled during the navigation delay */
+.ls-navigator-arrows:has(#ls-button-submit:disabled) label.ls-arrow {
+    pointer-events: none;
+}
+
+/* The colors of a disabled button in this theme. Also if a theme extending it has own colors for all its buttons */
+#navigator-container.ls-navigator-arrows .ls-arrow:disabled,
+#navigator-container.ls-navigator-arrows:has(#ls-button-submit:disabled) label.ls-arrow {
+    color: #9094a7;
+    background: #d3d5da;
+    border-color: #d3d5da;
+}
