@@ -3177,6 +3177,33 @@ function XMLImportSurvey($sFullFilePath, $sXMLdata = null, $sNewSurveyName = nul
         }
     }
 
+    // Fix missing aQuestionsMapping entries for multiflex array style questions.
+    $aSubQuestionsByScale = $importedSubQuestions;
+    uasort($aSubQuestionsByScale, function ($a, $b) {
+        return (int) $a->scale_id - (int) $b->scale_id;
+    });
+    foreach ($aSubQuestionsByScale as $oSubQuestion) {
+        $iScaleID = (int) $oSubQuestion->scale_id;
+        if ($iScaleID <= 0) {
+            continue;
+        }
+        $iOldSubQID = array_search($oSubQuestion->qid, $aQIDReplacements);
+        if ($iOldSubQID === false) {
+            continue;
+        }
+        foreach (array_keys($aQuestionsMapping) as $sKey) {
+            $sValue = $aQuestionsMapping[$sKey];
+            // Match mappings of this subquestion's parent question that end one
+            // scale level below ($iScaleID) and that have not been extended yet
+            if (strpos($sValue, 'Q' . $oSubQuestion->parent_qid . '_') === 0
+                && substr_count($sValue, '_') === $iScaleID
+                && !isset($aQuestionsMapping[$sKey . '_S' . $iOldSubQID])
+            ) {
+                $aQuestionsMapping[$sKey . '_S' . $iOldSubQID] = $sValue . '_S' . $oSubQuestion->qid;
+            }
+        }
+    }
+
     $newOldQidMapping = array_flip($aQIDReplacements);
     $allImportedQuestions = $importedQuestions + $importedSubQuestions;
 
