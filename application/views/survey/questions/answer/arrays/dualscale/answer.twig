@@ -203,7 +203,7 @@
                                     name='{{ ansrow.myfname1 }}'
                                     value=''
                                     id='answer{{ ansrow.myfid1 }}-'
-                                    aria-labelledby="answertext{{ ansrow.myfname }} answer{{ basename }}-"
+                                    aria-labelledby="answertext{{ ansrow.myfname }} answer{{ basename }}-{% if leftheader != '' %} left-header-{{ basename }}{% endif %}{% if rightheader != '' %} right-header-{{ basename }}{% endif %}"
                                     {{ ansrow.myfname1_notset }}
                                 />
                             <label for='answer{{ ansrow.myfid1 }}-' class="ls-label-xs-visibility" aria-hidden="true">
