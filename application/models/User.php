@@ -1021,6 +1021,7 @@ class User extends LSActiveRecord
             $this->getAttribute($column),
             [
                 'class' => "form-control",
+                'aria-label' => rtrim(htmlspecialchars_decode($this->getAttributeLabel($column), ENT_QUOTES), ': '),
                 // Native date inputs keep a larger min-height for the picker; the height itself comes from the admin theme like for all other inputs
                 'style' => 'font-size:1rem;min-height:0;'
             ]
