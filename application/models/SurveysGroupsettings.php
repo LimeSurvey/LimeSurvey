@@ -80,6 +80,9 @@ class SurveysGroupsettings extends LSActiveRecord
     /* self[] used in self::getInstance() */
     private static $aSurveysGroupSettings = [];
 
+    /** @var int increased each time group settings are saved, so cached resolved options can be refreshed */
+    private static $iSettingsVersion = 0;
+
     /**
      * @return string the associated database table name
      */
@@ -120,13 +123,26 @@ class SurveysGroupsettings extends LSActiveRecord
         );
     }
 
-    /** @inheritdoc
-     * unset static aSurveysGroupSettings
-     **/
+    /**
+     * Save the group settings, and remove them from the static cache used by getInstance().
+     * @param bool $runValidation whether to validate the settings before saving
+     * @param array|null $attributes the attributes to save, null for all
+     * @return bool whether the settings were saved
+     */
     public function save($runValidation = true, $attributes = null)
     {
         unset(self::$aSurveysGroupSettings[$this->gsid]);
+        self::$iSettingsVersion++;
         return parent::save($runValidation, $attributes);
+    }
+
+    /**
+     * Get a number that changes each time group settings are saved in this request.
+     * @return int the current settings version
+     */
+    public static function getSettingsVersion(): int
+    {
+        return self::$iSettingsVersion;
     }
     /**
      * @return array relational rules.
@@ -307,18 +323,20 @@ class SurveysGroupsettings extends LSActiveRecord
     }
 
     /**
-     * Recursive function
+     * Get the settings of a survey group or a survey with the inherited values resolved.
      *
-     * Gets the real values for a group.
      * A group could inherit from a group, this one could inherit from a group ...
-     * It steps up (see param $iStep) until it has found the real settings ...
+     * It steps up recursively (see param $iStep) until it has found the real settings.
+     * The first step returns a copy of the cached group settings, so resolving the options
+     * of a survey doesn't change the options of the cached group settings.
      *
-     * @param int $iSurveyGroupId
-     * @param  \Survey|null $oSurvey
-     * @param \self|null $instance
-     * @param int $iStep      this is inheritance step (recursive step) (parent, parentParent, parentParentParent ?)
-     * @param bool $bRealValues
-     * @return SurveysGroupsettings instance
+     * @param int $iSurveyGroupId the survey group id, 0 for the global survey settings
+     * @param \Survey|null $oSurvey the survey whose options are resolved, null to resolve the group's own options
+     * @param self|null $instance the instance being filled, null on the first step
+     * @param int $iStep the inheritance step: 1 for the group itself, 2 for its parent and so on
+     * @param bool $bRealValues whether to start from the survey's own values before resolving the inherited ones
+     *                          (for the global settings, gsid 0, the global values replace them)
+     * @return SurveysGroupsettings the instance with the resolved values in oOptions and oOptionLabels
      */
     public static function getInstance($iSurveyGroupId = 0, $oSurvey = null, $instance = null, $iStep = 1, $bRealValues = false)
     {
@@ -339,7 +357,8 @@ class SurveysGroupsettings extends LSActiveRecord
                 $instance = new SurveysGroupsettings();
                 $instance->optionAttributes = new stdClass();
             } else {
-                $instance = $model;
+                // Work on a copy, so the resolved options don't replace those of the cached model
+                $instance = clone $model;
                 $instance->optionAttributes = $model->attributeNames();
                 // unset gsid
                 unset($instance->optionAttributes[array_search('gsid', $instance->optionAttributes)]);
