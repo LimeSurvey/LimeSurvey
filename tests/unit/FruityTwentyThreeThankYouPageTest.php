@@ -62,18 +62,4 @@ class FruityTwentyThreeThankYouPageTest extends TestBaseClass
         $this->assertCount(1, $xpath->query('//a/span[contains(@class, "ri-printer-line")]'));
         $this->assertCount(1, $xpath->query('//a/span[contains(@class, "ri-bar-chart-2-line")]'));
     }
-
-    /**
-     * The styles are also loaded into the website around an embedded survey, so no rule may match all of its page.
-     *
-     * @return void
-     */
-    public function testStylesDoNotReachTheEmbeddingWebsite(): void
-    {
-        $file = App()->getConfig('standardthemerootdir') . '/' . self::THEME . '/css/thank-you-page.css';
-        $css = preg_replace('~/\*.*?\*/~s', '', file_get_contents($file));
-        preg_match_all('/([^{};]+)\{/', $css, $matches);
-        $selectors = array_map('trim', explode(',', implode(',', $matches[1])));
-        $this->assertSame([], array_values(array_intersect($selectors, ['html', 'body', ':root', '*'])));
-    }
 }

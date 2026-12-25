@@ -23,8 +23,8 @@
     order: 2;
 }
 
-/* A column without a button, e.g. in the preview of a question */
-.ls-navigator-arrows.row > div:not(:has(button)) {
+/* An empty column, e.g. in the preview of a question. A theme extending this one can have other elements as buttons. */
+.ls-navigator-arrows.row > div:not(:has(*)) {
     display: none;
 }
 
