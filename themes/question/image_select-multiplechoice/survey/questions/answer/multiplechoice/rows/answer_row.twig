@@ -35,8 +35,11 @@
             onclick='{{ sCheckconditionFunction }}'
         />
         <label for="answer{{ myfname }}" class="imageselect-label">
-
-         {% include './survey/questions/answer/multiplechoice/rows/answer_image.twig' with {src: question, optionCode: title} %}
+            {% if question|isAbsoluteUrl %}
+                {% include './survey/questions/answer/multiplechoice/rows/answer_image.twig' with {src: question, optionCode: title} %}
+            {% else %}
+                {{ processString(question) }}
+            {% endif %}
         </label>
         <label for="answer{{ myfname }}" class="imageselect-select d-none"></label>
     </div>
