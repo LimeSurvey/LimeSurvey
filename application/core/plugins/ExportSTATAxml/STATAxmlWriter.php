@@ -152,7 +152,13 @@ class STATAxmlWriter extends Writer
         $aFieldmap['questions'] = array_intersect_key($survey->fieldMap, array_flip($oOptions->selectedColumns));
 
         //tokens need to be "smuggled" into the fieldmap as additional questions
-        $aFieldmap['tokenFields'] = array_intersect_key($survey->tokenFields, array_flip($oOptions->selectedColumns));
+        // In the order of the selected columns, which is the order of the values in each row
+        $aFieldmap['tokenFields'] = [];
+        foreach ($oOptions->selectedColumns as $column) {
+            if (isset($survey->tokenFields[$column])) {
+                $aFieldmap['tokenFields'][$column] = $survey->tokenFields[$column];
+            }
+        }
         foreach ($aFieldmap['tokenFields'] as $key => $value) {
             $aFieldmap['questions'][$key] = $value;
             $aFieldmap['questions'][$key]['qid'] = '';
@@ -357,21 +363,20 @@ class STATAxmlWriter extends Writer
 
 
     /**
-         * Recursively remove HTML tags, decode HTML entities, and trim whitespace from all string values in the array.
-         *
-         * @param array $tobestripped The array whose string values will be sanitized.
-         * @return array The sanitized array with cleaned string values.
-         */
+     * Recursively remove HTML tags, decode HTML entities, and trim whitespace from all string values in the array.
+     *
+     * @param array $tobestripped The array whose string values will be sanitized.
+     * @return array The sanitized array with cleaned string values.
+     */
     protected function stripArray($tobestripped)
     {
         Yii::app()->loadHelper('export');
-        function clean(&$item)
-        {
+        // A closure: A named function would be declared again by a second export in the same process
+        array_walk_recursive($tobestripped, function (&$item) {
             if (is_string($item)) {
                 $item = trim((htmlspecialchars_decode(stripTagsFull($item))));
             }
-        }
-        array_walk_recursive($tobestripped, 'clean');
+        });
         return ($tobestripped);
     }
 

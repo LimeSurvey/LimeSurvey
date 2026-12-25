@@ -220,6 +220,8 @@ class SurveyResponsesExport implements CommandInterface
 
         $resolvedFilters = $this->resolveFilterSet($request, $language);
 
+        $participantFields = $this->getParticipantFields($request);
+
         if (!in_array($type, $this->nativeFormats)) {
             return $this->exportViaLegacyExporter(
                 $surveyId,
@@ -228,7 +230,8 @@ class SurveyResponsesExport implements CommandInterface
                 $answerFormat,
                 $csvSeparator,
                 $filters,
-                $resolvedFilters
+                $resolvedFilters,
+                $participantFields
             );
         }
 
@@ -251,6 +254,8 @@ class SurveyResponsesExport implements CommandInterface
         if ($resolvedFilters !== []) {
             $exportService->setFilterCriteria($this->filterSql->buildFilterCriteria($surveyId, $resolvedFilters));
         }
+
+        $exportService->setParticipantFields($participantFields);
 
         return $exportService->exportResponses($surveyId, $type);
     }
@@ -286,7 +291,9 @@ class SurveyResponsesExport implements CommandInterface
      * @param string|null $language
      * @param string|null $answerFormat
      * @param string|null $csvSeparator
-     * @param array $filters
+     * @param array $filters Filters of the responses list
+     * @param \LimeSurvey\Models\Services\ResponseFilters\ResolvedFilter[] $resolvedFilters Filters of the filter modal
+     * @param string[] $participantFields Participant table columns added after the questions
      * @return array The export data with filePath/filename/mimeType
      *
      * @throws RuntimeException
@@ -298,7 +305,8 @@ class SurveyResponsesExport implements CommandInterface
         ?string $answerFormat,
         ?string $csvSeparator,
         array $filters = [],
-        array $resolvedFilters = []
+        array $resolvedFilters = [],
+        array $participantFields = []
     ): array {
         Yii::app()->loadHelper('admin.exportresults');
 
@@ -310,7 +318,7 @@ class SurveyResponsesExport implements CommandInterface
         }
 
         $options = new \FormattingOptions();
-        $options->selectedColumns = array_keys($fieldMap);
+        $options->selectedColumns = array_merge(array_keys($fieldMap), $participantFields);
         $options->responseMinRecord = \SurveyDynamic::model($surveyId)->getMinId();
         $options->responseMaxRecord = \SurveyDynamic::model($surveyId)->getMaxId();
         $options->responseCompletionState = 'all';
@@ -340,6 +348,54 @@ class SurveyResponsesExport implements CommandInterface
             'filename' => 'responses_' . $surveyId . '.' . $meta['extension'],
             'mimeType' => $meta['mimeType'],
         ];
+    }
+
+    /**
+     * Read and validate the participant fields to add after the questions.
+     * Like in the classic export, they can only be exported from a survey that
+     * isn't anonymized and has a participant table, by users who may read its participants.
+     *
+     * @param Request $request
+     * @return string[] Participant table columns, e.g. firstname or attribute_1
+     *
+     * @throws InvalidArgumentException On an invalid field or a survey without participant data
+     * @throws PermissionDeniedException When the user may not read the survey's participants
+     */
+    protected function getParticipantFields(Request $request): array
+    {
+        $requestedFields = $request->getData('participantFields', []);
+        if ($requestedFields === null || $requestedFields === []) {
+            return [];
+        }
+        if (!is_array($requestedFields)) {
+            throw new InvalidArgumentException('Invalid participant fields specified');
+        }
+
+        $surveyId = (int) $this->surveyModel->sid;
+        if (!$this->permission->hasSurveyPermission($surveyId, 'tokens', 'read')) {
+            throw new PermissionDeniedException();
+        }
+        if (
+            $this->surveyModel->anonymized !== 'N'
+            || !$this->surveyModel->hasTokensTable
+            || !\SurveyDynamic::model($surveyId)->hasAttribute('token')
+        ) {
+            throw new InvalidArgumentException('This survey has no participant data to export');
+        }
+
+        $availableFields = array_merge(
+            ['firstname', 'lastname', 'email'],
+            array_keys(getTokenFieldsAndNames($surveyId, true))
+        );
+        $participantFields = [];
+        foreach ($requestedFields as $fieldName) {
+            if (!is_string($fieldName) || !in_array($fieldName, $availableFields, true)) {
+                throw new InvalidArgumentException('Invalid participant field specified');
+            }
+            $participantFields[] = $fieldName;
+        }
+
+        return array_values(array_unique($participantFields));
     }
 
     /**

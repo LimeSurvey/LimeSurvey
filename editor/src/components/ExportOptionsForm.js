@@ -1,16 +1,22 @@
-import { useEffect, useState } from 'react'
-import { Form } from 'react-bootstrap'
+import { useEffect, useMemo, useState } from 'react'
+import { Button, Form } from 'react-bootstrap'
 import { useTranslation } from 'react-i18next'
 import { decodeHTMLEntities, STATES } from 'helpers'
 import { useAppState } from 'hooks'
+import { FormCheck } from 'components/UIComponents'
+
+const NO_PARTICIPANT_FIELDS = []
 
 /**
  * Export options form component for REST API-based export.
  * Handles format selection, language, and answer format.
+ * Participant fields ({ value, label }) are offered under the advanced options;
+ * without any, the advanced options are not shown.
  */
 export const ExportOptionsForm = ({
   surveyLanguage,
   additionalLanguages = '',
+  participantFieldOptions = NO_PARTICIPANT_FIELDS,
   onOptionsChange,
 }) => {
   const { t } = useTranslation()
@@ -22,6 +28,34 @@ export const ExportOptionsForm = ({
   const [language, setLanguage] = useState(surveyLanguage)
   const [answerFormat] = useState('long')
   const [csvSeparator, setCsvSeparator] = useState(',')
+  const [showAdvancedOptions, setShowAdvancedOptions] = useState(false)
+  const [selectedParticipantFields, setSelectedParticipantFields] = useState([])
+
+  // In the order of the options, so the columns follow the list order
+  const participantFields = useMemo(
+    () =>
+      participantFieldOptions
+        .map(({ value }) => value)
+        .filter((value) => selectedParticipantFields.includes(value)),
+    [participantFieldOptions, selectedParticipantFields]
+  )
+  const allParticipantFieldsSelected =
+    participantFieldOptions.length > 0 &&
+    participantFields.length === participantFieldOptions.length
+
+  const toggleParticipantField = (value, checked) => {
+    setSelectedParticipantFields((fields) =>
+      checked ? [...fields, value] : fields.filter((field) => field !== value)
+    )
+  }
+
+  const toggleAllParticipantFields = () => {
+    setSelectedParticipantFields(
+      allParticipantFieldsSelected
+        ? []
+        : participantFieldOptions.map(({ value }) => value)
+    )
+  }
 
   // Build language options from survey language + additional languages
   const languages = surveyLanguage ? [surveyLanguage] : []
@@ -71,6 +105,7 @@ export const ExportOptionsForm = ({
         language,
         answerFormat,
         csvSeparator,
+        participantFields,
       })
     }
   }, [
@@ -79,6 +114,7 @@ export const ExportOptionsForm = ({
     language,
     answerFormat,
     csvSeparator,
+    participantFields,
     onOptionsChange,
   ])
 
@@ -109,7 +145,7 @@ export const ExportOptionsForm = ({
       </div>
 
       <div className="export-options-section">
-        <label className="export-options-label">{t('File formats')}</label>
+        <label className="export-options-label">{t('File format')}</label>
         <div className="export-format-grid">
           {formatRows.map((row, rowIndex) => (
             <div key={rowIndex} className="export-format-row">
@@ -194,6 +230,66 @@ export const ExportOptionsForm = ({
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {participantFieldOptions.length > 0 && (
+        <div className="export-options-section export-advanced-options">
+          <Button
+            variant="link"
+            className="export-advanced-options-toggle"
+            aria-expanded={showAdvancedOptions}
+            aria-controls="export-advanced-options-content"
+            onClick={() => setShowAdvancedOptions((show) => !show)}
+          >
+            <i
+              className={
+                showAdvancedOptions
+                  ? 'ri-arrow-down-s-line'
+                  : 'ri-arrow-right-s-line'
+              }
+              aria-hidden="true"
+            />
+            {t('Advanced options')}
+          </Button>
+          {showAdvancedOptions && (
+            <fieldset
+              id="export-advanced-options-content"
+              className="export-participant-fields"
+            >
+              <legend className="export-options-label">
+                {t('Participant fields')}
+              </legend>
+              <div className="export-format-options">
+                {participantFieldOptions.map((option) => (
+                  <div key={option.value} className="export-participant-field">
+                    <FormCheck
+                      type="checkbox"
+                      id={`participant-field-${option.value}`}
+                      groupName="participantFields"
+                      value={option.value}
+                      label={option.label}
+                      checked={participantFields.includes(option.value)}
+                      update={(checked) =>
+                        toggleParticipantField(option.value, checked)
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+              {participantFieldOptions.length > 1 && (
+                <Button
+                  variant="link"
+                  className="export-participant-fields-toggle-all"
+                  onClick={toggleAllParticipantFields}
+                >
+                  {allParticipantFieldsSelected
+                    ? t('Deselect all')
+                    : t('Select all')}
+                </Button>
+              )}
+            </fieldset>
+          )}
         </div>
       )}
     </div>

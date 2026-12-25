@@ -89,6 +89,7 @@ export const STATES = {
   PERMISSIONS_RELOAD_REQUEST: 'permissions_reload_request',
   HAS_RESPONSES_READ_PERMISSION: 'has_responses_read_permission',
   HAS_RESPONSES_UPDATE_PERMISSION: 'has_responses_update_permission',
+  HAS_PARTICIPANTS_READ_PERMISSION: 'has_participants_read_permission',
   HAS_RESPONSES_LIST_PERMISSION: 'has_responses_list_permission',
   HAS_RESPONSES_CREATE_PERMISSION: 'has_responses_create_permission',
   HAS_RESPONSES_EXPORT_PERMISSION: 'has_responses_export_permission',
@@ -129,6 +130,7 @@ export const EFFECTIVE_PERMISSION_STATES = {
   responsesExport: STATES.HAS_RESPONSES_EXPORT_PERMISSION,
   responsesDelete: STATES.HAS_RESPONSES_DELETE_PERMISSION,
   statisticsRead: STATES.HAS_STATISTICS_READ_PERMISSION,
+  participantsRead: STATES.HAS_PARTICIPANTS_READ_PERMISSION,
 }
 
 export const TUTORIALS = {
