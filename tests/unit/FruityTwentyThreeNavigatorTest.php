@@ -144,4 +144,41 @@ class FruityTwentyThreeNavigatorTest extends TestBaseClass
         $this->assertStringContainsString('ls-move-previous-btn', $previous->item(0)->getAttribute('class'));
         $this->assertStringContainsString('ls-move-next-btn', $next->item(0)->getAttribute('class'));
     }
+
+    /**
+     * The quota page has its own navigator, with "End survey" in the row above the arrows.
+     *
+     * @return void
+     */
+    public function testQuotaPage(): void
+    {
+        \Template::resetInstance();
+        $theme = \Template::getInstance(self::THEME);
+        $surveyInfo = [
+            'surveyUrl' => 'https://example.invalid/survey',
+            'aQuotas' => ['bShowNavigator' => true, 'sQuotaStep' => 'returnfromquota', 'sUrl' => ''],
+            'id' => ['navigator' => 'navigator-container'],
+            'class' => [
+                'navigatorcollbutton' => 'ls-move-previous-btn',
+                'navigatorcolrbutton' => 'ls-move-submit-btn',
+            ],
+        ];
+        $document = new \DOMDocument();
+        @$document->loadHTML(App()->twigRenderer->convertTwigToHtml(
+            "{{ include('./subviews/content/quotas.twig', test) }}",
+            ['test' => ['aSurveyInfo' => $surveyInfo]],
+            $theme
+        ));
+        $xpath = new \DOMXPath($document);
+        $navigator = '//*[@id="navigator-container"][contains(@class, "ls-navigator-arrows")]';
+        $previous = $xpath->query($navigator . '/div/button[contains(@class, "ls-move-previous-btn")]');
+        $endSurvey = $xpath->query($navigator . '/div[contains(@class, "order-first")]/button');
+
+        $this->assertCount(1, $previous);
+        $this->assertSame('Previous', trim($previous->item(0)->textContent));
+        $this->assertSame('returnfromquota', $previous->item(0)->getAttribute('value'));
+        $this->assertCount(1, $endSurvey);
+        $this->assertSame('End survey', trim($endSurvey->item(0)->textContent));
+        $this->assertCount(1, $xpath->query($navigator . '/button[contains(@class, "ls-arrow-next")][@disabled]'));
+    }
 }
