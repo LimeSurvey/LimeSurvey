@@ -1,0 +1,128 @@
+/*
+ * Thank you page: The content is centered in the page. See submit.twig.
+ * For an embedded survey this file is loaded into the website around it: Only match elements of the survey here.
+ * The page rules need the survey page's own structure, which an embedded survey doesn't have.
+ */
+
+/* Page: The content takes the free height, the privacy links stay at the bottom */
+body:has(> article > #dynamicReloadContainer) {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+}
+
+body:has(> article > #dynamicReloadContainer) > article,
+body > article > #dynamicReloadContainer {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+}
+
+body > article > #dynamicReloadContainer > #outerframeContainer {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
+}
+
+body:has(> article > #dynamicReloadContainer) > #datapolicy {
+    flex: 0 0 auto;
+}
+
+/* The survey's own content */
+.completed-text {
+    text-align: center;
+}
+
+.completed-wrapper .completed-heading {
+    margin-bottom: 32px;
+    font-size: 32px;
+    line-height: 1.3;
+    letter-spacing: -0.017em;
+}
+
+/* Only with the default font: Another font chosen in the theme options is kept */
+.font-ibm-sans .completed-text > :is(.completed-heading, h1, h2, h3) {
+    font-family: "IBMPlexSerif", Georgia, serif;
+    font-weight: 600;
+}
+
+.completed-wrapper .completed-Content {
+    margin-bottom: 0;
+    font-size: 16px;
+    letter-spacing: -0.017em;
+}
+
+/* One box around the assessments instead of a table with borders */
+.completed-text .assessment-table {
+    width: fit-content;
+    max-width: 100%;
+    margin: 32px auto 0;
+    padding: 8px 12px;
+    border: 1px solid #6e748c !important;
+    border-radius: 4px;
+    background-color: #f9f9fb;
+    color: #1e1e1e;
+    font-size: 16px;
+    line-height: 24px;
+    letter-spacing: -0.017em;
+}
+
+.completed-text .assessment-table :is(.assessment-heading, .assessments-container, .assessments, .assessments > div) {
+    padding: 0 !important;
+    border: 0 !important;
+}
+
+.completed-text .assessment-table .fw-bold {
+    font-weight: 500 !important;
+}
+
+.completed-text .assessments + .assessments {
+    margin-top: 8px;
+}
+
+/* Links in the color of the theme variation */
+.completed-text .url-wrapper {
+    margin-top: 32px;
+}
+
+.completed-text .url-wrapper + .url-wrapper {
+    margin-top: 12px;
+}
+
+.completed-text .ls-print {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    color: var(--bs-primary);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    letter-spacing: -0.015em;
+    text-decoration: none;
+}
+
+.completed-text .ls-print:hover,
+.completed-text .ls-print:focus {
+    text-decoration: underline;
+}
+
+.completed-text .ls-print > [class^="ri-"] {
+    font-size: 16px;
+    line-height: 1;
+}
+
+.completed-text > .ls-end-url {
+    display: inline-block;
+    max-width: 100%;
+    margin-top: 32px;
+    color: var(--bs-primary);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    letter-spacing: -0.015em;
+    /* A long URL without a description */
+    overflow-wrap: anywhere;
+}
