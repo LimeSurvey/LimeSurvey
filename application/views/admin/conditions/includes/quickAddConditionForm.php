@@ -97,7 +97,7 @@
                         <a class="nav-link" href='#QUICKADD-TOKENATTRS' aria-controls='TOKENATTRS' role='tab' data-bs-toggle='tab'><?php eT('Participant fields'); ?></a>
                     </li>
                     <li role='presentation' class='nav-item target-tab disabled'>
-                        <a class="nav-link" href='#QUICKADD-REGEXP' aria-controls='REGEXP' role='tab' data-bs-toggle='tab'><?php eT('RegExp'); ?></a>
+                        <a class="nav-link disabled" href='#QUICKADD-REGEXP' aria-controls='REGEXP' role='tab' data-bs-toggle='tab' aria-disabled='true' tabindex='-1'><?php eT('RegExp'); ?></a>
                     </li>
                 </ul>
             </div>
