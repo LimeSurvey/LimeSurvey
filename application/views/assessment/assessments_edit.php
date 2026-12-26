@@ -3,7 +3,8 @@
 * Assessments edit
 */
 ?>
-<div id="assesements-edit-add" class="modal fade" role="dialog" aria-modal="true" aria-labelledby="assesements-edit-add-title assesements-edit-add-title-dialogsr" data-bs-focus="false">
+<div id="assesements-edit-add" class="modal fade" role="dialog" aria-modal="true" aria-labelledby="assesements-edit-add-title assesements-edit-add-title-dialogsr" data-bs-focus="false"
+     data-title-add="<?= CHtml::encode(gT('Add assessment rule')) ?>" data-title-edit="<?= CHtml::encode(gT('Edit assessment rule')) ?>">
     <div class="modal-dialog">
         <div class="modal-content">
             <?php echo CHtml::form(["/assessment/insertUpdate/surveyid/$surveyid"], 'post', ['class' => 'form', 'id' => 'assessmentsform', 'name' => 'assessmentsform', 'role' => 'form']); ?>

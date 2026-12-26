@@ -32,6 +32,18 @@ var assessmentTable = '#selector__assessment-table',
 
  */
 
+/**
+ * Set the title of the add/edit rule dialog, which is also its accessible name.
+ *
+ * @param {string} mode "add" or "edit"
+ */
+var setEditAddModalTitle = function(mode){
+    var title = $('#assesements-edit-add').data('title-' + mode);
+    if (title) {
+        $('#assesements-edit-add-title').text(title);
+    }
+};
+
 var bindAction = function(){
 
     $('.action_assessments_deleteModal').on('click.assessments', function(){
@@ -62,6 +74,7 @@ var bindAction = function(){
                         $('#assessmentsform').find('[name='+key+'][value='+value+']').prop('checked',true).trigger('change');
                     }
                 });
+                setEditAddModalTitle('edit');
                 $('#assesements-edit-add').modal('show');
             },
             error: function(err){
@@ -75,6 +88,7 @@ var bindAction = function(){
 
         $('input[name=action]').val('assessmentadd');
 
+        setEditAddModalTitle('add');
         editAddForm.modal('show');
         editAddForm.on('shown.bs.modal',  function removeValues(){
             // We clear only visible input to keep the CSRF token
