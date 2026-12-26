@@ -53,7 +53,7 @@
             "detailpage" => "",
             "href" => '#',
             "htmlclasses" => 'disabled',
-            "extraAttributes" => 'disabled="disabled" onclick="return false;"',
+            "extraAttributes" => 'disabled="disabled" tabindex="-1" aria-disabled="true" onclick="return false;"',
             "download" => false,
             "deactivated" => true
         ];
@@ -130,7 +130,7 @@
                 "detailpage" => "",
                 "href" => '#',
                 "htmlclasses" => 'disabled',
-                "extraAttributes" => 'disabled="disabled" onclick="return false;"',
+                "extraAttributes" => 'disabled="disabled" tabindex="-1" aria-hidden="true" onclick="return false;"',
                 "download" => false,
                 "deactivated" => true
             ];
