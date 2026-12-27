@@ -8,10 +8,16 @@
   align-items: center;
   margin-bottom: 20px;
   @include reg24;
-  p {
+  p,
+  h2 {
     font-size: $font-size-xl;
     font-weight: $font-weight-normal;
     color: $text-black;
+  }
+  // The title is a heading: It keeps the look of the paragraph it replaced
+  h2 {
+    margin: 0 0 1rem;
+    line-height: inherit;
   }
 }
 

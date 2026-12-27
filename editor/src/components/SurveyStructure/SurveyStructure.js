@@ -513,7 +513,9 @@ export const SurveyStructure = () => {
       <div className="survey-structure">
         <div id="survey-menu" className="survey-menu">
           <SideBarHeader className="primary">
-            {t('Structure')}
+            <span role="heading" aria-level={2}>
+              {t('Structure')}
+            </span>
             <div className="d-flex align-items-center gap-2">
               {questionGroups.length > 0 && (
                 <TooltipContainer
@@ -546,6 +548,7 @@ export const SurveyStructure = () => {
                 variant="link"
                 className="p-0 btn-close-lime"
                 data-testid="btn-close-structure"
+                aria-label={t('Close')}
                 onClick={handleClose}
               >
                 <CloseIcon className="text-black fill-current" />

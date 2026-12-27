@@ -177,6 +177,7 @@ export const TopBarActions = ({
     variant: 'light',
     id: 'topbarNavigation',
     title: '',
+    ariaLabel: t('More options'),
   }
   return (
     <>

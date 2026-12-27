@@ -75,6 +75,14 @@
     background: #8146f614;
     border-radius: 5px;
   }
+
+  // A real button, so the keyboard reaches it: It keeps the look of the text
+  .add-question-group-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+  }
 }
 
 .attribute-label {

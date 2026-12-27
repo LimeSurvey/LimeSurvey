@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
+import { format } from 'util'
 import ListGroup from 'react-bootstrap/ListGroup'
 import classNames from 'classnames'
 import Container from 'react-bootstrap/Container'
@@ -41,6 +42,8 @@ export const QuestionTypeSelector = ({
   const listItemRef = useRef(null)
   const [searchedQuestionTypeOrGroup, setSearchedQuestionTypeOrGroup] =
     useState([])
+  // The search field is a combobox, and the question types are its options
+  const listboxId = `${useId()}-question-types`
 
   const filteredItemsLists = (
     canAddQuestions ? getQuestionItemsList() : []
@@ -64,6 +67,17 @@ export const QuestionTypeSelector = ({
     return result
   }, [])
 
+  const filteredItems = filteredItemsLists.flatMap((list) => list.items)
+  // The option chosen with the arrow keys: The focus stays in the search field
+  const activeItem = filteredItems[selectedItemIndex]
+  const getItemId = (item) => `question-type-${item.theme}-item`
+  // Announced after a search, as the list changes without moving the focus
+  const searchResultMessage = !searchTerm
+    ? ''
+    : filteredItems.length
+      ? format(t('%s question types found'), filteredItems.length)
+      : t('No question types found')
+
   useEffect(() => {
     searchInputRef.current?.focus({ preventScroll: true })
 
@@ -82,6 +96,10 @@ export const QuestionTypeSelector = ({
           Math.min(prevSelectedItem + 1, itemsLength - 1)
         )
       } else if (event.key === 'Enter') {
+        // Enter on a button, e.g. "Add question group", only presses that button
+        if (event.target?.closest?.('button')) {
+          return
+        }
         // loop into the items until we find the selected item index.
         let index = 0
         for (let i = 0; i < filteredItemsLists.length; i++) {
@@ -146,9 +164,23 @@ export const QuestionTypeSelector = ({
           <Col key={listGroupIndex + list.title + 'question-type-selector'}>
             <div className="d-flex gap-2  align-items-center">
               {list.icon}
-              <span className="fw-bold m-0 label-s">{list.title}</span>
+              <span
+                className="fw-bold m-0 label-s"
+                id={`${listboxId}-group-${i + listGroupIndex}`}
+              >
+                {list.title}
+              </span>
             </div>
-            <ListGroup className="my-2" variant="flush">
+            <ListGroup
+              className="my-2"
+              variant="flush"
+              role={list.items.length ? 'group' : undefined}
+              aria-labelledby={
+                list.items.length
+                  ? `${listboxId}-group-${i + listGroupIndex}`
+                  : undefined
+              }
+            >
               {list?.items.map((listItem, listItemIndex) => {
                 return (
                   <ListGroup.Item
@@ -177,7 +209,12 @@ export const QuestionTypeSelector = ({
                         : null
                     }
                     data-testid={`question-type-${listItem.theme}`}
-                    id={`question-type-${listItem.theme}-item`}
+                    id={getItemId(listItem)}
+                    role="option"
+                    aria-selected={
+                      selectedItemIndex === offsetIndex + listItemIndex
+                    }
+                    aria-disabled={disableAddingQuestions || undefined}
                   >
                     {/* {listItem.icon} */}
                     <span
@@ -225,9 +262,22 @@ export const QuestionTypeSelector = ({
             inputClass="question-inserter-search"
             className="h-100"
             autoComplete={false}
+            ariaProps={{
+              'role': 'combobox',
+              'aria-label': t('Search for a question type'),
+              'aria-expanded': true,
+              'aria-autocomplete': 'list',
+              'aria-controls': listboxId,
+              'aria-activedescendant': activeItem
+                ? getItemId(activeItem)
+                : undefined,
+            }}
           />
         </div>
       )}
+      <div className="visually-hidden" role="status" aria-live="polite">
+        {searchResultMessage}
+      </div>
       <div ref={listRef} className="list d-flex">
         <div
           style={{ width: '25%', minHeight: '300px' }}
@@ -241,8 +291,9 @@ export const QuestionTypeSelector = ({
               <ListGroup variant="flush">
                 <ListGroup.Item className="add-question-group">
                   <AddIcon className="text-primary fill-current ms-1" />
-                  <span
-                    className="text-primary label-s ms-1"
+                  <button
+                    type="button"
+                    className="add-question-group-button text-primary label-s ms-1"
                     onClick={() =>
                       callBack({
                         type: getQuestionGroupItem().value,
@@ -251,7 +302,7 @@ export const QuestionTypeSelector = ({
                     }
                   >
                     {t('Add question group')}
-                  </span>
+                  </button>
                 </ListGroup.Item>
               </ListGroup>
             )}
@@ -277,7 +328,13 @@ export const QuestionTypeSelector = ({
           </div>
         </div>
 
-        <Container>{renderData(filteredItemsLists)}</Container>
+        <Container
+          id={listboxId}
+          role="listbox"
+          aria-label={t('Question types')}
+        >
+          {renderData(filteredItemsLists)}
+        </Container>
       </div>
     </div>
   )

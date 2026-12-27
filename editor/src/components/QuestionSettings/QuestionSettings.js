@@ -447,6 +447,8 @@ export const QuestionSettings = ({ surveyId }) => {
         <div
           onClick={handleOnQuestionCodeClick}
           className="focused-question-code"
+          role="heading"
+          aria-level={2}
         >
           {t('Question settings')}
         </div>
@@ -483,7 +485,12 @@ export const QuestionSettings = ({ surveyId }) => {
             </TooltipContainer>
           )}
 
-          <Button variant="link" style={{ padding: 0 }} onClick={unFocus}>
+          <Button
+            variant="link"
+            style={{ padding: 0 }}
+            onClick={unFocus}
+            aria-label={t('Close')}
+          >
             <CloseIcon className="text-black fill-current" />
           </Button>
         </div>

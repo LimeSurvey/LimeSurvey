@@ -49,6 +49,8 @@ export const Input = ({
   allowEmpty = true,
   focus,
   maxLength,
+  // Extra attributes for the input itself, e.g. aria-label or a combobox role
+  ariaProps = {},
 }) => {
   const settingIds = useSettingLabelIds(helpText || labelTooltip)
   const inputId = id || settingIds.fieldId
@@ -160,6 +162,7 @@ export const Input = ({
             autoComplete={autoComplete ? 1 : 0}
             autoFocus={focus}
             maxLength={maxLength}
+            {...ariaProps}
           />
         </TooltipContainer>
         {Icon && typeof Icon === 'string' && (

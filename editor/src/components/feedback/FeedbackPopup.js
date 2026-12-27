@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Button, Card, Form } from 'react-bootstrap'
 
 import { useFeedbackForm, useCookieFeedbackStore } from 'hooks'
@@ -16,6 +16,11 @@ export const FeedbackPopup = () => {
 
   const [isFeedbackPopupVisible, setFeedbackPopupVisible] = useState(false)
   const [currentFeedbackType, setCurrentFeedbackType] = useState(null)
+  const popupId = useId()
+  const popupRef = useRef(null)
+  // The element to give the focus back to when a requested popup closes
+  const openerRef = useRef(null)
+  const [isRequested, setIsRequested] = useState(false)
 
   // check if general feedback popup should be shown
   useEffect(() => {
@@ -53,6 +58,9 @@ export const FeedbackPopup = () => {
       const { feedbackType } = event.detail
       if (!shouldShowFeedback(feedbackType)) return
 
+      // Asked for by the user: The focus may move to the popup
+      openerRef.current = document.activeElement
+      setIsRequested(true)
       setCurrentFeedbackType(feedbackType)
       setFeedbackPopupVisible(true)
     }
@@ -67,9 +75,29 @@ export const FeedbackPopup = () => {
     [currentFeedbackType]
   )
 
+  // A popup the user asked for takes the focus. One that shows up on its own
+  // doesn't, so it can't interrupt typing in the editor
+  useEffect(() => {
+    if (isFeedbackPopupVisible && isRequested) {
+      popupRef.current?.focus()
+    }
+  }, [isFeedbackPopupVisible, isRequested])
+
   const handleClose = () => {
     setFeedbackPopupVisible(false)
     setCurrentFeedbackType(null)
+    if (isRequested) {
+      openerRef.current?.focus?.()
+    }
+    openerRef.current = null
+    setIsRequested(false)
+  }
+
+  const handleKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      event.stopPropagation()
+      handleClose()
+    }
   }
 
   const handleOK = () => {
@@ -86,6 +114,13 @@ export const FeedbackPopup = () => {
 
   return (
     <Card
+      ref={popupRef}
+      // Not modal: The editor stays usable while the popup is open
+      role="dialog"
+      aria-labelledby={`${popupId}-title`}
+      aria-describedby={`${popupId}-description`}
+      tabIndex={-1}
+      onKeyDown={handleKeyDown}
       style={{
         position: 'fixed',
         bottom: 60,
@@ -97,20 +132,29 @@ export const FeedbackPopup = () => {
     >
       <Card.Body className="relative">
         <div className="d-flex justify-content-between">
-          <Card.Title as="h2" className="title">
+          <Card.Title as="h2" className="title" id={`${popupId}-title`}>
             {currentConfig.title}
           </Card.Title>
-          <div className="feedback-popup-close-button" onClick={handleClose}>
+          <Button
+            variant="link"
+            className="feedback-popup-close-button p-0 border-0"
+            onClick={handleClose}
+            aria-label={t('Close')}
+          >
             <CloseIcon
               className="text-black fill-current"
               width={28}
               height={28}
             />
-          </div>
+          </Button>
         </div>
-        <div className="mb-4">{currentConfig.description}</div>
+        <div className="mb-4" id={`${popupId}-description`}>
+          {currentConfig.description}
+        </div>
         <div className="feedback-popup-checkbox-container">
           <Form.Check
+            // The id links the label to the checkbox
+            id={`${popupId}-dont-ask-again`}
             label={t("Don't ask again")}
             type="checkbox"
             onClick={handleDontAskAgain}

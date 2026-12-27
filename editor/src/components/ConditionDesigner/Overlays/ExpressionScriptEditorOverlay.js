@@ -87,7 +87,7 @@ export const ExpressionScriptEditorOverlay = ({
   return (
     <div className="condition-designer-overlay">
       <div className="condition-designer-overlay-title">
-        <p>{t('Condition code')}</p>
+        <h2>{t('Condition code')}</h2>
       </div>
       {!readOnly && (
         <p className="condition-designer-overlay-message">

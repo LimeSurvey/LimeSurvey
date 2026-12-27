@@ -1,5 +1,5 @@
 import classNames from 'classnames'
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useId, useState } from 'react'
 import { ToggleButton, ButtonGroup } from 'react-bootstrap'
 
 import {
@@ -43,6 +43,9 @@ export const ToggleButtons = ({
   overlayMessage,
 }) => {
   const [options, setOptions] = useState([])
+  // Radios without a common name are separate tab stops and can't be changed
+  // with the arrow keys
+  const fallbackName = useId()
   const settingIds = useSettingLabelIds(helpText)
   // The permission of the field's area, by default the survey content
   const hasSurveyUpdatePermission = useAreaUpdatePermission()
@@ -118,15 +121,20 @@ export const ToggleButtons = ({
                 <ToggleButton
                   data-testid={`toggleButton-${id}-option-${index}`}
                   // The label is the visible button, but only the hidden input
-                  // gets disabled: Lock the label for keyboard and screen readers
+                  // gets disabled: Lock the label for screen readers
                   aria-disabled={!!(isDisabled || option.disabled)}
-                  tabIndex={isDisabled || option.disabled ? -1 : 0}
+                  // The radio is the tab stop and tells its state: A focusable
+                  // label would be a second stop for the same option
+                  tabIndex={-1}
                   id={`toggleButton-${id}-option-${index}`}
-                  name={name || id || labelText}
+                  name={name || id || labelText || fallbackName}
                   variant="outline-lime-toggle"
                   value={option.value}
                   checked={isChecked(option)}
-                  onClick={() => handleChange(option)}
+                  // On the radio: It gets the keyboard's changes, and a click
+                  // on its label too. A second handler on the label would
+                  // apply every click twice
+                  onChange={() => handleChange(option)}
                   className="toggle-button"
                   disabled={isDisabled || option.disabled}
                   type="radio"

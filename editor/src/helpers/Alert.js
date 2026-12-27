@@ -108,6 +108,8 @@ export const Toast = ({
   toast.custom(
     (t) => (
       <div
+        // role="status" and aria-live, so screen readers announce the toast
+        {...t.ariaProps}
         className={`${className} ${
           t.visible ? 'animate-enter' : 'animate-leave'
         }`}
@@ -145,6 +147,8 @@ export const toastComponent = ({
   toast.custom(
     (t) => (
       <div
+        // role="status" and aria-live, so screen readers announce the toast
+        {...t.ariaProps}
         className={`${className} ${
           t.visible ? 'animate-enter' : 'animate-leave'
         }`}
