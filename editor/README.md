@@ -106,6 +106,7 @@ the browser to the built SPA. The build output in `build/` is served directly â€
 | `npm run eslint`          | Lint the `src/` directory                       |
 | `npm run prettier:format` | Auto-format `src/` with Prettier                |
 | `npm run build-demo`      | Build the standalone demo (no backend required) |
+| `npm run build-release`   | Bump the patch version and rebuild the editor   |
 
 ---
 

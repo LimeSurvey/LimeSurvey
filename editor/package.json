@@ -83,6 +83,7 @@
     "build": "node build.cjs",
     "build-https": "HTTPS=true rsbuild build",
     "build-demo": "PUBLIC_URL=/ REACT_APP_DEV_MODE= REACT_APP_DEMO_MODE=true rsbuild build",
+    "build-release": "npm version patch --no-git-tag-version && npm run build",
     "postbuild": "node scripts/postbuild.js",
     "test": "REACT_APP_DEMO_MODE=true jest --ci",
     "storybook": "REACT_APP_DEV_MODE=true STORYBOOK_DEV=true storybook dev -p 6006",
