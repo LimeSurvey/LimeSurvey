@@ -17,6 +17,9 @@
     /**
      * Outputs a full dump of the current LimeSurvey database
      * @param string $sDbName Database Name
+     * @param bool $bEchoOutput Whether the dump is sent to the browser
+     * @param string|null $sFileName File the dump is written to, null for no file
+     * @return void
      */
 function outputDatabase($sDbName = '', $bEchoOutput = true, $sFileName = null)
 {
@@ -41,11 +44,23 @@ function outputDatabase($sDbName = '', $bEchoOutput = true, $sFileName = null)
         $oFile = null;
     }
     _outputDBData($bAllowExportAllDb, $bEchoOutput, $sFileName, $oFile);
+    $sOutput = "\nSET SQL_MODE = @OLD_SQL_MODE;\n";
+    if ($bEchoOutput) {
+        echo $sOutput;
+    }
     if (!is_null($sFileName) && $oFile !== false) {
+        fwrite($oFile, $sOutput);
         fclose($oFile);
     }
 }
 
+/**
+ * Returns the start of the dump: a description, and the SQL mode the quoted texts of the dump need.
+ *
+ * @param string $sDbName Name of the database
+ * @param bool $bAllowExportAllDb Whether the dump has all tables, not only the ones with the table prefix
+ * @return string
+ */
 function _outputDBDescription($sDbName, $bAllowExportAllDb)
 {
     $sOutput = '--' . "\n";
@@ -55,6 +70,8 @@ function _outputDBDescription($sDbName, $bAllowExportAllDb)
     }
     $sOutput .= '-- Date of Dump: ' . dateShift(gmdate('d-M-Y'), 'd-M-Y') . "\n";
     $sOutput .= '--' . "\n";
+    // The texts are written with backslash escapes, see DbConnection::initConnection()
+    $sOutput .= "SET @OLD_SQL_MODE = @@SQL_MODE, SQL_MODE = REPLACE(@@SQL_MODE, 'NO_BACKSLASH_ESCAPES', '');\n";
     return $sOutput;
 }
 
