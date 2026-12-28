@@ -77,14 +77,50 @@ class LSWebUser extends CWebUser
     }
 
     /**
+     * Whether the session comes from a login to the administration
+     *
+     * The requests of an open editor also write their user into the session, but not the hash of a login.
+     *
+     * @return bool True for the session of a login
+     */
+    public function hasLoginSession()
+    {
+        $hash = hash('sha256', \Yii::app()->getConfig('SessionName') . $this->getName() . $this->getId());
+        return \Yii::app()->session['session_hash'] === $hash;
+    }
+
+    /**
      * End a session that is no valid login to the administration, without ending the new editor
+     *
+     * The page to open after the login is kept: a request of an open editor may have written its user into the session
+     * after that page led to the login page. After a login has ended, the page is from before that login and forgotten.
+     * The PHP session stays open, so such a request cannot do it again before this one has ended.
      *
      * @return void
      */
     public function endInvalidSession()
     {
+        $returnUrl = empty(\Yii::app()->session['session_hash']) ? $this->getState('__returnUrl') : null;
         DI::getContainer()->get(AuthenticationTokenSimple::class)->clearSessionExceptTokens();
-        \Yii::app()->session->close();
+        if ($returnUrl !== null) {
+            $this->setReturnUrl($returnUrl);
+        }
+    }
+
+    /**
+     * Remember the requested page, to open it after the login
+     *
+     * Not a background request: its answer is usually no complete page.
+     *
+     * @return void
+     */
+    public function rememberRequestedPage()
+    {
+        $request = \Yii::app()->request;
+        if ($request->isAjaxRequest || $request->getQuery('ajax')) {
+            return;
+        }
+        $this->setReturnUrl($request->requestUri);
     }
 
     /**

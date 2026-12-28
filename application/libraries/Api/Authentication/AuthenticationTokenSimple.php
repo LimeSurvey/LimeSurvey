@@ -38,6 +38,12 @@ class AuthenticationTokenSimple implements AuthenticationInterface
     /** @var int Lifetime of editor tokens in seconds if the configured one is not positive */
     private const DEFAULT_EDITOR_TOKEN_LIFETIME = 7200;
 
+    /**
+     * @var int Longest session lifetime in seconds: 1 year. The database stores the expiry time as a 32-bit integer,
+     * which ends in 2038
+     */
+    public const MAX_SESSION_LIFETIME = 31536000;
+
     protected SessionUtil $sessionUtil;
     protected FormatterDateTimeToJson $formatterDateTimeToJson;
 
@@ -307,7 +313,9 @@ class AuthenticationTokenSimple implements AuthenticationInterface
             return time() + self::API_TOKEN_LIFETIME;
         }
         $lifetime = (int) Yii::app()->getConfig('iSessionExpirationTime');
-        return time() + ($lifetime > 0 ? $lifetime : self::DEFAULT_EDITOR_TOKEN_LIFETIME);
+        return time() + ($lifetime > 0
+            ? min($lifetime, self::MAX_SESSION_LIFETIME)
+            : self::DEFAULT_EDITOR_TOKEN_LIFETIME);
     }
 
     /**

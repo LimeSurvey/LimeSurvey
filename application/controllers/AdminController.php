@@ -141,7 +141,7 @@ class AdminController extends LSYii_Controller
                                     Yii::app()->session['redirect_after_login'] = $this->createUrl('/');
                 }
 
-                App()->user->setReturnUrl(App()->request->requestUri);
+                App()->user->rememberRequestedPage();
 
                 // If this is an ajax call, don't redirect, but echo login modal instead
                 $isAjax = Yii::app()->request->isAjaxRequest;
@@ -154,19 +154,21 @@ class AdminController extends LSYii_Controller
 
                 $this->redirect(array('/admin/authentication/sa/login'));
             } elseif (!empty($this->user_id) && $action != "remotecontrol") {
-                if (Yii::app()->session['session_hash'] != hash('sha256', Yii::app()->getConfig('SessionName') . Yii::app()->user->getName() . Yii::app()->user->getId())) {
+                if (!App()->user->hasLoginSession()) {
                     // The editor may still be in use, so only a logout ends it
                     if ($action === 'authentication' && App()->request->getParam('sa') === 'logout') {
                         App()->user->releaseEditorTokens();
                     }
                     App()->user->endInvalidSession();
+                    if ($action !== 'authentication') {
+                        App()->user->rememberRequestedPage();
+                    }
                     // An open editor may cause such a session at any time, also after the login form was opened
                     $isLoginFormSubmitted = $action === 'authentication'
                         && App()->request->getPost('login_submit') !== null;
                     if (!$isLoginFormSubmitted) {
                         $this->redirect(array('/admin/authentication/sa/login'));
                     }
-                    App()->session->open();
                     $this->user_id = null;
                     $this->sessioncontrol();
                 }

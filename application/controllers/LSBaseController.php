@@ -93,7 +93,7 @@ class LSBaseController extends LSYii_Controller
      * TODO: check the dbupdate mechanism, do we really want to check db update before every action??
      *
      * @access public
-     * @param string $action
+     * @param string $action The requested action
      * @return void
      * @throws CException
      * @throws CHttpException
@@ -120,7 +120,7 @@ class LSBaseController extends LSYii_Controller
                     Yii::app()->session['redirect_after_login'] = $this->createUrl('/');
                 }
 
-                App()->user->setReturnUrl(App()->request->requestUri);
+                App()->user->rememberRequestedPage();
 
                 // If this is an ajax call, don't redirect, but answer with HTTP 401 and the "logged out" modal
                 $isAjax = Yii::app()->request->isAjaxRequest || !empty($_GET['ajax']);
@@ -133,12 +133,9 @@ class LSBaseController extends LSYii_Controller
 
                 $this->redirect(array('/admin/authentication/sa/login'));
             } elseif (!empty($this->userId) && $action != "remotecontrol") {
-                /** @var LSUserIdentity */
-                $user = Yii::app()->user;
-                /** @var string */
-                $hash = hash('sha256', Yii::app()->getConfig('SessionName') . $user->getName() . $user->getId());
-                if (Yii::app()->session['session_hash'] != $hash) {
+                if (!App()->user->hasLoginSession()) {
                     App()->user->endInvalidSession();
+                    App()->user->rememberRequestedPage();
                     $this->redirect(array('/admin/authentication/sa/login'));
                 }
             }

@@ -23,12 +23,22 @@ class EditorLinkController extends LSYii_Controller
     /**
      * Create react auth key cookie and redirect.
      *
+     * Without a valid login to the administration, the user first has to log in: a token would give access again after
+     * the login ended.
+     *
+     * @param string $action Not used, there is only one action
      * @return void
      */
     public function run($action)
     {
-        if (App()->user->isGuest) {
-            throw new CHttpException(403, 'Access denied');
+        // Reading the ID also ends the login of a disabled user, or from before a password change
+        if (empty(App()->user->getId()) || !App()->user->hasLoginSession()) {
+            App()->user->endInvalidSession();
+            if (!App()->session->isStarted) {
+                App()->session->open();
+            }
+            App()->user->setReturnUrl(App()->request->requestUri);
+            $this->redirect(['/admin/authentication/sa/login']);
         }
 
         $this->setAuthenticationInitCookie();
