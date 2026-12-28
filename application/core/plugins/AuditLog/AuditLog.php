@@ -303,8 +303,8 @@ class AuditLog extends \LimeSurvey\PluginManager\PluginBase
                 $newValue = $oModel->$aFieldName;
                 $isChanged = $oModel->isAttributeModifiedFromStored($aFieldName);
                 if ($isChanged && in_array($aFieldName, $aEncryptedFields)) {
-                    // The old value is encrypted, so compare and log the new value encrypted as well
-                    $newValue = LSActiveRecord::encryptSingle($newValue);
+                    // The old value is encrypted, so compare and log the new value the way it will be stored
+                    $newValue = App()->sodium->encrypt($newValue);
                     $isChanged = (string) $oldValue !== (string) $newValue;
                 } elseif ($isChanged && preg_match('/^(decimal|numeric)/i', (string) $oldvalues->getTableSchema()->getColumn($aFieldName)->dbType)) {
                     $isChanged = $this->trimPaddingZeros($oldValue) !== $this->trimPaddingZeros($newValue);
@@ -333,14 +333,15 @@ class AuditLog extends \LimeSurvey\PluginManager\PluginBase
     }
 
     /**
-     * Removes the padding zeros a number is stored with: "5.0000000000" becomes "5"
+     * Writes a number without padding zeros, so the same numbers can be compared as text:
+     * "5.0000000000" and "05" become "5", ".5" becomes "0.5"
      *
      * @param string|int|float|null $number The stored or submitted number
      * @return string The number without padding zeros
      */
     private function trimPaddingZeros($number)
     {
-        $number = (string) $number;
+        $number = preg_replace(['/^(-?)\./', '/^(-?)0+(?=\d)/'], ['${1}0.', '$1'], (string) $number);
         return strpos($number, '.') === false ? $number : rtrim(rtrim($number, '0'), '.');
     }
 

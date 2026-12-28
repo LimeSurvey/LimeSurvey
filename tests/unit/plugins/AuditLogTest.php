@@ -328,24 +328,36 @@ class AuditLogTest extends TestBaseClass
         $this->assertSame([$column => $oldAnswer], json_decode($rows[0]['oldvalues'], true));
         $this->assertSame([$column => $newAnswer], json_decode($rows[0]['newvalues'], true));
 
+        // A removed answer is logged the way it is stored
+        $lastLogId = $this->getLastLogId();
+        $service->update($surveyId, $responseId, [$column => '']);
+        $this->assertSame('', \Response::model($surveyId)->findByPk($responseId)->$column);
+        $rows = $this->getLogRowsAfter($lastLogId);
+        $this->assertCount(1, $rows);
+        $this->assertSame([$column => $newAnswer], json_decode($rows[0]['oldvalues'], true));
+        $this->assertSame([$column => ''], json_decode($rows[0]['newvalues'], true));
+
         $this->deleteSurvey($surveyId);
     }
 
     /**
      * A number is stored with padding zeros, saving the same number in the new survey editor is not logged.
      *
+     * @dataProvider sameNumbers
+     * @param string $number The number before the edit
+     * @param string $sameNumber The same number as entered in the editor
      * @return void
      */
-    public function testNumberUpdateInNewEditorIsLoggedOnlyIfChanged()
+    public function testNumberUpdateInNewEditorIsLoggedOnlyIfChanged($number, $sameNumber)
     {
         self::importSurvey(self::$surveysFolder . '/limesurvey_survey_563168.lss');
         $surveyId = (int) self::$surveyId;
         $column = 'Q' . \Question::model()->findByAttributes(['sid' => $surveyId, 'title' => 'q1'])->qid;
-        $responseId = $this->activateSurveyWithResponse($surveyId, [$column => '5']);
+        $responseId = $this->activateSurveyWithResponse($surveyId, [$column => $number]);
         $service = DI::getContainer()->get(SurveyResponseService::class);
         $lastLogId = $this->getLastLogId();
 
-        $service->update($surveyId, $responseId, [$column => '5']);
+        $service->update($surveyId, $responseId, [$column => $sameNumber]);
         $this->assertSame([], $this->getLogRowsAfter($lastLogId));
 
         $service->update($surveyId, $responseId, [$column => '50']);
@@ -354,6 +366,22 @@ class AuditLogTest extends TestBaseClass
         $this->assertSame([$column => '50'], json_decode($rows[0]['newvalues'], true));
 
         $this->deleteSurvey($surveyId);
+    }
+
+    /**
+     * Provides different ways to enter the same number.
+     *
+     * @return array[] Number and the same number as entered in the editor
+     */
+    public function sameNumbers(): array
+    {
+        return [
+            'unchanged' => ['5', '5'],
+            'leading zero' => ['5', '05'],
+            'negative with leading zero' => ['-5', '-05'],
+            'no digit before the point' => ['0.5', '.5'],
+            'zero' => ['0', '0.0'],
+        ];
     }
 
     /**
