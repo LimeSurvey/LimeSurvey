@@ -696,34 +696,37 @@ class LabelSetServiceTest extends TestBaseClass
         $service->pluginPermissions = [(int)$adminSet->lid => true, (int)$ownSet->lid => false];
 
         $this->assertSame(['plugin grants'], array_keys($this->onlyTestSets($service->getLabelSets([], true))));
+        // The save button only follows the default rules: The user owns a set
         $this->assertTrue($service->hasUpdatableLabelSet());
     }
 
     /**
-     * With a permission plugin, the editor's permission request asks it per set, but stops at the
-     * first set the user may overwrite and starts with the sets the default rules allow.
+     * The editor's permission request runs on every load, so it doesn't ask permission plugins
+     * per set: With many label sets and a plugin such as LDAP, that slowed down opening the
+     * editor. Only the default rules apply there; the overwrite list still asks the plugins.
      *
      * @return void
      */
-    public function testUpdatableCheckWithPluginsStopsAtTheFirstSet(): void
+    public function testUpdatableCheckDoesntAskPlugins(): void
     {
-        $this->createLabelSet('admin set');
+        $adminSet = $this->createLabelSet('admin set');
         \Yii::app()->user->setId(self::$users['creator']->uid);
-        $ownSet = $this->createLabelSet('own set');
         $service = new class (\LabelSet::model(), \Permission::model(), \Yii::app()) extends LabelSetService {
+            /** @var array<int, bool> Plugin decisions keyed by label set id */
+            public array $pluginPermissions = [];
             /** @var int[] Label set ids the fake plugin was asked about */
             public array $askedLids = [];
 
             /**
-             * The fake plugin doesn't decide, it only records the question.
+             * The decision of the fake plugin, which also records the question.
              *
              * @param int $lid Label set id
-             * @return bool|null Always null
+             * @return bool|null The decision, null when the plugin doesn't decide
              */
             protected function getPluginPermission(int $lid): ?bool
             {
                 $this->askedLids[] = $lid;
-                return null;
+                return $this->pluginPermissions[$lid] ?? null;
             }
 
             /**
@@ -736,9 +739,17 @@ class LabelSetServiceTest extends TestBaseClass
                 return true;
             }
         };
+        $service->pluginPermissions = [(int)$adminSet->lid => true];
 
+        // The creator owns no set: The plugin's grant only shows in the overwrite list
+        $this->assertFalse($service->hasUpdatableLabelSet());
+        $this->assertSame([], $service->askedLids);
+        $this->assertSame(['admin set'], array_keys($this->onlyTestSets($service->getLabelSets([], true))));
+
+        $this->createLabelSet('own set');
+        $service->askedLids = [];
         $this->assertTrue($service->hasUpdatableLabelSet());
-        $this->assertSame([(int)$ownSet->lid], $service->askedLids);
+        $this->assertSame([], $service->askedLids);
     }
 
     /**

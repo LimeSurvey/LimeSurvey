@@ -144,13 +144,15 @@ class LabelSetService
     }
 
     /**
-     * Whether the current user may overwrite at least one label set.
+     * Whether the current user may overwrite at least one label set, to show the editor's save button.
      *
-     * The editor asks for it on every load. Without permission plugins, it is one query
-     * however many label sets there are. With plugins, they are asked per set until one set
-     * qualifies, starting with the sets the default rules allow.
+     * The editor asks for it on every load, so it is one query however many label sets there are.
+     * Permission plugins (beforeHasPermission) aren't asked here: They can only be asked per set,
+     * which slows down opening the editor on installs with many label sets and a plugin such as
+     * LDAP, even for users who never use label sets. Only the default rules apply. The overwrite
+     * list and overwrite() still ask the plugins.
      *
-     * @return bool True when there is a label set the user may overwrite
+     * @return bool True when the default rules allow the user to overwrite at least one label set
      */
     public function hasUpdatableLabelSet(): bool
     {
@@ -158,34 +160,13 @@ class LabelSetService
             return $this->labelSet->exists();
         }
         [$updateCondition, $params] = $this->getDefaultUpdateCondition();
-        $db = $this->app->db;
-
-        if (!$this->hasPermissionPlugins()) {
-            $lid = $db->createCommand()
-                ->select('ls.lid')
-                ->from('{{labelsets}} ls')
-                ->where($updateCondition, $params)
-                ->limit(1)
-                ->queryScalar();
-            return $lid !== false;
-        }
-
-        // Streamed, so the loop can stop at the first set without reading the others
-        $reader = $db->createCommand()
-            ->select(['ls.lid', '(CASE WHEN ' . $updateCondition . ' THEN 1 ELSE 0 END) AS defaultupdate'])
+        $lid = $this->app->db->createCommand()
+            ->select('ls.lid')
             ->from('{{labelsets}} ls')
-            ->order(['defaultupdate DESC', 'ls.lid'])
-            ->query($params);
-        try {
-            foreach ($reader as $row) {
-                if ($this->getPluginPermission((int)$row['lid']) ?? (bool)$row['defaultupdate']) {
-                    return true;
-                }
-            }
-        } finally {
-            $reader->close();
-        }
-        return false;
+            ->where($updateCondition, $params)
+            ->limit(1)
+            ->queryScalar();
+        return $lid !== false;
     }
 
     /**

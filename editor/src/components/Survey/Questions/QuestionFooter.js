@@ -51,7 +51,8 @@ export const QuestionFooter = ({
   const [permissions] = useAppState(STATES.USER_PERMISSIONS)
   const surveyLanguages = survey?.languages ?? NO_LANGUAGES
 
-  // Resolved by the backend, incl. per label set update rights
+  // Resolved by the backend, incl. per label set update rights (permission
+  // plugins are only asked by the overwrite list, see hasUpdatableLabelSet)
   const canCreateLabelSet = !!permissions?.effective?.labelSetsCreate
   const canUpdateLabelSet = !!permissions?.effective?.labelSetsUpdate
   // Label sets are only supported for list/multiple choice style questions for now, and not

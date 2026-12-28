@@ -83,8 +83,10 @@ class UserPermission implements CommandInterface
      * Whether the user may save the question editor's answers as a new label set,
      * or overwrite at least one existing label set.
      *
-     * Update rights can also be granted per label set (or by a plugin), and the global
-     * right is no use without a set to overwrite, so the sets are checked like the overwrite list.
+     * Update rights can also be granted per label set, and the global right is no use without
+     * a set to overwrite, so the sets are checked as well: In one query, without asking
+     * permission plugins per set, as this runs on every editor load (see
+     * LabelSetService::hasUpdatableLabelSet()).
      *
      * @return array<string, bool> "labelSetsCreate" and "labelSetsUpdate", true when the user may do it
      */
