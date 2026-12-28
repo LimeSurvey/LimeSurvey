@@ -195,11 +195,68 @@ class LSETwigViewRendererTest extends TestBaseClass
         $this->assertStringNotContainsString('bounceaccount', $output);
     }
 
+    /**
+     * A theme can render the Twig question views with doRender().
+     *
+     * @return void
+     */
+    public function testDoRenderInSandboxRendersTwigQuestionView()
+    {
+        $output = $this->renderInSandboxWithDoRender('/survey/questions/question_help/help', ['message' => 'Help text']);
+
+        $this->assertStringContainsString('Help text', $output);
+    }
+
+    /**
+     * A theme gets an error when it passes the name of a PHP view to doRender().
+     *
+     * @dataProvider phpViewProvider
+     * @param string $view the name of an existing PHP view
+     * @return void
+     */
+    public function testDoRenderInSandboxRefusesPhpViews($view)
+    {
+        $this->assertFileExists(\Yii::getPathOfAlias('application.views') . $view . '.php');
+
+        $this->expectException(\Twig\Error\RuntimeError::class);
+        $this->expectExceptionMessage("Can't find the Twig question view: " . $view);
+        $this->renderInSandboxWithDoRender($view, ['classes' => '', 'questionHelp' => 'Help text']);
+    }
+
+    /**
+     * Returns PHP views inside and outside of the question views folder.
+     *
+     * @return array<string,string[]>
+     */
+    public function phpViewProvider()
+    {
+        return [
+            'question view' => ['/survey/questions/question_help/questionhelp'],
+            'admin view' => ['/responses/browsetimerow_view'],
+        ];
+    }
+
     public function testModelIterationIsNotRestrictedOutsideTwigRendering()
     {
         $attributes = iterator_to_array(\Survey::model()->findByPk(self::$surveyId));
         $this->assertArrayHasKey('sid', $attributes);
         $this->assertArrayHasKey('bounceaccountpass', $attributes);
+    }
+
+    /**
+     * Calls doRender() from a sandboxed template, like a survey theme does.
+     *
+     * @param string $view the name of the view passed to doRender()
+     * @param array $data the data passed to doRender()
+     * @return string the rendered html
+     */
+    private function renderInSandboxWithDoRender($view, array $data)
+    {
+        \Yii::app()->loadHelper('qanda');
+        return \Yii::app()->twigRenderer->convertTwigToHtml(
+            '{{ doRender(view, data) }}',
+            ['view' => $view, 'data' => $data + ['bIsThemeEditor' => true]]
+        );
     }
 
     /**
