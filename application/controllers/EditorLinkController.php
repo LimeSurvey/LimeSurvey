@@ -21,14 +21,20 @@ class EditorLinkController extends LSYii_Controller
     public const REACT_APP_BASE_PATH = '/editor/#/';
 
     /**
-     * Create react auth key cookie and redirect.
+     * Create react auth key cookie and redirect, without a login to the login page.
      *
+     * @param string $action Not used, there is only one action
      * @return void
      */
     public function run($action)
     {
-        if (App()->user->isGuest) {
-            throw new CHttpException(403, 'Access denied');
+        // The session of an editor request is not enough: it can outlive a logout
+        if (!App()->user->hasLoginSession()) {
+            if (!App()->user->isGuest) {
+                App()->session->clear();
+            }
+            App()->user->setReturnUrl(App()->request->requestUri);
+            $this->redirect(['/admin/authentication/sa/login']);
         }
 
         $this->setAuthenticationInitCookie();
@@ -62,7 +68,8 @@ class EditorLinkController extends LSYii_Controller
         $authTokenSimple = $diContainer->get(
             AuthenticationTokenSimple::class
         );
-        $session = $authTokenSimple->createSession(
+        $session = $authTokenSimple->createEditorSession(
+            App()->user->getId(),
             App()->session['user']
         );
 

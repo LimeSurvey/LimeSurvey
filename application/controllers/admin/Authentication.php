@@ -435,11 +435,19 @@ class Authentication extends SurveyCommonAction
     }
 
     /**
-     * Logout user
+     * Log the user out, also from the new editor in all browsers
      * @return void
      */
     public function logout()
     {
+        // First, as a plugin may end the request during the logout. An editor that another user left open in this
+        // browser may have replaced the ID in the session, but not the name
+        $user = User::model()->findByAttributes(['users_name' => App()->user->getName()]);
+        $authentication = \LimeSurvey\DI::getContainer()
+            ->get(\LimeSurvey\Api\Authentication\AuthenticationTokenSimple::class);
+        foreach (array_unique([(int) App()->session['loginID'], (int) ($user->uid ?? 0)]) as $userId) {
+            $authentication->releaseEditorSessions($userId);
+        }
         App()->user->logout();
         App()->user->setFlash('loginmessage', gT('Logout successful.'));
         $this->getController()->redirect(array('/admin/authentication/sa/login'));

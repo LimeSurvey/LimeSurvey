@@ -69,7 +69,9 @@ export const persistOptions = {
       return (
         defaultShouldDehydrateQuery(query) &&
         query.meta &&
-        query.meta.persist === true
+        query.meta.persist === true &&
+        // Shown before the server accepted the login: it may have ended
+        query.queryKey[1] !== STATES.TOPBAR_CONFIG
       )
     },
   },
