@@ -10,8 +10,10 @@ permissions:
 
 jobs:
   label-review:
-    # Only an approval by a human reviewer counts, not one by a bot like CodeRabbit
-    if: github.event.review.state == 'approved' && github.event.review.user.type != 'Bot'
+    # Only a review by a human reviewer counts, not one by a bot like CodeRabbit
+    if: >
+      (github.event.review.state == 'approved' || github.event.review.state == 'changes_requested')
+      && github.event.review.user.type != 'Bot'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -22,6 +24,14 @@ jobs:
           pr=${{ github.event.pull_request.number }}
           repo=${{ github.repository }}
 
-          echo "PR #${pr} approved, updating labels"
+          state=${{ github.event.review.state }}
+
+          echo "PR #${pr} review state is '${state}', updating labels"
           gh api "repos/${repo}/issues/${pr}/labels/Needs%20code%20review" --method DELETE || true
-          gh api "repos/${repo}/issues/${pr}/labels" -f "labels[]=Code review done" --method POST || true
+          if [ "$state" = "approved" ]; then
+            gh api "repos/${repo}/issues/${pr}/labels/Needs%20update%20by%20author" --method DELETE || true
+            gh api "repos/${repo}/issues/${pr}/labels" -f "labels[]=Code review done" --method POST || true
+          else
+            gh api "repos/${repo}/issues/${pr}/labels/Code%20review%20done" --method DELETE || true
+            gh api "repos/${repo}/issues/${pr}/labels" -f "labels[]=Needs update by author" --method POST || true
+          fi
