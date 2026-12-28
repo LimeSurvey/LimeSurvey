@@ -10,6 +10,27 @@ import {
 export const idColumnKey = 'id'
 export const completedColumnKey = 'completed'
 
+// The ID column fits its header and IDs of up to 8 digits: The table's default width
+// of 200px left most of it empty. Widths are without the cell padding.
+const ID_COLUMN_MIN_SIZE = 88
+// The pin and sort icons and the resize handle at the header's right edge, plus a gap
+const HEADER_ICONS_WIDTH = 44
+// A generous character width of the header font, so that longer translations of "ID",
+// e.g. "Identifiant (ID)", aren't cut off
+const HEADER_CHARACTER_WIDTH = 9
+
+/**
+ * The default width of the ID column, as narrow as its header and IDs allow. It is also
+ * the column's minimum, so the icons never cover the header; it can still be widened.
+ * @param {string} headerText The translated header of the column.
+ * @returns {number} The width in pixels, without the cell padding.
+ */
+export const getIdColumnSize = (headerText = '') =>
+  Math.max(
+    ID_COLUMN_MIN_SIZE,
+    headerText.trim().length * HEADER_CHARACTER_WIDTH + HEADER_ICONS_WIDTH
+  )
+
 export const getInitialColumnVisibility = (columns) =>
   Object.fromEntries(
     columns
@@ -62,11 +83,15 @@ export const generateColumns = (surveyQuestions, survey, timingFields = []) => {
   }
 
   const datestamp = survey.datestamp
+  const idHeader = t('ID')
+  const idColumnSize = getIdColumnSize(idHeader)
 
   columns.push({
     id: idColumnKey,
     accessorKey: idColumnKey,
-    header: t('ID'),
+    header: idHeader,
+    size: idColumnSize,
+    minSize: idColumnSize,
     meta: {
       survey,
       filterType: rangeFilter,
