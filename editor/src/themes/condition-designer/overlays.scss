@@ -16,8 +16,9 @@
   }
   // The title is a heading: It keeps the look of the paragraph it replaced
   h2 {
-    margin: 0 0 1rem;
-    line-height: inherit;
+    margin: 0;
+    padding: 0;
+    line-height: $line-height-28;
   }
 }
 

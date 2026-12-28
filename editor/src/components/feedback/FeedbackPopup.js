@@ -59,7 +59,10 @@ export const FeedbackPopup = () => {
       if (!shouldShowFeedback(feedbackType)) return
 
       // Asked for by the user: The focus may move to the popup
-      openerRef.current = document.activeElement
+      // A request while the popup is open and focused keeps the first opener
+      if (!popupRef.current?.contains(document.activeElement)) {
+        openerRef.current = document.activeElement
+      }
       setIsRequested(true)
       setCurrentFeedbackType(feedbackType)
       setFeedbackPopupVisible(true)

@@ -59,6 +59,16 @@ describe('FeedbackPopup', () => {
     expect(screen.getByRole('button', { name: 'Opener' })).toHaveFocus()
   })
 
+  test('Should keep the first opener when requested again while focused', async () => {
+    const user = userEvent.setup()
+    await openPopup()
+    act(() => FeedbackEventHandler.requestFeedback(FEEDBACK_TYPES.SHARING))
+
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+
+    expect(screen.getByRole('button', { name: 'Opener' })).toHaveFocus()
+  })
+
   test('Should close with the Escape key', async () => {
     const user = userEvent.setup()
     await openPopup()
