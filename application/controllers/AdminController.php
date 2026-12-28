@@ -155,20 +155,16 @@ class AdminController extends LSYii_Controller
                 $this->redirect(array('/admin/authentication/sa/login'));
             } elseif (!empty($this->user_id) && $action != "remotecontrol") {
                 if (!App()->user->hasLoginSession()) {
-                    // The editor may still be in use, so only a logout ends it
-                    if ($action === 'authentication' && App()->request->getParam('sa') === 'logout') {
-                        App()->user->releaseEditorTokens();
+                    $isAuthentication = $action === 'authentication';
+                    // The logout tells plugins the user, and also ends the editor
+                    if (!$isAuthentication || App()->request->getParam('sa') !== 'logout') {
+                        App()->user->endInvalidSession();
                     }
-                    App()->user->endInvalidSession();
-                    if ($action !== 'authentication') {
+                    if (!$isAuthentication) {
                         App()->user->rememberRequestedPage();
-                    }
-                    // An open editor may cause such a session at any time, also after the login form was opened
-                    $isLoginFormSubmitted = $action === 'authentication'
-                        && App()->request->getPost('login_submit') !== null;
-                    if (!$isLoginFormSubmitted) {
                         $this->redirect(array('/admin/authentication/sa/login'));
                     }
+                    // An open editor may cause such a session at any time, also between the steps of a login
                     $this->user_id = null;
                     $this->sessioncontrol();
                 }

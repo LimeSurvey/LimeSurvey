@@ -1,6 +1,7 @@
 <?php
 
 use LimeSurvey\Api\Authentication\AuthenticationTokenSimple;
+use LimeSurvey\Api\Authentication\SessionUtil;
 use LimeSurvey\DI;
 
 /**
@@ -92,35 +93,41 @@ class LSWebUser extends CWebUser
     /**
      * End a session that is no valid login to the administration, without ending the new editor
      *
-     * The page to open after the login is kept: a request of an open editor may have written its user into the session
-     * after that page led to the login page. After a login has ended, the page is from before that login and forgotten.
+     * Without a login, only the user is removed: a request of an open editor may have written it into the session at
+     * any time, e.g. between the steps of a login or while the browser is used for a survey. After a login has ended,
+     * everything is removed, also the page to open after the login: it is from before that login.
      * The PHP session stays open, so such a request cannot do it again before this one has ended.
      *
      * @return void
      */
     public function endInvalidSession()
     {
-        $returnUrl = empty(\Yii::app()->session['session_hash']) ? $this->getState('__returnUrl') : null;
-        DI::getContainer()->get(AuthenticationTokenSimple::class)->clearSessionExceptTokens();
-        if ($returnUrl !== null) {
-            $this->setReturnUrl($returnUrl);
+        $container = DI::getContainer();
+        if (empty(\Yii::app()->session['session_hash'])) {
+            $container->get(SessionUtil::class)->removeUser();
+            return;
         }
+        $container->get(AuthenticationTokenSimple::class)->clearSessionExceptTokens();
     }
 
     /**
      * Remember the requested page, to open it after the login
      *
-     * Not a background request: its answer is usually no complete page.
+     * Not a background request: its answer is usually no complete page. Not a submitted form either: its address may
+     * only accept a form, and the content of the form is lost. The new editor adds "editorEnded" when it ends by
+     * itself. The user did not ask for that page, so it does not replace one they opened in another tab.
      *
      * @return void
      */
     public function rememberRequestedPage()
     {
         $request = \Yii::app()->request;
-        if ($request->isAjaxRequest || $request->getQuery('ajax')) {
+        if ($request->isPostRequest || $request->isAjaxRequest || $request->getQuery('ajax')) {
             return;
         }
-        $this->setReturnUrl($request->requestUri);
+        if (!$request->getQuery('editorEnded') || !$this->hasState('__returnUrl')) {
+            $this->setReturnUrl($request->requestUri);
+        }
     }
 
     /**

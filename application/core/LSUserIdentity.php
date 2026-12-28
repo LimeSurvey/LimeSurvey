@@ -236,6 +236,11 @@ class LSUserIdentity extends CUserIdentity
         return $this->user;
     }
 
+    /**
+     * Log the user in and set up the session.
+     *
+     * @return void
+     */
     protected function postLogin()
     {
         $user = $this->getUser();
@@ -260,6 +265,8 @@ class LSUserIdentity extends CUserIdentity
         Yii::app()->session['questionselectormode'] = $user->questionselectormode;
         Yii::app()->session['dateformat'] = $user->dateformat;
         Yii::app()->session['session_hash'] = hash('sha256', Yii::app()->getConfig('SessionName') . $user->users_name . $user->uid);
+        // Set again when the editor is used in this login
+        unset(Yii::app()->session[\LimeSurvey\Api\Authentication\AuthenticationTokenSimple::SESSION_EDITOR_LOGIN_KEY]);
 
         // Perform language settings
         if (

@@ -2,8 +2,12 @@ import { useEffect, useLayoutEffect } from 'react'
 import { useIsRestoring, useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 
-import { UNSAVED_CHANGES_LOST_KEY } from 'helpers/constants/constants'
+import {
+  EDITOR_SHOWN_KEY,
+  UNSAVED_CHANGES_LOST_KEY,
+} from 'helpers/constants/constants'
 import { useAuthCheck } from 'hooks'
+import { queryClient } from 'queryClient'
 
 import { SwalAlert, URLS } from '../helpers'
 import { FullPageMessage } from './UIComponents/FullPageMessage/FullPageMessage'
@@ -33,7 +37,13 @@ export const AuthGate = ({ children }) => {
       return
     }
 
-    const redirect = () => window.location.assign(loginUrl)
+    // The user did not ask for this page if an open editor ends: the server then
+    // keeps a page the user opened in another tab, to show it after the login
+    const isEditorEnded = queryClient.getQueryData([EDITOR_SHOWN_KEY]) === true
+    const redirectUrl = isEditorEnded
+      ? loginUrl + (surveyId ? '&' : '?') + 'editorEnded=1'
+      : loginUrl
+    const redirect = () => window.location.assign(redirectUrl)
     const timeoutId = setTimeout(redirect)
     // The back button can restore this page as it was left, already redirected
     window.addEventListener('pageshow', redirect)
@@ -41,7 +51,7 @@ export const AuthGate = ({ children }) => {
       clearTimeout(timeoutId)
       window.removeEventListener('pageshow', redirect)
     }
-  }, [isRestoring, isLoggedIn, isMessageShown, loginUrl])
+  }, [isRestoring, isLoggedIn, isMessageShown, loginUrl, surveyId])
 
   // Popups are rendered outside of the editor
   useLayoutEffect(() => {

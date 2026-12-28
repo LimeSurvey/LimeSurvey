@@ -7,6 +7,7 @@ import {
   initAuthFromCookie,
   recheckAuthOnDataRemoval,
   recheckAuthOnPageRestore,
+  trackUserActivity,
 } from './helpers/authState'
 import reportWebVitals from './reportWebVitals'
 
@@ -15,6 +16,7 @@ applyAdminThemeTokens()
 initAuthFromCookie()
 recheckAuthOnPageRestore()
 recheckAuthOnDataRemoval()
+trackUserActivity()
 
 const root = ReactDOM.createRoot(document.getElementById('root'))
 root.render(<App />)

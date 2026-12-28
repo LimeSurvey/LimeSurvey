@@ -10,6 +10,7 @@
 ?>
 <?php /* Register needed script used at different point even if not needed in loaded page see #20391 */
     App()->getClientScript()->registerScriptFile(Yii::app()->getConfig('adminscripts') . 'surveysettings.js', LSYii_ClientScript::POS_BEGIN);
+    $this->renderPartial('/admin/authentication/recordUse');
 ?>
 <!-- admin menu bar -->
 <header>

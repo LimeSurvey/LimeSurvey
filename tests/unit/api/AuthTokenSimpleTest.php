@@ -33,18 +33,33 @@ class AuthTokenSimpleTest extends TestBaseClass
     /** @var mixed The configured session lifetime, restored after each test */
     private $sessionLifetime;
 
+    /**
+     * Clean up after the last test.
+     *
+     * @return void
+     */
     public static function tearDownAfterClass(): void
     {
         $_SESSION = [];
         $_POST    = [];
     }
 
+    /**
+     * Remember the configured session lifetime.
+     *
+     * @return void
+     */
     public function setUp(): void
     {
         parent::setUp();
         $this->sessionLifetime = App()->getConfig('iSessionExpirationTime');
     }
 
+    /**
+     * Restore the session lifetime, and delete the tokens and the session of the test.
+     *
+     * @return void
+     */
     public function tearDown(): void
     {
         App()->setConfig('iSessionExpirationTime', $this->sessionLifetime);
@@ -103,6 +118,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox doLogin() Returns boolean token if login successful.
+     *
+     * @return void
      */
     public function testDoLogin()
     {
@@ -130,6 +147,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox The token of a login with the email address instead of the username is accepted.
+     *
+     * @return void
      */
     public function testTokenOfLoginWithEmailAddressIsAccepted()
     {
@@ -157,6 +176,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox checkKey() returns false on valid key.
+     *
+     * @return void
      */
     public function testCheckKeySessionNotFound()
     {
@@ -170,6 +191,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox An editor token uses the configured session lifetime.
+     *
+     * @return void
      */
     public function testTokenExpiresAfterConfiguredSessionLifetime()
     {
@@ -182,6 +205,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox refresh() extends the same editor token by the configured session lifetime.
+     *
+     * @return void
      */
     public function testRefreshExtendsTheSameToken()
     {
@@ -200,6 +225,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox refresh() replaces an API token by a new one that is valid for 7 days.
+     *
+     * @return void
      */
     public function testRefreshReplacesAnApiToken()
     {
@@ -225,6 +252,7 @@ class AuthTokenSimpleTest extends TestBaseClass
      * @dataProvider invalidLifetimes
      *
      * @param int $lifetime The configured session lifetime
+     * @return void
      */
     public function testEditorTokenIgnoresInvalidLifetime($lifetime)
     {
@@ -247,6 +275,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox The token of a user that no longer exists is refused.
+     *
+     * @return void
      */
     public function testTokenOfMissingUserIsRefused()
     {
@@ -259,6 +289,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox Logging out of the administration revokes the tokens of that login only.
+     *
+     * @return void
      */
     public function testWebLogoutRevokesOnlyTheTokensOfThatLogin()
     {
@@ -285,6 +317,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox Logging out keeps an API token valid, even if it was created and used in the same PHP session.
+     *
+     * @return void
      */
     public function testWebLogoutKeepsApiTokens()
     {
@@ -299,6 +333,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox Logging out also revokes a token that outlived the PHP session it was created in.
+     *
+     * @return void
      */
     public function testWebLogoutRevokesTokenUsedInANewPhpSession()
     {
@@ -314,6 +350,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox Logging out revokes a token whose PHP session was lost, without a request of the editor in between.
+     *
+     * @return void
      */
     public function testWebLogoutRevokesTokenOfALostPhpSession()
     {
@@ -331,6 +369,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox An editor left open by another user is refused and does not touch the current login.
+     *
+     * @return void
      */
     public function testEditorTokenOfAnotherUserKeepsTheCurrentLogin()
     {
@@ -346,6 +386,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox An editor and an API token are accepted while their user is logged in, an API token also for others.
+     *
+     * @return void
      */
     public function testTokensAreAcceptedDuringALogin()
     {
@@ -377,6 +419,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox Logging out keeps the editor in another browser of the same user.
+     *
+     * @return void
      */
     public function testWebLogoutKeepsEditorTokenOfAnotherBrowser()
     {
@@ -395,6 +439,7 @@ class AuthTokenSimpleTest extends TestBaseClass
      * @dataProvider manipulatedBrowserCookies
      *
      * @param mixed $value The value of the cookie
+     * @return void
      */
     public function testManipulatedBrowserCookieRevokesNothing($value)
     {
@@ -426,6 +471,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox The browser cookie is hidden from scripts and valid as long as the token, also after a refresh.
+     *
+     * @return void
      */
     public function testBrowserCookieLivesAsLongAsTheToken()
     {
@@ -445,7 +492,48 @@ class AuthTokenSimpleTest extends TestBaseClass
     }
 
     /**
+     * @testdox The path of the browser cookie matches the address of the installation as browsers send it.
+     * @dataProvider installationFolders
+     *
+     * @param string $baseUrl The folder of the installation
+     * @param string $path The expected path of the cookie
+     */
+    public function testBrowserCookiePathMatchesTheInstallation($baseUrl, $path)
+    {
+        $originalBaseUrl = App()->request->getBaseUrl();
+        App()->request->setBaseUrl($baseUrl);
+        try {
+            $this->createToken();
+            $this->assertSame($path, App()->request->cookies[self::BROWSER_COOKIE]->path);
+        } finally {
+            App()->request->setBaseUrl($originalBaseUrl);
+        }
+    }
+
+    /**
+     * Folders with characters that a cookie path can't contain, or that browsers encode in an address.
+     *
+     * @return array<string, array<string>> The folder and the expected path
+     */
+    public function installationFolders()
+    {
+        return [
+            'domain root' => ['', '/'],
+            'plain' => ['/tools/limesurvey', '/tools/limesurvey/'],
+            'space' => ['/lime survey', '/lime%20survey/'],
+            'umlaut' => ['/umfräge', '/umfr%C3%A4ge/'],
+            'not encoded by browsers' => ['/lime+survey(7)', '/lime+survey(7)/'],
+            'percent sign' => ['/100% surveys', '/100%25%20surveys/'],
+            'already encoded' => ['/lime%20survey', '/lime%20survey/'],
+            'comma' => ['/tools/a,b/limesurvey', '/tools/'],
+            'semicolon' => ['/a;b', '/'],
+        ];
+    }
+
+    /**
      * @testdox Editors opened at the same time belong to the same browser, although it had no cookie yet.
+     *
+     * @return void
      */
     public function testEditorsOpenedAtTheSameTimeShareTheBrowser()
     {
@@ -463,6 +551,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox The browser cookie outlives all tokens of the browser, also after the session lifetime was shortened.
+     *
+     * @return void
      */
     public function testBrowserCookieOutlivesOlderTokens()
     {
@@ -478,6 +568,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox A refresh restores a missing browser cookie, so a later logout finds the token.
+     *
+     * @return void
      */
     public function testRefreshRestoresTheBrowserCookie()
     {
@@ -499,6 +591,7 @@ class AuthTokenSimpleTest extends TestBaseClass
      * @param string $action The requested action
      * @param string|null $subAction The requested sub-action
      * @param bool $keepsToken Whether the editor stays usable
+     * @return void
      */
     public function testLostPhpSessionKeepsEditorTokenUntilLogout($controllerClass, $action, $subAction, $keepsToken)
     {
@@ -512,6 +605,8 @@ class AuthTokenSimpleTest extends TestBaseClass
             ->onlyMethods(['redirect'])
             ->getMock();
         $controller->method('redirect')->willThrowException(new \RuntimeException('redirected'));
+        $originalController = App()->getController();
+        App()->setController($controller);
 
         try {
             $controller->run($action);
@@ -519,6 +614,7 @@ class AuthTokenSimpleTest extends TestBaseClass
         } catch (\RuntimeException $e) {
             $this->assertSame('redirected', $e->getMessage());
         } finally {
+            App()->setController($originalController);
             unset($_GET['sa']);
         }
 
@@ -545,6 +641,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox Tokens are already revoked when plugins handle the logout, as those may end the request.
+     *
+     * @return void
      */
     public function testWebLogoutRevokesTokensBeforePluginsRun()
     {
@@ -572,7 +670,641 @@ class AuthTokenSimpleTest extends TestBaseClass
     }
 
     /**
+     * Logs in to the administration and opens the editor.
+     *
+     * @param int $lifetime The configured session lifetime in seconds
+     * @return Session The sessions table row of the editor token
+     */
+    private function logInAndOpenEditor($lifetime = 7200)
+    {
+        App()->setConfig('iSessionExpirationTime', $lifetime);
+        $user = User::model()->findByAttributes(['users_name' => $this->getAdminName()]);
+        App()->session['session_hash'] = hash('sha256', App()->getConfig('SessionName') . $user->users_name . $user->uid);
+        return $this->createToken();
+    }
+
+    /**
+     * Lets time pass without a use of the editor or the administration.
+     *
+     * @param Session $token The sessions table row of an editor token
+     * @param int $remaining The seconds the token is still valid, negative when it has expired
+     * @return void
+     */
+    private function setRemainingTime($token, $remaining)
+    {
+        $token->saveAttributes(['expire' => time() + $remaining]);
+    }
+
+    /**
+     * Returns the time an editor token expires.
+     *
+     * @param Session $token The sessions table row of the token
+     * @return int|null Unix timestamp, null when the token does not exist
+     */
+    private function getStoredExpiry($token)
+    {
+        $stored = Session::model()->findByPk($token->id);
+        return $stored ? (int) $stored->expire : null;
+    }
+
+    /**
+     * Starts a request to a page and stops before the page itself.
+     *
+     * @param string $route The route of the page
+     * @return void
+     */
+    private function requestPage($route)
+    {
+        $application = App();
+        $check = new \ReflectionMethod($application, 'checkEditorUse');
+        $check->invoke($application, $route);
+    }
+
+    /**
+     * @testdox A background check tells when the token expires, but does not extend it.
+     *
+     * @return void
+     */
+    public function testBackgroundCheckDoesNotExtendTheToken()
+    {
+        $token = $this->logInAndOpenEditor();
+        $this->setRemainingTime($token, 100);
+
+        $response = DI::getContainer()->get(AuthTokenSimpleRefresh::class)
+            ->run(new Request(['authToken' => $token->id, 'background' => '1']));
+
+        $data = $response->getData();
+        $this->assertSame($token->id, $data['token']);
+        $this->assertEqualsWithDelta(100, strtotime($data['expires']) - strtotime($data['created']), 5);
+        $this->assertEqualsWithDelta(time() + 100, $this->getStoredExpiry($token), 5);
+    }
+
+    /**
+     * @testdox The use of one editor tab keeps the other tabs of the browser, which can have their own tokens.
+     *
+     * @return void
+     */
+    public function testUseExtendsAllTokensOfTheBrowser()
+    {
+        $token = $this->logInAndOpenEditor();
+        $otherTab = $this->createToken();
+        $this->setRemainingTime($otherTab, 100);
+
+        $this->makeAuth()->refresh($token->id);
+
+        $this->assertEqualsWithDelta(time() + 7200, $this->getStoredExpiry($otherTab), 5);
+    }
+
+    /**
+     * @testdox The use in one browser does not keep the editor of another browser.
+     *
+     * @return void
+     */
+    public function testUseKeepsNoTokenOfAnotherBrowser()
+    {
+        $otherBrowser = $this->createToken();
+        $this->setRemainingTime($otherBrowser, 100);
+        $this->switchBrowser();
+        $token = $this->logInAndOpenEditor();
+
+        $this->makeAuth()->refresh($token->id);
+        $this->setRemainingTime($token, 1000);
+        $this->requestPage('surveyAdministration/listsurveys');
+
+        $this->assertEqualsWithDelta(time() + 100, $this->getStoredExpiry($otherBrowser), 5);
+    }
+
+    /**
+     * @testdox The use by one user does not keep the token of another user in the same browser.
+     *
+     * @return void
+     */
+    public function testUseKeepsNoTokenOfAnotherUser()
+    {
+        $token = $this->logInAndOpenEditor();
+        $otherUser = $this->makeAuth()->createEditorSession('other-user-21008');
+        $this->sessionIds[] = $otherUser->id;
+        $this->setRemainingTime($otherUser, 100);
+
+        $this->makeAuth()->refresh($token->id);
+        $this->setRemainingTime($token, 1000);
+        $this->requestPage('surveyAdministration/listsurveys');
+
+        $this->assertEqualsWithDelta(time() + 100, $this->getStoredExpiry($otherUser), 5);
+        $this->assertEqualsWithDelta(time() + 7200, $this->getStoredExpiry($token), 5);
+    }
+
+    /**
+     * @testdox A use never brings back an expired token.
+     *
+     * @return void
+     */
+    public function testUseDoesNotExtendExpiredTokens()
+    {
+        $token = $this->logInAndOpenEditor();
+        $expired = $this->createToken();
+        $this->setRemainingTime($expired, -10);
+
+        $this->makeAuth()->refresh($token->id);
+
+        $this->assertLessThan(time(), $this->getStoredExpiry($expired));
+    }
+
+    /**
+     * @testdox Work in the administration keeps the editor.
+     * @dataProvider pages
+     *
+     * @param string $route The route of the page
+     * @return void
+     */
+    public function testPagesCountAsUse($route)
+    {
+        $token = $this->logInAndOpenEditor();
+        $this->setRemainingTime($token, 1000);
+
+        $this->requestPage($route);
+
+        $this->assertEqualsWithDelta(time() + 7200, $this->getStoredExpiry($token), 5);
+        $this->assertNotEmpty(App()->session['session_hash']);
+    }
+
+    /**
+     * Requests to a survey, by the user or by participants who use the same browser.
+     *
+     * @return array<string, array<mixed>> Whether the survey is active, the route, the GET data and whether it is a use
+     */
+    public function surveyRequests()
+    {
+        return [
+            'preview of an inactive survey' => ['N', 'survey/index/sid/21008', [], true],
+            'the same with a parameter' => ['N', 'survey/index', ['sid' => '21008'], true],
+            'group preview' => ['Y', 'survey/index/action/previewgroup/sid/21008/gid/1', [], true],
+            'question preview' => ['Y', 'survey/index', ['sid' => '21008', 'action' => 'previewquestion'], true],
+            'participant' => ['Y', 'survey/index/sid/21008', [], false],
+            'participant with a parameter' => ['Y', 'survey/index', ['sid' => '21008'], false],
+            'survey that does not exist' => [null, 'survey/index/sid/21008', [], false],
+            'survey address with a name' => ['Y', 'customer-survey', [], false],
+            'list of surveys' => ['Y', '', [], false],
+            'registration' => ['Y', 'register/index/sid/21008', [], false],
+            'plugin that a survey uses' => ['Y', 'plugins/direct/plugin/Example', [], false],
+            'plugin that other servers use' => ['Y', 'plugins/unsecure', ['plugin' => 'Example'], false],
+        ];
+    }
+
+    /**
+     * @testdox Only the preview of a survey counts as use: Participants may use the browser after the user left.
+     * @dataProvider surveyRequests
+     *
+     * @param string|null $active Whether the survey is active (Y or N), null if it does not exist
+     * @param string $route The route of the page
+     * @param array<string, string> $get The GET data
+     * @param bool $isUse Whether it counts as use
+     * @return void
+     */
+    public function testOnlySurveyPreviewsCountAsUse($active, $route, $get, $isUse)
+    {
+        $token = $this->logInAndOpenEditor();
+        $this->setRemainingTime($token, 1000);
+        $originalGet = $_GET;
+        $_GET = $get;
+        $survey = null;
+        if ($active !== null) {
+            $survey = \Survey::model()->insertNewSurvey(['sid' => 21008, 'language' => 'en', 'active' => $active]);
+            $survey->saveAttributes(['active' => $active]);
+        }
+        \Survey::model()->resetCache();
+
+        try {
+            $this->requestPage($route);
+        } finally {
+            $_GET = $originalGet;
+            if ($survey) {
+                \Survey::model()->deleteByPk($survey->sid);
+            }
+            \Survey::model()->resetCache();
+        }
+
+        $this->assertEqualsWithDelta(time() + ($isUse ? 7200 : 1000), $this->getStoredExpiry($token), 5);
+        $this->assertNotEmpty(App()->session['session_hash']);
+    }
+
+    /**
+     * @testdox The administration is logged out when nobody used it or the editor for the session lifetime.
+     * @dataProvider pages
+     * @dataProvider surveyPages
+     *
+     * @param string $route The route of the page
+     * @return void
+     */
+    public function testUnusedLoginEnds($route)
+    {
+        $token = $this->logInAndOpenEditor();
+        $this->setRemainingTime($token, -10);
+
+        $this->requestPage($route);
+
+        $this->assertEmpty(App()->session['session_hash']);
+        $this->assertEmpty(App()->session['loginID']);
+        $this->assertTrue(App()->user->isGuest);
+    }
+
+    /**
+     * @testdox A browser that lost the browser cookie stays logged in while the login is used.
+     *
+     * @return void
+     */
+    public function testLostBrowserCookieKeepsTheLogin()
+    {
+        $token = $this->logInAndOpenEditor();
+        $this->setRemainingTime($token, 1000);
+        App()->request->cookies->remove(self::BROWSER_COOKIE);
+
+        $this->requestPage('surveyAdministration/listsurveys');
+
+        $this->assertNotEmpty(App()->session['session_hash']);
+        $this->assertEqualsWithDelta(time() + 7200, $this->getStoredExpiry($token), 5);
+    }
+
+    /**
+     * @testdox A logout still revokes the tokens of the PHP session after an unused login ended.
+     *
+     * @return void
+     */
+    public function testLogoutFindsTheTokensAfterAnUnusedLoginEnded()
+    {
+        $token = $this->logInAndOpenEditor();
+        $this->setRemainingTime($token, -10);
+        $this->requestPage('surveyAdministration/listsurveys');
+        $this->assertEmpty(App()->session['session_hash']);
+
+        App()->request->cookies->remove(self::BROWSER_COOKIE);
+        App()->user->logout();
+
+        $this->assertNull(Session::model()->findByPk($token->id));
+    }
+
+    /**
+     * The addresses of the logout, and of the background request a click on its link sends first.
+     *
+     * @return array<string, array<mixed>> The route and the GET data
+     */
+    public function logoutRequests()
+    {
+        return [
+            'logout as route' => ['admin/authentication/sa/logout', []],
+            'logout as parameter' => ['admin/authentication', ['sa' => 'logout']],
+            'background request' => ['admin/authentication/sa/recordUse', []],
+        ];
+    }
+
+    /**
+     * @testdox A logout after an unused login still knows the user: Plugins need it to end a single sign-on.
+     * @dataProvider logoutRequests
+     *
+     * @param string $route The route of the logout
+     * @param array<string, string> $get The GET data
+     * @return void
+     */
+    public function testLogoutAfterAnUnusedLoginKnowsTheUser($route, $get)
+    {
+        $token = $this->logInAndOpenEditor();
+        $this->setRemainingTime($token, -10);
+        $userId = App()->session['loginID'];
+        $originalGet = $_GET;
+        $_GET = $get;
+
+        try {
+            $this->requestPage($route);
+        } finally {
+            $_GET = $originalGet;
+        }
+
+        $this->assertNotEmpty($userId);
+        $this->assertSame($userId, App()->session['loginID']);
+    }
+
+    /**
+     * @testdox The background request of an admin page counts as use, but does not renew a login that has expired.
+     *
+     * @return void
+     */
+    public function testBackgroundRequestOfAnAdminPage()
+    {
+        $token = $this->logInAndOpenEditor();
+        $this->setRemainingTime($token, 1000);
+        $this->requestPage('admin/authentication/sa/recordUse');
+        $this->assertEqualsWithDelta(time() + 7200, $this->getStoredExpiry($token), 5);
+
+        $this->setRemainingTime($token, -10);
+        $this->requestPage('admin/authentication/sa/recordUse');
+        $this->assertEqualsWithDelta(time() - 10, $this->getStoredExpiry($token), 5);
+
+        $this->requestPage('surveyAdministration/listsurveys');
+        $this->assertEmpty(App()->session['loginID']);
+    }
+
+    /**
+     * @testdox A PHP session that only comes from the requests of an open editor ends with the editor.
+     * @dataProvider pages
+     *
+     * @param string $route The route of the page
+     * @return void
+     */
+    public function testSessionOfEditorRequestsEndsWithTheEditor($route)
+    {
+        $token = $this->createToken();
+        $_SESSION = [];
+        $this->makeAuth()->isAuthenticated($token->id);
+        $this->requestPage($route);
+        $this->assertNotEmpty(App()->session['loginID']);
+
+        $this->setRemainingTime($token, -10);
+        $this->requestPage($route);
+
+        $this->assertEmpty(App()->session['loginID']);
+        $this->assertTrue(App()->user->isGuest);
+    }
+
+    /**
+     * @testdox The page to open after the login is kept when the editor expires while the login form is open.
+     *
+     * @return void
+     */
+    public function testRequestedPageIsKeptWhenTheEditorEnds()
+    {
+        $token = $this->createToken();
+        $_SESSION = [];
+        App()->user->setReturnUrl('/index.php/editorLink/index?route=survey/1');
+        // A request of the open editor while the login form is shown
+        $this->makeAuth()->isAuthenticated($token->id);
+        $this->setRemainingTime($token, -10);
+
+        $this->requestPage('admin/authentication');
+
+        $this->assertEmpty(App()->session['loginID']);
+        $this->assertSame('/index.php/editorLink/index?route=survey/1', App()->user->getReturnUrl());
+    }
+
+    /**
+     * @testdox The page opened after the last login is not opened again after an unused login ended.
+     *
+     * @return void
+     */
+    public function testPageOfTheLastLoginIsForgottenWhenAnUnusedLoginEnds()
+    {
+        $token = $this->logInAndOpenEditor();
+        App()->user->setReturnUrl('/index.php/editorLink/index?route=survey/1');
+        $this->setRemainingTime($token, -10);
+
+        $this->requestPage('surveyAdministration/view');
+
+        $this->assertEmpty(App()->session['loginID']);
+        $this->assertFalse(App()->user->hasState('__returnUrl'));
+    }
+
+    /**
+     * @testdox A very long lifetime, e.g. from the configuration file, is limited to what the database can store.
+     *
+     * @return void
+     */
+    public function testLongLifetimeIsLimited()
+    {
+        $token = $this->logInAndOpenEditor(999999999);
+        $this->assertEqualsWithDelta(time() + 31536000, $this->getStoredExpiry($token), 5);
+
+        $this->setRemainingTime($token, 1000);
+        $this->requestPage('admin/globalsettings');
+
+        $this->assertEqualsWithDelta(time() + 31536000, $this->getStoredExpiry($token), 5);
+    }
+
+    /**
+     * @testdox A session of API requests without the editor is kept. The survey-template endpoint loads a survey in it.
+     *
+     * @return void
+     */
+    public function testSessionOfApiRequestsIsKept()
+    {
+        $token = $this->makeAuth()->createSession($this->getAdminName());
+        $this->sessionIds[] = $token->id;
+        $_SESSION = [];
+        $this->makeAuth()->isAuthenticated($token->id);
+
+        $this->requestPage('survey/index');
+
+        $this->assertNotEmpty(App()->session['loginID']);
+    }
+
+    /**
+     * @testdox The end of an unused login keeps the answers of a survey that is open in the same browser.
+     *
+     * @return void
+     */
+    public function testUnusedLoginEndsWithoutLosingAnswers()
+    {
+        $token = $this->logInAndOpenEditor();
+        App()->session['responses_21008'] = ['Q1' => 'answer'];
+        App()->session['LEMsingleton'] = 'state';
+        $captchaKey = \CCaptchaAction::SESSION_VAR_PREFIX . 'survey.captcha';
+        App()->session[$captchaKey] = 'code';
+        App()->session['USER_RIGHT_PREVIEW'] = 21008;
+        $this->setRemainingTime($token, -10);
+
+        $this->requestPage('survey/index');
+
+        $this->assertSame(['Q1' => 'answer'], App()->session['responses_21008']);
+        $this->assertSame('state', App()->session['LEMsingleton']);
+        $this->assertSame('code', App()->session[$captchaKey]);
+        $this->assertEmpty(App()->session['USER_RIGHT_PREVIEW']);
+        $this->assertEmpty(App()->session['loginID']);
+        $this->assertTrue(App()->user->isGuest);
+    }
+
+    /**
+     * Ways to submit a new password in the personal settings.
+     *
+     * @return array<string, array<mixed>> Additional POST data and whether the password is changed
+     */
+    public function passwordChanges()
+    {
+        return [
+            'saved' => [[], true],
+            'refused because of another field' => [
+                ['newemailshown' => '1', 'newemail' => 'changed-21008@example.org'],
+                false,
+            ],
+        ];
+    }
+
+    /**
+     * @testdox Users who submit a new password in the personal settings stay logged in after using the editor.
+     * @dataProvider passwordChanges
+     *
+     * @param array $post Additional POST data
+     * @param bool $isChanged Whether the password is changed
+     * @return void
+     */
+    public function testOwnPasswordChangeKeepsTheLogin($post, $isChanged)
+    {
+        $user = new User();
+        $user->users_name = 'password-21008';
+        $user->full_name = 'Password change';
+        $user->email = 'password-21008@example.org';
+        $user->parent_id = 1;
+        $user->lang = 'en';
+        $user->setPassword('Test-21008-password');
+        $this->assertTrue($user->save(false));
+        $originalPost = $_POST;
+        try {
+            App()->user->setId($user->uid);
+            App()->session['loginID'] = (int) $user->uid;
+            App()->session['user'] = $user->users_name;
+            App()->session['session_token'] = $user->session_token;
+            App()->session['session_hash'] = 'hash';
+            $this->sessionIds[] = $this->makeAuth()->createEditorSession($user->users_name)->id;
+            $_POST = $post + [
+                'action' => 'savepersonalsettings',
+                'saveandclose' => '1',
+                'newpasswordshown' => '1',
+                'oldpassword' => 'Test-21008-password',
+                'password' => 'Changed-21008-password',
+                'repeatpassword' => 'Changed-21008-password',
+                'lang' => 'en',
+                'dateformat' => '1',
+                'htmleditormode' => 'default',
+                'questionselectormode' => 'default',
+                'templateeditormode' => 'default',
+                'fullname' => 'Password change',
+            ];
+            \Yii::import('application.controllers.AdminController', true);
+            \Yii::import('application.controllers.admin.UserAction', true);
+            $controller = $this->getMockBuilder('AdminController')
+                ->setConstructorArgs(['admin'])
+                ->onlyMethods(['redirect'])
+                ->getMock();
+            $controller->method('redirect')->willThrowException(new \RuntimeException('redirected'));
+            try {
+                (new \UserAction($controller, 'user'))->personalsettings();
+            } catch (\RuntimeException $e) {
+                $this->assertSame('redirected', $e->getMessage());
+            }
+            $this->assertSame(
+                $isChanged,
+                User::model()->findByPk($user->uid)->checkPassword('Changed-21008-password')
+            );
+
+            $this->requestPage('dashboard/view');
+
+            $this->assertSame('hash', App()->session['session_hash']);
+        } finally {
+            $_POST = $originalPost;
+            $user->delete();
+        }
+    }
+
+    /**
+     * Pages the user opens in the browser.
+     *
+     * @return array<string, array<string>> The routes
+     */
+    public function pages()
+    {
+        return [
+            'administration' => ['admin/globalsettings'],
+            'page of a newer controller' => ['surveyAdministration/listsurveys'],
+            'opening the editor again' => ['editorLink/index'],
+        ];
+    }
+
+    /**
+     * Pages for participants.
+     *
+     * @return array<string, array<string>> The routes
+     */
+    public function surveyPages()
+    {
+        return [
+            'survey' => ['survey/index/sid/21008'],
+            'list of surveys' => [''],
+        ];
+    }
+
+    /**
+     * @testdox The background requests of the editor neither count as use nor end the administration.
+     *
+     * @return void
+     */
+    public function testApiRequestsDoNotCountAsUse()
+    {
+        $token = $this->logInAndOpenEditor();
+        $this->setRemainingTime($token, 1000);
+        $this->requestPage('rest');
+        $this->makeAuth()->isAuthenticated($token->id);
+        $this->assertEqualsWithDelta(time() + 1000, $this->getStoredExpiry($token), 5);
+
+        $this->setRemainingTime($token, -10);
+        $this->requestPage('rest');
+        $this->assertNotEmpty(App()->session['session_hash']);
+    }
+
+    /**
+     * @testdox A login to the administration without the editor has no additional limit.
+     *
+     * @return void
+     */
+    public function testLoginWithoutEditorIsKept()
+    {
+        $this->logInAndOpenEditor()->delete();
+        App()->session->clear();
+        App()->session['loginID'] = 1;
+        App()->session['session_hash'] = 'hash';
+
+        $this->requestPage('surveyAdministration/listsurveys');
+
+        $this->assertSame('hash', App()->session['session_hash']);
+    }
+
+    /**
+     * @testdox A new login works after the editor of the same PHP session expired.
+     *
+     * @return void
+     */
+    public function testNewLoginIsKeptAfterTheEditorExpired()
+    {
+        $token = $this->logInAndOpenEditor();
+        $this->setRemainingTime($token, -10);
+
+        // The login form is submitted in the same PHP session, without another request in between
+        $user = User::model()->findByAttributes(['users_name' => $this->getAdminName()]);
+        $identity = new \LSUserIdentity($user->users_name, '');
+        $identity->id = $user->uid;
+        $identity->user = $user;
+        $postLogin = new \ReflectionMethod($identity, 'postLogin');
+        $postLogin->invoke($identity);
+        $this->requestPage('dashboard/view');
+
+        $this->assertNotEmpty(App()->session['session_hash']);
+    }
+
+    /**
+     * @testdox The release of an editor token with the API does not end the login to the administration.
+     *
+     * @return void
+     */
+    public function testReleasedTokenKeepsTheAdministration()
+    {
+        $token = $this->logInAndOpenEditor();
+        $this->makeAuth()->logout($token->id);
+
+        $this->requestPage('surveyAdministration/listsurveys');
+
+        $this->assertNotEmpty(App()->session['session_hash']);
+    }
+
+    /**
      * @testdox The release command deletes the token it is called with.
+     *
+     * @return void
      */
     public function testReleaseCommandDeletesTheToken()
     {
@@ -586,6 +1318,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox Refreshing a token that a logout just deleted is reported like any other invalid token.
+     *
+     * @return void
      */
     public function testRefreshOfADeletedTokenReportsAnInvalidToken()
     {
@@ -598,6 +1332,8 @@ class AuthTokenSimpleTest extends TestBaseClass
 
     /**
      * @testdox A request with an invalid token gets an error code that differs from a missing permission.
+     *
+     * @return void
      */
     public function testInvalidTokenIsReportedWithItsOwnErrorCode()
     {

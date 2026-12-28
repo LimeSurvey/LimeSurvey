@@ -3,6 +3,10 @@
  * This view display the result of the update
  * @var int $destinationBuild the destination build
  */
+
+// The package that only updates ComfortUpdate itself also has this page: LimeSurvey can be an older version then
+$view = '/admin/authentication/removeEditorData';
+$removeEditorData = $this->getViewFile($view) !== false ? $this->renderPartial($view, null, true) : '';
 ?>
 
 <h3 class="maintitle"><?php eT('Update complete!'); ?></h3>
@@ -25,6 +29,7 @@
         <div class="col-12 mt-2">
           <a id="backToMainMenu"
              class="btn btn-primary"
+             onclick="<?= $removeEditorData ?>"
              href="<?= Yii::app()->createUrl("admin/authentication/sa/logout"); ?>"
              role="button"
              aria-disabled="false">

@@ -19,7 +19,8 @@ export class AuthService {
       handleAxiosError(error)
     }
   }
-  refresh = async (headers) => {
+  // A background check doesn't extend the login
+  refresh = async (headers, isBackground = false) => {
     try {
       const res = await axios.put(
         `${this.baseurl}/auth`,
@@ -27,6 +28,7 @@ export class AuthService {
         {
           headers,
           timeout: REFRESH_TIMEOUT_MILLISECONDS,
+          params: isBackground ? { background: 1 } : undefined,
         }
       )
       return res.data

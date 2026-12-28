@@ -446,6 +446,18 @@ class Authentication extends SurveyCommonAction
     }
 
     /**
+     * Answer a page that tells that the user works on it, without content. Like any request to a page, this one was
+     * already recorded, see AuthenticationTokenSimple::recordPageUse().
+     *
+     * @return void
+     */
+    public function recordUse()
+    {
+        http_response_code(204);
+        App()->end();
+    }
+
+    /**
      * Forgot Password screen
      * @return void
      */

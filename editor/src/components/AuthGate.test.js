@@ -5,7 +5,7 @@ import {
   onlineManager,
   QueryClientProvider,
 } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 import { htmlPopup, STATES, SwalAlert, URLS } from 'helpers'
 import {
@@ -13,6 +13,7 @@ import {
   recheckAuthOnPageRestore,
 } from 'helpers/authState'
 import { handleAxiosError } from 'helpers/network/axiosErrorHandler'
+import { clearEditorUse, markEditorUsed } from 'helpers/userActivity'
 import { queryClient } from 'queryClient'
 
 import { AuthGate } from './AuthGate'
@@ -24,6 +25,9 @@ jest.unmock('sweetalert2-react-content')
 
 const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
+
+// The server then keeps a page the user opened in another tab
+const LEFT_BY_ITSELF = '#left?editorEnded=1'
 
 const tokenData = () => ({
   userId: 1,
@@ -182,7 +186,7 @@ describe('AuthGate', () => {
         })
       )
 
-      await waitFor(() => expect(window.location.hash).toBe('#left'))
+      await waitFor(() => expect(window.location.hash).toBe(LEFT_BY_ITSELF))
       expect(screen.queryByLabelText('Editor content')).toBeNull()
       window.location.hash = ''
     })
@@ -202,19 +206,21 @@ describe('AuthGate', () => {
     window.location.hash = ''
   })
 
-  it('keeps refreshing the token while the tab is hidden', async () => {
+  it('reports the last use also when the tab is hidden afterwards', async () => {
     jest.useFakeTimers()
     try {
-      focusManager.setFocused(false)
       renderGate()
       await act(async () => jest.advanceTimersByTimeAsync(10))
       await act(async () => answer.resolve({ data: tokenData() }))
       axios.put.mockClear()
 
-      await act(async () => jest.advanceTimersByTimeAsync(HOUR))
+      markEditorUsed()
+      focusManager.setFocused(false)
+      await act(async () => jest.advanceTimersByTimeAsync(3 * MINUTE))
 
-      expect(axios.put).toHaveBeenCalled()
+      expect(axios.put).toHaveBeenCalledTimes(1)
     } finally {
+      clearEditorUse()
       focusManager.setFocused(undefined)
       jest.useRealTimers()
     }
@@ -308,6 +314,34 @@ describe('AuthGate', () => {
     }
   })
 
+  it('returns to the survey after the login', async () => {
+    jest.replaceProperty(URLS, 'SURVEY_OVERVIEW', '#left')
+    window.location.hash = ''
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/survey/5']}>
+          <Routes>
+            <Route
+              path="/survey/:surveyId"
+              element={<AuthGate>Editor content</AuthGate>}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    await act(async () => {})
+    await act(async () => answer.resolve({ data: tokenData() }))
+    await screen.findByText('Editor content')
+    act(() => {
+      queryClient.setQueryData(['auth'], {})
+    })
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe('#left?surveyid=5&editorEnded=1')
+    )
+    window.location.hash = ''
+  })
+
   describe('when the login of an open editor expires in the browser', () => {
     // Resolves after the server was asked, with its answer
     const openEditorAndExpire = async (
@@ -358,7 +392,7 @@ describe('AuthGate', () => {
       await openEditorAndExpire([])
 
       expect(screen.queryByText('Editor content')).toBeNull()
-      expect(window.location.hash).toBe('#left')
+      expect(window.location.hash).toBe(LEFT_BY_ITSELF)
       expect(screen.queryByRole('alert')).toBeNull()
     })
 
@@ -383,7 +417,7 @@ describe('AuthGate', () => {
         })
 
         expect(screen.queryByText('Editor content')).toBeNull()
-        expect(window.location.hash).toBe('#left')
+        expect(window.location.hash).toBe(LEFT_BY_ITSELF)
       } finally {
         onlineManager.setOnline(true)
       }
@@ -418,7 +452,7 @@ describe('AuthGate', () => {
       await act(async () => jest.advanceTimersByTimeAsync(10))
 
       expect(screen.queryByText('Editor content')).toBeNull()
-      expect(window.location.hash).toBe('#left')
+      expect(window.location.hash).toBe(LEFT_BY_ITSELF)
     })
 
     // E.g. the login page of a public network
@@ -428,7 +462,7 @@ describe('AuthGate', () => {
       })
 
       expect(screen.queryByText('Editor content')).toBeNull()
-      expect(window.location.hash).toBe('#left')
+      expect(window.location.hash).toBe(LEFT_BY_ITSELF)
     })
 
     // Another tab with the same login extended it
@@ -634,14 +668,14 @@ describe('AuthGate', () => {
         await waitFor(() => expect(SwalAlert.getPopup()).not.toBeNull())
       })
 
-      await waitFor(() => expect(window.location.hash).toBe('#left'))
+      await waitFor(() => expect(window.location.hash).toBe(LEFT_BY_ITSELF))
       expect(screen.queryByRole('link')).toBeNull()
     })
 
     it('goes to the login page at once when everything is saved', async () => {
       await openEditorAndRefuse('get')
 
-      await waitFor(() => expect(window.location.hash).toBe('#left'))
+      await waitFor(() => expect(window.location.hash).toBe(LEFT_BY_ITSELF))
       expect(screen.queryByRole('alert')).toBeNull()
     })
   })

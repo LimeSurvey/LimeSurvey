@@ -2,6 +2,9 @@
 
 namespace ls\tests;
 
+use LimeSurvey\Api\Authentication\SessionUtil;
+use LimeSurvey\PluginManager\PluginManager;
+
 /**
  * A request of an open React editor writes its user into the PHP session, also
  * when nobody is logged in to the administration there. The login form has to
@@ -18,6 +21,9 @@ class LoginWithInvalidSessionTest extends TestBaseClass
     /** @var \CController|null The controller before the test */
     private $originalController;
 
+    /** @var string The page the last request showed */
+    private $page = '';
+
     /**
      * Let the session look like after a request of the editor.
      *
@@ -26,6 +32,7 @@ class LoginWithInvalidSessionTest extends TestBaseClass
     protected function setUp(): void
     {
         parent::setUp();
+        \Yii::import('application.controllers.admin.Authentication', true);
         $this->originalPost = $_POST;
         $this->originalGet = $_GET;
         $this->originalController = \Yii::app()->getController();
@@ -54,7 +61,7 @@ class LoginWithInvalidSessionTest extends TestBaseClass
     /**
      * Run the login action.
      *
-     * @return string The route of the first redirect
+     * @return string The route of the first redirect, empty if a page was shown
      */
     private function runLogin(): string
     {
@@ -74,10 +81,13 @@ class LoginWithInvalidSessionTest extends TestBaseClass
         };
         \Yii::app()->setController($controller);
         $controller->init();
+        ob_start();
         try {
             $controller->run('authentication');
         } catch (\RuntimeException $redirect) {
             return $redirect->getMessage();
+        } finally {
+            $this->page = ob_get_clean();
         }
         return '';
     }
@@ -169,15 +179,119 @@ class LoginWithInvalidSessionTest extends TestBaseClass
     }
 
     /**
-     * Without the login form such a session still is no login.
+     * The pages for users without a login.
+     *
+     * @return array<string, array<string>> The sub-action and a field of its form
+     */
+    public function guestPages(): array
+    {
+        return [
+            'login' => ['login', 'name="password"'],
+            'forgotten password' => ['forgotpassword', 'name="email"'],
+        ];
+    }
+
+    /**
+     * Such a session still is no login, but the pages for users without a login open.
+     *
+     * @dataProvider guestPages
+     * @param string $subAction The page
+     * @param string $field A field of its form
+     * @return void
+     */
+    public function testGuestPagesOpen(string $subAction, string $field): void
+    {
+        $_GET = ['sa' => $subAction];
+
+        $this->assertSame('', $this->runLogin());
+        $this->assertStringContainsString($field, str_replace("'", '"', $this->page));
+        $this->assertEmpty(\Yii::app()->session['loginID']);
+    }
+
+    /**
+     * The second step of a login goes on: a request of an open editor may come between the password and the key.
      *
      * @return void
      */
-    public function testSessionIsNoLogin(): void
+    public function testSecondStepOfTheLoginIsKept(): void
     {
+        $key = \Authentication::SECOND_FACTOR_SESSION_KEY;
+        $pending = [
+            'uid' => 1,
+            'plugin' => 'Authdb',
+            'authMethod' => 'Authdb',
+            'attempts' => 1,
+            'expires' => time() + 60,
+            'loginlang' => 'default',
+        ];
+        \Yii::app()->session[$key] = $pending;
+        $_GET = ['sa' => 'secondfactor'];
+
+        $this->assertSame('', $this->runLogin(), 'The login started again');
+        $this->assertStringContainsString('login_submit', $this->page);
+        $this->assertSame($pending, \Yii::app()->session[$key]);
+        $this->assertTrue(\Yii::app()->user->getIsGuest());
+    }
+
+    /**
+     * Only the user of the editor request is removed from the session, whatever else is in it.
+     *
+     * @return void
+     */
+    public function testOnlyTheUserOfTheEditorRequestIsRemoved(): void
+    {
+        \Yii::app()->session->clear();
+        \Yii::app()->session['survey_123456'] = ['step' => 3];
+        \Yii::app()->user->setReturnUrl('/index.php/editorLink/index?route=survey/1');
+        $before = $_SESSION;
+        (new SessionUtil())->jumpStartSession(\User::model()->findByPk(1)->users_name);
+        $this->assertNotEquals($before, $_SESSION);
+
+        \Yii::app()->user->endInvalidSession();
+
+        $this->assertEquals($before, $_SESSION);
+    }
+
+    /**
+     * A logout leaves nothing behind.
+     *
+     * @return void
+     */
+    public function testLogoutClearsTheSession(): void
+    {
+        \Yii::app()->session['survey_123456'] = ['step' => 3];
+        $_GET = ['sa' => 'logout'];
+
         $this->assertSame('/admin/authentication/sa/login', $this->runLogin());
-        $this->assertNull($this->getErrorMessage());
-        $this->assertEmpty(\Yii::app()->session['loginID']);
+        $this->assertEmpty(\Yii::app()->session['survey_123456'] ?? null);
+        $this->assertEmpty(\Yii::app()->session['loginID'] ?? null);
+    }
+
+    /**
+     * Plugins are told about the logout and its user: a single sign-on plugin would log the user in again otherwise.
+     *
+     * @return void
+     */
+    public function testPluginsAreToldAboutTheLogout(): void
+    {
+        $events = [];
+        $originalPluginManager = \Yii::app()->getPluginManager();
+        $pluginManager = $this->createMock(PluginManager::class);
+        $pluginManager->method('dispatchEvent')->willReturnCallback(function ($event) use (&$events) {
+            $events[$event->getEventName()] = \Yii::app()->user->getId();
+            return $event;
+        });
+        $_GET = ['sa' => 'logout'];
+
+        \Yii::app()->setComponent('pluginManager', $pluginManager);
+        try {
+            $this->assertSame('/admin/authentication/sa/login', $this->runLogin());
+        } finally {
+            \Yii::app()->setComponent('pluginManager', $originalPluginManager);
+        }
+
+        $this->assertEquals(1, $events['beforeLogout'] ?? null);
+        $this->assertArrayHasKey('afterLogout', $events);
     }
 
     /**

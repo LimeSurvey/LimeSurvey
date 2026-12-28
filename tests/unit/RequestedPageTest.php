@@ -3,7 +3,8 @@
 namespace ls\tests;
 
 /**
- * After the login, users get to the page they asked for (issue #21008).
+ * After the login, users get to the page they asked for. An editor in another
+ * tab that ends by itself does not replace it (issue #21008).
  */
 class RequestedPageTest extends TestBaseClass
 {
@@ -12,6 +13,9 @@ class RequestedPageTest extends TestBaseClass
 
     /** @var array The GET data before the test */
     private $originalGet;
+
+    /** @var string|null The request method before the test */
+    private $originalMethod;
 
     /** @var \CController|null The controller before the test */
     private $originalController;
@@ -25,6 +29,7 @@ class RequestedPageTest extends TestBaseClass
     {
         parent::setUp();
         $this->originalGet = $_GET;
+        $this->originalMethod = $_SERVER['REQUEST_METHOD'] ?? null;
         $this->originalController = App()->getController();
         App()->session->clear();
         $_GET = [];
@@ -37,7 +42,10 @@ class RequestedPageTest extends TestBaseClass
      */
     protected function tearDown(): void
     {
-        unset($_SERVER['HTTP_X_REQUESTED_WITH']);
+        unset($_SERVER['HTTP_X_REQUESTED_WITH'], $_SERVER['REQUEST_METHOD']);
+        if ($this->originalMethod !== null) {
+            $_SERVER['REQUEST_METHOD'] = $this->originalMethod;
+        }
         App()->session->clear();
         $_GET = $this->originalGet;
         App()->setController($this->originalController);
@@ -45,7 +53,7 @@ class RequestedPageTest extends TestBaseClass
     }
 
     /**
-     * The controllers of the administration.
+     * The controllers an ending editor may lead to: with a survey, and without one.
      *
      * @return array<string, array<string>> The class names
      */
@@ -98,6 +106,35 @@ class RequestedPageTest extends TestBaseClass
     }
 
     /**
+     * An editor that ends by itself does not replace a page the user asked for.
+     *
+     * @dataProvider controllers
+     * @param string $class The class of the controller
+     * @return void
+     */
+    public function testEndedEditorKeepsTheRequestedPage(string $class): void
+    {
+        App()->user->setReturnUrl(self::OTHER_PAGE);
+        $_GET['editorEnded'] = '1';
+
+        $this->assertSame(self::OTHER_PAGE, $this->openPage($class));
+    }
+
+    /**
+     * Without such a page, the user returns to the survey of the editor.
+     *
+     * @dataProvider controllers
+     * @param string $class The class of the controller
+     * @return void
+     */
+    public function testEndedEditorOpensAgainWithoutARequestedPage(string $class): void
+    {
+        $_GET['editorEnded'] = '1';
+
+        $this->assertSame(App()->request->requestUri, $this->openPage($class));
+    }
+
+    /**
      * An open editor can write its user into the session after the first page. The page opened next still counts.
      *
      * @dataProvider controllers
@@ -129,5 +166,22 @@ class RequestedPageTest extends TestBaseClass
         $_GET['ajax'] = '1';
         App()->user->rememberRequestedPage();
         $this->assertFalse(App()->user->hasState('__returnUrl'));
+    }
+
+    /**
+     * A submitted form is no page to open after the login: many of these addresses only accept a form. The page the
+     * user opened before still counts.
+     *
+     * @return void
+     */
+    public function testSubmittedFormIsNoRequestedPage(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        App()->user->rememberRequestedPage();
+        $this->assertFalse(App()->user->hasState('__returnUrl'));
+
+        App()->user->setReturnUrl(self::OTHER_PAGE);
+        App()->user->rememberRequestedPage();
+        $this->assertSame(self::OTHER_PAGE, App()->user->getReturnUrl());
     }
 }

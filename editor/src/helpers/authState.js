@@ -7,12 +7,19 @@ import {
 
 import { isSaveRunning } from './network/runningSaves'
 import { readAuthInitCookie } from './readAuthInitCookie'
+import { markEditorUsed, onUserActivity } from './userActivity'
 
 const AUTH_QUERY_KEY = ['auth']
 
+// The link to log out removes the stored data before the server knows about the
+// logout. Usually the login page removes it again, but a single sign-on plugin
+// may skip that page.
+const LOGOUT_RECHECK_DELAYS_SECONDS = [5, 30]
+
 export const AUTH_CHECK_QUERY_KEY = ['authCheck']
 
-const MAX_REFRESH_AGE_SECONDS = 60 * 30
+const MAX_REFRESH_AGE_SECONDS = 60
+const MIN_POLL_INTERVAL_MILLISECONDS = 1000
 const MAX_POLL_INTERVAL_MILLISECONDS = 60 * 1000
 
 // Error code of the REST API for a token that expired or was revoked by a
@@ -73,20 +80,60 @@ export const recheckAuthOnPageRestore = () => {
 
 /**
  * Checks the login again when another tab removes the stored survey data, as the
- * login page does after a logout. The editor stays visible meanwhile. If its
- * login is still valid, it stores its data again.
+ * login page and the link to log out do. The editor stays visible meanwhile. If
+ * its login is still valid, it stores its data again, and checks the login again
+ * later: The logout may still be on its way to the server.
  *
  * @returns {Function} Stops the check.
  */
 export const recheckAuthOnDataRemoval = () => {
+  let timeoutIds = []
+
+  const recheck = () =>
+    queryClient.invalidateQueries({ queryKey: AUTH_CHECK_QUERY_KEY })
+  const cancelRechecks = () => timeoutIds.forEach(clearTimeout)
+
   const handleStorage = ({ key, newValue }) => {
     if (key === STORED_DATA_KEY && newValue === null) {
-      queryClient.invalidateQueries({ queryKey: AUTH_CHECK_QUERY_KEY })
+      cancelRechecks()
+      recheck()
+      timeoutIds = LOGOUT_RECHECK_DELAYS_SECONDS.map((seconds) =>
+        setTimeout(recheck, seconds * 1000)
+      )
     }
   }
 
   window.addEventListener('storage', handleStorage)
-  return () => window.removeEventListener('storage', handleStorage)
+  return () => {
+    cancelRechecks()
+    window.removeEventListener('storage', handleStorage)
+  }
+}
+
+/**
+ * Reports the use of the editor to the server, which otherwise ends the login
+ * after the session lifetime. Regular use is reported by the interval of
+ * useAuth, but the first one after a while at once: The login may be about to
+ * expire.
+ *
+ * @returns {Function} Stops the reports.
+ */
+export const trackUserActivity = () => {
+  let triedAt = -Infinity
+
+  return onUserActivity(() => {
+    markEditorUsed()
+    const auth = queryClient.getQueryData(AUTH_QUERY_KEY)
+    const isTriedRecently =
+      Math.abs(Date.now() - triedAt) < MAX_REFRESH_AGE_SECONDS * 1000
+    if (auth?.token && isRefreshDue(auth) && !isTriedRecently) {
+      triedAt = Date.now()
+      queryClient.refetchQueries(
+        { queryKey: AUTH_QUERY_KEY },
+        { cancelRefetch: false }
+      )
+    }
+  })
 }
 
 /**
@@ -108,18 +155,36 @@ const isInputPopupOpen = () =>
   )
 
 /**
- * Returns the age at which a token is refreshed: early enough for the
- * session lifetime configured in the global settings.
+ * Returns whether a panel of the editor, e.g. the condition designer, has input
+ * that is only added to the survey when the user applies it.
+ *
+ * @returns {boolean} Whether there is such a panel.
+ */
+const isUnappliedPanelOpen = () =>
+  document.querySelector('[data-unapplied-changes="true"]') !== null
+
+/**
+ * Returns the age at which a token is refreshed if the editor was used: The
+ * server ends the login one session lifetime after the last use it knows.
  *
  * @param {Object} auth The auth state.
  * @returns {number} The age in seconds.
  */
 export const getRefreshAgeSeconds = (auth) =>
-  Math.min(MAX_REFRESH_AGE_SECONDS, getLifetimeMilliseconds(auth) / 1000 / 2)
+  Math.min(MAX_REFRESH_AGE_SECONDS, getLifetimeMilliseconds(auth) / 1000 / 4)
 
 /**
- * Returns how often to check whether the token has to be refreshed: at least
- * twice between the refresh age and the expiry, also in a very short session.
+ * Returns whether the token is old enough to be refreshed again.
+ *
+ * @param {Object} auth The auth state.
+ * @returns {boolean} Whether the use of the editor can be reported.
+ */
+export const isRefreshDue = (auth) =>
+  Date.now() - new Date(auth.created) >= getRefreshAgeSeconds(auth) * 1000
+
+/**
+ * Returns how often to check whether the token has to be refreshed or has
+ * expired: also in time in a very short session.
  *
  * @param {Object} [auth] The auth state, empty when not logged in.
  * @returns {number} The interval in milliseconds.
@@ -128,7 +193,10 @@ export const getAuthPollInterval = (auth) =>
   auth?.expires
     ? Math.min(
         MAX_POLL_INTERVAL_MILLISECONDS,
-        (getRefreshAgeSeconds(auth) * 1000) / 2
+        Math.max(
+          MIN_POLL_INTERVAL_MILLISECONDS,
+          getRefreshAgeSeconds(auth) * 1000
+        )
       )
     : MAX_POLL_INTERVAL_MILLISECONDS
 
@@ -139,7 +207,8 @@ export const getAuthPollInterval = (auth) =>
  * @param {Object} [options] The options.
  * @param {boolean} [options.isSaveRefused] Whether the server refused a save.
  * @returns {boolean} Whether changes are lost: a save was refused, or one is
- *   running or waiting, or a popup with input is open.
+ *   running or waiting, or a popup with input or a panel with changes that are
+ *   not applied is open.
  */
 const markUnsavedChangesLost = ({ isSaveRefused = false } = {}) => {
   // Not while the login is checked again after the browser restored the page:
@@ -153,7 +222,8 @@ const markUnsavedChangesLost = ({ isSaveRefused = false } = {}) => {
     queryClient.getQueryData(['appState', STATES.IS_PATCH_SURVEY_RUNNING]) ===
       true ||
     queryClient.getQueryData([STATES.BUFFER])?.length > 0 ||
-    isInputPopupOpen()
+    isInputPopupOpen() ||
+    isUnappliedPanelOpen()
 
   if (!isEditorOpen || !hasUnsavedChanges) {
     return false

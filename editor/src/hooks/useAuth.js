@@ -1,16 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { queryClient } from 'queryClient'
-import { dayJsHelper } from 'helpers'
 import { EDITOR_SHOWN_KEY } from 'helpers/constants/constants'
 import {
   endExpiredLogin,
   getAuthPollInterval,
-  getRefreshAgeSeconds,
   hasExpired,
+  isRefreshDue,
   toAuthState,
 } from 'helpers/authState'
 import { isAuthValid } from 'helpers/isAuthValid'
+import {
+  clearEditorUse,
+  isEditorUsed,
+  markEditorUsed,
+} from 'helpers/userActivity'
 
 import { useAuthService } from './'
 
@@ -25,7 +29,7 @@ export const useAuth = () => {
       const initData = queryClient.getQueryData(['auth']) || {}
       if (
         isAuthValid(initData) &&
-        getTokenAgeSeconds(initData) >= getRefreshAgeSeconds(initData)
+        (hasExpired(initData) || (isEditorUsed() && isRefreshDue(initData)))
       ) {
         let auth = await refreshAuth()
         // Without an answer, an expired login only ends after some attempts:
@@ -46,7 +50,7 @@ export const useAuth = () => {
     refetchOnMount: 'always',
     staleTime: Infinity,
     refetchInterval: (query) => getAuthPollInterval(query.state.data),
-    // Work in another tab must not end the session of a hidden editor
+    // Also reports the last use of a tab that is hidden now
     refetchIntervalInBackground: true,
     meta: {
       persist: true,
@@ -59,11 +63,23 @@ export const useAuth = () => {
 
   const refreshAuth = async () => {
     const refreshedAuth = queryClient.getQueryData(['auth'])
-    const tokenData = await authService.refresh(getRestHeaders(refreshedAuth))
+    // Only the use of the editor extends the login. Without it, the server tells
+    // whether another tab or the administration was used
+    const isUsed = isEditorUsed()
+    clearEditorUse()
+    const tokenData = await authService.refresh(
+      getRestHeaders(refreshedAuth),
+      !isUsed
+    )
+    if (isUsed && !tokenData?.token) {
+      markEditorUsed()
+    }
     const currentAuth = queryClient.getQueryData(['auth'])
     // Keep the current state if the refresh failed or something else than the
     // server answered, or if the login ended or was replaced meanwhile
-    return tokenData?.token && currentAuth?.token === refreshedAuth?.token
+    return tokenData?.token &&
+      currentAuth?.token === refreshedAuth?.token &&
+      !currentAuth.isExpired
       ? toAuthState(tokenData)
       : currentAuth
   }
@@ -98,10 +114,6 @@ export const useAuth = () => {
       'ClientApplication':
         process.env.REACT_APP_RELEASE + '@' + process.env.REACT_APP_COMMIT_HASH,
     }
-  }
-
-  const getTokenAgeSeconds = (auth) => {
-    return dayJsHelper().diff(dayJsHelper(auth.created), 'second')
   }
 
   const logout = () => {

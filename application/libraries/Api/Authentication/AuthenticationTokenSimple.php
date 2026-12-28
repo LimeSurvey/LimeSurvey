@@ -20,6 +20,21 @@ class AuthenticationTokenSimple implements AuthenticationInterface
     /** @var string PHP session key of the editor tokens created or used in the PHP session */
     private const SESSION_TOKENS_KEY = 'apiAuthTokens';
 
+    /**
+     * @var string PHP session key, set when the editor is used in a login to the administration: The login then ends
+     * when the last editor token of the browser expires
+     */
+    public const SESSION_EDITOR_LOGIN_KEY = 'editorLogin';
+
+    /**
+     * @var string[] Start of the PHP session keys with the answers, the state and the captcha codes of the surveys open
+     * in the browser
+     */
+    private const SESSION_SURVEY_KEY_PREFIXES = ['responses_', 'LEM', \CCaptchaAction::SESSION_VAR_PREFIX];
+
+    /** @var int Seconds after which another use extends the editor tokens again */
+    private const USE_INTERVAL = 60;
+
     /** @var string Start of the editor tokens, which tells them from API tokens when they are refreshed */
     private const EDITOR_TOKEN_PREFIX = 'editor-';
 
@@ -118,13 +133,15 @@ class AuthenticationTokenSimple implements AuthenticationInterface
      * Refresh token
      *
      * An editor token is extended instead of replaced: other browser tabs use the same token, and
-     * a logout has to find it (see releaseSessionTokens()). An API token is replaced by a new one.
+     * a logout has to find it (see releaseSessionTokens()). The use of one tab also extends the
+     * tokens of the others. An API token is replaced by a new one.
      *
      * @param string $token The token to refresh
+     * @param bool $isBackground Whether an editor only checks its token while nobody uses it: it is not extended
      * @return array<array-key, mixed> The data of the extended or new token
      * @throws ExceptionInvalidUser When the token does not exist
      */
-    public function refresh($token)
+    public function refresh($token, $isBackground = false)
     {
         $existingSession = Session::model()->findByPk($token);
 
@@ -138,8 +155,12 @@ class AuthenticationTokenSimple implements AuthenticationInterface
         if ($this->isEditorToken($existingSession->id)) {
             $this->sessionUtil->jumpStartSession($existingSession->data);
             $session = $existingSession;
-            $session->saveAttributes(['expire' => $this->getExpireTime($session->id)]);
-            $this->rememberBrowser($this->getBrowserId() ?? $this->getBrowserIdOfToken($session->id), $session->expire);
+            $browserId = $this->getBrowserId() ?? $this->getBrowserIdOfToken($session->id);
+            if (!$isBackground) {
+                $session->saveAttributes(['expire' => $this->getExpireTime($session->id)]);
+                $this->extendEditorTokens($browserId, $session->data);
+            }
+            $this->rememberBrowser($browserId, $session->expire);
         } else {
             $session = $this->createSession($existingSession->data);
             // Requests that are already on their way can still use the old token
@@ -236,8 +257,7 @@ class AuthenticationTokenSimple implements AuthenticationInterface
             ->where('id LIKE :id', [':id' => self::EDITOR_TOKEN_PREFIX . $browserId . '%'])
             ->queryScalar();
         $request = Yii::app()->request;
-        // Other installations on the same host have their own cookie
-        $path = rtrim($request->baseUrl, '/') . '/';
+        $path = $this->getCookiePath();
         // Setting a cookie first deletes the previous one, which has to happen for the same path
         $request->cookies->remove(self::BROWSER_COOKIE, ['path' => $path]);
         $request->cookies[self::BROWSER_COOKIE] = new CHttpCookie(self::BROWSER_COOKIE, $browserId, [
@@ -246,6 +266,26 @@ class AuthenticationTokenSimple implements AuthenticationInterface
             'httpOnly' => true,
             'secure' => $request->isSecureConnection,
         ]);
+    }
+
+    /**
+     * Get the path of the browser cookie: other installations on the same host have their own cookie
+     *
+     * Browsers compare it with the address they request, so the same characters are encoded. They don't encode a comma
+     * or semicolon, which a cookie path can't contain: The cookie then belongs to the folder above.
+     *
+     * @return string The folder of the installation, with a slash at the end
+     */
+    private function getCookiePath()
+    {
+        $path = rtrim(Yii::app()->request->baseUrl, '/') . '/';
+        $length = strcspn($path, ',;');
+        if ($length < strlen($path)) {
+            $path = substr($path, 0, strrpos(substr($path, 0, $length), '/') + 1);
+        }
+        return (string) preg_replace_callback('/[^\x21-\x7e]|["#<>?^`{}]|%(?![0-9a-f]{2})/i', function ($match) {
+            return rawurlencode($match[0]);
+        }, $path);
     }
 
     /**
@@ -288,6 +328,10 @@ class AuthenticationTokenSimple implements AuthenticationInterface
             $tokens[] = $token;
             $phpSession[self::SESSION_TOKENS_KEY] = $tokens;
         }
+        // Only a login sets the hash, not a request with a token
+        if (!empty($phpSession['session_hash'])) {
+            $phpSession[self::SESSION_EDITOR_LOGIN_KEY] = true;
+        }
     }
 
     /**
@@ -316,6 +360,91 @@ class AuthenticationTokenSimple implements AuthenticationInterface
         return time() + ($lifetime > 0
             ? min($lifetime, self::MAX_SESSION_LIFETIME)
             : self::DEFAULT_EDITOR_TOKEN_LIFETIME);
+    }
+
+    /**
+     * Get the editor tokens of a user in the browser, which have not expired yet
+     *
+     * @param string $browserId The ID of the browser
+     * @param string $username The user of the tokens
+     * @return Session[] The tokens
+     */
+    private function getEditorTokens($browserId, $username)
+    {
+        // The user is compared here, as the databases store it as binary data. A browser only has a few tokens
+        return array_filter(
+            Session::model()->findAll('id LIKE :id AND expire >= :now', [
+                ':id' => self::EDITOR_TOKEN_PREFIX . $browserId . '%',
+                ':now' => time(),
+            ]),
+            function ($token) use ($username) {
+                return $token->data === $username;
+            }
+        );
+    }
+
+    /**
+     * Extend the editor tokens of a user in the browser, which have not expired yet
+     *
+     * @param string $browserId The ID of the browser
+     * @param string $username The user of the tokens
+     * @return void
+     */
+    private function extendEditorTokens($browserId, $username)
+    {
+        $tokens = $this->getEditorTokens($browserId, $username);
+        if (!$tokens) {
+            return;
+        }
+        $firstExpire = min(array_column($tokens, 'expire'));
+        $expire = $this->getExpireTime(self::EDITOR_TOKEN_PREFIX);
+        $interval = min(self::USE_INTERVAL, ($expire - time()) / 4);
+        if ($firstExpire <= $expire - $interval || $firstExpire > $expire) {
+            $criteria = new CDbCriteria();
+            $criteria->addInCondition('id', array_column($tokens, 'id'));
+            Session::model()->updateAll(['expire' => $expire], $criteria);
+            $this->rememberBrowser($browserId, $expire);
+        }
+    }
+
+    /**
+     * Count a request to a page as use of the editor, or end the login if nobody used it for the session lifetime
+     *
+     * The background requests of an open editor keep the PHP session alive, and sessions stored in files may never
+     * expire. Without this, the administration would stay logged in and open the editor again. A session without a login
+     * that has the user of an open editor ends with the editor too, but not one that API clients use.
+     *
+     * @param bool $isUse Whether the page counts as use, false for a page that participants open
+     * @param bool $isLoginEnded Whether the request ends a login that nobody used, otherwise the next one does
+     * @return void
+     */
+    public function recordPageUse($isUse = true, $isLoginEnded = true)
+    {
+        $phpSession = Yii::app()->session;
+        $editorKey = empty($phpSession['session_hash']) ? self::SESSION_TOKENS_KEY : self::SESSION_EDITOR_LOGIN_KEY;
+        if (empty($phpSession['loginID']) || empty($phpSession[$editorKey])) {
+            return;
+        }
+        $browserId = $this->getBrowserId();
+        if ($browserId !== null && $this->getEditorTokens($browserId, $phpSession['user'])) {
+            if ($isUse) {
+                $this->extendEditorTokens($browserId, $phpSession['user']);
+            }
+        } elseif ($isLoginEnded) {
+            // The page leads to the login page. Surveys need no login, so their answers are kept
+            $surveyData = array_filter($phpSession->toArray(), function ($key) {
+                foreach (self::SESSION_SURVEY_KEY_PREFIXES as $prefix) {
+                    if (strpos((string) $key, $prefix) === 0) {
+                        return true;
+                    }
+                }
+                return false;
+            }, ARRAY_FILTER_USE_KEY);
+            Yii::app()->user->endInvalidSession();
+            foreach ($surveyData as $key => $value) {
+                $phpSession[$key] = $value;
+            }
+        }
     }
 
     /**
@@ -412,11 +541,13 @@ class AuthenticationTokenSimple implements AuthenticationInterface
     /**
      * Logout
      *
-     * @param string $token
+     * @param string $token The token to delete
      * @return void
      */
     public function logout($token)
     {
+        // The login to the administration no longer depends on the tokens
+        unset(Yii::app()->session[self::SESSION_EDITOR_LOGIN_KEY]);
         Session::model()
             ->deleteAllByAttributes(array(
                 'id' => $token

@@ -190,4 +190,18 @@ class EditorLinkControllerTest extends TestBaseClass
 
         $this->assertLoginNeeded();
     }
+
+    /**
+     * A participant keeps the answers of a survey in progress when opening the link without a login.
+     *
+     * @return void
+     */
+    public function testGuestKeepsASurveyInProgress(): void
+    {
+        App()->session->clear();
+        App()->session['survey_123456'] = ['step' => 3];
+
+        $this->assertLoginNeeded();
+        $this->assertSame(['step' => 3], App()->session['survey_123456']);
+    }
 }

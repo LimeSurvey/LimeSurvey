@@ -71,13 +71,14 @@ export const ExpressionScript = ({ question, onNavigateBack = () => {} }) => {
   }
 
   const shouldShowUnsavedAlert = () => {
+    const savedScript = (question.relevance ?? '').trim()
     if (
       content.trim() === '' &&
-      question.relevance.trim() === QUESTION_RELEVANCE_DEFAULT_VALUE
+      savedScript === QUESTION_RELEVANCE_DEFAULT_VALUE
     )
       return false
 
-    return question.relevance.trim() !== content.trim()
+    return savedScript !== content.trim()
   }
 
   const handleApplyClick = () => {
@@ -106,6 +107,7 @@ export const ExpressionScript = ({ question, onNavigateBack = () => {} }) => {
       <div
         className={classNames('survey-settings')}
         data-testid="condition-designer-expression-script"
+        data-unapplied-changes={shouldShowUnsavedAlert()}
       >
         <SideBarHeader className="condition-designer-sidebar right-side-bar-header primary">
           <div className="d-flex gap-2 fw-bold">

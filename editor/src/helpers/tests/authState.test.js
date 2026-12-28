@@ -80,8 +80,8 @@ describe('authState', () => {
 
   describe('getRefreshAgeSeconds', () => {
     it.each([
-      ['30 minutes for a long session', 120, 30 * 60],
-      ['half of the lifetime for a short session', 10, 5 * 60],
+      ['a minute for a long session', 120, 60],
+      ['a quarter of the lifetime for a short session', 2, 30],
     ])('is %s', (unused, lifetime, expected) => {
       expect(
         getRefreshAgeSeconds(tokenData('a', Date.now(), minutes(lifetime)))
