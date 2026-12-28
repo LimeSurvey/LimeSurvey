@@ -13,6 +13,7 @@ import {
   getQuestionExample,
   getNextSubQuestionCode,
   getLabelSetCodes,
+  getLabelText,
   RandomNumber,
   APP_KEY_PREFIX,
 } from 'helpers'
@@ -183,7 +184,8 @@ export const useQuestionChildren = ({
   }
 
   /**
-   * Append the labels of a label set as new answers or subquestions.
+   * Append the labels of a label set as new answers or subquestions. Survey
+   * languages the set lacks get the base language text (see getLabelText).
    */
   const handleLabelSetLoad = (childArray = [], entityType, labels = []) => {
     if (!labels.length) {
@@ -193,6 +195,8 @@ export const useQuestionChildren = ({
     const childKey = isAnswer ? 'answers' : 'subquestions'
     const textKey = isAnswer ? 'answer' : 'question'
     const codes = getLabelSetCodes(labels, question, childArray, entityType)
+    // The survey languages start with the base language
+    const baseLanguage = surveySettings?.languages?.[0]
 
     const newChildren = labels.map((label, index) => {
       const child = createChild(entityType, codes[index])
@@ -200,7 +204,11 @@ export const useQuestionChildren = ({
         child.assessmentValue = Number(label.assessmentValue) || 0
       }
       Object.keys(child.l10ns).forEach((language) => {
-        child.l10ns[language][textKey] = label.l10ns?.[language] ?? ''
+        child.l10ns[language][textKey] = getLabelText(
+          label,
+          language,
+          baseLanguage
+        )
       })
       return child
     })

@@ -14,6 +14,8 @@ const mockLabelSets = { current: [] }
 const mockListError = { current: false }
 const mockListFetching = { current: false }
 const mockRefetch = jest.fn()
+// The options of the latest list request
+const mockListOptions = { current: null }
 // Label sets as returned by the detail request, keyed by lid; by default
 // derived from the list, see mockGetDetail
 const mockDetails = { current: {} }
@@ -41,12 +43,15 @@ const mockGetDetail = (lid) => {
 
 jest.mock('hooks/useLabelSets', () => ({
   LABEL_SET_CONFLICT: 'LABEL_SET_CONFLICT',
-  useLabelSets: () => ({
-    labelSets: mockLabelSets.current,
-    isFetching: mockListFetching.current,
-    isError: mockListError.current,
-    refetch: mockRefetch,
-  }),
+  useLabelSets: (options) => {
+    mockListOptions.current = options
+    return {
+      labelSets: mockLabelSets.current,
+      isFetching: mockListFetching.current,
+      isError: mockListError.current,
+      refetch: mockRefetch,
+    }
+  },
   useLabelSet: ({ lid }) => ({
     labelSet: mockDetailError.current || !lid ? undefined : mockGetDetail(lid),
     isFetching: mockDetailFetching.current,
@@ -72,6 +77,7 @@ beforeEach(() => {
   mockListError.current = false
   mockListFetching.current = false
   mockRefetch.mockReset()
+  mockListOptions.current = null
   mockDetails.current = {}
   mockDetailError.current = false
   mockDetailFetching.current = false
@@ -102,7 +108,7 @@ describe('LoadLabelSetModal', () => {
 
   test('Shows an error with a retry when the list could not be loaded', async () => {
     mockListError.current = true
-    await renderWithProviders(<LoadLabelSetModal show languages={['en']} />)
+    await renderWithProviders(<LoadLabelSetModal show baseLanguage="en" />)
 
     expect(
       await screen.findByTestId('load-label-set-list-error')
@@ -129,7 +135,7 @@ describe('LoadLabelSetModal', () => {
       return (
         <LoadLabelSetModal
           show={show}
-          languages={['en']}
+          baseLanguage="en"
           onLoad={onLoad}
           onHide={() => setShow(false)}
         />
@@ -168,7 +174,7 @@ describe('LoadLabelSetModal', () => {
             Unmount
           </button>
           {isMounted && (
-            <LoadLabelSetModal show languages={['en']} onLoad={onLoad} />
+            <LoadLabelSetModal show baseLanguage="en" onLoad={onLoad} />
           )}
         </>
       )
@@ -187,16 +193,26 @@ describe('LoadLabelSetModal', () => {
     expect(onLoad).not.toHaveBeenCalled()
   })
 
-  test('Shows a message when no label set has the survey languages', async () => {
+  test('Shows a message when no label set has the base language', async () => {
     mockLabelSets.current = []
-    await renderWithProviders(
-      <LoadLabelSetModal show languages={['en', 'de']} />
-    )
+    await renderWithProviders(<LoadLabelSetModal show baseLanguage="en" />)
 
     expect(
       await screen.findByTestId('load-label-set-empty')
     ).toBeInTheDocument()
     expect(getConfirmButton('Load label set')).toBeDisabled()
+  })
+
+  test('Lists the label sets that contain the base language', async () => {
+    // Like the classic editor: Sets without the other survey languages can be
+    // loaded too, those languages get the base language text
+    await renderWithProviders(<LoadLabelSetModal show baseLanguage="de" />)
+
+    expect(mockListOptions.current).toMatchObject({
+      languages: ['de'],
+      enabled: true,
+    })
+    expect(mockListOptions.current.updatable).toBeFalsy()
   })
 
   test('Loads the selected label set and passes its labels on', async () => {
@@ -209,7 +225,7 @@ describe('LoadLabelSetModal', () => {
     await renderWithProviders(
       <LoadLabelSetModal
         show
-        languages={['en']}
+        baseLanguage="en"
         onLoad={onLoad}
         onHide={onHide}
       />

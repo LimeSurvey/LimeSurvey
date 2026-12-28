@@ -86,7 +86,8 @@ export const OptionQuestionEditMode = ({
   surveySettings = {},
 }) => {
   const { questionThemeName, showAssessmentValue } = question
-  const surveyLanguages = surveySettings.languages ?? []
+  // The survey languages start with the base language
+  const baseLanguage = surveySettings.languages?.[0] ?? ''
   const [showLoadLabelSetModal, setShowLoadLabelSetModal] = useState(false)
   const { addToBuffer } = useBuffer()
   // "Apply to all" waits for the other images to load. Meanwhile, options can
@@ -764,7 +765,7 @@ export const OptionQuestionEditMode = ({
           show={showLoadLabelSetModal}
           onHide={() => setShowLoadLabelSetModal(false)}
           onLoad={handleLoadLabelSet}
-          languages={surveyLanguages}
+          baseLanguage={baseLanguage}
         />
       )}
     </div>

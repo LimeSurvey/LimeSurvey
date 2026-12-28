@@ -63,6 +63,23 @@ export const childrenToLabels = (children = [], entityType, languages = []) => {
 }
 
 /**
+ * The text of a loaded label for one survey language.
+ *
+ * Like the classic editor, a survey language the label set lacks gets the text
+ * of another language: the base language, which the load list makes sure the
+ * set has, or else any language of the label.
+ *
+ * @param {object} label Label from the label set API, with l10ns by language
+ * @param {string} language The survey language to fill
+ * @param {string} baseLanguage The survey's base language
+ * @returns {string} The text
+ */
+export const getLabelText = (label = {}, language, baseLanguage) => {
+  const l10ns = label.l10ns ?? {}
+  return l10ns[language] ?? l10ns[baseLanguage] ?? Object.values(l10ns)[0] ?? ''
+}
+
+/**
  * Codes for the labels of a label set that is loaded into a question.
  *
  * A label keeps its code unless the code is already used by the question or by an

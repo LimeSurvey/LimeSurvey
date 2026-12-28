@@ -1042,8 +1042,9 @@ $(document).on('ready pjax:scriptcomplete', function () {
       data: {
         sid,
         match: 1,
-        // Only label sets that contain all survey languages, like the new editor
-        languages: languageJson.langs.split(';')
+        // Label sets that contain the base language (the first survey language), like the new editor:
+        // transferLabels() fills the survey languages a set lacks with the text of its first language
+        languages: [languageJson.langs.split(';')[0]]
       },
       success(jsonString) {
         if (jsonString.success !== true) {

@@ -1,5 +1,5 @@
 import { Entities } from './Buffer/Entities'
-import { childrenToLabels, getLabelSetCodes } from './labelSets'
+import { childrenToLabels, getLabelSetCodes, getLabelText } from './labelSets'
 
 const question = { qid: 10, gid: 3, scaleId: 0 }
 
@@ -42,6 +42,35 @@ describe('childrenToLabels', () => {
     expect(
       childrenToLabels(subquestions, Entities.subquestion, ['en'])
     ).toEqual([{ code: 'SQ001', assessmentValue: 0, l10ns: { en: 'First' } }])
+  })
+})
+
+describe('getLabelText', () => {
+  test('Uses the text of the survey language', () => {
+    expect(getLabelText({ l10ns: { en: 'Yes', de: 'Ja' } }, 'de', 'en')).toBe(
+      'Ja'
+    )
+  })
+
+  test('Keeps an empty text of the survey language', () => {
+    // The set has the language, the translation is only empty
+    expect(getLabelText({ l10ns: { en: 'Yes', de: '' } }, 'de', 'en')).toBe('')
+  })
+
+  test('Uses the base language text for a language the label lacks', () => {
+    // Like the classic editor, which lists sets by the base language only
+    expect(getLabelText({ l10ns: { de: 'Ja', en: 'Yes' } }, 'fr', 'en')).toBe(
+      'Yes'
+    )
+  })
+
+  test('Uses any text when the label lacks the base language too', () => {
+    expect(getLabelText({ l10ns: { nl: 'Ja' } }, 'fr', 'en')).toBe('Ja')
+  })
+
+  test('Is empty for a label without texts', () => {
+    expect(getLabelText({ l10ns: {} }, 'fr', 'en')).toBe('')
+    expect(getLabelText({}, 'fr', 'en')).toBe('')
   })
 })
 

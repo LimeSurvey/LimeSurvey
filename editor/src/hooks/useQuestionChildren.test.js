@@ -737,7 +737,8 @@ describe('handleLabelSetLoad', () => {
     expect(answers[1]).toMatchObject({ qid: QID, assessmentValue: 2 })
     expect(answers[1].l10ns.en.answer).toBe('Good')
     expect(answers[1].l10ns.de.answer).toBe('Gut')
-    expect(answers[2].l10ns.de.answer).toBe('')
+    // A survey language the label lacks gets the base language text
+    expect(answers[2].l10ns.de.answer).toBe('Bad')
     expect(answers[1].appKey).toBeTruthy()
 
     // What is queued for saving matches what is shown
@@ -758,7 +759,11 @@ describe('handleLabelSetLoad', () => {
       operation.props.map((answer) =>
         mapValues(answer.l10ns, (l10n) => l10n.answer)
       )
-    ).toEqual([{ en: 'A1' }, { en: 'Good', de: 'Gut' }, { en: 'Bad', de: '' }])
+    ).toEqual([
+      { en: 'A1' },
+      { en: 'Good', de: 'Gut' },
+      { en: 'Bad', de: 'Bad' },
+    ])
   })
 
   test('appends the labels as subquestions with the code as title', () => {

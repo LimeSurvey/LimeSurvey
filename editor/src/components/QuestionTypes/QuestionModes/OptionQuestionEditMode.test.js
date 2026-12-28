@@ -11,10 +11,13 @@ import { OptionQuestionEditMode } from './OptionQuestionEditMode'
 
 // The onLoad callback of every render of the load modal, oldest first
 const mockOnLoadCallbacks = []
+// The props of the latest render of the load modal
+const mockLoadModalProps = { current: null }
 
 jest.mock('components/LabelSets', () => ({
-  LoadLabelSetModal: ({ onLoad }) => {
-    mockOnLoadCallbacks.push(onLoad)
+  LoadLabelSetModal: (props) => {
+    mockOnLoadCallbacks.push(props.onLoad)
+    mockLoadModalProps.current = props
     return null
   },
 }))
@@ -693,6 +696,26 @@ describe('OptionQuestionEditMode label sets', () => {
     await setAppState(STATES.IS_SURVEY_ACTIVE, true)
 
     expect(screen.getByTestId('load-label-set-button')).toBeDisabled()
+  })
+
+  test('Lists the label sets of the survey base language', async () => {
+    await renderWithProviders(
+      <OptionQuestionEditMode
+        question={question}
+        isFocused
+        handleLabelSetLoad={handleLabelSetLoad}
+        language="en"
+        _children={[]}
+        handleChildAdd={() => {}}
+        handleChildDelete={() => {}}
+        handleOnChildDragEnd={() => {}}
+        handleChildLUpdate={() => {}}
+        surveySettings={{ languages: ['de', 'en'] }}
+      />
+    )
+
+    // The survey languages start with the base language
+    expect(mockLoadModalProps.current.baseLanguage).toBe('de')
   })
 
   test('Appends a loaded label set to the question', async () => {

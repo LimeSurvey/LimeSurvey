@@ -11,19 +11,24 @@ const SELECT_INPUT_ID = 'load-label-set-select-input'
 
 /**
  * Lets the user pick a label set and hands its labels to onLoad.
- * Only label sets that contain all survey languages are listed.
+ * Lists the label sets that contain the survey's base language, like the
+ * classic editor: Survey languages a set lacks get the base language text.
  */
 export const LoadLabelSetModal = ({
   show = false,
   onHide = () => {},
   onLoad = () => {},
-  languages = [],
+  baseLanguage = '',
 }) => {
   const [selectedLid, setSelectedLid] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
   // Bumped whenever the modal opens or closes, so a load that finishes later is ignored
   const loadRequestId = useRef(0)
   const labelSetService = useLabelSetService()
+  const languages = useMemo(
+    () => (baseLanguage ? [baseLanguage] : []),
+    [baseLanguage]
+  )
   const { labelSets, isFetching, isError, refetch } = useLabelSets({
     languages,
     enabled: show,
