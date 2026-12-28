@@ -35,6 +35,9 @@ class SurveyArchiveTest extends TestBaseClass
         $permission->shouldReceive('hasSurveyPermission')
             ->with(123, 'surveycontent', 'read', null)
             ->andReturn(false);
+        $permission->shouldReceive('hasSurveyPermission')
+            ->with(123, 'surveyactivation', 'update', null)
+            ->andReturn(false);
 
         $command = $this->makeCommand($survey, $permission);
         $response = $command->run(new Request(['_id' => 123]));
@@ -53,6 +56,9 @@ class SurveyArchiveTest extends TestBaseClass
         $permission = Mockery::mock(Permission::class)->makePartial();
         $permission->shouldReceive('hasSurveyPermission')
             ->with(123, 'surveycontent', 'read', null)
+            ->andReturn(false);
+        $permission->shouldReceive('hasSurveyPermission')
+            ->with(123, 'surveyactivation', 'update', null)
             ->andReturn(false);
 
         $command = $this->makeCommand($survey, $permission);
@@ -73,6 +79,31 @@ class SurveyArchiveTest extends TestBaseClass
         $permission = Mockery::mock(Permission::class)->makePartial();
         $permission->shouldReceive('hasSurveyPermission')
             ->with(123, 'surveycontent', 'read', null)
+            ->andReturn(true);
+
+        $command = $this->makeCommand($survey, $permission);
+        $response = $command->run(new Request(['_id' => 123]));
+
+        $this->assertResponseStatus($response, new StatusSuccess());
+        $this->assertIsArray($response->getData());
+    }
+
+    /**
+     * A user who may activate the survey without reading its content gets the archive
+     * list too: Activating needs it to offer restoring the archived responses.
+     */
+    public function testActivationPermissionGivesSuccess(): void
+    {
+        $survey = Mockery::mock(Survey::class)->makePartial();
+        $survey->shouldReceive('findByPk')->with(123)->andReturn($survey);
+        $survey->shouldReceive('getIsActive')->andReturn(false);
+
+        $permission = Mockery::mock(Permission::class)->makePartial();
+        $permission->shouldReceive('hasSurveyPermission')
+            ->with(123, 'surveycontent', 'read', null)
+            ->andReturn(false);
+        $permission->shouldReceive('hasSurveyPermission')
+            ->with(123, 'surveyactivation', 'update', null)
             ->andReturn(true);
 
         $command = $this->makeCommand($survey, $permission);

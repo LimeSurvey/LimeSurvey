@@ -23,6 +23,7 @@ const SurveyDeactivationPopup = ({
   onConfirm,
   surveyIsExpired,
   navigateToPublication,
+  hiddenChoices,
 }) => {
   const title = useMemo(
     () => (
@@ -41,6 +42,7 @@ const SurveyDeactivationPopup = ({
       onConfirm={onConfirm}
       surveyIsExpired={surveyIsExpired}
       navigateToPublication={navigateToPublication}
+      hiddenChoices={hiddenChoices}
     />
   )
 }
@@ -50,6 +52,7 @@ export const getSurveyDeactivationPopupOptions = ({
   onConfirm,
   surveyIsExpired,
   navigateToPublication,
+  hiddenChoices,
 }) => {
   return {
     html: (
@@ -58,6 +61,7 @@ export const getSurveyDeactivationPopupOptions = ({
         onConfirm={onConfirm}
         surveyIsExpired={surveyIsExpired}
         navigateToPublication={navigateToPublication}
+        hiddenChoices={hiddenChoices}
       />
     ),
   }

@@ -12,6 +12,7 @@ export const QuestionsSelect = ({
   previousQuestions,
   valueIdentifier = 'cfieldname', // 'cfieldname' for source(question) and 'value' for target(answer)
   onChange,
+  disabled = false,
 }) => {
   const { focused } = useFocused()
   const conditionTypeInfo = getConditionTypeInfo()
@@ -63,6 +64,7 @@ export const QuestionsSelect = ({
       onChange={handleChange}
       placeholder={t('Previous questions')}
       className="mb-3 flex-grow-1"
+      disabled={disabled}
     />
   )
 }

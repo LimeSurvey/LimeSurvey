@@ -8,7 +8,7 @@ $breadcrumbTrail = implode(', ', array_map(function ($b) {
 $ariaLabel = $breadcrumbTrail !== '' ? gT("Breadcrumb") . ': ' . $breadcrumbTrail : gT("Breadcrumb");
 ?>
 <?= CHtml::tag('div', $htmlOptions) ?>
-<nav aria-label="<?= CHtml::encode($ariaLabel) ?>">
+<nav aria-label="<?= htmlspecialchars($ariaLabel, ENT_QUOTES, App()->charset, false) ?>">
     <ol class="breadcrumb ls-flex-row align-items-center align-content-flex-start <?= $extraClass ?>">
         <?php foreach ($breadcrumbs as $i => $breadcrumbArray) : ?>
             <?php
@@ -20,7 +20,7 @@ $ariaLabel = $breadcrumbTrail !== '' ? gT("Breadcrumb") . ': ' . $breadcrumbTrai
             $textPlain = strip_tags($text);
             ?>
             <li class="breadcrumb-item <?= $lastOne ? 'active' : '' ?>" <?= $lastOne ? 'aria-current="page"' : '' ?> data-bs-toggle="tooltip"
-                title="<?= CHtml::encode($breadcrumbArray['fullText']) ?>">
+                title="<?= htmlspecialchars((string) $breadcrumbArray['fullText'], ENT_QUOTES, App()->charset, false) ?>">
                 <?php if ($href !== '') : ?>
                     <a id="<?= $id ?>" class="pjax animate"
                        href="<?= $href ?>"

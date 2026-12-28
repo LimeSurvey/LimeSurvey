@@ -578,16 +578,22 @@ class TokenDynamic extends LSActiveRecord
     }
 
     /**
-     * @return array
+     * Returns the columns of the survey participant list that are not standard columns.
+     *
+     * Columns whose names are not plain identifiers are left out, because the names go into queries
+     * (sorting and filtering of the participant list).
+     *
+     * @return CDbColumnSchema[] Column schemas indexed by column name
      */
     // phpcs:ignore
     public function getCustom_attributes()
     {
         $columns = $this->getMetaData()->columns;
         $attributes = array();
+        $plainColumnNames = filterPlainColumnNames(array_keys($columns));
 
         foreach ($columns as $sColName => $oColumn) {
-            if (!in_array($sColName, $this->standardCols)) {
+            if (!in_array($sColName, $this->standardCols) && in_array($sColName, $plainColumnNames, true)) {
                 $attributes[$sColName] = $oColumn;
             }
         }
@@ -865,9 +871,9 @@ class TokenDynamic extends LSActiveRecord
      * Extracted as static so it can be reused for the empty-state grid rendered before the
      * participant table exists. $labeler is any LSActiveRecord used only for encryption labels.
      *
-     * @param int $iSurveyId
-     * @param LSActiveRecord $labeler
-     * @return array
+     * @param int $iSurveyId The survey ID
+     * @param LSActiveRecord $labeler Model used only to get the encryption labels
+     * @return array The grid column definitions
      */
     public static function buildAttributesForGrid($iSurveyId, $labeler)
     {
@@ -878,7 +884,8 @@ class TokenDynamic extends LSActiveRecord
 
         // Custom attributes
         foreach ($aCustomAttributes as $sColName => $oColumn) {
-            $desc = ($oColumn['description'] != '') ? $oColumn['description'] : $sColName;
+            // The header is rendered as HTML, the description is plain text
+            $desc = CHtml::encode(($oColumn['description'] != '') ? $oColumn['description'] : $sColName);
             if (array_key_exists('type', $oColumn) && $oColumn['type'] == 'DP') {
                 $value = '$data->getCustomDateAttrFormatted(\'' . $sColName . '\')';
                 $type = 'raw';

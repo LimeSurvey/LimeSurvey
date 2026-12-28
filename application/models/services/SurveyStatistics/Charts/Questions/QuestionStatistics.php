@@ -287,6 +287,9 @@ class QuestionStatistics implements StatisticsChartInterface
                     }
                 }
             }
+            if (isset($item['otherAnswers']) && is_callable($item['otherAnswers'])) {
+                $item['otherAnswers'] = $item['otherAnswers']();
+            }
             // Deferred stats block (numerical input); dropped when null.
             if (isset($item['stats']) && is_callable($item['stats'])) {
                 $stats = $item['stats']();
@@ -360,7 +363,10 @@ class QuestionStatistics implements StatisticsChartInterface
     }
 
     /**
-     * @param StatisticsChartDTO|StatisticsChartDTO[] $output
+     * Reduce the question metadata of the chart DTOs to the fields the client needs.
+     *
+     * @param StatisticsChartDTO|StatisticsChartDTO[] $output One chart DTO or a list of them, modified in place
+     * @return void
      */
     private function trimMeta($output): void
     {
@@ -379,8 +385,8 @@ class QuestionStatistics implements StatisticsChartInterface
                 'gid' => $question['gid'] ?? null,
                 'code' => $question['title'] ?? null,
                 'type' => $question['type'] ?? null,
-                // Human-readable question type description (e.g. "List (Radio)").
-                'typeLabel' => QuestionType::modelsAttributes($this->language)[$question['type']]['description'] ?? $question['type'] ?? null,
+                // Human-readable question type description (e.g. "List (Radio)"), in the interface language: Null makes gT() use the app language, the default empty string returns English.
+                'typeLabel' => QuestionType::modelsAttributes(null)[$question['type']]['description'] ?? $question['type'] ?? null,
                 // Theme code (e.g. "image_select-listradio") used to resolve the
                 // specific theme display name and image handling on the client.
                 'themeName' => $question['question_theme_name'] ?? null,
@@ -397,8 +403,8 @@ class QuestionStatistics implements StatisticsChartInterface
             // as the chart's per-scale titles (DualScaleProcessor).
             if (($question['type'] ?? null) === Question::QT_1_ARRAY_DUAL) {
                 $meta['question']['scaleHeaders'] = [
-                    flattenText($question['attributes']['dualscale_headerA'] ?? 'Scale A', false, true),
-                    flattenText($question['attributes']['dualscale_headerB'] ?? 'Scale B', false, true),
+                    flattenText($question['attributes']['dualscale_headerA'] ?? gT('Scale A', 'unescaped'), false, true),
+                    flattenText($question['attributes']['dualscale_headerB'] ?? gT('Scale B', 'unescaped'), false, true),
                 ];
             }
             // Date/time: whether answers carry a date (Calendar view, Date
@@ -437,6 +443,12 @@ class QuestionStatistics implements StatisticsChartInterface
         return 0;
     }
 
+    /**
+     * Builds the query that loads the survey's questions with their texts,
+     * answers and attributes in the statistics language.
+     *
+     * @return CDbCommand The command with its parameters bound, ready to run
+     */
     private function buildBaseQuery(): CDbCommand
     {
         $select = [
@@ -472,7 +484,7 @@ class QuestionStatistics implements StatisticsChartInterface
             ->leftJoin('{{groups}} g', 'q.gid = g.gid')
             ->leftJoin('{{question_l10ns}} ql', 'q.qid = ql.qid AND ql.language = :language')
             ->leftJoin('{{answers}} a', 'q.qid = a.qid')
-            ->leftJoin('{{answer_l10ns}} al', 'a.aid = al.aid AND al.language = :language')
+            ->leftJoin('{{answer_l10ns}} al', 'a.aid = al.aid AND al.language = :answerlanguage')
             ->leftJoin('{{question_attributes}} qa', 'q.qid = qa.qid')
             ->where('q.sid = :sid')
             ->order('q.parent_qid ASC, g.group_order ASC, q.scale_id ASC, q.question_order ASC, q.title ASC, a.sortorder ASC, a.code ASC');
@@ -480,6 +492,7 @@ class QuestionStatistics implements StatisticsChartInterface
         $command->params = [
             ':sid' => $this->surveyId,
             ':language' => $this->language,
+            ':answerlanguage' => $this->language,
         ];
 
         return $command;

@@ -29,6 +29,25 @@ describe('generateData', () => {
     )
   })
 
+  test('shows the response dates in the given date format', () => {
+    const [row] = generateData(
+      [
+        {
+          id: 10,
+          answers: {},
+          submitDate: '2026-03-04 15:16:17',
+          startDate: null,
+        },
+      ],
+      'en',
+      [],
+      'DD.MM.YYYY'
+    )
+
+    expect(row.submitDate).toBe('04.03.2026 15:16:17')
+    expect(row.startDate).toBe('N/A')
+  })
+
   test('supports responses without timing data', () => {
     const [row] = generateData([{ id: 10, answers: {} }], 'en', [])
 

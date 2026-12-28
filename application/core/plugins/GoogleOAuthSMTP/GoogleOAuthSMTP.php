@@ -62,7 +62,7 @@ class GoogleOAuthSMTP extends SmtpOAuthPluginBase
         $this->subscribe('getPluginTwigPath');
         $data = [
             'redirectUri' => $this->getRedirectUri(),
-            'isHttps' => (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on'),
+            'isHttps' => $this->isServedOverHttps(),
         ];
         return Yii::app()->twigRenderer->renderPartial('/Help.twig', $data);
 

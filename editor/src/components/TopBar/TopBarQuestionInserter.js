@@ -41,12 +41,12 @@ export const TopBarQuestionInserter = ({ surveyID }) => {
       : survey?.questionGroups?.[0]
 
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  const [hasCreatePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
   )
 
   const handleAddQuestionGroup = (newQuestionGroup, index) => {
-    if (isSurveyActive || !hasSurveyUpdatePermission) {
+    if (isSurveyActive || !hasCreatePermission) {
       return
     }
 

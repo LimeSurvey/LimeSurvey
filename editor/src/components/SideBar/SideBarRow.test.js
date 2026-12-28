@@ -103,6 +103,29 @@ describe('SideBarRow', () => {
     expect(onTitleClick).not.toHaveBeenCalled()
   })
 
+  test('group arrow leaves the open state to the parent when onToggle is set', async () => {
+    const onToggle = jest.fn()
+    await renderWithProviders(
+      <SideBarRow
+        title="Group"
+        isQuestionGroup
+        isOpen
+        onToggle={onToggle}
+        menuItems={menuItems}
+      >
+        <span>Group content</span>
+      </SideBarRow>
+    )
+    const arrow = await screen.findByTestId('sidebar-row-toggler-button')
+    expect(arrow).toHaveAttribute('aria-expanded', 'true')
+
+    await userEvent.click(arrow)
+
+    expect(onToggle).toHaveBeenCalledWith(false)
+    expect(arrow).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Group content')).toBeInTheDocument()
+  })
+
   test('menu toggle opens the menu without activating the row', async () => {
     const onRowClick = jest.fn()
     await renderWithProviders(

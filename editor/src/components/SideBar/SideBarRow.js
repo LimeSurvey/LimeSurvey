@@ -11,7 +11,7 @@ import Button from 'react-bootstrap/Button'
 import { useToggleQuestionCodes } from 'hooks'
 import { ArrowDownIcon } from 'components/icons'
 import { ContentEditor, Dropdown, TooltipContainer } from 'components'
-import { RemoveHTMLTagsInString } from 'helpers'
+import { encodeExpressionsForEditor, RemoveHTMLTagsInString } from 'helpers'
 
 import { QuestionContextMenu } from './QuestionContextMenu'
 
@@ -39,15 +39,25 @@ export const SideBarRow = ({
   className = '',
   isFocused = false,
   menuItems = [],
+  onToggle,
 }) => {
-  const [isOpen, setOpen] = useState(_isOpen)
+  const [isLocallyOpen, setLocallyOpen] = useState(_isOpen)
   const { areCodesVisible } = useToggleQuestionCodes()
+  const isOpen = onToggle ? _isOpen : isLocallyOpen
 
   useEffect(() => {
-    if (!isOpen) {
-      setOpen(_isOpen)
+    if (!isLocallyOpen) {
+      setLocallyOpen(_isOpen)
     }
   }, [_isOpen])
+
+  const handleToggle = () => {
+    if (onToggle) {
+      onToggle(!isOpen)
+    } else {
+      setLocallyOpen(!isOpen)
+    }
+  }
 
   const contextMenuRef = useRef(null)
   const [contextMenu, setContextMenu] = useState(CLOSED_CONTEXT_MENU)
@@ -189,7 +199,7 @@ export const SideBarRow = ({
               variant="link"
               aria-label={isOpen ? t('Collapse group') : t('Expand group')}
               aria-expanded={isOpen}
-              onClick={() => setOpen(!isOpen)}
+              onClick={handleToggle}
               className={classNames('structure-item-arrow p-0', {
                 'rotate-270': !isOpen,
               })}
@@ -214,7 +224,7 @@ export const SideBarRow = ({
                 'question-code': areCodesVisible,
               })}
               data-placeholder={titlePlaceholder}
-              value={RemoveHTMLTagsInString(title)}
+              value={RemoveHTMLTagsInString(encodeExpressionsForEditor(title))}
               disabled={true}
             />
           </div>

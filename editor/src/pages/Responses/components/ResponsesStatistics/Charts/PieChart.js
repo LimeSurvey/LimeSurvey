@@ -4,12 +4,15 @@ import {
   PieChart as RechartsPieChart,
   Pie,
   ResponsiveContainer,
+  Sector,
   Tooltip,
 } from 'recharts'
 
 import {
   COLORS,
   CustomTooltip,
+  FocusableChartItem,
+  hasOtherAnswers,
   VALUE_TYPE,
   getDisplayMetric,
   shouldRenderImage,
@@ -199,11 +202,15 @@ const PIE_CY_IN_CHART = CHART_MARGIN_TOP + PIE_CY
 
 // Space a label takes below its dot (image frame + metric row)
 const LABEL_HEIGHT_BELOW_ANCHOR = 64
+// Space a label takes above its dot (answer name row or image frame)
+const LABEL_HEIGHT_ABOVE_ANCHOR = 28
 
 // Zero (or tiny) slices share the same midAngle, so their labels land on the
 // same point. Recompute every slice's label anchor with the same angle math
-// recharts uses and push down any label that would overlap the one above it
-// on the same side of the pie.
+// recharts uses and push away any label that would overlap its neighbour on
+// the same side of the pie. Labels of the upper half are pushed up and labels
+// of the lower half down, so a pushed label moves away from the pie and never
+// onto it (where its text could not be read).
 const computeLabelYOffsets = (data, cy, outerRadius, isImage) => {
   const total = data.reduce((sum, entry) => sum + (entry.value || 0), 0) || 1
   let startAngle = PIE_START_ANGLE
@@ -221,27 +228,52 @@ const computeLabelYOffsets = (data, cy, outerRadius, isImage) => {
   const minGap = isImage ? LABEL_MIN_GAP_IMAGE : LABEL_MIN_GAP
   const offsets = new Array(data.length).fill(0)
   ;[true, false].forEach((side) => {
-    anchors
-      .filter((anchor) => anchor.isRight === side)
+    const sideAnchors = anchors.filter((anchor) => anchor.isRight === side)
+    const upperAnchors = sideAnchors
+      .filter((anchor) => anchor.ey < cy)
+      .sort((a, b) => b.ey - a.ey)
+    const lowerAnchors = sideAnchors
+      .filter((anchor) => anchor.ey >= cy)
       .sort((a, b) => a.ey - b.ey)
-      .reduce((minY, anchor) => {
+
+    upperAnchors.reduce((maxY, anchor) => {
+      const y = Math.min(anchor.ey, maxY)
+      offsets[anchor.index] = y - anchor.ey
+      return y - minGap
+    }, Infinity)
+    // The lowest label of the upper half keeps its place, so the first label
+    // of the lower half must stay clear of it.
+    lowerAnchors.reduce(
+      (minY, anchor) => {
         const y = Math.max(anchor.ey, minY)
         offsets[anchor.index] = y - anchor.ey
         return y + minGap
-      }, -Infinity)
+      },
+      upperAnchors.length ? upperAnchors[0].ey + minGap : -Infinity
+    )
   })
   return { offsets, anchors }
 }
 
-// Stacked labels can end up below the pie, so make the chart tall enough for
+// Stacked labels can end up above or below the pie: extra space on top moves
+// the pie down for the highest label, and the chart is made tall enough for
 // the lowest one.
-const computeChartHeight = (data, isImage) => {
+const computeChartLayout = (data, isImage) => {
   const { offsets, anchors } = computeLabelYOffsets(
     data,
     PIE_CY_IN_CHART,
     PIE_RADIUS,
     isImage
   )
+  const highestLabelTop = anchors.reduce(
+    (highest, anchor) =>
+      Math.min(
+        highest,
+        anchor.ey + offsets[anchor.index] - LABEL_HEIGHT_ABOVE_ANCHOR
+      ),
+    0
+  )
+  const extraTop = Math.ceil(-highestLabelTop)
   const lowestLabelBottom = anchors.reduce(
     (lowest, anchor) =>
       Math.max(
@@ -250,16 +282,24 @@ const computeChartHeight = (data, isImage) => {
       ),
     0
   )
-  return Math.max(
-    CHART_BASE_HEIGHT,
-    Math.ceil(lowestLabelBottom + CHART_MARGIN_BOTTOM)
-  )
+  return {
+    extraTop,
+    height:
+      extraTop +
+      Math.max(
+        CHART_BASE_HEIGHT,
+        Math.ceil(lowestLabelBottom + CHART_MARGIN_BOTTOM)
+      ),
+  }
 }
 
 export const PieChart = ({
   data,
   valueType = VALUE_TYPE.PERCENTAGE,
   isImage = false,
+  onViewOther,
+  isOtherOpen = false,
+  otherListId,
 }) => {
   const scrollRef = useRef(null)
 
@@ -303,16 +343,15 @@ export const PieChart = ({
     })
   }
 
+  const { extraTop, height } = computeChartLayout(data, isImage)
+
   return (
     <div className="responses-statistics-pie-chart" ref={scrollRef}>
       <div style={{ minWidth: CHART_MIN_WIDTH }}>
-        <ResponsiveContainer
-          width="100%"
-          height={computeChartHeight(data, isImage)}
-        >
+        <ResponsiveContainer width="100%" height={height}>
           <RechartsPieChart
             margin={{
-              top: CHART_MARGIN_TOP,
+              top: CHART_MARGIN_TOP + extraTop,
               right: 160,
               bottom: CHART_MARGIN_BOTTOM,
               left: 160,
@@ -332,15 +371,38 @@ export const PieChart = ({
               animationBegin={0}
               animationDuration={600}
               fill="#8884d8"
+              activeIndex={data.map((_, index) => index)}
+              // eslint-disable-next-line no-unused-vars
+              activeShape={({ key, ...props }) => (
+                <FocusableChartItem
+                  item={props.payload}
+                  onViewOther={onViewOther}
+                  isOtherOpen={isOtherOpen}
+                  otherListId={otherListId}
+                >
+                  <Sector {...props} />
+                </FocusableChartItem>
+              )}
+              onClick={(entry) => {
+                if (onViewOther && hasOtherAnswers(entry?.payload ?? entry)) {
+                  onViewOther()
+                }
+              }}
             >
-              {data.map((_, index) => (
+              {data.map((item, index) => (
                 <Cell
                   key={`peie-cell-${index}`}
                   fill={COLORS[index % COLORS.length]}
+                  cursor={
+                    onViewOther && hasOtherAnswers(item) ? 'pointer' : undefined
+                  }
                 />
               ))}
             </Pie>
-            <Tooltip cursor={{ fill: '#eeeff7' }} content={CustomTooltip} />
+            <Tooltip
+              cursor={{ fill: '#eeeff7' }}
+              content={<CustomTooltip showOtherHint={!!onViewOther} />}
+            />
           </RechartsPieChart>
         </ResponsiveContainer>
       </div>

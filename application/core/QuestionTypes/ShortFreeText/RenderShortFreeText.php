@@ -265,9 +265,9 @@ class RenderShortFreeText extends QuestionBaseRenderer
             'name'                   => $this->sSGQA,
             'qid'                    => $this->oQuestion->qid,
             'basename'               => $this->sSGQA,
-            'value'                  => $this->getLegacySessionValue($this->sSGQA),
+            'value'                  => htmlspecialchars((string) $this->getLegacySessionValue($this->sSGQA), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
             'kpclass'                => '', // Old class of removed keypad functionality, kept for question theme backward compatibility
-            'currentLocation'        => $currentLocation,
+            'currentLocation'        => htmlspecialchars($currentLocation, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
             'strBuild'               => $strBuild,
             'location_mapservice'    => $this->getQuestionAttribute('location_mapservice'),
             'location_mapzoom'       => $this->getQuestionAttribute('location_mapzoom'),
@@ -342,7 +342,7 @@ class RenderShortFreeText extends QuestionBaseRenderer
             'name' => $this->sSGQA,
             'qid' => $this->oQuestion->qid,
             'basename'               => $this->sSGQA,
-            'value' => $this->getLegacySessionValue($this->sSGQA),
+            'value' => htmlspecialchars((string) $this->getLegacySessionValue($this->sSGQA), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
             'strBuild' => $strBuild,
             'location_mapservice' => $this->getQuestionAttribute('location_mapservice'),
             'location_mapzoom' => $this->getQuestionAttribute('location_mapzoom'),
@@ -350,9 +350,9 @@ class RenderShortFreeText extends QuestionBaseRenderer
             // Legacy quirk: '' (not false) when the tip is hidden
             'questionHelp' => $questionHelp ?? '',
             'question_text_help' => $sQuestionHelpText,
-            'location_value' => ($currentLatLong[0] ?? null) . ' ' . ($currentLatLong[1] ?? null),
-            'currentLat' => $currentLatLong[0] ?? null,
-            'currentLong' => $currentLatLong[1] ?? null,
+            'location_value' => htmlspecialchars(($currentLatLong[0] ?? null) . ' ' . ($currentLatLong[1] ?? null), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+            'currentLat' => htmlspecialchars((string) ($currentLatLong[0] ?? null), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+            'currentLong' => htmlspecialchars((string) ($currentLatLong[1] ?? null), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
             'inputsize'              => $aCommonData['inputsize'],
             'placeholder'            => $aCommonData['placeholder'],
             'withColumn'             => $aCommonData['withColumn']

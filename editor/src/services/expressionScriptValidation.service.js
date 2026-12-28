@@ -6,10 +6,10 @@ export class ExpressionScriptValidationService {
     this.restClient = new RestClient(baseUrl, auth.restHeaders)
   }
 
-  validate = async (expression, questionId, signal) => {
+  validate = async (expression, questionId, signal, options = {}) => {
     return await this.restClient.post(
       `expression-script-validation/${this.surveyId}`,
-      { expression, questionId },
+      { expression, questionId, ...options },
       {},
       true,
       { signal }

@@ -91,6 +91,15 @@ class UserStatusTest extends TestBaseClassWeb
         );
     }
 
+    private function waitForUserDeactivation(int $uid): void
+    {
+        // The confirmation sends an AJAX request that can outlast the browser click.
+        self::$webDriver->wait(10)->until(static function () use ($uid): bool {
+            $user = User::model()->findByPk($uid);
+            return isset($user->user_status) && (int) $user->user_status === 0;
+        }, "User $uid status did not change to 0");
+    }
+
     /**
      * Verifies that the "Deactivate" action for the superadmin is rendered as a
      * disabled, non-interactive link in the action dropdown.
@@ -194,17 +203,13 @@ class UserStatusTest extends TestBaseClassWeb
         // Click on "Deactivate"
         $deactiveElementAnchor->click();
 
-        // Wait for modal
-        $web->waitById('UserManagement-action-modal');
-
-        // Click on "Save"
-        $modal = $web->findById('UserManagement-action-modal');
-        $saveButton = $modal->findElement(WebDriverBy::cssSelector('.modal-footer .btn.btn-primary'));
+        // The confirmation form is loaded asynchronously into the modal.
+        $saveButton = $web->wait(10)->until(WebDriverExpectedCondition::elementToBeClickable(
+            WebDriverBy::cssSelector('#UserManagement--modalform .btn.btn-primary')
+        ));
         $saveButton->click();
 
-        // Check database
-        $user = User::model()->findByPk($uid);
-        $this->assertEquals(0, (int) $user->user_status, 'User status is 0');
+        $this->waitForUserDeactivation($uid);
     }
 
     /**
@@ -241,11 +246,7 @@ class UserStatusTest extends TestBaseClassWeb
         $web->get($url);
 
         // Find row for new user
-        $uidTds = $web->findManyByCss('.uid');
-        $this->assertCount(2, $uidTds, 'Found exactly two uids');
-
-        // Get parent, which is the table row
-        $row = $uidTds[1]->findElement(WebDriverBy::xpath('..'));
+        $row = $this->findUserRow($uid);
 
         $checkbox = $row->findElement(WebDriverBy::cssSelector('.usermanagement--selector-userCheckbox'));
         $checkbox->click();
@@ -256,15 +257,16 @@ class UserStatusTest extends TestBaseClassWeb
         $floatingBar->findElement(WebDriverBy::cssSelector('.floating-actions-item[data-action="batchStatus"]'))->click();
 
         // Wait for the floating-actions modal to show
-        $web->waitById('floating-actions-modal-usermanagement--identity-gridPanel-batchStatus-d3_1');
+        $modalId = 'floating-actions-modal-usermanagement--identity-gridPanel-batchStatus-d3_1';
+        $web->waitById($modalId);
+        $modal = $web->findById($modalId);
 
         // Choose "Deactivate" in dropdown
-        (new WebDriverSelect($web->findByCss('select[name=status_selector]')))->selectByValue('deactivate');
+        (new WebDriverSelect($modal->findElement(WebDriverBy::cssSelector('select[name=status_selector]'))))
+            ->selectByValue('deactivate');
 
-        $web->findByCss('.modal.show .btn-ok')->click();
+        $modal->findElement(WebDriverBy::cssSelector('.btn-ok'))->click();
 
-        // Check database for result
-        $user = User::model()->findByPk($uid);
-        $this->assertEquals(0, (int) $user->user_status, 'User status is 0');
+        $this->waitForUserDeactivation($uid);
     }
 }

@@ -22,7 +22,10 @@
 namespace PHPMailer\PHPMailer;
 
 /**
- * Configure PHPMailer with DSN string.
+ * Configure PHPMailer with a DSN string.
+ * Be aware that a DSN string can configure *all* PHPMailer properties,
+ * including those that have security consequences, so do not use
+ * user-provided DSN strings without strict validation of all parameters.
  *
  * @see https://en.wikipedia.org/wiki/Data_source_name
  *
@@ -51,6 +54,9 @@ class DSNConfigurator
 
     /**
      * Configure PHPMailer instance with DSN string.
+     * Warning: *all* PHPMailer properties can be set through this mechanism,
+     * including those that have security consequences, so do not use
+     * user-provided DSN strings without strict validation of all parameters.
      *
      * @param PHPMailer $mailer PHPMailer instance
      * @param string    $dsn    DSN
@@ -140,7 +146,7 @@ class DSNConfigurator
         $isSMTPS = 'smtps' === $config['scheme'];
 
         if ($isSMTPS) {
-            $mailer->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+            $mailer->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
         }
 
         $mailer->Host = $config['host'];
@@ -154,11 +160,11 @@ class DSNConfigurator
         $mailer->SMTPAuth = isset($config['user']) || isset($config['pass']);
 
         if (isset($config['user'])) {
-            $mailer->Username = $config['user'];
+            $mailer->Username = rawurldecode($config['user']);
         }
 
         if (isset($config['pass'])) {
-            $mailer->Password = $config['pass'];
+            $mailer->Password = rawurldecode($config['pass']);
         }
     }
 
@@ -168,7 +174,7 @@ class DSNConfigurator
      * @param PHPMailer $mailer  PHPMailer instance
      * @param array     $options Options
      *
-     * @throws Exception If option is unknown
+     * @throws Exception If option is unknown, or a boolean option has an invalid value
      */
     private function configureOptions(PHPMailer $mailer, $options)
     {
@@ -203,7 +209,19 @@ class DSNConfigurator
                 case 'UseSendmailOptions':
                 case 'do_verp':
                 case 'DKIM_copyHeaderFields':
-                    $mailer->$key = (bool) $value;
+                    $boolean = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                    if (null === $boolean) {
+                        //Don't guess: a typo such as "ture" would otherwise silently become false
+                        throw new Exception(
+                            sprintf(
+                                'Invalid value for option "%s": "%s". Allowed values: "true", "false", "on", ' .
+                                '"off", "yes", "no", "1", "0"',
+                                $key,
+                                $value
+                            )
+                        );
+                    }
+                    $mailer->$key = $boolean;
                     break;
                 case 'Priority':
                 case 'SMTPDebug':

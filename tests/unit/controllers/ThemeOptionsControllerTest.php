@@ -105,6 +105,46 @@ class ThemeOptionsControllerTest extends TestBaseClass
     }
 
     /**
+     * Installing a survey theme only accepts names of existing theme folders (#20918).
+     * @return void
+     */
+    public function testImportManifestWithInvalidThemeNameIsRefused()
+    {
+        $user = $this->createTestUser('theme_installer', [
+            'templates' => ['read' => 'on', 'update' => 'on'],
+        ]);
+        \Yii::app()->user->setId($user->uid);
+        // A temporary theme root keeps the real user themes safe if the check ever fails
+        $originalThemeRootDir = \Yii::app()->getConfig('userthemerootdir');
+        $themeRootDir = \Yii::app()->getConfig('tempdir') . DIRECTORY_SEPARATOR . 'importmanifesttest_' . uniqid();
+        mkdir($themeRootDir . DIRECTORY_SEPARATOR . 'nestedtheme' . DIRECTORY_SEPARATOR . 'inner', 0777, true);
+        file_put_contents($themeRootDir . DIRECTORY_SEPARATOR . 'keep.txt', 'keep');
+        copy(
+            \Yii::app()->getConfig('rootdir') . '/themes/survey/vanilla/config.xml',
+            $themeRootDir . DIRECTORY_SEPARATOR . 'nestedtheme' . DIRECTORY_SEPARATOR . 'inner' . DIRECTORY_SEPARATOR . 'config.xml'
+        );
+        \Yii::app()->setConfig('userthemerootdir', $themeRootDir);
+
+        try {
+            foreach (['.', '..', '../' . basename($themeRootDir), 'nestedtheme/..'] as $name) {
+                $_POST = ['templatename' => $name, 'theme' => 'surveytheme'];
+                $code = null;
+                try {
+                    $this->controller->actionImportManifest();
+                } catch (\CHttpException $exception) {
+                    $code = $exception->statusCode;
+                }
+                $this->assertSame(404, $code, "Installing '$name' was not refused");
+                $this->assertFileExists($themeRootDir . DIRECTORY_SEPARATOR . 'keep.txt');
+                $this->assertFileExists($themeRootDir . DIRECTORY_SEPARATOR . 'nestedtheme' . DIRECTORY_SEPARATOR . 'inner' . DIRECTORY_SEPARATOR . 'config.xml');
+            }
+        } finally {
+            \Yii::app()->setConfig('userthemerootdir', $originalThemeRootDir);
+            rmdirr($themeRootDir);
+        }
+    }
+
+    /**
      * Runs the "Uninstall" massive action for survey themes.
      * @param int[] $themeIds Ids of the theme configurations to uninstall
      * @return void

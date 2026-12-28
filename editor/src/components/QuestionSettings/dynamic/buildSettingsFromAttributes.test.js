@@ -180,6 +180,26 @@ describe('buildSettingsFromAttributes', () => {
     expect(hideTip.returnValues).toBeUndefined()
   })
 
+  test('shows the help of the attribute unless react/*.xml sets its own', () => {
+    const getProps = (attribute) =>
+      findSection(
+        buildSettingsFromAttributes({
+          hide_tip: { ...backendAttributes.hide_tip, ...attribute },
+        }),
+        'Display'
+      ).attributes[0].props
+
+    expect(getProps({ help: 'Hides the tip' }).helpText).toBe('Hides the tip')
+    expect(
+      getProps({ help: 'Hides the tip', props: { helpText: 'Own help' } })
+        .helpText
+    ).toBe('Own help')
+    expect(
+      getProps({ help: 'Hides the tip', props: { labelTooltip: 'Own tip' } })
+    ).not.toHaveProperty('helpText')
+    expect(getProps({})).not.toHaveProperty('helpText')
+  })
+
   test('keeps the default reset behaviour unless keepValue is present', () => {
     const build = (onDependsToggle) =>
       findSection(

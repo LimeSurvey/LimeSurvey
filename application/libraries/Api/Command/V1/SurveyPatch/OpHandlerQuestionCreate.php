@@ -179,8 +179,9 @@ class OpHandlerQuestionCreate implements OpHandlerInterface
      *     ]
      * }
      *
-     * @param OpInterface $op
-     * @return array
+     * @param OpInterface $op The operation that creates the question.
+     * @return array The temporary IDs of the new question, its subquestions
+     *     and answer options mapped to their real IDs, as tempIdMapping.
      * @throws OpHandlerException
      * @throws DependencyException
      * @throws NotFoundException
@@ -196,7 +197,8 @@ class OpHandlerQuestionCreate implements OpHandlerInterface
             QuestionAggregateService::class
         );
         $surveyId = $this->getSurveyIdFromContext($op);
-        $questionService->checkUpdatePermission($surveyId);
+        // Adding a question needs the create permission, as in the classic editor
+        $questionService->checkCreatePermission($surveyId);
         $transformOptions = ['operation' => $op->getType()->getId()];
         $data = $this->transformer->transform(
             $op->getProps(),
@@ -211,7 +213,7 @@ class OpHandlerQuestionCreate implements OpHandlerInterface
 
         $tempId = $this->extractTempId($questionData);
 
-        $question = $questionService->save(
+        $question = $questionService->create(
             $surveyId,
             $data
         );
@@ -257,7 +259,7 @@ class OpHandlerQuestionCreate implements OpHandlerInterface
      *
      * @param array $cids Condition IDs to filter
      * @param int $surveyId ID of the survey the conditions must belong to
-     * @return int[]
+     * @return int[] The condition IDs that belong to the survey.
      */
     private function filterConditionIdsBySurvey(array $cids, int $surveyId): array
     {

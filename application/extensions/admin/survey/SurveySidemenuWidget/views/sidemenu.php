@@ -25,7 +25,7 @@ $hasTranslationsPermission = Permission::model()->hasSurveyPermission($sid, 'tra
             if ($settingsUrl = $this->getPanelUrl('settings')) {
                 $sidebarIcons[] = [
                     'dataTarget' => '#survey-settings-panel',
-                    'onClick' => "window.location='" . $settingsUrl . "'",
+                    'onClick' => $this->getPanelIconOnClick('survey-settings-panel', $settingsUrl),
                     'tooltip' => gT('Survey settings'),
                     'activePanel' => $this->activePanel == 'survey-settings-panel',
                     'icon' => 'ri-settings-3-fill',
@@ -36,7 +36,7 @@ $hasTranslationsPermission = Permission::model()->hasSurveyPermission($sid, 'tra
             if ($presentationUrl = $this->getPanelUrl('presentation')) {
                 $sidebarIcons[] = [
                     'dataTarget' => '#survey-presentation-panel',
-                    'onClick' => "window.location='" . $presentationUrl . "'",
+                    'onClick' => $this->getPanelIconOnClick('survey-presentation-panel', $presentationUrl),
                     'tooltip' => gT('Survey presentation'),
                     'activePanel' => $this->activePanel == 'survey-presentation-panel',
                     'icon' => 'ri-paint-fill'
@@ -46,7 +46,7 @@ $hasTranslationsPermission = Permission::model()->hasSurveyPermission($sid, 'tra
             if ($menuUrl = $this->getPanelUrl('menu')) {
                 $sidebarIcons[] = [
                     'dataTarget' => '#survey-menu-panel',
-                    'onClick' => "window.location='" . $menuUrl . "'",
+                    'onClick' => $this->getPanelIconOnClick('survey-menu-panel', $menuUrl),
                     'tooltip' => gT('Survey menu'),
                     'activePanel' => $this->activePanel == 'survey-menu-panel',
                     'icon' => 'ri-file-text-line'
@@ -56,10 +56,10 @@ $hasTranslationsPermission = Permission::model()->hasSurveyPermission($sid, 'tra
             if ($hasSurveySecurityPermission) {
                 $sidebarIcons[] = [
                     'dataTarget' => '#survey-permissions-panel',
-                    'onClick' => "window.location='" . App()->createUrl(
-                        'surveyPermissions/index/',
-                        ['surveyid' => $sid]
-                    ) . "'",
+                    'onClick' => $this->getPanelIconOnClick(
+                        'survey-permissions-panel',
+                        App()->createUrl('surveyPermissions/index/', ['surveyid' => $sid])
+                    ),
                     'tooltip' => gT('Survey permissions'),
                     'activePanel' => $this->activePanel == 'survey-permissions-panel',
                     'icon' => 'ri-group-line'
@@ -70,10 +70,10 @@ $hasTranslationsPermission = Permission::model()->hasSurveyPermission($sid, 'tra
                 $sidebarIcons[] = [
                     'dataTarget' => '#survey-quick-translation',
                     'disabled' => count($this->allLanguages) <= 1,
-                    'onClick' => "window.location='" . App()->createUrl(
-                        'quickTranslation/index/',
-                        ['surveyid' => $sid]
-                    ) . "'",
+                    'onClick' => $this->getPanelIconOnClick(
+                        'survey-quick-translation',
+                        App()->createUrl('quickTranslation/index/', ['surveyid' => $sid])
+                    ),
                     'tooltip' => gT('Quick translation'),
                     'tooltipDisabled' => gT('Quick translation') . ': '
                         . gT(

@@ -13,7 +13,7 @@ if ($oQuotaMember->question) :
             '...',
             0.6
         )); ?>">
-        <?php echo $oQuotaMember->question->title?>
+        <?php echo CHtml::encode($oQuotaMember->question->title); ?>
     </td>
     <td>
         <?php echo viewHelper::flatEllipsizeText($data['answer_title'], true, 80, '...', 0.6); ?>

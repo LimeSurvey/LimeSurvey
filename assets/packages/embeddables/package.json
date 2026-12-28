@@ -31,7 +31,7 @@
     "not ie <= 8"
   ],
   "resolutions": {
-    "cross-spawn": "7.0.6",
-    "serialize-javascript": "7.1.0"
+    "cross-spawn": "^7.1.0",
+    "serialize-javascript": "^7.1.3"
   }
 }

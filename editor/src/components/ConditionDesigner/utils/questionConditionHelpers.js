@@ -396,12 +396,14 @@ export const isValidRelevanceValue = (newRelevance, question) => {
   )
 }
 
-export const hasQuestionCondition = (question) => {
-  const hasScenarios = question?.scenarios?.length > 0
-  const hasCustomRelevance =
-    typeof question?.relevance === 'string' &&
-    question.relevance.length > 0 &&
-    question.relevance !== QUESTION_RELEVANCE_DEFAULT_VALUE
+const hasCustomRelevance = (entity) =>
+  typeof entity?.relevance === 'string' &&
+  entity.relevance.trim().length > 0 &&
+  entity.relevance.trim() !== QUESTION_RELEVANCE_DEFAULT_VALUE
 
-  return hasScenarios || hasCustomRelevance
-}
+export const hasOwnQuestionCondition = (question) =>
+  question?.scenarios?.length > 0 || hasCustomRelevance(question)
+
+export const hasQuestionCondition = (question) =>
+  hasOwnQuestionCondition(question) ||
+  (question?.subquestions ?? []).some(hasCustomRelevance)

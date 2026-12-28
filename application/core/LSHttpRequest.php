@@ -269,9 +269,10 @@ class LSHttpRequest extends CHttpRequest
 
     /**
      * Validates the CSRF token of the request.
-     * If the token is missing because PHP dropped the POST variables beyond max_input_vars,
-     * a message pointing to that setting is shown instead of the generic CSRF error.
-     * @param CEvent $event event parameter
+     * If the token is missing because PHP dropped the whole POST body (post_max_size exceeded)
+     * or the POST variables beyond max_input_vars, a message about that is shown instead of
+     * the generic CSRF error.
+     * @param CEvent|null $event event parameter
      * @return void
      * @throws CHttpException if the validation fails
      */
@@ -280,14 +281,51 @@ class LSHttpRequest extends CHttpRequest
         try {
             parent::validateCsrfToken($event);
         } catch (CHttpException $exception) {
-            if ($this->isPostDataTruncated()) {
-                throw new CHttpException(
-                    400,
-                    gT('The data received seems incomplete. This usually happens due to server limitations (PHP setting max_input_vars). Please contact your system administrator.', 'unescaped')
-                );
+            $message = $this->getIncompletePostDataMessage();
+            if ($message !== null) {
+                throw new CHttpException(400, $message);
             }
             throw $exception;
         }
+    }
+
+    /**
+     * Returns a message explaining why PHP dropped the POST data of the request, if it did.
+     * @return string|null the message, or null if the POST data is complete
+     */
+    public function getIncompletePostDataMessage()
+    {
+        if ($this->isPostSizeExceeded()) {
+            /* Neutral wording: survey pages are sent as multipart/form-data too, so the encoding does not tell whether a file was sent */
+            return sprintf(
+                gT('The data sent is larger than the server accepts (%01.2f MB). Please contact your system administrator.', 'unescaped'),
+                $this->getPostMaxSize() / 1048576
+            );
+        }
+        if ($this->isPostDataTruncated()) {
+            return gT('The data received seems incomplete. This usually happens due to server limitations (PHP setting max_input_vars). Please contact your system administrator.', 'unescaped');
+        }
+        return null;
+    }
+
+    /**
+     * Returns the PHP post_max_size limit.
+     * @return int the limit in bytes, 0 or less if PHP does not limit the POST size
+     */
+    public function getPostMaxSize()
+    {
+        return convertPHPSizeToBytes(ini_get('post_max_size'));
+    }
+
+    /**
+     * Returns true if the POST body is larger than the PHP post_max_size limit, so PHP dropped all POST data and files.
+     * @return bool true if PHP dropped the POST body for exceeding post_max_size
+     */
+    public function isPostSizeExceeded()
+    {
+        $postMaxSize = $this->getPostMaxSize();
+        $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+        return $this->getIsPostRequest() && $postMaxSize > 0 && $contentLength > $postMaxSize;
     }
 
     /**

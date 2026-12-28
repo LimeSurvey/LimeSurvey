@@ -190,16 +190,28 @@ export const expressionScriptHighlighting = ViewPlugin.fromClass(
   { decorations: (value) => value.decorations }
 )
 
+// The colours are CSS variables, the dark mode sets them (themes/dark-mode.scss). The fallbacks are the light mode
 export const expressionScriptTheme = EditorView.theme({
-  '.cm-expression-function': { color: '#0000ff', fontWeight: '600' },
-  '.cm-expression-string': { color: '#6e748c' },
-  '.cm-expression-variable': { color: '#4169e1' },
-  '.cm-expression-keyword': { color: '#7b2cbf', fontWeight: '600' },
-  '.cm-expression-number': { color: '#a0522d' },
-  '.cm-expression-operator': { color: '#1e1e1e', fontWeight: '600' },
-  '.cm-expression-bracket, .cm-expression-punctuation': { color: '#1e1e1e' },
+  '.cm-expression-function': {
+    color: 'var(--ls-code-function, #0000ff)',
+    fontWeight: '600',
+  },
+  '.cm-expression-string': { color: 'var(--ls-code-string, #6e748c)' },
+  '.cm-expression-variable': { color: 'var(--ls-code-variable, #4169e1)' },
+  '.cm-expression-keyword': {
+    color: 'var(--ls-code-keyword, #7b2cbf)',
+    fontWeight: '600',
+  },
+  '.cm-expression-number': { color: 'var(--ls-code-number, #a0522d)' },
+  '.cm-expression-operator': {
+    color: 'var(--ls-code-text, #1e1e1e)',
+    fontWeight: '600',
+  },
+  '.cm-expression-bracket, .cm-expression-punctuation': {
+    color: 'var(--ls-code-text, #1e1e1e)',
+  },
   '.cm-expression-error': {
-    color: '#dc3545',
+    color: 'var(--ls-code-error, #dc3545)',
     fontWeight: '700',
     textDecoration: 'underline wavy #dc3545',
     textUnderlineOffset: '3px',

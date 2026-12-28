@@ -1,6 +1,7 @@
 import React from 'react'
 import classNames from 'classnames'
 import { SubquestionCodeInput } from '../../subquestionCodeComponents'
+import { SubquestionRelevanceInput } from '../../SubquestionRelevance'
 import { AssessmentValueInput } from '../../AssessmentValueInput'
 import { DragIcon, CloseCircleFillIcon } from 'components/icons'
 import { useAppState, useToggleQuestionCodes } from 'hooks'
@@ -41,6 +42,9 @@ export const ArrayRow = ({
   showAssessmentValue = false,
   assessmentValue,
   handleAssessmentValueUpdate = () => {},
+  showRelevance = false,
+  relevance,
+  handleRelevanceUpdate = () => {},
   isTitleFocused,
   id = '',
 }) => {
@@ -202,6 +206,16 @@ export const ArrayRow = ({
               </React.Fragment>
             ))}
         </div>
+        {showRelevance && !isNoAnswer && (
+          <SubquestionRelevanceInput
+            className="array-row-relevance"
+            questionId={qid}
+            code={code}
+            label={titleValue}
+            relevance={relevance}
+            onUpdate={handleRelevanceUpdate}
+          />
+        )}
         {showAssessmentValue && !isNoAnswer && (
           <div className="array-row-assessment-value">
             <AssessmentValueInput

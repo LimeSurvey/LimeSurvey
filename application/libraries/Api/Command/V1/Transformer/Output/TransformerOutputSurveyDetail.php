@@ -117,11 +117,11 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
         $survey['surveyGroup'] = $this->transformerSurveyGroup->transform(
             $data->surveygroup
         );
-        $survey['owner'] = $this->transformerSurveyOwner->transform(
-            $data->owner
+        $survey['owner'] = $this->getPublicOwnerFields(
+            $this->transformerSurveyOwner->transform($data->owner)
         );
-        $survey['ownerInherited'] = $this->transformerSurveyOwner->transform(
-            $data->oOptions->owner
+        $survey['ownerInherited'] = $this->getPublicOwnerFields(
+            $this->transformerSurveyOwner->transform($data->oOptions->owner)
         );
         $survey['questionTypeDefaultAttributeValues'] = $this->questionService
             ->getDefaultAttributeValuesByQuestionType();
@@ -174,40 +174,7 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
                 )
             );
         }
-        $survey['hasSurveyUpdatePermission'] = $data->hasPermission(
-            'surveycontent',
-            'update'
-        );
-
-        $surveyMenus = $this->transformerOutputSurveyMenus->transformAll(
-            $data->getSurveyMenus(),
-            $options
-        );
-        $survey['surveyMenus'] = $this->createCollectionLookup(
-            'name',
-            $surveyMenus
-        );
-        $this->transformSurveyMenuItems(
-            $survey['surveyMenus'],
-            $data->getSurveyMenus(),
-            $options
-        );
         $survey['googleAnalyticsApiKeySetting'] = $data->getGoogleanalyticsapikeysetting();
-        $survey['ownersList'] = array_map(function ($user) {
-            return ['value' => $user['uid'], 'label' => $user['user'] . ($user['full_name'] ? ' - ' . $user['full_name'] : '')];
-        }, getUserList());
-        $survey['availableThemes'] = array_map(function ($template) {
-            $themeConf = TemplateConfiguration::getInstanceFromTemplateName($template['name']);
-            return [
-                'value' => $template['name'],
-                'label' => $template['name'],
-                'preview' => $themeConf->getPreview(true),
-            ];
-        }, $this->surveyThemeConfiguration->getAvailableTemplates('fruity_twentythree', $data->template));
-
-        //todo: later this should be done with an separate endpoint or service
-        $survey['groupsList'] = SurveysGroups::getSurveyGroupsList();
-
         $survey['attributeDescriptions'] = $data->getDecodedAttributedescriptions();
 
         $survey['participantEncryptedAttributes'] = $data->getAllEncryptedAttributes($data->sid, 'TokenDynamic');
@@ -217,6 +184,82 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
         $this->transformThemeSettings($survey['themesettings'], $survey['templatePreview'], $data);
 
         return $survey;
+    }
+
+    /**
+     * Transforms the parts of a survey's data that depend on the current user:
+     * Their permission, the menu entries they may see and the lists of the
+     * General settings page. Not part of transform(), whose result is cached
+     * for every user of the survey.
+     *
+     * @param Survey $data The survey model.
+     * @param bool $withSettingsLists Whether to add the lists of the General
+     *     settings page (owners, survey groups, themes), e.g. only for users
+     *     who may read the survey settings.
+     * @param ?mixed $options The transformer options.
+     * @return array The user's parts of the survey's data.
+     * @throws \LimeSurvey\Api\Transformer\TransformerException
+     */
+    public function transformUserData(Survey $data, bool $withSettingsLists, $options = []): array
+    {
+        $options = $options ?? [];
+        $userData = [
+            'hasSurveyUpdatePermission' => $data->hasPermission('surveycontent', 'update'),
+        ];
+
+        // Only the entries the user may see, as in the classic editor
+        $surveyMenuModels = $data->getSurveyMenus();
+        $surveyMenus = $this->transformerOutputSurveyMenus->transformAll($surveyMenuModels, $options);
+        $userData['surveyMenus'] = $this->createCollectionLookup('name', $surveyMenus);
+        $this->transformSurveyMenuItems($userData['surveyMenus'], $surveyMenuModels, $options);
+
+        if ($withSettingsLists) {
+            $userData['ownersList'] = array_map(function ($user) {
+                return ['value' => $user['uid'], 'label' => $user['user'] . ($user['full_name'] ? ' - ' . $user['full_name'] : '')];
+            }, getUserList());
+            $userData['availableThemes'] = array_map(function ($template) {
+                $themeConf = TemplateConfiguration::getInstanceFromTemplateName($template['name']);
+                return [
+                    'value' => $template['name'],
+                    'label' => $template['name'],
+                    'preview' => $themeConf->getPreview(true),
+                ];
+            }, $this->surveyThemeConfiguration->getAvailableTemplates('fruity_twentythree', $this->getCurrentTemplate($data)));
+            //todo: later this should be done with an separate endpoint or service
+            $userData['groupsList'] = SurveysGroups::getSurveyGroupsList();
+        }
+
+        return $userData;
+    }
+
+    /**
+     * Returns only what the classic survey overview shows of the survey's
+     * owner: Their sign-in times and preferences are private.
+     *
+     * @param mixed $owner The owner, as transformed by TransformerOutputSurveyOwner.
+     * @return mixed The owner's ID, user name, full name and email, or the value unchanged if it isn't an owner.
+     */
+    private function getPublicOwnerFields($owner)
+    {
+        if (!is_array($owner)) {
+            return $owner;
+        }
+        return array_intersect_key($owner, array_flip(['uid', 'name', 'fullName', 'email']));
+    }
+
+    /**
+     * Returns the survey's theme, with an inherited theme resolved: When the
+     * survey comes from the cache, transform() hasn't resolved it.
+     *
+     * @param Survey $data The survey model.
+     * @return string|null The name of the theme the survey uses.
+     */
+    private function getCurrentTemplate(Survey $data)
+    {
+        if (in_array($data->template, ['inherit', 'I'], true) && property_exists($data->oOptions, 'template')) {
+            return $data->oOptions->template;
+        }
+        return $data->template;
     }
 
     /**
@@ -404,10 +447,13 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
     }
 
     /**
-     * Prepares theme settings necessary values, including inheritance
+     * Prepares the survey's theme settings, including the inherited values,
+     * without the paths on the server.
+     * @param array<array-key, mixed> $aThemeSettings Set to the theme settings, by attribute.
+     * @param string $sTemplatePreview Set to the URL of the theme's preview image.
+     * @param Survey $survey The survey whose theme settings are prepared.
      * @param-out array<array-key, mixed> $aThemeSettings
      * @param-out string $sTemplatePreview
-     * @param Survey $survey
      * @return void
      */
     private function transformThemeSettings(array &$aThemeSettings, string &$sTemplatePreview, $survey)
@@ -420,6 +466,13 @@ class TransformerOutputSurveyDetail extends TransformerOutputActiveRecord
             $themeData['aTemplateConfiguration']['options'] = json_decode($themeData['aTemplateConfiguration']['options']);
         }
         $aThemeSettings = $this->surveyThemeConfiguration->getSurveyThemeOptionsAttributes($themeData);
+        // Paths on the server, for the classic theme options page only
+        foreach ($aThemeSettings as &$attribute) {
+            if (is_array($attribute)) {
+                unset($attribute['resolvedOptionImagePaths']);
+            }
+        }
+        unset($attribute);
         $sTemplatePreview = $themeConfiguration->getPreview(true);
     }
 }

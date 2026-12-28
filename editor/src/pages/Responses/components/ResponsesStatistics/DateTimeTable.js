@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { LSTable } from 'components'
 import { htmlToPlainText } from 'helpers'
-import { useQuestionResponses } from 'hooks'
+import { useQuestionResponses, useUserDateFnsFormat } from 'hooks'
 import { useIsInViewport } from 'hooks/useInViewport'
 
 import { ChartHeader } from './ChartHeader.js'
@@ -51,6 +51,7 @@ const DateTimeTableContent = ({ surveyId, question, filters, filterSet }) => {
   )
   const { i18n } = useTranslation()
   const localeCode = getLocaleCode(i18n?.language)
+  const dateFormat = useUserDateFnsFormat()
   const [containerRef, isInView] = useIsInViewport(null, {
     initialInView: false,
   })
@@ -106,7 +107,8 @@ const DateTimeTableContent = ({ surveyId, question, filters, filterSet }) => {
               header: t('Date'),
               enableSorting: true,
               sortingFn: byRawValue,
-              cell: ({ row }) => formatDay(row.original.date, localeCode),
+              cell: ({ row }) =>
+                formatDay(row.original.date, localeCode, dateFormat),
             },
           ]
         : []),
@@ -130,7 +132,7 @@ const DateTimeTableContent = ({ surveyId, question, filters, filterSet }) => {
           ]
         : []),
     ],
-    [hasDate, hasTime, localeCode]
+    [hasDate, hasTime, localeCode, dateFormat]
   )
 
   const table = (items) => (

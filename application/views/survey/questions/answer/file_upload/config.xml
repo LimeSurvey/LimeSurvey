@@ -22,6 +22,8 @@
         <hasdefaultvalues>0</hasdefaultvalues>
         <assessable>0</assessable>
         <class>upload-files</class>
+        <editorCategory>datesData</editorCategory>
+        <editorSortOrder>40</editorSortOrder>
     </metadata>
 
     <compatibility>

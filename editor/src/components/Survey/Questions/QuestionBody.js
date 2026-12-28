@@ -55,6 +55,7 @@ export const QuestionBody = ({
     handleChildLUpdate,
     handleChildCodeUpdate,
     handleChildAssessmentValueUpdate,
+    handleChildRelevanceUpdate,
     activeLanguage,
   } = useQuestionChildren({
     question,
@@ -93,6 +94,7 @@ export const QuestionBody = ({
           valueInfo={{ value: [] }}
           handleChildCodeUpdate={handleChildCodeUpdate}
           handleChildAssessmentValueUpdate={handleChildAssessmentValueUpdate}
+          handleChildRelevanceUpdate={handleChildRelevanceUpdate}
         />
       ) : (
         <QuestionViewComponent

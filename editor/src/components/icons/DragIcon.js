@@ -2,6 +2,8 @@ import React from 'react'
 export const DragIcon = (props) => {
   return (
     <svg
+      // The colour of the text: Without a fill the icon is black, which cannot be seen in the dark mode
+      fill="currentColor"
       {...props}
       style={{
         height: '14px',

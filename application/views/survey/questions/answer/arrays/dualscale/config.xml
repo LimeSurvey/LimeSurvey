@@ -22,6 +22,8 @@
         <hasdefaultvalues>0</hasdefaultvalues>
         <assessable>1</assessable>
         <class>array-flexible-duel-scale</class>
+        <editorCategory>array</editorCategory>
+        <editorSortOrder>50</editorSortOrder>
     </metadata>
 
     <compatibility>

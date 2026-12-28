@@ -35,8 +35,8 @@ export const SurveySettingBlock = ({
             return null
           }
 
-          // Check for access (if the settings menu item is listed in accessibleSettingItems array)
-          const noAccessDisabled = false
+          // Locked for a missing right that isn't a survey permission, e.g. the owner
+          const noAccessDisabled = !!setting.noAccessCondition?.(globalStates)
           const shouldRender = checkRenderCondition(
             setting,
             helperSettings,

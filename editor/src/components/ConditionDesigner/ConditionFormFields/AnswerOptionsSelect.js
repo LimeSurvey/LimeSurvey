@@ -2,7 +2,12 @@ import React, { useMemo } from 'react'
 
 import { Select } from 'components'
 
-export const AnswerOptionsSelect = ({ index, condition, updateCondition }) => {
+export const AnswerOptionsSelect = ({
+  index,
+  condition,
+  updateCondition,
+  disabled = false,
+}) => {
   const options = useMemo(
     () =>
       condition.answers.map(({ value, label }) => ({
@@ -59,6 +64,7 @@ export const AnswerOptionsSelect = ({ index, condition, updateCondition }) => {
       placeholder={t('Predefined')}
       className="mb-3"
       isMultiselect={!condition.cid}
+      disabled={disabled}
     />
   )
 }

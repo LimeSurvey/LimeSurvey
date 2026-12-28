@@ -31,7 +31,8 @@ $checkbox-selectors: 'input[type="checkbox"]', '.checkbox input[type="checkbox"]
             display: table;
             width: 6px;
             height: 12px;
-            border: 2px solid $white;
+            // The colour of the surface: The fill of the box is the text colour, which is light in the dark mode
+            border: 2px solid $surface-bg;
             border-top-width: 0;
             border-left-width: 0;
             -webkit-transform: rotate(45deg);
@@ -48,7 +49,7 @@ $checkbox-selectors: 'input[type="checkbox"]', '.checkbox input[type="checkbox"]
             display: table;
             width: 12px;
             height: 0;
-            border: 1px solid $white;
+            border: 1px solid $surface-bg;
         }
 
         &:disabled:after {
@@ -75,13 +76,23 @@ $checkbox-selectors: 'input[type="checkbox"]', '.checkbox input[type="checkbox"]
             outline: none;
 
             &:after {
-                border-color: $grape;
+                border-color: $checkbox-focus-color;
             }
         }
 
         &:checked:after {
             background-color: $g-900;
             border-color: $g-900;
+        }
+
+        // A checked box has the same border and fill colour, so the coloured border alone
+        // does not show the focus: a ring around the box shows it in every state
+        // The transparent outline is drawn in forced-colors mode, where box-shadow is removed
+        // The inner ring has the colour of the surface, like the checkmark, so it is a gap and not a white halo in the dark mode
+        &:focus-visible:after {
+            box-shadow: 0 0 0 2px $checkbox-focus-ring-inner, 0 0 0 4px $checkbox-focus-color;
+            outline: 2px solid transparent;
+            outline-offset: 2px;
         }
     }
 }

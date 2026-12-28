@@ -159,3 +159,85 @@ describe('QuestionSettings type change', () => {
     expect(within(typeButtons.at(-1)).getByRole('button')).toBeDisabled()
   })
 })
+
+describe('QuestionSettings theme change in an active survey', () => {
+  const renderActive = async (questionData) => {
+    mockSurvey.questionGroups[0].questions[0] = { ...question, ...questionData }
+    await renderWithProviders(<QuestionSettings surveyId={1} />)
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockOperations = []
+    queryClient.setQueryData(
+      ['appState', STATES.HAS_SURVEY_UPDATE_PERMISSION],
+      true
+    )
+    queryClient.setQueryData(['appState', STATES.IS_SURVEY_ACTIVE], true)
+    queryClient.setQueryData(
+      ['appState', STATES.SURVEY_REFRESH_REQUIRED],
+      false
+    )
+  })
+
+  test('lists only the themes of the question type', async () => {
+    await renderActive({})
+
+    await userEvent.click(
+      within(screen.getByTestId('question-type')).getByRole('button')
+    )
+
+    expect(
+      await screen.findByTestId('question-type-bootstrap_buttons')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByTestId('question-type-image_select-listradio')
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByTestId('question-type-bootstrap_dropdown')
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('question-type-shortfreetext')
+    ).not.toBeInTheDocument()
+  })
+
+  test('changes the theme without asking and keeps the answer options', async () => {
+    await renderActive({})
+
+    await changeTypeTo('bootstrap_buttons')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(updatedQuestion().type).toBe('L')
+    expect(updatedQuestion().questionThemeName).toBe('bootstrap_buttons')
+    expect(updatedQuestion().answers).toHaveLength(2)
+    expect(mockRemoveAnswersFromBuffer).not.toHaveBeenCalled()
+  })
+
+  test('keeps the selector usable while a theme change is waiting to be saved', async () => {
+    mockOperations = [
+      {
+        id: 10,
+        op: 'update',
+        entity: 'question',
+        props: { type: 'L', questionThemeName: 'bootstrap_buttons' },
+      },
+    ]
+    await renderActive({ questionThemeName: 'bootstrap_buttons' })
+
+    expect(
+      within(screen.getByTestId('question-type')).getByRole('button')
+    ).toBeEnabled()
+  })
+
+  test('disables the selector for a type with a single theme', async () => {
+    await renderActive({
+      type: 'T',
+      questionThemeName: 'longfreetext',
+      answers: [],
+    })
+
+    expect(
+      within(screen.getByTestId('question-type')).getByRole('button')
+    ).toBeDisabled()
+  })
+})

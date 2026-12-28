@@ -23,6 +23,7 @@ import {
   writeColumnVisibility,
 } from '../../utils'
 import { Toast, getSurveyDateFormatsByLanguage } from 'helpers'
+import { useUserDateFormat } from 'hooks'
 
 import { BulkActions, ResponseDetailView } from '../'
 import { ResponseModals } from '../'
@@ -57,6 +58,7 @@ export const ResponsesTable = ({
   onResponseModalClose = () => {},
 }) => {
   const [firstLoad, setFirstLoad] = useState(true)
+  const userDateFormat = useUserDateFormat('MM-DD-YYYY')
   const [data, setData] = useState([])
   const [columns, setColumns] = useState([])
   const [rowSelection, setRowSelection] = useState({})
@@ -296,9 +298,14 @@ export const ResponsesTable = ({
 
     setFirstLoad(false)
     setData(
-      generateData(responsesData.responses, survey.language, generatedColumns)
+      generateData(
+        responsesData.responses,
+        survey.language,
+        generatedColumns,
+        userDateFormat
+      )
     )
-  }, [responsesData, survey])
+  }, [responsesData, survey, userDateFormat])
 
   useEffect(() => {
     // set the columns order only once after the columns are generated and then control it with the columns manager.

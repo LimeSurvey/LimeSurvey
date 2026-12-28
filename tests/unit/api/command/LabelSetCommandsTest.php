@@ -16,6 +16,7 @@ use LimeSurvey\Api\Command\V1\LabelSetDetail;
 use LimeSurvey\Api\Command\V1\LabelSetList;
 use LimeSurvey\Api\Command\V1\LabelSetOverwrite;
 use LimeSurvey\Api\Command\V1\LabelSetSave;
+use LimeSurvey\Api\Command\V1\SurveyDetail\SurveyPermissionsFingerprint;
 use LimeSurvey\Api\Command\V1\Transformer\Output\TransformerOutputUserPermissions;
 use LimeSurvey\Api\Command\V1\UserPermission;
 use LimeSurvey\Models\Services\Exception\BadRequestException;
@@ -67,6 +68,18 @@ class LabelSetCommandsTest extends TestBaseClass
     private function mockService(): LabelSetService
     {
         return Mockery::mock(LabelSetService::class);
+    }
+
+    /**
+     * A survey permissions fingerprint that answers without a database lookup.
+     *
+     * @return SurveyPermissionsFingerprint The mocked fingerprint
+     */
+    private function mockFingerprint(): SurveyPermissionsFingerprint
+    {
+        $fingerprint = Mockery::mock(SurveyPermissionsFingerprint::class);
+        $fingerprint->shouldReceive('get')->andReturn('fingerprint');
+        return $fingerprint;
     }
 
     /**
@@ -509,6 +522,7 @@ class LabelSetCommandsTest extends TestBaseClass
             $permission,
             new TransformerOutputUserPermissions(),
             new ResponseFactory(),
+            $this->mockFingerprint(),
             $service
         );
         $response = $command->run(new Request(['surveyId' => 123]));
@@ -534,6 +548,7 @@ class LabelSetCommandsTest extends TestBaseClass
             $permission,
             new TransformerOutputUserPermissions(),
             new ResponseFactory(),
+            $this->mockFingerprint(),
             $service
         );
         $response = $command->run(new Request([]));

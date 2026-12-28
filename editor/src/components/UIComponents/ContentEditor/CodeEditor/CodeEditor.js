@@ -1,17 +1,18 @@
 import CodeMirror from '@uiw/react-codemirror'
 import { html } from '@codemirror/lang-html'
 import { EditorView } from '@codemirror/view'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 
 // basicSetup (included by @uiw/react-codemirror by default) already provides
 // autocompletion, closeBrackets, bracketMatching, and indentOnInput.
 // We only need to add the HTML language extension on top.
 export const htmlExtensions = [html({ autoCloseTags: true })]
 
+// The colours are CSS variables, the dark mode sets them (themes/dark-mode.scss). The fallbacks are the light mode
 const codeEditorTheme = EditorView.theme({
   '&': {
-    backgroundColor: '#ffffff',
-    border: '2px solid #6e748c',
+    backgroundColor: 'var(--ls-code-bg, #ffffff)',
+    border: '2px solid var(--ls-code-border, #6e748c)',
     borderRadius: '2px',
     padding: '12px 4px',
   },
@@ -19,14 +20,14 @@ const codeEditorTheme = EditorView.theme({
     outline: 'none',
   },
   '.cm-gutters': {
-    backgroundColor: '#f8f9fa',
-    color: '#1E1E1E',
+    backgroundColor: 'var(--ls-code-gutter-bg, #f8f9fa)',
+    color: 'var(--ls-code-text, #1E1E1E)',
     border: 'none',
     maxWidth: '24px',
   },
   '.cm-lineNumbers': {
     fontSize: '10px',
-    color: '#1E1E1E',
+    color: 'var(--ls-code-text, #1E1E1E)',
     textAlign: 'center',
   },
   '.cm-gutterElement': {
@@ -39,21 +40,21 @@ const codeEditorTheme = EditorView.theme({
     padding: '0',
   },
   '.cm-activeLineGutter': {
-    backgroundColor: '#dddee8',
+    backgroundColor: 'var(--ls-code-active-gutter-bg, #dddee8)',
     padding: '0 2px !important',
   },
   '.cm-content': {
     fontSize: '14px',
-    color: '#1E1E1E',
+    color: 'var(--ls-code-text, #1E1E1E)',
   },
   '.cm-selectionBackground': {
-    backgroundColor: '#b3d4ff',
+    backgroundColor: 'var(--ls-code-selection-bg, #b3d4ff)',
   },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
-    backgroundColor: '#b3d4ff',
+    backgroundColor: 'var(--ls-code-selection-bg, #b3d4ff)',
   },
   '.cm-activeLine': {
-    backgroundColor: '#f0f0f090',
+    backgroundColor: 'var(--ls-code-active-line-bg, #f0f0f090)',
   },
   '.cm-foldGutter': {
     display: 'none',
@@ -69,6 +70,9 @@ export const CodeEditor = ({
   className = 'text-start',
   extensions = htmlExtensions,
   title = '',
+  readOnly = false,
+  autoFocus = false,
+  ariaLabel,
   onChange = (newValue) => {
     document.getElementById(id)?.setAttribute('data-value', newValue)
   },
@@ -76,6 +80,17 @@ export const CodeEditor = ({
   useEffect(() => {
     document.getElementById(id)?.setAttribute('data-value', value)
   }, [id, value])
+
+  const allExtensions = useMemo(
+    () =>
+      ariaLabel
+        ? [
+            ...extensions,
+            EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
+          ]
+        : extensions,
+    [extensions, ariaLabel]
+  )
 
   return (
     <>
@@ -87,7 +102,9 @@ export const CodeEditor = ({
         width={width}
         className={className}
         theme={codeEditorTheme}
-        extensions={extensions}
+        extensions={allExtensions}
+        readOnly={readOnly}
+        autoFocus={autoFocus}
         onChange={onChange}
       />
     </>

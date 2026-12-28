@@ -98,6 +98,29 @@ class FileUploadServiceTest extends TestBaseClass
     }
 
     /**
+     * A different file with the name of an existing image gets a numbered name, the existing image is kept.
+     * @return void
+     */
+    public function testDifferentFileWithSameNameGetsNumberedName()
+    {
+        $imagesDir = $this->uploadDir . '/surveys/123456/images';
+        mkdir($imagesDir, 0777, true);
+        file_put_contents($imagesDir . '/logo.png', 'existing image');
+        file_put_contents($imagesDir . '/logo(1).png', 'other existing image');
+        $tmpFile = $this->uploadDir . '/upload.tmp';
+        file_put_contents($tmpFile, 'new image');
+
+        $result = $this->makeService()->saveFileInDirectory(
+            ['name' => 'logo.png', 'tmp_name' => $tmpFile],
+            $imagesDir
+        );
+
+        $this->assertSame('logo(2).png', $result['fileName']);
+        $this->assertSame('existing image', file_get_contents($imagesDir . '/logo.png'));
+        $this->assertSame('other existing image', file_get_contents($imagesDir . '/logo(1).png'));
+    }
+
+    /**
      * Uploads a PNG through the service.
      * The same file is put in the folder first, because move_uploaded_file() only works for real uploads.
      * @param int $surveyId Survey ID
@@ -114,11 +137,7 @@ class FileUploadServiceTest extends TestBaseClass
         $tmpFile = $this->uploadDir . '/upload.tmp';
         file_put_contents($tmpFile, $png);
 
-        $permission = $this->createMock(Permission::class);
-        $permission->method('hasSurveyPermission')->willReturn(true);
-        $service = new FileUploadService(new UploadValidator(), $permission);
-
-        return $service->storeSurveyImage($surveyId, [
+        return $this->makeService()->storeSurveyImage($surveyId, [
             'file' => [
                 'name' => $fileName,
                 'type' => 'image/png',
@@ -127,5 +146,16 @@ class FileUploadServiceTest extends TestBaseClass
                 'size' => strlen($png),
             ],
         ]);
+    }
+
+    /**
+     * Creates the service with a user who may edit every survey.
+     * @return FileUploadService
+     */
+    private function makeService()
+    {
+        $permission = $this->createMock(Permission::class);
+        $permission->method('hasSurveyPermission')->willReturn(true);
+        return new FileUploadService(new UploadValidator(), $permission);
     }
 }
