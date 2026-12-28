@@ -317,13 +317,17 @@ class viewHelper
      * Curly braces are encoded, too: Expressions are not evaluated in it, process them before.
      *
      * @param string|int|null $text The text, may contain HTML
+     * @param boolean $collapseWhitespace Replace each run of whitespace with a single space, as the browser shows it
      * @return string The encoded text
      */
-    public static function encodedPlainText($text)
+    public static function encodedPlainText($text, $collapseWhitespace = false)
     {
         // Only if there is something like a tag, as flattenText() cuts texts like "Age <18"
         if (preg_match('/<[a-z!\/?]/i', (string) $text)) {
             $text = flattenText($text);
+        }
+        if ($collapseWhitespace) {
+            $text = preg_replace('/\s+/', ' ', (string) $text);
         }
         return self::attributeText($text);
     }

@@ -240,6 +240,8 @@ class DropdownListEncodingTest extends TestBaseClass
             'encoded characters' => ['Salt &amp; pepper &lt;b&gt;', 'Salt &amp; pepper &lt;b&gt;', 'Salt & pepper <b>'],
             // The search has to find the text as it is shown, so an entity is decoded for the search token, too
             'entity shown as a character' => ['Joe &apos;s', 'Joe &apos;s', "Joe 's"],
+            // The browser collapses whitespace when it shows the text, so the search token collapses it, too
+            'collapsed whitespace' => ['Salt   &amp; pepper', 'Salt   &amp; pepper', 'Salt & pepper'],
             'expression with quotes' => ['{if(1 == 1, "Cars", "Bikes")}', 'Cars', 'Cars'],
             'expression with a quote in the result' => ['{TEXT.question}', 'Test " title="added', 'Test " title="added'],
         ];
