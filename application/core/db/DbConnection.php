@@ -84,11 +84,13 @@ class DbConnection extends \CDbConnection
      * Quotes a string value for use in a query. The literal is also safe in a statement with bound values.
      * @param mixed $str Value to be quoted, integers and floats are returned as they are
      * @return mixed The properly quoted string, or the number
-     * @see DbConnection::protectBackslashes()
+     * @see DbConnection::quoteSafely()
      */
     public function quoteValue($str)
     {
-        return $this->protectBackslashes(parent::quoteValue($str), $str);
+        return $this->quoteSafely($str, function ($value) {
+            return parent::quoteValue($value);
+        });
     }
 
     /**
@@ -96,16 +98,17 @@ class DbConnection extends \CDbConnection
      * @param mixed $value Value to be quoted
      * @param integer $type One of the PDO::PARAM_* constants
      * @return string The properly quoted string
-     * @see DbConnection::protectBackslashes()
+     * @see DbConnection::quoteSafely()
      */
     public function quoteValueWithType($value, $type)
     {
-        $quoted = parent::quoteValueWithType($value, $type);
         // PostgreSQL gets escaped bytes for binary data, the other drivers write a normal literal
         if ($type === PDO::PARAM_LOB && $this->getDriverName() === 'pgsql') {
-            return $quoted;
+            return parent::quoteValueWithType($value, $type);
         }
-        return $this->protectBackslashes($quoted, $value);
+        return $this->quoteSafely($value, function ($value) use ($type) {
+            return parent::quoteValueWithType($value, $type);
+        });
     }
 
     /**
@@ -122,6 +125,47 @@ class DbConnection extends \CDbConnection
         }
 
         return $this->quoteValueWithType($str, $quoteParam);
+    }
+
+    /**
+     * Quotes a value, so the literal has no NUL byte and no backslash that PDO and the database read differently.
+     *
+     * PDO doesn't recognize a literal with a NUL byte. It would replace a placeholder name inside of it, and the text
+     * could leave the literal. MySQL is not affected, its driver escapes them.
+     *
+     * @param mixed $value The value to be quoted
+     * @param callable $quote Quotes a value with the driver
+     * @return mixed The literal, or a number
+     * @see DbConnection::protectBackslashes()
+     */
+    private function quoteSafely($value, callable $quote)
+    {
+        $marker = null;
+        if ((is_string($value) || $value instanceof Stringable) && strpos((string) $value, "\0") !== false) {
+            $value = (string) $value;
+            switch ($this->getDriverName()) {
+                case 'pgsql':
+                    // PostgreSQL has no texts with NUL bytes
+                    $value = str_replace("\0", '', $value);
+                    break;
+                case 'mssql':
+                case 'dblib':
+                case 'sqlsrv':
+                    // SQL Server puts them back: Sessions stored in the database need them
+                    $marker = '|' . md5("\0" . $value) . '|';
+                    $value = str_replace("\0", $marker, $value);
+                    break;
+            }
+        }
+        $quoted = $quote($value);
+        $literal = $this->protectBackslashes($quoted, $value);
+        if ($marker === null) {
+            return $literal;
+        }
+        // Compared by character code: Otherwise a combining character after the marker, e.g. an accent, would hide it.
+        // As national character text no character gets lost, whatever the character set of the database is.
+        return "CAST(REPLACE(CAST($literal AS NVARCHAR(MAX)) COLLATE Latin1_General_BIN2, '$marker', NCHAR(0))"
+            . ' COLLATE DATABASE_DEFAULT AS ' . ($quoted[0] === 'N' ? 'N' : '') . 'VARCHAR(MAX))';
     }
 
     /**

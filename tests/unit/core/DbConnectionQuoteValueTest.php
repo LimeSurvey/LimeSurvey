@@ -65,6 +65,79 @@ class DbConnectionQuoteValueTest extends TestBaseClass
     }
 
     /**
+     * Texts with NUL bytes, which must not be written into a statement as they are.
+     * @return array<string, array{string}>
+     */
+    public function textsWithNulBytes(): array
+    {
+        return [
+            'only a NUL byte' => ["\0"],
+            'NUL byte' => ["a\0 :second b"],
+            'NUL byte before a quote' => ["a\0' :second b"],
+            'NUL byte before a backslash and a quote' => ["a\0\\' :second b"],
+            'NUL byte between backslash and quote' => ["a\\\0' :second b"],
+            'NUL byte after a backslash and a quote' => ["a\\' :second b\0"],
+        ];
+    }
+
+    /**
+     * NUL bytes can't end the text early. They are kept, except on PostgreSQL: it has no texts with NUL bytes.
+     * @dataProvider textsWithNulBytes
+     * @param string $text Text that is written into the statement as a quoted literal
+     * @return void
+     */
+    public function testTextWithNulBytesNextToBoundValue(string $text): void
+    {
+        $db = \Yii::app()->db;
+        $expected = $db->getDriverName() === 'pgsql' ? str_replace("\0", '', $text) : $text;
+        $type = \PDO::PARAM_STR | \PDO::PARAM_STR_NATL;
+        foreach ([$db->quoteValue($text), $db->quoteValueWithType($text, $type)] as $literal) {
+            $this->assertStringNotContainsString("\0", $literal);
+            $row = $db->createCommand("SELECT $literal AS firsttext, :second AS secondtext")
+                ->queryRow(true, [':second' => 'bound text']);
+
+            $this->assertSame(['firsttext' => $expected, 'secondtext' => 'bound text'], $row);
+        }
+    }
+
+    /**
+     * The same if a combining character follows the NUL byte: SQL Server compares it as one character with the one
+     * before. Only as national character text, as not every database can store it in a normal text.
+     * @return void
+     */
+    public function testNulByteBeforeCombiningCharacter(): void
+    {
+        $db = \Yii::app()->db;
+        $text = "a\0\u{301} :second b";
+        $literal = $db->quoteValueWithType($text, \PDO::PARAM_STR | \PDO::PARAM_STR_NATL);
+        $row = $db->createCommand("SELECT $literal AS firsttext, :second AS secondtext")
+            ->queryRow(true, [':second' => 'bound text']);
+
+        $expected = $db->getDriverName() === 'pgsql' ? str_replace("\0", '', $text) : $text;
+        $this->assertSame(['firsttext' => $expected, 'secondtext' => 'bound text'], $row);
+    }
+
+    /**
+     * Binary data for PostgreSQL keeps its NUL bytes, e.g. sessions stored in the database need them.
+     * @dataProvider textsWithNulBytes
+     * @param string $data Binary data that is written into the statement as a quoted literal
+     * @return void
+     */
+    public function testBinaryDataKeepsNulBytesOnPostgresql(string $data): void
+    {
+        $db = \Yii::app()->db;
+        $literal = $db->quoteValueWithType($data, \PDO::PARAM_LOB);
+        if ($db->getDriverName() !== 'pgsql') {
+            $this->assertStringNotContainsString("\0", $literal);
+            return;
+        }
+        $row = $db->createCommand("SELECT encode($literal::bytea, 'hex') AS hexdata, :second AS secondtext")
+            ->queryRow(true, [':second' => 'bound text']);
+
+        $this->assertSame(['hexdata' => bin2hex($data), 'secondtext' => 'bound text'], $row);
+    }
+
+    /**
      * The same for a text quoted as binary data. PostgreSQL gets the escaped bytes, the other databases a text.
      * @dataProvider quotedTexts
      * @param string $text Text that is written into the statement as a quoted literal
