@@ -8,8 +8,9 @@
  */
 #}
 
+{# data-content is shown as HTML, but the attribute itself has to be encoded. data-tokens is the plain text for the search #}
 <!-- option -->
-<option data-content="{{ processString(answer,1) }}" value='{{ value }}' {{ opt_select }} {% if classes is not empty %} class="{{ classes }}" {% endif %} >
+<option data-content="{{ processString(answer,1)|escape }}" data-tokens="{{ flatString(processString(answer,1),1) }}" value='{{ value }}' {{ opt_select }} {% if classes is not empty %} class="{{ classes }}" {% endif %} >
     {{ flatString(processString(answer,1),1) }}
 </option>
 <!-- end of option -->

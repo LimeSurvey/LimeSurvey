@@ -299,6 +299,19 @@ class viewHelper
     }
 
     /**
+     * Encodes a text for the value of a HTML attribute. HTML entities in it are not encoded twice, tags are kept as text.
+     * Curly braces are encoded, too: Expressions are not evaluated in it, process them before.
+     *
+     * @param string|int|null $text The text, may contain HTML entities
+     * @return string The encoded text, for an attribute in quotes
+     */
+    public static function attributeText($text)
+    {
+        $encodedText = CHtml::encode(html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        return str_replace(['{', '}'], ['&#123;', '&#125;'], $encodedText);
+    }
+
+    /**
      * Return a response value as plain text for display in the administration
      *
      * A value that getExtendedAnswer() returned unchanged is stored as entered by the participant: it is plain text,

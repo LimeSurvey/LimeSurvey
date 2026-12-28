@@ -975,7 +975,7 @@ class DataEntry extends SurveyCommonAction
                                 }
 
                                 foreach ($optgroups as $categoryname => $optionlistarray) {
-                                    $questionInput .= "<optgroup class=\"dropdowncategory\" label=\"" . $categoryname . "\">\n";
+                                    $questionInput .= $this->getCategoryStartTag($categoryname);
                                     foreach ($optionlistarray as $optionarray) {
                                         $questionInput .= "\t<option value='{$optionarray['code']}'";
                                         if ($idrow[$fname['fieldname']] == $optionarray['code']) {
@@ -2369,6 +2369,16 @@ class DataEntry extends SurveyCommonAction
     }
 
     /**
+     * Returns the start tag of an answer category in a dropdown list, with the category name as plain text.
+     * @param string|int $categoryName Category name, expressions in it are not evaluated
+     * @return string HTML
+     */
+    private function getCategoryStartTag($categoryName)
+    {
+        return "<optgroup class=\"dropdowncategory\" label=\"" . viewHelper::attributeText($categoryName) . "\">\n";
+    }
+
+    /**
      * dataentry::view()
      * view a dataentry
      * @param int $surveyid Given Survey ID
@@ -2563,7 +2573,9 @@ class DataEntry extends SurveyCommonAction
                                     }
                                 }
                                 foreach ($optgroups as $categoryname => $optionlistarray) {
-                                    $aDatatemp .= "<optgroup class=\"dropdowncategory\" label=\"" . $categoryname . "\">\n";
+                                    // Before it is encoded: Quotes in an expression must stay, the ones in its result must not
+                                    $categoryname = LimeExpressionManager::ProcessString($categoryname, $arQuestion['qid'], null, 1, 1, false, true, true);
+                                    $aDatatemp .= $this->getCategoryStartTag($categoryname);
                                     foreach ($optionlistarray as $optionarray) {
                                         $aDatatemp .= "\t<option value='{$optionarray['code']}'";
                                         $aDatatemp .= ">{$optionarray['answer']}</option>\n";
