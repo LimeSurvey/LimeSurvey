@@ -278,7 +278,7 @@ class AuditLog extends \LimeSurvey\PluginManager\PluginBase
 
     /**
     * Function catches if a response was modified
-    * @return unknown_type
+    * @return void
     */
     public function beforeDataEntryUpdate()
     {
@@ -292,12 +292,20 @@ class AuditLog extends \LimeSurvey\PluginManager\PluginBase
         $currentUID = $oCurrentUser ? $oCurrentUser->uid : null;
         $oldvalues = $this->api->getResponse($iSurveyID, $event->get('iResponseID'), false);
 
+        // The new survey editor sends the changed response with the event, the classic data entry posts the new values
+        $oModel = $event->get('oModel');
         $aDiffOld = array();
         $aDiffNew = array();
         foreach ($oldvalues->attributes as $aFieldName => $sValue) {
             $oldValue = $sValue;
-            $newValue = App()->request->getPost($aFieldName);
-            if ($oldValue != $newValue) {
+            if ($oModel) {
+                $newValue = $oModel->$aFieldName;
+                $isChanged = $oModel->isAttributeModifiedFromStored($aFieldName);
+            } else {
+                $newValue = App()->request->getPost($aFieldName);
+                $isChanged = $oldValue != $newValue;
+            }
+            if ($isChanged) {
                 $aDiffOld[$aFieldName] = $oldValue;
                 $aDiffNew[$aFieldName] = $newValue;
             }
