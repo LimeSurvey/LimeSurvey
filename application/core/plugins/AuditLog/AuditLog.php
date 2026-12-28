@@ -294,6 +294,7 @@ class AuditLog extends \LimeSurvey\PluginManager\PluginBase
 
         // The new survey editor sends the changed response with the event, the classic data entry posts the new values
         $oModel = $event->get('oModel');
+        $aEncryptedFields = $oModel ? Response::getEncryptedAttributes($iSurveyID) : array();
         $aDiffOld = array();
         $aDiffNew = array();
         foreach ($oldvalues->attributes as $aFieldName => $sValue) {
@@ -301,6 +302,13 @@ class AuditLog extends \LimeSurvey\PluginManager\PluginBase
             if ($oModel) {
                 $newValue = $oModel->$aFieldName;
                 $isChanged = $oModel->isAttributeModifiedFromStored($aFieldName);
+                if ($isChanged && in_array($aFieldName, $aEncryptedFields)) {
+                    // The old value is encrypted, so compare and log the new value encrypted as well
+                    $newValue = LSActiveRecord::encryptSingle($newValue);
+                    $isChanged = (string) $oldValue !== (string) $newValue;
+                } elseif ($isChanged && preg_match('/^(decimal|numeric)/i', (string) $oldvalues->getTableSchema()->getColumn($aFieldName)->dbType)) {
+                    $isChanged = $this->trimPaddingZeros($oldValue) !== $this->trimPaddingZeros($newValue);
+                }
             } else {
                 $newValue = App()->request->getPost($aFieldName);
                 $isChanged = $oldValue != $newValue;
@@ -322,6 +330,18 @@ class AuditLog extends \LimeSurvey\PluginManager\PluginBase
             $oAutoLog->fields = implode(',', array_keys($aDiffOld));
             $oAutoLog->save();
         }
+    }
+
+    /**
+     * Removes the padding zeros a number is stored with: "5.0000000000" becomes "5"
+     *
+     * @param string|int|float|null $number The stored or submitted number
+     * @return string The number without padding zeros
+     */
+    private function trimPaddingZeros($number)
+    {
+        $number = (string) $number;
+        return strpos($number, '.') === false ? $number : rtrim(rtrim($number, '0'), '.');
     }
 
     /**

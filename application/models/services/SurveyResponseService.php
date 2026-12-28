@@ -116,6 +116,8 @@ class SurveyResponseService
         }
 
         $response->setAllAttributes($responseData);
+        // Saving does this too, but plugins should already know about the tick
+        \Survey::setOtherCheckedFromText($response);
 
         $event = new PluginEvent('beforeDataEntryUpdate');
         $event->set('iSurveyID', $surveyId);
