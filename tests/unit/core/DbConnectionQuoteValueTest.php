@@ -65,6 +65,86 @@ class DbConnectionQuoteValueTest extends TestBaseClass
     }
 
     /**
+     * Texts with curly braces between a backslash and a quote.
+     * @return array<string, array{string}>
+     */
+    public function textsWithCurlyBraces(): array
+    {
+        return [
+            'table name around a backslash' => ["{{\\}}' :second b"],
+            'table name with a backslash at the end' => ["{{a\\}}' :second b"],
+            'empty table name' => ["\\{{}}' :second b"],
+            'braces inside of braces' => ["{{\\{{}}}}' :second b"],
+            'only closing braces' => ["\\}}' :second b"],
+            'one brace' => ["\\}' :second b"],
+            'NUL byte' => ["\0{{\\}}' :second b"],
+            'two backslashes' => ["{{\\\\}}' :second b"],
+        ];
+    }
+
+    /**
+     * Yii replaces "{{name}}" by the table name in the whole statement, also in a text that is already quoted.
+     * The text must not end early if that puts a backslash before a quote.
+     * @dataProvider textsWithCurlyBraces
+     * @param string $text Text that is written into the statement as a quoted literal
+     * @return void
+     */
+    public function testTextWithCurlyBracesNextToBoundValue(string $text): void
+    {
+        $db = \Yii::app()->db;
+        $tablePrefix = $db->tablePrefix;
+        $type = \PDO::PARAM_STR | \PDO::PARAM_STR_NATL;
+        try {
+            foreach ([$tablePrefix, ''] as $prefix) {
+                $db->tablePrefix = $prefix;
+                $expected = preg_replace('/{{(.*?)}}/', $prefix . '\1', $text);
+                if ($db->getDriverName() === 'pgsql') {
+                    $expected = str_replace("\0", '', $expected);
+                }
+                foreach ([$db->quoteValue($text), $db->quoteValueWithType($text, $type)] as $literal) {
+                    $command = $db->createCommand("SELECT $literal AS firsttext, :second AS secondtext");
+                    $this->assertOnlyOnePlaceholder($command->getText());
+                    $row = $command->queryRow(true, [':second' => 'bound text']);
+
+                    $this->assertSame(['firsttext' => $expected, 'secondtext' => 'bound text'], $row);
+                }
+            }
+        } finally {
+            $db->tablePrefix = $tablePrefix;
+        }
+    }
+
+    /**
+     * The same if the opening braces are in another text of the statement.
+     * @return void
+     */
+    public function testCurlyBracesInTwoTextsNextToBoundValue(): void
+    {
+        $db = \Yii::app()->db;
+        $command = $db->createCommand(
+            'SELECT ' . $db->quoteValue('{{') . ' AS firsttext, ' . $db->quoteValue("\\}}' :second b") . ' AS nexttext, '
+            . ':second AS secondtext'
+        );
+        $this->assertOnlyOnePlaceholder($command->getText());
+        $row = $command->queryRow(true, [':second' => 'bound text']);
+
+        $expected = ['firsttext' => $db->tablePrefix, 'nexttext' => "\\' :second b", 'secondtext' => 'bound text'];
+        $this->assertSame($expected, $row);
+    }
+
+    /**
+     * Asserts that PHP finds the placeholder outside of the literals only, by the rules it has up to PHP 8.3:
+     * A backslash is an escape character in the literals of all databases. Newer versions can't show the problem.
+     * @param string $sql Statement with the placeholder :second
+     * @return void
+     */
+    private function assertOnlyOnePlaceholder(string $sql): void
+    {
+        $withoutLiterals = preg_replace("/'(?:[^'\\\\]|\\\\.)*+'/s", '', $sql);
+        $this->assertSame(1, substr_count($withoutLiterals, ':second'), $sql);
+    }
+
+    /**
      * Texts with NUL bytes, which must not be written into a statement as they are.
      * @return array<string, array{string}>
      */

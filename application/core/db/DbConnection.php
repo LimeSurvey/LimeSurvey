@@ -176,13 +176,17 @@ class DbConnection extends \CDbConnection
      * counts. PDO would then replace a placeholder name inside of the literal, and the text could leave the literal.
      * MySQL does use the backslash as escape character, initConnection() makes sure of that.
      *
+     * Curly braces between the backslash and the quote don't count: CDbCommand::setText() replaces "{{name}}" by the
+     * table name in the whole statement, also in a literal, and removes them.
+     *
      * @param mixed $quoted The literal as quoted by the driver, or a number
      * @param mixed $value The value that was quoted
      * @return mixed The literal, unchanged unless it has a backslash before a quote
      */
     private function protectBackslashes($quoted, $value)
     {
-        if (!is_string($quoted) || strpos($quoted, "\\'") === false) {
+        $backslashBeforeQuote = "/\\\\(?=[{}]*+')/";
+        if (!is_string($quoted) || !preg_match($backslashBeforeQuote, $quoted)) {
             return $quoted;
         }
         switch ($this->getDriverName()) {
@@ -195,7 +199,7 @@ class DbConnection extends \CDbConnection
                 // There is no escape character: Write a marker instead of the backslash, SQL Server puts it back.
                 // The rest of the text stays a normal literal, so its type and character set don't change.
                 $marker = '|' . md5((string) $value) . '|';
-                return 'REPLACE(' . str_replace("\\'", $marker . "'", $quoted) . ", '" . $marker . "', "
+                return 'REPLACE(' . preg_replace($backslashBeforeQuote, $marker, $quoted) . ", '" . $marker . "', "
                     . ($quoted[0] === 'N' ? 'N' : '') . 'CHAR(92))';
             default:
                 return $quoted;
