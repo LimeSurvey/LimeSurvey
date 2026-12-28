@@ -3,6 +3,10 @@ name: Label PR Review Status
 on:
   pull_request_review:
     types: [submitted]
+  # Not pull_request: that one doesn't run while the PR has merge conflicts.
+  # Safe as long as no job here checks out or runs code from the PR.
+  pull_request_target:
+    types: [review_requested]
 
 permissions:
   pull-requests: write
@@ -35,3 +39,23 @@ jobs:
             gh api "repos/${repo}/issues/${pr}/labels/Code%20review%20done" --method DELETE || true
             gh api "repos/${repo}/issues/${pr}/labels" -f "labels[]=Needs update by author" --method POST || true
           fi
+
+  label-review-requested:
+    # Only after changes were requested, and not when the review is requested from a bot
+    if: >
+      github.event_name == 'pull_request_target'
+      && contains(github.event.pull_request.labels.*.name, 'Needs update by author')
+      && github.event.requested_reviewer.type != 'Bot'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: Switch back to needs code review
+        run: |
+          pr=${{ github.event.pull_request.number }}
+          repo=${{ github.repository }}
+
+          echo "PR #${pr} got a new review request, updating labels"
+          gh api "repos/${repo}/issues/${pr}/labels" -f "labels[]=Needs code review" --method POST
+          gh api "repos/${repo}/issues/${pr}/labels/Needs%20update%20by%20author" --method DELETE || true
