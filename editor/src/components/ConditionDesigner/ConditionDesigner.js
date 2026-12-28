@@ -136,20 +136,13 @@ export const ConditionDesigner = ({
     return scenarioAction === scenarioActions.UPDATE
   }, [scenarioAction])
 
-  const isChanged = hasUnsavedChanges(
-    conditions,
-    scenarioToPatch,
-    scid,
-    isUpdateAction
-  )
-
   const handleBackClick = useCallback(() => {
-    if (isChanged) {
+    if (hasUnsavedChanges(conditions, scenarioToPatch, scid, isUpdateAction)) {
       showUnsavedChangesOverlay(onNavigateBack)
     } else {
       onNavigateBack()
     }
-  }, [isChanged, onNavigateBack])
+  }, [conditions, scenarioToPatch, scid, isUpdateAction, onNavigateBack])
 
   const handleApplyClick = () => {
     const save = () => handleSavingScenario()
@@ -168,7 +161,10 @@ export const ConditionDesigner = ({
   }
 
   useEffect(() => {
-    const shouldDisable = !isValidScenario || (isUpdateAction() && !isChanged)
+    const shouldDisable =
+      !isValidScenario ||
+      (isUpdateAction() &&
+        !hasUnsavedChanges(conditions, scenarioToPatch, scid, isUpdateAction))
 
     setIsApplyButtonDisabled(shouldDisable)
   }, [isValidScenario, conditions, scenarioAction])
@@ -182,7 +178,6 @@ export const ConditionDesigner = ({
       <div
         className={classNames('survey-settings')}
         data-testid="condition-designer"
-        data-unapplied-changes={isChanged}
       >
         <SideBarHeader className="condition-designer-sidebar right-side-bar-header primary">
           <div className="d-flex gap-2 fw-bold">

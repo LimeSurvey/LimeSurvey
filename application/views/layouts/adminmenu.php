@@ -10,7 +10,6 @@
 ?>
 <?php /* Register needed script used at different point even if not needed in loaded page see #20391 */
     App()->getClientScript()->registerScriptFile(Yii::app()->getConfig('adminscripts') . 'surveysettings.js', LSYii_ClientScript::POS_BEGIN);
-    $this->renderPartial('/admin/authentication/recordUse');
 ?>
 <!-- admin menu bar -->
 <header>
@@ -95,10 +94,9 @@
 
                         <li class="dropdown-divider"></li>
 
-                        <!-- Logout: a single sign-on plugin may skip the login page, which removes the editor data too -->
+                        <!-- Logout -->
                         <li>
                             <a class="dropdown-item"
-                                onclick="<?php $this->renderPartial('/admin/authentication/removeEditorData'); ?>"
                                 href="<?php echo $this->createUrl("admin/authentication/sa/logout"); ?>">
                                 <?php eT("Logout"); ?>
                             </a>

@@ -42,8 +42,7 @@ $rest['v1/auth'] = [
         'description' => 'Refresh authentication token',
         'commandClass' => AuthTokenSimpleRefresh::class,
         'auth' => true,
-        // Set when an open editor only checks its token while nobody uses it: it is not extended
-        'params' => ['background' => true],
+        'params' => [],
         'bodyParams' => [],
         'responses' => [
             'success' => [

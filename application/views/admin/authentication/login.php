@@ -151,5 +151,4 @@ echo viewHelper::getViewTestTag('login');
     $(window).resize(function() {
         $("#width").val($(window).width());;
     });
-    <?php $this->renderPartial('/admin/authentication/removeEditorData'); ?>
 </script>

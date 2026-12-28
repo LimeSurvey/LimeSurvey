@@ -1,6 +1,5 @@
 <?php
 
-use LimeSurvey\Api\Authentication\AuthenticationTokenSimple;
 use LimeSurvey\DI;
 use LimeSurvey\Models\Services\SurveyThemeConfiguration;
 /*
@@ -447,7 +446,11 @@ class GlobalSettings extends SurveyCommonAction
 
         SettingGlobal::setSetting('maxemails', sanitize_int($maxemails));
         SettingGlobal::setSetting('sendingrate', sanitize_int($sendingrate));
-        $this->saveSessionLifetime();
+        $iSessionExpirationTime = (int) (Yii::app()->getRequest()->getPost('iSessionExpirationTime', App()->getConfig('iSessionExpirationTime')));
+        if ($iSessionExpirationTime == 0) {
+            $iSessionExpirationTime = 7200;
+        }
+        SettingGlobal::setSetting('iSessionExpirationTime', $iSessionExpirationTime);
         SettingGlobal::setSetting('ipInfoDbAPIKey', Yii::app()->getRequest()->getPost('ipInfoDbAPIKey'));
         SettingGlobal::setSetting('pdffontsize', $iPDFFontSize);
         SettingGlobal::setSetting('pdfshowsurveytitle', Yii::app()->getRequest()->getPost('pdfshowsurveytitle') == '1' ? 'Y' : 'N');
@@ -513,24 +516,6 @@ class GlobalSettings extends SurveyCommonAction
             Yii::app()->getController()->redirect($url);
         } else {
             Yii::app()->getController()->redirect(App()->createUrl('admin/globalsettings'));
-        }
-    }
-
-    /**
-     * Save the submitted session lifetime, 7200 seconds if it is invalid, at most the longest one the database supports.
-     * It is kept if the form has no such field.
-     *
-     * @return void
-     */
-    private function saveSessionLifetime()
-    {
-        $lifetime = Yii::app()->getRequest()->getPost('iSessionExpirationTime');
-        if ($lifetime !== null) {
-            $lifetime = (int) $lifetime > 0 ? (int) $lifetime : 7200;
-            SettingGlobal::setSetting(
-                'iSessionExpirationTime',
-                min($lifetime, AuthenticationTokenSimple::MAX_SESSION_LIFETIME)
-            );
         }
     }
 

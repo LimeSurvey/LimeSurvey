@@ -1,4 +1,3 @@
-import { PageLoader } from 'components/UIComponents/PageLoader/PageLoader'
 import { useAppState, useAuth, useUserService } from 'hooks'
 import { I18nextProvider } from 'react-i18next'
 import { STATES, loadDayjsLocale } from '../helpers'
@@ -31,12 +30,6 @@ export const I18Provider = ({ i18n, children, language }) => {
       if (!isCancelled) {
         setIsTranslationLoaded(true)
       }
-    }
-
-    // The login ended while the editor was open: Its last message is shown in
-    // the language of the user
-    if (!auth.isLoggedIn && isTranslationLoaded && i18nInstance) {
-      return
     }
 
     if (!auth.isLoggedIn || auth.userId == 0 || process.env.STORYBOOK_DEV) {
@@ -98,13 +91,8 @@ export const I18Provider = ({ i18n, children, language }) => {
       }
     }
 
-    // Render right away in English: The user's language is applied once it is
-    // loaded, so a slow user detail request never blocks the editor
-    if (!i18nInstance) {
-      setI18nInstance(
-        i18n('en', auth, setLanguages, languages, undefined, onReady)
-      )
-    }
+    // Render right away: The user's language is applied once it is loaded, so
+    // a slow user detail request never blocks the editor
     loadUserLanguage()
     setIsTranslationLoaded(true)
 
@@ -112,7 +100,14 @@ export const I18Provider = ({ i18n, children, language }) => {
   }, [auth.token, language])
 
   const loadingTranslations = (
-    <PageLoader label="Loading translations..." data-testid="editor" />
+    <div
+      data-testid="editor"
+      style={{ height: '100vh' }}
+      className="d-flex flex-column justify-content-center align-items-center"
+    >
+      <span style={{ width: 48, height: 48 }} className="loader mb-4"></span>
+      <h1>Loading translations...</h1>
+    </div>
   )
 
   if (!isTranslationLoaded) {

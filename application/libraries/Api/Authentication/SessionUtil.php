@@ -7,18 +7,6 @@ use Yii;
 
 class SessionUtil
 {
-    /** @var string[] The session variables of the user, besides the login of Yii */
-    private const USER_KEYS = [
-        'loginID',
-        'user',
-        'full_name',
-        'htmleditormode',
-        'templateeditormode',
-        'questionselectormode',
-        'dateformat',
-        'adminlang',
-    ];
-
     /**
      * Initializes Yii PHP Session data for a given username.
      *
@@ -62,19 +50,5 @@ class SessionUtil
         $app->user->setId($aUserData['uid']);
 
         return true;
-    }
-
-    /**
-     * Remove the user that jumpStartSession() wrote into the session, and nothing else.
-     *
-     * @return void
-     */
-    public function removeUser()
-    {
-        $app = Yii::app();
-        $app->user->setId(null);
-        foreach (self::USER_KEYS as $key) {
-            unset($app->session[$key]);
-        }
     }
 }

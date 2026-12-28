@@ -1,6 +1,5 @@
 import axios from 'axios'
 import { handleAxiosError } from 'helpers/network/axiosErrorHandler'
-import { trackSave } from 'helpers/network/runningSaves'
 
 export class RestClient {
   constructor(baseUrl, restHeaders) {
@@ -38,11 +37,10 @@ export class RestClient {
     config = {}
   ) {
     try {
-      const request = this.client.post(endpoint, data, {
+      const response = await this.client.post(endpoint, data, {
         headers: { ...this.restHeaders, ...additionalHeaders },
         ...config, // Spread the config here (for responseType, etc.)
       })
-      const response = await (config.isSave ? trackSave(request) : request)
 
       if (config.responseType === 'blob') {
         return response
@@ -63,11 +61,9 @@ export class RestClient {
 
   async patch(endpoint, data, additionalHeaders = {}, canThrowError = false) {
     try {
-      const response = await trackSave(
-        this.client.patch(endpoint, data, {
-          headers: { ...this.restHeaders, ...additionalHeaders },
-        })
-      )
+      const response = await this.client.patch(endpoint, data, {
+        headers: { ...this.restHeaders, ...additionalHeaders },
+      })
       return response.data
     } catch (error) {
       return handleAxiosError(error, { throwError: canThrowError })

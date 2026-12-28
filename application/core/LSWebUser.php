@@ -1,9 +1,5 @@
 <?php
 
-use LimeSurvey\Api\Authentication\AuthenticationTokenSimple;
-use LimeSurvey\Api\Authentication\SessionUtil;
-use LimeSurvey\DI;
-
 /**
  * @inheritdoc
  */
@@ -46,15 +42,10 @@ class LSWebUser extends CWebUser
 
     /**
      * @inheritDoc
-     * Add the specific plugin event, revoke the editor tokens and regenerate CSRF
-     *
-     * @param bool $destroySession Whether to destroy the whole session instead of only the user's states
-     * @return void
+     * Add the specific plugin event and regenerate CSRF
      */
     public function logout($destroySession = true)
     {
-        /* Before the event: a plugin may end the request, e.g. to log out of a single sign-on service */
-        $this->releaseEditorTokens();
         /* Adding beforeLogout event */
         $beforeLogout = new PluginEvent('beforeLogout');
         App()->getPluginManager()->dispatchEvent($beforeLogout);
@@ -63,18 +54,6 @@ class LSWebUser extends CWebUser
         /* Adding afterLogout event */
         $event = new PluginEvent('afterLogout');
         App()->getPluginManager()->dispatchEvent($event);
-    }
-
-    /**
-     * Revoke the tokens the new editor uses in this session
-     *
-     * They stay valid without the PHP session, so this is needed whenever the user logs out.
-     *
-     * @return void
-     */
-    public function releaseEditorTokens()
-    {
-        DI::getContainer()->get(AuthenticationTokenSimple::class)->releaseSessionTokens();
     }
 
     /**
@@ -88,46 +67,6 @@ class LSWebUser extends CWebUser
     {
         $hash = hash('sha256', \Yii::app()->getConfig('SessionName') . $this->getName() . $this->getId());
         return \Yii::app()->session['session_hash'] === $hash;
-    }
-
-    /**
-     * End a session that is no valid login to the administration, without ending the new editor
-     *
-     * Without a login, only the user is removed: a request of an open editor may have written it into the session at
-     * any time, e.g. between the steps of a login or while the browser is used for a survey. After a login has ended,
-     * everything is removed, also the page to open after the login: it is from before that login.
-     * The PHP session stays open, so such a request cannot do it again before this one has ended.
-     *
-     * @return void
-     */
-    public function endInvalidSession()
-    {
-        $container = DI::getContainer();
-        if (empty(\Yii::app()->session['session_hash'])) {
-            $container->get(SessionUtil::class)->removeUser();
-            return;
-        }
-        $container->get(AuthenticationTokenSimple::class)->clearSessionExceptTokens();
-    }
-
-    /**
-     * Remember the requested page, to open it after the login
-     *
-     * Not a background request: its answer is usually no complete page. Not a submitted form either: its address may
-     * only accept a form, and the content of the form is lost. The new editor adds "editorEnded" when it ends by
-     * itself. The user did not ask for that page, so it does not replace one they opened in another tab.
-     *
-     * @return void
-     */
-    public function rememberRequestedPage()
-    {
-        $request = \Yii::app()->request;
-        if ($request->isPostRequest || $request->isAjaxRequest || $request->getQuery('ajax')) {
-            return;
-        }
-        if (!$request->getQuery('editorEnded') || !$this->hasState('__returnUrl')) {
-            $this->setReturnUrl($request->requestUri);
-        }
     }
 
     /**

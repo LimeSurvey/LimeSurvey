@@ -33,23 +33,21 @@ class AuthTokenSimpleRefresh implements CommandInterface
     /**
      * Run refresh token command
      *
-     * @param Request $request The request with the token, and whether an editor only checks it in the background
-     * @return Response The data of the refreshed token, or an error if the token is invalid
+     * @param Request $request
+     * @return Response
      */
     public function run(Request $request)
     {
         $authToken = (string) $request->getData('authToken');
-        $isBackground = !empty($request->getData('background'));
 
         try {
             return $this->responseFactory->makeSuccess(
                 $this->auth->refresh(
-                    $authToken,
-                    $isBackground
+                    $authToken
                 )
             );
         } catch (ExceptionInvalidUser $e) {
-            return $this->responseFactory->makeErrorInvalidToken();
+            return $this->responseFactory->makeErrorUnauthorised();
         }
     }
 }

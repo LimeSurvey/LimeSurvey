@@ -1,6 +1,5 @@
 <?php
 
-use LimeSurvey\Api\Authentication\AuthenticationTokenSimple;
 use LimeSurvey\PluginManager\AuthPluginBase;
 
 /*
@@ -86,9 +85,6 @@ class UserAction extends SurveyCommonAction
                     } else {
                         // We can update
                         $oUserModel->setPassword($newPassword);
-                        // This also deleted the tokens of the editor, which would end this login, even if the
-                        // password is not saved because of another field
-                        unset(Yii::app()->session[AuthenticationTokenSimple::SESSION_EDITOR_LOGIN_KEY]);
                     }
                 }
             }

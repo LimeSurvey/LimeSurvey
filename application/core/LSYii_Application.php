@@ -40,24 +40,6 @@ class LSYii_Application extends CWebApplication
 {
     use LSApplicationTrait;
 
-    /**
-     * @var string[] The controllers with pages for participants in lower case, empty for the list of surveys. Surveys
-     * can also use plugins. Admin pages that do so record their use by themselves, see recordUse.js.
-     */
-    private const PARTICIPANT_CONTROLLERS = [
-        '',
-        'optin',
-        'optout',
-        'plugins',
-        'printanswers',
-        'register',
-        'statisticsuser',
-        'survey',
-        'surveys',
-        'uploader',
-        'verification',
-    ];
-
     protected $config = array();
 
     /**
@@ -542,89 +524,6 @@ class LSYii_Application extends CWebApplication
         }
 
         return $aApplicationConfig;
-    }
-
-    /**
-     * @inheritdoc
-     * Ends a login nobody used before the controller reads the user
-     *
-     * @param string $route The route of the request
-     * @return void
-     */
-    public function runController($route)
-    {
-        $this->checkEditorUse($route);
-        parent::runController($route);
-    }
-
-    /**
-     * Count the request as use of the login, see AuthenticationTokenSimple::recordPageUse(). Not the requests to the
-     * REST API: An open editor also sends them while nobody uses it. Not the pages for participants either: Others may
-     * take surveys in the browser after the user left.
-     * The logout ends the login by itself, and tells plugins the user. So the request a page sends in the background,
-     * e.g. at the click on that link, must not end the login before.
-     *
-     * @param string $route The route of the request
-     * @return void
-     */
-    private function checkEditorUse($route)
-    {
-        if (preg_match('#^/?rest(/|$)#', $route) || empty($this->session['loginID'])) {
-            return;
-        }
-        $isLoginKept = preg_match('#^/?admin/authentication(/|$)#', $route)
-            && in_array($this->getRouteParam($route, 'sa'), ['logout', 'recordUse'], true);
-        \LimeSurvey\DI::getContainer()
-            ->get(\LimeSurvey\Api\Authentication\AuthenticationTokenSimple::class)
-            ->recordPageUse(!$this->isParticipantPage($route) || $this->isSurveyPreview($route), !$isLoginKept);
-    }
-
-    /**
-     * Get a parameter of a request before the controller reads the route
-     *
-     * @param string $route The route of the request, which can contain parameters
-     * @param string $name The name of the parameter
-     * @return string|null The value, null if there is no such parameter
-     */
-    private function getRouteParam($route, $name)
-    {
-        return preg_match('#/' . $name . '/([^/]+)#', $route, $matches)
-            ? $matches[1]
-            : $this->request->getParam($name);
-    }
-
-    /**
-     * Whether a page is meant for participants: they need no login to open it
-     *
-     * @param string $route The route of the page
-     * @return bool True also for a survey address with a name instead of the ID
-     */
-    private function isParticipantPage($route)
-    {
-        $controllerId = explode('/', ltrim($route, '/'))[0];
-        return in_array(strtolower($controllerId), self::PARTICIPANT_CONTROLLERS, true)
-            || !is_file($this->getControllerPath() . DIRECTORY_SEPARATOR . ucfirst($controllerId) . 'Controller.php');
-    }
-
-    /**
-     * Whether a page is the preview of a survey, group or question
-     *
-     * @param string $route The route of the page, which can contain parameters
-     * @return bool False for a survey that participants take
-     */
-    private function isSurveyPreview($route)
-    {
-        if (!preg_match('#^/?survey/index(/|$)#', $route)) {
-            return false;
-        }
-        if (
-            $this->getRouteParam($route, 'popuppreview')
-            || in_array($this->getRouteParam($route, 'action'), ['previewgroup', 'previewquestion'], true)
-        ) {
-            return true;
-        }
-        $survey = Survey::model()->findByPk((int) $this->getRouteParam($route, 'sid'));
-        return $survey !== null && !$survey->isActive;
     }
 
     /**

@@ -1,24 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { queryClient } from 'queryClient'
-import { EDITOR_SHOWN_KEY } from 'helpers/constants/constants'
-import {
-  endExpiredLogin,
-  getAuthPollInterval,
-  hasExpired,
-  isRefreshDue,
-  toAuthState,
-} from 'helpers/authState'
-import { isAuthValid } from 'helpers/isAuthValid'
-import {
-  clearEditorUse,
-  isEditorUsed,
-  markEditorUsed,
-} from 'helpers/userActivity'
+import { isRefreshDue, toAuthState } from 'helpers/authState'
 
 import { useAuthService } from './'
-
-const EXPIRED_RETRY_DELAYS_SECONDS = [1, 2, 4]
 
 export const useAuth = () => {
   const { authService } = useAuthService()
@@ -27,31 +12,13 @@ export const useAuth = () => {
     queryKey: ['auth'],
     queryFn: async () => {
       const initData = queryClient.getQueryData(['auth']) || {}
-      if (
-        isAuthValid(initData) &&
-        (hasExpired(initData) || (isEditorUsed() && isRefreshDue(initData)))
-      ) {
-        let auth = await refreshAuth()
-        // Without an answer, an expired login only ends after some attempts:
-        // The connection may not be ready yet after the computer woke up
-        for (const seconds of EXPIRED_RETRY_DELAYS_SECONDS) {
-          if (!hasExpired(auth)) {
-            return auth
-          }
-          await new Promise((resolve) => setTimeout(resolve, seconds * 1000))
-          auth = await refreshAuth()
-        }
-        return hasExpired(auth) ? endExpiredLogin(auth) : auth
-      }
-      return initData
+      return isLoggedIn(initData) && isRefreshDue(initData)
+        ? refreshAuth()
+        : initData
     },
-    // The login also expires without a connection
-    networkMode: 'always',
     refetchOnMount: 'always',
     staleTime: Infinity,
-    refetchInterval: (query) => getAuthPollInterval(query.state.data),
-    // Also reports the last use of a tab that is hidden now
-    refetchIntervalInBackground: true,
+    refetchInterval: 1000 * 60,
     meta: {
       persist: true,
     },
@@ -63,40 +30,13 @@ export const useAuth = () => {
 
   const refreshAuth = async () => {
     const refreshedAuth = queryClient.getQueryData(['auth'])
-    // Only the use of the editor extends the login. Without it, the server tells
-    // whether another tab or the administration was used
-    const isUsed = isEditorUsed()
-    clearEditorUse()
-    const tokenData = await authService.refresh(
-      getRestHeaders(refreshedAuth),
-      !isUsed
-    )
-    if (isUsed && !tokenData?.token) {
-      markEditorUsed()
-    }
+    const tokenData = await authService.refresh(getRestHeaders(refreshedAuth))
     const currentAuth = queryClient.getQueryData(['auth'])
     // Keep the current state if the refresh failed or something else than the
     // server answered, or if the login ended or was replaced meanwhile
-    return tokenData?.token &&
-      currentAuth?.token === refreshedAuth?.token &&
-      !currentAuth.isExpired
+    return tokenData?.token && currentAuth?.token === refreshedAuth?.token
       ? toAuthState(tokenData)
       : currentAuth
-  }
-
-  // Resolves once the server confirmed or refused the token. Rejects without
-  // an answer: the login is kept, but it is not known whether it is valid.
-  const checkAuth = async () => {
-    const uncheckedAuth = queryClient.getQueryData(['auth'])
-    const checkedAuth = await refreshAuth()
-    if (checkedAuth === uncheckedAuth) {
-      throw new Error('The login could not be checked')
-    }
-    setAuth(checkedAuth)
-    if (checkedAuth?.token) {
-      queryClient.setQueryData([EDITOR_SHOWN_KEY], true)
-    }
-    return true
   }
 
   const getRestHeaders = (auth) => {
@@ -116,13 +56,19 @@ export const useAuth = () => {
     }
   }
 
+  const isLoggedIn = (auth) => {
+    return (
+      process.env.REACT_APP_DEMO_MODE === 'true' ||
+      (!!auth && !!auth.expires && new Date(auth.expires) >= new Date())
+    )
+  }
+
   const logout = () => {
     setAuth({})
   }
 
   return {
-    isLoggedIn: isAuthValid(auth),
-    checkAuth,
+    isLoggedIn: isLoggedIn(auth),
     logout,
     restHeaders: getRestHeaders(auth),
     userId: auth?.userId,

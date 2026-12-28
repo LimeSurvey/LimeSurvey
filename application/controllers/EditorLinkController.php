@@ -21,21 +21,17 @@ class EditorLinkController extends LSYii_Controller
     public const REACT_APP_BASE_PATH = '/editor/#/';
 
     /**
-     * Create react auth key cookie and redirect.
-     *
-     * Without a valid login to the administration, the user first has to log in: a token would give access again after
-     * the login ended.
+     * Create react auth key cookie and redirect, without a login to the login page.
      *
      * @param string $action Not used, there is only one action
      * @return void
      */
     public function run($action)
     {
-        // Reading the ID also ends the login of a disabled user, or from before a password change
-        if (empty(App()->user->getId()) || !App()->user->hasLoginSession()) {
-            App()->user->endInvalidSession();
-            if (!App()->session->isStarted) {
-                App()->session->open();
+        // The session of an editor request is not enough: it can outlive a logout
+        if (!App()->user->hasLoginSession()) {
+            if (!App()->user->isGuest) {
+                App()->session->clear();
             }
             App()->user->setReturnUrl(App()->request->requestUri);
             $this->redirect(['/admin/authentication/sa/login']);
@@ -73,6 +69,7 @@ class EditorLinkController extends LSYii_Controller
             AuthenticationTokenSimple::class
         );
         $session = $authTokenSimple->createEditorSession(
+            App()->user->getId(),
             App()->session['user']
         );
 

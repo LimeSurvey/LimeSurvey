@@ -14,8 +14,3 @@
 .pointer-events-none {
   pointer-events: none;
 }
-
-// Set by AuthGate while the login is checked again
-.hide-popups > :not(#root) {
-  display: none !important;
-}
