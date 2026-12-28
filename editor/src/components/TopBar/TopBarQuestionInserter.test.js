@@ -14,17 +14,21 @@ const mockAddToBuffer = jest.fn()
 let mockRevokedPermissions = []
 // Other app state values a test sets, and the values set by the inserter
 let mockAppStateValues = {}
+let mockAppStateConfigs = {}
 const mockSetAppState = jest.fn()
 
 // Mock the defining files, not the hooks barrel
 jest.mock('hooks/useAppState', () => ({
   // The permissions are loaded independently of the survey
-  useAppState: (key, initValue) => [
-    key.startsWith('has_survey_')
-      ? !mockRevokedPermissions.includes(key)
-      : (mockAppStateValues[key] ?? initValue),
-    (value) => mockSetAppState(key, value),
-  ],
+  useAppState: (key, initValue, config) => {
+    mockAppStateConfigs[key] = config
+    return [
+      key.startsWith('has_survey_')
+        ? !mockRevokedPermissions.includes(key)
+        : (mockAppStateValues[key] ?? initValue),
+      (value) => mockSetAppState(key, value),
+    ]
+  },
 }))
 jest.mock('hooks/useSurvey', () => ({
   useSurvey: () => ({ survey: mockSurvey, update: mockUpdate, language: 'en' }),
@@ -50,6 +54,18 @@ describe('TopBarQuestionInserter', () => {
 
   afterEach(() => {
     global.t = originalT
+  })
+
+  test('Should not keep the import request or the opener after a reload', () => {
+    mockSurvey = cloneDeep(surveyData.survey)
+    render(<TopBarQuestionInserter surveyID={surveyData.survey.sid} />)
+
+    expect(mockAppStateConfigs[STATES.IS_IMPORTING_QUESTION]).toEqual({
+      meta: { persist: false },
+    })
+    expect(mockAppStateConfigs[STATES.QUESTION_INSERTER_OPENER]).toEqual({
+      meta: { persist: false },
+    })
   })
 
   describe('While the survey is loading', () => {

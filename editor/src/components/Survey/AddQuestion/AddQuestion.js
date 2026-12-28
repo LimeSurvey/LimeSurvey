@@ -57,7 +57,8 @@ export const AddQuestion = ({
   )
   const [, setInserterOpener] = useAppState(
     STATES.QUESTION_INSERTER_OPENER,
-    null
+    null,
+    { meta: { persist: false } }
   )
   // Users who may add nothing don't see the button at all
   if (!hasCreatePermission) {

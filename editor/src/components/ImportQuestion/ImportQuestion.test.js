@@ -13,6 +13,7 @@ const mockSurvey = {
   ],
 }
 let mockAppStateValues = {}
+let mockAppStateConfigs = {}
 const mockSetAppState = jest.fn()
 let mockOperations = []
 const mockImportQuestion = jest.fn()
@@ -23,10 +24,13 @@ const mockShowSuccess = jest.fn()
 const mockShowWarnings = jest.fn()
 
 jest.mock('hooks/useAppState', () => ({
-  useAppState: (key, initValue) => [
-    mockAppStateValues[key] ?? initValue,
-    (value) => mockSetAppState(key, value),
-  ],
+  useAppState: (key, initValue, config) => {
+    mockAppStateConfigs[key] = config
+    return [
+      mockAppStateValues[key] ?? initValue,
+      (value) => mockSetAppState(key, value),
+    ]
+  },
 }))
 jest.mock('hooks/useSurvey', () => ({
   useSurvey: () => ({
@@ -82,6 +86,17 @@ describe('ImportQuestion', () => {
   afterEach(() => {
     global.t = originalT
     opener.remove()
+  })
+
+  test('does not keep the dialog open or its opener after a reload', () => {
+    render(<ImportQuestion surveyId={123456} />)
+
+    expect(mockAppStateConfigs[STATES.IS_IMPORTING_QUESTION]).toEqual({
+      meta: { persist: false },
+    })
+    expect(mockAppStateConfigs[STATES.QUESTION_INSERTER_OPENER]).toEqual({
+      meta: { persist: false },
+    })
   })
 
   test('stays closed until the inserter asks to import', () => {

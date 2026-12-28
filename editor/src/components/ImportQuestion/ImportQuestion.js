@@ -51,11 +51,13 @@ export const ImportQuestion = ({ surveyId }) => {
   const questionImportService = useQuestionImportService()
   const [isImportingQuestion, setIsImportingQuestion] = useAppState(
     STATES.IS_IMPORTING_QUESTION,
-    false
+    false,
+    { meta: { persist: false } }
   )
   const [inserterOpener, setInserterOpener] = useAppState(
     STATES.QUESTION_INSERTER_OPENER,
-    null
+    null,
+    { meta: { persist: false } }
   )
   const [clickedQuestionGroupIndex] = useAppState(
     STATES.CLICKED_QUESTION_GROUP_INDEX,

@@ -54,11 +54,13 @@ export const TopBarQuestionInserter = ({ surveyID }) => {
   )
   const [inserterOpener, setInserterOpener] = useAppState(
     STATES.QUESTION_INSERTER_OPENER,
-    null
+    null,
+    { meta: { persist: false } }
   )
   const [, setIsImportingQuestion] = useAppState(
     STATES.IS_IMPORTING_QUESTION,
-    false
+    false,
+    { meta: { persist: false } }
   )
   const titleId = useId()
   const isOpeningImport = useRef(false)

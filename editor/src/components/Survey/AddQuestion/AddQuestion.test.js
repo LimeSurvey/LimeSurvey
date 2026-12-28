@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 import 'tests/mocks'
 import {
@@ -7,6 +8,7 @@ import {
   setSurveyUpdatePermission,
 } from 'tests/testUtils'
 import { STATES } from 'helpers'
+import { persistOptions, queryClient } from 'queryClient'
 
 import { AddQuestion } from './AddQuestion'
 
@@ -60,5 +62,19 @@ describe('AddQuestion', () => {
     expect(
       screen.getByRole('button', { name: 'Add question' })
     ).toBeInTheDocument()
+  })
+
+  test('does not keep the add button that opened the inserter after a reload', async () => {
+    await renderWithProviders(<AddQuestion />)
+    await userEvent.click(screen.getByTestId('add-question-button'))
+
+    const query = queryClient
+      .getQueryCache()
+      .find({ queryKey: ['appState', STATES.QUESTION_INSERTER_OPENER] })
+
+    expect(query.state.data).toBeTruthy()
+    expect(persistOptions.dehydrateOptions.shouldDehydrateQuery(query)).toBe(
+      false
+    )
   })
 })
