@@ -1,5 +1,6 @@
 import { Input, ToggleButtons } from 'components/UIComponents'
 import { getYesNoOptions } from 'helpers/options'
+import { DEFAULT_MAP_SERVICE, getMapServiceOptions } from 'shared/mapServices'
 
 /**
  * Returns the location (map) attribute definitions.
@@ -13,11 +14,8 @@ export const getLocationAttributes = () => ({
       id: 'use-mapping-service',
       labelText: t('Use mapping service'),
       optionTextClassName: 'text-sm',
-      toggleOptions: [
-        { name: t('Google Maps'), value: '1' },
-        { name: t('OpenStreetMap via MapQuest'), value: '100' },
-      ],
-      defaultValue: '100',
+      toggleOptions: getMapServiceOptions(),
+      defaultValue: DEFAULT_MAP_SERVICE,
     },
   },
   IP_AS_DEFAULT_LOCATION: {
