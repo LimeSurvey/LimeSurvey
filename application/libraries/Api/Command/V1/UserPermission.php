@@ -10,6 +10,7 @@ use LimeSurvey\Api\Command\{CommandInterface,
 use LimeSurvey\Api\Command\V1\Transformer\Output\TransformerOutputUserPermissions;
 use LimeSurvey\Api\Command\V1\SurveyDetail\SurveyPermissionsFingerprint;
 use LimeSurvey\Api\Command\Mixin\Auth\AuthPermissionTrait;
+use LimeSurvey\Models\Services\LabelSetService;
 
 class UserPermission implements CommandInterface
 {
@@ -19,6 +20,7 @@ class UserPermission implements CommandInterface
     protected TransformerOutputUserPermissions $transformOutputUserPermissions;
     protected ResponseFactory $responseFactory;
     protected SurveyPermissionsFingerprint $surveyPermissionsFingerprint;
+    protected LabelSetService $labelSetService;
 
     /**
      * Creates the user permission command.
@@ -27,24 +29,27 @@ class UserPermission implements CommandInterface
      * @param TransformerOutputUserPermissions $transformOutputUserPermissions Transforms the permission rows.
      * @param ResponseFactory $responseFactory Builds the command response.
      * @param SurveyPermissionsFingerprint $surveyPermissionsFingerprint Fingerprints the returned survey permissions.
+     * @param LabelSetService $labelSetService Tells whether the user may overwrite a label set.
      */
     public function __construct(
         Permission $permission,
         TransformerOutputUserPermissions $transformOutputUserPermissions,
         ResponseFactory $responseFactory,
-        SurveyPermissionsFingerprint $surveyPermissionsFingerprint
+        SurveyPermissionsFingerprint $surveyPermissionsFingerprint,
+        LabelSetService $labelSetService
     ) {
         $this->permission = $permission;
         $this->transformOutputUserPermissions = $transformOutputUserPermissions;
         $this->responseFactory = $responseFactory;
         $this->surveyPermissionsFingerprint = $surveyPermissionsFingerprint;
+        $this->labelSetService = $labelSetService;
     }
 
     /**
-     * Returns the current user's permissions, plus the effective permissions on a survey when a surveyId is given.
-     * With a survey, the answer also carries the fingerprint of these permissions, the same one the survey detail
-     * sends: The editor compares the fingerprints of its survey checks with it, so it also notices a change made
-     * before its first survey check.
+     * Returns the current user's permissions, plus the effective survey and label set permissions when a
+     * surveyId is given. With a survey, the answer also carries the fingerprint of the survey permissions, the
+     * same one the survey detail sends: The editor compares the fingerprints of its survey checks with it, so it
+     * also notices a change made before its first survey check.
      *
      * @param Request $request The request, optionally with a surveyId.
      * @return Response The success response with the permissions, and with a survey their fingerprint.
@@ -64,11 +69,33 @@ class UserPermission implements CommandInterface
             if ($survey) {
                 $result['permissionsHash'] = $this->surveyPermissionsFingerprint->get($survey, (int) $userId);
             }
-            $responseData['effective'] = $this->getEffectiveSurveyPermissions($surveyId);
+            $responseData['effective'] = array_merge(
+                $this->getEffectiveSurveyPermissions($surveyId),
+                $this->getEffectiveLabelSetPermissions()
+            );
         }
 
         return $this->responseFactory
             ->makeSuccess(['permissions' => $responseData] + $result);
+    }
+
+    /**
+     * Whether the user may save the question editor's answers as a new label set,
+     * or overwrite at least one existing label set.
+     *
+     * Update rights can also be granted per label set, and the global right is no use without
+     * a set to overwrite, so the sets are checked as well: In one query, without asking
+     * permission plugins per set, as this runs on every editor load (see
+     * LabelSetService::hasUpdatableLabelSet()).
+     *
+     * @return array<string, bool> "labelSetsCreate" and "labelSetsUpdate", true when the user may do it
+     */
+    private function getEffectiveLabelSetPermissions(): array
+    {
+        return [
+            'labelSetsCreate' => $this->permission->hasGlobalPermission('labelsets', 'create'),
+            'labelSetsUpdate' => $this->labelSetService->hasUpdatableLabelSet(),
+        ];
     }
 
     /**

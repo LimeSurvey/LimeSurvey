@@ -12,6 +12,8 @@ import {
   getNextAnswerCode,
   getQuestionExample,
   getNextSubQuestionCode,
+  getLabelSetCodes,
+  getLabelText,
   RandomNumber,
   APP_KEY_PREFIX,
 } from 'helpers'
@@ -132,47 +134,91 @@ export const useQuestionChildren = ({
     }))
   }
 
-  const handleChildAdd = (childArray = [], entityType, props = {}) => {
-    const childKey = entityType === Entities.answer ? 'answers' : 'subquestions'
-
+  /**
+   * Create a new, empty answer or subquestion of this question in all survey languages.
+   */
+  const createChild = (entityType, code, props = {}) => {
+    const languages = surveySettings?.languages ?? []
     const newChild =
       entityType === Entities.answer
         ? getAnswerExample({
             qid: question.qid,
-            code: getNextAnswerCode(
-              {
-                ...question,
-                answers:
-                  props.scaleId !== undefined
-                    ? childArray.filter((a) => a.scaleId === props.scaleId)
-                    : childArray,
-              },
-              null
-            ),
-            languages: surveySettings.languages,
+            code,
+            languages,
             ...props,
           })
         : getQuestionExample({
             gid: question.gid,
             scaleId: question.scaleId,
             parentQid: question.qid,
-            languages: surveySettings.languages,
-            title: getNextSubQuestionCode(
-              {
-                ...question,
-                subquestions:
-                  props.scaleId !== undefined
-                    ? childArray.filter((sq) => sq.scaleId === props.scaleId)
-                    : childArray,
-              },
-              null
-            ),
+            languages,
+            title: code,
             ...props,
           })
 
     newChild.appKey = `${entityType}-${APP_KEY_PREFIX}${RandomNumber()}`
+    return newChild
+  }
 
+  const handleChildAdd = (childArray = [], entityType, props = {}) => {
+    const childKey = entityType === Entities.answer ? 'answers' : 'subquestions'
+    const scaleChildren =
+      props.scaleId !== undefined
+        ? childArray.filter((child) => child.scaleId === props.scaleId)
+        : childArray
+    const code =
+      entityType === Entities.answer
+        ? getNextAnswerCode({ ...question, answers: scaleChildren }, null)
+        : getNextSubQuestionCode(
+            { ...question, subquestions: scaleChildren },
+            null
+          )
+
+    const newChild = createChild(entityType, code, props)
     const updatedChildren = filterAndSortChildren(childArray, props, newChild)
+
+    addToBuffer(
+      createChildrenUpdateOperation(question.qid, entityType, updatedChildren)
+    )
+    handleUpdate({ [childKey]: updatedChildren })
+  }
+
+  /**
+   * Append the labels of a label set as new answers or subquestions. Survey
+   * languages the set lacks get the base language text (see getLabelText).
+   */
+  const handleLabelSetLoad = (childArray = [], entityType, labels = []) => {
+    if (!labels.length) {
+      return
+    }
+    const isAnswer = entityType === Entities.answer
+    const childKey = isAnswer ? 'answers' : 'subquestions'
+    const textKey = isAnswer ? 'answer' : 'question'
+    const codes = getLabelSetCodes(labels, question, childArray, entityType)
+    // The survey languages start with the base language
+    const baseLanguage = surveySettings?.languages?.[0]
+
+    const newChildren = labels.map((label, index) => {
+      const child = createChild(entityType, codes[index])
+      if (isAnswer) {
+        child.assessmentValue = Number(label.assessmentValue) || 0
+      }
+      Object.keys(child.l10ns).forEach((language) => {
+        child.l10ns[language][textKey] = getLabelText(
+          label,
+          language,
+          baseLanguage
+        )
+      })
+      return child
+    })
+
+    const updatedChildren = [...childArray, ...newChildren].map(
+      (child, index) => ({
+        ...child,
+        sortOrder: index,
+      })
+    )
 
     addToBuffer(
       createChildrenUpdateOperation(question.qid, entityType, updatedChildren)
@@ -667,6 +713,7 @@ export const useQuestionChildren = ({
   return {
     children,
     handleChildAdd,
+    handleLabelSetLoad,
     handleChildDelete,
     handleOnChildDragEnd,
     handleChildLUpdate,

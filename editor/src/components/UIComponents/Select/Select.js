@@ -41,11 +41,15 @@ export const Select = ({
   // Lets the user type a value that is not in the options list
   isCreatable = false,
   isClearable = false,
+  // Id of the select's input, e.g. so a modal can focus it (generated when not given)
+  inputId,
 }) => {
   const [isOpen, setIsOpen] = useState(false)
   // The permission of the field's area, by default the survey content
   const hasSurveyUpdatePermission = useAreaUpdatePermission()
   const settingIds = useSettingLabelIds(helpText)
+  // A caller's id lets it focus the input, e.g. when a modal opens
+  const selectInputId = inputId || settingIds.fieldId
   // Adds the help text to the description react-select gives its input itself
   const SelectInput = useMemo(
     () =>
@@ -160,14 +164,14 @@ export const Select = ({
           labelText={labelText}
           helpText={helpText}
           className=""
-          htmlFor={settingIds.fieldId}
+          htmlFor={selectInputId}
           helpId={settingIds.helpId}
         />
       )}
       <TooltipContainer tip={toolTip} showTip={permissionDisabled}>
         <SelectComponent
           {...creatableProps}
-          inputId={settingIds.fieldId}
+          inputId={selectInputId}
           classNames={{
             control: () => 'select',
             menu: () => menuClassName,

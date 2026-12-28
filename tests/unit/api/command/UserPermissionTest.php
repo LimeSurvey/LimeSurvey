@@ -6,6 +6,7 @@ use LimeSurvey\Api\Command\Request\Request;
 use LimeSurvey\Api\Command\Response\ResponseFactory;
 use LimeSurvey\Api\Command\V1\Transformer\Output\TransformerOutputUserPermissions;
 use LimeSurvey\Api\Command\V1\SurveyDetail\SurveyPermissionsFingerprint;
+use LimeSurvey\Models\Services\LabelSetService;
 use LimeSurvey\Api\Command\V1\UserPermission;
 use ls\tests\TestBaseClass;
 use Mockery;
@@ -504,9 +505,13 @@ class UserPermissionTest extends TestBaseClass
         $transformer = Mockery::mock(TransformerOutputUserPermissions::class);
         $transformer->shouldReceive('transform')->andReturn([]);
 
+        // The label set flags have their own tests in LabelSetCommandsTest
+        $labelSetService = Mockery::mock(LabelSetService::class);
+        $labelSetService->shouldReceive('hasUpdatableLabelSet')->andReturn(false);
+
         $command = Mockery::mock(
             UserPermission::class,
-            [$permission, $transformer, new ResponseFactory(), $fingerprint]
+            [$permission, $transformer, new ResponseFactory(), $fingerprint, $labelSetService]
         )->makePartial()->shouldAllowMockingProtectedMethods();
         $command->shouldReceive('surveyHasTokensTable')->andReturn($hasTokensTable);
         $command->shouldReceive('findSurvey')->andReturn($survey);
