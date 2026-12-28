@@ -3,8 +3,8 @@
 namespace ls\tests;
 
 /**
- * The category names and answer texts of a dropdown list can't add attributes to the survey page and the data entry
- * pages (#21012).
+ * The category names and answer texts of a dropdown list can't add attributes to the survey page, the data entry pages
+ * and the printable survey (#21012).
  */
 class DropdownListEncodingTest extends TestBaseClass
 {
@@ -125,6 +125,108 @@ class DropdownListEncodingTest extends TestBaseClass
         $label = str_replace('TEXT', self::$textQuestion->title, $shown);
         $this->assertSame(['class' => 'dropdowncategory', 'label' => $label], $this->getAttributes($groups->item(0)));
         $this->assertSame(count($answers), $groups->item(0)->getElementsByTagName('option')->length);
+    }
+
+    /**
+     * Stored answer texts with the text to be shown, for answers with and without a category on both data entry pages.
+     * Only data entry of a new response evaluates expressions.
+     * @return array<string, array{string, string, string}>
+     */
+    public function dataEntryAnswerTexts(): array
+    {
+        $texts = [
+            // The category separator is in the alternative text, so the text of the option is only a part of the tag
+            'part of a tag' => ['<img src="image.png" alt="|" />', ''],
+            'quote' => ['Test " title="added', 'Test " title="added'],
+            'HTML tags' => ['<b>Bold</b> &lt;i&gt;', 'Bold <i>'],
+            'less-than sign' => ['Age <18', 'Age <18'],
+            'encoded ampersand' => ['Salt &amp; pepper', 'Salt & pepper'],
+            'expression with quotes' => ['{if(1 == 1, "Cars", "Bikes")}', 'Cars', '{if(1 == 1, "Cars", "Bikes")}'],
+            'expression with a tag in the result' => ['{if(1 == 1, "<b>Cars</b>", "")}', 'Cars', '{if(1 == 1, "Cars", "")}'],
+            'disabled expression' => ['&#123;strtoupper(TEXT.question)&#125;', '{strtoupper(TEXT.question)}'],
+        ];
+        $data = [];
+        foreach ($texts as $description => $text) {
+            foreach (['with category' => 'Category', 'without category' => ''] as $variant => $category) {
+                $data["$description, $variant, new response"] = ['view', "$category|$text[0]", $text[1]];
+                $data["$description, $variant, existing response"] = ['editdata', "$category|$text[0]", $text[2] ?? $text[1]];
+            }
+        }
+        return $data;
+    }
+
+    /**
+     * The answer text is only text in the options of the data entry pages, and adds nothing else to the page.
+     * @dataProvider dataEntryAnswerTexts
+     * @param string $page "view" for data entry of a new response, "editdata" for an existing one
+     * @param string $stored Answer text as stored, with the category
+     * @param string $shown Answer text as shown to the user, TEXT stands for the code of the text question
+     * @return void
+     */
+    public function testAnswerTextInDataEntryIsOnlyText(string $page, string $stored, string $shown): void
+    {
+        $answers = $this->saveTexts($stored);
+        $texts = [];
+        foreach ($this->loadHtml($this->getDataEntryPage($page))->getElementsByTagName('select') as $list) {
+            if (strpos($list->getAttribute('name'), 'Q' . self::$question->qid) === false) {
+                continue;
+            }
+            foreach ($list->getElementsByTagName('option') as $option) {
+                if ($option->getAttribute('value') !== '') {
+                    $this->assertSame(['value'], array_keys($this->getAttributes($option)));
+                    $this->assertSame(0, $option->getElementsByTagName('*')->length);
+                    $texts[] = $option->textContent;
+                }
+            }
+        }
+        $this->assertSame(array_fill(0, count($answers), str_replace('TEXT', self::$textQuestion->title, $shown)), $texts);
+    }
+
+    /**
+     * Stored answer texts with the text to be shown in the printable survey, which doesn't evaluate expressions.
+     * @return array<string, array{string, string}>
+     */
+    public function printedAnswerTexts(): array
+    {
+        return [
+            'part of a tag as answer' => ['Category|<img src="image.png" alt="|" />', '(Category)'],
+            'part of a tag as category' => ['<img src="image.png" alt="|" title="added" />', '" title="added" />'],
+            'quote' => ['Test " title="added|Test " title="added', '(Test " title="added) Test " title="added'],
+            'HTML tags' => ['<b>Cars</b>|<b>Bold</b> &lt;i&gt;', '(Cars) Bold <i>'],
+            'less-than sign' => ['Age <18|Age <18', '(Age <18) Age <18'],
+            'encoded ampersand' => ['Salt &amp; pepper|Salt &amp; pepper', '(Salt & pepper) Salt & pepper'],
+            'no category' => ['|<b>Bold</b>', 'Bold'],
+            'expression' => ['Category|{if(1 == 1, "Cars", "Bikes")}', '(Category) {if(1 == 1, "Cars", "Bikes")}'],
+        ];
+    }
+
+    /**
+     * The category name and the answer text are only text in the printable survey, and add nothing else to the page.
+     * @dataProvider printedAnswerTexts
+     * @param string $stored Answer text as stored, with the category
+     * @param string $shown Text as shown to the user
+     * @return void
+     */
+    public function testAnswerTextInPrintableSurveyIsOnlyText(string $stored, string $shown): void
+    {
+        $answers = $this->saveTexts($stored);
+        \Yii::import('application.controllers.admin.PrintableSurvey', true);
+        $controller = new DummyController('dummyid');
+        \Yii::app()->setController($controller);
+        $html = (new \PrintableSurvey($controller, 'printablesurvey'))->index(self::$surveyId, 'en', true);
+
+        $texts = [];
+        $items = (new \DOMXPath($this->loadHtml($html)))->query('//ul[contains(@class, "list-print-answers")]/li');
+        foreach ($items as $item) {
+            $elements = [];
+            foreach ($item->getElementsByTagName('*') as $element) {
+                $elements[] = $element->nodeName;
+            }
+            // The empty radio button in front of the text
+            $this->assertSame(['div', 'span'], $elements);
+            $texts[] = trim(preg_replace('/\s+/', ' ', $item->textContent));
+        }
+        $this->assertSame(array_fill(0, count($answers), $shown), array_slice($texts, 0, count($answers)));
     }
 
     /**

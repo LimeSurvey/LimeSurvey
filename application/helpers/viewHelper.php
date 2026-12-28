@@ -312,6 +312,23 @@ class viewHelper
     }
 
     /**
+     * Returns a text as encoded plain text, without HTML tags. Use it for a part of a text, which can have only one half
+     * of a HTML tag: The other half could otherwise come from another text and add attributes to the tag.
+     * Curly braces are encoded, too: Expressions are not evaluated in it, process them before.
+     *
+     * @param string|int|null $text The text, may contain HTML
+     * @return string The encoded text
+     */
+    public static function encodedPlainText($text)
+    {
+        // Only if there is something like a tag, as flattenText() cuts texts like "Age <18"
+        if (preg_match('/<[a-z!\/?]/i', (string) $text)) {
+            $text = flattenText($text);
+        }
+        return self::attributeText($text);
+    }
+
+    /**
      * Return a response value as plain text for display in the administration
      *
      * A value that getExtendedAnswer() returned unchanged is stored as entered by the participant: it is plain text,
