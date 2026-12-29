@@ -36,7 +36,7 @@ class SMTP
      * @var string
      * @deprecated This constant will be removed in PHPMailer 8.0. Use `PHPMailer::VERSION` instead.
      */
-    const VERSION = '7.4.1';
+    const VERSION = '7.5.2';
 
     /**
      * SMTP line break constant.
@@ -388,7 +388,7 @@ class SMTP
         //Get any announcement
         $this->last_reply = $this->get_lines();
         $this->edebug('SERVER -> CLIENT: ' . $this->last_reply, self::DEBUG_SERVER);
-        $responseCode = (int)substr($this->last_reply, 0, 3);
+        $responseCode = (int) substr($this->last_reply, 0, 3);
         if ($responseCode === 220) {
             return true;
         }
@@ -490,7 +490,7 @@ class SMTP
         //SMTP server can take longer to respond, give longer timeout for first read
         //Windows does not have support for this timeout function
         if (strpos(PHP_OS, 'WIN') !== 0) {
-            $max = (int)ini_get('max_execution_time');
+            $max = (int) ini_get('max_execution_time');
             //Don't bother if unlimited, or if set_time_limit is disabled
             if (0 !== $max && $timeout > $max && strpos(ini_get('disable_functions'), 'set_time_limit') === false) {
                 @set_time_limit($timeout);
@@ -675,7 +675,7 @@ class SMTP
                 } catch (\Exception $e) {
                     // We catch all exceptions and convert them to PHPMailer exceptions to be able to
                     // handle them correctly later
-                    throw new Exception("SMTP authentication error", 0, $e);
+                    throw new Exception('SMTP authentication error', 0, $e);
                 }
                 /*
                  * An SMTP command line can have a maximum length of 512 bytes, including the command name,
@@ -754,7 +754,7 @@ class SMTP
         }
         $key = str_pad($key, $bytelen, chr(0x00));
         $ipad = str_pad('', $bytelen, chr(0x36));
-        $opad = str_pad('', $bytelen, chr(0x5c));
+        $opad = str_pad('', $bytelen, chr(0x5C));
         $k_ipad = $key ^ $ipad;
         $k_opad = $key ^ $opad;
 
@@ -989,20 +989,23 @@ class SMTP
                 continue;
             }
             $fields = explode(' ', $s);
-            if (!empty($fields)) {
+            if ($fields !== []) {
                 if (!$n) {
                     $name = $type;
                     $fields = $fields[0];
                 } else {
-                    $name = array_shift($fields);
+                    //Extension keywords are not case-sensitive (RFC 5321 section 2.4)
+                    $name = strtoupper(array_shift($fields));
                     switch ($name) {
                         case 'SIZE':
-                            $fields = ($fields ? $fields[0] : 0);
+                            $fields = ($fields !== [] ? $fields[0] : 0);
                             break;
                         case 'AUTH':
                             if (!is_array($fields)) {
                                 $fields = [];
                             }
+                            //SASL mechanism names are not case-sensitive either (RFC 4954 section 3)
+                            $fields = array_map('strtoupper', $fields);
                             break;
                         default:
                             $fields = true;
@@ -1029,18 +1032,38 @@ class SMTP
      * XVERP is documented at https://www.postfix.org/VERP_README.html
      * and SMTPUTF8 is specified in RFC 6531.
      *
-     * @param string $from Source address of this message
+     * The DSN parameters RET and ENVID (RFC 3461 section 4.3 and 4.4) are only
+     * added if the server supports DSN. An invalid RET or ENVID value is ignored.
+     *
+     * @param string $from  Source address of this message
+     * @param string $ret   DSN RET parameter: FULL or HDRS
+     * @param string $envid DSN ENVID parameter: printable US-ASCII, at most 100 characters once encoded
      *
      * @return bool
      */
-    public function mail($from)
+    public function mail($from, $ret = '', $envid = '')
     {
         $useVerp = ($this->do_verp ? ' XVERP' : '');
         $useSmtputf8 = ($this->do_smtputf8 ? ' SMTPUTF8' : '');
+        $useDsn = '';
+        if ($this->getServerExt('DSN')) {
+            $ret = strtoupper((string) $ret);
+            if ('FULL' === $ret || 'HDRS' === $ret) {
+                $useDsn .= ' RET=' . $ret;
+            }
+            //RFC 3461 only allows printable US-ASCII in an ENVID before it is encoded
+            if ('' !== (string) $envid && !preg_match('/[^\x20-\x7E]/', $envid)) {
+                //RFC 3461 xtext also excludes '='
+                $envid = str_replace('=', '+3D', static::xtext($envid));
+                if (strlen($envid) <= 100) {
+                    $useDsn .= ' ENVID=' . $envid;
+                }
+            }
+        }
 
         return $this->sendCommand(
             'MAIL FROM',
-            'MAIL FROM:<' . $from . '>' . $useSmtputf8 . $useVerp,
+            'MAIL FROM:<' . $from . '>' . $useSmtputf8 . $useVerp . $useDsn,
             250
         );
     }
@@ -1080,14 +1103,16 @@ class SMTP
      * @param string $address The address the message is being sent to
      * @param string $dsn     Comma separated list of DSN notifications. NEVER, SUCCESS, FAILURE
      *                        or DELAY. If you specify NEVER all other notifications are ignored.
+     *                        The NOTIFY parameter (RFC 3461 section 4.1) is only added if the server
+     *                        supports DSN and at least one of these values is given.
      *
      * @return bool
      */
     public function recipient($address, $dsn = '')
     {
-        if (empty($dsn)) {
-            $rcpt = 'RCPT TO:<' . $address . '>';
-        } else {
+        $rcpt = 'RCPT TO:<' . $address . '>';
+        //RFC 3461 only allows NOTIFY if the server supports DSN
+        if (!empty($dsn) && $this->getServerExt('DSN')) {
             $dsn = strtoupper($dsn);
             $notify = [];
 
@@ -1101,7 +1126,9 @@ class SMTP
                 }
             }
 
-            $rcpt = 'RCPT TO:<' . $address . '> NOTIFY=' . implode(',', $notify);
+            if ($notify !== []) {
+                $rcpt .= ' NOTIFY=' . implode(',', $notify);
+            }
         }
 
         return $this->sendCommand(
@@ -1149,9 +1176,9 @@ class SMTP
      */
     public function xclient(array $vars)
     {
-        $xclient_options = "";
+        $xclient_options = '';
         foreach ($vars as $key => $value) {
-            if (!in_array($key, SMTP::$xclient_allowed_attributes)) {
+            if (!in_array($key, self::$xclient_allowed_attributes)) {
                 $this->setError("Invalid XCLIENT attribute name: $key");
                 return false;
             }
@@ -1207,12 +1234,12 @@ class SMTP
         $this->last_reply = $this->get_lines();
         //Fetch SMTP code and possible error code explanation
         $matches = [];
-        if (preg_match('/^([\d]{3})[ -](?:([\d]\\.[\d]\\.[\d]{1,2}) )?/', $this->last_reply, $matches)) {
+        if (preg_match('/^([\d]{3})[ -](?:([\d]\\.[\d]{1,3}\\.[\d]{1,3}) )?/', $this->last_reply, $matches)) {
             $code = (int) $matches[1];
             $code_ex = (count($matches) > 2 ? $matches[2] : null);
-            //Cut off error code from each response line
+            //Cut off error code from the start of each response line
             $detail = preg_replace(
-                "/{$code}[ -]" .
+                "/^{$code}[ -]" .
                 ($code_ex ? str_replace('.', '\\.', $code_ex) . ' ' : '') . '/m',
                 '',
                 $this->last_reply
@@ -1241,8 +1268,8 @@ class SMTP
             return false;
         }
 
-        //Don't clear the error store when using keepalive
-        if ($command !== 'RSET') {
+        //Don't clear the error store when using keepalive, or when closing the connection after a failure
+        if ($command !== 'RSET' && $command !== 'QUIT') {
             $this->setError('');
         }
 

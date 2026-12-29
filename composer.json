@@ -47,7 +47,7 @@
 		"tiamo/spss": "dev-master",
 		"symfony/polyfill-mbstring": "^1.26",
 		"yiisoft/yii": "^1.1.33",
-		"phpmailer/phpmailer": "7.4.1",
+		"phpmailer/phpmailer": "7.5.2",
 		"khaled.alshamaa/ar-php": "^6.3",
 		"tecnickcom/tcpdf": "^6.5",
 		"mk-j/php_xlsxwriter": "0.39",

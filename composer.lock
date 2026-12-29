@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "98169787c70b5611bee5a756500955fb",
+    "content-hash": "2b043baa9cb6ba3b2cfe994f1c5e4398",
     "packages": [
         {
             "name": "anper/iuliia",
@@ -1465,16 +1465,16 @@
         },
         {
             "name": "phpmailer/phpmailer",
-            "version": "v7.4.1",
+            "version": "v7.5.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/PHPMailer/PHPMailer.git",
-                "reference": "4ddb1d8485a4216f8a97beaf185361669c619dc2"
+                "reference": "c8ee071bde55287b3b2984331a55224597a15bde"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/PHPMailer/PHPMailer/zipball/4ddb1d8485a4216f8a97beaf185361669c619dc2",
-                "reference": "4ddb1d8485a4216f8a97beaf185361669c619dc2",
+                "url": "https://api.github.com/repos/PHPMailer/PHPMailer/zipball/c8ee071bde55287b3b2984331a55224597a15bde",
+                "reference": "c8ee071bde55287b3b2984331a55224597a15bde",
                 "shasum": ""
             },
             "require": {
@@ -1535,7 +1535,7 @@
             "description": "PHPMailer is a full-featured email creation and transfer class for PHP",
             "support": {
                 "issues": "https://github.com/PHPMailer/PHPMailer/issues",
-                "source": "https://github.com/PHPMailer/PHPMailer/tree/v7.4.1"
+                "source": "https://github.com/PHPMailer/PHPMailer/tree/v7.5.2"
             },
             "funding": [
                 {
@@ -1543,8 +1543,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-04T10:35:10+00:00",
-            "published-time": "2026-12-04T10:35:39+00:00"
+            "time": "2026-12-28T23:28:49+00:00",
+            "published-time": "2026-12-28T23:29:46+00:00"
         },
         {
             "name": "phpoffice/phpspreadsheet",
