@@ -473,16 +473,16 @@ export const QuestionSettings = ({ surveyId }) => {
                   ? t('Collapse all')
                   : t('Expand all')
               }
-              placement="bottom"
+              placement="left"
             >
               <Button
-                variant="link"
-                className="p-0 text-black"
+                variant=""
+                className="p-0 d-flex btn-header-icon"
                 data-testid="btn-toggle-all-sections"
                 aria-label={
                   areAllAdvancedSectionsExpanded
-                    ? t('Collapse all')
-                    : t('Expand all')
+                    ? t('Collapse all sections')
+                    : t('Expand all sections')
                 }
                 onClick={handleToggleAllSections}
               >
@@ -490,16 +490,22 @@ export const QuestionSettings = ({ surveyId }) => {
                   className={classNames(
                     'fs-5 lh-1',
                     areAllAdvancedSectionsExpanded
-                      ? 'ri-collapse-vertical-line'
-                      : 'ri-expand-vertical-line'
+                      ? 'ri-contract-up-down-line'
+                      : 'ri-expand-up-down-line'
                   )}
                 />
               </Button>
             </TooltipContainer>
           )}
 
-          <Button variant="link" style={{ padding: 0 }} onClick={unFocus}>
-            <CloseIcon className="text-black fill-current" />
+          <Button
+            variant=""
+            className="p-0 d-flex btn-header-icon"
+            data-testid="btn-close-question-settings"
+            aria-label={t('Close question settings')}
+            onClick={unFocus}
+          >
+            <CloseIcon className="fill-current" />
           </Button>
         </div>
       </SideBarHeader>

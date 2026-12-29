@@ -520,14 +520,16 @@ export const SurveyStructure = () => {
                   tip={
                     areAllGroupsExpanded ? t('Collapse all') : t('Expand all')
                   }
-                  placement="bottom"
+                  placement="left"
                 >
                   <Button
-                    variant="link"
-                    className="p-0 text-black"
+                    variant=""
+                    className="p-0 d-flex btn-header-icon"
                     data-testid="btn-toggle-all-groups"
                     aria-label={
-                      areAllGroupsExpanded ? t('Collapse all') : t('Expand all')
+                      areAllGroupsExpanded
+                        ? t('Collapse all groups')
+                        : t('Expand all groups')
                     }
                     onClick={handleToggleAllGroups}
                   >
@@ -535,20 +537,21 @@ export const SurveyStructure = () => {
                       className={classNames(
                         'fs-5 lh-1',
                         areAllGroupsExpanded
-                          ? 'ri-collapse-vertical-line'
-                          : 'ri-expand-vertical-line'
+                          ? 'ri-contract-up-down-line'
+                          : 'ri-expand-up-down-line'
                       )}
                     />
                   </Button>
                 </TooltipContainer>
               )}
               <Button
-                variant="link"
-                className="p-0 btn-close-lime"
+                variant=""
+                className="p-0 d-flex btn-header-icon"
                 data-testid="btn-close-structure"
+                aria-label={t('Close structure')}
                 onClick={handleClose}
               >
-                <CloseIcon className="text-black fill-current" />
+                <CloseIcon className="fill-current" />
               </Button>
             </div>
           </SideBarHeader>

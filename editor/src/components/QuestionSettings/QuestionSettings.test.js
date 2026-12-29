@@ -180,7 +180,7 @@ describe('QuestionSettings', () => {
         container.querySelectorAll('.accordion-header button')
       const toggleAll = getByTestId('btn-toggle-all-sections')
       expect(getSectionHeaders().length).toBeGreaterThan(0)
-      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all')
+      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all sections')
 
       fireEvent.click(toggleAll)
 
@@ -189,7 +189,7 @@ describe('QuestionSettings', () => {
           expect(header).toHaveAttribute('aria-expanded', 'true')
         )
       )
-      expect(toggleAll).toHaveAttribute('aria-label', 'Collapse all')
+      expect(toggleAll).toHaveAttribute('aria-label', 'Collapse all sections')
 
       fireEvent.click(toggleAll)
 
@@ -198,7 +198,11 @@ describe('QuestionSettings', () => {
           expect(header).toHaveAttribute('aria-expanded', 'false')
         )
       )
-      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all')
+      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all sections')
+      expect(getByTestId('btn-close-question-settings')).toHaveAttribute(
+        'aria-label',
+        'Close question settings'
+      )
     })
   })
 
