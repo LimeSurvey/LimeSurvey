@@ -12,10 +12,10 @@
  * See COPYRIGHT.php for copyright notices and details.
  */
 
-$config['versionnumber'] = '7.16.0';
+$config['versionnumber'] = '7.16.1';
 $config['dbversionnumber'] = 730;
 $config['buildnumber'] = '';
 $config['updatable'] = true;
 $config['templateapiversion']  = 3;
-$config['assetsversionnumber'] = '30527';
+$config['assetsversionnumber'] = '30528';
 return $config;

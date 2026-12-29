@@ -9,7 +9,7 @@
 #}
 
 <!-- option -->
-<option data-content="{{ answer }}" value='{{ code }}' {{ opt_select }} {% if classes is not empty %} class="{{ classes }}" {% endif %} >
+<option data-content="{{ answer|escape }}" value='{{ code }}' {{ opt_select }} {% if classes is not empty %} class="{{ classes }}" {% endif %} >
     {{ flattenText(answer) }}
 </option>
 <!-- end of option -->

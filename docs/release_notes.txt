@@ -34,6 +34,24 @@ Thank you to everyone who helped with this new release!
 
 CHANGE LOG
 ------------------------------------------------------
+Changes from 7.16.0 (build 261221) to 7.16.1 (build 261228) December 28, 2026
+-Fixed issue: A11y survey settings side menu resize handle, language selection, import dialog labels and breadcrumb (LS-NEW-325 to LS-NEW-334) (#5644) (Anblik Audit Team)
+-Fixed issue: A11y question editor preview links, Show help names, question type image and survey structure lists (LS-NEW-351 to LS-NEW-360) (#5647) (Anblik Audit Team)
+-Fixed issue: A11y label, role and state of multiple selection fields like Survey languages (LS-NEW-335 to LS-NEW-340) (#5645) (Anblik Audit Team)
+-Fixed issue: A11y input errors of the survey group form are not announced (LS-NEW-281 to LS-NEW-290) (#5628) (Anblik Audit Team)
+-Fixed issue: A11y improvements in survey menu create and edit dialog (LS-NEW-321 to LS-NEW-324) (#5643) (Anblik Audit Team)
+-Fixed issue: A11y improvements in plugin detail view breadcrumb (LS-NEW-231 to LS-NEW-233) (#5612) (Anblik Audit Team)
+-Fixed issue: A11y empty tab list on the admin pages and table layout on small screens (#5630) (Anblik Audit Team)
+-Fixed issue: A11y Escape in an open date picker closes the surrounding dialog (#5629) (Anblik Audit Team)
+-Fixed issue #21012: [security] Cross-site scripting vulnerability in dropdown list questions. Severity: Medium (CVSS 5.4, AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:N). An attacker with an account that may edit the content of a survey could add script code to the survey page and the data entry pages that other users open. Affects versions up to 7.16.0. (#5780) (Ahmed Abd El-Azeem)
+-Fixed issue #21010: [security] SQL injection vulnerability in data entry. Severity: High (CVSS 8.8, AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H). An attacker with an account that may update the responses of one active survey could read and change the entire LimeSurvey database on PostgreSQL or SQL Server (dblib driver) with PHP 8.3 or older, and on MySQL or MariaDB servers that use the SQL mode NO_BACKSLASH_ESCAPES. Affects versions up to 7.15.1. Reported by: musicurgy. (#5777) (Ahmed Abd El-Azeem)
+-Fixed issue #21009: [security] Code injection vulnerability in survey themes. Severity: High (CVSS 7.2, AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H). An attacker with the global "Themes" permission could run PHP code on the server. Affects versions 4.0.0 to 7.16.0. (#5775) (haythem chibani)
+-Fixed issue #21008: [security] Insufficient session expiration vulnerability in the new survey editor. Severity: Medium (CVSS 6.1, AV:P/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N). An attacker with access to the browser of a logged-out user could view and edit that user's surveys. Affects versions 7.0.0 and later. (#5767) (Ahmed Abd El-Azeem)
+-Fixed issue #21002: Cisco Duo Mobile could reject the QR code when setting up two-factor authentication (#5758) (Ahmed Abd El-Azeem)
+-Fixed issue #20941: Changing an Array (numbers) or Array (texts) question to a type with one subquestion scale kept its columns as options that respondents never saw (#5680) (Tim Willig)
+-Fixed issue #20864: Encrypted answers of responses archived before LimeSurvey 7.0.5 were shown as unreadable text after restoring or importing them (#5660) (Tim Willig)
+
+
 Changes from 7.15.1 (build 261217) to 7.16.0 (build 261221) December 21, 2026
 +New feature #JD-240: Per-subquestion relevance (#5672) (SaraDimoska)
 -Fixed issue: A11y user role dialogs had no name, a duplicate role name gave an unclear error, the permission table had unnamed checkboxes, an empty header and no caption (LS-NEW-527 to LS-NEW-536) (#5728) (Anblik Audit Team)

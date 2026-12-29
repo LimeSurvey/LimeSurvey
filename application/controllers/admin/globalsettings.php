@@ -446,7 +446,7 @@ class GlobalSettings extends SurveyCommonAction
 
         SettingGlobal::setSetting('maxemails', sanitize_int($maxemails));
         SettingGlobal::setSetting('sendingrate', sanitize_int($sendingrate));
-        $iSessionExpirationTime = (int) (Yii::app()->getRequest()->getPost('iSessionExpirationTime', 7200));
+        $iSessionExpirationTime = (int) (Yii::app()->getRequest()->getPost('iSessionExpirationTime', App()->getConfig('iSessionExpirationTime')));
         if ($iSessionExpirationTime == 0) {
             $iSessionExpirationTime = 7200;
         }
