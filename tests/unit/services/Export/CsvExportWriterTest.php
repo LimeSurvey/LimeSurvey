@@ -110,15 +110,28 @@ class CsvExportWriterTest extends TestBaseClass
     }
 
     /**
-     * A leading carriage return is exported as \n, but still counts as the start of a formula.
+     * A formula after a leading line break gets an apostrophe. All line breaks are exported as \n.
      *
      * @return void
      */
-    public function testLeadingCarriageReturnIsQuoted()
+    public function testFormulasAfterLineBreakAreQuoted()
     {
-        foreach (["\r=2+5", "\r\n=2+5"] as $value) {
+        foreach (["\r=2+5", "\r\n=2+5", "\n=2+5"] as $value) {
             $rows = $this->export($value, 'memory', ',');
             $this->assertSame(["'\n=2+5", "'\n=2+5"], $rows[1]);
+        }
+        $this->assertSame(["'\n\n@SUM(2+5)", "'\n\n@SUM(2+5)"], $this->export("\n\n@SUM(2+5)", 'memory', ',')[1]);
+    }
+
+    /**
+     * Numbers and plain texts after a leading line feed are exported unchanged.
+     *
+     * @return void
+     */
+    public function testOtherValuesAfterLineFeedStayUnchanged()
+    {
+        foreach (["\n-5", "\nPlain text", "\n"] as $value) {
+            $this->assertSame([$value, $value], $this->export($value, 'memory', ',')[1]);
         }
     }
 

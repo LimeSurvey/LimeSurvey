@@ -229,14 +229,15 @@ class CsvExportWriter implements ExportWriterInterface
     /**
      * Put an apostrophe before values that a spreadsheet would run as a formula, to prevent CSV injection.
      *
-     * The answer code "-oth-" of the "Other" option stays unchanged.
+     * The answer code "-oth-" of the "Other" option stays unchanged. Line feeds at the start are skipped for
+     * the check: The text after them decides.
      *
      * @param string $value The exported value
      * @return string The value, with an apostrophe before it if it would run as a formula
      */
     private function maskEquation(string $value): string
     {
-        if ($value !== '-oth-' && isSpreadsheetFormula($value)) {
+        if ($value !== '-oth-' && isSpreadsheetFormula(ltrim($value, "\n"))) {
             $value = "'" . $value;
         }
         return $value;
