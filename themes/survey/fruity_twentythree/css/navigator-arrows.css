@@ -64,9 +64,14 @@
     content: "\ea64";
 }
 
-/* An icon that a theme extending this one has in its own template of the buttons */
+/* An icon or text element that a theme extending this one has in its own template of the buttons: Screen readers still read it */
 #navigator-container.ls-navigator-arrows :is(.ls-move-previous-btn, .text-end > .ls-move-next-btn):not(.disabled) > * {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 #navigator-container.ls-navigator-arrows :is(.ls-arrow-next, .text-end > .ls-move-next-btn:not(.disabled))::before,
