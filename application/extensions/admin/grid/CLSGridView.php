@@ -158,7 +158,7 @@ class CLSGridView extends TbGridView
         $pager = ob_get_clean();
         $prefix = '<div class="' . $this->pagerCssClass . '">';
         if (strpos($pager, $prefix) === 0) {
-            $label = empty($this->lsCaption) ? gT('Pagination') : sprintf(gT('Pagination: %s'), $this->lsCaption);
+            $label = empty($this->lsCaption) ? gT('Pagination', 'unescaped') : sprintf(gT('Pagination: %s', 'unescaped'), $this->lsCaption);
             $pager = '<nav class="' . $this->pagerCssClass . '" aria-label="' . CHtml::encode($label) . '">'
                 . substr($pager, strlen($prefix), -strlen('</div>')) . '</nav>';
         }
@@ -456,7 +456,10 @@ class CLSGridView extends TbGridView
                     if (restored && restored.announced) {
                         return;
                     }
-                    LS.gridView.announceEmptyMessage(' . CJavaScript::encode($id) . ', !!restored);
+                    // A status message of the page (e.g. the error after a failed action) gets the focus,
+                    // see statusMessageFocus.js: The empty message must not take it away
+                    var hasStatusMessage = !!document.querySelector("#admin-status-message, #notif-container .alert");
+                    LS.gridView.announceEmptyMessage(' . CJavaScript::encode($id) . ', !!restored || hasStatusMessage);
                 };
                 if (window.LS && LS.gridView && LS.gridView.announceEmptyMessage) {
                     announceEmpty();

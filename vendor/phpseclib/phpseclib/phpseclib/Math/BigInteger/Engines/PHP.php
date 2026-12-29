@@ -15,6 +15,7 @@ namespace phpseclib3\Math\BigInteger\Engines;
 
 use phpseclib3\Common\Functions\Strings;
 use phpseclib3\Exception\BadConfigurationException;
+use phpseclib3\Exception\DivisionByZeroException;
 
 /**
  * Pure-PHP Engine.
@@ -528,6 +529,10 @@ abstract class PHP extends Engine
      */
     protected function divideHelper(PHP $y)
     {
+        if (!count($y->value)) {
+            throw new DivisionByZeroException('Division by zero');
+        }
+
         if (count($y->value) == 1) {
             list($q, $r) = $this->divide_digit($this->value, $y->value[0]);
             $quotient = new static();
@@ -773,6 +778,9 @@ abstract class PHP extends Engine
             }
 
             $value = static::trim($value);
+            if (!count($value)) {
+                $result->is_negative = false;
+            }
         }
 
         return $result;
@@ -861,6 +869,7 @@ abstract class PHP extends Engine
         // could just replace lshift with this, but then all lshift() calls would need to be rewritten
         // and I don't want to do that...
         $temp->value = $this->value;
+        $temp->is_negative = $this->is_negative;
         $temp->rshift($shift);
 
         return $this->normalize($temp);
@@ -880,6 +889,7 @@ abstract class PHP extends Engine
         // could just replace _rshift with this, but then all _lshift() calls would need to be rewritten
         // and I don't want to do that...
         $temp->value = $this->value;
+        $temp->is_negative = $this->is_negative;
         $temp->lshift($shift);
 
         return $this->normalize($temp);
@@ -1132,12 +1142,17 @@ abstract class PHP extends Engine
      */
     public static function scan1divide(PHP $r)
     {
+        if (!count($r->value)) {
+            throw new \InvalidArgumentException('Zero has no set bits');
+        }
+
         $r_value = &$r->value;
         for ($i = 0, $r_length = count($r_value); $i < $r_length; ++$i) {
             $temp = ~$r_value[$i] & static::MAX_DIGIT;
-            for ($j = 1; ($temp >> $j) & 1; ++$j) {
+            for ($j = 0; ($temp >> $j) & 1; ++$j) {
             }
-            if ($j <= static::BASE) {
+            // $j is static::BASE when the digit is zero, in which case the scan continues in the next digit
+            if ($j < static::BASE) {
                 break;
             }
         }
@@ -1174,7 +1189,7 @@ abstract class PHP extends Engine
      */
     public function isOdd()
     {
-        return (bool)($this->value[0] & 1);
+        return isset($this->value[0]) && ($this->value[0] & 1);
     }
 
     /**
@@ -1214,7 +1229,8 @@ abstract class PHP extends Engine
     public function negate()
     {
         $temp = clone $this;
-        $temp->is_negative = !$temp->is_negative;
+        // zero has no sign: -0 would compare as less than 0 and be non-equal to it
+        $temp->is_negative = !$temp->is_negative && $temp->value != [];
 
         return $temp;
     }
@@ -1262,7 +1278,7 @@ abstract class PHP extends Engine
             } else {
                 $remaining = static::BASE - $overflow;
                 $tempsplit = $split - $remaining;
-                $tempwidth = (int)($tempsplit / static::BASE + 1);
+                $tempwidth = intval($tempsplit / static::BASE) + 1;
                 $digit = array_slice($val, $i, $tempwidth);
                 $i += $tempwidth;
                 $tempoverflow = $tempsplit % static::BASE;
@@ -1278,11 +1294,17 @@ abstract class PHP extends Engine
                     $newbits = $temp;
                 }
                 $overflow = $tempoverflow;
-                $mask = $tempmask;
+                if ($overflow) {
+                    $mask = $tempmask;
+                }
             }
             $temp = new static();
             $temp->value = static::trim($digit);
             $vals[] = $temp;
+        }
+
+        while (count($vals) && !$vals[count($vals) - 1]->value) {
+            array_pop($vals);
         }
 
         return array_reverse($vals);

@@ -363,10 +363,11 @@ class SurveyThemeHelper
      * Rules:
      *  - valid virtual path
      *  - real path for an available category
+     *  - a path with HTML-encoded characters is also looked for decoded
      *
      * @param string|null $path  the path to check. Can be a "virtual" path (eg. 'image::theme::logo.png'), or a normal path.
-     * @param string $themeName
-     * @param mixed $sid
+     * @param string $themeName the name of the theme
+     * @param mixed $sid the survey ID, if any
      * @return LimeSurvey\Datavalueobjects\ThemeFileInfo|null the file info if it's valid, or null if it's not.
      */
     public static function getThemeFileInfo($path, $themeName, $sid = null)
@@ -374,7 +375,27 @@ class SurveyThemeHelper
         if (is_null($path)) {
             return null;
         }
+        $fileInfo = self::findThemeFileInfo((string) $path, $themeName, $sid);
+        if (empty($fileInfo)) {
+            // Theme options of survey owners keep markup characters of image file names HTML-encoded
+            $decodedPath = htmlspecialchars_decode((string) $path, ENT_QUOTES);
+            if ($decodedPath !== (string) $path) {
+                $fileInfo = self::findThemeFileInfo($decodedPath, $themeName, $sid);
+            }
+        }
+        return $fileInfo;
+    }
 
+    /**
+     * Returns the file info of $path, taken literally.
+     *
+     * @param string $path the path to check. Can be a "virtual" path (eg. 'image::theme::logo.png'), or a normal path.
+     * @param string $themeName the name of the theme
+     * @param mixed $sid the survey ID, if any
+     * @return LimeSurvey\Datavalueobjects\ThemeFileInfo|null the file info if it's valid, or null if it's not.
+     */
+    private static function findThemeFileInfo(string $path, $themeName, $sid = null)
+    {
         /** @var LimeSurvey\Datavalueobjects\ThemeFileCategory[] */
         $categoryList = self::getFileCategories($themeName, $sid);
 

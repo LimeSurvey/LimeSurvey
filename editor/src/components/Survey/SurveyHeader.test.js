@@ -5,8 +5,8 @@ import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { renderWithProviders, setAppState } from 'tests/testUtils'
-import { STATES } from 'helpers'
 import { queryClient } from 'queryClient'
+import { Entities, STATES } from 'helpers'
 import { getQuestionTypeInfo } from 'components/QuestionTypes/getQuestionTypeInfo'
 import surveyData from 'helpers/data/survey-detail.json'
 
@@ -17,6 +17,8 @@ describe('SurveyHeader', () => {
 
   beforeEach(async () => {
     Survey = surveyData.survey
+    queryClient.setQueryData([STATES.SURVEY], surveyData)
+    queryClient.setQueryData([STATES.BUFFER], [])
     await renderWithProviders(
       <SurveyHeader
         update={() => {}}
@@ -35,6 +37,20 @@ describe('SurveyHeader', () => {
   test('Should have language switch select', async () => {
     const languageSelect = screen.getByTestId('language-change-select')
     expect(languageSelect).toBeInTheDocument()
+  })
+
+  test.each([
+    ['survey-header-welcome-description', 'description'],
+    ['survey-header-welcome-title', 'welcomeText'],
+  ])('Editing %s queues only the edited language setting', (testId, prop) => {
+    fireEvent.input(screen.getByTestId(testId), {
+      target: { textContent: 'Edited text' },
+    })
+
+    const operations = queryClient.getQueryData([STATES.BUFFER])
+    expect(operations).toHaveLength(1)
+    expect(operations[0].entity).toBe(Entities.languageSetting)
+    expect(operations[0].props).toEqual({ en: { [prop]: 'Edited text' } })
   })
 })
 

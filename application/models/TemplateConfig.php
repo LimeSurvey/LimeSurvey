@@ -274,9 +274,9 @@ class TemplateConfig extends CActiveRecord
     // For list, so no "setConfiguration" before
 
     /**
-     * @param string|null $sCustomMessage
-     * @throws CException
-     * @todo document me
+     * Shows a theme configuration error in the browser console.
+     * @param string|null $sCustomMessage the message, with "\n" (backslash and n) for line breaks
+     * @return void
      */
     public function throwConsoleError($sCustomMessage = null)
     {
@@ -291,7 +291,11 @@ class TemplateConfig extends CActiveRecord
             $sMessage .= $sCustomMessage;
         }
 
-        App()->clientScript->registerScript('error_' . $this->sTemplateName, "throw Error(\"$sMessage\");");
+        $sMessage = json_encode(
+            str_replace('\\n', "\n", $sMessage),
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE
+        );
+        App()->clientScript->registerScript('error_' . $this->sTemplateName, "throw Error($sMessage);");
     }
 
 
@@ -349,7 +353,7 @@ class TemplateConfig extends CActiveRecord
             $aVariationFile = explode('/', (string) $this->aCssFrameworkReplacement[0]);
             $aVariationFile = explode('.', end($aVariationFile));
             $sVariationName = $aVariationFile[0];
-            $aClassAndAttributes['class']['body']  .= ' ' . $sVariationName;
+            $aClassAndAttributes['class']['body']  .= ' ' . CHtml::encode($sVariationName);
         }
 
         $aClassAndAttributes['class']['outerframe'] = ' outerframe ';
@@ -1228,6 +1232,64 @@ class TemplateConfig extends CActiveRecord
             }
         }
         return $aTemplatesWithoutDB;
+    }
+
+    /**
+     * Checks that a file name of a theme's file list stays inside the theme directory.
+     *
+     * Refuses parent directory segments, absolute paths, URLs (including protocol-relative ones),
+     * Windows drive letters and control characters, also percent-encoded.
+     *
+     * @param mixed $sFileName the file name, relative to the theme directory
+     * @return boolean true if the file name is a safe relative path
+     */
+    public static function isSafeAssetPath($sFileName): bool
+    {
+        if (!is_string($sFileName)) {
+            return false;
+        }
+        for ($i = 0; $i < 5 && strpos($sFileName, '%') !== false; $i++) {
+            $sFileName = rawurldecode($sFileName);
+        }
+        if ($sFileName !== rawurldecode($sFileName)) {
+            return false;
+        }
+        if (trim($sFileName) === '') {
+            return false;
+        }
+        if (preg_match('/[\x00-\x1F\x7F]/', $sFileName) || strpos($sFileName, ':') !== false) {
+            return false;
+        }
+        $sNormalized = str_replace('\\', '/', $sFileName);
+        if ($sNormalized[0] === '/') {
+            return false;
+        }
+        return !in_array('..', explode('/', $sNormalized), true);
+    }
+
+    /**
+     * Removes the file names that would load a file from outside the theme directory.
+     *
+     * @param array $aFiles the file names, relative to the theme directory
+     * @return array the safe file names, with their keys
+     */
+    protected function removeUnsafeAssetPaths(array $aFiles): array
+    {
+        foreach ($aFiles as $key => $sFileName) {
+            if (!self::isSafeAssetPath($sFileName)) {
+                Yii::log(
+                    sprintf(
+                        "Ignored theme file '%s' of theme '%s': It is outside the theme directory.",
+                        is_string($sFileName) ? $sFileName : gettype($sFileName),
+                        $this->sTemplateName
+                    ),
+                    CLogger::LEVEL_WARNING,
+                    'application.models.TemplateConfig'
+                );
+                unset($aFiles[$key]);
+            }
+        }
+        return $aFiles;
     }
 
     /**

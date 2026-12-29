@@ -38,7 +38,7 @@ class SurveysGroupsController extends SurveyCommonAction
 
     /**
      * Creates a new model.
-     * If creation is successful, the browser will be redirected to the 'view' page.
+     * If creation is successful, the browser is redirected to the edit page with a success notification.
      *
      * @return void
      * @throws CHttpException
@@ -65,12 +65,15 @@ class SurveysGroupsController extends SurveyCommonAction
                 new SurveysGroupsettings()
             );
             if ($service->save()) {
+                // The notification takes the focus after the redirect, so screen readers announce the save
+                Yii::app()->setFlashMessage(gT("Survey group saved."), 'success');
                 $this->getController()->redirect(
                     App()->createUrl("admin/surveysgroups/sa/update", array('id' => $model->gsid, '#' => 'settingsForThisGroup'))
                 );
             } else {
                 $errors = $service->getMessages('error');
-                if (!empty($errors)) {
+                // Input errors are shown in the form's error summary, only other errors need a notification
+                if (!empty($errors) && !$model->hasErrors()) {
                     foreach ($errors as $error) {
                         Yii::app()->setFlashMessage($error->getMessage(), 'error');
                     }
@@ -115,7 +118,8 @@ class SurveysGroupsController extends SurveyCommonAction
 
     /**
      * Show and updates a particular model.
-     * If update is successful, the browser will be redirected to the 'view' page.
+     * If update is successful, the browser is redirected back to this page (or to the survey list on "Save and close")
+     * with a success notification.
      *
      * @param integer $id the ID of the model to be updated
      * @return void
@@ -162,9 +166,15 @@ class SurveysGroupsController extends SurveyCommonAction
             }
             $model->attributes = $postSurveysGroups;
             if ($model->save()) {
+                // The notification takes the focus after the reload, so screen readers announce the save
+                Yii::app()->setFlashMessage(gT("Survey group saved."), 'success');
                 if (App()->request->getPost('saveandclose') !== null) {
                     $this->getController()->redirect($this->getController()->createUrl('surveyAdministration/listsurveys', array("#" => 'surveygroups')));
                 }
+                // Reload with GET, so reloading the page doesn't submit the form again
+                $this->getController()->redirect(
+                    App()->createUrl("admin/surveysgroups/sa/update", array('id' => $model->gsid, '#' => 'settingsForThisGroup'))
+                );
             }
         }
 
@@ -184,8 +194,6 @@ class SurveysGroupsController extends SurveyCommonAction
             'owner_id' => $model->owner_id == Yii::app()->user->id || Permission::model()->hasGlobalPermission('superadmin', 'read')
         );
 
-        $updateRightsForm = $aData['aRigths']['update'] ? 'surveys-groups-form' : null;
-
         $aData['topbar']['title'] = $aData['pageTitle'];
         $aData['topbar']['rightButtons'] = Yii::app()->getController()->renderPartial(
             '/layouts/partial_topbar/right_close_saveclose_save',
@@ -193,9 +201,10 @@ class SurveysGroupsController extends SurveyCommonAction
                 'isReturnBtn' => true,
                 'returnUrl' => Yii::app()->createUrl("surveyAdministration/listsurveys#surveygroups"),
                 'isCloseBtn' => false,
-                'isSaveBtn' => true,
+                // Users who can't update the group get no save button at all
+                'isSaveBtn' => $aData['aRigths']['update'],
                 'isSaveAndCloseBtn' => false,
-                'formIdSave' => $updateRightsForm,
+                'formIdSave' => 'surveys-groups-form',
             ],
             true
         );

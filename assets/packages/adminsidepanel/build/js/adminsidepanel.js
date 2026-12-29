@@ -844,16 +844,23 @@ class QuestionExplorer {
 
     // Toolbar buttons
     html += '<div class="ls-flex-row button-sub-bar mb-2">';
-    html += '<div class="scoped-toolbuttons-right me-2">';
-    html += '<button class="btn btn-sm btn-outline-secondary toggle-organizer-btn" title="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate(allowOrganizer ? 'lockOrganizerTitle' : 'unlockOrganizerTitle') + '">';
-    html += '<i class="' + (allowOrganizer ? 'ri-lock-unlock-fill' : 'ri-lock-fill') + '"></i>';
+    // The three buttons are a list for assistive technology; the list items do not change the layout
+    html += '<div class="scoped-toolbuttons-right me-2" role="list">';
+    html += '<span role="listitem">';
+    html += '<button type="button" class="btn btn-sm btn-outline-secondary toggle-organizer-btn" title="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate(allowOrganizer ? 'lockOrganizerTitle' : 'unlockOrganizerTitle') + '">';
+    html += '<i class="' + (allowOrganizer ? 'ri-lock-unlock-fill' : 'ri-lock-fill') + '" aria-hidden="true"></i>';
     html += '</button>';
-    html += '<button class="btn btn-sm btn-outline-secondary me-2 expand-all-btn" title="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('expandAll') + '">';
-    html += '<i class="ri-expand-up-down-line"></i>';
+    html += '</span>';
+    html += '<span role="listitem">';
+    html += '<button type="button" class="btn btn-sm btn-outline-secondary me-2 expand-all-btn" title="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('expandAll') + '">';
+    html += '<i class="ri-expand-up-down-line" aria-hidden="true"></i>';
     html += '</button>';
-    html += '<button class="btn btn-sm btn-outline-secondary me-2 collapse-all-btn" title="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('collapseAll') + '">';
-    html += '<i class="ri-contract-up-down-line"></i>';
+    html += '</span>';
+    html += '<span role="listitem">';
+    html += '<button type="button" class="btn btn-sm btn-outline-secondary me-2 collapse-all-btn" title="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('collapseAll') + '">';
+    html += '<i class="ri-contract-up-down-line" aria-hidden="true"></i>';
     html += '</button>';
+    html += '</span>';
     html += '</div>';
     html += '</div>';
 
@@ -884,7 +891,15 @@ class QuestionExplorer {
     html += '</ul>';
     html += '</div>';
     html += '</div>';
+    var keptFocusSelector = this.focusedControlSelector();
     this.container.innerHTML = html;
+    if (keptFocusSelector && !this.pendingFocusSelector) {
+      // Re-rendering replaced the focused control (e.g. "Expand group"): keep the keyboard focus on it
+      var keptFocusTarget = this.container.querySelector(keptFocusSelector);
+      if (keptFocusTarget) {
+        keptFocusTarget.focus();
+      }
+    }
     this.bindEvents();
     _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].redoTooltips();
     this.initQuestionTooltips();
@@ -1144,7 +1159,7 @@ class QuestionExplorer {
           html += '</a>';
           html += '</li>';
         } else if (key === 'language' && Array.isArray(value)) {
-          html += '<li role="separator" class="dropdown-divider"></li>';
+          html += '<li class="dropdown-divider" aria-hidden="true"></li>';
           html += '<li class="dropdown-header">Survey logic file</li>';
           value.forEach(function (language) {
             html += '<li>';
@@ -1189,7 +1204,7 @@ class QuestionExplorer {
     html += '<li><button type="button" class="dropdown-item questionexplorer-move" data-direction="down" ' + dataAttributes + (canMoveDown ? '' : ' disabled') + '>';
     html += '<span class="ri-arrow-down-line" aria-hidden="true"></span> ' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].escapeHtml(_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('moveDown'));
     html += '</button></li>';
-    html += '<li role="separator" class="dropdown-divider"></li>';
+    html += '<li class="dropdown-divider" aria-hidden="true"></li>';
     return html;
   }
 
@@ -1237,6 +1252,47 @@ class QuestionExplorer {
       var value = values[position - 1];
       return value === undefined ? match : String(value);
     });
+  }
+
+  /**
+   * Selector of the explorer control that has the keyboard focus, to find
+   * the same control again after a re-render replaced all elements
+   *
+   * @returns {string|null} the selector, null if the focus is not on such a control
+   */
+  focusedControlSelector() {
+    var focused = document.activeElement;
+    if (!this.container || !focused || !this.container.contains(focused)) {
+      return null;
+    }
+    var toolbarButtons = ['toggle-organizer-btn', 'expand-all-btn', 'collapse-all-btn'];
+    for (var i = 0; i < toolbarButtons.length; i++) {
+      if (focused.classList.contains(toolbarButtons[i])) {
+        return '.' + toolbarButtons[i];
+      }
+    }
+    var gid = _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].parseIntOr(focused.getAttribute('data-gid'), 0);
+    var qid = _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].parseIntOr(focused.getAttribute('data-qid'), 0);
+    if (focused.tagName === 'BUTTON' && focused.classList.contains('toggle-questiongroup')) {
+      return 'button.toggle-questiongroup[data-gid="' + gid + '"]';
+    }
+    if (focused.classList.contains('questiongroup-link')) {
+      return 'a.questiongroup-link[data-gid="' + gid + '"]';
+    }
+    if (focused.classList.contains('question-link')) {
+      return 'a.question-link[data-qid="' + qid + '"]';
+    }
+    if (focused.classList.contains('questiongroup-dropdown-toggle')) {
+      return 'button.questiongroup-dropdown-toggle[data-gid="' + gid + '"]';
+    }
+    if (focused.classList.contains('question-dropdown-toggle')) {
+      return 'button.question-dropdown-toggle[data-qid="' + qid + '"]';
+    }
+    var createButtons = ['adminsidepanel__sidebar--selectorCreateQuestion', 'adminsidepanel__sidebar--selectorCreateQuestionGroup'];
+    if (createButtons.indexOf(focused.id) !== -1) {
+      return '#' + focused.id;
+    }
+    return null;
   }
 
   /**
@@ -2240,6 +2296,7 @@ class Sidebar {
     // Bind methods
     this.handleMouseDown = this.handleMouseDown.bind(this);
     this.handleMouseUp = this.handleMouseUp.bind(this);
+    this.handleResizeKeyDown = this.handleResizeKeyDown.bind(this);
     this.handleMouseMove = this.handleMouseMove.bind(this);
     this.handleQuestionGroupOrderChange = this.handleQuestionGroupOrderChange.bind(this);
     this.controlActiveLink = this.controlActiveLink.bind(this);
@@ -2446,6 +2503,79 @@ class Sidebar {
   }
 
   /**
+   * Largest width the side menu may be resized to with the keyboard
+   *
+   * @returns {number} half of the screen, never wider than the window, at least the minimum of 250px
+   */
+  getMaxSidebarWidth() {
+    return Math.max(250, Math.min(Math.floor(screen.width / 2), window.innerWidth - 24));
+  }
+
+  /**
+   * Keep the current width of the side menu on the resize handle (role "separator"), so screen readers announce it
+   *
+   * @param {number} width current width in pixels
+   * @returns {void}
+   */
+  updateResizeHandleValue(width) {
+    $(this.container).find('.resize-btn').attr(this.getResizeHandleValues(width));
+  }
+
+  /**
+   * Value attributes of the resize handle. Dragging or a saved width can go beyond the keyboard limits
+   * (e.g. after the window got smaller): the range is widened then, so the value never lies outside of it.
+   *
+   * @param {number} width current width in pixels
+   * @returns {{'aria-valuenow': number, 'aria-valuemin': number, 'aria-valuemax': number}} the attributes
+   */
+  getResizeHandleValues(width) {
+    const now = Math.round(width);
+    return {
+      'aria-valuenow': now,
+      'aria-valuemin': Math.min(250, now),
+      'aria-valuemax': Math.max(this.getMaxSidebarWidth(), now)
+    };
+  }
+
+  /**
+   * Resize with the keyboard: the left and right arrow keys change the width in steps
+   *
+   * @param {KeyboardEvent} e the keydown event on the resize handle
+   * @returns {void}
+   */
+  handleResizeKeyDown(e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') {
+      return;
+    }
+    if (_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].useMobileView() || _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].getComputed('isCollapsed')) {
+      return;
+    }
+    e.preventDefault();
+    const isRTL = _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].getComputed('isRTL');
+    const grow = e.key === 'ArrowRight' !== !!isRTL;
+    const current = typeof this.sideBarWidth === 'string' ? parseInt(this.sideBarWidth) : this.sideBarWidth;
+    if (!grow && current <= 250) {
+      // Same as dragging the handle below the minimum width: collapse the side menu
+      this.toggleCollapse();
+      _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].commit('changeSidebarwidth', 340);
+      // The handle is not available while collapsed: continue on the button that expands the side menu again
+      $(this.container).find('.expand-sidebar-btn').trigger('focus');
+      return;
+    }
+    // Same limits as dragging: half of the screen, and never wider than the window
+    const maxWidth = this.getMaxSidebarWidth();
+    // Dragging or a saved width can be above the keyboard maximum: growing then keeps the width
+    // instead of jumping back to the maximum, shrinking still works in steps
+    const newWidth = grow ? Math.max(current, Math.min(maxWidth, current + 20)) : Math.max(250, current - 20);
+    if (newWidth === current) {
+      return;
+    }
+    // handleStateChange stores the new width and applies it to the side menu
+    _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].commit('changeSidebarwidth', newWidth);
+    this.updateResizeHandleValue(newWidth);
+  }
+
+  /**
    * Handle mouse up for resize
    */
   handleMouseUp(e) {
@@ -2457,6 +2587,7 @@ class Sidebar {
         _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].commit('changeSidebarwidth', 340);
       } else {
         _StateManager_js__WEBPACK_IMPORTED_MODULE_0__["default"].commit('changeSidebarwidth', widthNum);
+        this.updateResizeHandleValue(widthNum);
       }
       $('#sidebar').addClass('transition-animate-width');
       $('#pjax-content').addClass('transition-animate-width');
@@ -2716,7 +2847,8 @@ class Sidebar {
       if (_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].useMobileView() && !this.smallScreenHidden || !_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].useMobileView()) {
         html += '<div class="resize-handle ls-flex-column">';
         if (!isCollapsed) {
-          html += '<button class="btn resize-btn" type="button">' + '<svg width="9" height="14" viewBox="0 0 9 14" fill="none" xmlns="http://www.w3.org/2000/svg">' + '<path fill-rule="evenodd" clip-rule="evenodd" d="M0.4646 0.125H3.24762V2.625H0.4646V0.125ZM6.03064 0.125H8.81366V2.625H6.03064V0.125ZM0.4646 5.75H3.24762V8.25H0.4646V5.75ZM6.03064 5.75H8.81366V8.25H6.03064V5.75ZM0.4646 11.375H3.24762V13.875H0.4646V11.375ZM6.03064 11.375H8.81366V13.875H6.03064V11.375Z" fill="currentColor"/>' + '</svg>' + '</button>';
+          // Window splitter pattern: a focusable separator, so screen readers pass the arrow keys on and announce the width
+          html += '<div class="btn resize-btn" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="sidebar"' + Object.entries(this.getResizeHandleValues(currentSidebarWidth)).map(([name, value]) => ' ' + name + '="' + value + '"').join('') + ' aria-label="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].escapeHtml(_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('resizeSidebar')) + '">' + '<svg aria-hidden="true" focusable="false" width="9" height="14" viewBox="0 0 9 14" fill="none" xmlns="http://www.w3.org/2000/svg">' + '<path fill-rule="evenodd" clip-rule="evenodd" d="M0.4646 0.125H3.24762V2.625H0.4646V0.125ZM6.03064 0.125H8.81366V2.625H6.03064V0.125ZM0.4646 5.75H3.24762V8.25H0.4646V5.75ZM6.03064 5.75H8.81366V8.25H6.03064V5.75ZM0.4646 11.375H3.24762V13.875H0.4646V11.375ZM6.03064 11.375H8.81366V13.875H6.03064V11.375Z" fill="currentColor"/>' + '</svg>' + '</div>';
         }
         html += '</div>';
       }
@@ -2784,10 +2916,10 @@ class Sidebar {
     if (!isCollapsed) {
       const settingsSelected = currentTab === 'settings';
       const structureSelected = currentTab === 'questiontree';
-      html += '<div class="ls-flex-item grow-10 col-12">' + '<ul class="nav nav-tabs" id="adminsidepanel-sidebar-tablist" role="tablist">' + '<li class="nav-item">' + '<a id="adminsidepanel__sidebar--selectorSettingsButton" class="nav-link sidebar-tab-link' + (settingsSelected ? ' active' : '') + '" href="#settings" data-tab="settings" role="tab" aria-controls="sidemenu-container" aria-selected="' + (settingsSelected ? 'true' : 'false') + '" tabindex="' + (settingsSelected ? '0' : '-1') + '">' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('settings') + '</a>' + '</li>' + '<li class="nav-item">' + '<a id="adminsidepanel__sidebar--selectorStructureButton" class="nav-link sidebar-tab-link' + (structureSelected ? ' active' : '') + '" href="#structure" data-tab="questiontree" role="tab" aria-controls="questionexplorer-container" aria-selected="' + (structureSelected ? 'true' : 'false') + '" tabindex="' + (structureSelected ? '0' : '-1') + '">' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('structure') + '</a>' + '</li>' + '</ul>' + '</div>';
+      html += '<div class="ls-flex-item grow-10 col-12">' + '<ul class="nav nav-tabs" id="adminsidepanel-sidebar-tablist" role="tablist">' + '<li class="nav-item" role="presentation">' + '<a id="adminsidepanel__sidebar--selectorSettingsButton" class="nav-link sidebar-tab-link' + (settingsSelected ? ' active' : '') + '" href="#settings" data-tab="settings" role="tab" aria-controls="sidemenu-container" aria-selected="' + (settingsSelected ? 'true' : 'false') + '" tabindex="' + (settingsSelected ? '0' : '-1') + '">' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('settings') + '</a>' + '</li>' + '<li class="nav-item" role="presentation">' + '<a id="adminsidepanel__sidebar--selectorStructureButton" class="nav-link sidebar-tab-link' + (structureSelected ? ' active' : '') + '" href="#structure" data-tab="questiontree" role="tab" aria-controls="questionexplorer-container" aria-selected="' + (structureSelected ? 'true' : 'false') + '" tabindex="' + (structureSelected ? '0' : '-1') + '">' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('structure') + '</a>' + '</li>' + '</ul>' + '</div>';
     } else {
       const arrowClass = isRTL ? 'ri-arrow-left-s-line' : 'ri-arrow-right-s-line';
-      html += '<button class="btn btn-outline-secondary ls-space padding left-15 right-15 expand-sidebar-btn">' + '<i class="' + arrowClass + '"></i>' + '</button>';
+      html += '<button type="button" class="btn btn-outline-secondary ls-space padding left-15 right-15 expand-sidebar-btn" aria-label="' + _UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].escapeHtml(_UIHelpers_js__WEBPACK_IMPORTED_MODULE_2__["default"].translate('expandSidebar')) + '">' + '<i class="' + arrowClass + '" aria-hidden="true"></i>' + '</button>';
     }
     html += '</div>';
     html += '</div>';
@@ -2860,10 +2992,17 @@ class Sidebar {
     $(this.container).off('click', '.expand-sidebar-btn').on('click', '.expand-sidebar-btn', e => {
       e.preventDefault();
       this.toggleCollapse();
+      // The re-render removed the focused button: continue on the resize handle (or the active tab)
+      let $target = $(this.container).find('.resize-btn');
+      if ($target.length === 0) {
+        $target = $(this.container).find('.sidebar-tab-link[aria-selected="true"]');
+      }
+      $target.first().trigger('focus');
     });
 
     // Resize handle
     $(this.container).off('mousedown', '.resize-btn').on('mousedown', '.resize-btn', this.handleMouseDown);
+    $(this.container).off('keydown', '.resize-btn').on('keydown', '.resize-btn', this.handleResizeKeyDown);
     $(document).off('mouseup.sidebar-resize').on('mouseup.sidebar-resize', this.handleMouseUp);
 
     // Placeholder click (mobile)

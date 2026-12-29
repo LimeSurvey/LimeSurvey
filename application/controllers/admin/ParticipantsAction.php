@@ -2582,14 +2582,14 @@ class ParticipantsAction extends SurveyCommonAction
         $this->getParticipantsJson($search);
     }
 
-    /*
-     * Sends the data in JSON format extracted from the database to be displayed using the datatable
-     * Echoes json
-     * @return void
-     */
-
     /**
-     * @param CDbCriteria $search
+     * Sends the central participants as a JSON document, one page at a time.
+     *
+     * Text values are HTML-escaped, and the response is sent as JSON with nosniff,
+     * so a browser never renders it as an HTML page.
+     *
+     * @param CDbCriteria|null $search Search criteria to filter the participants, null for all of them
+     * @return void
      */
     public function getParticipantsJson($search = null)
     {
@@ -2640,18 +2640,20 @@ class ParticipantsAction extends SurveyCommonAction
             if (trim((string) $row['ownername']) == '') {
                 $row['ownername'] = $row['username'];
             }
-            $aRowToAdd['cell'] = array($row['participant_id'], $sCanEdit, htmlspecialchars((string) $row['firstname']), htmlspecialchars((string) $row['lastname']), htmlspecialchars((string) $row['email']), $row['blacklisted'], $row['survey'], $row['language'], $row['ownername']);
+            $aRowToAdd['cell'] = array($row['participant_id'], $sCanEdit, htmlspecialchars((string) $row['firstname']), htmlspecialchars((string) $row['lastname']), htmlspecialchars((string) $row['email']), $row['blacklisted'], $row['survey'], htmlspecialchars((string) $row['language']), htmlspecialchars((string) $row['ownername']));
             $aRowToAdd['id'] = $row['participant_id'];
             // add attribute values
             foreach ($row as $key => $attvalue) {
                 if (preg_match('/^a\d+$/', (string) $key)) {
-                    $aRowToAdd['cell'][] = $attvalue;
+                    $aRowToAdd['cell'][] = htmlspecialchars((string) $attvalue);
                 }
             }
 
             $aData->rows[] = $aRowToAdd;
         }
 
+        header('Content-Type: application/json; charset=utf-8');
+        header('X-Content-Type-Options: nosniff');
         echo ls_json_encode($aData);
     }
 

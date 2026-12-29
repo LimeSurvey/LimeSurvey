@@ -3,10 +3,12 @@
 /* @var $data Permissiontemplates */
 ?>
 
-<div class="modal-header">
-    <h5 class="modal-title" id="modalTitle-addedit"><?= sprintf(gT('User role %s'), CHtml::encode($oModel->name)); ?></h5>
-    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-</div>
+<?php
+Yii::app()->getController()->renderPartial(
+    '/layouts/partial_modals/modal_header',
+    ['modalTitle' => sprintf(gT('User role %s'), CHtml::encode($oModel->name)), 'modalTitleId' => 'modalTitle-addedit']
+);
+?>
 <div class="modal-body">
     <div class="row">
         <div class="col-12">

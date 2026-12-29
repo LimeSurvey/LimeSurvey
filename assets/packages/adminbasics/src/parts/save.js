@@ -36,6 +36,8 @@ const SaveController = () => {
 
         return form;
     },
+    // Submit buttons that submit $form: a button inside it can belong to another form through its form attribute
+    getOwnSubmitButtons = ($form) => $form.find('[type="submit"]').filter((i, button) => button.form === $form[0]),
     isSubmitting = () => formSubmitting,
     displayLoadingState = (el) => {
         if(($(el).data('form-id') == 'addnewsurvey')) {
@@ -69,7 +71,7 @@ const SaveController = () => {
                     if ($form.data('isvuecomponent') == true) {
                         LS.EventBus.$emit('componentFormSubmit', button)
                     } else {
-                        $form.find('[type="submit"]').first().trigger('click');
+                        getOwnSubmitButtons($form).first().trigger('click');
                         displayLoadingState(this);
                     }
                 },
@@ -105,7 +107,7 @@ const SaveController = () => {
                         bindInvalidFormHandler($form);
 
                         displayLoadingState(this);
-                        $form.find('[type="submit"]:not(.ck)').first().trigger('click');
+                        getOwnSubmitButtons($form).not('.ck').first().trigger('click');
                     }
                 },
                 on: 'click'
@@ -117,7 +119,7 @@ const SaveController = () => {
                     const
                         formid = '#' + $(this).attr('data-form-id'),
                         $form = $(formid),
-                        $firstSubmit = $form.find('[type="submit"]').first();
+                        $firstSubmit = getOwnSubmitButtons($form).first();
 
                     // prevents the form from being submitted if not valide
                     if (!$form[0].reportValidity()) {
@@ -161,7 +163,7 @@ const SaveController = () => {
                     if ($form.data('isvuecomponent') == true) {
                         LS.EventBus.$emit('componentFormSubmit', button)
                     } else {
-                        $form.find('[type="submit"]').first().trigger('click');
+                        getOwnSubmitButtons($form).first().trigger('click');
                         displayLoadingState(this);
                     }
 
@@ -182,7 +184,7 @@ const SaveController = () => {
                         LS.EventBus.$emit('componentFormSubmit', button)
                     } else {
                         displayLoadingState(this);
-                        $form.find('[type="submit"]').first().trigger('click');
+                        getOwnSubmitButtons($form).first().trigger('click');
                     }
                 },
                 on: 'click'
@@ -207,7 +209,7 @@ const SaveController = () => {
                         value: '1'
                     }).appendTo($form);
 
-                    const submitButton = $form.find('[type="submit"]').first();
+                    const submitButton = getOwnSubmitButtons($form).first();
                     if (submitButton.length) {
                         submitButton.trigger('click');
                     } else {
@@ -230,7 +232,7 @@ const SaveController = () => {
                     if ($form.data('isvuecomponent') == true) {
                         LS.EventBus.$emit('componentFormSubmit', button)
                     } else {
-                        $form.find('[type="submit"]').first().trigger('click');
+                        getOwnSubmitButtons($form).first().trigger('click');
                         displayLoadingState(this);
                     }
                 },

@@ -26,10 +26,28 @@ function runActions(targetCreateModal, targetGrid, urls)
         alert.trigger('focus');
     };
 
+    // The request for the form of the dialog that is still loading
+    var formRequest = null;
+
     var _editCreateModal = function (callback, postData) {
         postData = postData || {};
         var modalContent = $(targetCreateModal).find('.modal-content');
-        modalContent.load(urls.loadSurveyEntryFormUrl, postData, function (response, status, xhr) {
+        // The dialog only opens once its form has loaded: a click on another entry meanwhile wins,
+        // so the dialog never opens with the form of an entry clicked before
+        if (formRequest) {
+            formRequest.abort();
+        }
+        $('body').css('cursor', 'progress');
+        formRequest = $.post(urls.loadSurveyEntryFormUrl, postData);
+        formRequest.always(function (response, status) {
+            if (status === 'abort') {
+                return;
+            }
+            formRequest = null;
+            $('body').css('cursor', '');
+            // Replaced on every load, empty when it failed: a form loaded before (e.g. while the tab
+            // was left) must not open in its place, with a second submit handler
+            modalContent.html(status === 'success' ? response : '');
             modalContent.find('form').on('submit', function (evt) {
                 evt.preventDefault();
                 var form = $(this);
@@ -54,8 +72,14 @@ function runActions(targetCreateModal, targetGrid, urls)
                     }
                 });
             });
+            // The admin may have left the tab of the dialog while the form loaded (e.g. for the survey menus tab):
+            // opened in the hidden tab, its backdrop would block the visible page
+            if (!$(targetCreateModal).parent().is(':visible')) {
+                return;
+            }
+            // Opened only now: the dialog is labelled by the title of the loaded form
+            $(targetCreateModal).modal('show');
         });
-        $(targetCreateModal).modal('show');
     };
     return {
         runCreateModal: function () {

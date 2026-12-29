@@ -11,6 +11,7 @@ import {
   useToggleSubquestionRelevance,
 } from 'hooks'
 import {
+  canUpdateChildren,
   createBufferOperation,
   Entities,
   hasTempId,
@@ -20,10 +21,11 @@ import {
 import { getTooltipMessages } from 'helpers/options'
 import { errorToast } from 'helpers/Alert'
 import { ContentEditor, DragAndDrop, TooltipContainer } from 'components'
-import { CloseCircleFillIcon, DragIcon } from 'components/icons'
+import { CloseCircleFillIcon } from 'components/icons'
 import { ImageChoice } from 'components/QuestionTypes/ImageChoice'
 import { singleChoiceThemes } from '../singleChoiceThemes'
-import { SubquestionCodeInput } from '../subquestionCodeComponents'
+import { CodeInput } from '../codeComponents'
+import { ChildDragIcon } from '../ChildDragIcon'
 import {
   SubquestionRelevanceHeader,
   SubquestionRelevanceInput,
@@ -133,13 +135,17 @@ export const OptionQuestionEditMode = ({
     entity: isSingleChoiceTheme ? Entities.answer : Entities.subquestion,
   }
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
+  const isChildUpdateAllowed = canUpdateChildren(
+    childrenInfo.entity,
+    isSurveyActive
+  )
 
   const { getKeyDownHandler } = useChildKeyboardShortcuts({
     children: _children,
     entityType: childrenInfo.entity,
     handleChildAdd,
     handleChildDelete,
-    isSurveyActive,
+    isChildUpdateAllowed,
   })
 
   const getSubquestionStyle = (draggableStyle) => ({
@@ -546,12 +552,14 @@ export const OptionQuestionEditMode = ({
         className="children-parent edit-mode"
         onDragEnd={handleOnDragEnd}
         droppableId={'droppable'}
+        surveyActiveDisable={!canUpdateChildren(childrenInfo.entity, true)}
       >
         {_children?.map((child, index) => (
           <Draggable
             key={`${child.appKey || child[childrenInfo.idKey]}-choice`}
             draggableId={`${child.appKey || child[childrenInfo.idKey]}-choice`}
             index={index}
+            isDragDisabled={!isChildUpdateAllowed}
           >
             {(provided, snapshot) => (
               // A direct child of the list: The drag library measures this
@@ -580,24 +588,28 @@ export const OptionQuestionEditMode = ({
                     className={classNames(
                       'text-danger fill-current cursor-pointer edit-mode-remove-option remove-option-button',
                       {
-                        'd-none': !isFocused || isSurveyActive,
+                        'd-none': !isFocused || !isChildUpdateAllowed,
                       }
                     )}
                   />
                 </div>
                 <div
-                  className="question-drag-handle"
+                  className={classNames('question-drag-handle', {
+                    'cursor-not-allowed': !isChildUpdateAllowed,
+                  })}
                   {...provided.dragHandleProps}
                 >
-                  <DragIcon
+                  <ChildDragIcon
+                    isLocked={!isChildUpdateAllowed}
                     className={classNames('text-secondary fill-current', {
                       'd-none': !isFocused,
                     })}
                   />
                 </div>
                 {areCodesVisible && (
-                  <SubquestionCodeInput
-                    isSurveyActive={isSurveyActive}
+                  <CodeInput
+                    isEditable={isChildUpdateAllowed}
+                    isAnswerCode={isSingleChoiceTheme}
                     code={isSingleChoiceTheme ? child.code : child.title}
                     onChange={(e) =>
                       handleChildCodeUpdate({
@@ -695,7 +707,7 @@ export const OptionQuestionEditMode = ({
         <div className="add-child-button-container mt-4">
           <TooltipContainer
             tip={getTooltipMessages().ACTIVE_DISABLED}
-            showTip={isSurveyActive}
+            showTip={!isChildUpdateAllowed}
           >
             <div>
               <Button
@@ -705,7 +717,7 @@ export const OptionQuestionEditMode = ({
                   'text-primary d-flex add-choice-button align-items-center p-0 gap-2 border-none'
                 }
                 data-testid="add-child-button"
-                disabled={isSurveyActive}
+                disabled={!isChildUpdateAllowed}
               >
                 <PlusLg />
                 {isSingleChoiceTheme ? t('Add answer') : t('Add subquestion')}

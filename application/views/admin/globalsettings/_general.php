@@ -180,17 +180,21 @@ $defaultBreadcrumbMode           = Yii::app()->getConfig('defaultBreadcrumbMode'
             </div>
         </div>
 
-        <?php if (isset(Yii::app()->session->connectionID)) : ?>
-            <div class="mb-3">
-                <label class="col-12 form-label" for='iSessionExpirationTime'>
-                    <?php eT("Session lifetime for surveys (seconds):"); ?>
-                </label>
-                <div class="col-12">
-                    <input class="form-control" type='text' size='10' id='iSessionExpirationTime' name='iSessionExpirationTime'
-                           value="<?php echo htmlspecialchars((string) Yii::app()->getConfig('iSessionExpirationTime')); ?>"/>
-                </div>
+        <div class="mb-3">
+            <label class="col-12 form-label" for='iSessionExpirationTime'>
+                <?php eT("Session lifetime (seconds):"); ?>
+            </label>
+            <div class="col-12">
+                <input class="form-control" type='text' size='10' id='iSessionExpirationTime' name='iSessionExpirationTime'
+                       aria-describedby="iSessionExpirationTime-hint"
+                       value="<?php echo htmlspecialchars((string) Yii::app()->getConfig('iSessionExpirationTime')); ?>"/>
             </div>
-        <?php endif; ?>
+            <div class="col-12 form-label">
+                <span class="hint" id="iSessionExpirationTime-hint">
+                    <?php eT("Applies to the survey editor, and to surveys only if sessions are stored in the database."); ?>
+                </span>
+            </div>
+        </div>
 
         <div class="mb-3">
             <label class="col-12 form-label" for='ipInfoDbAPIKey'>

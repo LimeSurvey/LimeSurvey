@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { Draggable } from '@hello-pangea/dnd'
 import classNames from 'classnames'
-import { SubquestionCodeInput } from '../subquestionCodeComponents'
+import { CodeInput } from '../codeComponents'
+import { ChildDragIcon } from '../ChildDragIcon'
 import {
   SubquestionRelevanceHeader,
   SubquestionRelevanceInput,
@@ -11,9 +12,9 @@ import {
   useToggleSubquestionRelevance,
   useAppState,
 } from 'hooks'
-import { Entities, hasTempId, STATES } from 'helpers'
+import { canUpdateChildren, Entities, hasTempId, STATES } from 'helpers'
 import { ContentEditor } from 'components/UIComponents'
-import { CloseCircleFillIcon, DragIcon } from 'components/icons'
+import { CloseCircleFillIcon } from 'components/icons'
 import { L10ns } from 'helpers'
 
 export const RankingAdvancedQuestionSubquestions = ({
@@ -27,11 +28,17 @@ export const RankingAdvancedQuestionSubquestions = ({
   handleCodeUpdate,
   handleRelevanceUpdate = () => {},
   isTitleFocused,
+  participantMode,
 }) => {
   const subquestionsRef = useRef(null)
   const { areCodesVisible } = useToggleQuestionCodes()
   const { isRelevanceVisible } = useToggleSubquestionRelevance()
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
+  const isChildUpdateAllowed = canUpdateChildren(
+    Entities.subquestion,
+    isSurveyActive
+  )
+  const isDragLocked = !participantMode && !isChildUpdateAllowed
 
   useEffect(() => {
     if (!setSubQuestionsHeight) {
@@ -80,6 +87,7 @@ export const RankingAdvancedQuestionSubquestions = ({
             key={`advanced-subquestion${subquestion.appKey || subquestion.qid}`}
             draggableId={`advanced-subquestion${subquestion.appKey || subquestion.qid}`}
             index={index}
+            isDragDisabled={isDragLocked}
           >
             {(provided, snapshot) => {
               return (
@@ -93,7 +101,8 @@ export const RankingAdvancedQuestionSubquestions = ({
                       className={classNames(
                         'cursor-pointer remove-option-button me-3',
                         {
-                          'd-none disabled': !isFocused,
+                          'd-none disabled':
+                            !isFocused || !isChildUpdateAllowed,
                         }
                       )}
                       onClick={() => handleRemoveSubquestion(subquestion)}
@@ -107,8 +116,8 @@ export const RankingAdvancedQuestionSubquestions = ({
                     </div>
                     <div className="d-flex align-items-center w-100 ranking-advanced-subquestion-main gap-4">
                       {isFocused && areCodesVisible && (
-                        <SubquestionCodeInput
-                          isSurveyActive={isSurveyActive}
+                        <CodeInput
+                          isEditable={isChildUpdateAllowed}
                           code={subquestion.title}
                           onChange={(e) =>
                             handleCodeUpdate({
@@ -150,6 +159,9 @@ export const RankingAdvancedQuestionSubquestions = ({
                         />
                         <div
                           {...provided.dragHandleProps}
+                          className={classNames({
+                            'cursor-not-allowed': isDragLocked,
+                          })}
                           style={{
                             position: 'absolute',
                             right: '0',
@@ -159,7 +171,7 @@ export const RankingAdvancedQuestionSubquestions = ({
                           }}
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <DragIcon />
+                          <ChildDragIcon isLocked={isDragLocked} />
                         </div>
                       </div>
                       {isFocused && isRelevanceVisible && (

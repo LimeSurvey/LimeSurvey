@@ -512,6 +512,23 @@ class QuestionService
     }
 
     /**
+     * Returns the number of subquestion scales of each question type: 2 for the
+     * types with rows and columns (Array (numbers), Array (texts)), 1 for the types
+     * with subquestions, 0 for the types without.
+     *
+     * @return array<string, int> Number of subquestion scales indexed by question type code
+     */
+    public function getSubquestionScales(): array
+    {
+        return array_map(
+            function ($settings) {
+                return (int) $settings['subquestions'];
+            },
+            QuestionType::modelsAttributes()
+        );
+    }
+
+    /**
      * Deletes the answer options of a question and the conditions on them, and/or
      * the conditions on its "Other" option.
      *

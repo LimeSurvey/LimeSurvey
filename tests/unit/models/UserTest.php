@@ -97,4 +97,41 @@ class UserTest extends BaseModelTestCase
         //Restore forcedsuperadmin original array.
         App()->setConfig('forcedsuperadmin', $tempForcedSuperAdmins);
     }
+
+    /**
+     * Test that a validation key is only usable until its expiration date.
+     *
+     * @dataProvider validationKeyExpirationProvider
+     * @param string|null $expiration Stored expiration date, or a relative date prefixed with "now"
+     * @param bool $expected Whether the key should be expired
+     * @return void
+     */
+    public function testIsValidationKeyExpired(?string $expiration, bool $expected): void
+    {
+        if ($expiration !== null && strpos($expiration, 'now') === 0) {
+            $expiration = (new \DateTime($expiration, new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+        }
+        $user = new \User();
+        $user->validation_key_expiration = $expiration;
+
+        $this->assertSame($expected, $user->isValidationKeyExpired());
+    }
+
+    /**
+     * Expiration dates and whether a key with that date is expired.
+     *
+     * @return array<string, array{0: string|null, 1: bool}>
+     */
+    public function validationKeyExpirationProvider(): array
+    {
+        return [
+            'newly created key' => ['now +2 days', false],
+            'about to expire' => ['now +5 minutes', false],
+            'just expired' => ['now -1 minute', true],
+            'expired a month ago' => ['now -1 month -1 hour', true],
+            'expired a year ago' => ['now -1 year -1 hour', true],
+            'no expiration date' => [null, true],
+            'invalid expiration date' => ['abc', true],
+        ];
+    }
 }

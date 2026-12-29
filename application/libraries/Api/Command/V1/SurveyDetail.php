@@ -62,9 +62,14 @@ class SurveyDetail implements CommandInterface
 
     /**
      * Returns a survey's data for the editor: Only what the current user may see.
+     *
+     * The transformed survey is cached for all users, so values that depend on the
+     * current user are added after the cache lookup. The flags in 'currentUserFlags'
+     * and the 'permissionsHash' are also returned when the survey did not change
+     * since the given timestamp.
      * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
      *
-     * @param Request $request The request, with the survey's ID.
+     * @param Request $request The request, with the survey's ID as '_id' (or the 'survey-detail' query parameter).
      * @return Response The response with the survey's data, or an error.
      */
     public function run(Request $request)
@@ -109,6 +114,10 @@ class SurveyDetail implements CommandInterface
             );
         }
 
+        /* Depends on the current user and on permissions, not on the survey: sent even when the survey did not change */
+        $currentUserFlags = [
+            'canChangeSurveyGroup' => $surveyModel->canChangeSurveyGroup(),
+        ];
         // Sent with every answer, also "not changed": The editor loads the
         // permissions again only when they changed
         $permissionsHash = $this->surveyPermissionsFingerprint->get(
@@ -126,6 +135,7 @@ class SurveyDetail implements CommandInterface
             if ($dt && $this->lastLoaded >= $dt->getTimestamp()) {
                 return $this->responseFactory->makeSuccess([
                     'survey' => 'not changed',
+                    'currentUserFlags' => $currentUserFlags,
                     'permissionsHash' => $permissionsHash,
                 ]);
             }
@@ -151,7 +161,7 @@ class SurveyDetail implements CommandInterface
         $survey = array_merge($survey, $this->transformerOutputSurveyDetail->transformUserData(
             $surveyModel,
             $this->permission->hasSurveyPermission((int) $surveyId, 'surveysettings', 'read')
-        ));
+        ), $currentUserFlags);
         $survey = $this->surveyDataPermissionFilter->filter($survey, (int) $surveyId);
         return $this->responseFactory
             ->makeSuccess(['survey' => $survey, 'permissionsHash' => $permissionsHash]);

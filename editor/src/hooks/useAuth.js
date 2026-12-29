@@ -1,26 +1,20 @@
-import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useCookies } from 'react-cookie'
 
 import { queryClient } from 'queryClient'
-import { dayJsHelper } from 'helpers'
+import { isRefreshDue, toAuthState } from 'helpers/authState'
 
 import { useAuthService } from './'
 
 export const useAuth = () => {
   const { authService } = useAuthService()
-  const [cookies, removeCookie] = useCookies(['LS_AUTH_INIT'])
 
   const { data: auth } = useQuery({
     queryKey: ['auth'],
     queryFn: async () => {
       const initData = queryClient.getQueryData(['auth']) || {}
-      const restHeaders = getRestHeaders(initData)
-      let result = initData
-      if (isLoggedIn(initData) && getTokenAgeSeconds(initData) >= 60 * 30) {
-        result = await authService.refresh(restHeaders)
-      }
-      return result
+      return isLoggedIn(initData) && isRefreshDue(initData)
+        ? refreshAuth()
+        : initData
     },
     refetchOnMount: 'always',
     staleTime: Infinity,
@@ -32,6 +26,17 @@ export const useAuth = () => {
 
   const setAuth = (value) => {
     return queryClient.setQueryData(['auth'], value)
+  }
+
+  const refreshAuth = async () => {
+    const refreshedAuth = queryClient.getQueryData(['auth'])
+    const tokenData = await authService.refresh(getRestHeaders(refreshedAuth))
+    const currentAuth = queryClient.getQueryData(['auth'])
+    // Keep the current state if the refresh failed or something else than the
+    // server answered, or if the login ended or was replaced meanwhile
+    return tokenData?.token && currentAuth?.token === refreshedAuth?.token
+      ? toAuthState(tokenData)
+      : currentAuth
   }
 
   const getRestHeaders = (auth) => {
@@ -58,27 +63,7 @@ export const useAuth = () => {
     )
   }
 
-  const getTokenAgeSeconds = (auth) => {
-    return dayJsHelper().diff(dayJsHelper(auth.created), 'second')
-  }
-
-  // If we are not logged-in and not in the process of logging-in
-  // - and there is an auth-init cookie init auth from the cookie
-  useEffect(() => {
-    if (isLoggedIn(auth) || !cookies.LS_AUTH_INIT?.token) {
-      return
-    }
-
-    setAuth({
-      userId: cookies.LS_AUTH_INIT?.userId,
-      token: cookies.LS_AUTH_INIT?.token,
-      created: cookies.LS_AUTH_INIT?.created,
-      expires: cookies.LS_AUTH_INIT?.expires,
-    })
-  }, [cookies.LS_AUTH_INIT])
-
   const logout = () => {
-    removeCookie('LS_AUTH_INIT')
     setAuth({})
   }
 
