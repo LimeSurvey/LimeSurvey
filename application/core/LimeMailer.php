@@ -973,10 +973,12 @@ class LimeMailer extends PHPMailer
             $this->error_count = 0; //Reset errors
             $this->mailHeader = '';
 
-            //Dequeue recipient and Reply-To addresses with IDN
-            foreach (array_merge($this->RecipientsQueue, $this->ReplyToQueue) as $params) {
-                $params[1] = $this->punyencodeAddress($params[1]);
-                call_user_func_array([$this, 'addAnAddress'], $params);
+            //Dequeue recipient and Reply-To addresses with IDN separately so matching addresses do not collide
+            foreach ([$this->RecipientsQueue, $this->ReplyToQueue] as $queue) {
+                foreach ($queue as $params) {
+                    $params[1] = $this->punyencodeAddress($params[1]);
+                    call_user_func_array([$this, 'addAnAddress'], $params);
+                }
             }
             if (count($this->to) + count($this->cc) + count($this->bcc) < 1) {
                 throw new \PHPMailer\PHPMailer\Exception(self::lang('provide_address'), self::STOP_CRITICAL);

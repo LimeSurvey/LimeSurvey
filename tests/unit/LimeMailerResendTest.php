@@ -114,6 +114,26 @@ class LimeMailerResendTest extends TestBaseClass
     }
 
     /**
+     * The same internationalized address as recipient and Reply-To is kept in both fields
+     * @return void
+     */
+    public function testResendWithSameInternationalizedRecipientAndReplyTo()
+    {
+        $resendVars = $this->getSavedEmail('smtp', 'Some text');
+
+        $mailer = $this->getMailerWithoutTransport('smtp');
+        $mailer->clearAddresses();
+        $mailer->addAddress('jane@exämple.org');
+        $mailer->addReplyTo('jane@exämple.org');
+        $this->assertTrue($mailer->resend($resendVars), $mailer->getError());
+
+        $message = $mailer->getSentMIMEMessage();
+        $this->assertStringContainsString('To: jane@xn--exmple-cua.org', $message);
+        $this->assertStringContainsString('Reply-To: jane@xn--exmple-cua.org', $message);
+        $this->assertCount(1, $mailer->getToAddresses());
+    }
+
+    /**
      * Build a plain text email as for a first sending, and get the data saved for a failed email
      * @param string $method the mailer to use: 'smtp' or 'mail'
      * @param string $body the plain text of the email
