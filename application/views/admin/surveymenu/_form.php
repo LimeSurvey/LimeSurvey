@@ -19,7 +19,7 @@
     $modalTitle = $model->isNewRecord ? gT('Create new survey menu') : gT('Edit survey menu');
     Yii::app()->getController()->renderPartial(
         '/layouts/partial_modals/modal_header',
-        ['modalTitle' => $modalTitle]
+        ['modalTitle' => $modalTitle, 'modalTitleId' => 'editcreatemenu-title']
     );
     ?>
     <div class="modal-body">

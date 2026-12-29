@@ -29,8 +29,8 @@
         'dropDownContent' => $languagesDropDownItems,
         'link' => Yii::App()->createUrl("survey/index/action/previewgroup/sid/$surveyid/gid/$gid/"),
         'htmlOptions' => [
+            // No button role: without the language dropdown this is a link that opens the preview in a new tab
             'class' => 'btn btn-secondary btntooltip',
-            'role' => 'button',
             'target' => '_blank',
         ],
     ]); ?>

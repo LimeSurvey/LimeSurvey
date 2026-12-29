@@ -79,6 +79,8 @@ if (Permission::model()->hasGlobalPermission('templates', 'delete')) {
             'link' => Yii::app()->getController()->createUrl('admin/themes/sa/delete/'),
             'htmlOptions' => [
                 'class' => 'btn btn-danger selector--ConfirmModal',
+                // It opens a confirmation dialog and does not navigate: a button
+                'role' => 'button',
                 'data-post' => $dataPost,
                 'title' => gT('Delete theme'),
                 'data-text' => gT('Are you sure you want to delete this theme?'),

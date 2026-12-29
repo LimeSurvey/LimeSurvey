@@ -22,6 +22,8 @@
         <hasdefaultvalues>0</hasdefaultvalues>
         <assessable>0</assessable>
         <class>array-multi-flexi-text</class>
+        <editorCategory>array</editorCategory>
+        <editorSortOrder>20</editorSortOrder>
     </metadata>
 
     <compatibility>

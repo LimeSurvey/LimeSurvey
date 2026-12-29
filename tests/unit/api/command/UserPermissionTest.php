@@ -17,6 +17,90 @@ use Survey;
  */
 class UserPermissionTest extends TestBaseClass
 {
+    /** @var string[] Config values changed by the question script tests */
+    private const CHANGED_CONFIG = [
+        'filterxsshtml_forcedall',
+        'filterxsshtml_enablescript',
+        'disablescriptwithxss',
+        'forcedsuperadmin',
+    ];
+
+    /** @var array<string, mixed> The changed config values before the test */
+    private array $originalConfig = [];
+
+    /**
+     * Remember the config values the tests change.
+     *
+     * @return void
+     */
+    public function setUp(): void
+    {
+        parent::setUp();
+        foreach (self::CHANGED_CONFIG as $name) {
+            $this->originalConfig[$name] = App()->getConfig($name);
+        }
+    }
+
+    /**
+     * Put back the config values the tests changed.
+     *
+     * @return void
+     */
+    public function tearDown(): void
+    {
+        foreach ($this->originalConfig as $name => $value) {
+            App()->setConfig($name, $value);
+        }
+        parent::tearDown();
+    }
+
+    /**
+     * Content update permission and a config that allows scripts give true.
+     *
+     * @return void
+     */
+    public function testScriptUpdateAllowed(): void
+    {
+        App()->setConfig('filterxsshtml_forcedall', false);
+        App()->setConfig('disablescriptwithxss', false);
+
+        $this->assertTrue(
+            $this->getEffectivePermissions(['surveycontent' => ['update']])['scriptUpdate']
+        );
+    }
+
+    /**
+     * Without content update permission the script can't be saved.
+     *
+     * @return void
+     */
+    public function testScriptUpdateNeedsContentUpdatePermission(): void
+    {
+        App()->setConfig('filterxsshtml_forcedall', false);
+        App()->setConfig('disablescriptwithxss', false);
+
+        $this->assertFalse(
+            $this->getEffectivePermissions(['surveycontent' => ['read']])['scriptUpdate']
+        );
+    }
+
+    /**
+     * A config that allows scripts only for forced superadmins gives false
+     * for everybody else, even with content update permission.
+     *
+     * @return void
+     */
+    public function testScriptUpdateDeniedByXssConfig(): void
+    {
+        App()->setConfig('filterxsshtml_forcedall', true);
+        App()->setConfig('filterxsshtml_enablescript', 'forcedsuperadmin');
+        App()->setConfig('forcedsuperadmin', []);
+
+        $this->assertFalse(
+            $this->getEffectivePermissions(['surveycontent' => ['update']])['scriptUpdate']
+        );
+    }
+
     /**
      * The survey update flag is true with only the survey content update permission.
      *

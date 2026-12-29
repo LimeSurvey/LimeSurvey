@@ -486,6 +486,10 @@ class X509
             return $cert;
         }
 
+        if (!is_string($cert)) {
+            return false;
+        }
+
         if ($mode != self::FORMAT_DER) {
             $newcert = ASN1::extractBER($cert);
             if ($mode == self::FORMAT_PEM && $cert == $newcert) {
@@ -1076,11 +1080,16 @@ class X509
             return false;
         }
 
+        // IPv6 addresses in URLs are enclosed in square brackets
+        $host = $components['host'];
+        if (strlen($host) > 2 && $host[0] == '[' && $host[strlen($host) - 1] == ']') {
+            $host = substr($host, 1, -1);
+        }
+        $ip = @inet_pton($host);
+
         if ($names = $this->getExtension('id-ce-subjectAltName')) {
             foreach ($names as $name) {
                 foreach ($name as $key => $value) {
-                    $value = preg_quote($value, '#');
-                    $value = str_replace('\*', '[^.]*', $value);
                     switch ($key) {
                         case 'dNSName':
                             /* From RFC2818 "HTTP over TLS":
@@ -1090,7 +1099,7 @@ class X509
                                field in the Subject field of the certificate MUST be used. Although
                                the use of the Common Name is existing practice, it is deprecated and
                                Certification Authorities are encouraged to use the dNSName instead. */
-                            if (preg_match('#^' . $value . '$#', $components['host'])) {
+                            if ($this->matchesWildcard($value, $components['host'])) {
                                 return true;
                             }
                             break;
@@ -1100,7 +1109,7 @@ class X509
                                In some cases, the URI is specified as an IP address rather than a
                                hostname. In this case, the iPAddress subjectAltName must be present
                                in the certificate and must exactly match the IP in the URI. */
-                            if (preg_match('#(?:\d{1-3}\.){4}#', $components['host'] . '.') && preg_match('#^' . $value . '$#', $components['host'])) {
+                            if ($ip !== false && @inet_pton($value) === $ip) {
                                 return true;
                             }
                     }
@@ -1110,12 +1119,45 @@ class X509
         }
 
         if ($value = $this->getDNProp('id-at-commonName')) {
-            $value = preg_quote($value[0], '#');
-            $value = str_replace('\*', '[^.]*', $value);
-            return preg_match('#^' . $value . '$#', $components['host']) === 1;
+            return $this->matchesWildcard($value[0], $components['host']);
         }
 
         return false;
+    }
+
+    /**
+     * Check a host against a name from a certificate
+     *
+     * Names are compared case-insensitively. Per RFC 9525 section 6.3, a wildcard is only honored when it's
+     * the only one in the name and it's the entire left-most label (eg. *.example.com). It then matches
+     * exactly one label, which can't be empty. Names with wildcards anywhere else (eg. f*.example.com,
+     * www.*.example.com or *.*.example.com) are invalid and match nothing.
+     *
+     * This used to be done by turning the name into a regex, with each * becoming [^.]*. That allowed
+     * wildcards anywhere and names with lots of them (eg. *a*a*a*a*a.example.com) made for regexes that
+     * backtracked so much that PCRE gave up.
+     *
+     * @param string $name
+     * @param string $host
+     * @return bool
+     */
+    private function matchesWildcard($name, $host)
+    {
+        if (strpos($name, '*') === false) {
+            return strcasecmp($name, $host) == 0;
+        }
+
+        if (substr_count($name, '*') != 1 || strlen($name) < 3 || substr($name, 0, 2) != '*.') {
+            return false;
+        }
+
+        // the left-most label of the host is what the wildcard matches. strpos() returning 0 means it's empty
+        $pos = strpos($host, '.');
+        if (!$pos) {
+            return false;
+        }
+
+        return strcasecmp(substr($name, 1), substr($host, $pos)) == 0;
     }
 
     /**
@@ -1332,10 +1374,26 @@ class X509
             return false;
         }
 
+        // the fetched certificate is going to be used as an issuer so it has to be a CA
+        $basicConstraints = $parent->getExtension('id-ce-basicConstraints');
+        if (!is_array($basicConstraints) || empty($basicConstraints['cA'])) {
+            return false;
+        }
+        $keyUsage = $parent->getExtension('id-ce-keyUsage');
+        if (is_array($keyUsage) && !in_array('keyCertSign', $keyUsage)) {
+            return false;
+        }
+
         if (!$parent->validateSignatureCountable($caonly, ++$count)) {
             return false;
         }
 
+        // the issuer is kept so that it needn't be downloaded again but it's only added once
+        foreach ($this->CAs as $ca) {
+            if ($ca['signature'] === $parent->currentCert['signature']) {
+                return true;
+            }
+        }
         $this->CAs[] = $parent->currentCert;
         //$this->loadCA($cert);
 
@@ -1367,11 +1425,17 @@ class X509
      *
      * Performs said validation whilst keeping track of how many times validation method is called
      *
+     * Once an intermediate has been fetched via the authority info access extension the cert is validated
+     * again, with $fetched set, against the CA store that now has the intermediate. If the intermediate
+     * didn't issue the cert it isn't fetched again: that would be the same URL, the same intermediate and
+     * a fresh timeout every time, for as long as the server kept sending it.
+     *
      * @param bool $caonly
      * @param int $count
+     * @param bool $fetched
      * @return mixed
      */
-    private function validateSignatureCountable($caonly, $count)
+    private function validateSignatureCountable($caonly, $count, $fetched = false)
     {
         if (!is_array($this->currentCert) || !isset($this->signatureSubject)) {
             return null;
@@ -1426,10 +1490,20 @@ class X509
                         }
                     }
                     if (count($this->CAs) == $i && $caonly) {
-                        return $this->testForIntermediate($caonly, $count) && $this->validateSignature($caonly);
+                        return !$fetched && $this->testForIntermediate($caonly, $count) && $this->validateSignatureCountable($caonly, $count, true);
                     }
                 } elseif (!isset($signingCert) || $caonly) {
-                    return $this->testForIntermediate($caonly, $count) && $this->validateSignature($caonly);
+                    return !$fetched && $this->testForIntermediate($caonly, $count) && $this->validateSignatureCountable($caonly, $count, true);
+                }
+                // CAs were loaded but none of them issued this cert and it isn't self-signed
+                if (!isset($signingCert)) {
+                    return false;
+                }
+                if ($count > 0) {
+                    $basicConstraints = $this->getExtension('id-ce-basicConstraints', $signingCert);
+                    if (is_array($basicConstraints) && isset($basicConstraints['pathLenConstraint']) && $basicConstraints['pathLenConstraint']->compare(new BigInteger($count)) < 0) {
+                        return false;
+                    }
                 }
                 return $this->validateSignatureHelper(
                     $signingCert['tbsCertificate']['subjectPublicKeyInfo']['algorithm']['algorithm'],

@@ -5,6 +5,7 @@ import classNames from 'classnames'
 import {
   useAppState,
   useCanViewResults,
+  useQuestionTypes,
   useSurveyImportService,
   useToggleQuestionCodes,
 } from 'hooks'
@@ -47,6 +48,8 @@ export const TopBarActions = ({
     STATES.HAS_SURVEY_UPDATE_PERMISSION
   )
   const canViewResults = useCanViewResults()
+  // Loads the question types before the question inserter opens: It can't offer them until they are loaded
+  useQuestionTypes()
   const [, startEditorTutorial] = useAppState(
     STATES.START_EDITOR_TUTORIAL,
     false

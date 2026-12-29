@@ -22,6 +22,9 @@
         <hasdefaultvalues>0</hasdefaultvalues>
         <assessable>1</assessable>
         <class>array-flexible-row</class>
+        <editorCategory>array</editorCategory>
+        <editorSortOrder>10</editorSortOrder>
+        <editorTitle>Array (Point choice)</editorTitle>
     </metadata>
 
     <compatibility>

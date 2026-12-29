@@ -2,3 +2,10 @@
     padding: 0 40px;
     width: 100%;
 }
+
+// More room for the content on very small screens (e.g. 320px wide, 400% zoom)
+@media (max-width: 575.98px) {
+    .container-40 {
+        padding: 0 12px;
+    }
+}

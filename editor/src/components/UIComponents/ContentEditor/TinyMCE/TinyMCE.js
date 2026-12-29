@@ -35,10 +35,10 @@ export const TinyMCE = ({
   surveyHeader = false,
   language,
   id: parentId,
+  onOpenScriptEditor,
 }) => {
   const editorRef = useRef(null)
   const [firstLoad, setFirstLoad] = useState(true)
-  const [isDisabled, setIsDisabled] = useState(disabled)
   const [editorValue, setEditorValue] = useState(
     wrapPlaceholdersInBadges(value)
   )
@@ -102,6 +102,9 @@ export const TinyMCE = ({
     })
   }
 
+  const openScriptEditorRef = useRef()
+  openScriptEditorRef.current = onOpenScriptEditor
+
   const id = useMemo(() => {
     return `${RandomNumber(0, 99999)}-${RandomNumber(0, 99999)}-${RandomNumber(0, 99999)}`
   }, [])
@@ -144,14 +147,12 @@ export const TinyMCE = ({
   }
 
   const handleOnFocus = () => {
-    setIsDisabled(false)
     setIsFocused(true)
     normalizeContent()
     onFocus()
   }
 
   const handleOnBlur = () => {
-    setIsDisabled(disabled || false)
     setIsFocused(false)
     transformTokensToBadges()
     onBlur()
@@ -186,7 +187,8 @@ export const TinyMCE = ({
         tinymceScriptSrc={`${process.env.PUBLIC_URL}/tinymce/js/tinymce/tinymce.min.js`}
         onEditorChange={onEditorChange}
         id={id}
-        disabled={isDisabled}
+        // Changes, e.g. by the permission check, lock or unlock it right away
+        disabled={disabled}
         initialValue={encodeExpressionsForEditor(editorValue)}
         onFocus={handleOnFocus}
         onBlur={handleOnBlur}
@@ -203,7 +205,8 @@ export const TinyMCE = ({
               attributeDescriptionsRef,
               questionNumber,
               language,
-              surveyHeader
+              surveyHeader,
+              openScriptEditorRef
             )
           },
           placeholder,

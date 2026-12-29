@@ -108,6 +108,8 @@ class UserPermission implements CommandInterface
             // Survey rights only: The global theme right alone doesn't open a survey
             'surveyUpdate' => $contentUpdate || $settingsUpdate || $localeUpdate,
             'surveyContentUpdate' => $contentUpdate,
+            // Saving question scripts, like the classic question editor
+            'scriptUpdate' => $contentUpdate && App()->user->isScriptUpdateAllowed(),
             'surveyContentCreate' => $can('surveycontent', 'create'),
             'surveyContentDelete' => $can('surveycontent', 'delete'),
             'surveySettingsUpdate' => $settingsUpdate,

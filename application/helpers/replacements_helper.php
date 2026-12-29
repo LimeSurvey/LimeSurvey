@@ -133,7 +133,7 @@ function templatereplace($line, $replacements = array(), &$redata = array(), $de
         $surveyformat = "";
     }
     if (!empty($oTemplate->cssFramework->name)) {
-        $surveyformat .= " " . $oTemplate->cssFramework->name . "-engine ";
+        $surveyformat .= " " . htmlspecialchars((string) $oTemplate->cssFramework->name, ENT_QUOTES, 'UTF-8', false) . "-engine ";
     }
 
 

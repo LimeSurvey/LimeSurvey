@@ -9,6 +9,41 @@ $(document).on('ready  pjax:scriptcomplete',function() {
 
     };
 
+    /**
+     * Give the elements of a cloned row ids that are not used yet, and point the
+     * references inside the row (aria-describedby, aria-labelledby, for) to them.
+     * Otherwise e.g. the help text of every row would describe the inputs of the first row.
+     *
+     * @param {jQuery} row The cloned row, not yet inserted into the page
+     * @return {void}
+     */
+    var makeIdsUnique = function(row)
+    {
+        var idMap = {};
+        var usedIds = {};
+        row.find('[id]').each(function() {
+            var oldId = this.id;
+            var counter = 1;
+            while (document.getElementById(oldId + '_' + counter) || usedIds[oldId + '_' + counter]) {
+                counter++;
+            }
+            idMap[oldId] = oldId + '_' + counter;
+            usedIds[idMap[oldId]] = true;
+            this.id = idMap[oldId];
+        });
+        row.find('[aria-describedby], [aria-labelledby], label[for]').each(function() {
+            var element = this;
+            ['aria-describedby', 'aria-labelledby', 'for'].forEach(function(attribute) {
+                var value = element.getAttribute(attribute);
+                if (value) {
+                    element.setAttribute(attribute, value.split(/\s+/).map(function(id) {
+                        return idMap[id] || id;
+                    }).join(' '));
+                }
+            });
+        });
+    };
+
     var addRow = function()
     {
         var baseRow = $(this).closest('tr');
@@ -36,6 +71,7 @@ $(document).on('ready  pjax:scriptcomplete',function() {
             }
         }
         newRow.find('input:first').val(parts.join(''));
+        makeIdsUnique(newRow);
         baseRow.after(newRow);
         newRow.fadeIn();
 

@@ -4,8 +4,15 @@ import classNames from 'classnames'
 import { RankingQuestionSubquestion } from './RankingQuestionSubquestion'
 import { DragAndDrop } from 'components/UIComponents'
 import { Draggable } from '@hello-pangea/dnd'
-import { Entities, L10ns, STATES } from 'helpers'
+import {
+  canUpdateChildren,
+  Entities,
+  getTooltipMessages,
+  L10ns,
+  STATES,
+} from 'helpers'
 import { useAppState, useToggleSubquestionRelevance } from 'hooks'
+import { TooltipContainer } from 'components'
 import { SubquestionRelevanceHeader } from '../SubquestionRelevance'
 
 export const RankingQuestionSubquestions = ({
@@ -19,6 +26,11 @@ export const RankingQuestionSubquestions = ({
   handleChildRelevanceUpdate = () => {},
 }) => {
   const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
+  const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
+  const isChildUpdateAllowed = canUpdateChildren(
+    Entities.subquestion,
+    isSurveyActive
+  )
   const { isRelevanceVisible } = useToggleSubquestionRelevance()
 
   const getSubquestionStyle = (draggableStyle) => ({
@@ -43,6 +55,7 @@ export const RankingQuestionSubquestions = ({
             key={`ranking-${subquestion.appKey || subquestion.qid}`}
             draggableId={`ranking-${subquestion.appKey || subquestion.qid}`}
             index={index}
+            isDragDisabled={!isChildUpdateAllowed}
           >
             {(provided, snapshot) => (
               <div
@@ -94,16 +107,22 @@ export const RankingQuestionSubquestions = ({
         ))}
       </DragAndDrop>
       <div>
-        <Button
-          onClick={() => handleChildAdd(subquestions, Entities.subquestion)}
-          variant={'outline'}
-          className={classNames('text-primary add-choice-button px-0 mt-2', {
-            'd-none disabled': !isFocused,
-          })}
-          data-testid="single-choice-add-subquestion-button"
+        <TooltipContainer
+          tip={getTooltipMessages().ACTIVE_DISABLED}
+          showTip={!isChildUpdateAllowed}
         >
-          <PlusLg /> {t('Add subquestion')}
-        </Button>
+          <Button
+            onClick={() => handleChildAdd(subquestions, Entities.subquestion)}
+            variant={'outline'}
+            className={classNames('text-primary add-choice-button px-0 mt-2', {
+              'd-none disabled': !isFocused,
+            })}
+            data-testid="single-choice-add-subquestion-button"
+            disabled={!isChildUpdateAllowed}
+          >
+            <PlusLg /> {t('Add subquestion')}
+          </Button>
+        </TooltipContainer>
       </div>
     </>
   )

@@ -25,6 +25,8 @@
         <hasdefaultvalues>1</hasdefaultvalues>
         <assessable>1</assessable>
         <class>multiple-opt</class>
+        <editorCategory>multipleChoice</editorCategory>
+        <editorSortOrder>40</editorSortOrder>
     </metadata>
 
     <compatibility>

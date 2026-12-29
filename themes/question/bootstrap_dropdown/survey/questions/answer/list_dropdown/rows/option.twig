@@ -8,8 +8,13 @@
  */
 #}
 
+{# data-content is shown as HTML, but the attribute itself has to be encoded. data-tokens is the plain text for the
+   search: encodedPlainText() removes the tags, decodes the entities and collapses the whitespace, so it matches the
+   text as it is shown #}
+{% set answer_html = processString(answer,1) %}
+{% set answer_text = encodedPlainText(answer_html, true) %}
 <!-- option -->
-<option data-content="{{ processString(answer,1) }}" value='{{ value }}' {{ opt_select }} {% if classes is not empty %} class="{{ classes }}" {% endif %} >
-    {{ flatString(processString(answer,1),1) }}
+<option data-content="{{ answer_html|escape }}" data-tokens="{{ answer_text }}" value='{{ value }}' {{ opt_select }} {% if classes is not empty %} class="{{ classes }}" {% endif %} >
+    {{ answer_text }}
 </option>
 <!-- end of option -->

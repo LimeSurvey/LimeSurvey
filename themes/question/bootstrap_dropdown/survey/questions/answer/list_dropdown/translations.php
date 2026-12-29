@@ -26,3 +26,4 @@ gT('Can be as wide as the entry that is selected, or fixed at the longest entry 
 gT('Width of dropdown should be the currently selected entry');
 gT('Width of dropdown to be currently selected entry');
 gT('Width of dropdown to be longest entry');
+gT('Dropdown');

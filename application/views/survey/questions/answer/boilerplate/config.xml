@@ -22,6 +22,8 @@
         <hasdefaultvalues>0</hasdefaultvalues>
         <assessable>0</assessable>
         <class>boilerplate</class>
+        <editorCategory>text</editorCategory>
+        <editorSortOrder>40</editorSortOrder>
     </metadata>
 
     <compatibility>

@@ -64,6 +64,9 @@ $(document).on('ready  pjax:scriptcomplete', function(){
     // Keyboard alternative to dragging: arrow up / down on the drag handle moves the label
     $(document).off('keydown.labelmove').on('keydown.labelmove', '.label-move-handle', move_label_with_keyboard);
 
+    // The languages field is turned into a Select2 field by a later handler of the same event
+    setTimeout(init_languages_field, 0);
+
     $('#btnqareplace').click(quickaddfunction);
     $('#btnqainsert').click(quickaddfunction);
 
@@ -250,6 +253,62 @@ function sort_complete(event, ui){
     });
 
     fix_highlighting();
+}
+
+/**
+ * Accessibility of the "Languages" field (Select2 multi-select) of the label set form.
+ * The keyboard focus goes to the search field of Select2, so that field is announced as the
+ * required "Languages" field, with the chosen languages and the error message as description.
+ * The error message below the field replaces the browser message of the hidden select.
+ */
+function init_languages_field() {
+    var $languages = $('#languageids');
+    var $error = $('#languageids-error');
+    var $container = $languages.next('.select2-container');
+    if (!$container.length || !$error.length) {
+        return;
+    }
+    // The chosen languages, read as description of the search field
+    var $chosen = $('#languageids-chosen');
+    if (!$chosen.length) {
+        $chosen = $('<span id="languageids-chosen" class="visually-hidden"></span>').insertAfter($error);
+    }
+    var searchField = function () {
+        return $container.find('.select2-search__field');
+    };
+    var updateField = function () {
+        // Select2 makes the field (a textarea) a searchbox, which can't be announced as required.
+        // Without the role it is a textbox, which can. Other roles are not allowed on a textarea.
+        searchField()
+            .attr({
+                'aria-labelledby': 'languageids-label',
+                'aria-required': 'true',
+                'aria-describedby': 'languageids-chosen languageids-error'
+            })
+            .removeAttr('role aria-label');
+        // The container that is named by the "Languages" label
+        $container.find('.select2-selection').attr('aria-required', 'true');
+        $chosen.text($languages.find('option:selected').map(function () {
+            return $(this).text();
+        }).get().join(', '));
+    };
+    updateField();
+    $languages
+        .off('.labellanguages')
+        .on('invalid.labellanguages', function (event) {
+            // Replaces the browser message, which is attached to the hidden select
+            event.preventDefault();
+            $error.text($error.data('message'));
+            searchField().attr('aria-invalid', 'true').trigger('focus');
+            $('#ls-loading').hide();
+        })
+        .on('change.labellanguages', function () {
+            updateField();
+            if ($languages.val() && $languages.val().length) {
+                $error.text('');
+                searchField().removeAttr('aria-invalid');
+            }
+        });
 }
 
 /**

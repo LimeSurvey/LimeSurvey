@@ -62,6 +62,25 @@ jest.mock('hooks/useExpressionScriptValidation', () => ({
 jest.mock('hooks/useQuestionAttributes', () => ({
   useQuestionAttributes: () => ({ attributes: {}, isFetching: false }),
 }))
+// The question types come from the API: The default ones of an installation are enough here
+jest.mock('hooks/useQuestionTypes', () => {
+  const { getDefaultQuestionTypes } = jest.requireActual(
+    'helpers/getDefaultQuestionTypes'
+  )
+  const { categories, questionTypes } = getDefaultQuestionTypes('en')
+  return {
+    useQuestionTypes: () => ({
+      categories,
+      questionTypes,
+      getTitle: (themeName, fallback = '') =>
+        questionTypes[themeName]?.title ?? fallback,
+      isFetching: false,
+      isLoaded: true,
+      isError: false,
+      refetch: jest.fn(),
+    }),
+  }
+})
 // Records the arguments, and closes the popups for real
 jest.mock('hooks/useCloseConditionPopups', () => {
   const actual = jest.requireActual('hooks/useCloseConditionPopups')

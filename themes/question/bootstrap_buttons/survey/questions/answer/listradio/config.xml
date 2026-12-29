@@ -25,6 +25,9 @@
         <hasdefaultvalues>1</hasdefaultvalues>
         <assessable>1</assessable>
         <class>list-radio</class>
+        <editorCategory>singleChoice</editorCategory>
+        <editorSortOrder>60</editorSortOrder>
+        <editorTitle>Single choice buttons</editorTitle>
     </metadata>
 
     <compatibility>

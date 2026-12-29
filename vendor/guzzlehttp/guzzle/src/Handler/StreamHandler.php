@@ -548,11 +548,17 @@ class StreamHandler
         );
 
         return $this->createResource(
-            function () use ($uri, $contextResource, $context, $options, $request) {
+            function () use ($uri, $contextResource, $options, $request) {
                 $resource = @\fopen((string) $uri->withFragment(''), 'r', false, $contextResource);
 
                 if (false === $resource) {
-                    throw new ConnectException(sprintf('Connection refused for URI %s', Psr7\Utils::redactUserInfo($uri)), $request, null, $context);
+                    throw new ConnectException(sprintf('Connection refused for URI %s', Psr7\Utils::redactUserInfo($uri)), $request);
+                }
+
+                // PHP's HTTP wrapper takes the end of the stream for the end of
+                // the header block.
+                if (\stream_get_meta_data($resource)['eof']) {
+                    throw new RequestException('The connection closed before a complete response header block was received', $request);
                 }
 
                 if (isset($options['read_timeout'])) {
@@ -1270,7 +1276,7 @@ class StreamHandler
         static $args = ['severity', 'message', 'message_code', 'bytes_transferred', 'bytes_max'];
 
         $value = Utils::debugResource($value);
-        $ident = $request->getMethod().' '.$request->getUri()->withFragment('');
+        $ident = $request->getMethod().' '.Psr7\Utils::redactUserInfo($request->getUri()->withFragment(''));
         self::addNotification(
             $params,
             static function (int $code, ...$passed) use ($ident, $value, $map, $args): void {

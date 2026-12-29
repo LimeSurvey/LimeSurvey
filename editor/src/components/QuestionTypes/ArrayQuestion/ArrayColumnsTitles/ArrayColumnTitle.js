@@ -1,11 +1,12 @@
 import classNames from 'classnames'
 import { ContentEditor } from 'components'
-import { CloseCircleFillIcon, DragIcon } from 'components/icons'
-import { STATES } from 'helpers'
+import { CloseCircleFillIcon } from 'components/icons'
+import { canUpdateChildren, Entities, STATES } from 'helpers'
 import { useAppState, useToggleQuestionCodes } from 'hooks'
-import { SubquestionCodeInput } from '../../subquestionCodeComponents'
+import { CodeInput } from '../../codeComponents'
 import { SubquestionRelevanceInput } from '../../SubquestionRelevance'
 import { AssessmentValueInput } from '../../AssessmentValueInput'
+import { ChildDragIcon } from '../../ChildDragIcon'
 
 export const ArrayColumnTitle = ({
   id,
@@ -33,6 +34,11 @@ export const ArrayColumnTitle = ({
   focusContentEditor,
 }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
+  const isAnswer = itemsKey === 'answers'
+  const isChildUpdateAllowed = canUpdateChildren(
+    isAnswer ? Entities.answer : Entities.subquestion,
+    isSurveyActive
+  )
   const { areCodesVisible } = useToggleQuestionCodes()
   const hasMetadata =
     !isNoAnswer &&
@@ -49,15 +55,21 @@ export const ArrayColumnTitle = ({
           {...provided.dragHandleProps}
           className={classNames(
             {
-              'disabled opacity-0': !provided.dragHandleProps,
+              'disabled opacity-0': isNoAnswer,
+              'cursor-not-allowed': !isNoAnswer && !isChildUpdateAllowed,
             },
             'd-flex align-items-center action-item-button drag column',
             { 'with-metadata': hasMetadata }
           )}
         >
-          {isFocused && <DragIcon className="text-secondary fill-current" />}
+          {isFocused && (
+            <ChildDragIcon
+              isLocked={!isChildUpdateAllowed}
+              className="text-secondary fill-current"
+            />
+          )}
         </div>
-        {!(isSurveyActive && itemsKey === 'subquestions') && (
+        {isChildUpdateAllowed && (
           <div
             className="cursor-pointer remove-option-button action-item-button remove column"
             onClick={() => removeItem(index)}
@@ -81,9 +93,10 @@ export const ArrayColumnTitle = ({
           {!isNoAnswer && (
             <div className="array-answer-metadata">
               {isFocused && areCodesVisible && (
-                <SubquestionCodeInput
+                <CodeInput
+                  isAnswerCode={isAnswer}
                   isColumnTitle={true}
-                  isSurveyActive={isSurveyActive}
+                  isEditable={isChildUpdateAllowed}
                   onChange={(e) => handleChildCodeUpdate(e.target.value, index)}
                   code={code}
                 />

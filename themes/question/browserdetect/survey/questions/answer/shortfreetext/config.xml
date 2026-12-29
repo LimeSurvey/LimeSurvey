@@ -25,6 +25,8 @@
         <hasdefaultvalues>1</hasdefaultvalues>
         <assessable>0</assessable>
         <class>text-short</class>
+        <editorCategory>datesData</editorCategory>
+        <editorSortOrder>20</editorSortOrder>
     </metadata>
 
     <compatibility>

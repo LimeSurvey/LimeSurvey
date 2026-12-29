@@ -46,7 +46,7 @@ export const SurveyFooter = ({
     const operation = createBufferOperation(null)
       .languageSetting()
       .update({
-        [language]: updateData[language],
+        [language]: updated,
       })
     // Refused, e.g. without the texts permission: The edit isn't shown as
     // saved, and the editor shows the saved text again

@@ -468,3 +468,33 @@ describe('PermissionsProvider permission states', () => {
     }
   )
 })
+
+describe('PermissionsProvider question scripts', () => {
+  beforeEach(() => {
+    mockGetUserPermissions.mockReset()
+  })
+
+  test.each([true, false])(
+    'Should tell whether the user may save question scripts (granted %s)',
+    async (granted) => {
+      mockGetUserPermissions.mockImplementation(
+        respondWith(
+          permissionsWithResults({
+            surveyContentUpdate: true,
+            scriptUpdate: granted,
+          })
+        )
+      )
+      await renderProvider()
+
+      await waitFor(() =>
+        expect(
+          queryClient.getQueryData([
+            'appState',
+            STATES.HAS_SCRIPT_UPDATE_PERMISSION,
+          ])
+        ).toBe(granted)
+      )
+    }
+  )
+})

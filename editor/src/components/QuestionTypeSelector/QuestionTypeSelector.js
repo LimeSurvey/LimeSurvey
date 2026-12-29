@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import ListGroup from 'react-bootstrap/ListGroup'
+import Button from 'react-bootstrap/Button'
 import classNames from 'classnames'
 import Container from 'react-bootstrap/Container'
 import Row from 'react-bootstrap/Row'
@@ -8,10 +9,14 @@ import Col from 'react-bootstrap/Col'
 import { ClockArrowIcon, AddIcon } from 'components/icons'
 import { Input } from 'components/UIComponents'
 import searchIcon from 'assets/icons/search-icon.svg'
-
-import { getQuestionGroupItem, getQuestionItemsList } from './constants'
-import { useAppState } from 'hooks'
+import { useAppState, useQuestionTypes } from 'hooks'
 import { STATES } from 'helpers'
+
+import {
+  getQuestionGroupItem,
+  getQuestionItemsList,
+  QUESTION_TYPE_RETRY_BUTTON_ID,
+} from './constants'
 
 /**
  * Lists the question types grouped by category, with a search field.
@@ -41,15 +46,34 @@ export const QuestionTypeSelector = ({
   const listItemRef = useRef(null)
   const [searchedQuestionTypeOrGroup, setSearchedQuestionTypeOrGroup] =
     useState([])
+  const { categories, questionTypes, isLoaded, isError, refetch } =
+    useQuestionTypes()
+  // Until the question types of this installation are loaded, the default ones are shown: They may
+  // contain themes an administrator hid, so they can't be selected yet. If they could not be loaded,
+  // the default ones can be selected, so that questions can still be added
+  const isAddingDisabled = disableAddingQuestions || (!isLoaded && !isError)
 
-  const filteredItemsLists = (
-    canAddQuestions ? getQuestionItemsList() : []
-  ).reduce((result, currentItem) => {
-    // Hidden items are left out, so that the keyboard navigation can't reach them
+  // getQuestionItemsList leaves out the hidden and, outside dev mode, the dev-only question types,
+  // so that the keyboard navigation can't reach them
+  const offeredItemsLists = canAddQuestions
+    ? getQuestionItemsList(categories, questionTypes)
+    : []
+  // The offered question types, in their order: They change once the question types of this installation
+  // are loaded (hidden themes are left out), or with a new list, e.g. after a language change
+  const offeredItemsKey = offeredItemsLists
+    .flatMap((list) => list.items.map((item) => `${item.value}:${item.theme}`))
+    .join(',')
+
+  // The keyboard selection is a position in the list: When the list changes, it could point to another
+  // question type, which Enter would then add
+  useEffect(() => {
+    setSelectedItemIndex(-1)
+  }, [isLoaded, isError, offeredItemsKey])
+
+  const filteredItemsLists = offeredItemsLists.reduce((result, currentItem) => {
     const filteredItems = currentItem.items.filter(
       (item) =>
         item.label.toLowerCase().includes(searchTerm.toLowerCase()) &&
-        !item.hidden &&
         (!onlyType || item.value === onlyType)
     )
 
@@ -81,7 +105,7 @@ export const QuestionTypeSelector = ({
         setSelectedItemIndex((prevSelectedItem) =>
           Math.min(prevSelectedItem + 1, itemsLength - 1)
         )
-      } else if (event.key === 'Enter') {
+      } else if (event.key === 'Enter' && !isAddingDisabled) {
         // loop into the items until we find the selected item index.
         let index = 0
         for (let i = 0; i < filteredItemsLists.length; i++) {
@@ -125,7 +149,7 @@ export const QuestionTypeSelector = ({
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [selectedItemIndex, filteredItemsLists, callBack])
+  }, [selectedItemIndex, filteredItemsLists, callBack, isAddingDisabled])
 
   // Keeps a running count on how many questions we have
 
@@ -154,7 +178,7 @@ export const QuestionTypeSelector = ({
                   <ListGroup.Item
                     key={'list-item' + listItemIndex}
                     onClick={() => {
-                      if (listItem.hidden || disableAddingQuestions) {
+                      if (isAddingDisabled) {
                         return
                       }
                       const temp = [...searchedQuestionTypeOrGroup]
@@ -168,9 +192,9 @@ export const QuestionTypeSelector = ({
                     className={classNames('px-2', {
                       'focus-element':
                         selectedItemIndex === offsetIndex + listItemIndex,
-                      'disabled': disableAddingQuestions,
-                      'd-none': listItem.hidden,
+                      'disabled': isAddingDisabled,
                     })}
+                    aria-disabled={isAddingDisabled || undefined}
                     ref={
                       selectedItemIndex === offsetIndex + listItemIndex
                         ? listItemRef
@@ -226,6 +250,29 @@ export const QuestionTypeSelector = ({
             className="h-100"
             autoComplete={false}
           />
+        </div>
+      )}
+      {/* Without the permission to add questions, no question types are listed, so there is nothing to load */}
+      {canAddQuestions && (
+        <div className="px-3" aria-live="polite">
+          {!isLoaded && !isError && (
+            <p className="label-s mb-2">{t('Loading...')}</p>
+          )}
+        </div>
+      )}
+      {canAddQuestions && isError && (
+        <div className="px-3 mb-2 d-flex align-items-center gap-2" role="alert">
+          <span className="label-s">
+            {t('The question types could not be loaded.')}
+          </span>
+          <Button
+            id={QUESTION_TYPE_RETRY_BUTTON_ID}
+            variant="outline-primary"
+            size="sm"
+            onClick={() => refetch()}
+          >
+            {t('Try again')}
+          </Button>
         </div>
       )}
       <div ref={listRef} className="list d-flex">
