@@ -220,9 +220,9 @@ class CsvExportWriter implements ExportWriterInterface
         if (is_null($value) || $value === '') {
             return '';
         }
-        // Before the line breaks are replaced, because a leading \r counts as the start of a formula
-        $value = $this->maskEquation((string) $value);
-        $value = preg_replace('~\R~u', "\n", $value);
+        // Before the formula check, so that it sees the same line breaks as the exported file
+        $value = preg_replace('~\R~u', "\n", (string) $value) ?? (string) $value;
+        $value = $this->maskEquation($value);
         return '"' . str_replace('"', '""', $value) . '"';
     }
 

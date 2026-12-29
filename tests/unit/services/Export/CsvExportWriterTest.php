@@ -116,22 +116,25 @@ class CsvExportWriterTest extends TestBaseClass
      */
     public function testFormulasAfterLineBreakAreQuoted()
     {
-        foreach (["\r=2+5", "\r\n=2+5", "\n=2+5"] as $value) {
-            $rows = $this->export($value, 'memory', ',');
-            $this->assertSame(["'\n=2+5", "'\n=2+5"], $rows[1]);
+        foreach (["\r", "\r\n", "\n", "\x0B", "\x0C", "\u{85}", "\u{2028}", "\u{2029}"] as $lineBreak) {
+            $rows = $this->export($lineBreak . '=2+5', 'memory', ',');
+            $this->assertSame(["'\n=2+5", "'\n=2+5"], $rows[1], 'Line break: ' . bin2hex($lineBreak));
         }
         $this->assertSame(["'\n\n@SUM(2+5)", "'\n\n@SUM(2+5)"], $this->export("\n\n@SUM(2+5)", 'memory', ',')[1]);
     }
 
     /**
-     * Numbers and plain texts after a leading line feed are exported unchanged.
+     * Numbers and plain texts after a leading line break get no apostrophe. All line breaks are exported as \n.
      *
      * @return void
      */
-    public function testOtherValuesAfterLineFeedStayUnchanged()
+    public function testOtherValuesAfterLineBreakAreNotQuoted()
     {
-        foreach (["\n-5", "\nPlain text", "\n"] as $value) {
-            $this->assertSame([$value, $value], $this->export($value, 'memory', ',')[1]);
+        foreach (["\n", "\r", "\r\n", "\u{2028}"] as $lineBreak) {
+            foreach (['-5', 'Plain text', ''] as $text) {
+                $rows = $this->export($lineBreak . $text, 'memory', ',');
+                $this->assertSame(["\n" . $text, "\n" . $text], $rows[1], 'Line break: ' . bin2hex($lineBreak));
+            }
         }
     }
 
