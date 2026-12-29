@@ -571,6 +571,7 @@ export const ResponsesTable = ({
               sortedColumnId={sortedColumnId}
               table={table}
               baseLanguage={survey.language}
+              surveyDateFormat={surveySettings.dateFormats[survey.language]}
             />
           </table>
         </div>

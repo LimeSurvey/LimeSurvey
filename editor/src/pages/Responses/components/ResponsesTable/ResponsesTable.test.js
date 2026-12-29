@@ -377,6 +377,47 @@ describe('ResponsesTable - extra columns (shared/getResponsesExtraColumns)', () 
   })
 })
 
+describe('ResponsesTable - date question columns', () => {
+  it("shows date answers in the question's date format, or the survey's", () => {
+    globalThis.t = (text) => text
+    queryClient.setQueryData(['appState', STATES.SITE_SETTINGS], {
+      dateFormats: { 9: { dateformat: 'mm-dd-yyyy', jsdate: 'MM-DD-YYYY' } },
+    })
+    const questions = [
+      { qid: 11, type: 'D', attributes: {} },
+      { qid: 12, type: 'D', attributes: { date_format: 'dd.mm.yyyy HH:MM' } },
+    ].map((question) => ({ ...question, l10ns: { en: { question: 'When?' } } }))
+
+    renderResponsesTable(
+      {
+        responses: [
+          {
+            id: 1,
+            answers: {
+              Q11: { key: 'Q11', qid: 11, value: '2026-12-29 00:00:00' },
+              Q12: { key: 'Q12', qid: 12, value: '2026-11-19 14:05:00' },
+            },
+          },
+          { id: 2, answers: { Q11: { key: 'Q11', qid: 11, value: null } } },
+        ],
+        surveyQuestions: { Q11: { qid: 11 }, Q12: { qid: 12 } },
+      },
+      {
+        survey: {
+          ...survey,
+          languageSettings: { en: { dateFormat: 9 } },
+          questionGroups: [{ questions }],
+        },
+      }
+    )
+
+    expect(screen.getByText('12-29-2026')).toBeInTheDocument()
+    expect(screen.getByText('19.11.2026 14:05')).toBeInTheDocument()
+    expect(screen.queryByText(/invalid date/i)).toBeNull()
+    queryClient.removeQueries({ queryKey: ['appState', STATES.SITE_SETTINGS] })
+  })
+})
+
 describe('ResponsesTable - extra response actions (shared/useResponseExtraActions)', () => {
   beforeAll(() => {
     globalThis.t = (text) => text
