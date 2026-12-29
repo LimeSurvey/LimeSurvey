@@ -2,6 +2,7 @@
 /**
  * @var QuestionGroupsAdministrationController $this
  * @var Survey $oSurvey
+ * @var QuestionGroup $oQuestionGroup
  */
 
 ?>
@@ -16,7 +17,14 @@
                     eT("Title"); ?>:</strong></div>
             <div class="col-10">
                 <strong>
-                <?= $grow['group_name']; ?> (<?= $grow['gid']; ?>)
+                <?php
+                // The stored title: Removing tags before could break expressions that contain "<"
+                templatereplace(
+                    $oQuestionGroup->questiongroupl10ns[$oSurvey->language]->group_name ?? '',
+                    ['GID' => $oQuestionGroup->gid]
+                );
+                echo viewHelper::stripTagsEM(LimeExpressionManager::GetLastPrettyPrintExpression());
+                ?> (<?= $grow['gid']; ?>)
                 </strong>
             </div>
         </div>
