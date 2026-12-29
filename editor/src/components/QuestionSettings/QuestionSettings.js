@@ -20,11 +20,10 @@ import {
   useQuestionTypes,
   useSurvey,
 } from 'hooks'
-import { SideBarHeader } from 'components/SideBar'
+import { ExpandCollapseAllButton, SideBarHeader } from 'components/SideBar'
 import { CloseIcon } from 'components/icons'
 import { ToggleButtons } from 'components/UIComponents'
 import { ConfirmModal } from 'components/Modals'
-import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 import { hasOtherQuestionTheme } from 'components/QuestionTypeSelector'
 
 import { Setting } from './Setting'
@@ -467,35 +466,13 @@ export const QuestionSettings = ({ surveyId }) => {
         </div>
         <div className="d-flex align-items-center gap-2">
           {shouldShowExpandCollapseAll && (
-            <TooltipContainer
-              tip={
-                areAllAdvancedSectionsExpanded
-                  ? t('Collapse all')
-                  : t('Expand all')
-              }
-              placement="left"
-            >
-              <Button
-                variant=""
-                className="p-0 d-flex btn-header-icon"
-                data-testid="btn-toggle-all-sections"
-                aria-label={
-                  areAllAdvancedSectionsExpanded
-                    ? t('Collapse all sections')
-                    : t('Expand all sections')
-                }
-                onClick={handleToggleAllSections}
-              >
-                <i
-                  className={classNames(
-                    'fs-5 lh-1',
-                    areAllAdvancedSectionsExpanded
-                      ? 'ri-contract-up-down-line'
-                      : 'ri-expand-up-down-line'
-                  )}
-                />
-              </Button>
-            </TooltipContainer>
+            <ExpandCollapseAllButton
+              isExpanded={areAllAdvancedSectionsExpanded}
+              onClick={handleToggleAllSections}
+              expandLabel={t('Expand all sections')}
+              collapseLabel={t('Collapse all sections')}
+              testId="btn-toggle-all-sections"
+            />
           )}
 
           <Button

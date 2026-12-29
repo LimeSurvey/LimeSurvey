@@ -201,6 +201,14 @@ describe('SurveyStructure', () => {
     await dropItem('question', 'g0', 2, 0)
   })
 
+  test('names the close button', async () => {
+    await renderWithProviders(<SurveyStructure />)
+    expect(await screen.findByTestId('btn-close-structure')).toHaveAttribute(
+      'aria-label',
+      'Close structure'
+    )
+  })
+
   describe('Expand and collapse all groups', () => {
     const getToggleAllButton = () =>
       screen.findByTestId('btn-toggle-all-groups')
@@ -216,14 +224,6 @@ describe('SurveyStructure', () => {
           expect(toggler).toHaveAttribute('aria-expanded', String(isExpanded))
         )
       )
-
-    test('names the close button', async () => {
-      await renderWithProviders(<SurveyStructure />)
-      expect(await screen.findByTestId('btn-close-structure')).toHaveAttribute(
-        'aria-label',
-        'Close structure'
-      )
-    })
 
     test('expands every group, then collapses every group', async () => {
       await renderWithProviders(<SurveyStructure />)
