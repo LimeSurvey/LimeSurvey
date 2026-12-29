@@ -137,6 +137,9 @@ class LimeMailer extends PHPMailer
      */
     public static $validator = 'php-idna';
 
+    /** @var string|null Transfer encoding of the last built message body, see createBody() */
+    private $bodyEncoding;
+
     /**
      * @inheritdoc
      * Default exception to false (we use getError or getDebug)
@@ -1082,6 +1085,19 @@ class LimeMailer extends PHPMailer
     }
 
     /**
+     * Build the message body and remember its transfer encoding: preSend() resets Encoding afterwards
+     * @return string the MIME body
+     * @throws \PHPMailer\PHPMailer\Exception
+     */
+    public function createBody()
+    {
+        $body = parent::createBody();
+        $this->bodyEncoding = $this->Encoding;
+
+        return $body;
+    }
+
+    /**
      * Variables needed to resend saved emails
      * @return array [message_type,Subject,uniqueid,boundary[1],boundary[2],boundary[3],MIMEBody,Encoding,ContentType,CharSet]
      */
@@ -1098,7 +1114,7 @@ class LimeMailer extends PHPMailer
         $resendHeader['MIMEBody'] = $this->MIMEBody;
         // Building the MIME body can change the transfer encoding (e.g. to quoted-printable for long lines):
         // the headers of the resent email must use the same settings as the saved body.
-        $resendHeader['Encoding'] = $this->Encoding;
+        $resendHeader['Encoding'] = $this->bodyEncoding ?? $this->Encoding;
         $resendHeader['ContentType'] = $this->ContentType;
         $resendHeader['CharSet'] = $this->CharSet;
 
