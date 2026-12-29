@@ -3,6 +3,7 @@
 namespace LimeSurvey\Models\Services\Export;
 
 use RuntimeException;
+use Yii;
 
 class CsvExportWriter implements ExportWriterInterface
 {
@@ -65,6 +66,9 @@ class CsvExportWriter implements ExportWriterInterface
         if ($this->headersWritten) {
             return;
         }
+
+        // For isSpreadsheetFormula(): The REST API does not load the export helper
+        Yii::app()->loadHelper('export');
 
         $this->metadata = $metadata;
         $this->responseCount = 0;
@@ -208,17 +212,34 @@ class CsvExportWriter implements ExportWriterInterface
     /**
      * Escape a value for CSV output.
      *
-     * @param mixed $value
-     * @return string
+     * @param mixed $value The exported header, metadata value or answer
+     * @return string The quoted value, or an empty string for null and empty values
      */
     private function csvEscape($value): string
     {
         if (is_null($value) || $value === '') {
             return '';
         }
-        $value = (string) $value;
+        // Before the line breaks are replaced, because a leading \r counts as the start of a formula
+        $value = $this->maskEquation((string) $value);
         $value = preg_replace('~\R~u', "\n", $value);
         return '"' . str_replace('"', '""', $value) . '"';
+    }
+
+    /**
+     * Put an apostrophe before values that a spreadsheet would run as a formula, to prevent CSV injection.
+     *
+     * The answer code "-oth-" of the "Other" option stays unchanged.
+     *
+     * @param string $value The exported value
+     * @return string The value, with an apostrophe before it if it would run as a formula
+     */
+    private function maskEquation(string $value): string
+    {
+        if ($value !== '-oth-' && isSpreadsheetFormula($value)) {
+            $value = "'" . $value;
+        }
+        return $value;
     }
 
     /**
