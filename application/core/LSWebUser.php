@@ -57,6 +57,19 @@ class LSWebUser extends CWebUser
     }
 
     /**
+     * Whether the session comes from a login to the administration
+     *
+     * The requests of an open editor also write their user into the session, but not the hash of a login.
+     *
+     * @return bool True for the session of a login
+     */
+    public function hasLoginSession()
+    {
+        $hash = hash('sha256', \Yii::app()->getConfig('SessionName') . $this->getName() . $this->getId());
+        return \Yii::app()->session['session_hash'] === $hash;
+    }
+
+    /**
      * @inheritdoc
      */
     public function checkAccess($operation, $params = array(), $allowCaching = true)

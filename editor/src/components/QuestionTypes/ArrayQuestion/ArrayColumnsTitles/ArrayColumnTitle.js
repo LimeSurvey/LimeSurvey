@@ -4,6 +4,7 @@ import { CloseCircleFillIcon } from 'components/icons'
 import { canUpdateChildren, Entities, hasTempId, STATES } from 'helpers'
 import { useAppState, useToggleQuestionCodes } from 'hooks'
 import { CodeInput } from '../../codeComponents'
+import { SubquestionRelevanceInput } from '../../SubquestionRelevance'
 import { AssessmentValueInput } from '../../AssessmentValueInput'
 import { ChildDragIcon } from '../../ChildDragIcon'
 
@@ -25,6 +26,9 @@ export const ArrayColumnTitle = ({
   assessmentValue,
   assessmentScaleNumber,
   handleAssessmentValueUpdate = () => {},
+  showRelevance = false,
+  relevance,
+  handleRelevanceUpdate = () => {},
   qid = '',
   isTitleFocused,
   id,
@@ -36,6 +40,9 @@ export const ArrayColumnTitle = ({
     isSurveyActive
   )
   const { areCodesVisible } = useToggleQuestionCodes()
+  const hasMetadata =
+    !isNoAnswer &&
+    ((isFocused && areCodesVisible) || showRelevance || showAssessmentValue)
 
   return (
     <div>
@@ -51,7 +58,8 @@ export const ArrayColumnTitle = ({
               'disabled opacity-0': isNoAnswer,
               'cursor-not-allowed': !isNoAnswer && !isChildUpdateAllowed,
             },
-            'd-flex align-items-center action-item-button drag column'
+            'd-flex align-items-center action-item-button drag column',
+            { 'with-metadata': hasMetadata }
           )}
         >
           {isFocused && (
@@ -91,6 +99,15 @@ export const ArrayColumnTitle = ({
                   isEditable={isChildUpdateAllowed}
                   onChange={(e) => handleChildCodeUpdate(e.target.value, index)}
                   code={code}
+                />
+              )}
+              {showRelevance && (
+                <SubquestionRelevanceInput
+                  questionId={qid}
+                  code={code}
+                  label={title}
+                  relevance={relevance}
+                  onUpdate={handleRelevanceUpdate}
                 />
               )}
               {showAssessmentValue && (

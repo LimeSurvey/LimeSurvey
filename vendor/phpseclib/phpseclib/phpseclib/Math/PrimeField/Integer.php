@@ -38,6 +38,16 @@ class Integer extends Base
     protected $instanceID;
 
     /**
+     * The PrimeField this Integer belongs to
+     *
+     * Held so that the field (and, with it, the static per-instance caches that its
+     * destructor clears) lives at least as long as any of its elements.
+     *
+     * @var \phpseclib3\Math\PrimeField|null
+     */
+    protected $field;
+
+    /**
      * Holds the PrimeField's modulo
      *
      * @var array<int, BigInteger>
@@ -85,9 +95,10 @@ class Integer extends Base
      * @param int $instanceID
      * @param BigInteger $num
      */
-    public function __construct($instanceID, $num = null)
+    public function __construct($instanceID, $num = null, $field = null)
     {
         $this->instanceID = $instanceID;
+        $this->field = $field;
         if (!isset($num)) {
             $this->value = clone static::$zero[$instanceID];
         } else {
@@ -200,7 +211,7 @@ class Integer extends Base
     {
         $mask = static::$mask[$this->instanceID][(int) $diff->isNegative()];
 
-        $temp = new static($this->instanceID);
+        $temp = new static($this->instanceID, null, $this->field);
         $temp->value = $diff->add(
             static::$modulo[$this->instanceID]->bitwise_and($mask)
         );
@@ -244,7 +255,7 @@ class Integer extends Base
     {
         static::checkInstance($this, $x);
 
-        return new static($this->instanceID, $this->value->multiply($x->value));
+        return new static($this->instanceID, $this->value->multiply($x->value), $this->field);
     }
 
     /**
@@ -257,7 +268,7 @@ class Integer extends Base
         static::checkInstance($this, $x);
 
         $denominator = $x->value->modInverse(static::$modulo[$this->instanceID]);
-        return new static($this->instanceID, $this->value->multiply($denominator));
+        return new static($this->instanceID, $this->value->multiply($denominator), $this->field);
     }
 
     /**
@@ -267,7 +278,7 @@ class Integer extends Base
      */
     public function pow(BigInteger $x)
     {
-        $temp = new static($this->instanceID);
+        $temp = new static($this->instanceID, null, $this->field);
         $temp->value = $this->value->powMod($x, static::$modulo[$this->instanceID]);
 
         return $temp;
@@ -281,6 +292,11 @@ class Integer extends Base
      */
     public function squareRoot()
     {
+        // Tonelli-Shanks only finds the roots of nonzero squares
+        if ($this->value->equals(static::$zero[$this->instanceID])) {
+            return clone $this;
+        }
+
         if (!isset(static::$one[$this->instanceID])) {
             static::$one[$this->instanceID] = new BigInteger(1);
             static::$two[$this->instanceID] = new BigInteger(2);
@@ -301,30 +317,33 @@ class Integer extends Base
             }
         }
 
-        $m = new BigInteger($s);
+        $m = $s;
         $c = $z->powMod($q, $modulo);
         $t = $this->value->powMod($q, $modulo);
         list($temp) = $q->add($one)->divide($two);
         $r = $this->value->powMod($temp, $modulo);
 
         while (!$t->equals($one)) {
-            for ($i = clone $one; $i->compare($m) < 0; $i = $i->add($one)) {
-                if ($t->powMod($two->pow($i), $modulo)->equals($one)) {
-                    break;
+            $i = 0;
+            $temp = $t;
+            do {
+                if (++$i == $m) {
+                    return false;
                 }
-            }
+                $temp = $reduce($temp->multiply($temp));
+            } while (!$temp->equals($one));
 
-            if ($i->compare($m) == 0) {
-                return false;
+            $b = $c;
+            for ($j = $m - $i - 1; $j > 0; $j--) {
+                $b = $reduce($b->multiply($b));
             }
-            $b = $c->powMod($two->pow($m->subtract($i)->subtract($one)), $modulo);
             $m = $i;
             $c = $reduce($b->multiply($b));
             $t = $reduce($t->multiply($c));
             $r = $reduce($r->multiply($b));
         }
 
-        return new static($this->instanceID, $r);
+        return new static($this->instanceID, $r, $this->field);
     }
 
     /**
@@ -347,7 +366,7 @@ class Integer extends Base
      */
     public function negate()
     {
-        return new static($this->instanceID, static::$modulo[$this->instanceID]->subtract($this->value));
+        return new static($this->instanceID, static::$modulo[$this->instanceID]->subtract($this->value), $this->field);
     }
 
     /**
@@ -381,11 +400,7 @@ class Integer extends Base
      */
     public function toBits()
     {
-        // return $this->value->toBits();
-        static $length;
-        if (!isset($length)) {
-            $length = static::$modulo[$this->instanceID]->getLength();
-        }
+        $length = static::$modulo[$this->instanceID]->getLength();
 
         return str_pad($this->value->toBits(), $length, '0', STR_PAD_LEFT);
     }

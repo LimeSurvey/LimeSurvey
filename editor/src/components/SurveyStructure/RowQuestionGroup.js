@@ -3,8 +3,8 @@ import { memo, useState } from 'react'
 import { SideBarRow } from 'components/SideBar/SideBarRow'
 import { RowQuestionsList } from './RowQuestionsList'
 import { ClipBoardIcon } from 'components/icons'
-import { getQuestionGroupMenuItems, LANGUAGE_CODES, STATES } from 'helpers'
-import { useAppState } from 'hooks'
+import { getQuestionGroupMenuItems, LANGUAGE_CODES } from 'helpers'
+import { useQuestionGroupPermissions } from 'hooks'
 
 import { SurveyLogicModal } from './SurveyLogicModal'
 
@@ -40,9 +40,7 @@ export const RowQuestionGroup = memo(function RowQuestionGroup({
   onToggle,
 }) {
   const [showLogicModal, setShowLogicModal] = useState(false)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
+  const { mayDuplicate, mayDelete } = useQuestionGroupPermissions()
 
   const handleQuestionsUpdate = (questions) => {
     update({ ...questionGroup, questions }, groupIndex)
@@ -74,7 +72,8 @@ export const RowQuestionGroup = memo(function RowQuestionGroup({
             onDuplicate: () => duplicateGroup(questionGroup, groupIndex),
             onDelete: () => deleteGroup(questionGroup, groupIndex),
             isSurveyActive,
-            hasSurveyUpdatePermission,
+            mayDuplicate,
+            mayDelete,
           }),
           {
             type: 'item',

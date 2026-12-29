@@ -17,20 +17,19 @@ $ariaLabel = $breadcrumbTrail !== '' ? gT("Breadcrumb") . ': ' . $breadcrumbTrai
             $text = $breadcrumbArray['text'];
             $title = array_key_exists('title', $breadcrumbArray) ? $breadcrumbArray['title'] : '';
             $lastOne = count($breadcrumbs) === $i + 1;
-            $textPlain = strip_tags($text);
             ?>
-            <li class="breadcrumb-item <?= $lastOne ? 'active' : '' ?>" <?= $lastOne ? 'aria-current="page"' : '' ?> data-bs-toggle="tooltip"
+            <li class="breadcrumb-item <?= $lastOne ? 'active' : '' ?>" data-bs-toggle="tooltip"
                 title="<?= htmlspecialchars((string) $breadcrumbArray['fullText'], ENT_QUOTES, App()->charset, false) ?>">
                 <?php if ($href !== '') : ?>
                     <a id="<?= $id ?>" class="pjax animate"
-                       href="<?= $href ?>"
+                       href="<?= $href ?>"<?= $lastOne ? ' aria-current="page"' : '' ?>
                        <?= !empty($title) ? 'title="' . $title . '"' : '' ?>>
                         <?= $text ?>
                     </a>
+                <?php elseif ($lastOne) : ?>
+                    <?php // On the text, not on the li: screen readers don't report the states of list items ?>
+                    <span aria-current="page"><?= $text ?></span>
                 <?php else : ?>
-                    <?php if ($lastOne && $textPlain !== '') : ?>
-                        <span class="visually-hidden"><?= gT("Current page:") ?> </span>
-                    <?php endif; ?>
                     <?= $text ?>
                 <?php endif; ?>
             </li>

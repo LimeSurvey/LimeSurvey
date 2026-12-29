@@ -37,6 +37,7 @@ export const RankingAdvancedQuestion = ({
   onValueChange = () => {},
   isTitleFocused,
   handleChildCodeUpdate,
+  handleChildRelevanceUpdate,
 }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE)
   const isChildUpdateAllowed = canUpdateChildren(
@@ -137,7 +138,10 @@ export const RankingAdvancedQuestion = ({
     <DragDropContext onDragEnd={handleOnDragEnd}>
       <div
         data-testid="ranking-advanced-question"
-        className={'ranking-advanced-question gap-3 d-flex flex-wrap w-100'}
+        className={classNames(
+          'ranking-advanced-question gap-3 d-flex flex-wrap w-100',
+          { 'is-editing': isFocused }
+        )}
       >
         <Droppable
           key={SUBQUESTIONS_DROPPALE_ID}
@@ -158,6 +162,7 @@ export const RankingAdvancedQuestion = ({
                 setSubQuestionsHeight={setSubquestionsHeight}
                 language={language}
                 handleCodeUpdate={handleChildCodeUpdate}
+                handleRelevanceUpdate={handleChildRelevanceUpdate}
                 isTitleFocused={isTitleFocused}
                 participantMode={participantMode}
               />

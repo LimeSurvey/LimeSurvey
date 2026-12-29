@@ -6,6 +6,7 @@ use LimeSurvey\Api\Command\CommandInterface;
 use LimeSurvey\Api\Command\Request\Request;
 use LimeSurvey\Api\Command\Response\Response;
 use LimeSurvey\Api\Command\Response\ResponseFactory;
+use LimeSurvey\Api\Command\V1\SurveyDetail\SurveyDataPermissionFilter;
 use LSYii_Application;
 use Permission;
 use Survey;
@@ -19,20 +20,26 @@ class SurveyQuestionsFieldname implements CommandInterface
     protected ResponseFactory $responseFactory;
 
 
+    protected SurveyDataPermissionFilter $surveyDataPermissionFilter;
+
     /**
-     * Constructor
-     * @param LSYii_Application $app
-     * @param Permission $permission
-     * @param ResponseFactory $responseFactory
+     * Creates the survey questions fieldname command.
+     *
+     * @param LSYii_Application $app The application.
+     * @param Permission $permission The permission model used for the lookups.
+     * @param ResponseFactory $responseFactory Builds the command response.
+     * @param SurveyDataPermissionFilter $surveyDataPermissionFilter Decides who may see the questions.
      */
     public function __construct(
         LSYii_Application $app,
         Permission $permission,
-        ResponseFactory $responseFactory
+        ResponseFactory $responseFactory,
+        SurveyDataPermissionFilter $surveyDataPermissionFilter
     ) {
         $this->app = $app;
         $this->permission = $permission;
         $this->responseFactory = $responseFactory;
+        $this->surveyDataPermissionFilter = $surveyDataPermissionFilter;
     }
 
     /**
@@ -85,7 +92,12 @@ class SurveyQuestionsFieldname implements CommandInterface
         $surveyId = (string) $request->getData('_id');
 
 
-        if (!$this->permission->hasSurveyPermission($surveyId, 'fieldnames')) {
+        // The same rights as the questions in the survey details: There is no
+        // survey permission called fieldnames
+        if (
+            !$this->permission->hasSurveyPermission((int) $surveyId, 'survey', 'read')
+            || !$this->surveyDataPermissionFilter->canSeeQuestions((int) $surveyId)
+        ) {
             return $this->responseFactory->makeErrorUnauthorised();
         }
 

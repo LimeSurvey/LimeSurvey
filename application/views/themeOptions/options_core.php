@@ -94,7 +94,8 @@ unset($attribute);
                     }
                     ?>
                     <?php if (array_key_exists('category', $attribute) && $category === $attribute['category']) : ?>
-                        <div class="col-<?= $attribute['width'] ?>">
+                        <?php // Small viewports (reflow at 320px): The options are stacked, the configured width applies from "md" on ?>
+                        <div class="col-12 col-md-<?= $attribute['width'] ?>">
                             <label for="simple_edit_options_<?=$attributeKey ?>" id="lbl_simple_edit_options_<?=$attributeKey ?>" class="form-label">
                                 <?= gT($attribute['title']) ?>
                             </label>
@@ -290,8 +291,8 @@ unset($attribute);
                         </div>
                         <?php if ($attribute['type'] === 'imagefile' || ($category === 'Images' && $attribute['type'] === 'dropdown')) : ?>
                             <!-- imagefile type and dropdowns of the Images category -->
-                            <div class="col-2">
-                                <label class="form-label">&nbsp;</label>
+                            <div class="col-12 col-md-2">
+                                <label class="form-label d-none d-md-block">&nbsp;</label>
                                 <div class="col-12">
                                     <button
                                         class="btn btn-outline-secondary selector__open_lightbox"
@@ -308,7 +309,7 @@ unset($attribute);
                 <div class="row action_hide_on_inherit">
                     <div class="ls-space margin bottom-15 top-15">
                         <div class="row ls-space margin bottom-15">
-                            <div class="col-4">
+                            <div class="col-12 col-md-4">
                                 <label>
                                     <?php if (isFileUploadSizeLimited()) {
                                         printf(gT("Upload an image (maximum size: %d MB):"), getMaximumFileUploadSize() / 1024 / 1024);
@@ -317,7 +318,7 @@ unset($attribute);
                                     } ?>
                                 </label>
                             </div>
-                            <div class="col-8">
+                            <div class="col-12 col-md-8">
                                 <span id="fileselector_frontend">
                                     <label class="btn btn-outline-secondary" for="upload_image_frontend" role="button" tabindex="0">
                                     <input class="d-none" id="upload_image_frontend" name="upload_image_frontend" type="file" accept="<?= CHtml::encode(getFileInputAcceptValue(App()->getConfig('allowedthemeimageformats'))) ?>">
@@ -344,17 +345,18 @@ unset($attribute);
     </div>
 <?php endforeach; ?>
 
-<div class="modal fade" tabindex="-1" role="dialog" id="lightbox-modal">
+<div class="modal fade" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="lightbox-modal-title" id="lightbox-modal">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title selector__title h5"></h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h2 class="modal-title selector__title h5" id="lightbox-modal-title"></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?= gT('Close') ?>"></button>
             </div>
             <div class="modal-body">
                 <div class="row">
                     <div class="col-12">
-                        <img class="selector__image img-fluid" src="" alt="title"/>
+                        <?php // Title and alternative text are set when the dialog is opened, see themeoptions-core.js ?>
+                        <img class="selector__image img-fluid" src="" alt="" data-alt-prefix="<?= CHtml::encode(gT('Preview image', 'unescaped')) ?>"/>
                     </div>
                 </div>
             </div>

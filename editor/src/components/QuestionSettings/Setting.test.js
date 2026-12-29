@@ -3,11 +3,13 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import 'tests/mocks'
-import { renderWithProviders } from 'tests/testUtils'
+import { renderWithProviders, setAppState } from 'tests/testUtils'
+import { STATES } from 'helpers'
 import { Input } from 'components/UIComponents'
 
 import { Setting } from './Setting'
 import { getOtherAttributes } from './attributes/getOtherAttributes'
+import { getGeneralAttributes } from './attributes/getGeneralAttributes'
 
 const SettingWithState = ({ attributes }) => {
   const [question, setQuestion] = useState({
@@ -225,5 +227,96 @@ describe('Setting toggle derived from its dependents', () => {
 
     await userEvent.type(screen.getByTestId('warning'), '15')
     expect(screen.getByTestId('warning').value).toBe('15')
+  })
+})
+
+describe('Setting default values actions', () => {
+  const renderDefaultValuesActions = () =>
+    renderWithProviders(
+      <Setting
+        question={{ qid: 1, type: 'T', attributes: {} }}
+        handleUpdate={() => {}}
+        title="General"
+        simpleSettings
+        attributes={[getGeneralAttributes().SAVE_AS_DEFAULT]}
+      />
+    )
+
+  beforeEach(async () => {
+    await setAppState(STATES.IS_SURVEY_ACTIVE, false)
+  })
+
+  afterEach(async () => {
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
+  })
+
+  test('hides the actions without survey update permission', async () => {
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
+    await renderDefaultValuesActions()
+
+    expect(
+      screen.getByRole('button', { name: 'Save as default values' })
+    ).toBeEnabled()
+
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, false)
+
+    expect(
+      screen.queryByRole('button', { name: 'Save as default values' })
+    ).toBeNull()
+  })
+})
+
+describe('Setting lock tooltip', () => {
+  afterEach(async () => {
+    await setAppState(STATES.IS_SURVEY_ACTIVE, false)
+  })
+
+  test('shows one tooltip for a field locked on an active survey', async () => {
+    await renderWithProviders(
+      <Setting
+        question={{ qid: 1, type: 'T', attributes: {} }}
+        handleUpdate={() => {}}
+        title="General"
+        simpleSettings
+        attributes={[
+          {
+            component: Input,
+            attributePath: 'attributes.locked',
+            disableWhenActive: true,
+            props: { dataTestId: 'locked' },
+          },
+        ]}
+      />
+    )
+    await setAppState(STATES.IS_SURVEY_ACTIVE, true)
+
+    await userEvent.hover(screen.getByTestId('locked'))
+
+    expect(
+      await screen.findAllByText('Deactivate survey to edit')
+    ).toHaveLength(1)
+  })
+
+  test('explains why an action of an unsaved question is disabled', async () => {
+    await setAppState(STATES.IS_SURVEY_ACTIVE, false)
+    await setAppState(STATES.HAS_SURVEY_UPDATE_PERMISSION, true)
+    await renderWithProviders(
+      <Setting
+        question={{ qid: 'temp__1', type: 'T', attributes: {} }}
+        handleUpdate={() => {}}
+        title="General"
+        simpleSettings
+        attributes={[getGeneralAttributes().SAVE_AS_DEFAULT]}
+      />
+    )
+
+    await userEvent.hover(
+      screen.getByRole('button', { name: 'Save as default values' })
+    )
+
+    expect(
+      await screen.findByText('Available once the question is saved.')
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Deactivate survey to edit')).toBeNull()
   })
 })

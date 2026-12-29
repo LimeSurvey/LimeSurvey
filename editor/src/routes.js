@@ -6,17 +6,21 @@ import { Unauthorized, NotFound } from './pages/Errors'
 import { Responses } from 'pages/Responses/Responses'
 import { SharingPanel } from 'pages/SharingPanel/SharingPanel'
 import { EditorContextController, SurveyWorkspace } from 'components'
-import { PermissionsProvider } from 'providers/PermissionsProvider'
+import {
+  DemoPermissionsProvider,
+  PermissionsProvider,
+} from 'providers/PermissionsProvider'
 import { TopBar } from 'components/TopBar'
-import { useAppState } from 'hooks'
+import { useAppState, useAuth } from 'hooks'
 import { STATES } from 'helpers'
 
 const RootLayout = () => {
   const [topbarConfig] = useAppState(STATES.TOPBAR_CONFIG)
+  const { isLoggedIn } = useAuth()
 
   return (
     <>
-      {topbarConfig && <TopBar {...topbarConfig} />}
+      {isLoggedIn && topbarConfig && <TopBar {...topbarConfig} />}
       <Outlet />
     </>
   )
@@ -33,7 +37,9 @@ const routes = [
               path: '/survey',
               element: (
                 <AuthGate>
-                  <Editor />
+                  <DemoPermissionsProvider>
+                    <Editor />
+                  </DemoPermissionsProvider>
                 </AuthGate>
               ),
             },

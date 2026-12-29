@@ -4,6 +4,8 @@ import { act, useState } from 'react'
 import { fireEvent, screen } from '@testing-library/react'
 import { renderWithProviders } from 'tests/testUtils'
 import { setSurveyActive, WithCodesShown } from 'tests/surveyEditing'
+import { queryClient } from 'queryClient'
+import { STATES } from 'helpers'
 import { getQuestionTypeInfo } from '../getQuestionTypeInfo'
 import { OptionQuestionEditMode } from './OptionQuestionEditMode'
 
@@ -731,5 +733,149 @@ describe('OptionQuestionEditMode on an active survey', () => {
       expect(handle).toHaveClass('cursor-not-allowed')
       expect(handle.querySelector('svg')).toHaveClass('disabled')
     })
+  })
+})
+
+describe('OptionQuestionEditMode subquestion relevance', () => {
+  const relevanceKey = ['appState', STATES.SHOW_SUBQUESTION_RELEVANCE_IN_EDITOR]
+  const subquestions = [
+    {
+      qid: 11,
+      title: 'SQ001',
+      relevance: 'Q1 == "Y"',
+      sortOrder: 0,
+      l10ns: {},
+    },
+    { qid: 12, title: 'SQ002', relevance: '', sortOrder: 1, l10ns: {} },
+  ]
+
+  afterEach(() => {
+    queryClient.removeQueries({ queryKey: relevanceKey, exact: true })
+  })
+
+  const renderOptions = async ({
+    questionThemeName = getQuestionTypeInfo().MULTIPLE_CHOICE.theme,
+    children = subquestions,
+    isRelevanceVisible = true,
+    isFocused = true,
+    handleChildRelevanceUpdate = jest.fn(),
+  } = {}) => {
+    queryClient.setQueryData(relevanceKey, isRelevanceVisible)
+    await renderWithProviders(
+      <OptionQuestionEditMode
+        question={{ qid: 1, questionThemeName, attributes: {} }}
+        isFocused={isFocused}
+        handleChildAdd={jest.fn()}
+        handleOnChildDragEnd={jest.fn()}
+        handleChildDelete={jest.fn()}
+        handleChildLUpdate={jest.fn()}
+        language="en"
+        handleChildCodeUpdate={jest.fn()}
+        handleChildAssessmentValueUpdate={jest.fn()}
+        handleChildRelevanceUpdate={handleChildRelevanceUpdate}
+        _children={children}
+      />
+    )
+  }
+
+  test('shows the relevance of each subquestion when turned on', async () => {
+    await renderOptions()
+
+    expect(
+      screen.getByRole('textbox', {
+        name: /^Relevance equation for SQ001\b/,
+      })
+    ).toHaveValue('Q1 == "Y"')
+    expect(
+      screen.getByRole('textbox', {
+        name: /^Relevance equation for SQ002\b/,
+      })
+    ).toHaveValue('')
+  })
+
+  test('hides the relevance when turned off', async () => {
+    await renderOptions({ isRelevanceVisible: false })
+
+    expect(
+      screen.queryByRole('textbox', { name: /Relevance equation/ })
+    ).not.toBeInTheDocument()
+  })
+
+  test('hides the relevance from users who may not edit the question', async () => {
+    await renderOptions({ isFocused: false })
+
+    expect(
+      screen.queryByRole('textbox', { name: /Relevance equation/ })
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Relevance equation')).not.toBeInTheDocument()
+  })
+
+  test('never shows a relevance for answer options', async () => {
+    await renderOptions({
+      questionThemeName: getQuestionTypeInfo().SINGLE_CHOICE_LIST_RADIO.theme,
+      children: [{ aid: 1, code: 'A1', sortOrder: 0, l10ns: {} }],
+    })
+
+    expect(
+      screen.queryByRole('textbox', { name: /Relevance equation/ })
+    ).not.toBeInTheDocument()
+  })
+
+  test('passes a changed relevance with the position of the subquestion', async () => {
+    const handleChildRelevanceUpdate = jest.fn()
+    await renderOptions({ handleChildRelevanceUpdate })
+
+    fireEvent.change(
+      screen.getByRole('textbox', {
+        name: /^Relevance equation for SQ002\b/,
+      }),
+      { target: { value: '0' } }
+    )
+
+    expect(handleChildRelevanceUpdate).toHaveBeenCalledWith({
+      newRelevance: '0',
+      childIndex: 1,
+      childArray: subquestions,
+    })
+  })
+})
+
+describe('OptionQuestionEditMode add button', () => {
+  const answers = [
+    { aid: 1, code: 'A1', sortOrder: 0, l10ns: { en: { answer: 'One' } } },
+    { aid: 2, code: 'A2', sortOrder: 1, l10ns: { en: { answer: 'Two' } } },
+  ]
+
+  // isFocused is only true when the question is focused and the user may
+  // update the survey content (see QuestionBody)
+  const renderEditMode = (isFocused) =>
+    renderWithProviders(
+      <OptionQuestionEditMode
+        question={{
+          questionThemeName:
+            getQuestionTypeInfo().SINGLE_CHOICE_LIST_RADIO.theme,
+        }}
+        isFocused={isFocused}
+        language="en"
+        _children={answers}
+        handleChildLUpdate={jest.fn()}
+        handleChildAdd={jest.fn()}
+        handleOnChildDragEnd={jest.fn()}
+        handleChildDelete={jest.fn()}
+        handleChildCodeUpdate={jest.fn()}
+        handleChildAssessmentValueUpdate={jest.fn()}
+      />
+    )
+
+  test('Should be hidden without survey content update permission', async () => {
+    await renderEditMode(false)
+
+    expect(screen.queryByTestId('add-child-button')).toBeNull()
+  })
+
+  test('Should be shown with survey content update permission', async () => {
+    await renderEditMode(true)
+
+    expect(screen.getByRole('button', { name: 'Add answer' })).toBeEnabled()
   })
 })

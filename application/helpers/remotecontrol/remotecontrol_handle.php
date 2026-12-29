@@ -515,6 +515,10 @@ class remotecontrol_handle
                         $aSurveyData['owner_id'] = $ownerId;
                     }
                 }
+                // Moving the survey to another group can give other users access to it, see Survey::canChangeSurveyGroup()
+                if (array_key_exists('gsid', $aSurveyData) && !$oSurvey->canChangeSurveyGroup()) {
+                    unset($aSurveyData['gsid']);
+                }
                 unset($aSurveyData['active']);
                 unset($aSurveyData['language']);
                 unset($aSurveyData['additional_languages']);

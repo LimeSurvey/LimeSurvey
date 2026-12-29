@@ -185,14 +185,21 @@ class SurveymenuEntries extends LSActiveRecord
     /**
      * Checks whether the current user has the permission required by this menu entry.
      * A global permission is checked globally, any other one on the given survey.
-     * Entries without a permission are always allowed.
+     * Entries without a permission are always allowed. The theme options entry
+     * also accepts the global theme update permission, as its page does.
      *
      * @param int|null $iSurveyId Survey to check a survey permission on; without it, survey permissions are not checked
-     * @return bool
+     * @return bool Whether the current user may see the entry.
      */
     public function userHasPermission($iSurveyId = null)
     {
         if (empty($this->permission) || empty($this->permission_grade)) {
+            return true;
+        }
+        if (
+            $this->name === 'theme_options'
+            && Permission::model()->hasGlobalPermission('templates', 'update')
+        ) {
             return true;
         }
         if (array_key_exists($this->permission, Permission::getGlobalBasePermissions())) {
@@ -324,18 +331,22 @@ class SurveymenuEntries extends LSActiveRecord
     }
 
     /**
-     * Return menu icon
-     * @param $data
+     * Returns the HTML of the menu icon of a menu entry, with the icon name as its accessible name.
+     * @param SurveymenuEntries $data the menu entry
+     * @return string the icon HTML, empty if the entry has no icon type
      **/
     public static function returnMenuIcon($data)
     {
         switch ($data->menu_icon_type) {
             case 'fontawesome':
-                return "<i class='fa fa-" . CHtml::encode($data->menu_icon) . "'></i>";
+                return "<i class='fa fa-" . CHtml::encode($data->menu_icon) . "' role='img' aria-label='" . CHtml::encode($data->menu_icon) . "'></i>";
             case 'image':
-                return '<img width="60px" src="' . CHtml::encode($data->menu_icon) . '" />';
+                // The alternative text names the icon (file name without path, extension, query and fragment), like the icon name of the font icons
+                $imagePath = parse_url((string) $data->menu_icon, PHP_URL_PATH);
+                $imageName = pathinfo(is_string($imagePath) ? $imagePath : (string) $data->menu_icon, PATHINFO_FILENAME);
+                return '<img width="60px" src="' . CHtml::encode($data->menu_icon) . '" alt="' . CHtml::encode($imageName) . '" />';
             case 'remix':
-                return "<i class='icon " . CHtml::encode($data->menu_icon) . "'></i>";
+                return "<i class='icon " . CHtml::encode($data->menu_icon) . "' role='img' aria-label='" . CHtml::encode($data->menu_icon) . "'></i>";
             case '':
                 return "";
             default:
@@ -499,7 +510,7 @@ class SurveymenuEntries extends LSActiveRecord
             ],
             [
                 'name'   => 'user_id',
-                'value'  => '$data->user_id ? CHtml::encode($data->user->full_name) : "<i class=\'ri-subtract-fill\'></i>"',
+                'value'  => '$data->user_id ? CHtml::encode($data->user->full_name) : "<i class=\'ri-subtract-fill\' role=\'img\' aria-label=\'" . gT("None") . "\'></i>"',
                 'type'   => 'raw',
                 'filter' => $this->getUserOptions()
             ],

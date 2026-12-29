@@ -135,7 +135,9 @@ abstract class PKCS1 extends PKCS
            implementation are part of the standard, as well.
 
            * OpenSSL is the de facto standard.  It's utilized by OpenSSH and other projects */
-        if (preg_match('#DEK-Info: (.+),(.+)#', $key, $matches)) {
+        // anchored like the Proc-Type / DEK-Info removal below; unanchored, a line with lots of
+        // "DEK-Info: "s and no comma took quadratic time on PHP < 7.2 or without PCRE's JIT
+        if (preg_match('#^DEK-Info: (.+),(.+)#m', $key, $matches)) {
             $iv = Strings::hex2bin(trim($matches[2]));
             // remove the Proc-Type / DEK-Info sections as they're no longer needed
             $key = preg_replace('#^(?:Proc-Type|DEK-Info): .*#m', '', $key);
@@ -172,7 +174,7 @@ abstract class PKCS1 extends PKCS
      */
     protected static function wrapPrivateKey($key, $type, $password, array $options = [])
     {
-        if (empty($password) || !is_string($password)) {
+        if (!is_string($password) || $password === '') {
             return "-----BEGIN $type PRIVATE KEY-----\r\n" .
                    chunk_split(Strings::base64_encode($key), 64) .
                    "-----END $type PRIVATE KEY-----";

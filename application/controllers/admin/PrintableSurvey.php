@@ -638,6 +638,8 @@ class PrintableSurvey extends SurveyCommonAction
                                 $rowAnswer = $dearow->answerl10ns[$sLanguageCode]->answer;
                                 if (isset($optCategorySeparator)) {
                                     list($category, $answer) = explode($optCategorySeparator, (string) $dearow->answerl10ns[$sLanguageCode]->answer);
+                                    $category = viewHelper::encodedPlainText($category);
+                                    $answer = viewHelper::encodedPlainText($answer);
 
                                     if ($category != '') {
                                         $rowAnswer = "($category) $answer " . self::addsgqacode("(" . $dearow['code'] . ")");

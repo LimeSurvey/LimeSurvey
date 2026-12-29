@@ -3,10 +3,12 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import { applyAdminThemeTokens } from './helpers/adminThemeTokens'
 import { applyAppearanceMode } from './helpers/appearanceMode'
+import { initAuthFromCookie } from './helpers/authState'
 import reportWebVitals from './reportWebVitals'
 
 applyAppearanceMode()
 applyAdminThemeTokens()
+initAuthFromCookie()
 
 const root = ReactDOM.createRoot(document.getElementById('root'))
 root.render(<App />)

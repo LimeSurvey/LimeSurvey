@@ -84,6 +84,22 @@ describe('OperationsBuffer', () => {
       .create({ questionGroup: {}, questionGroupL10n: {} })
   })
 
+  test('keepQueuedOperations should drop the operations that left the buffer', () => {
+    operationBuffer.addOperation(operation)
+    operationBuffer.addOperation(operation3)
+    // A save waits with both: One of them is removed meanwhile
+    const waiting = operationBuffer.getOperations()
+    operationBuffer.removeOperation(
+      operation3.id,
+      operation3.op,
+      operation3.entity
+    )
+
+    expect(
+      operationBuffer.keepQueuedOperations(waiting).map((op) => op.id)
+    ).toEqual([operation.id])
+  })
+
   test('constructor should initialize with an empty array', () => {
     expect(operationBuffer.getOperations()).toEqual([])
   })

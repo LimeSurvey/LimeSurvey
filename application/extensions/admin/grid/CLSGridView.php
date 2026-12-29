@@ -158,7 +158,7 @@ class CLSGridView extends TbGridView
         $pager = ob_get_clean();
         $prefix = '<div class="' . $this->pagerCssClass . '">';
         if (strpos($pager, $prefix) === 0) {
-            $label = empty($this->lsCaption) ? gT('Pagination') : sprintf(gT('Pagination: %s'), $this->lsCaption);
+            $label = empty($this->lsCaption) ? gT('Pagination', 'unescaped') : sprintf(gT('Pagination: %s', 'unescaped'), $this->lsCaption);
             $pager = '<nav class="' . $this->pagerCssClass . '" aria-label="' . CHtml::encode($label) . '">'
                 . substr($pager, strlen($prefix), -strlen('</div>')) . '</nav>';
         }

@@ -124,6 +124,14 @@ const checkHasAccessArchivedTokens = () => {
 
 /**
  * Handles change of survey access mode
+ * @param {Object} params The survey, the modes and the callbacks of the change.
+ * @param {boolean} [params.showMessage=true] Whether to show the hint about
+ *   the participants, e.g. not when only a queued switch is taken back.
+ * @param {boolean} [params.restoredHasTokens] Whether the survey had a
+ *   participant table before the queued switch that is taken back: It has
+ *   it again, as nothing changed on the server.
+ * @returns {boolean} Whether the switch is shown: Not if the save queue
+ *   refused it, e.g. without the permission it needs.
  */
 export const handleSurveyAccessModeChange = ({
   survey,
@@ -134,22 +142,30 @@ export const handleSurveyAccessModeChange = ({
   createBufferOperation,
   addToBuffer,
   update,
+  showMessage = true,
+  restoredHasTokens,
 }) => {
   const isSwitchingToClosed = newAccessMode.value === ACCESS_MODES.CLOSED
   const isSwitchingToOpen = newAccessMode.value === ACCESS_MODES.OPEN_TO_ALL
   const hasAccessTokens = checkHasAccessTokens()
   const hasArchivedAccessTokens = checkHasAccessArchivedTokens()
 
-  if (!newAccessMode || newAccessMode.value === currentSurveyAccessMode) return
-
-  onSurveyAccessModeChange(newAccessMode.value)
-  setSelectedAccessMode(newAccessMode.key)
+  if (!newAccessMode || newAccessMode.value === currentSurveyAccessMode) {
+    return false
+  }
 
   const operation = createBufferOperation(survey.sid).accessMode().update({
     accessMode: newAccessMode.value,
   })
 
-  addToBuffer(operation)
+  // Refused, e.g. without the permission: The survey keeps its access mode
+  // on the server, so the screen keeps it as well
+  if (addToBuffer(operation) === false) {
+    return false
+  }
+
+  onSurveyAccessModeChange(newAccessMode.value)
+  setSelectedAccessMode(newAccessMode.key)
   survey.access_mode = newAccessMode.value
 
   const message = getAccessModeChangeMessage({
@@ -160,7 +176,9 @@ export const handleSurveyAccessModeChange = ({
     hasArchivedAccessTokens,
   })
 
-  if (isSwitchingToClosed && !survey.hasTokens) {
+  if (restoredHasTokens !== undefined) {
+    survey.hasTokens = restoredHasTokens
+  } else if (isSwitchingToClosed && !survey.hasTokens) {
     survey.hasTokens = true
   } else if (isSwitchingToOpen && !hasAccessTokens) {
     survey.hasTokens = false
@@ -168,7 +186,7 @@ export const handleSurveyAccessModeChange = ({
 
   update({ ...survey })
 
-  if (message) {
+  if (message && showMessage) {
     Toast({
       message,
       'position': 'top-center',
@@ -179,4 +197,6 @@ export const handleSurveyAccessModeChange = ({
       'data-testid': 'toast-access-mode-changed',
     })
   }
+
+  return true
 }

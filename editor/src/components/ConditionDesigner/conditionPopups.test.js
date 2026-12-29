@@ -31,7 +31,8 @@ import {
 jest.unmock('sweetalert2')
 jest.unmock('sweetalert2-react-content')
 
-const mockAddToBuffer = jest.fn()
+// Queued, as with every permission
+const mockAddToBuffer = jest.fn(() => true)
 const mockUpdate = jest.fn()
 
 jest.mock('react-router-dom', () => ({
@@ -45,6 +46,11 @@ jest.mock('hooks', () => ({
   useSurvey: () => ({ update: mockUpdate }),
   useFocused: () => ({ focused: { qid: 11 } }),
   useExpressionScriptValidation: () => jest.fn(),
+  // Rendered without a QueryClient: The user has every survey permission
+  useAppState: (key, initValue) =>
+    key.startsWith('has_survey_')
+      ? [true, jest.fn()]
+      : jest.requireActual('hooks').useAppState(key, initValue),
 }))
 
 // CodeMirror can't be typed into in jsdom. Mock the defining file only:
@@ -253,6 +259,20 @@ describe('condition popups', () => {
     expect(questionGroups[1].questions[0].relevance).toBe(question.relevance)
   })
 
+  it('keeps the scenario on the screen when the save queue refuses its deletion', async () => {
+    const question = createQuestion()
+    setCachedQuestionGroups([{ gid: 1, questions: [question] }])
+    const { container } = render(
+      <ScenarioList question={question} setScenarioToPatch={jest.fn()} />
+    )
+    await openDeleteScenarioPopup(container)
+    mockAddToBuffer.mockReturnValueOnce(false)
+    await confirmDeleteScenario()
+
+    expect(mockAddToBuffer).toHaveBeenCalledTimes(1)
+    expect(mockUpdate).not.toHaveBeenCalled()
+  })
+
   it('does not delete a scenario that a refresh removed while the popup was open', async () => {
     const question = createQuestion()
     setCachedQuestionGroups([{ gid: 1, questions: [question] }])
@@ -358,6 +378,81 @@ describe('condition popups', () => {
     // The user confirmed overwriting the scenarios, not the new script
     expect(mockAddToBuffer).not.toHaveBeenCalled()
     expect(mockUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('applying in the expression popup', () => {
+  afterEach(async () => {
+    await act(async () => SwalAlert.close())
+    queryClient.removeQueries({ queryKey: [STATES.SURVEY] })
+    jest.clearAllMocks()
+  })
+
+  /**
+   * Opens the popup of a question without scenarios and applies a new script.
+   * @returns {Promise<void>} Resolves after applying.
+   */
+  const applyNewScript = async () => {
+    const question = { ...createQuestion(), scenarios: [] }
+    setCachedQuestionGroups([{ gid: 1, questions: [question] }])
+    const { container } = render(<QuestionPanel question={question} />)
+    const editor = await openEditorPopup(container)
+    fireEvent.change(editor, { target: { value: 'Q1 == "B"' } })
+    await act(async () => {
+      fireEvent.click(
+        document.querySelector('.condition-designer-overlay-primary-button')
+      )
+    })
+  }
+
+  it('closes the popup once the script is queued', async () => {
+    await applyNewScript()
+
+    expect(mockAddToBuffer).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(getVisiblePopup()).toBeNull())
+  })
+
+  // The confirmation replaced the editor popup: It is shown again
+  it('shows the editor with the draft again when the confirmed script is refused', async () => {
+    mockAddToBuffer.mockReturnValueOnce(false)
+    const question = createQuestion()
+    setCachedQuestionGroups([{ gid: 1, questions: [question] }])
+    const { container } = render(<QuestionPanel question={question} />)
+    await openOverwriteConfirmation(container)
+
+    await confirmOverwrite()
+
+    expect(mockUpdate).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-testid="expression-script-editor"]')
+      ).toHaveValue('Q1 == "B"')
+    )
+    expect(getVisiblePopup()).toHaveClass(CONDITION_POPUP_CLASS)
+  })
+
+  it('closes the confirmation once the confirmed script is queued', async () => {
+    const question = createQuestion()
+    setCachedQuestionGroups([{ gid: 1, questions: [question] }])
+    const { container } = render(<QuestionPanel question={question} />)
+    await openOverwriteConfirmation(container)
+
+    await confirmOverwrite()
+
+    expect(mockAddToBuffer).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(getVisiblePopup()).toBeNull())
+  })
+
+  // E.g. without the permission: The user keeps the draft
+  it('keeps the popup open with the draft when the script is refused', async () => {
+    mockAddToBuffer.mockReturnValueOnce(false)
+
+    await applyNewScript()
+
+    expect(mockUpdate).not.toHaveBeenCalled()
+    expect(
+      document.querySelector('[data-testid="expression-script-editor"]')
+    ).toHaveValue('Q1 == "B"')
   })
 })
 
@@ -470,6 +565,33 @@ describe('saving a scenario', () => {
     // No delete is queued, and the new condition is not reset
     expect(mockAddToBuffer).not.toHaveBeenCalled()
     expect(mockUpdate).not.toHaveBeenCalled()
+  })
+
+  it('queues nothing and keeps the draft open when a change would be refused', () => {
+    const question = { qid: 11, relevance: '1', scenarios: [] }
+    setCachedQuestionGroups([{ gid: 1, questions: [question] }])
+    const onNavigateBack = jest.fn()
+    const { result } = renderHook(() =>
+      useConditionDesigner({
+        question,
+        scid: 1,
+        scenarioToPatch: null,
+        conditions: [createCondition()],
+        addToBuffer: mockAddToBuffer,
+        canAddToBuffer: () => false,
+        setScid: jest.fn(),
+        setConditions: jest.fn(),
+        update: mockUpdate,
+        setPendingScenarioName: jest.fn(),
+        onNavigateBack,
+      })
+    )
+
+    act(() => result.current.handleSavingScenario())
+
+    expect(mockAddToBuffer).not.toHaveBeenCalled()
+    expect(mockUpdate).not.toHaveBeenCalled()
+    expect(onNavigateBack).not.toHaveBeenCalled()
   })
 
   it('keeps a cleared scenario number empty instead of scenario 0', () => {

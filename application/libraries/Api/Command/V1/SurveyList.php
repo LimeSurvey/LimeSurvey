@@ -4,6 +4,7 @@ namespace LimeSurvey\Api\Command\V1;
 
 use Survey;
 use LimeSurvey\Api\Command\V1\Transformer\Output\TransformerOutputSurvey;
+use LimeSurvey\Api\Command\V1\SurveyDetail\SurveyDataPermissionFilter;
 use LimeSurvey\Api\Command\{
     CommandInterface,
     Request\Request,
@@ -20,18 +21,21 @@ class SurveyList implements CommandInterface
     protected Survey $survey;
     protected TransformerOutputSurvey $transformerOutputSurvey;
     protected ResponseFactory $responseFactory;
+    protected SurveyDataPermissionFilter $surveyDataPermissionFilter;
 
     /**
-     * Constructor
+     * Creates the survey list command.
      *
-     * @param TransformerOutputSurvey $transformerOutputSurvey
-     * @param FactoryInterface $diFactory
-     * @param ResponseFactory $responseFactory
+     * @param TransformerOutputSurvey $transformerOutputSurvey Transforms each survey.
+     * @param FactoryInterface $diFactory Creates the survey search model.
+     * @param ResponseFactory $responseFactory Builds the command response.
+     * @param SurveyDataPermissionFilter $surveyDataPermissionFilter Removes what the user may not see.
      */
     public function __construct(
         TransformerOutputSurvey $transformerOutputSurvey,
         FactoryInterface $diFactory,
-        ResponseFactory $responseFactory
+        ResponseFactory $responseFactory,
+        SurveyDataPermissionFilter $surveyDataPermissionFilter
     ) {
         $this->survey = $diFactory->make(
             Survey::class,
@@ -39,13 +43,15 @@ class SurveyList implements CommandInterface
         );
         $this->transformerOutputSurvey = $transformerOutputSurvey;
         $this->responseFactory = $responseFactory;
+        $this->surveyDataPermissionFilter = $surveyDataPermissionFilter;
     }
 
     /**
-     * Run survey list command
+     * Returns a page of the surveys the user may see, each only with what the
+     * user may see of it.
      *
-     * @param Request $request
-     * @return Response
+     * @param Request $request The request, with the page and the page size.
+     * @return Response The response with the surveys.
      */
     public function run(Request $request)
     {
@@ -60,6 +66,11 @@ class SurveyList implements CommandInterface
 
         $data = $this->transformerOutputSurvey
             ->transformAll($dataProvider->getData());
+        // Each survey costs a few permission lookups, unless the user is a superadmin
+        $data = array_map(
+            fn(array $survey) => $this->surveyDataPermissionFilter->filter($survey, (int) $survey['sid']),
+            $data
+        );
 
         return $this->responseFactory
             ->makeSuccess(['surveys' => $data]);

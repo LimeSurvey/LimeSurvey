@@ -125,7 +125,15 @@ if (typeof PreviewModalScript === 'function') {
           if(/modal/.test(this.options.viewType)){
               $(this.modalItem).on('hide.bs.modal', ()=>{ this.onModalClosed();});
               $(this.modalItem).on('shown.bs.modal', ()=>{ this.onModalShown();});
-              $(`.selector__Item--select-${this.widgetsJsName}:not(.disabled)`).on('click', (ev)=>{this.selectItemClick(ev);});
+              $(`.selector__Item--select-${this.widgetsJsName}:not(.disabled)`).on('click', (ev)=>{ev.preventDefault(); this.selectItemClick(ev);});
+              $(`.selector__Item--select-${this.widgetsJsName}[role="button"]:not(.disabled)`).on('keydown', (ev) => {
+                  if (ev.key === ' ') {
+                      ev.preventDefault();
+                      if (!(ev.originalEvent && ev.originalEvent.repeat)) {
+                          ev.currentTarget.click();
+                      }
+                  }
+              });
               $(`#selector__select-this-${this.widgetsJsName}`).on('click', () => {
                   this.options.onUpdate(this.options.value, this.options.theme, this.options.option);
                   this.modalItem.modal('hide');

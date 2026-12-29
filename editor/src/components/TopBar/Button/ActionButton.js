@@ -1,7 +1,7 @@
 import { PublishSettings } from 'components/PublishSettings/PublishSettings'
 import { Button, TooltipContainer } from 'components'
 import { getSiteUrl, getTooltipMessages, STATES } from 'helpers'
-import { useAppState } from 'hooks'
+import { useAppState, useCanViewResults } from 'hooks'
 
 export const ActionButton = ({
   className = '',
@@ -15,7 +15,12 @@ export const ActionButton = ({
   showPublishSettings = true,
 }) => {
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
+  const canViewResults = useCanViewResults()
   if (showShareActionButton) {
+    // Hidden without the permission to see the responses
+    if (!canViewResults) {
+      return null
+    }
     return (
       <TooltipContainer
         placement="bottom"

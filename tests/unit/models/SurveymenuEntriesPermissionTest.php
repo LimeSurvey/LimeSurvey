@@ -118,6 +118,32 @@ class SurveymenuEntriesPermissionTest extends TestBaseClass
     }
 
     /**
+     * The theme options entry also accepts the global theme update permission,
+     * as its page does: Users who may change a survey's theme options there
+     * see the entry for it. Without it, the entry is hidden: See
+     * testSideMenuOnlyContainsPermittedEntries. Permission answers are cached
+     * per request, so they can't both be checked here.
+     * @return void
+     */
+    public function testThemeOptionsEntryAcceptsTheGlobalThemeUpdatePermission()
+    {
+        $entry = $this->getEntry('theme_options');
+        $this->setPermission('global', 0, 'templates', ['read_p' => 1, 'update_p' => 1]);
+        $this->assertTrue($entry->userHasPermission($this->survey->sid));
+        // Not the other entries of the survey settings update permission
+        $this->assertFalse($this->getEntry('presentation')->userHasPermission($this->survey->sid));
+
+        \Yii::import('ext.admin.survey.SurveySidemenuWidget.SurveySidemenuWidget');
+        $widget = new \SurveySidemenuWidget();
+        $widget->sid = $this->survey->sid;
+        $widget->surveyEntry = \SurveymenuEntries::model();
+        $this->assertSame(
+            [$entry->menu_title],
+            array_column($widget->getSideMenu()['presentation'], 'name')
+        );
+    }
+
+    /**
      * Gets a default survey menu entry by name.
      * @param string $name
      * @return \SurveymenuEntries
@@ -131,15 +157,28 @@ class SurveymenuEntriesPermissionTest extends TestBaseClass
 
     /**
      * Adds a survey permission on the test survey for the test user.
-     * @param string $permissionName
+     * @param string $permissionName The survey permission, e.g. tokens.
      * @param array $crud CRUD columns to set, e.g. ['read_p' => 1]
      * @return void
      */
     private function setSurveyPermission($permissionName, array $crud)
     {
+        $this->setPermission('survey', $this->survey->sid, $permissionName, $crud);
+    }
+
+    /**
+     * Adds a permission for the test user.
+     * @param string $entity The entity, e.g. survey or global.
+     * @param int $entityId The entity's id, 0 for a global permission.
+     * @param string $permissionName The permission, e.g. templates.
+     * @param array $crud CRUD columns to set, e.g. ['read_p' => 1]
+     * @return void
+     */
+    private function setPermission($entity, $entityId, $permissionName, array $crud)
+    {
         $permission = new \Permission();
-        $permission->entity = 'survey';
-        $permission->entity_id = $this->survey->sid;
+        $permission->entity = $entity;
+        $permission->entity_id = $entityId;
         $permission->uid = $this->user->uid;
         $permission->permission = $permissionName;
         foreach (['create_p', 'read_p', 'update_p', 'delete_p', 'import_p', 'export_p'] as $column) {

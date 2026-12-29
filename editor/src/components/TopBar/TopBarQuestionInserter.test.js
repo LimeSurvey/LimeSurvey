@@ -3,17 +3,23 @@ import userEvent from '@testing-library/user-event'
 import { cloneDeep } from 'lodash'
 
 import surveyData from 'helpers/data/survey-detail.json'
+import { STATES } from 'helpers/constants/constants'
 import { TopBarQuestionInserter } from './TopBarQuestionInserter'
 
 let mockSurvey = {}
 const mockUpdate = jest.fn()
 const mockAddToBuffer = jest.fn()
 
+// The permissions a test takes away: All others are granted
+let mockRevokedPermissions = []
+
 // Mock the defining files, not the hooks barrel
 jest.mock('hooks/useAppState', () => ({
   // The permissions are loaded independently of the survey
   useAppState: (key, initValue) => [
-    key === 'has_survey_update_permission' ? true : initValue,
+    key.startsWith('has_survey_')
+      ? !mockRevokedPermissions.includes(key)
+      : initValue,
     jest.fn(),
   ],
 }))
@@ -32,6 +38,7 @@ describe('TopBarQuestionInserter', () => {
 
   beforeEach(() => {
     global.t = (text) => text
+    mockRevokedPermissions = []
     mockUpdate.mockReset()
     mockAddToBuffer.mockReset()
   })
@@ -72,6 +79,34 @@ describe('TopBarQuestionInserter', () => {
       expect(screen.getByTestId('question-type-listradio')).not.toHaveClass(
         'disabled'
       )
+    })
+
+    test('Should add a question group', async () => {
+      await userEvent.click(screen.getByText('Add question group'))
+
+      expect(mockUpdate).toHaveBeenCalled()
+      expect(mockAddToBuffer).toHaveBeenCalled()
+    })
+  })
+
+  describe('Without the permission to add survey content', () => {
+    beforeEach(() => {
+      mockRevokedPermissions = [STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION]
+      mockSurvey = cloneDeep(surveyData.survey)
+      render(<TopBarQuestionInserter surveyID={surveyData.survey.sid} />)
+    })
+
+    test('Should hide adding a question group', () => {
+      expect(screen.queryByText('Add question group')).toBeNull()
+    })
+  })
+
+  describe('With the permission to add survey content only', () => {
+    beforeEach(() => {
+      // Adding a group needs the create permission, not the update one
+      mockRevokedPermissions = [STATES.HAS_SURVEY_UPDATE_PERMISSION]
+      mockSurvey = cloneDeep(surveyData.survey)
+      render(<TopBarQuestionInserter surveyID={surveyData.survey.sid} />)
     })
 
     test('Should add a question group', async () => {

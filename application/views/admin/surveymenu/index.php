@@ -17,12 +17,12 @@ echo viewHelper::getViewTestTag('surveyMenus');
     <div class="col-12">
         <!-- Tabs -->
         <ul class="nav nav-tabs" id="menueslist" role="tablist">
-            <li class="nav-item">
+            <li class="nav-item" role="presentation">
                 <a id="menueslist-tab-surveymenues" class="nav-link active" role="tab" data-bs-toggle="tab" href="#surveymenues" aria-controls="surveymenues" aria-selected="true" tabindex="0">
                     <?php eT('Survey menus'); ?>
                 </a>
             </li>
-            <li class="nav-item">
+            <li class="nav-item" role="presentation">
                 <a id="menueslist-tab-surveymenuentries" class="nav-link" role="tab" data-bs-toggle="tab" href="#surveymenuentries" aria-controls="surveymenuentries" aria-selected="false" tabindex="-1">
                     <?php eT('Survey menu entries'); ?>
                 </a>
@@ -75,7 +75,8 @@ echo viewHelper::getViewTestTag('surveyMenus');
 <input type="hidden" id="surveymenu_open_url_selected_entry" value="0"/>
 <!-- modal! -->
 
-<div class="modal fade" id="editcreatemenu" tabindex="-1" role="dialog">
+<?php // The title is part of the form loaded by ajax (_form.php) ?>
+<div class="modal fade" id="editcreatemenu" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="editcreatemenu-title editcreatemenu-title-dialogsr">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
         </div>

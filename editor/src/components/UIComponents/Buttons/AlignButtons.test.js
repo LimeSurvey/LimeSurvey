@@ -57,3 +57,21 @@ describe('AlignButtons', () => {
     expect(output.innerHTML).toBe('right')
   })
 })
+
+describe('AlignButtons when disabled', () => {
+  test('Should announce the buttons as unavailable and skip them with Tab', async () => {
+    await renderWithProviders(
+      <AlignButtons value="left" update={jest.fn()} disabled={true} />
+    )
+
+    ;['left-align-btn', 'center-align-btn', 'right-align-btn'].forEach(
+      (testId) => {
+        expect(screen.getByTestId(testId)).toHaveAttribute(
+          'aria-disabled',
+          'true'
+        )
+        expect(screen.getByTestId(testId)).toHaveAttribute('tabindex', '-1')
+      }
+    )
+  })
+})

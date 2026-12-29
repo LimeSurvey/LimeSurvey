@@ -76,21 +76,25 @@ class SurveyAggregateService
     }
 
     /**
-     * Update
+     * Saves the survey's general settings, and its language settings when the
+     * input contains any, then refreshes the expression and theme caches.
      *
-     * @param int $surveyId
-     * @param array $input
-     * @return array
-     * @throws NotFoundException
-     * @throws PermissionDeniedException
-     * @throws PersistErrorException
+     * @param int $surveyId The survey to update.
+     * @param array $input The changed settings, with language settings keyed by language code.
+     * @return array The meta data of the general settings update.
+     * @throws NotFoundException If the survey doesn't exist.
+     * @throws PermissionDeniedException If the user may not change the settings or the texts in the input.
+     * @throws PersistErrorException If saving fails.
      */
     public function update($surveyId, $input)
     {
-        $this->languageSettings->update(
-            $surveyId,
-            $input
-        );
+        // Only language settings need the survey text elements permission
+        if ($this->languageSettings->hasLanguageSettingsData($surveyId, $input)) {
+            $this->languageSettings->update(
+                $surveyId,
+                $input
+            );
+        }
 
         $meta = $this->generalSettings->update(
             $surveyId,

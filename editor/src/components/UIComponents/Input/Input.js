@@ -1,12 +1,14 @@
+import classNames from 'classnames'
 import { useEffect, useRef } from 'react'
 import { Form } from 'react-bootstrap'
 
-import { useAppState } from 'hooks'
-import { STATES } from 'helpers'
-import { getTooltipMessages } from 'helpers/options'
+import { useFieldLock } from 'hooks/useFieldLock'
 
 import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
 import { SettingLabel, useSettingLabelIds } from '../SettingLabel/SettingLabel'
+
+// Input types whose value readOnly doesn't lock
+const TYPES_WITHOUT_READ_ONLY = ['checkbox', 'radio', 'range', 'color', 'file']
 
 export const Input = ({
   value = null,
@@ -27,6 +29,7 @@ export const Input = ({
   paddinRight = '40px',
   paddingLeft = '40px',
   disabled = false,
+  readOnly = false,
   max = Infinity,
   min = -Infinity,
   className = '',
@@ -50,19 +53,22 @@ export const Input = ({
   const settingIds = useSettingLabelIds(helpText || labelTooltip)
   const inputId = id || settingIds.fieldId
   const inputRef = inputRefProp ? inputRefProp : useRef(null)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
-
-  const permissionDisabled =
-    (!hasSurveyUpdatePermission && noPermissionDisabled) || noAccessDisabled
-  const inputDisabled = activeDisabled || disabled || permissionDisabled
-
-  const toolTip = activeDisabled
-    ? getTooltipMessages().ACTIVE_DISABLED
-    : permissionDisabled
-      ? getTooltipMessages().NO_PERMISSION
-      : ''
+  const {
+    isDisabled: inputLocked,
+    isReadOnly,
+    toolTip,
+  } = useFieldLock({
+    activeDisabled,
+    disabled,
+    noPermissionDisabled,
+    noAccessDisabled,
+  })
+  // Locked only for a missing permission, or only shown: Read-only keeps the
+  // text copyable. Browsers ignore readOnly on these types, so they stay disabled
+  const canBeReadOnly = !TYPES_WITHOUT_READ_ONLY.includes(type)
+  const inputReadOnly =
+    canBeReadOnly && (isReadOnly || (readOnly && !inputLocked))
+  const inputDisabled = inputLocked && !inputReadOnly
 
   useEffect(() => {
     if (!inputRef?.current) {
@@ -123,10 +129,11 @@ export const Input = ({
             helpId={settingIds.helpId}
           />
         )}
-        <TooltipContainer tip={toolTip} showTip={inputDisabled}>
+        <TooltipContainer tip={toolTip} showTip={inputLocked}>
           <Form.Control
             pattern="[A-Z0-9]+"
             disabled={inputDisabled}
+            readOnly={inputReadOnly}
             id={inputId}
             aria-describedby={settingIds.describedBy}
             ref={inputRef}
@@ -144,9 +151,12 @@ export const Input = ({
               paddingRight: Icon && paddinRight,
               paddingLeft: leftIcons && paddingLeft,
             }}
-            className={`form-control ${
-              showClassWhenValue ? (value ? inputClass : '') : inputClass
-            }`}
+            className={classNames(
+              'form-control',
+              showClassWhenValue ? (value ? inputClass : '') : inputClass,
+              // Looks locked, though read-only keeps the text copyable
+              { 'permission-locked': inputLocked && inputReadOnly }
+            )}
             autoComplete={autoComplete ? 1 : 0}
             autoFocus={focus}
             maxLength={maxLength}
@@ -176,3 +186,6 @@ export const Input = ({
     </>
   )
 }
+
+// Shows the lock tooltip itself, so Setting doesn't add a second one
+Input.handlesLockTooltip = true
