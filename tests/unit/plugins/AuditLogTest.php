@@ -2,6 +2,9 @@
 
 namespace ls\tests;
 
+use LimeSurvey\DI;
+use LimeSurvey\Models\Services\SurveyResponseService;
+
 /**
  * Tests for the AuditLog core plugin.
  */
@@ -211,6 +214,247 @@ class AuditLogTest extends TestBaseClass
 
         \Survey::model()->resetCache();
         $this->deleteSurvey($surveyId);
+    }
+
+    /**
+     * A response deleted in the new survey editor is logged like one deleted in the classic response list.
+     *
+     * @return void
+     */
+    public function testResponseDeletionInNewEditorIsLogged()
+    {
+        [$surveyId, $responseId] = $this->importSurveyWithResponse('Great support');
+        $lastLogId = $this->getLastLogId();
+
+        DI::getContainer()->get(SurveyResponseService::class)->delete($surveyId, [$responseId]);
+
+        $this->assertNull(\Response::model($surveyId)->findByPk($responseId));
+        $rows = $this->getLogRowsAfter($lastLogId);
+        $this->assertCount(1, $rows);
+        $this->assertSame('responses_' . $surveyId, $rows[0]['entity']);
+        $this->assertSame((string) $responseId, $rows[0]['entityid']);
+        $this->assertSame('delete', $rows[0]['action']);
+        $this->assertSame('1', (string) $rows[0]['uid']);
+        $this->assertContains('Great support', json_decode($rows[0]['oldvalues'], true));
+
+        $this->deleteSurvey($surveyId);
+    }
+
+    /**
+     * A response edited in the new survey editor is logged with the edited answer only.
+     *
+     * @dataProvider editedAnswers
+     * @param string|null $oldAnswer The answer before the edit
+     * @param string|null $newAnswer The answer after the edit
+     * @return void
+     */
+    public function testResponseUpdateInNewEditorLogsTheEditedAnswer($oldAnswer, $newAnswer)
+    {
+        [$surveyId, $responseId, $column] = $this->importSurveyWithResponse($oldAnswer);
+        $lastLogId = $this->getLastLogId();
+
+        DI::getContainer()->get(SurveyResponseService::class)->update($surveyId, $responseId, [$column => $newAnswer]);
+
+        $this->assertSame($newAnswer, \Response::model($surveyId)->findByPk($responseId)->$column);
+        $rows = $this->getLogRowsAfter($lastLogId);
+        $this->assertCount(1, $rows);
+        $this->assertSame('responses_' . $surveyId, $rows[0]['entity']);
+        $this->assertSame((string) $responseId, $rows[0]['entityid']);
+        $this->assertSame('update', $rows[0]['action']);
+        $this->assertSame('1', (string) $rows[0]['uid']);
+        $this->assertSame($column, $rows[0]['fields']);
+        $this->assertSame([$column => $oldAnswer], json_decode($rows[0]['oldvalues'], true));
+        $this->assertSame([$column => $newAnswer], json_decode($rows[0]['newvalues'], true));
+
+        $this->deleteSurvey($surveyId);
+    }
+
+    /**
+     * Provides the edits made to the answer of a text question.
+     *
+     * @return array[] Old and new answer
+     */
+    public function editedAnswers(): array
+    {
+        return [
+            'text' => ['Great support', 'Great support, thank you'],
+            'phone number without its leading zero' => ['01701234567', '1701234567'],
+            'answer added' => [null, '0'],
+            'answer removed' => ['-1,5', null],
+        ];
+    }
+
+    /**
+     * Saving a response in the new survey editor without a change is not logged.
+     *
+     * @return void
+     */
+    public function testUnchangedResponseUpdateInNewEditorIsNotLogged()
+    {
+        [$surveyId, $responseId, $column] = $this->importSurveyWithResponse('Great support');
+        $lastLogId = $this->getLastLogId();
+
+        DI::getContainer()->get(SurveyResponseService::class)->update($surveyId, $responseId, [$column => 'Great support']);
+
+        $this->assertSame([], $this->getLogRowsAfter($lastLogId));
+
+        $this->deleteSurvey($surveyId);
+    }
+
+    /**
+     * An encrypted answer edited in the new survey editor is logged encrypted, and only if it was changed.
+     *
+     * @return void
+     */
+    public function testEncryptedAnswerUpdateInNewEditorIsLoggedEncrypted()
+    {
+        $oldAnswer = \LSActiveRecord::encryptSingle('Great support');
+        [$surveyId, $responseId, $column] = $this->importSurveyWithResponse($oldAnswer);
+        \Question::model()->updateAll(['encrypted' => 'Y'], 'sid = :sid', [':sid' => $surveyId]);
+        // The field map is cached and says which questions are encrypted
+        $survey = \Survey::model()->findByPk($surveyId);
+        createFieldMap($survey, 'full', true, false, $survey->language);
+        $service = DI::getContainer()->get(SurveyResponseService::class);
+        $lastLogId = $this->getLastLogId();
+
+        $service->update($surveyId, $responseId, [$column => 'Great support']);
+        $this->assertSame([], $this->getLogRowsAfter($lastLogId));
+
+        $service->update($surveyId, $responseId, [$column => 'Great support, thank you']);
+        $newAnswer = \Response::model($surveyId)->findByPk($responseId)->$column;
+        $this->assertSame('Great support, thank you', \LSActiveRecord::decryptSingle($newAnswer));
+        $rows = $this->getLogRowsAfter($lastLogId);
+        $this->assertCount(1, $rows);
+        $this->assertSame([$column => $oldAnswer], json_decode($rows[0]['oldvalues'], true));
+        $this->assertSame([$column => $newAnswer], json_decode($rows[0]['newvalues'], true));
+
+        // A removed answer is logged the way it is stored
+        $lastLogId = $this->getLastLogId();
+        $service->update($surveyId, $responseId, [$column => '']);
+        $this->assertSame('', \Response::model($surveyId)->findByPk($responseId)->$column);
+        $rows = $this->getLogRowsAfter($lastLogId);
+        $this->assertCount(1, $rows);
+        $this->assertSame([$column => $newAnswer], json_decode($rows[0]['oldvalues'], true));
+        $this->assertSame([$column => ''], json_decode($rows[0]['newvalues'], true));
+
+        $this->deleteSurvey($surveyId);
+    }
+
+    /**
+     * A number is stored with padding zeros, saving the same number in the new survey editor is not logged.
+     *
+     * @dataProvider sameNumbers
+     * @param string $number The number before the edit
+     * @param string $sameNumber The same number as entered in the editor
+     * @return void
+     */
+    public function testNumberUpdateInNewEditorIsLoggedOnlyIfChanged($number, $sameNumber)
+    {
+        self::importSurvey(self::$surveysFolder . '/limesurvey_survey_563168.lss');
+        $surveyId = (int) self::$surveyId;
+        $column = 'Q' . \Question::model()->findByAttributes(['sid' => $surveyId, 'title' => 'q1'])->qid;
+        $responseId = $this->activateSurveyWithResponse($surveyId, [$column => $number]);
+        $service = DI::getContainer()->get(SurveyResponseService::class);
+        $lastLogId = $this->getLastLogId();
+
+        $service->update($surveyId, $responseId, [$column => $sameNumber]);
+        $this->assertSame([], $this->getLogRowsAfter($lastLogId));
+
+        $service->update($surveyId, $responseId, [$column => '50']);
+        $rows = $this->getLogRowsAfter($lastLogId);
+        $this->assertCount(1, $rows);
+        $this->assertSame([$column => '50'], json_decode($rows[0]['newvalues'], true));
+
+        $this->deleteSurvey($surveyId);
+    }
+
+    /**
+     * Provides different ways to enter the same number.
+     *
+     * @return array[] Number and the same number as entered in the editor
+     */
+    public function sameNumbers(): array
+    {
+        return [
+            'unchanged' => ['5', '5'],
+            'leading zero' => ['5', '05'],
+            'negative with leading zero' => ['-5', '-05'],
+            'no digit before the point' => ['0.5', '.5'],
+            'zero' => ['0', '0.0'],
+        ];
+    }
+
+    /**
+     * Entering a multiple choice Other text in the new survey editor also ticks Other, both are logged.
+     *
+     * @return void
+     */
+    public function testOtherTextUpdateInNewEditorAlsoLogsTheTick()
+    {
+        self::importSurvey(self::$surveysFolder . '/limesurvey_survey_213203_other_checked.lss');
+        $surveyId = (int) self::$surveyId;
+        $column = 'Q' . \Question::model()->findByAttributes(['sid' => $surveyId, 'title' => 'q1'])->qid . '_Cother';
+        $responseId = $this->activateSurveyWithResponse($surveyId, []);
+        $lastLogId = $this->getLastLogId();
+
+        DI::getContainer()->get(SurveyResponseService::class)->update($surveyId, $responseId, [$column => 'By bike']);
+
+        $rows = $this->getLogRowsAfter($lastLogId);
+        $this->assertCount(1, $rows);
+        $this->assertEquals(
+            [$column => 'By bike', $column . 'checked' => 'Y'],
+            json_decode($rows[0]['newvalues'], true)
+        );
+
+        $this->deleteSurvey($surveyId);
+    }
+
+    /**
+     * Activate a survey and add a response.
+     *
+     * @param int $surveyId The survey ID
+     * @param array $answers Answers indexed by column name
+     * @return int The response ID
+     */
+    private function activateSurveyWithResponse(int $surveyId, array $answers): int
+    {
+        self::$testHelper->activateSurvey($surveyId);
+        $this->refreshResponseColumns($surveyId);
+        $response = \Response::create($surveyId);
+        $date = date('Y-m-d H:i:s');
+        $response->setAllAttributes($answers + ['startlanguage' => 'en', 'startdate' => $date, 'datestamp' => $date]);
+        $this->assertTrue($response->encryptSave());
+        return (int) $response->id;
+    }
+
+    /**
+     * Forget the known columns of a response table: a survey ID is reused by later imports, but with other questions.
+     *
+     * @param int $surveyId The survey ID
+     * @return void
+     */
+    private function refreshResponseColumns(int $surveyId): void
+    {
+        \Yii::app()->db->schema->getTable('{{responses_' . $surveyId . '}}', true);
+        \Response::model($surveyId)->refreshMetaData();
+        \SurveyDynamic::model($surveyId)->refreshMetaData();
+    }
+
+    /**
+     * Import an active survey with one text question, and set the answer of its first response.
+     *
+     * @param string|null $answer The answer to set
+     * @return array Survey ID, response ID and column name of the question
+     */
+    private function importSurveyWithResponse($answer): array
+    {
+        self::importSurvey(self::$surveysFolder . '/survey_archive_deleteResponseTest.lsa');
+        $surveyId = (int) self::$surveyId;
+        $this->refreshResponseColumns($surveyId);
+        $column = 'Q' . \Question::model()->findByAttributes(['sid' => $surveyId])->qid;
+        $responseId = (int) \Response::model($surveyId)->find(['order' => 'id'])->id;
+        \Response::model($surveyId)->updateByPk($responseId, [$column => $answer]);
+        return [$surveyId, $responseId, $column];
     }
 
     /**

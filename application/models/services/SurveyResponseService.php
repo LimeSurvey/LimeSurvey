@@ -11,6 +11,7 @@ use LimeSurvey\Models\Services\{Exception\NotFoundException,
     Exception\QuestionHasConditionsException,
     QuestionAggregateService\DeleteService,
     QuestionAggregateService\SaveService};
+use LimeSurvey\PluginManager\PluginEvent;
 use Permission;
 
 /**
@@ -29,11 +30,14 @@ class SurveyResponseService
     }
 
     /**
-     * @param $surveyId
-     * @param $rid
+     * Deletes a response and its uploaded files, and lets plugins know about it before.
+     *
+     * @param int $surveyId The survey ID
+     * @param int $rid The response ID
      * @return void
      * @throws CDbException
      * @throws NotFoundException
+     * @throws PermissionDeniedException
      * @throws PersistErrorException
      */
     public function deleteResponse($surveyId, $rid): void
@@ -53,6 +57,11 @@ class SurveyResponseService
         if (!$response) {
             throw new NotFoundException('Response not found');
         }
+
+        $event = new PluginEvent('beforeDataEntryDelete');
+        $event->set('iSurveyID', $surveyId);
+        $event->set('iResponseID', $rid);
+        App()->getPluginManager()->dispatchEvent($event);
 
         if (!$response->delete(true)) {
             throw new PersistErrorException();
@@ -82,10 +91,14 @@ class SurveyResponseService
     }
 
     /**
-     * @param int $surveyId
-     * @param $responseId
-     * @param $responseData
+     * Updates the given values of a response, and lets plugins know about it before they are saved.
+     *
+     * @param int $surveyId The survey ID
+     * @param int $responseId The response ID
+     * @param array $responseData New values indexed by the column name of the response table
+     * @return void
      * @throws NotFoundException
+     * @throws PermissionDeniedException
      * @throws PersistErrorException
      * @throws \Exception
      */
@@ -103,6 +116,15 @@ class SurveyResponseService
         }
 
         $response->setAllAttributes($responseData);
+        // Saving does this too, but plugins should already know about the tick
+        \Survey::setOtherCheckedFromText($response);
+
+        $event = new PluginEvent('beforeDataEntryUpdate');
+        $event->set('iSurveyID', $surveyId);
+        $event->set('iResponseID', $responseId);
+        $event->set('oModel', $response);
+        App()->getPluginManager()->dispatchEvent($event);
+
         // Use encryptSave() so values for questions with encryption enabled are encrypted before persisting.
         if (!$response->encryptSave(true)) {
             throw new PersistErrorException();
