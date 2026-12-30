@@ -10212,9 +10212,13 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                 $_gseq = $gseq;
                 $ginfo = $LEM->gseq2info[$gseq];
                 $sGroupRelevance = '{' . ($ginfo['grelevance'] == '' ? 1 : $ginfo['grelevance']) . '}';
-                $LEM->ProcessString($sGroupRelevance, $qid, array_merge($standardsReplacementFields, ['GID' => $ginfo['gid']]), 1, 1, false, false);
+                $groupReplacementFields = array_merge($standardsReplacementFields, ['GID' => $ginfo['gid']]);
+                $LEM->ProcessString($sGroupRelevance, $qid, $groupReplacementFields, 1, 1, false, false);
                 $bGroupHaveError = $bGroupHaveError || $LEM->em->HasErrors();
                 $sGroupRelevance = viewHelper::stripTagsEM($LEM->GetLastPrettyPrintExpression());
+                $LEM->ProcessString($ginfo['group_name'], $qid, $groupReplacementFields, 1, 1, false, false);
+                $bGroupHaveError = $bGroupHaveError || $LEM->em->HasErrors();
+                $groupTitle = viewHelper::stripTagsEM($LEM->GetLastPrettyPrintExpression());
                 $sGroupText = ((trim((string) $ginfo['description']) == '') ? '&nbsp;' : $ginfo['description']);
                 $LEM->ProcessString($sGroupText, $qid, null, 1, 1, false, false);
 
@@ -10229,7 +10233,7 @@ report~numKids > 0~message~{name}, you said you are {age} and that you have {num
                 }
                 $groupRow = "<tr class='LEMgroup'>"
                     . "<td class='$errClass'>G-$gseq</td>"
-                    . "<td><b>" . viewHelper::flatEllipsizeText($ginfo['group_name']) . "</b><br />[<a target='_blank' href='$editlink'>GID " . $gid . "</a>] {$errText}</td>"
+                    . "<td><b>" . $groupTitle . "</b><br />[<a target='_blank' href='$editlink'>GID " . $gid . "</a>] {$errText}</td>"
                     . "<td>{$sGroupRelevance}</td>"
                     . "<td>{$sGroupText}</td>"
                     . "</tr>\n";
