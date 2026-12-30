@@ -3,14 +3,15 @@
 * Assessments edit
 */
 ?>
-<div id="assesements-edit-add" class="modal fade" role="dialog" data-bs-focus="false">
+<div id="assesements-edit-add" class="modal fade" role="dialog" aria-modal="true" aria-labelledby="assesements-edit-add-title assesements-edit-add-title-dialogsr" data-bs-focus="false"
+     data-title-add="<?= CHtml::encode(gT('Add assessment rule', 'unescaped')) ?>" data-title-edit="<?= CHtml::encode(gT('Edit this assessment rule', 'unescaped')) ?>">
     <div class="modal-dialog">
         <div class="modal-content">
             <?php echo CHtml::form(["/assessment/insertUpdate/surveyid/$surveyid"], 'post', ['class' => 'form', 'id' => 'assessmentsform', 'name' => 'assessmentsform', 'role' => 'form']); ?>
             <?php
             Yii::app()->getController()->renderPartial(
                 '/layouts/partial_modals/modal_header',
-                ['modalTitle' => gT('Add assessment rule')]
+                ['modalTitle' => gT('Add assessment rule'), 'modalTitleId' => 'assesements-edit-add-title']
             );
             ?>
             <div class="modal-body">

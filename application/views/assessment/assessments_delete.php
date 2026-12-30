@@ -3,14 +3,14 @@
  * Assessments delete
  */
 ?>
-<div id="assesements-delete" class="modal fade" role="dialog">
+<div id="assesements-delete" class="modal fade" role="dialog" aria-modal="true" aria-labelledby="assesements-delete-title assesements-delete-title-dialogsr">
     <div class="modal-dialog">
         <div class="modal-content">
             <?php echo CHtml::form(array("assessment/delete/surveyid/$surveyid"), 'post', array('class' => 'form','id' => 'assessmentsdeleteform','name' => 'assessmentsdeleteform', 'role' => 'form'));?>
             <?php
             Yii::app()->getController()->renderPartial(
                 '/layouts/partial_modals/modal_header',
-                ['modalTitle' => gT('Delete assessment rule')]
+                ['modalTitle' => gT('Delete assessment rule'), 'modalTitleId' => 'assesements-delete-title']
             );
             ?>
                 <div class="modal-body">
