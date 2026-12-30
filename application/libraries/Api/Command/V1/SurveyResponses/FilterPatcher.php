@@ -10,6 +10,7 @@ use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\NullCondition
 use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\RangeConditionHandler;
 use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\DateRangeConditionHandler;
 use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\GreaterThanConditionHandler;
+use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\SurveyContextAwareInterface;
 use LimeSurvey\Libraries\Api\Command\V1\SurveyResponses\conditions\NotEmptyConditionHandler;
 
 class FilterPatcher
@@ -32,6 +33,8 @@ class FilterPatcher
      * @param array $validColumns Real response columns (system + nested
      *   question/subquestion columns) used to validate filter keys. When empty
      *   no validation is performed, preserving the previous behaviour.
+     * @param int|null $surveyId The survey whose responses are filtered, so
+     *   handlers can tell how a column is stored (e.g. encrypted). Null when unknown.
      * @param-out \CSort $sort
      * @return void
      */
@@ -40,7 +43,8 @@ class FilterPatcher
         \LSDbCriteria &$criteria,
         \CSort &$sort,
         array $dataMap = array(),
-        array $validColumns = array()
+        array $validColumns = array(),
+        ?int $surveyId = null
     ): void {
         // The response list sorts with ResponseSort, which replaces this order
         $sort->defaultOrder = "id DESC";
@@ -74,6 +78,9 @@ class FilterPatcher
                     $op = (new $handler());
                     if (!$op instanceof HandlerInterface) {
                         throw new \InvalidArgumentException('Handler must implement HandlerInterface.');
+                    }
+                    if ($op instanceof SurveyContextAwareInterface) {
+                        $op->setSurveyId($surveyId);
                     }
                     $filterType = $filterParam['filterMethod'];
                     if ($op->canHandle($filterType)) {

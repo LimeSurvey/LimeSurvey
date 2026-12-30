@@ -382,6 +382,18 @@ export class OperationsBuffer {
     return index !== -1 ? this.operations[index] : undefined
   }
 
+  /**
+   * Keeps the given operations that are still in this buffer.
+   * @param {Object[]} operations The operations, e.g. the ones a save is about to send.
+   * @returns {Object[]} The operations that weren't removed from the buffer meanwhile.
+   */
+  keepQueuedOperations = (operations = []) =>
+    operations.filter(
+      (operation) =>
+        this.getOperation(operation.id, operation.op, operation.entity) !==
+        undefined
+    )
+
   isEmpty = () => {
     return this.operations.length === 0
   }

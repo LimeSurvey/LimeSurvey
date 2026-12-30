@@ -12,6 +12,7 @@ export const ParticipantDataSelect = ({
   updateCondition,
   type = 'source',
   survey,
+  disabled = false,
 }) => {
   const { focused } = useFocused()
 
@@ -56,6 +57,7 @@ export const ParticipantDataSelect = ({
         value={selectedOption?.value || null}
         onChange={handleTokenChange}
         placeholder={t('Participant data')}
+        disabled={disabled}
       />
     </div>
   )

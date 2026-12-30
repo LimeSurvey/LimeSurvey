@@ -154,14 +154,55 @@ describe('Input with noPermissionDisabled', () => {
     setHasSurveyUpdatePermission(true)
   })
 
-  test('Should be disabled without survey update permission', async () => {
+  test('Should be read-only, not disabled, without survey update permission', async () => {
     await renderWithProviders(
       <Input dataTestId={'no-permission-input'} noPermissionDisabled={true} />
     )
     setHasSurveyUpdatePermission(false)
 
+    // Read-only keeps the text selectable, so it can be copied
     await waitFor(() =>
-      expect(screen.getByTestId('no-permission-input')).toBeDisabled()
+      expect(screen.getByTestId('no-permission-input')).toHaveAttribute(
+        'readonly'
+      )
+    )
+    expect(screen.getByTestId('no-permission-input')).toBeEnabled()
+    // Styled as locked, though it isn't disabled
+    expect(screen.getByTestId('no-permission-input')).toHaveClass(
+      'permission-locked'
+    )
+  })
+
+  test.each(['checkbox', 'range'])(
+    'Should disable a %s input without survey update permission: Browsers ignore read-only on it',
+    async (type) => {
+      await renderWithProviders(
+        <Input
+          dataTestId={`no-permission-${type}`}
+          type={type}
+          noPermissionDisabled={true}
+        />
+      )
+      setHasSurveyUpdatePermission(false)
+
+      await waitFor(() =>
+        expect(screen.getByTestId(`no-permission-${type}`)).toBeDisabled()
+      )
+    }
+  )
+
+  test('Should stay disabled on an active survey without survey update permission', async () => {
+    await renderWithProviders(
+      <Input
+        dataTestId={'active-no-permission-input'}
+        activeDisabled={true}
+        noPermissionDisabled={true}
+      />
+    )
+    setHasSurveyUpdatePermission(false)
+
+    await waitFor(() =>
+      expect(screen.getByTestId('active-no-permission-input')).toBeDisabled()
     )
   })
 
@@ -171,5 +212,36 @@ describe('Input with noPermissionDisabled', () => {
     )
 
     expect(screen.getByTestId('permission-input')).toBeEnabled()
+    expect(screen.getByTestId('permission-input')).not.toHaveClass(
+      'permission-locked'
+    )
+  })
+})
+
+describe('Input with readOnly', () => {
+  // E.g. a value that is only shown, but should stay selectable to copy it
+  test('Should be read-only, not disabled', async () => {
+    await renderWithProviders(
+      <Input dataTestId={'read-only-input'} readOnly={true} />
+    )
+
+    expect(screen.getByTestId('read-only-input')).toHaveAttribute('readonly')
+    expect(screen.getByTestId('read-only-input')).toBeEnabled()
+    // Only shown, not locked: It keeps the normal look
+    expect(screen.getByTestId('read-only-input')).not.toHaveClass(
+      'permission-locked'
+    )
+  })
+
+  test('Should stay disabled on an active survey', async () => {
+    await renderWithProviders(
+      <Input
+        dataTestId={'active-read-only-input'}
+        readOnly={true}
+        activeDisabled={true}
+      />
+    )
+
+    expect(screen.getByTestId('active-read-only-input')).toBeDisabled()
   })
 })

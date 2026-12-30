@@ -10,7 +10,7 @@
     <input type="hidden" name="action" value="quotas" />
     <input type="hidden" name="quota_member_id" value="<?php echo $oQuotaMember->getPrimaryKey();?>" />
     <input type="hidden" name="quota_qid" value="<?php echo $oQuotaMember->qid;?>" />
-    <input type="hidden" name="quota_anscode" value="<?php echo $oQuotaMember->code;?>" />
+    <input type="hidden" name="quota_anscode" value="<?php echo CHtml::encode($oQuotaMember->code);?>" />
     <input type="hidden" name="subaction" value="quota_delans" />
 <?php } ?>
 </form>

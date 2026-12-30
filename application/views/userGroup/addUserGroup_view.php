@@ -4,10 +4,12 @@
         <div class="col-lg-8 offset-lg-2 content-right">
             <?php echo CHtml::form(array("userGroup/addGroup"), 'post', array('class' => '', 'id' => 'usergroupform')); ?>
 
+                <p class="note"><?php echo sprintf(gT('Fields with %s are required.'), '<span class="required">*</span>'); ?></p>
+
                 <!-- Name -->
                 <div class="mb-3 col-12">
                     <label for='group_name' class="form-label">
-                        <?php eT("Name:"); ?>
+                        <?php eT("Name:"); ?> <span class="required" aria-hidden="true">*</span>
                     </label>
 
                     <div class="default controls">

@@ -379,7 +379,8 @@
     }
   }
 
-  .filter-button {
+  .filter-button,
+  .time-frame-button {
     height: 52px;
     align-items: center;
     display: flex;
@@ -514,7 +515,6 @@
 
 .responses-meatball-menu {
   min-width: 260px;
-  min-height: 200px;
   border-radius: 2px;
   border: 1px solid $g-400;
   background: $surface-bg;

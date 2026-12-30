@@ -14280,7 +14280,7 @@
 	      const onclick_fn = eval(options.onclick);
 	      if (typeof onclick_fn == 'function') {
 	        $(_this).find('.btn-ok').off('click');
-	        $(_this).find('.btn-ok').on('click', function (ev) {
+	        $(_this).find('.btn-ok').on('click.confirmationModal', function (ev) {
 	          if (!options.keepopen) {
 	            $('#confirmation-modal').modal('hide');
 	          }
@@ -14294,7 +14294,7 @@
 	    //Set up an ajax call and regenerate a gridView on ok button click
 	    _ajaxHandler = () => {
 	      adminCoreLSConsole.log('Binding ajax handler in notification panel');
-	      $(_this).find('.btn-ok').on('click', function (ev) {
+	      $(_this).find('.btn-ok').on('click.confirmationModal', function (ev) {
 	        $.ajax({
 	          type: "POST",
 	          url: options['ajax-url'],
@@ -14311,11 +14311,13 @@
 	    },
 	    _sendPost = () => {
 	      adminCoreLSConsole.log('Binding post handler on confirmation dialog');
-	      $(_this).find('.btn-ok').on('click', function (ev) {
+	      $(_this).find('.btn-ok').on('click.confirmationModal', function (ev) {
 	        window.LS.sendPost(options.postUrl, '', options.postDatas);
 	      });
 	    },
 	    _setTarget = () => {
+	      //Remove the action of a previous opening (e.g. a canceled one), so it can't run with this one
+	      $(_this).find('.btn-ok').off('click.confirmationModal').removeAttr('href');
 	      //Set up normal href
 	      if (!!options.href) {
 	        _basicLink();
@@ -14358,8 +14360,31 @@
 	  //Run setTarget to determine loading target
 	  _setTarget();
 	};
+
+	/**
+	 * The confirm control is a link with the button role, often without href (POST, ajax or onclick actions):
+	 * Enter and Space activate it like a button.
+	 * @return {void}
+	 */
+	const bindConfirmKeyboard = () => {
+	  $('#actionBtn').off('keydown.confirmationModal keyup.confirmationModal').on('keydown.confirmationModal', function (e) {
+	    if (e.key === 'Enter' && !this.hasAttribute('href')) {
+	      e.preventDefault();
+	      this.click();
+	    } else if (e.key === ' ') {
+	      // Don't scroll: like a button, Space activates on release
+	      e.preventDefault();
+	    }
+	  }).on('keyup.confirmationModal', function (e) {
+	    if (e.key === ' ') {
+	      e.preventDefault();
+	      this.click();
+	    }
+	  });
+	};
 	const loadMethods = () => {
 	  adminCoreLSConsole.log('ConfirmationModal calling');
+	  bindConfirmKeyboard();
 	  $('#confirmation-modal').on('show.bs.modal', function (e) {
 	    ConfirmationModal.call(this, e);
 	  });
@@ -14369,6 +14394,13 @@
 	 * Define global setters for LimeSurvey
 	 * Also bootstrapping methods and window bound methods are set here
 	 */
+
+	/**
+	 * Delay in milliseconds before a tooltip is shown on hover or focus, so tooltips
+	 * don't pop up while the pointer only passes over an element.
+	 * A data-bs-delay attribute on the element takes precedence.
+	 */
+	const TOOLTIP_SHOW_DELAY = 500;
 	const globalWindowMethods = {
 	  // TODO: It seems below two functions are not used and can be deleted. Please confirm.
 	  renderBootstrapSwitch: () => {
@@ -14412,6 +14444,12 @@
 	      return tip && tip.classList.contains('tooltip') ? tip : null;
 	    };
 	    const liveTips = new Set();
+
+	    // Set as default: also used by tooltips created elsewhere
+	    bootstrap.Tooltip.Default.delay = {
+	      show: TOOLTIP_SHOW_DELAY,
+	      hide: 0
+	    };
 	    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
 	      const instance = bootstrap.Tooltip.getInstance(el);
 	      if (instance) {
@@ -15700,6 +15738,8 @@
 	      if (form.length < 1) throw "No form Found this can't be!";
 	      return form;
 	    },
+	    // Submit buttons that submit $form: a button inside it can belong to another form through its form attribute
+	    getOwnSubmitButtons = $form => $form.find('[type="submit"]').filter((i, button) => button.form === $form[0]),
 	    isSubmitting = () => formSubmitting,
 	    displayLoadingState = el => {
 	      if ($(el).data('form-id') == 'addnewsurvey') {
@@ -15732,7 +15772,7 @@
 	            if ($form.data('isvuecomponent') == true) {
 	              LS.EventBus.$emit('componentFormSubmit', button);
 	            } else {
-	              $form.find('[type="submit"]').first().trigger('click');
+	              getOwnSubmitButtons($form).first().trigger('click');
 	              displayLoadingState(this);
 	            }
 	          },
@@ -15765,7 +15805,7 @@
 	              // Attach handler to detect validation errors on the form and re-enable the button
 	              bindInvalidFormHandler($form);
 	              displayLoadingState(this);
-	              $form.find('[type="submit"]:not(.ck)').first().trigger('click');
+	              getOwnSubmitButtons($form).not('.ck').first().trigger('click');
 	            }
 	          },
 	          on: 'click'
@@ -15776,7 +15816,7 @@
 	            ev.preventDefault();
 	            const formid = '#' + $(this).attr('data-form-id'),
 	              $form = $(formid),
-	              $firstSubmit = $form.find('[type="submit"]').first();
+	              $firstSubmit = getOwnSubmitButtons($form).first();
 
 	            // prevents the form from being submitted if not valide
 	            if (!$form[0].reportValidity()) {
@@ -15817,7 +15857,7 @@
 	            if ($form.data('isvuecomponent') == true) {
 	              LS.EventBus.$emit('componentFormSubmit', button);
 	            } else {
-	              $form.find('[type="submit"]').first().trigger('click');
+	              getOwnSubmitButtons($form).first().trigger('click');
 	              displayLoadingState(this);
 	            }
 	          },
@@ -15835,7 +15875,7 @@
 	              LS.EventBus.$emit('componentFormSubmit', button);
 	            } else {
 	              displayLoadingState(this);
-	              $form.find('[type="submit"]').first().trigger('click');
+	              getOwnSubmitButtons($form).first().trigger('click');
 	            }
 	          },
 	          on: 'click'
@@ -15859,7 +15899,7 @@
 	              name: 'saveandclose',
 	              value: '1'
 	            }).appendTo($form);
-	            const submitButton = $form.find('[type="submit"]').first();
+	            const submitButton = getOwnSubmitButtons($form).first();
 	            if (submitButton.length) {
 	              submitButton.trigger('click');
 	            } else {
@@ -15880,7 +15920,7 @@
 	            if ($form.data('isvuecomponent') == true) {
 	              LS.EventBus.$emit('componentFormSubmit', button);
 	            } else {
-	              $form.find('[type="submit"]').first().trigger('click');
+	              getOwnSubmitButtons($form).first().trigger('click');
 	              displayLoadingState(this);
 	            }
 	          },

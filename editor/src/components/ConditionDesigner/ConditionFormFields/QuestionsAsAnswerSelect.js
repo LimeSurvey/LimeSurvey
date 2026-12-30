@@ -19,6 +19,7 @@ export const QuestionsAsAnswerSelect = ({
   condition,
   updateCondition,
   previousQuestions,
+  disabled = false,
 }) => {
   const updatedQuestions = useMemo(
     () =>
@@ -42,6 +43,7 @@ export const QuestionsAsAnswerSelect = ({
       updateCondition={() => {}}
       previousQuestions={updatedQuestions}
       valueIdentifier={'value'}
+      disabled={disabled}
       onChange={({ value }) => {
         updateCondition(index, 'value', value)
       }}

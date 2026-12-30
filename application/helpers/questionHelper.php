@@ -1542,7 +1542,7 @@ class questionHelper
             "inputtype" => "integer",
             'default' => 10240,
             "help" => isFileUploadSizeLimited()
-                ? sprintf(gT("The participant cannot upload a single file larger than this size. Server configuration allow a maximum file size of %s KB."), getMaximumFileUploadSize() / 1024)
+                ? sprintf(gT("The participant cannot upload a single file larger than this size. Server configuration allow a maximum file size of %s KB."), getFileUploadQuestionSizeLimit())
                 : gT("The participant cannot upload a single file larger than this size."),
             "caption" => gT("Maximum file size allowed (in KB)")
          );

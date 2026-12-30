@@ -56,12 +56,19 @@
   }
 }
 
-#text-area-custom {
+.text-area-custom {
   width: 100%;
   border: 2px solid $g-700;
   border-radius: 4px;
   padding: 4px 12px;
   overflow: auto;
+
+  // Readable, but marked as not changeable
+  &[readonly] {
+    background-color: $g-100;
+    color: $g-900;
+    cursor: default;
+  }
 }
 
 .textarea-length-text {

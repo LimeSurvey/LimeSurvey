@@ -3,10 +3,13 @@ import { format, parse, isValid, isBefore, isAfter, startOfDay } from 'date-fns'
 import { Calendar3 } from 'react-bootstrap-icons'
 import classNames from 'classnames'
 
-const EXTRA_FORMATS = ['P', 'yyyy-MM-dd']
+import { DATE_FORMAT } from 'helpers/dateRangeUtils'
+
+const getExtraFormats = (dateFormat) =>
+  dateFormat === DATE_FORMAT ? ['P', 'yyyy-MM-dd'] : ['yyyy-MM-dd']
 
 const parseDate = (text, dateFormat, localeOptions) => {
-  for (const pattern of [dateFormat, ...EXTRA_FORMATS]) {
+  for (const pattern of [dateFormat, ...getExtraFormats(dateFormat)]) {
     const parsed = parse(text, pattern, new Date(), localeOptions)
     if (isValid(parsed)) return parsed
   }

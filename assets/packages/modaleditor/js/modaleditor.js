@@ -5,6 +5,7 @@ var ModalEditor = function () {
     var oCKeditor;
     var originalContent;
     var fieldType;
+    var triggerButton;
 
     var loaderSpinner = '  <div  id="htmleditor-modal-loader" class="ls-flex ls-flex-column align-items-center align-content-center" style="height: 200px;">';
     loaderSpinner += '    <div class="loader--loaderWidget ls-flex ls-flex-column align-content-center align-items-center" style="min-height: 100%;">';
@@ -143,6 +144,24 @@ var ModalEditor = function () {
     };
 
     /**
+     * Returns the name a field gets from its aria-labelledby attribute, as a browser computes it:
+     * the value of referenced form fields (e.g. the label code) and the text of other elements.
+     *
+     * @param {jQuery} $field The edited field
+     * @returns {string} The name, empty if the field has no aria-labelledby
+     */
+    var getLabelledByText = function ($field) {
+        var ids = $.trim(String($field.attr('aria-labelledby') || '')).split(/\s+/);
+        return $.map(ids, function (id) {
+            var element = id ? document.getElementById(id) : null;
+            if (!element) {
+                return null;
+            }
+            return $.trim($(element).is('input, textarea, select') ? $(element).val() : $(element).text()) || null;
+        }).join(' ');
+    };
+
+    /**
      * Returns the name of the field that is edited: The title given by the button,
      * otherwise the label of the field or the header of its table column.
      *
@@ -154,7 +173,9 @@ var ModalEditor = function () {
             return label;
         }
         var $field = $(targetField);
-        label = $field.attr('aria-label') || $('label[for="' + $field.attr('id') + '"]').first().text();
+        label = $field.attr('aria-label')
+            || getLabelledByText($field)
+            || $('label[for="' + $field.attr('id') + '"]').first().text();
         if (!label) {
             var $cell = $field.closest('td, th');
             if ($cell.length) {
@@ -232,6 +253,7 @@ var ModalEditor = function () {
 
             modalTitle = $(this).data('modalTitle');
             fieldType = $(this).data('fieldType');
+            triggerButton = this;
             openModal();
         });
     };
@@ -244,6 +266,15 @@ var ModalEditor = function () {
 
         $(document).on('shown.bs.modal', modalSelector, function () {
             // Modal show event
+        });
+
+        // The modal content is replaced when it closes, so the focus would be lost:
+        // move it back to the button that opened the editor
+        $(document).on('hidden.bs.modal', modalSelector, function () {
+            if (triggerButton && document.body.contains(triggerButton)) {
+                triggerButton.focus();
+            }
+            triggerButton = null;
         });
     };
 

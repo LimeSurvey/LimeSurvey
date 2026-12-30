@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { LSTable } from 'components'
+import { useUserDateFnsFormat } from 'hooks'
 
 import { formatDay, formatTime, getLocaleCode } from './dateTimeUtils'
 
@@ -19,6 +20,7 @@ export const DateTimeBreakdownTable = ({
 }) => {
   const { i18n } = useTranslation()
   const localeCode = getLocaleCode(i18n?.language)
+  const dateFormat = useUserDateFnsFormat()
   const [visibleCount, setVisibleCount] = useState(ROWS_PER_LOAD)
   const tableRef = useRef(null)
   const visibleRows = useMemo(
@@ -41,7 +43,8 @@ export const DateTimeBreakdownTable = ({
             {
               id: 'date',
               header: t('Date'),
-              cell: ({ row }) => formatDay(row.original.date, localeCode),
+              cell: ({ row }) =>
+                formatDay(row.original.date, localeCode, dateFormat),
             },
           ]
         : []),
@@ -68,7 +71,7 @@ export const DateTimeBreakdownTable = ({
         cell: ({ row }) => row.original.count,
       },
     ],
-    [hasTime, showDate, localeCode]
+    [hasTime, showDate, localeCode, dateFormat]
   )
 
   return (

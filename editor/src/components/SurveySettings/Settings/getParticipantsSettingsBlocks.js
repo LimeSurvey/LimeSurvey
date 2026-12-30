@@ -146,6 +146,7 @@ export const getParticipantsSettingsBlocks = () => ({
           mainText: t('Access code length'),
           childComponent: Input,
           childOnNewLine: true,
+          noPermissionDisabled: true,
         },
       },
     },

@@ -2,14 +2,13 @@ import classNames from 'classnames'
 import { Fragment, useEffect, useState } from 'react'
 import { ToggleButton, ButtonGroup } from 'react-bootstrap'
 
-import { useAppState } from 'hooks'
-import { STATES } from 'helpers'
 import {
   getOnOffOptions,
   getTooltipMessages,
   ONOFF_BOOLEAN,
 } from 'helpers/options'
 import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
+import { useAreaUpdatePermission } from 'providers/PermissionArea'
 
 import { SettingLabel, useSettingLabelIds } from '../SettingLabel/SettingLabel'
 
@@ -45,17 +44,15 @@ export const ToggleButtons = ({
 }) => {
   const [options, setOptions] = useState([])
   const settingIds = useSettingLabelIds(helpText)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
-  const isDisabled =
-    disabled ||
-    activeDisabled ||
-    (!hasSurveyUpdatePermission && noPermissionDisabled) ||
-    noAccessDisabled
+  // The permission of the field's area, by default the survey content
+  const hasSurveyUpdatePermission = useAreaUpdatePermission()
+  const isPermissionMissing =
+    (!hasSurveyUpdatePermission && noPermissionDisabled) || noAccessDisabled
+  const isDisabled = disabled || activeDisabled || isPermissionMissing
+  // Deactivating the survey wouldn't unlock it: A missing permission comes first
   const toolTip = overlayMessage
     ? overlayMessage
-    : activeDisabled
+    : activeDisabled && !isPermissionMissing
       ? getTooltipMessages().ACTIVE_DISABLED
       : getTooltipMessages().NO_PERMISSION
 
@@ -75,7 +72,16 @@ export const ToggleButtons = ({
     }
   }, [onOffToggle, toggleOptions])
 
+  /**
+   * Applies the clicked option, unless it is locked: The option's label
+   * still gets clicks when its input is disabled.
+   * @param {Object} option The clicked option.
+   * @returns {void}
+   */
   const handleChange = (option) => {
+    if (isDisabled || option.disabled) {
+      return
+    }
     onChange(option.value)
     // if option.value is string like "yes", we have to pass same value to API
     update(option.value)
@@ -111,6 +117,10 @@ export const ToggleButtons = ({
               {option.control ?? (
                 <ToggleButton
                   data-testid={`toggleButton-${id}-option-${index}`}
+                  // The label is the visible button, but only the hidden input
+                  // gets disabled: Lock the label for keyboard and screen readers
+                  aria-disabled={!!(isDisabled || option.disabled)}
+                  tabIndex={isDisabled || option.disabled ? -1 : 0}
                   id={`toggleButton-${id}-option-${index}`}
                   name={name || id || labelText}
                   variant="outline-lime-toggle"
@@ -143,3 +153,6 @@ export const ToggleButtons = ({
     </TooltipContainer>
   )
 }
+
+// Shows the lock tooltip itself, so Setting doesn't add a second one
+ToggleButtons.handlesLockTooltip = true

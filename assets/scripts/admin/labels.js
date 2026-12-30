@@ -61,6 +61,12 @@ $(document).on('ready  pjax:scriptcomplete', function(){
         });
     }
 
+    // Keyboard alternative to dragging: arrow up / down on the drag handle moves the label
+    $(document).off('keydown.labelmove').on('keydown.labelmove', '.label-move-handle', move_label_with_keyboard);
+
+    // The languages field is turned into a Select2 field by a later handler of the same event
+    setTimeout(init_languages_field, 0);
+
     $('#btnqareplace').click(quickaddfunction);
     $('#btnqainsert').click(quickaddfunction);
 
@@ -250,6 +256,115 @@ function sort_complete(event, ui){
 }
 
 /**
+ * Accessibility of the "Languages" field (Select2 multi-select) of the label set form.
+ * The keyboard focus goes to the search field of Select2, so that field is announced as the
+ * required "Languages" field, with the chosen languages and the error message as description.
+ * The error message below the field replaces the browser message of the hidden select.
+ */
+function init_languages_field() {
+    var $languages = $('#languageids');
+    var $error = $('#languageids-error');
+    var $container = $languages.next('.select2-container');
+    if (!$container.length || !$error.length) {
+        return;
+    }
+    // The chosen languages, read as description of the search field
+    var $chosen = $('#languageids-chosen');
+    if (!$chosen.length) {
+        $chosen = $('<span id="languageids-chosen" class="visually-hidden"></span>').insertAfter($error);
+    }
+    var searchField = function () {
+        return $container.find('.select2-search__field');
+    };
+    var updateField = function () {
+        // Select2 makes the field (a textarea) a searchbox, which can't be announced as required.
+        // Without the role it is a textbox, which can. Other roles are not allowed on a textarea.
+        searchField()
+            .attr({
+                'aria-labelledby': 'languageids-label',
+                'aria-required': 'true',
+                'aria-describedby': 'languageids-chosen languageids-error'
+            })
+            .removeAttr('role aria-label');
+        // The container that is named by the "Languages" label
+        $container.find('.select2-selection').attr('aria-required', 'true');
+        $chosen.text($languages.find('option:selected').map(function () {
+            return $(this).text();
+        }).get().join(', '));
+    };
+    updateField();
+    $languages
+        .off('.labellanguages')
+        .on('invalid.labellanguages', function (event) {
+            // Replaces the browser message, which is attached to the hidden select
+            event.preventDefault();
+            $error.text($error.data('message'));
+            searchField().attr('aria-invalid', 'true').trigger('focus');
+            $('#ls-loading').hide();
+        })
+        .on('change.labellanguages', function () {
+            updateField();
+            if ($languages.val() && $languages.val().length) {
+                $error.text('');
+                searchField().removeAttr('aria-invalid');
+            }
+        });
+}
+
+/**
+ * Moves a label one position up or down with the arrow keys (keyboard alternative to drag and drop).
+ * The rows of the other languages are moved too, and the new position is announced to screen readers.
+ *
+ * @param {object} event
+ */
+function move_label_with_keyboard(event) {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+        return;
+    }
+    event.preventDefault();
+    var $handle = $(event.currentTarget);
+    var $row = $handle.closest('tr');
+    var up = event.key === 'ArrowUp';
+    var $target = up ? $row.prev('tr') : $row.next('tr');
+    // First row up or last row down: nothing moves, so nothing is announced
+    if (!$target.length) {
+        return;
+    }
+    var aRowInfo = $row.attr('id').split('_'); // row, language, row number
+    var aTargetInfo = $target.attr('id').split('_');
+    $(".tab-pane").each(function (divindex, divelement) {
+        var div_language = $(".lslanguage", divelement).val();
+        if (typeof (div_language) == "undefined") {
+            return;
+        }
+        var $langRow = $("#row_" + div_language + "_" + aRowInfo[2]);
+        var $langTarget = $("#row_" + div_language + "_" + aTargetInfo[2]);
+        if ($langRow.length && $langTarget.length) {
+            if (up) {
+                $langRow.insertBefore($langTarget);
+            } else {
+                $langRow.insertAfter($langTarget);
+            }
+        }
+    });
+    fix_highlighting();
+    // Moving the row in the DOM drops the focus
+    $handle.trigger('focus');
+    var $status = $('#label-move-status');
+    if ($status.length) {
+        // One pass with a callback: a code containing "$&" or a placeholder is inserted as it is
+        var statusValues = {
+            '1': $row.find('.codeval').val(),
+            '2': $row.index() + 1,
+            '3': $row.parent().children('tr').length
+        };
+        $status.text(String($status.data('message') || '').replace(/%([123])\$s/g, function (match, number) {
+            return statusValues[number];
+        }));
+    }
+}
+
+/**
  * @todo
  */
 function sync_label(event)
@@ -263,6 +378,14 @@ function sync_label(event)
             $("#row_"+div_language+"_"+aRowInfo[2]+" td:first-child").text($("#code_"+aRowInfo[2]).val()); // Sync code
             $("#row_"+div_language+"_"+aRowInfo[2]+" td:nth-child(2)").text($("#assessmentvalue_"+aRowInfo[2]).val()); // Sync assessment value
         }
+    });
+    // The accessible names of the row controls (move, open editor, add, delete) contain the code:
+    // keep them in step with the edited code, in the rows of all languages
+    var currentCode = String($("#code_"+aRowInfo[2]).val());
+    $('tr[id^="row_"][id$="_'+aRowInfo[2]+'"]').find('[data-label-pattern]').each(function () {
+        $(this).attr('aria-label', String($(this).attr('data-label-pattern')).replace('%s', function () {
+            return currentCode;
+        }));
     });
 }
 

@@ -24,7 +24,16 @@ const question = {
 
 const mockSurvey = {
   sid: 1,
-  answerOptionLayouts: { 'L': '1-0', '!': '1-0' },
+  answerOptionLayouts: { 'L': '1-0', '!': '1-0', 'F': '1-1' },
+  subquestionScales: {
+    'L': 0,
+    '!': 0,
+    'S': 0,
+    'M': 1,
+    'F': 1,
+    ':': 2,
+    ';': 2,
+  },
   questionGroups: [{ gid: 1, questions: [question] }],
 }
 const mockUpdate = jest.fn()
@@ -142,6 +151,133 @@ describe('QuestionSettings type change', () => {
         props: expect.objectContaining({ type: 'S' }),
       })
     )
+  })
+
+  describe('from Array (numbers)', () => {
+    const arrayNumbers = {
+      type: ':',
+      questionThemeName: 'arrays/multiflexi',
+      answers: [],
+      subquestions: [
+        { qid: 11, title: 'SQ001', scaleId: 0 },
+        { qid: 12, title: 'SQ002', scaleId: 0 },
+        { qid: 13, title: 'SQ003', scaleId: 1 },
+      ],
+    }
+
+    beforeEach(async () => {
+      mockSurvey.questionGroups[0].questions[0] = {
+        ...question,
+        ...arrayNumbers,
+      }
+      await renderWithProviders(<QuestionSettings surveyId={1} />)
+    })
+
+    const changeLastTypeTo = async (theme) => {
+      await userEvent.click(
+        within(screen.getAllByTestId('question-type').at(-1)).getByRole(
+          'button'
+        )
+      )
+      await userEvent.click(await screen.findByTestId(`question-type-${theme}`))
+    }
+
+    test('confirm drops the columns for a type with one scale', async () => {
+      await changeLastTypeTo('multiplechoice')
+
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Change question type',
+      })
+      expect(
+        within(dialog).getByText(
+          'Changing the question type will delete its columns and any conditions on them.'
+        )
+      ).toBeInTheDocument()
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Confirm' })
+      )
+
+      expect(updatedQuestion().type).toBe('M')
+      expect(updatedQuestion().subquestions.map((s) => s.qid)).toEqual([11, 12])
+      expect(mockRemoveAnswersFromBuffer).not.toHaveBeenCalled()
+      expect(
+        queryClient.getQueryData(['appState', STATES.SURVEY_REFRESH_REQUIRED])
+      ).toBe(true)
+    })
+
+    test('keeps the columns without asking for a type with two scales', async () => {
+      await changeLastTypeTo('arrays/texts')
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(updatedQuestion().type).toBe(';')
+      expect(updatedQuestion().subquestions).toHaveLength(3)
+    })
+  })
+
+  describe('to a type without subquestions', () => {
+    const subquestions = [
+      { qid: 11, title: 'SQ001', scaleId: 0 },
+      { qid: 12, title: 'SQ002', scaleId: 0 },
+    ]
+
+    const renderQuestion = async (questionData) => {
+      mockSurvey.questionGroups[0].questions[0] = {
+        ...question,
+        subquestions,
+        ...questionData,
+      }
+      await renderWithProviders(<QuestionSettings surveyId={1} />)
+    }
+
+    const confirmLastTypeChangeTo = async (theme, description) => {
+      await userEvent.click(
+        within(screen.getAllByTestId('question-type').at(-1)).getByRole(
+          'button'
+        )
+      )
+      await userEvent.click(await screen.findByTestId(`question-type-${theme}`))
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Change question type',
+      })
+      expect(within(dialog).getByText(description)).toBeInTheDocument()
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Confirm' })
+      )
+    }
+
+    test('confirm drops the subquestions of a Multiple choice', async () => {
+      await renderQuestion({
+        type: 'M',
+        questionThemeName: 'multiplechoice',
+        answers: [],
+      })
+
+      await confirmLastTypeChangeTo(
+        'shortfreetext',
+        'Changing the question type will delete its subquestions and any conditions on them.'
+      )
+
+      expect(updatedQuestion().type).toBe('S')
+      expect(updatedQuestion().subquestions).toEqual([])
+      expect(mockRemoveAnswersFromBuffer).not.toHaveBeenCalled()
+      expect(
+        queryClient.getQueryData(['appState', STATES.SURVEY_REFRESH_REQUIRED])
+      ).toBe(true)
+    })
+
+    test('confirm drops the subquestions and answer options of an Array', async () => {
+      await renderQuestion({ type: 'F', questionThemeName: 'arrays/array' })
+
+      await confirmLastTypeChangeTo(
+        'shortfreetext',
+        'Changing the question type will delete its subquestions, answer options and any conditions on them.'
+      )
+
+      expect(updatedQuestion().type).toBe('S')
+      expect(updatedQuestion().subquestions).toEqual([])
+      expect(updatedQuestion().answers).toEqual([])
+      expect(mockRemoveAnswersFromBuffer).toHaveBeenCalledWith(10)
+    })
   })
 
   test('locks the type while a type change is waiting to be saved', async () => {

@@ -71,13 +71,14 @@ var onDocumentReadyAttributeMapToken = function(){
             // Remove the text input if dropped out of the new attributes column
             if(!$(this).hasClass('newcreate') && $('input[type="text"]', newDraggable).length > 0) { 
                 $('input[type="text"]', newDraggable).remove();
-                $(newDraggable).html('<div class="card-body">' + $(newDraggable).attr('data-name') + "</div>");
-            }        
+                // The attribute description is plain text
+                $(newDraggable).empty().append($('<div class="card-body"></div>').text($(newDraggable).attr('data-name')));
+            }
 
             // Dropped in new attributes
-            if($(this).hasClass('newcreate')) { 
-                $(newDraggable).html($(newDraggable).attr('id').replace('t_',''));
-                $(newDraggable).prepend('<input type="text" id="td_'+$(newDraggable).attr('id')+'" value=\"'+$(newDraggable).attr('data-name')+'\">');
+            if($(this).hasClass('newcreate')) {
+                $(newDraggable).text($(newDraggable).attr('id').replace('t_',''));
+                $(newDraggable).prepend($('<input type="text">').attr('id', 'td_' + $(newDraggable).attr('id')).val($(newDraggable).attr('data-name')));
             }            
 
             // Reset the mappable attribute classes        

@@ -9,6 +9,8 @@
 <?php
 require_once Yii::getPathOfAlias('application.extensions.admin.grid.FloatingActionsWidget.actions.QuestionThemeMassiveActions') . '.php';
 $aFloatingActions = \actions\QuestionThemeMassiveActions::getActions();
+// Accessible name of the row checkboxes, e.g. "Select 5 point choice question type configuration (5pointchoice)"
+$selectThemeLabel = gT('Select %s (%s)', 'unescaped');
 
 $this->widget('application.extensions.admin.grid.CLSGridView', [
     'dataProvider'          => $oQuestionTheme->search(),
@@ -22,6 +24,10 @@ $this->widget('application.extensions.admin.grid.CLSGridView', [
             'class'          => 'CCheckBoxColumn',
             'selectableRows' => '100',
             'checkBoxHtmlOptions' => ['class' => 'massiveActionsCheckbox'],
+            // Description and name together: The name alone is a technical folder name
+            'ariaLabel' => function ($data) use ($selectThemeLabel) {
+                return sprintf($selectThemeLabel, $data->description, $data->name);
+            },
         ],
 
         [

@@ -85,6 +85,10 @@ $btn-hover-boxshadow   : 0px 0px 0px 3px rgba(123, 97, 255, 0.4);
 $btn-focus-boxshadow   : 4px 4px 0px rgba(123, 97, 255, 0.4);
 // Shadows END
 
+// Checkbox focus indicator: The border colour of the box and a ring around it, with a gap in the surface colour
+$checkbox-focus-color      : $grape;
+$checkbox-focus-ring-inner : $surface-bg;
+
 $dropdown-font-size: $font-size-sm;
 
 $tooltip-bg:                        $g-900;

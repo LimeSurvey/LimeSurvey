@@ -1,21 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useParams } from 'react-router-dom'
 import classNames from 'classnames'
 
-import { useAppState, useBuffer, useErrors } from 'hooks'
+import { queryClient } from 'queryClient'
+import { useAppState, useBuffer, useErrors, useShowScriptEdit } from 'hooks'
 import {
   isTrue,
   L10ns,
   createBufferOperation,
+  decodeHTMLEntities,
   Entities,
+  getQuestionPreviewUrl,
   hasTempId,
   STATES,
 } from 'helpers'
 import { ContentEditor } from 'components/UIComponents'
 import { ArrowRightIcon } from 'components/icons'
-import { hasQuestionCondition } from 'components/ConditionDesigner/utils'
+import {
+  hasOwnQuestionCondition,
+  hasQuestionCondition,
+} from 'components/ConditionDesigner/utils'
 import { getPlaceholdersConfig } from 'shared/getPlaceholdersConfig'
 
 import { TestValidation } from './QuestionSchema'
+import { QuestionScriptModal } from './QuestionScriptModal'
+import { useSaveQuestionScripts } from './useSaveQuestionScripts'
 
 export const QuestionHeader = ({
   handleUpdate,
@@ -27,12 +36,22 @@ export const QuestionHeader = ({
   setIsTitleFocused,
 }) => {
   const { addToBuffer } = useBuffer()
+  const { surveyId } = useParams()
   const [errors, setErrors] = useState('')
   const { getError } = useErrors()
 
   const titleRef = useRef(null)
   const [codeToQuestion] = useAppState(STATES.CODE_TO_QUESTION)
   const [attributeDescriptions] = useAppState(STATES.ATTRIBUTE_DESCRIPTIONS)
+  const [allLanguages] = useAppState(STATES.ALL_AVAILABLE_LANGUAGES)
+  const [userDetails] = useAppState(STATES.USER_DETAIL)
+  const [hasScriptUpdatePermission] = useAppState(
+    STATES.HAS_SCRIPT_UPDATE_PERMISSION
+  )
+  const showScriptEdit = useShowScriptEdit()
+  const { saveScripts, getServerScript, serverSameScript } =
+    useSaveQuestionScripts(question, handleUpdate)
+  const [showScriptModal, setShowScriptModal] = useState(false)
 
   const focusTitle = useMemo(
     () => isFocused && hasTempId(question.qid),
@@ -67,6 +86,31 @@ export const QuestionHeader = ({
     handleUpdate({ question })
     addToBuffer(operation)
   }
+
+  const getSurveyLanguages = () => {
+    const survey = queryClient.getQueryData([STATES.SURVEY])?.survey
+    const languageNames = allLanguages?.[userDetails?.lang]
+    const codes = [
+      survey?.language || language,
+      ...(survey?.additionalLanguages?.split(' ').filter(Boolean) || []),
+    ]
+
+    return codes.map((code) => ({
+      code,
+      label: decodeHTMLEntities(languageNames?.[code]?.description || code),
+    }))
+  }
+
+  const scriptLanguages = showScriptModal ? getSurveyLanguages() : []
+  const scripts = Object.fromEntries(
+    scriptLanguages.map(({ code }) => [
+      code,
+      question.l10ns?.[code]?.script || '',
+    ])
+  )
+  const serverScripts = Object.fromEntries(
+    scriptLanguages.map(({ code }) => [code, getServerScript(code)])
+  )
 
   useEffect(() => {
     onError(errors)
@@ -125,9 +169,43 @@ export const QuestionHeader = ({
               questionNumber={questionNumber}
               codeToQuestion={codeToQuestion}
               attributeDescriptions={attributeDescriptions}
+              onOpenScriptEditor={
+                showScriptEdit ? () => setShowScriptModal(true) : undefined
+              }
             />
           </h2>
-          {hasQuestionCondition(question) && (
+          <div
+            style={{ display: 'contents' }}
+            onClick={(event) => event.stopPropagation()}
+            onMouseDown={(event) => event.stopPropagation()}
+            onPointerDown={(event) => event.stopPropagation()}
+            onTouchStart={(event) => event.stopPropagation()}
+          >
+            <QuestionScriptModal
+              show={showScriptModal}
+              onClose={() => setShowScriptModal(false)}
+              languages={scriptLanguages}
+              scripts={scripts}
+              sameScript={Boolean(question.sameScript)}
+              serverScripts={serverScripts}
+              serverSameScript={serverSameScript}
+              readOnly={!hasScriptUpdatePermission}
+              getPreviewUrl={(previewLanguage) =>
+                getQuestionPreviewUrl({
+                  surveyId,
+                  question,
+                  language: previewLanguage,
+                })
+              }
+              previewWindowName={`question-preview-${question.qid}`}
+              canPreview={
+                !hasTempId(question.qid?.toString()) &&
+                !hasTempId(question.gid?.toString())
+              }
+              onSave={saveScripts}
+            />
+          </div>
+          {hasOwnQuestionCondition(question) ? (
             <span
               className="ms-2 condition-badge"
               onClick={() => {
@@ -150,6 +228,10 @@ export const QuestionHeader = ({
             >
               C
             </span>
+          ) : (
+            hasQuestionCondition(question) && (
+              <span className="ms-2 condition-badge">C</span>
+            )
           )}
           {isTrue(question.mandatory) ? (
             <span className="ms-2" style={{ fontSize: '24px' }}>

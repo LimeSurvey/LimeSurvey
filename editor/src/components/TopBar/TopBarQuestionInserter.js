@@ -18,6 +18,7 @@ import {
   isTrue,
 } from 'helpers'
 import { useAppState, useBuffer, useFocused, useSurvey } from 'hooks'
+import { DEFAULT_MAP_SERVICE } from 'shared/mapServices'
 
 export const TopBarQuestionInserter = ({ surveyID }) => {
   const [, setIsAddingQuestionOrGroup] = useAppState(
@@ -41,12 +42,12 @@ export const TopBarQuestionInserter = ({ surveyID }) => {
       : survey?.questionGroups?.[0]
 
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
+  const [hasCreatePermission] = useAppState(
+    STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION
   )
 
   const handleAddQuestionGroup = (newQuestionGroup, index) => {
-    if (isSurveyActive || !hasSurveyUpdatePermission) {
+    if (isSurveyActive || !hasCreatePermission) {
       return
     }
 
@@ -319,7 +320,7 @@ export const TopBarQuestionInserter = ({ surveyID }) => {
    */
   const getDefaultAttributes = (questionThemeName) => {
     if (questionThemeName === getQuestionTypeInfo().MAP.theme) {
-      return { location_mapservice: { '': '100' } }
+      return { location_mapservice: { '': DEFAULT_MAP_SERVICE } }
     }
 
     // Fix height has a default in the question theme's config.xml (200), but the Input

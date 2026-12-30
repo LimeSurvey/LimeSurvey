@@ -17,7 +17,8 @@
         margin-right : 4px;
     }
     [class^="ri-"], [class*=" ri-"]  {
-        vertical-align: -0.15em;
+        // No offset: at the size of the entry text the icons are centred on its capital letters
+        vertical-align: 0;
     }
     .dropdown-item {
         padding : 8px 16px;
@@ -38,7 +39,7 @@
         }
         &.disabled {
             color: $g-600;
-            i {
+            i, [class^="ri-"], [class*=" ri-"] {
                 color: $g-600 !important; // important because icons usually have a helper class that sets !important
             }
         }
@@ -71,9 +72,19 @@
                 background-color : var(--bs-primary);
             }
         }
+        // With "li", so the rule wins against the colours of "li:not(.dropdown-item) > a" above
         .disabled > a,
-        .disabled > button {
-            color : $g-600;
+        .disabled > button,
+        li.disabled > a,
+        li.disabled > button {
+            cursor : default;
+            &, &:hover, &:focus {
+                color            : $g-600;
+                background-color : transparent;
+            }
+            i, [class^="ri-"], [class*=" ri-"] {
+                color: $g-600 !important; // important because icons usually have a helper class that sets !important
+            }
         }
     }
 }

@@ -101,13 +101,14 @@ function quoteSPSS($sText, $sQuoteChar, $aField)
 /**
  * Exports CSV response data for SPSS and R
  *
- * @param mixed $iSurveyID The survey ID
- * @param string $iLength Maximum text length data, usually 255 for SPSS <v16 and 16384 for SPSS 16 and later
+ * @param int $iSurveyID The survey ID
+ * @param int|string $iLength Maximum text length data, usually 255 for SPSS <v16 and 16384 for SPSS 16 and later
  * @param string $na Value for N/A data
  * @param string $sEmptyAnswerValue Value for empty data ('')
- * @param string $q sep Quote separator. Use ' for SPSS, " for R
- * @param bool $header logical $header If TRUE, adds SQGA code as column headings (used by export to R)
- * @param string $sLanguage
+ * @param string $q Quote character: ' for SPSS, " for R
+ * @param bool $header If true, adds the column names as the first row (used by the export to R)
+ * @param string $sLanguage Language code of the export, the survey's base language if empty
+ * @return void The data is sent to the output
  */
 function SPSSExportData($iSurveyID, $iLength, $na = '', $sEmptyAnswerValue = '', $q = '\'', $header = false, $sLanguage = '')
 {
@@ -167,6 +168,10 @@ function SPSSExportData($iSurveyID, $iLength, $na = '', $sEmptyAnswerValue = '',
                 continue;
             }
             $fieldno = strtoupper((string) $field['sql_name']);
+            if ($field['LStype'] === Question::QT_R_RANKING) {
+                // Rank variables have no column of their own: their value comes from the question's JSON column
+                $row[$fieldno] = SPSSGetRankedCode($row, $field);
+            }
             if ($field['SPSStype'] == 'DATETIME23.2') {
                 // convert mysql datestamp (yyyy-mm-dd hh:mm:ss) to SPSS datetime (dd-mmm-yyyy hh:mm:ss) format
                 if (isset($row[$fieldno])) {
@@ -276,11 +281,35 @@ function SPSSExportData($iSurveyID, $iLength, $na = '', $sEmptyAnswerValue = '',
 }
 
 /**
- * Check it the gives field has a labelset and return it as an array if true
+ * Returns the code of the ranking item a response put at the rank of an SPSS
+ * rank variable, read from the ranking question's JSON column ("Q{qid}",
+ * the ranked item codes in rank order).
  *
- * @param $field array field from SPSSFieldMap
- * @param string $language
- * @return array|bool
+ * @param array $row The response row, with upper case column names
+ * @param array $field A rank variable from SPSSFieldMap(), its 'code' is the rank (1 for the first)
+ * @return string|null The item code; an empty string if the response ranked fewer items or none
+ *                     (a skipped ranking is stored as "[]"); null if the question was not shown
+ */
+function SPSSGetRankedCode(array $row, array $field)
+{
+    $rawValue = $row['Q' . $field['qid']] ?? null;
+    if ($rawValue === null) {
+        return null;
+    }
+    $rankedCodes = Question::decodeRankedCodes($rawValue) ?? [];
+    return $rankedCodes[(int) $field['code'] - 1] ?? '';
+}
+
+/**
+ * Returns the value labels of an SPSS variable, with the SPSS type and size
+ * that fit its values, or only the type and size for free text variables.
+ *
+ * @param array $field Variable from SPSSFieldMap()
+ * @param array|null $qidattributes Attributes of the variable's question, read when needed if null
+ * @param string $language Language code of the labels
+ * @return array|bool|null The labels as a list of ['code' => ..., 'value' => ...] plus the keys
+ *                         'SPSStype', 'size' and 'needsAlterType' if needed; false for hidden or
+ *                         untyped variables; null without labels
  */
 function SPSSGetValues($field, $qidattributes, $language)
 {
@@ -294,7 +323,35 @@ function SPSSGetValues($field, $qidattributes, $language)
         return false;
     }
     $answers = array();
-    if (strpos("!LORFWZWH1", (string) $field['LStype']) !== false) {
+    if ($field['LStype'] === Question::QT_R_RANKING) {
+        // Ranking items are subquestions: each rank variable holds the code of the item ranked there.
+        // All rank variables of a question share the labels, so they are read once per question.
+        static $rankingItemLabels = [];
+        $cacheKey = $field['qid'] . '_' . $language;
+        if (!isset($rankingItemLabels[$cacheKey])) {
+            // Items without a text in this language keep their code as label, so their code still sets the SPSS type
+            $items = Yii::app()->db->createCommand()
+                ->select('sq.title, l10n.question')
+                ->from('{{questions}} sq')
+                ->leftJoin(
+                    '{{question_l10ns}} l10n',
+                    'l10n.qid = sq.qid AND l10n.language = :language',
+                    [':language' => $language]
+                )
+                ->where('sq.parent_qid = :qid', [':qid' => (int) $field['qid']])
+                ->order('sq.question_order ASC')
+                ->queryAll();
+            $rankingItemLabels[$cacheKey] = [];
+            foreach ($items as $item) {
+                $label = mb_substr(stripTagsFull((string) $item['question'], false), 0, $length_vallabel);
+                $rankingItemLabels[$cacheKey][] = array(
+                    'code' => $item['title'],
+                    'value' => $label !== '' ? $label : $item['title'],
+                );
+            }
+        }
+        $answers = $rankingItemLabels[$cacheKey];
+    } elseif (strpos("!LOFWZWH1", (string) $field['LStype']) !== false) {
         if (substr((string) $field['code'], -5) == 'other' || substr((string) $field['code'], -7) == 'comment') {
             //We have a comment field, so free text
             return array(
@@ -445,7 +502,7 @@ function SPSSGetValues($field, $qidattributes, $language)
         }
         // For questions types with answer options, if all answer codes are numeric but "Other" option is enabled,
         // field should be exported as SPSS type 'A', size 6. See issue #16939
-        if (strpos("!LORFH1", (string) $field['LStype']) !== false && $spsstype == 'F') {
+        if (strpos("!LOFH1", (string) $field['LStype']) !== false && $spsstype == 'F') {
             $oQuestion = Question::model()->findByPk($field["qid"]);
             if ($oQuestion->other == 'Y') {
                 $spsstype = 'A';
@@ -464,9 +521,15 @@ function SPSSGetValues($field, $qidattributes, $language)
 
 /**
  * Creates a fieldmap with all information necessary to output the fields
+ * of the SPSS and R exports, one entry per variable.
  *
- * @param $prefix string prefix for the variable ID
- * @return array
+ * A ranking question's own column is hidden: its responses are exported in
+ * the per-rank variables.
+ *
+ * @param int $iSurveyID The survey ID
+ * @param string $prefix Prefix for the variable ID
+ * @param string $sLanguage Language code of the labels, the survey's base language if empty
+ * @return array The variables, with their ID, name, SPSS and LimeSurvey type, labels and size
  */
 function SPSSFieldMap($iSurveyID, $prefix = 'V', $sLanguage = '')
 {
@@ -660,6 +723,11 @@ function SPSSFieldMap($iSurveyID, $prefix = 'V', $sLanguage = '')
                 }
                 if (isset($typeMap[$ftype]['hide'])) {
                     $hide = $typeMap[$ftype]['hide'];
+                    $diff++;
+                } elseif ($ftype === Question::QT_R_RANKING && $fielddata['suffix'] === '') {
+                    // The ranking question's own column is the JSON list of ranked items:
+                    // it is exported as one variable per rank
+                    $hide = 1;
                     $diff++;
                 }
                 //Get default scale for this type
@@ -2812,7 +2880,7 @@ function tsvSurveyExport($surveyid)
     $out = fopen('php://output', 'w');
     fputcsv(
         stream: $out,
-        fields: array_map('MaskFormula', array_keys($fields)),
+        fields: array_map('MaskTsvFormula', array_keys($fields)),
         separator: chr(9),
         escape: "\\"
     );
@@ -2839,7 +2907,7 @@ function tsvSurveyExport($surveyid)
         $tsv_output['text'] = str_replace(array("\n", "\r"), '', (string) $value);
         fputcsv(
             stream: $out,
-            fields: array_map('MaskFormula', $tsv_output),
+            fields: array_map('MaskTsvFormula', $tsv_output),
             separator: chr(9),
             escape: "\\"
         );
@@ -2877,7 +2945,7 @@ function tsvSurveyExport($surveyid)
             $tsv_output['language'] = $current_language;
             fputcsv(
                 stream: $out,
-                fields: array_map('MaskFormula', $tsv_output),
+                fields: array_map('MaskTsvFormula', $tsv_output),
                 separator: chr(9),
                 escape: "\\"
             );
@@ -3149,7 +3217,7 @@ function tsvSurveyExport($surveyid)
                 $tsv_output['language'] = $language;
                 fputcsv(
                     stream: $out,
-                    fields: array_map('MaskFormula', $tsv_output),
+                    fields: array_map('MaskTsvFormula', $tsv_output),
                     separator: chr(9),
                     escape: "\\"
                 );
@@ -3205,7 +3273,7 @@ function tsvSurveyExport($surveyid)
                         }
                         fputcsv(
                             stream: $out,
-                            fields: array_map('MaskFormula', $tsv_output),
+                            fields: array_map('MaskTsvFormula', $tsv_output),
                             separator: chr(9),
                             escape: "\\"
                         );
@@ -3220,7 +3288,7 @@ function tsvSurveyExport($surveyid)
                                 $tsv_output['name'] = $member['code'];
                                 fputcsv(
                                     stream: $out,
-                                    fields: array_map('MaskFormula', $tsv_output),
+                                    fields: array_map('MaskTsvFormula', $tsv_output),
                                     separator: chr(9),
                                     escape: "\\"
                                 );
@@ -3240,7 +3308,7 @@ function tsvSurveyExport($surveyid)
                                 $tsv_output['text'] = !empty($condition['value']) ? $condition['value'] : '';
                                 fputcsv(
                                     stream: $out,
-                                    fields: array_map('MaskFormula', $tsv_output),
+                                    fields: array_map('MaskTsvFormula', $tsv_output),
                                     separator: chr(9),
                                     escape: "\\"
                                 );
@@ -3270,7 +3338,7 @@ function tsvSurveyExport($surveyid)
                                 }
                                 fputcsv(
                                     stream: $out,
-                                    fields: array_map('MaskFormula', $tsv_output),
+                                    fields: array_map('MaskTsvFormula', $tsv_output),
                                     separator: chr(9),
                                     escape: "\\"
                                 );
@@ -3291,7 +3359,7 @@ function tsvSurveyExport($surveyid)
                                 $tsv_output['language'] = $answer['language'];
                                 fputcsv(
                                     stream: $out,
-                                    fields: array_map('MaskFormula', $tsv_output),
+                                    fields: array_map('MaskTsvFormula', $tsv_output),
                                     separator: chr(9),
                                     escape: "\\"
                                 );
@@ -3320,7 +3388,7 @@ function tsvSurveyExport($surveyid)
             $tsv_output['language'] = $assessment['language'];
             fputcsv(
                 stream: $out,
-                fields: array_map('MaskFormula', $tsv_output),
+                fields: array_map('MaskTsvFormula', $tsv_output),
                 separator: chr(9),
                 escape: "\\"
             );
@@ -3341,7 +3409,7 @@ function tsvSurveyExport($surveyid)
             $tsv_output['same_default'] = $quota['autoload_url'];
             fputcsv(
                 stream: $out,
-                fields: array_map('MaskFormula', $tsv_output),
+                fields: array_map('MaskTsvFormula', $tsv_output),
                 separator: chr(9),
                 escape: "\\"
             );
@@ -3360,7 +3428,7 @@ function tsvSurveyExport($surveyid)
                         $tsv_output['language'] = $ls['quotals_language'];
                         fputcsv(
                             stream: $out,
-                            fields: array_map('MaskFormula', $tsv_output),
+                            fields: array_map('MaskTsvFormula', $tsv_output),
                             separator: chr(9),
                             escape: "\\"
                         );
@@ -3480,6 +3548,30 @@ function surveyGetThemeConfiguration($iSurveyId = null, $oXml = null, $bInherit 
     }
 }
 
+/**
+ * Returns whether a spreadsheet (Excel, LibreOffice, Google Sheets...) could run the value as a harmful
+ * formula when it opens an exported file such as a CSV file (CSV injection, see
+ * https://owasp.org/www-community/attacks/CSV_Injection).
+ *
+ * Values starting with = always count. Values starting with +, -, @, a tab or a carriage return count only
+ * when they contain more than digits, spaces and number punctuation: Numbers, coordinates and phone numbers
+ * (for example "-5", "-1,5", "-33.8688;151.2093", "+49 170 1234567" or a lone "-") can't call a function
+ * or refer to a cell, so they stay unchanged.
+ *
+ * @param mixed $value The exported value
+ * @return boolean True if the value needs an apostrophe before it
+ */
+function isSpreadsheetFormula($value)
+{
+    if (!is_string($value) || $value === '' || is_numeric($value)) {
+        return false;
+    }
+    if ($value[0] === '=') {
+        return true;
+    }
+    return in_array($value[0], ['+', '-', '@', "\t", "\r"], true)
+        && !preg_match('/^[\d\s.,;+\-\/()]*$/', $value);
+}
 
 function MaskFormula($sValue)
 {
@@ -3488,6 +3580,17 @@ function MaskFormula($sValue)
     }
     if (is_array($sValue) && empty($sValue)) {
         $sValue = '';
+    }
+    return $sValue;
+}
+
+function MaskTsvFormula($sValue)
+{
+    if (is_array($sValue) && empty($sValue)) {
+        return '';
+    }
+    if (is_string($sValue) && preg_match("/^'*=/", $sValue)) {
+        $sValue = "'" . $sValue;
     }
     return $sValue;
 }

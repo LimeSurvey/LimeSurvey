@@ -3,6 +3,8 @@ import { Form } from 'react-bootstrap'
 import parse, { domToReact, Element } from 'html-react-parser'
 import { format } from 'util'
 
+import { InformationIcon } from 'components/icons'
+
 import { TooltipContainer } from '../../TooltipContainer/TooltipContainer'
 
 /** Formatting tags a help text may use, as the classic editor shows them. */
@@ -92,7 +94,8 @@ export const useSettingLabelIds = (helpText) => {
 
 /**
  * Label of a setting, with an info icon that shows the setting's help text in a
- * tooltip on hover and on keyboard focus.
+ * tooltip on hover and on keyboard focus. The icon itself only appears while
+ * the label is hovered or the icon has keyboard focus.
  * @param {Object} props
  * @param {string|React.ReactNode} props.labelText The label.
  * @param {string} [props.helpText] Explains what the setting does, may contain basic formatting tags.
@@ -145,7 +148,7 @@ export const SettingLabel = ({
             }
             aria-describedby={helpId}
           >
-            <i className="ri-information-line" aria-hidden="true" />
+            <InformationIcon />
           </button>
         </TooltipContainer>
       </div>

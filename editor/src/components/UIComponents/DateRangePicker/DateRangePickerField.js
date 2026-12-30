@@ -1,7 +1,7 @@
 import { isSameDay } from 'date-fns'
 import classNames from 'classnames'
 
-import { DATE_FORMAT } from 'helpers/dateRangeUtils'
+import { useUserDateFnsFormat } from 'hooks'
 
 import { DateInput } from './DateInput'
 import { useDayPickerSetup } from './DateRangeCalendar'
@@ -14,9 +14,11 @@ import { useDayPickerSetup } from './DateRangeCalendar'
 export const DateRangePickerField = ({
   value,
   onOpenPicker,
-  dateFormat = DATE_FORMAT,
+  dateFormat: dateFormatProp,
   className,
 }) => {
+  const userDateFormat = useUserDateFnsFormat()
+  const dateFormat = dateFormatProp ?? userDateFormat
   const { locale } = useDayPickerSetup()
   const isRange = !!value.to && !isSameDay(value.from, value.to)
 

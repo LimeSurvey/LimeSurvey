@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Entities, L10ns, RemoveHTMLTagsInString } from 'helpers'
+import { Entities, L10ns, RemoveHTMLTagsInString, STATES } from 'helpers'
 import { Button, ContentEditor, TooltipContainer } from 'components'
+import { PermissionArea } from 'providers/PermissionArea'
+import { useAppState } from 'hooks'
 import { SurveyListComponent } from './SurveyListComponent'
 import { SurveyCodeBadge } from './SurveyCodeBadge'
 import { SurveyCodeForm } from './SurveyCodeForm'
@@ -25,6 +27,15 @@ export const SurveyTitleSelector = ({
   const titleRef = useRef(null)
 
   const surveyCode = survey.code || ''
+  // The title is survey text, the internal title a survey setting
+  const [canEditTitle] = useAppState(STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION)
+  // The add button shows while the title is focused. A read-only title can't
+  // be focused: It shows while there is no code then, the badge opens an
+  // existing one
+  const isAddButtonShown =
+    canEditSurveyCode &&
+    showCode &&
+    (canEditTitle ? surveyTitleIsFocused : !surveyCode)
 
   // The top bar stays mounted when switching surveys: close the form, so a draft
   // for one survey can't be saved to the next
@@ -97,19 +108,24 @@ export const SurveyTitleSelector = ({
           showBadge={showCode}
         />
         <div className="d-flex align-items-center">
-          <ContentEditor
-            value={RemoveHTMLTagsInString(surveyTitle)}
-            placeholder={t('Survey title')}
-            update={onSurveyTitleChange}
-            editorRef={titleRef}
-            className="survey-title-content-editor"
-            onBlur={handleSurveyTitleFocusChange(false)}
-            onFocus={handleSurveyTitleFocusChange(true)}
-            onKeyDown={onTitleKeyDown}
-            noPermissionDisabled={true}
-            toolTipPlacement={'bottom'}
-            testId="topbar-survey-title-content-editor"
-          />
+          {/* The survey title is survey text */}
+          <PermissionArea
+            permission={STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION}
+          >
+            <ContentEditor
+              value={RemoveHTMLTagsInString(surveyTitle)}
+              placeholder={t('Survey title')}
+              update={onSurveyTitleChange}
+              editorRef={titleRef}
+              className="survey-title-content-editor"
+              onBlur={handleSurveyTitleFocusChange(false)}
+              onFocus={handleSurveyTitleFocusChange(true)}
+              onKeyDown={onTitleKeyDown}
+              noPermissionDisabled={true}
+              toolTipPlacement={'bottom'}
+              testId="topbar-survey-title-content-editor"
+            />
+          </PermissionArea>
 
           <TooltipContainer
             tip={
@@ -121,8 +137,7 @@ export const SurveyTitleSelector = ({
           >
             <Button
               className={classNames('internal-title-plus-btn ms-2', {
-                'pointer-events-none opacity-0':
-                  !canEditSurveyCode || !surveyTitleIsFocused || !showCode,
+                'pointer-events-none opacity-0': !isAddButtonShown,
               })}
               ariaLabel={t('Add internal title')}
               testId="internal-title-plus-button"

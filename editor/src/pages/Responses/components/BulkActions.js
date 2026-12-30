@@ -1,5 +1,7 @@
 import classNames from 'classnames'
 import { Button } from 'components'
+import { STATES } from 'helpers'
+import { useAppState } from 'hooks'
 import {
   DeleteIcon,
   DownloadIcon,
@@ -17,6 +19,13 @@ export const BulkActions = ({
   onUnselectAll = () => {},
 }) => {
   const tableHasRowsSelected = selectedCount > 0
+  // As the server checks: Deleting the files changes the responses
+  const [canUpdateResponses] = useAppState(
+    STATES.HAS_RESPONSES_UPDATE_PERMISSION
+  )
+  const [canDeleteResponses] = useAppState(
+    STATES.HAS_RESPONSES_DELETE_PERMISSION
+  )
 
   const handleUnSelectAll = () => {
     table.toggleAllRowsSelected(false)
@@ -50,14 +59,18 @@ export const BulkActions = ({
         <DownloadIcon fill="currentColor" className="bulk-icon" />
         {t('Download files')}
       </Button>
-      <Button onClick={onAttachmentsDeleteClick} variant="none">
-        <DeleteIcon fill="currentColor" className="bulk-icon" />
-        {t('Delete attachments')}
-      </Button>
-      <Button onClick={onDeleteClick} variant="none" className="text-danger">
-        <DeleteIcon fill="currentColor" className="bulk-icon text-danger" />
-        {t('Delete')}
-      </Button>
+      {canUpdateResponses === true && (
+        <Button onClick={onAttachmentsDeleteClick} variant="none">
+          <DeleteIcon fill="currentColor" className="bulk-icon" />
+          {t('Delete attachments')}
+        </Button>
+      )}
+      {canDeleteResponses === true && (
+        <Button onClick={onDeleteClick} variant="none" className="text-danger">
+          <DeleteIcon fill="currentColor" className="bulk-icon text-danger" />
+          {t('Delete')}
+        </Button>
+      )}
       <Button onClick={handleUnSelectAll} className="x-button" variant="none">
         <XIcon className="bulk-icon" />
       </Button>

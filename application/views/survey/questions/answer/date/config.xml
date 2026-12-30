@@ -22,6 +22,9 @@
         <hasdefaultvalues>1</hasdefaultvalues>
         <assessable>0</assessable>
         <class>date</class>
+        <editorCategory>datesData</editorCategory>
+        <editorSortOrder>30</editorSortOrder>
+        <editorTitle>Date/time</editorTitle>
     </metadata>
 
     <compatibility>

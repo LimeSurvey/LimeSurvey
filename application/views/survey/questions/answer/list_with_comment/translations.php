@@ -13,3 +13,4 @@ if (!defined('BASEPATH')) {
  * When adding or changing such a text in config.xml, update the matching entry here.
  */
 gT('Semicolon-separated list of answer codes that keep their original database position when answers are randomized or sorted alphabetically');
+gT('List with comment (Radio)');

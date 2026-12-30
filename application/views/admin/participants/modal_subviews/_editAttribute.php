@@ -118,10 +118,12 @@ $form = $this->beginWidget(
              data-remove-language-label="<?= CHtml::encode(gT('Remove %s language', 'unescaped')) ?>"
              data-at-least-one-language="<?= CHtml::encode(gT('There has to be at least one language.', 'unescaped')) ?>">
             <?php if ($editType !== 'edit') :
-                $languageKey = Yii::app()->getLanguage(); ?>
+                // Language names are already HTML-encoded, an unknown code is returned as is: Encode without double encoding
+                $languageName = htmlspecialchars(getLanguageNameFromCode(Yii::app()->getLanguage(), false), ENT_QUOTES, Yii::app()->charset, false);
+                $languageKey = CHtml::encode(Yii::app()->getLanguage()); ?>
                 <div class="col-12 ex-form-group mb-3" data-lang="<?= $languageKey ?>">
                     <label class="form-label" for="ParticipantAttributeNameLanguages_<?= $languageKey ?>">
-                        <?= getLanguageNameFromCode($languageKey, false) ?>
+                        <?= $languageName ?>
                     </label>
                     <div class="d-flex flex-row align-items-center flex-wrap">
                         <div class="col-11">
@@ -132,28 +134,34 @@ $form = $this->beginWidget(
                         <div class="col-1">
                             <?php // A new attribute needs at least this language: the button is shown but not usable ?>
                             <button type="button" class="btn btn-outline-secondary ex-form-group ms-2 action_delLanguageField" disabled
-                                    aria-label="<?= CHtml::encode(sprintf(gT('Remove %s language', 'unescaped'), getLanguageNameFromCode($languageKey, false))) ?>">
+                                    aria-label="<?= sprintf(gT('Remove %s language'), $languageName) ?>">
                                 <i class="ri-delete-bin-fill text-danger"></i>
                             </button>
                         </div>
                     </div>
                 </div>
             <?php endif; ?>
-            <?php foreach ($languagesOfAttribute as $languageKey => $languageOfAttribute) : ?>
+            <?php // The code is sent as a value: PHP would change an empty code or one with a bracket in a field name
+            $languageIndex = 0;
+            foreach ($languagesOfAttribute as $languageCode => $languageOfAttribute) :
+                $storedLanguageField = 'ParticipantAttributeStoredLanguages[' . $languageIndex++ . ']';
+                $languageName = htmlspecialchars(getLanguageNameFromCode($languageCode, false), ENT_QUOTES, Yii::app()->charset, false);
+                $languageKey = CHtml::encode($languageCode); ?>
                 <div class="col-12 ex-form-group mb-3" data-lang="<?= $languageKey ?>">
                     <label class="form-label" for="ParticipantAttributeNameLanguages_<?= $languageKey ?>">
-                        <?= getLanguageNameFromCode($languageKey, false) ?>
+                        <?= $languageName ?>
                     </label>
                     <div class="d-flex flex-row align-items-center flex-wrap">
                         <div class="col-11">
+                            <input type="hidden" name="<?= $storedLanguageField ?>[lang]" value="<?= $languageKey ?>">
                             <input class="form-control" type="text"
-                                   name="ParticipantAttributeNameLanguages[<?= $languageKey ?>]"
+                                   name="<?= $storedLanguageField ?>[attribute_name]"
                                    id="ParticipantAttributeNameLanguages_<?= $languageKey ?>"
                                    value="<?= CHtml::encode($languageOfAttribute) ?>">
                         </div>
                         <div class="col-1">
                             <button type="button" class="btn btn-outline-secondary ex-form-group ms-2 action_delLanguageField"
-                                    aria-label="<?= CHtml::encode(sprintf(gT('Remove %s language', 'unescaped'), getLanguageNameFromCode($languageKey, false))) ?>">
+                                    aria-label="<?= sprintf(gT('Remove %s language'), $languageName) ?>">
                                 <i class="ri-delete-bin-fill text-danger"></i>
                             </button>
                         </div>

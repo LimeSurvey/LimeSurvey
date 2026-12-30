@@ -132,6 +132,18 @@
 .side-panel {
     height: 100%;
 }
+/* All panels closed: Keep only the icon bar and let the main content take the freed space */
+.sidebar-container:not(:has(.side-panel:not(.d-none))) {
+    width: 60px;
+}
+#vue-apps-main-container:has(.sidebar-container) > .main-content-container {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+}
+body:not(:has(.side-panel:not(.d-none))) .topbar.editor {
+    margin-left: 60px;
+}
 .survey-structure {
     overflow-y: auto;
     width: 290px;

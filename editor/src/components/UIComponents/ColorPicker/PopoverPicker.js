@@ -33,7 +33,21 @@ const rgbToHex = (r, g, b) =>
     })
     .join('')
 
-export const PopoverPicker = ({ color, onChange }) => {
+/**
+ * Renders a color swatch button with a popover to pick a color as hex or RGB.
+ * @param {Object} props Component properties.
+ * @param {string} props.color The current color as hex.
+ * @param {Function} props.onChange Called with the picked color as hex.
+ * @param {boolean} props.disabled Whether the swatch can't be opened.
+ * @param {string} props.ariaLabel The swatch's accessible name.
+ * @returns {JSX.Element} The color swatch and popover.
+ */
+export const PopoverPicker = ({
+  color,
+  onChange,
+  disabled = false,
+  ariaLabel,
+}) => {
   const popover = useRef()
   const [isOpen, toggle] = useState(false)
   const [hexInput, setHexInput] = useState(color)
@@ -72,11 +86,18 @@ export const PopoverPicker = ({ color, onChange }) => {
 
   return (
     <div className="picker">
-      <div className="swatch-container" onClick={open}>
-        <div className="swatch" style={{ backgroundColor: color }} />
+      <button
+        type="button"
+        className="swatch-container"
+        onClick={open}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        aria-expanded={isOpen && !disabled}
+      >
+        <span className="swatch" style={{ backgroundColor: color }} />
         <DropdownIcon />
-      </div>
-      {isOpen && (
+      </button>
+      {isOpen && !disabled && (
         <div className="popover" ref={popover}>
           <section className="custom-picker">
             <HexColorPicker color={color} onChange={handlePickerChange} />

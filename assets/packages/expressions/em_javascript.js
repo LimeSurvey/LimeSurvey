@@ -344,7 +344,7 @@ function LEMcountif()
     var match=arguments[0];
     for (i=1;i<arguments.length;++i) {
         var arg = arguments[i];
-        if (arg == match) {
+        if (LEMisEqual(arg, match)) {
             ++result;
         }
     }
@@ -364,12 +364,12 @@ function LEMcountifop()
         var arg = arguments[i];
         switch(op)
         {
-            case '==': case 'eq': if (arg == value) { ++result; } break;
+            case '==': case 'eq': if (LEMisEqual(arg, value)) { ++result; } break;
             case '>=': case 'ge': if (arg >= value) { ++result; } break;
             case '>':  case 'gt': if (arg > value) { ++result; } break;
             case '<=': case 'le': if (arg <= value) { ++result; } break;
             case '<':  case 'lt': if (arg < value) { ++result; } break;
-            case '!=': case 'ne': if (arg != value) { ++result; } break;
+            case '!=': case 'ne': if (!LEMisEqual(arg, value)) { ++result; } break;
             case 'RX': {
                 try {
                     if (reg.test(arg)) {
@@ -1018,6 +1018,32 @@ function LEMeq(a,b)
         return true;
     }
     return a==b;
+}
+
+/**
+ * The == operator of the expressions, also used by countif() and countifop(): compare two values like the server does.
+ * An empty (or blank) text is never equal to a number: a missing answer is not the answer 0, and the answer 0 is not empty.
+ * JavaScript alone converts the empty text to 0, then the browser shows a question the server treats as hidden.
+ * @param {*} a The left operand
+ * @param {*} b The right operand
+ * @return {boolean} Whether the server takes the two values as equal
+ */
+function LEMisEqual(a, b)
+{
+    if ((typeof a === 'number' && LEMisBlankText(b)) || (typeof b === 'number' && LEMisBlankText(a))) {
+        return false;
+    }
+    return a == b;
+}
+
+/**
+ * Whether a value is a text that is empty or has only whitespace
+ * @param {*} value The value to check
+ * @return {boolean} False for numbers, booleans and any text with other characters
+ */
+function LEMisBlankText(value)
+{
+    return typeof value === 'string' && value.trim() === '';
 }
 
 /**

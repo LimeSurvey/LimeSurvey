@@ -11,6 +11,7 @@ jest.mock('components/UIComponents', () => {
       value = '',
       className = '',
       onClick,
+      update,
       showToolbar = false,
     }) =>
       React.createElement('div', {
@@ -19,6 +20,7 @@ jest.mock('components/UIComponents', () => {
         'data-use-rich-text-editor': String(showToolbar),
         className,
         onClick,
+        'onInput': (event) => update?.(event.target.textContent),
         'role': 'button',
         'dangerouslySetInnerHTML': { __html: value },
       }),

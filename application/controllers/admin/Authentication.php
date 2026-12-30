@@ -399,13 +399,7 @@ class Authentication extends SurveyCommonAction
             $errorMsg = gT('The validation key is invalid. Please contact the administrator.');
         } else {
             //check if validation time is expired
-            $dateNow = new DateTime();
-            $expirationDate = new DateTime($user->validation_key_expiration);
-            $dateDiff = $expirationDate->diff($dateNow);
-            $differenceDays = $dateDiff->format('%d');
-            $differenceHours = $dateDiff->format('%h');
-            $differenceCompleteInHours = ((int)$differenceDays * 24) + (int)$differenceHours;
-            if ($differenceCompleteInHours > User::MAX_EXPIRATION_TIME_IN_HOURS) {
+            if ($user->isValidationKeyExpired()) {
                 $errorExists = true;
                 $errorMsg = gT("The validation key expired. Please contact the administrator.");
             }
@@ -441,11 +435,19 @@ class Authentication extends SurveyCommonAction
     }
 
     /**
-     * Logout user
+     * Log the user out, also from the new editor in all browsers
      * @return void
      */
     public function logout()
     {
+        // First, as a plugin may end the request during the logout. An editor that another user left open in this
+        // browser may have replaced the ID in the session, but not the name
+        $user = User::model()->findByAttributes(['users_name' => App()->user->getName()]);
+        $authentication = \LimeSurvey\DI::getContainer()
+            ->get(\LimeSurvey\Api\Authentication\AuthenticationTokenSimple::class);
+        foreach (array_unique([(int) App()->session['loginID'], (int) ($user->uid ?? 0)]) as $userId) {
+            $authentication->releaseEditorSessions($userId);
+        }
         App()->user->logout();
         App()->user->setFlash('loginmessage', gT('Logout successful.'));
         $this->getController()->redirect(array('/admin/authentication/sa/login'));

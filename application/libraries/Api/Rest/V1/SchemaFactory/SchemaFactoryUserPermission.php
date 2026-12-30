@@ -62,7 +62,8 @@ class SchemaFactoryUserPermission
                         Schema::boolean('surveyRead'),
                         Schema::boolean('surveyUpdate'),
                         Schema::boolean('responsesRead'),
-                        Schema::boolean('responsesUpdate')
+                        Schema::boolean('responsesUpdate'),
+                        Schema::boolean('scriptUpdate')
                     )
                 )
             );

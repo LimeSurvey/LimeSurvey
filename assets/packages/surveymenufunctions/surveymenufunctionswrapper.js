@@ -1,26 +1,85 @@
 function runActions(targetCreateModal, targetGrid, urls)
 {
+    /**
+     * Show the errors of a failed save at the top of the form, and keep the modal open
+     * @param {jQuery} form the form of the modal
+     * @param {Object} data the JSON returned by the save action
+     */
+    var _showSaveErrors = function (form, data) {
+        var messages = [];
+        $.each((data && data.debugErrors) || {}, function (attribute, attributeMessages) {
+            messages = messages.concat(attributeMessages);
+        });
+        if (!messages.length && data && data.message) {
+            messages.push(data.message);
+        }
+        form.find('.selector__saveErrors').remove();
+        if (!messages.length) {
+            return;
+        }
+        var alert = $('<div class="alert alert-danger selector__saveErrors" role="alert" tabindex="-1"></div>');
+        var list = $('<ul class="mb-0"></ul>');
+        $.each(messages, function (index, message) {
+            list.append($('<li></li>').text(message));
+        });
+        form.prepend(alert.append(list));
+        alert.trigger('focus');
+    };
+
+    // The request for the form of the dialog that is still loading
+    var formRequest = null;
+
     var _editCreateModal = function (callback, postData) {
         postData = postData || {};
         var modalContent = $(targetCreateModal).find('.modal-content');
-        modalContent.load(urls.loadSurveyEntryFormUrl, postData, function (response, status, xhr) {
+        // The dialog only opens once its form has loaded: a click on another entry meanwhile wins,
+        // so the dialog never opens with the form of an entry clicked before
+        if (formRequest) {
+            formRequest.abort();
+        }
+        $('body').css('cursor', 'progress');
+        formRequest = $.post(urls.loadSurveyEntryFormUrl, postData);
+        formRequest.always(function (response, status) {
+            if (status === 'abort') {
+                return;
+            }
+            formRequest = null;
+            $('body').css('cursor', '');
+            // Replaced on every load, empty when it failed: a form loaded before (e.g. while the tab
+            // was left) must not open in its place, with a second submit handler
+            modalContent.html(status === 'success' ? response : '');
             modalContent.find('form').on('submit', function (evt) {
                 evt.preventDefault();
-                var data = $(this).serializeArray();
-                var url = $(this).attr('action');
+                var form = $(this);
+                var data = form.serializeArray();
+                var url = form.attr('action');
                 $.ajax({
                     url: url,
                     data: data,
                     method: 'POST',
                     dataType: 'json',
-                    success: callback,
+                    success: function (result) {
+                        if (result && result.success) {
+                            callback(result);
+                        } else {
+                            _showSaveErrors(form, result);
+                        }
+                    },
                     error: function (error) {
+                        // E.g. the menu was deleted meanwhile, or the request was redirected (access denied)
                         console.log(error);
+                        _showSaveErrors(form, {message: urls.saveErrorMessage || 'Something went wrong!'});
                     }
                 });
             });
+            // The admin may have left the tab of the dialog while the form loaded (e.g. for the survey menus tab):
+            // opened in the hidden tab, its backdrop would block the visible page
+            if (!$(targetCreateModal).parent().is(':visible')) {
+                return;
+            }
+            // Opened only now: the dialog is labelled by the title of the loaded form
+            $(targetCreateModal).modal('show');
         });
-        $(targetCreateModal).modal('show');
     };
     return {
         runCreateModal: function () {

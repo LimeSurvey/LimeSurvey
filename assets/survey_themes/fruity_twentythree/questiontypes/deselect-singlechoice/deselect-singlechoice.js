@@ -122,7 +122,8 @@ const DeselectSinglechoiceScripts = (() => {
             if (!radio.closest(CONTAINER_SELECTOR)) {
                 return;
             }
-            if (radio !== previouslyCheckedRadio) {
+            // A click by script (e.g. core selecting "other" while typing) is not a deselect
+            if (!e.isTrusted || radio !== previouslyCheckedRadio) {
                 previouslyCheckedRadio = null;
                 return;
             }

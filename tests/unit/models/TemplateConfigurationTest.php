@@ -80,6 +80,144 @@ class TemplateConfigurationTest extends TestBaseClass
     }
 
     /**
+     * Stored theme files outside the theme directory, even percent-encoded, are not added to the theme package.
+     */
+    public function testUnsafeStoredAssetPathsAreNotLoaded()
+    {
+        $configuration = clone \TemplateConfiguration::getInstanceFromTemplateName('vanilla');
+        $configuration->oParentTemplate = null;
+        $configuration->sid = null;
+        $configuration->gsid = null;
+        $configuration->files_js = json_encode(['add' => [
+            'scripts/theme.js',
+            '%2e%2e/%2e%2e/%2e%2e/upload/surveys/1/files/x.js',
+            '%252e%252e/%252e%252e/x.js',
+        ]]);
+        $configuration->files_css = json_encode(['add' => ['css/theme.css', 'css/%2E%2E/%2e%2e/x.css']]);
+
+        $configuration->prepareTemplateRendering('vanilla');
+
+        $package = \Yii::app()->clientScript->packages['survey-template-vanilla'];
+        $this->assertSame(['scripts/theme.js'], array_values($package['js']));
+        $this->assertSame(['css/theme.css'], array_values(array_filter($package['css'], function ($file) {
+            return strpos($file, 'x.css') !== false || $file === 'css/theme.css';
+        })));
+    }
+
+    /**
+     * A relative image path found in a parent theme is not HTML-encoded for a user without theme permission.
+     */
+    public function testImagePathOfParentThemeIsNotEncoded()
+    {
+        $imageFile = \Yii::app()->getConfig('rootdir') . "/themes/survey/vanilla/files/logo&co's.png";
+        copy(\Yii::app()->getConfig('rootdir') . '/themes/survey/vanilla/files/logo.png', $imageFile);
+        $userName = 'theme_option_editor_' . uniqid();
+        $user = self::createUserWithPermissions([
+            'users_name' => $userName,
+            'full_name' => $userName,
+            'email' => $userName . '@example.org',
+            'lang' => 'auto',
+            'password' => 'testpassword123',
+        ], ['surveys' => ['create' => 'on']]);
+        $filterXssHtml = \Yii::app()->getConfig('filterxsshtml');
+        \Yii::app()->setConfig('filterxsshtml', true);
+        \Yii::app()->user->setId($user->uid);
+        try {
+            $configuration = new \TemplateConfiguration();
+            $configuration->template_name = 'fruity';
+            $configuration->options = json_encode([
+                'brandlogofile' => "./files/logo&co's.png",
+                'thememode' => "light & <b>dark</b>",
+            ]);
+            $configuration->validate(['options']);
+
+            $options = json_decode($configuration->options, true);
+            $this->assertSame("./files/logo&co's.png", $options['brandlogofile']);
+            $this->assertSame('light &amp; &lt;b&gt;dark&lt;/b&gt;', $options['thememode']);
+        } finally {
+            \Yii::app()->setConfig('filterxsshtml', $filterXssHtml);
+            \Yii::app()->user->setId(1);
+            \Permission::model()->deleteAllByAttributes(['uid' => $user->uid]);
+            $user->delete();
+            unlink($imageFile);
+        }
+    }
+
+    /**
+     * The path of an existing image is HTML-encoded for a user without theme permission when its file name
+     * contains markup characters.
+     */
+    public function testImagePathWithMarkupIsEncoded()
+    {
+        $imageFile = \Yii::app()->getConfig('rootdir') . '/themes/survey/vanilla/files/Test "quoted" <b>.png';
+        copy(\Yii::app()->getConfig('rootdir') . '/themes/survey/vanilla/files/logo.png', $imageFile);
+        $userName = 'theme_option_editor_' . uniqid();
+        $user = self::createUserWithPermissions([
+            'users_name' => $userName,
+            'full_name' => $userName,
+            'email' => $userName . '@example.org',
+            'lang' => 'auto',
+            'password' => 'testpassword123',
+        ], ['surveys' => ['create' => 'on']]);
+        $filterXssHtml = \Yii::app()->getConfig('filterxsshtml');
+        \Yii::app()->setConfig('filterxsshtml', true);
+        \Yii::app()->user->setId($user->uid);
+        try {
+            $configuration = new \TemplateConfiguration();
+            $configuration->template_name = 'fruity';
+            $configuration->options = json_encode(['font' => './files/Test "quoted" <b>.png']);
+            $configuration->validate(['options']);
+
+            $options = json_decode($configuration->options, true);
+            $this->assertSame('./files/Test &quot;quoted&quot; &lt;b&gt;.png', $options['font']);
+        } finally {
+            \Yii::app()->setConfig('filterxsshtml', $filterXssHtml);
+            \Yii::app()->user->setId(1);
+            \Permission::model()->deleteAllByAttributes(['uid' => $user->uid]);
+            $user->delete();
+            unlink($imageFile);
+        }
+    }
+
+    /**
+     * The CSS framework name is HTML-encoded for a user without theme permission, and kept for a user with it.
+     */
+    public function testCssFrameworkNameIsEncodedForXssFilteredUser()
+    {
+        $userName = 'theme_option_editor_' . uniqid();
+        $user = self::createUserWithPermissions([
+            'users_name' => $userName,
+            'full_name' => $userName,
+            'email' => $userName . '@example.org',
+            'lang' => 'auto',
+            'password' => 'testpassword123',
+        ], ['surveys' => ['create' => 'on']]);
+        $filterXssHtml = \Yii::app()->getConfig('filterxsshtml');
+        \Yii::app()->setConfig('filterxsshtml', true);
+        $name = 'Test "quoted" <b>&more';
+        try {
+            \Yii::app()->user->setId($user->uid);
+            $configuration = new \TemplateConfiguration();
+            $configuration->template_name = 'fruity';
+            $configuration->cssframework_name = $name;
+            $configuration->validate(['cssframework_name']);
+            $this->assertSame('Test &quot;quoted&quot; &lt;b&gt;&amp;more', $configuration->cssframework_name);
+
+            \Yii::app()->user->setId(1);
+            $configuration = new \TemplateConfiguration();
+            $configuration->template_name = 'fruity';
+            $configuration->cssframework_name = $name;
+            $configuration->validate(['cssframework_name']);
+            $this->assertSame($name, $configuration->cssframework_name);
+        } finally {
+            \Yii::app()->setConfig('filterxsshtml', $filterXssHtml);
+            \Yii::app()->user->setId(1);
+            \Permission::model()->deleteAllByAttributes(['uid' => $user->uid]);
+            $user->delete();
+        }
+    }
+
+    /**
      * Issue #12795.
      * @throws \CException
      */
@@ -253,6 +391,65 @@ class TemplateConfigurationTest extends TestBaseClass
         // As it, we replace the "false" expected by imageSrc to an "OK".
         $output = \Yii::app()->twigRenderer->convertTwigToHtml('{{ imageSrc(virtualGeneralFile, "files/logo.png") is same as(false) ? "OK" : "" }}', $options, $templateConfiguration);
         $this->assertEquals("OK", $output);
+    }
+
+    /**
+     * imageSrc() percent-encodes the file name, so the URL can be printed in HTML and CSS.
+     * @return void
+     */
+    public function testImageSrcEncodesFileName()
+    {
+        $templateConfiguration = \Template::getInstance('fruity', null, null, false);
+        $generalFilesDir = \Yii::app()->getConfig('userthemerootdir') . DIRECTORY_SEPARATOR . 'generalfiles';
+        $imageFile = $generalFilesDir . DIRECTORY_SEPARATOR . "logo&co's (1).png";
+        copy(\Yii::app()->getConfig('rootdir') . '/themes/survey/fruity/files/logo.png', $imageFile);
+        try {
+            $output = \Yii::app()->twigRenderer->convertTwigToHtml(
+                '{{ imageSrc(logo) }}',
+                ['logo' => "image::generalfiles::logo&co's (1).png"],
+                $templateConfiguration
+            );
+            $this->assertStringEndsWith('/logo%26co%27s%20%281%29.png', $output);
+        } finally {
+            unlink($imageFile);
+        }
+    }
+
+    /**
+     * imageSrc() finds an image whose markup characters were HTML-encoded in the theme options.
+     * @return void
+     */
+    public function testImageSrcFindsImageWithEncodedFileName()
+    {
+        $templateConfiguration = \Template::getInstance('fruity', null, null, false);
+        $generalFile = \Yii::app()->getConfig('userthemerootdir') . '/generalfiles/Test "quoted" <b>.png';
+        $themeFile = \Yii::app()->getConfig('rootdir') . '/themes/survey/vanilla/files/Test "quoted" <b>.png';
+        copy(\Yii::app()->getConfig('rootdir') . '/themes/survey/fruity/files/logo.png', $generalFile);
+        copy(\Yii::app()->getConfig('rootdir') . '/themes/survey/fruity/files/logo.png', $themeFile);
+        try {
+            $output = \Yii::app()->twigRenderer->convertTwigToHtml(
+                '{{ imageSrc(virtual) }}|{{ imageSrc(relative) }}',
+                [
+                    'virtual' => 'image::generalfiles::Test &quot;quoted&quot; &lt;b&gt;.png',
+                    'relative' => './files/Test &quot;quoted&quot; &lt;b&gt;.png',
+                ],
+                $templateConfiguration
+            );
+            $urls = explode('|', $output);
+            $this->assertCount(2, $urls);
+            foreach ($urls as $url) {
+                $this->assertStringEndsWith('/Test%20%22quoted%22%20%3Cb%3E.png', $url);
+            }
+            // Saving the options again keeps the image instead of marking it as invalid
+            \Yii::import('application.helpers.SurveyThemeHelper');
+            $this->assertSame(
+                'image::generalfiles::Test "quoted" <b>.png',
+                \SurveyThemeHelper::sanitizePathInOption('image::generalfiles::Test &quot;quoted&quot; &lt;b&gt;.png', 'fruity')
+            );
+        } finally {
+            unlink($generalFile);
+            unlink($themeFile);
+        }
     }
 
     /**

@@ -7,7 +7,7 @@ import { TimePicker } from '@mui/x-date-pickers/TimePicker'
 import { DateIcon, CloseIcon } from 'components/icons'
 
 import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
-import { useAppState } from 'hooks'
+import { useAppState, useUserDateFormat } from 'hooks'
 import {
   dayJsHelper,
   STATES,
@@ -19,6 +19,11 @@ import {
   isDateInLimits,
   normalizeDateToViews,
 } from 'helpers'
+import { useAreaUpdatePermission } from 'providers/PermissionArea'
+
+// The UI language's short date format ("L"), which MUI shows when no format is given
+const getLocaleShortDateFormat = () =>
+  dayJsHelper.Ls[dayJsHelper.locale()]?.formats?.L ?? 'MM/DD/YYYY'
 
 /**
  * Parses a stored date value into a dayjs object.
@@ -45,7 +50,7 @@ const parseInitialValue = (rawValue) => {
  * @param {Function} [props.update] Called with the ISO string (or null) on every change
  * @param {*} [props.minDate] The earliest selectable date
  * @param {*} [props.maxDate] The latest selectable date
- * @param {string} [props.format] The dayjs display and input format; MUI's default when not set
+ * @param {string} [props.format] The dayjs display and input format; the user's date format and the time when not set
  * @param {string[]} [props.views] The picker views; the parts not in it are reset before saving
  * @param {number} [props.minuteStep] The step of the minutes the picker offers; MUI's default (5) when not set
  * @param {Function} [props.onError] Called with MUI's validation error (e.g. "minDate") or null
@@ -82,9 +87,8 @@ export const DateTimePickerComponent = ({
 }) => {
   const valueInfo = values?.[0]
 
-  const [hasSurveyUpdatePermission] = useAppState(
-    STATES.HAS_SURVEY_UPDATE_PERMISSION
-  )
+  // The permission of the field's area, by default the survey content
+  const hasSurveyUpdatePermission = useAreaUpdatePermission()
   const [open, setOpen] = useState(false)
   const [value, setValue] = useState(() =>
     parseInitialValue(valueInfo?.value || defaultValue)
@@ -111,6 +115,11 @@ export const DateTimePickerComponent = ({
   const limitProps = isTimeOnly ? {} : { minDateTime, maxDateTime }
   const [siteSettings] = useAppState(STATES.SITE_SETTINGS)
   const [userDetails] = useAppState(STATES.USER_DETAIL)
+  const userDateFormat = useUserDateFormat()
+  // Without a question format the picker shows the user's date format preference with the time, or
+  // the UI language's short date (MUI's default) while the preference is unknown
+  const displayFormat =
+    format ?? `${userDateFormat ?? getLocaleShortDateFormat()} HH:mm`
   const appTimezone = siteSettings?.timezone ? siteSettings.timezone : null
   const timezone = userDetails?.timezone ? userDetails.timezone : appTimezone
 
@@ -213,6 +222,18 @@ export const DateTimePickerComponent = ({
   }
 
   /**
+   * Opens the picker, unless the field is locked: The buttons and the input
+   * around it are not locked by MUI.
+   *
+   * @returns {void}
+   */
+  const openPicker = () => {
+    if (!disabled) {
+      setOpen(true)
+    }
+  }
+
+  /**
    * Clears the date and any error shown for it, and closes the picker.
    *
    * @param {MouseEvent} e The click event of the clear button
@@ -227,29 +248,6 @@ export const DateTimePickerComponent = ({
     setOpen(false)
   }
 
-  const handleInputChange = (e) => {
-    // Try to parse the input value as a date
-    const inputValue = e?.target?.value
-    try {
-      // Use dayjs to parse the input, strictly in the shown format when there is one
-      const parsedDate = normalizeDateToViews(
-        format
-          ? dayJsHelper(inputValue, format, true)
-          : dayJsHelper(inputValue),
-        views
-      )
-
-      // Check if it's a valid date within the limits
-      if (isSavable(parsedDate)) {
-        setValue(parsedDate)
-        update(parsedDate.toJSON())
-      }
-    } catch (error) {
-      // If parsing fails, just continue
-    }
-    setOpen(true)
-  }
-
   return (
     <div data-testid="data-time-picker">
       {labelText && <Form.Label>{labelText}</Form.Label>}
@@ -258,16 +256,22 @@ export const DateTimePickerComponent = ({
           tip={getTooltipMessages().NO_PERMISSION}
           showTip={showNoPermissionTip}
         >
-          <LocalizationProvider dateAdapter={AdapterDayjs}>
+          <LocalizationProvider
+            dateAdapter={AdapterDayjs}
+            adapterLocale={dayJsHelper.locale()}
+          >
             <Picker
               slotProps={{
+                field: {
+                  shouldRespectLeadingZeros: true,
+                  // In the settings the date is picked in the calendar only. In the response editor
+                  // MUI's own field handles typing, section by section in the question's format.
+                  readOnly: !participantMode,
+                },
                 textField: {
-                  onClick: () => setOpen(true),
-                  // In the response editor MUI's own field handles typing, section by section in the
-                  // question's format, and reports it through onChange like a picked date
-                  ...(participantMode ? {} : { onChange: handleInputChange }),
+                  onClick: openPicker,
                   inputProps: {
-                    'readOnly': false,
+                    'readOnly': !participantMode,
                     'aria-label': ariaLabel,
                     'aria-describedby': ariaDescribedBy,
                   },
@@ -275,19 +279,23 @@ export const DateTimePickerComponent = ({
                   InputProps: {
                     endAdornment: (
                       <div className="settings-buttons position-absolute end-0 top-0 h-100 d-flex align-items-center">
-                        {value && (
+                        {/* A locked field keeps its date */}
+                        {value && !disabled && (
                           <button
                             type="button"
                             onClick={handleClear}
                             className={'settings-button ps-3'}
+                            aria-label={t('Clear')}
                           >
                             <CloseIcon className="fill-current" />
                           </button>
                         )}
                         <button
                           type="button"
-                          onClick={() => setOpen(true)}
+                          onClick={openPicker}
+                          disabled={disabled}
                           className={'settings-button ps-3 pe-3'}
+                          aria-label={t('Open calendar')}
                         >
                           <DateIcon className="fill-current" />
                         </button>
@@ -297,7 +305,7 @@ export const DateTimePickerComponent = ({
                 },
               }}
               ampm={false}
-              format={format}
+              format={displayFormat}
               // A given format is a question's: Show its empty parts like the format hint does
               localeText={format ? DATE_QUESTION_FIELD_PLACEHOLDERS : undefined}
               views={views}
@@ -311,7 +319,7 @@ export const DateTimePickerComponent = ({
               disabled={disabled}
               closeOnSelect={closeOnSelect}
               open={open}
-              onOpen={() => setOpen(true)}
+              onOpen={openPicker}
               onClose={() => setOpen(false)}
             />
           </LocalizationProvider>

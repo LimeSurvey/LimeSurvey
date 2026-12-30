@@ -554,7 +554,10 @@ class Survey extends LSActiveRecord implements PermissionInterface
         );
     }
 
-    /** @inheritdoc */
+    /**
+     * Returns the validation rules of the survey model
+     * @return array The validation rules
+     */
     public function rules()
     {
         return array(
@@ -621,6 +624,8 @@ class Survey extends LSActiveRecord implements PermissionInterface
             array('bouncetime', 'numerical', 'integerOnly' => true, 'allowEmpty' => true),
             array('navigationdelay', 'numerical', 'integerOnly' => true, 'allowEmpty' => true),
             array('template', 'filter', 'filter' => array($this, 'filterTemplateSave')),
+            // Same as the participant attribute editor: Import and RemoteControl must not store HTML in the descriptions
+            array('attributedescriptions', 'filter', 'filter' => array($this, 'filterAttributeDescriptions')),
             array('language', 'LSYii_Validators', 'isLanguage' => true),
             array('language', 'required', 'on' => 'insert'),
             array('language', 'LSYii_FilterValidator', 'filter' => 'trim', 'skipOnEmpty' => true),
@@ -683,6 +688,39 @@ class Survey extends LSActiveRecord implements PermissionInterface
     public static function getInvalidTokenLengthMessage()
     {
         return sprintf(gT('Access code length must be between %d and %d.'), Token::MIN_LENGTH, Token::MAX_LENGTH);
+    }
+
+    /**
+     * Removes HTML tags from the participant attribute descriptions with strip_tags, as the participant attribute
+     * editor does, and makes every description a string. Descriptions without anything like a tag are kept as they
+     * are, like "Age <18", which strip_tags would cut.
+     * @param string|null $attributeDescriptions The JSON-encoded participant attribute settings
+     * @return string|null The attribute settings with tag-free descriptions, unchanged if there was nothing to remove
+     */
+    public function filterAttributeDescriptions($attributeDescriptions)
+    {
+        if (!is_string($attributeDescriptions) || $attributeDescriptions === '') {
+            return $attributeDescriptions;
+        }
+        $attributes = json_decode($attributeDescriptions, true);
+        if (!is_array($attributes)) {
+            return $attributeDescriptions;
+        }
+        $changed = false;
+        foreach ($attributes as $name => $attribute) {
+            if (!is_array($attribute) || !array_key_exists('description', $attribute)) {
+                continue;
+            }
+            $description = is_scalar($attribute['description']) ? (string) $attribute['description'] : '';
+            if (preg_match('/<[a-z!\/?]/i', $description)) {
+                $description = strip_tags($description);
+            }
+            if ($description !== $attribute['description']) {
+                $attributes[$name]['description'] = $description;
+                $changed = true;
+            }
+        }
+        return $changed ? json_encode($attributes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : $attributeDescriptions;
     }
 
     /**
@@ -762,8 +800,10 @@ class Survey extends LSActiveRecord implements PermissionInterface
     /**
      * Returns the additional token attributes
      *
+     * Only attributes named attribute_<number> are returned.
+     *
      * @access public
-     * @return array
+     * @return array Attribute settings (description, mandatory, encrypted, …) indexed by attribute name
      */
     public function getTokenAttributes()
     {
@@ -815,7 +855,7 @@ class Survey extends LSActiveRecord implements PermissionInterface
         }
         $aCompleteData = array();
         foreach ($allKnowAttributes as $sKey => $aValues) {
-            if (preg_match("/^attribute_[0-9]{1,}$/", (string) $sKey)) { // Select only extra attributes here
+            if (preg_match("/^attribute_[0-9]{1,}$/D", (string) $sKey)) { // Select only extra attributes here
                 if (!is_array($aValues)) {
                     $aValues = array();
                 }
@@ -2776,6 +2816,58 @@ class Survey extends LSActiveRecord implements PermissionInterface
             return true;
         }
         return Permission::model()->hasPermission($this->getPrimaryKey(), 'survey', $sPermission, $sCRUD, $iUserID);
+    }
+
+    /**
+     * Returns true if the user may move this survey to another survey group.
+     *
+     * A survey group passes its permissions on to the surveys inside it, so moving a survey into
+     * a group can give users more rights on it. The user must therefore already have every survey
+     * permission on this survey, however they got it (owner, global, survey group or the survey's
+     * own permissions): then a move can't give them anything new.
+     *
+     * @param integer|null $iUserID User ID, if not given the current user is used
+     * @return boolean True if the user may change the survey group of this survey
+     */
+    public function canChangeSurveyGroup($iUserID = null)
+    {
+        $iUserID = Permission::model()->getUserId($iUserID);
+        if (empty($iUserID)) {
+            return false;
+        }
+        /* Shortcuts with the same result as the full check: every survey permission falls back to these rights */
+        $fullAccessCruds = ['read', 'update', 'delete', 'export'];
+        $hasGlobalFullAccess = true;
+        foreach ($fullAccessCruds as $sCRUD) {
+            $hasGlobalFullAccess = $hasGlobalFullAccess
+                && Permission::model()->hasPermission(0, 'global', 'surveys', $sCRUD, $iUserID);
+        }
+        if ($hasGlobalFullAccess) {
+            return true;
+        }
+        $sig = SurveysInGroup::model()->findByPk($this->gsid);
+        if ($sig) {
+            $hasGroupFullAccess = true;
+            foreach ($fullAccessCruds as $sCRUD) {
+                $hasGroupFullAccess = $hasGroupFullAccess && $sig->hasPermission('surveys', $sCRUD, $iUserID);
+            }
+            if ($hasGroupFullAccess) {
+                return true;
+            }
+        }
+        /* Every survey permission, through Survey::hasPermission() as everywhere else (owner and plugins included) */
+        foreach (self::getPermissionData() as $sPermission => $aPermissionDetails) {
+            foreach (['create', 'read', 'update', 'delete', 'import', 'export'] as $sCRUD) {
+                if (isset($aPermissionDetails[$sCRUD]) && !$aPermissionDetails[$sCRUD]) {
+                    // Not available for this permission
+                    continue;
+                }
+                if (!$this->hasPermission($sPermission, $sCRUD, $iUserID)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /*

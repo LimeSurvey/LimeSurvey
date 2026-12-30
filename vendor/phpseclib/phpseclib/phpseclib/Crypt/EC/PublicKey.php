@@ -157,7 +157,7 @@ final class PublicKey extends EC implements Common\PublicKey
             return $lhs[0]->equals($rhs[0]) && $lhs[1]->equals($rhs[1]);
         }
 
-        $params = $format::load($signature);
+        $params = $format::load($signature, $this->curve);
         if ($params === false || count($params) != 2) {
             return false;
         }

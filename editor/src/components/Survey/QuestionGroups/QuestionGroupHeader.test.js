@@ -40,6 +40,14 @@ describe('QuestionGroupHeader', () => {
       ['appState', STATES.HAS_SURVEY_UPDATE_PERMISSION],
       true
     )
+    queryClient.setQueryData(
+      ['appState', STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION],
+      true
+    )
+    queryClient.setQueryData(
+      ['appState', STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION],
+      true
+    )
   })
 
   const setSurveyActive = async (value) => {
@@ -67,11 +75,16 @@ describe('QuestionGroupHeader', () => {
     }
   )
 
-  test('Duplicate/Delete are hidden when the user lacks survey update permission', async () => {
+  test('Duplicate/Delete are hidden when the user may not add or delete survey content', async () => {
     await setSurveyActive(false)
+    // Duplicating a group needs the create right, deleting the delete right
     await act(async () => {
       queryClient.setQueryData(
-        ['appState', STATES.HAS_SURVEY_UPDATE_PERMISSION],
+        ['appState', STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION],
+        false
+      )
+      queryClient.setQueryData(
+        ['appState', STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION],
         false
       )
     })

@@ -98,6 +98,8 @@ function loadanswers()
     $aRow = $oResponses->attributes;
     $insertArray = $sessionState->getInsertArray();
     $fieldMap = $sessionState->getFieldMap();
+    $rankFieldsByColumn = getRankFieldsByColumn($fieldMap);
+    $insertFields = array_flip($insertArray);
     foreach ($aRow as $column => $value) {
         if ($column === "token") {
             $clienttoken = $value;
@@ -137,10 +139,37 @@ function loadanswers()
                 }
                 $sessionState->setFieldValue($column, $value);
             }
+            if (isset($rankFieldsByColumn[$column])) {
+                // The ranking is stored as a JSON list of codes, rank 1 first: The survey page uses one field per rank
+                $rankedCodes = Question::decodeRankedCodes($value) ?? [];
+                foreach ($rankFieldsByColumn[$column] as $rank => $rankField) {
+                    if (isset($insertFields[$rankField])) {
+                        $sessionState->setFieldValue($rankField, $rankedCodes[$rank - 1] ?? null);
+                    }
+                }
+            }
         }
     }
     $sessionState->setTokenResume();
     return true;
+}
+
+/**
+ * Returns the per-rank fields of the ranking questions in a field map, grouped
+ * by the response column that stores the ranking.
+ *
+ * @param array $fieldMap The survey field map, as returned by createFieldMap()
+ * @return array<string, array<int, string>> [ranking column, e.g. "Q12"][rank, 1-based] => rank field name, e.g. "Q12_S14"
+ */
+function getRankFieldsByColumn(array $fieldMap)
+{
+    $rankFieldsByColumn = [];
+    foreach ($fieldMap as $fieldName => $field) {
+        if (($field['type'] ?? '') === Question::QT_R_RANKING && ($field['suffix'] ?? '') !== '') {
+            $rankFieldsByColumn['Q' . $field['qid']][(int) $field['aid']] = $fieldName;
+        }
+    }
+    return $rankFieldsByColumn;
 }
 
 

@@ -1,4 +1,5 @@
 import { addBreadcrumb } from 'appInstrumentation'
+import { clearRefusedAuth } from 'helpers/authState'
 
 /**
  * Error handler for Axios requests
@@ -33,6 +34,7 @@ export const handleAxiosError = (error, options = {}) => {
       case 401:
         normalizedError.httpStatus = 401
         normalizedError.code = 'UNAUTHORIZED'
+        clearRefusedAuth(error)
         break
       case 403:
         normalizedError.httpStatus = 403
@@ -97,3 +99,12 @@ export const handleAxiosError = (error, options = {}) => {
 
   return normalizedError
 }
+
+/**
+ * Returns whether a request's result is the error handleAxiosError() returned
+ * instead of the data, e.g. after a refused or failed request.
+ * @param {*} payload The request's result.
+ * @returns {boolean} Whether it is an error.
+ */
+export const isApiError = (payload) =>
+  typeof payload === 'object' && payload !== null && 'httpStatus' in payload

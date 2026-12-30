@@ -12764,11 +12764,13 @@ Responsive navbar-brand image CSS
   box-shadow: none;
 }
 
-.btn-check + .btn-primary:hover {
-  color: #1e1e1e;
-  background-color: #ED5046;
-  border-color: #ED5046;
-  box-shadow: none;
+@media (hover: hover) and (pointer: fine) {
+  .btn-check:not(:checked) + .btn-primary:hover {
+    color: #1e1e1e;
+    background-color: #eeeff7;
+    border-color: #1e1e1e;
+    box-shadow: none;
+  }
 }
 .btn-check + .btn-primary:active, .btn-check + .btn-primary.active, .btn-check + .btn-primary:active:focus {
   color: #1e1e1e;

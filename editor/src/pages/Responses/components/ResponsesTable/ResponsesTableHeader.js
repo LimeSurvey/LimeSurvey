@@ -69,7 +69,9 @@ export const ResponsesTableHeader = ({
       {table.getHeaderGroups().map((headerGroup) => (
         <tr key={headerGroup.id}>
           {headerGroup.headers.map((header, index) => {
-            const canSort = sortableColumns.includes(header.id)
+            // The column itself can turn sorting off, e.g. the extra columns of other editions
+            const canSort =
+              sortableColumns.includes(header.id) && header.column.getCanSort()
             const sortDir =
               header.column.getIsSorted() ||
               (isDefaultSort && header.id === idColumnKey ? 'desc' : false)

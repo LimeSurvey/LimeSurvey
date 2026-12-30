@@ -1,6 +1,8 @@
 import classNames from 'classnames'
 import { DropdownIcon } from 'components/icons'
+import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 import { useClickOutside } from 'hooks'
+import { useFieldLock } from 'hooks/useFieldLock'
 import React, { useMemo, useRef, useState } from 'react'
 
 const hexToChar = (hex) => String.fromCharCode(parseInt(hex, 16))
@@ -37,13 +39,39 @@ const IconPreview = ({
 const ConditionalWrapper = ({ condition, wrapper, children }) =>
   condition ? wrapper(children) : children
 
+/**
+ * Renders a theme option as a swatch that opens a list of icons or colors.
+ * @param {Object} props Component properties.
+ * @param {Array} props.options The options to choose from.
+ * @param {string} props.value The selected option's value.
+ * @param {Function} props.onChange Called with the selected value.
+ * @param {Function} props.update Saves the selected value.
+ * @param {Object} props.setting The theme option setting, with its attribute definition.
+ * @param {string} props.mainText The setting's title, used as the swatch's accessible name.
+ * @param {boolean} props.activeDisabled Whether the select is locked because the survey is active.
+ * @param {boolean} props.disabled Whether the select is disabled for another reason.
+ * @param {boolean} props.noPermissionDisabled Whether the select is locked without survey update permission.
+ * @param {boolean} props.noAccessDisabled Whether the select is locked because the user has no access to it.
+ * @returns {JSX.Element} The icon select.
+ */
 const ThemeOptionsIconSelect = ({
   options = [],
   value = '',
   onChange = () => {},
   update = () => {},
   setting = {},
+  mainText,
+  activeDisabled = false,
+  disabled = false,
+  noPermissionDisabled = false,
+  noAccessDisabled = false,
 }) => {
+  const { isDisabled, toolTip } = useFieldLock({
+    activeDisabled,
+    disabled,
+    noPermissionDisabled,
+    noAccessDisabled,
+  })
   const customSelectRef = useRef()
   const [isOpen, toggle] = useState(false)
 
@@ -88,22 +116,31 @@ const ThemeOptionsIconSelect = ({
 
   return (
     <div className="icon-select-container">
-      <div className="swatch-container" onClick={open}>
-        <ConditionalWrapper
-          condition={!colorSwatch}
-          wrapper={(children) => (
-            <div className="icon-label-padding">{children}</div>
-          )}
+      <TooltipContainer tip={toolTip} showTip={isDisabled && !!toolTip}>
+        <button
+          type="button"
+          className="swatch-container"
+          onClick={open}
+          disabled={isDisabled}
+          aria-label={mainText || t('Select an option')}
+          aria-expanded={isOpen && !isDisabled}
         >
-          <IconPreview
-            library={library}
-            value={selectedDisplayValue}
-            colorSwatch={colorSwatch}
-          />
-        </ConditionalWrapper>
-        <DropdownIcon />
-      </div>
-      {isOpen && (
+          <ConditionalWrapper
+            condition={!colorSwatch}
+            wrapper={(children) => (
+              <span className="icon-label-padding">{children}</span>
+            )}
+          >
+            <IconPreview
+              library={library}
+              value={selectedDisplayValue}
+              colorSwatch={colorSwatch}
+            />
+          </ConditionalWrapper>
+          <DropdownIcon />
+        </button>
+      </TooltipContainer>
+      {isOpen && !isDisabled && (
         <div className="icon-select-dropdown" ref={customSelectRef}>
           {options.map((option) => (
             <div

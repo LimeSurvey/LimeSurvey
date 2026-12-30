@@ -262,6 +262,7 @@ $internalConfig = array(
             ),
             'functions' => array(
                 'getLanguageData'         => 'viewHelper::getLanguageData',
+                'encodedPlainText'        => 'viewHelper::encodedPlainText',
                 'array_flip'              => 'array_flip',
                 'array_intersect_key'     => 'array_intersect_key',
 
@@ -312,6 +313,7 @@ $internalConfig = array(
                 'assetPublish'            => 'LS_Twig_Extension::assetPublish',
                 'image'                   => 'LS_Twig_Extension::image',
                 'imageSrc'                => 'LS_Twig_Extension::imageSrc',
+                'homeScreenIconSrc'       => 'LS_Twig_Extension::homeScreenIconSrc',
                 'templateResourceUrl'                => 'LS_Twig_Extension::templateResourceUrl',
                 'sprintf'                 => 'sprintf',
                 'gT'                      => 'gT',
@@ -418,6 +420,7 @@ $internalConfig = array(
                     'str_replace',
                     'strpos',
                     'flattenText',
+                    'encodedPlainText',
                     'getConfig',
                     'getExpressionManagerOutput',
                     'getTextDisplayWidget',
@@ -440,6 +443,7 @@ $internalConfig = array(
                     'assetPublish',
                     'image',
                     'imageSrc',
+                    'homeScreenIconSrc',
                     'templateResourceUrl',
                     'sprintf',
                     'gT',
