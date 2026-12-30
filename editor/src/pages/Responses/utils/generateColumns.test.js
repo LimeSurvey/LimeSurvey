@@ -3,7 +3,12 @@ import 'tests/mocks'
 import { fireEvent, render, screen } from '@testing-library/react'
 
 import { getSiteUrl } from 'helpers'
-import { generateColumns, getInitialColumnVisibility } from './generateColumns'
+import {
+  generateColumns,
+  getIdColumnSize,
+  getInitialColumnVisibility,
+  idColumnKey,
+} from './generateColumns'
 
 describe('generateColumns', () => {
   beforeAll(() => {
@@ -168,5 +173,42 @@ describe('generateColumns', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
       'Young respondents'
     )
+  })
+})
+
+describe('ID column width', () => {
+  const getIdColumn = () =>
+    generateColumns({}, { sid: 123 }).find(({ id }) => id === idColumnKey)
+
+  beforeEach(() => {
+    globalThis.t = (text) => text
+  })
+
+  test('fits its header and IDs instead of the table default of 200px', () => {
+    const idColumn = getIdColumn()
+
+    expect(idColumn.size).toBe(88)
+    // Never narrower, so the pin and sort icons don't cover the header
+    expect(idColumn.minSize).toBe(88)
+    // No maximum of its own: It can still be widened like the other columns
+    expect(idColumn.maxSize).toBeUndefined()
+  })
+
+  test('grows with a longer translation of its header', () => {
+    globalThis.t = (text) => (text === 'ID' ? 'Identifiant (ID) ' : text)
+
+    const idColumn = getIdColumn()
+
+    expect(idColumn.header).toBe('Identifiant (ID) ')
+    // 16 characters of 9px, plus the icons and the resize handle
+    expect(idColumn.size).toBe(16 * 9 + 44)
+    expect(idColumn.minSize).toBe(idColumn.size)
+  })
+
+  test('keeps its minimum for short headers', () => {
+    expect(getIdColumnSize('ID')).toBe(88)
+    expect(getIdColumnSize('')).toBe(88)
+    expect(getIdColumnSize()).toBe(88)
+    expect(getIdColumnSize('Azonosító')).toBe(9 * 9 + 44)
   })
 })
