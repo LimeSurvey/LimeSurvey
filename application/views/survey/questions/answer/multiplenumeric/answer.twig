@@ -16,7 +16,8 @@
 
 <!-- Multiple Numerical with slider -->
 <!-- answer -->
-<ul class='{{coreClass}} list-unstyled form-horizontal' role="group" aria-labelledby="ls-question-text-{{ basename }}" aria-describedby="ls-question-help-{{ basename }} ls-question-validation-{{ basename }}">
+<div role="group" aria-labelledby="ls-question-text-{{ basename }}" aria-describedby="ls-question-help-{{ basename }} ls-question-validation-{{ basename }}">
+<ul class='{{coreClass}} list-unstyled form-horizontal'>
     {% block rows %}
         {% if aRows is empty %}
             {% include '/survey/questions/answer/multiplenumeric/empty.twig' %}
@@ -42,3 +43,4 @@
         }}
     {% endblock %}
 </ul>
+</div>
