@@ -898,8 +898,13 @@ label::after {
     color: #333;
 }
 
-.list-group-itemindex-item a:hover, .list-group-itemindex-item a:focus {
-    background-color: #e9ecef !important;
+.index-item > .dropdown-item:hover, .index-item > .dropdown-item:focus {
+    background-color: var(--bs-gray-200) !important;
+}
+
+/* Current index entry: same color as .dropdown-item.disabled, without .disabled so the Bootstrap arrow keys still reach it */
+.index-item-current > .dropdown-item {
+    color: var(--bs-gray-500);
 }
 
 label {
