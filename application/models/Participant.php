@@ -14,6 +14,7 @@
  */
 
 use LimeSurvey\Exceptions\CPDBException;
+use LimeSurvey\Models\Services\SurveyDetailService;
 
 /**
  * This is the model class for table "{{participants}}".
@@ -1606,6 +1607,7 @@ class Participant extends LSActiveRecord
      * This function orchestrates the process of adding new participant attributes to a survey by:
      * 1. Adding the attributes to the survey's attribute descriptions in the database
      * 2. Creating corresponding columns in the survey's token table
+     * 3. Marking the survey as changed, so the new editor shows the new attributes
      *
      * @param int $surveyId The ID of the survey to which the new token attributes will be added.
      * @param array $newAttributes An array of participant attribute IDs from the CPDB to be added as token attributes.
@@ -1624,6 +1626,9 @@ class Participant extends LSActiveRecord
             $newAttributes
         );
         $this->createColumnsInTokenTable($addedAttributeIds, $surveyId);
+        if (!empty($addedAttributeIds)) {
+            (new SurveyDetailService())->touchSurveyLastModified($surveyId);
+        }
 
         return [$addedAttributes, $addedAttributeIds];
     }

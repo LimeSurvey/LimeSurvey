@@ -14,6 +14,7 @@
 */
 
 use LimeSurvey\Models\Services\SurveyAccessModeService;
+use LimeSurvey\Models\Services\SurveyDetailService;
 
 /**
  * Tokens Controller
@@ -1300,8 +1301,8 @@ class Tokens extends SurveyCommonAction
     }
 
     /**
-     * Update token attributes
-     * @param int $iSurveyId
+     * Add the requested number of participant attributes.
+     * @param int $iSurveyId The survey ID
      * @return void
      */
     public function updatetokenattributes($iSurveyId)
@@ -1345,14 +1346,16 @@ class Tokens extends SurveyCommonAction
             Survey::model()->updateByPk($iSurveyId, array('attributedescriptions' => json_encode($aAttributeDescriptions)));
         }
         LimeExpressionManager::SetDirtyFlag(); // so that knows that survey participant lists have changed
+        // The new editor caches the survey details, which list the participant attributes
+        (new SurveyDetailService())->touchSurveyLastModified($iSurveyId);
 
         Yii::app()->session['flashmessage'] = sprintf(gT("%s field(s) were successfully added."), $number2add);
         Yii::app()->getController()->redirect(array("/admin/tokens/sa/managetokenattributes/surveyid/$iSurveyId"));
     }
 
     /**
-     * Delete token attributes
-     * @param int $iSurveyId
+     * Delete a participant attribute.
+     * @param int $iSurveyId The survey ID
      * @return void
      */
     public function deletetokenattributes($iSurveyId)
@@ -1409,6 +1412,8 @@ class Tokens extends SurveyCommonAction
                 Yii::app()->db->schema->getTable($sTableName, true); // Refresh schema cache
             }
             LimeExpressionManager::SetDirtyFlag();
+            // The new editor caches the survey details, which list the participant attributes
+            (new SurveyDetailService())->touchSurveyLastModified($iSurveyId);
             Yii::app()->session['flashmessage'] = sprintf(gT("Attribute %s was deleted."), $sAttributeToDelete);
             Yii::app()->getController()->redirect(Yii::app()->getController()->createUrl("/admin/tokens/sa/managetokenattributes/surveyid/$iSurveyId"));
         } else {
@@ -1418,9 +1423,9 @@ class Tokens extends SurveyCommonAction
     }
 
     /**
-     * updatetokenattributedescriptions action
-     * @param int $iSurveyId
-     * @return void
+     * Save the descriptions, settings and captions of the participant attributes.
+     * @param int $iSurveyId The survey ID
+     * @return false|void False when saving failed
      */
     public function updatetokenattributedescriptions($iSurveyId)
     {
@@ -1500,6 +1505,8 @@ class Tokens extends SurveyCommonAction
             }
 
             $oTransaction->commit();
+            // The new editor caches the survey details, which list the participant attributes
+            (new SurveyDetailService())->touchSurveyLastModified($iSurveyId);
             Yii::app()->session['flashmessage'] = gT('Participant attribute descriptions were successfully updated.');
         } catch (\Exception $e) {
             $oTransaction->rollback();

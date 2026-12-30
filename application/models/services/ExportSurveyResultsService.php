@@ -37,6 +37,9 @@ class ExportSurveyResultsService
         'refurl'        => ['key' => 'refUrl',         'header' => 'Referrer URL'],
     ];
 
+    /** Prefix of the participant field keys, so they can't clash with response field names. */
+    private const PARTICIPANT_KEY_PREFIX = 'participant_';
+
     protected $supportedExportTypes = ['csv', 'html'];
 
     /**
@@ -92,6 +95,9 @@ class ExportSurveyResultsService
 
     /** @var \CDbCriteria|null Criteria the caller resolved, used instead of $filters. */
     protected $filterCriteria = null;
+
+    /** @var string[] Participant table columns added after the questions, e.g. firstname or attribute_1. */
+    protected $participantFields = [];
 
     /**
      * ExportSurveyResultsService constructor.
@@ -233,6 +239,19 @@ class ExportSurveyResultsService
     }
 
     /**
+     * Sets the participant table columns that are exported after the questions.
+     * The caller has to check that the survey has participant data the user may read.
+     *
+     * @param string[] $participantFields Column names, e.g. firstname, email or attribute_1
+     * @return $this
+     */
+    public function setParticipantFields(array $participantFields)
+    {
+        $this->participantFields = array_values($participantFields);
+        return $this;
+    }
+
+    /**
      * Export survey responses to the specified format.
      *
      * @param int $surveyId The survey ID
@@ -315,6 +334,10 @@ class ExportSurveyResultsService
             $timingFieldKeys = array_keys($timingFieldMap);
         }
 
+        $participantFieldMap = $this->getParticipantFieldMap();
+        $participantColumns = array_column($participantFieldMap, 'fieldname');
+        $surveyQuestions = $surveyQuestions + $participantFieldMap;
+
         // Compute active meta columns from fieldMap
         $metaColumns = [];
         foreach (self::META_COLUMN_MAP as $fieldMapKey => $meta) {
@@ -346,6 +369,13 @@ class ExportSurveyResultsService
                 $timingsData,
                 $timingFieldKeys
             );
+            if ($participantColumns !== []) {
+                $this->mergeParticipantData(
+                    $processedChunk,
+                    $participantColumns,
+                    $this->fetchParticipantsForChunk($surveyId, $chunk, $participantColumns)
+                );
+            }
             $writer->writeChunk($processedChunk, $surveyQuestions);
             unset($chunk, $processedChunk, $timingsData);
         }
@@ -647,6 +677,120 @@ class ExportSurveyResultsService
         }
 
         return $result;
+    }
+
+    /**
+     * Builds the field map entries of the selected participant fields, for the
+     * export headings. Fields the participant table doesn't have are skipped.
+     *
+     * @return array Field map entries keyed by the prefixed participant field name, empty without selected fields
+     */
+    protected function getParticipantFieldMap()
+    {
+        if ($this->participantFields === []) {
+            return [];
+        }
+        // Called after the app language was set, so the core field names are translated
+        $availableFields = getTokenFieldsAndNames($this->loadedSurvey->sid);
+
+        $result = [];
+        foreach ($this->participantFields as $fieldName) {
+            if (!isset($availableFields[$fieldName])) {
+                continue;
+            }
+            $result[self::PARTICIPANT_KEY_PREFIX . $fieldName] = [
+                'fieldname' => $fieldName,
+                'gid' => '',
+                'qid' => '',
+                'aid' => '',
+                'sqid' => null,
+                'scaleid' => null,
+                'title' => $fieldName,
+                'question' => $availableFields[$fieldName]['description'] ?? $fieldName,
+                'subquestion' => null,
+                'subquestion1' => null,
+                'subquestion2' => null,
+                'scale' => null,
+                'type' => null,
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Fetches the participant columns of the participants who gave the
+     * responses of a chunk, with one query per chunk.
+     *
+     * @param int $surveyId The exported survey
+     * @param SurveyDynamic[] $chunk The responses of the chunk
+     * @param string[] $columns Participant table columns to fetch
+     * @return array<string, array> Decrypted participant rows keyed by access code
+     */
+    protected function fetchParticipantsForChunk($surveyId, array $chunk, array $columns)
+    {
+        $tokens = [];
+        foreach ($chunk as $response) {
+            if ($response instanceof SurveyDynamic && $response->hasAttribute('token')) {
+                $token = (string) $response->getAttribute('token');
+                if ($token !== '') {
+                    $tokens[$token] = $token;
+                }
+            }
+        }
+        if ($tokens === []) {
+            return [];
+        }
+        $encryptedColumns = array_intersect(
+            $columns,
+            $this->loadedSurvey->getAllEncryptedAttributes($surveyId, 'TokenDynamic')
+        );
+
+        $rows = Yii::app()->db->createCommand()
+            ->select(array_merge(['token'], $columns))
+            ->from($this->loadedSurvey->tokensTableName)
+            ->where(['in', 'token', array_values($tokens)])
+            ->order('tid')
+            ->queryAll();
+
+        $result = [];
+        foreach ($rows as $row) {
+            // Of several participants with the same access code, the first one is used, like in the legacy export
+            if (isset($result[$row['token']])) {
+                continue;
+            }
+            foreach ($encryptedColumns as $fieldName) {
+                if (isset($row[$fieldName]) && $row[$fieldName] !== '') {
+                    $row[$fieldName] = \LSActiveRecord::decryptSingle($row[$fieldName]);
+                }
+            }
+            $result[$row['token']] = $row;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Adds the selected participant fields to the answers of the processed responses.
+     * Responses without a matching participant get empty values.
+     *
+     * @param array $responses Processed responses, changed in place
+     * @param string[] $columns Participant table columns to add
+     * @param array<string, array> $participants Participant rows keyed by access code
+     * @return void
+     */
+    private function mergeParticipantData(array &$responses, array $columns, array $participants)
+    {
+        foreach ($responses as &$response) {
+            $participant = $participants[(string) ($response['token'] ?? '')] ?? [];
+            foreach ($columns as $fieldName) {
+                $key = self::PARTICIPANT_KEY_PREFIX . $fieldName;
+                $response['answers'][$key] = [
+                    'key' => $key,
+                    'value' => $participant[$fieldName] ?? '',
+                ];
+            }
+        }
     }
 
     /**

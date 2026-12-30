@@ -144,6 +144,7 @@ class UserPermission implements CommandInterface
             'surveyCreate' => $this->permission->hasGlobalPermission('surveys', 'create'),
             // For pages without a classic menu entry, e.g. the quick translations
             'surveyPermissions' => $this->getSurveyPermissionsByAction($can),
+            'participantsRead' => $can('tokens', 'read'),
         ];
     }
 
