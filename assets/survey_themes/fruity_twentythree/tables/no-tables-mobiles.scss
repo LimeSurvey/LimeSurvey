@@ -1,5 +1,13 @@
 .no-tables-mobile {
-  @media only screen and (max-width: 760px) {
+  /*
+  Max width before this PARTICULAR table gets nasty.
+  Single viewport-width breakpoint shared with array.scss, tables.scss, tables_colors.scss,
+  radio_item.scss and checkboxes.scss: no device-width queries, so this switches at the
+  same width on every device (issue #20952). The slider-list rule below used to switch at
+  a different (760px) breakpoint than the table rules that follow it; merged into this one
+  media query so the whole .no-tables-mobile layout switches at a single width.
+  */
+  @media only screen and (max-width: $array-table-mobile-breakpoint) {
     .slider-list .slider-left {
       text-align: left !important;
     }
@@ -7,13 +15,6 @@
     .slider-list .slider-right {
       text-align: right !important;
     }
-  }
-
-  /*
-  Max width before this PARTICULAR table gets nasty
-  For iPads specifically : add this : (min-device-width: 768px) and (max-device-width: 1024px)
-  */
-  @media only screen and (max-width: 767px) {
 
     table.ls-answers,
     table.ls-answers thead,

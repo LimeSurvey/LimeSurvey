@@ -67,3 +67,11 @@ $ibm-serif-font-family: "IBMPlexSerif",
   // Emoji fonts
   "Apple Color Emoji",
   "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji" !default;
+
+// Issue #20952: single breakpoint for switching the array/table question
+// layout between the table and the stacked ("mobile") layout. Shared by
+// array.scss, tables.scss, tables_colors.scss, radio_item.scss,
+// checkboxes.scss and no-tables-mobiles.scss so it switches at the same
+// viewport width on every device, instead of each file using its own
+// max-width/device-width combination.
+$array-table-mobile-breakpoint: 767.98px;
