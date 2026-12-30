@@ -314,21 +314,21 @@ populateCanswersSelectObject = function() {
 function selectTabFromOper() {
 	var val = $('#method').val();
 	if(val == 'RX') {
-        $('a[href="#CANSWERSTAB"]').addClass('disabled');
-        $('a[href="#CONST"]').addClass('disabled');
-        $('a[href="#PREVQUESTIONS"]').addClass('disabled');
-        $('a[href="#TOKENATTRS"]').addClass('disabled');
-        $('a[href="#REGEXP"]').removeClass('disabled');
+        setConditionTabDisabled('#CANSWERSTAB', true);
+        setConditionTabDisabled('#CONST', true);
+        setConditionTabDisabled('#PREVQUESTIONS', true);
+        setConditionTabDisabled('#TOKENATTRS', true);
+        setConditionTabDisabled('#REGEXP', false);
         $('a[href="#REGEXP"]').tab("show");
 	}
 	else {
 		//if (!isAnonymousSurvey) $('#conditiontarget').bootTabs('enable', 3);
 
-        $('a[href="#CANSWERSTAB"]').removeClass('disabled');
-        $('a[href="#CONST"]').removeClass('disabled');
-        $('a[href="#PREVQUESTIONS"]').removeClass('disabled');
-        $('a[href="#TOKENATTRS"]').removeClass('disabled');
-        $('a[href="#REGEXP"]').addClass('disabled');
+        setConditionTabDisabled('#CANSWERSTAB', false);
+        setConditionTabDisabled('#CONST', false);
+        setConditionTabDisabled('#PREVQUESTIONS', false);
+        setConditionTabDisabled('#TOKENATTRS', false);
+        setConditionTabDisabled('#REGEXP', true);
 
         // If regexp tab is selected, trigger click on first tab instead
         if ($('a[href="#REGEXP"]').hasClass('active')) {
@@ -338,26 +338,43 @@ function selectTabFromOper() {
 }
 
 /**
+ * Disable or enable a tab of the condition target and source tab lists.
+ * A disabled tab is also exposed as disabled and taken out of the tab order.
+ *
+ * @param {string} href The href of the tab link, e.g. "#REGEXP"
+ * @param {boolean} disabled
+ */
+function setConditionTabDisabled(href, disabled) {
+    var $tab = $('a[href="' + href + '"]');
+    $tab.toggleClass('disabled', disabled);
+    if (disabled) {
+        $tab.attr({'aria-disabled': 'true', 'tabindex': '-1'});
+    } else {
+        $tab.removeAttr('aria-disabled tabindex');
+    }
+}
+
+/**
  * Same as selectTabFromOper but for quick-add modal
  */
 function quickAddSelectTabFromOper() {
 	var val = $('#quick-add-method').val();
 	if(val == 'RX') {
-        $('a[href="#QUICKADD-CANSWERSTAB"]').addClass('disabled');
-        $('a[href="#QUICKADD-CONST"]').addClass('disabled');
-        $('a[href="#QUICKADD-PREVQUESTIONS"]').addClass('disabled');
-        $('a[href="#QUICKADD-TOKENATTRS"]').addClass('disabled');
-        $('a[href="#QUICKADD-REGEXP"]').removeClass('disabled');
+        setConditionTabDisabled('#QUICKADD-CANSWERSTAB', true);
+        setConditionTabDisabled('#QUICKADD-CONST', true);
+        setConditionTabDisabled('#QUICKADD-PREVQUESTIONS', true);
+        setConditionTabDisabled('#QUICKADD-TOKENATTRS', true);
+        setConditionTabDisabled('#QUICKADD-REGEXP', false);
         $('a[href="#QUICKADD-REGEXP"]').tab("show");
 	}
 	else {
 		//if (!isAnonymousSurvey) $('#conditiontarget').bootTabs('enable', 3);
 
-        $('a[href="#QUICKADD-CANSWERSTAB"]').removeClass('disabled');
-        $('a[href="#QUICKADD-CONST"]').removeClass('disabled');
-        $('a[href="#QUICKADD-PREVQUESTIONS"]').removeClass('disabled');
-        $('a[href="#QUICKADD-TOKENATTRS"]').removeClass('disabled');
-        $('a[href="#QUICKADD-REGEXP"]').addClass('disabled');
+        setConditionTabDisabled('#QUICKADD-CANSWERSTAB', false);
+        setConditionTabDisabled('#QUICKADD-CONST', false);
+        setConditionTabDisabled('#QUICKADD-PREVQUESTIONS', false);
+        setConditionTabDisabled('#QUICKADD-TOKENATTRS', false);
+        setConditionTabDisabled('#QUICKADD-REGEXP', true);
 
         // If regexp tab is selected, trigger click on first tab instead
         if ($('a[href="#QUICKADD-REGEXP"]').hasClass('active')) {
