@@ -100,34 +100,40 @@ if ($tableExists) {
             </div>
 
             <div class="mb-3">
-                <label for="dontdeletefirstline" class=" form-label" title='<?php eT("Normally question codes are stored in the second row"); ?>' data-bs-toggle="tooltip" data-bs-placement="right">
+                <label id="dontdeletefirstline-label" class=" form-label">
                     <?php eT("First row contains the code of questions:"); ?>
                 </label>
                 <div class="">
                     <?php $this->widget('ext.ButtonGroupWidget.ButtonGroupWidget', [
                     'name' => 'dontdeletefirstline',
+                    'ariaLabelledBy' => 'dontdeletefirstline-label',
+                    'htmlOptions' => ['aria-describedby' => 'dontdeletefirstline-help'],
                     'checkedOption' => '0',
                     'selectOptions' => [
                         '1' => gT('Yes'),
                         '0' => gT('No'),
                     ]
                 ]); ?>
+                    <div id="dontdeletefirstline-help" class="form-text text-body"><?php eT("Normally question codes are stored in the second row"); ?></div>
                 </div>
             </div>
 
             <div class="mb-3">
-                <label for="forceimport" class=" form-label" title='<?php eT("Try to import even if question codes don't match"); ?>' data-bs-toggle="tooltip" data-bs-placement="right">
+                <label id="forceimport-label" class=" form-label">
                     <?php eT("Force import:"); ?>
                 </label>
                 <div>
                     <?php $this->widget('ext.ButtonGroupWidget.ButtonGroupWidget', [
                     'name' => 'forceimport',
+                    'ariaLabelledBy' => 'forceimport-label',
+                    'htmlOptions' => ['aria-describedby' => 'forceimport-help'],
                     'checkedOption' => '0',
                     'selectOptions' => [
                         '1' => gT('Yes'),
                         '0' => gT('No'),
                     ]
                 ]); ?>
+                    <div id="forceimport-help" class="form-text text-body"><?php eT("Try to import even if question codes don't match"); ?></div>
                 </div>
             </div>
 

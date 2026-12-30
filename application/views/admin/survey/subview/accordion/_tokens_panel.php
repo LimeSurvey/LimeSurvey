@@ -115,7 +115,7 @@ App()->getClientScript()->registerScript("edit-after-completion-message", "
         <div class="col-12 col-lg-6">
             <!-- Anonymized responses -->
             <div class="mb-3">
-                <label id="anonymized-label" class="form-label" title='<?php eT("If you set 'Yes' then no link will exist between survey participant list and survey responses table. You won't be able to identify responses by their access code."); ?>'>
+                <label id="anonymized-label" class="form-label">
                     <?php  eT("Anonymized responses:"); ?>
                 </label>
                 <div>
@@ -131,6 +131,7 @@ App()->getClientScript()->registerScript("edit-after-completion-message", "
                         $this->widget('ext.ButtonGroupWidget.ButtonGroupWidget', [
                             'name' => 'anonymized',
                             'ariaLabelledBy' => 'anonymized-label',
+                            'htmlOptions' => ['aria-describedby' => 'anonymized-help'],
                             'checkedOption' => $oSurvey->anonymized,
                             'selectOptions' => ($bShowInherited) ? array_merge(
                                 $optionsOnOff,
@@ -138,6 +139,7 @@ App()->getClientScript()->registerScript("edit-after-completion-message", "
                             ) : $optionsOnOff,
                         ]);
                     } ?>
+                    <div id="anonymized-help" class="form-text text-body"><?php eT("If you set 'Yes' then no link will exist between survey participant list and survey responses table. You won't be able to identify responses by their access code."); ?></div>
                 </div>
             </div>
             <div class="mb-3">
@@ -159,24 +161,26 @@ App()->getClientScript()->registerScript("edit-after-completion-message", "
             </div>
             <!-- Enable token-based response persistence -->
             <div class="mb-3">
-                <label id="tokenanswerspersistence-label" class="form-label" title='<?php  eT("With non-anonymized responses (and the survey participant list field 'Uses left' set to 1) if the participant closes the survey and opens it again (by using the survey link) their previous answers will be reloaded."); ?>'>
+                <label id="tokenanswerspersistence-label" class="form-label">
                     <?php  eT("Enable participant-based response persistence:"); ?>
                 </label>
                 <div>
                     <?php $this->widget('ext.ButtonGroupWidget.ButtonGroupWidget', [
                         'name'          => 'tokenanswerspersistence',
                         'ariaLabelledBy' => 'tokenanswerspersistence-label',
+                        'htmlOptions'   => ['aria-describedby' => 'tokenanswerspersistence-help'],
                         'checkedOption' => $oSurvey->tokenanswerspersistence,
                         'selectOptions' => ($bShowInherited)
                             ? array_merge($optionsOnOff, ['I' => $oSurveyOptions->tokenanswerspersistence . " ᴵ" ])
                             : $optionsOnOff
                     ]) ?>
+                    <div id="tokenanswerspersistence-help" class="form-text text-body"><?php eT("With non-anonymized responses (and the survey participant list field 'Uses left' set to 1) if the participant closes the survey and opens it again (by using the survey link) their previous answers will be reloaded."); ?></div>
                 </div>
             </div>
 
             <!-- Allow multiple responses or update responses with one token -->
             <div class="mb-3">
-                <label id="alloweditaftercompletion-label" class="form-label" title='<?php  eT("If participant-based response persistence is enabled a participant can update his response after completion, otherwise a participant can add new responses without restriction."); ?>'>
+                <label id="alloweditaftercompletion-label" class="form-label">
                     <span id="alloweditaftercompletion-update" class="hidden"><?php eT('Allow to update the responses using the access code'); ?></span>
                     <span id="alloweditaftercompletion-multiple" class="hidden"><?php eT('Allow multiple responses with the same access code'); ?></span>
                 </label>
@@ -184,11 +188,13 @@ App()->getClientScript()->registerScript("edit-after-completion-message", "
                     <?php $this->widget('ext.ButtonGroupWidget.ButtonGroupWidget', [
                         'name'          => 'alloweditaftercompletion',
                         'ariaLabelledBy' => 'alloweditaftercompletion-label',
+                        'htmlOptions'   => ['aria-describedby' => 'alloweditaftercompletion-help'],
                         'checkedOption' => $oSurvey->alloweditaftercompletion,
                         'selectOptions' => ($bShowInherited)
                             ? array_merge($optionsOnOff, ['I' => $oSurveyOptions->alloweditaftercompletion . " ᴵ"])
                             : $optionsOnOff
                     ]); ?>
+                    <div id="alloweditaftercompletion-help" class="form-text text-body"><?php eT("If participant-based response persistence is enabled a participant can update his response after completion, otherwise a participant can add new responses without restriction."); ?></div>
                 </div>
                 <div id="multiResponseHint" class="form-text hint hidden"><?php eT("Participants will be able to enter as many responses as they want, despite what Uses Left token attribute is set to."); ?></div>
             </div>
