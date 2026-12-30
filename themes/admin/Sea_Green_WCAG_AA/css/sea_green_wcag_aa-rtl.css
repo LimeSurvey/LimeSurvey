@@ -20847,6 +20847,12 @@ table [class^=ri-], table [class*=" ri-"] {
   border-top-color: var(--bs-dark);
 }
 
+.alert .alert-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .alert-dismissible .btn-close {
   font-size: 9px;
   opacity: 1;
@@ -21802,6 +21808,11 @@ a.list-group-item:hover {
 }
 a.list-group-item.active .list-group-item-text, a.list-group-item.active:hover .list-group-item-text {
   color: #fff;
+}
+
+.alert .alert-link:focus-visible {
+  outline: 2px solid currentColor !important;
+  box-shadow: none !important;
 }
 
 p a:not(.btn),

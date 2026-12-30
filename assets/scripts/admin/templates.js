@@ -234,7 +234,8 @@ function makeEditorSearchBoxAccessible(searchBox, lang)
     });
 }
 
-$(document).off('keydown.themeEditorDelete').on('keydown.themeEditorDelete', 'a.selector--ConfirmModal[role="button"]', function (event) {
+// Links with the role button: Space activates them like a native button, Enter already does
+$(document).off('keydown.themeEditorDelete').on('keydown.themeEditorDelete', 'a.selector--ConfirmModal[role="button"], a.selector--extendTheme[role="button"]', function (event) {
     if (event.key === ' ' || event.key === 'Spacebar') {
         event.preventDefault();
         if (!event.originalEvent.repeat) {
