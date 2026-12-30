@@ -20,24 +20,31 @@
  * @version 205-01
  */
 function doDualScaleRadio(qID) {
-  // Launch EM with hidden input
-  $("#question"+qID+" .ls-answers .noanswer-item :radio").on("click",function(){
-    $(this).closest(".answers-list").find(":radio[value='']").prop("checked", true);
-    name=$(this).attr("name");
-    name0=name.replace("#1","_0");
-    name1=name.replace('#','_');
-    $("#java"+name0).val("");
-    $("#java"+name1).val("");
-    ExprMgr_process_relevance_and_tailoring('change',name0,'hidden');
-    ExprMgr_process_relevance_and_tailoring('change',name1,'hidden');
-  });
-  $("#question"+qID+" .ls-answers .answer-item:not(.noanswer-item) :radio").on("click",function(){
-    $(this).closest(".answers-list").find(":radio[value='']").prop("checked", false);
-    name=$(this).attr("name");
-    name=name.replace('#','_');
-    value=""+$(this).val();
-    $("#java"+name).val(value);
-    ExprMgr_process_relevance_and_tailoring('change',name,'radio');
+  $("#question"+qID+" .ls-answers .answers-list").each(function(){
+    var $choices = $(this).find(".answer-item:not(.noanswer-item) :radio");
+    var $noAnswers = $(this).find(".noanswer-item :radio");
+    var $noAnswer = $noAnswers.last(); // The visible one
+    // Values for EM, one hidden input for each scale
+    var $javaValues = $(this).find("input[id^='java']");
+    if ($noAnswers.length > 1) {
+      // "No answer" is for both scales: with its own radio group it does not take the tab stop of the
+      // second scale, and it can always be reached. A scale without checked radio is saved as empty.
+      $noAnswers.first().closest(".ls-js-hidden").remove();
+      $noAnswer.attr("name", $noAnswer.attr("name").replace(/#\d$/, ""));
+    }
+    $noAnswers.on("click",function(){
+      $choices.prop("checked", false);
+      $noAnswers.prop("checked", true);
+      $javaValues.val("").each(function(){
+        ExprMgr_process_relevance_and_tailoring('change',this.id.replace(/^java/, ""),'hidden');
+      });
+    });
+    $choices.on("click",function(){
+      $noAnswers.prop("checked", false);
+      var name = $(this).attr("name").replace('#','_');
+      $("#java"+name).val($(this).val());
+      ExprMgr_process_relevance_and_tailoring('change',name,'radio');
+    });
   });
 }
 

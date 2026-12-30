@@ -63,6 +63,7 @@
       <file>tests/functional/frontend/RankingFilterHideShowTest.php</file>
       <file>tests/functional/frontend/RankingAdvancedHeightsTest.php</file>
       <file>tests/functional/frontend/AnswersAlphabeticalOrderTest.php</file>
+      <file>tests/functional/frontend/DualScaleNoAnswerTest.php</file>
     </testsuite>
     <testsuite name="expression">
       <file>tests/functional/frontend/AllInOneConditionGroupTest.php</file>
