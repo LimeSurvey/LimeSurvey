@@ -1,5 +1,5 @@
 import classNames from 'classnames'
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useId, useState } from 'react'
 import { ToggleButton, ButtonGroup } from 'react-bootstrap'
 
 import {
@@ -43,6 +43,12 @@ export const ToggleButtons = ({
   overlayMessage,
 }) => {
   const [options, setOptions] = useState([])
+  // Radios without a common name are separate tab stops and can't be changed
+  // with the arrow keys
+  const fallbackName = useId()
+  // Groups without an id would share their inputs' ids, and a click on a
+  // label would then reach the first group's radio
+  const optionIdBase = `toggleButton-${id || fallbackName}`
   const settingIds = useSettingLabelIds(helpText)
   // The permission of the field's area, by default the survey content
   const hasSurveyUpdatePermission = useAreaUpdatePermission()
@@ -118,15 +124,24 @@ export const ToggleButtons = ({
                 <ToggleButton
                   data-testid={`toggleButton-${id}-option-${index}`}
                   // The label is the visible button, but only the hidden input
-                  // gets disabled: Lock the label for keyboard and screen readers
+                  // gets disabled: Lock the label for screen readers
                   aria-disabled={!!(isDisabled || option.disabled)}
-                  tabIndex={isDisabled || option.disabled ? -1 : 0}
-                  id={`toggleButton-${id}-option-${index}`}
-                  name={name || id || labelText}
+                  // The radio is the tab stop and tells its state: A focusable
+                  // label would be a second stop for the same option
+                  tabIndex={-1}
+                  id={`${optionIdBase}-option-${index}`}
+                  name={name || id || labelText || fallbackName}
                   variant="outline-lime-toggle"
                   value={option.value}
                   checked={isChecked(option)}
-                  onClick={() => handleChange(option)}
+                  // On the radio: It gets the keyboard's changes, and a click
+                  // on its label too
+                  onChange={() => handleChange(option)}
+                  // A click on the selected option changes no radio, but is
+                  // still applied, e.g. to save a value that is only shown as
+                  // the default. Other clicks are left to onChange, else they
+                  // would be applied twice
+                  onClick={() => isChecked(option) && handleChange(option)}
                   className="toggle-button"
                   disabled={isDisabled || option.disabled}
                   type="radio"

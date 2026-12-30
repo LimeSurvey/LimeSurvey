@@ -41,6 +41,8 @@ export const Select = ({
   // Lets the user type a value that is not in the options list
   isCreatable = false,
   isClearable = false,
+  // Names the select for screen readers when it has no visible label
+  ariaLabel,
 }) => {
   const [isOpen, setIsOpen] = useState(false)
   // The permission of the field's area, by default the survey content
@@ -168,6 +170,7 @@ export const Select = ({
         <SelectComponent
           {...creatableProps}
           inputId={settingIds.fieldId}
+          aria-label={ariaLabel}
           classNames={{
             control: () => 'select',
             menu: () => menuClassName,

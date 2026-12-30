@@ -169,6 +169,110 @@ describe('ToggleButtons with activeDisabled', () => {
     const label = screen.getByTestId('toggleButton-locked-label-option-0')
     expect(label).toHaveAttribute('aria-disabled', 'true')
     expect(label).toHaveAttribute('tabindex', '-1')
+    expect(
+      document.getElementById('toggleButton-locked-label-option-0')
+    ).toBeDisabled()
+  })
+
+  test('Should make the radio the only tab stop of an option', async () => {
+    await renderWithProviders(<ToggleButtons id="one-stop" />)
+
+    // The label is the visible button, the radio is what the keyboard reaches
+    expect(
+      screen.getByTestId('toggleButton-one-stop-option-0')
+    ).toHaveAttribute('tabindex', '-1')
+    const radio = document.getElementById('toggleButton-one-stop-option-0')
+    expect(radio).toBeEnabled()
+    expect(radio).not.toHaveAttribute('tabindex')
+  })
+
+  test('Should put the radios of a group without id or label into one group', async () => {
+    await renderWithProviders(
+      <ToggleButtons
+        toggleOptions={[
+          { name: 'A', value: 'a' },
+          { name: 'B', value: 'b' },
+        ]}
+      />
+    )
+
+    const [first, second] = screen.getAllByRole('radio')
+    expect(first.name).toBeTruthy()
+    expect(first.name).toBe(second.name)
+  })
+
+  test('Should give the options of groups without id their own ids', async () => {
+    const onFirst = jest.fn()
+    const onSecond = jest.fn()
+    const toggleOptions = [
+      { name: 'A', value: 'a' },
+      { name: 'B', value: 'b' },
+    ]
+    await renderWithProviders(
+      <>
+        <ToggleButtons
+          value="a"
+          onChange={onFirst}
+          toggleOptions={toggleOptions}
+        />
+        <ToggleButtons
+          value="a"
+          onChange={onSecond}
+          toggleOptions={toggleOptions}
+        />
+      </>
+    )
+
+    const radios = screen.getAllByRole('radio')
+    expect(new Set(radios.map((radio) => radio.id)).size).toBe(4)
+
+    // The label of the second group's "B" reaches its own radio
+    fireEvent.click(radios[3].labels[0])
+    expect(onSecond).toHaveBeenCalledWith('b')
+    expect(onFirst).not.toHaveBeenCalled()
+  })
+
+  test('Should apply a click on the already selected option, once', async () => {
+    const onChange = jest.fn()
+    await renderWithProviders(
+      <ToggleButtons
+        id="selected"
+        value="a"
+        onChange={onChange}
+        toggleOptions={[
+          { name: 'A', value: 'a' },
+          { name: 'B', value: 'b' },
+        ]}
+      />
+    )
+
+    fireEvent.click(screen.getByTestId('toggleButton-selected-option-0'))
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith('a')
+
+    onChange.mockClear()
+    fireEvent.click(screen.getByTestId('toggleButton-selected-option-1'))
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith('b')
+  })
+
+  test('Should change the value when the radio itself is changed', async () => {
+    const onChange = jest.fn()
+    await renderWithProviders(
+      <ToggleButtons
+        id="keyboard"
+        value="a"
+        onChange={onChange}
+        toggleOptions={[
+          { name: 'A', value: 'a' },
+          { name: 'B', value: 'b' },
+        ]}
+      />
+    )
+
+    // What the arrow keys or the space bar do on a focused radio
+    fireEvent.click(document.getElementById('toggleButton-keyboard-option-1'))
+    expect(onChange).toHaveBeenCalledWith('b')
   })
 
   test('Should keep the label of a single disabled option apart from the others', async () => {
@@ -185,9 +289,14 @@ describe('ToggleButtons with activeDisabled', () => {
     const locked = screen.getByTestId('toggleButton-one-locked-option-0')
     const open = screen.getByTestId('toggleButton-one-locked-option-1')
     expect(locked).toHaveAttribute('aria-disabled', 'true')
-    expect(locked).toHaveAttribute('tabindex', '-1')
     expect(open).toHaveAttribute('aria-disabled', 'false')
-    expect(open).toHaveAttribute('tabindex', '0')
+    // The radios are the tab stops: Only the locked one is out of reach
+    expect(
+      document.getElementById('toggleButton-one-locked-option-0')
+    ).toBeDisabled()
+    expect(
+      document.getElementById('toggleButton-one-locked-option-1')
+    ).toBeEnabled()
   })
 
   test('Should stay enabled without activeDisabled', async () => {

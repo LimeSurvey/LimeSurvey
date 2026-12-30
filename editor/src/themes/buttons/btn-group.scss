@@ -42,7 +42,7 @@
     .btn-outline-lime-toggle.dropdown-toggle.show:focus,
     .btn-outline-lime-toggle:active:focus,
     .btn-outline-lime-toggle:active,
-    .btn-check:focus + .btn-outline-lime-toggle,
+    .btn-check:focus:not(:focus-visible) + .btn-outline-lime-toggle,
     .btn-outline-lime-toggle:hover {
       box-shadow: none;
     }
@@ -62,6 +62,11 @@
           outline: 2px solid $grape;
           outline-offset: 2px;
         }
+      }
+
+      .btn-check:focus-visible + .btn {
+        outline: 2px solid $grape;
+        outline-offset: 2px;
       }
 
       .btn-check:active + .btn-outline-lime-toggle,
@@ -98,6 +103,11 @@
           outline: 2px solid $grape;
           outline-offset: 2px;
         }
+      }
+
+      .btn-check:focus-visible + .btn {
+        outline: 2px solid $grape;
+        outline-offset: 2px;
       }
 
       .btn-check:active + .btn-outline-lime-toggle,

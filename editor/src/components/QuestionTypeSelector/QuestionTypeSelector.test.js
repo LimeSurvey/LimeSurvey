@@ -114,6 +114,51 @@ describe('QuestionTypeSelector', () => {
       questionTypeInputs[0].parentElement.classList.contains('focus-element')
     ).toBe(false)
   })
+
+  test('Should expose the search field as a combobox of the question types', async () => {
+    const search = screen.getByRole('combobox', {
+      name: 'Search for a question type',
+    })
+    const listbox = screen.getByRole('listbox', { name: 'Question types' })
+
+    expect(search).toHaveAttribute('aria-controls', listbox.id)
+    expect(search).not.toHaveAttribute('aria-activedescendant')
+    expect(screen.getAllByRole('option').length).toBeGreaterThan(0)
+  })
+
+  test('Should tell which question type the arrow keys highlight', async () => {
+    const user = userEvent.setup()
+    const search = screen.getByRole('combobox')
+
+    await user.keyboard('{ArrowDown}')
+
+    const [firstOption] = screen.getAllByRole('option')
+    expect(firstOption).toHaveAttribute('aria-selected', 'true')
+    expect(search).toHaveAttribute('aria-activedescendant', firstOption.id)
+    expect(screen.getAllByRole('option', { selected: true }).length).toBe(1)
+  })
+
+  test('Should announce the number of search results', async () => {
+    const user = userEvent.setup()
+
+    await user.type(screen.getByRole('combobox'), 'zzzz')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'No question types found'
+    )
+
+    await user.clear(screen.getByRole('combobox'))
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  test('Should offer "Add question group" as a button', async () => {
+    const user = userEvent.setup()
+    const button = screen.getByRole('button', { name: 'Add question group' })
+
+    selectedType = undefined
+    await user.click(button)
+    expect(selectedType).toBe(getQuestionTypeInfo().QUESTION_GROUP.type)
+    expect(button).toHaveProperty('tagName', 'BUTTON')
+  })
 })
 
 describe('QuestionTypeSelector keyboard navigation', () => {

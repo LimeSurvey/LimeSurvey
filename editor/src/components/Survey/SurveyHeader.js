@@ -197,8 +197,11 @@ export const SurveyHeader = ({
           >
             <div className="d-flex align-items-center gap-3 header">
               <div>
-                <span
-                  className="p-0 cursor-pointer"
+                <Button
+                  variant="link"
+                  className="p-0"
+                  aria-expanded={!collapse}
+                  aria-labelledby="survey-header-collapse-label"
                   onClick={() => setCollapse(!collapse)}
                 >
                   <DownArrow
@@ -206,9 +209,9 @@ export const SurveyHeader = ({
                       'rotate-180': collapse,
                     })}
                   />
-                </span>
+                </Button>
               </div>
-              <div>{t('Welcome screen')}</div>
+              <div id="survey-header-collapse-label">{t('Welcome screen')}</div>
             </div>
           </div>
           <Collapse in={!collapse}>
@@ -262,6 +265,7 @@ export const SurveyHeader = ({
                         <Select
                           value={activeLanguage}
                           options={getLanguages(languages)}
+                          ariaLabel={st('Change language')}
                         />
                       </TooltipContainer>
                     </div>

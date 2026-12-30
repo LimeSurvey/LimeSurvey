@@ -103,7 +103,36 @@ export const showConditionPopup = (options) =>
     width: '807px',
     ...options,
     popupClass: CONDITION_POPUP_CLASS,
+    didOpen: (popup) => {
+      labelConditionPopup(popup)
+      options.didOpen?.(popup)
+    },
   })
+
+/**
+ * Names a condition popup after its own title and describes it by its
+ * message. SweetAlert names the dialog after its empty title, describes it by
+ * its whole content and makes it a live region, so screen readers announced
+ * no name and read the title, the text and the buttons in one go.
+ * @param {HTMLElement} popup The popup's dialog element.
+ * @returns {void}
+ */
+export const labelConditionPopup = (popup) => {
+  const title = popup.querySelector('.condition-designer-overlay-title h2')
+  const message = popup.querySelector('.condition-designer-overlay-message')
+
+  if (title) {
+    title.id = title.id || 'condition-popup-title'
+    popup.setAttribute('aria-labelledby', title.id)
+  }
+  if (message) {
+    message.id = message.id || 'condition-popup-message'
+    popup.setAttribute('aria-describedby', message.id)
+  } else {
+    popup.removeAttribute('aria-describedby')
+  }
+  popup.removeAttribute('aria-live')
+}
 
 /**
  * Closes the visible popup if it is a condition popup, including one that

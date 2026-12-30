@@ -34,6 +34,8 @@ export const TinyMCE = ({
   attributeDescriptions = {},
   surveyHeader = false,
   language,
+  // Names the editable region for screen readers, by default like its placeholder
+  ariaLabel,
 }) => {
   const editorRef = useRef(null)
   const [firstLoad, setFirstLoad] = useState(true)
@@ -178,6 +180,13 @@ export const TinyMCE = ({
           setFirstLoad(false)
           const contentArea = editor.getBody()
           contentArea.setAttribute('data-testid', testId)
+          // An inline editor is a plain div: Screen readers need a role and a name
+          const label = ariaLabel || placeholder
+          if (label) {
+            contentArea.setAttribute('role', 'textbox')
+            contentArea.setAttribute('aria-multiline', 'true')
+            contentArea.setAttribute('aria-label', label)
+          }
         }}
         tinymceScriptSrc={`${process.env.PUBLIC_URL}/tinymce/js/tinymce/tinymce.min.js`}
         onEditorChange={onEditorChange}

@@ -23,11 +23,14 @@ export const Button = React.forwardRef(function Button(
     size = '',
     ariaLabel,
     type = 'button',
+    // Further attributes for the button itself, e.g. aria-expanded
+    ...attributes
   },
   ref
 ) {
   return (
     <BootstrapButton
+      {...attributes}
       name={name || id}
       variant={variant}
       onClick={onClick}

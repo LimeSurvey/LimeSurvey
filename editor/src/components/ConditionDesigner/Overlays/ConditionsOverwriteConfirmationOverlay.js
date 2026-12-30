@@ -8,7 +8,7 @@ export const ConditionOverwriteConfirmation = ({
   return (
     <div className="condition-designer-overlay">
       <div className="condition-designer-overlay-title">
-        <p>{t('Overwriting condition from condition builder')}</p>
+        <h2>{t('Overwriting condition from condition builder')}</h2>
       </div>
 
       <p className="condition-designer-overlay-message">

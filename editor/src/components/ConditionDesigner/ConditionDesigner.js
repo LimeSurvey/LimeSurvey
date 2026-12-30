@@ -185,10 +185,13 @@ export const ConditionDesigner = ({
               className="d-flex align-items-center p-0"
               variant="btn bg-transparent border-0 shadow-none p-0"
               onClick={handleBackClick}
+              ariaLabel={t('Back')}
             >
               <ArrowLeftIcon className="text-black" />
             </Button>
-            <span className="text-start">{t('Condition designer')}</span>
+            <span className="text-start" role="heading" aria-level={2}>
+              {t('Condition designer')}
+            </span>
           </div>
         </SideBarHeader>
       </div>
@@ -196,7 +199,7 @@ export const ConditionDesigner = ({
           whole group keeps the read-only texts copyable */}
       <fieldset className="scenario-container" aria-label={t('Scenario')}>
         <div className="scenario-header">
-          <span className="text-muted fw-bold">
+          <span className="text-muted fw-bold" id="condition-scenario-label">
             {scid === 1 ? t('Default scenario') : t('Scenario')}
           </span>
           <div className="scenario-input mt-2">
@@ -206,6 +209,8 @@ export const ConditionDesigner = ({
               placeholder={t('Scenario')}
               value={scid}
               min="1"
+              // Named like its visible label, not like the placeholder
+              ariaProps={{ 'aria-labelledby': 'condition-scenario-label' }}
               noPermissionDisabled={!canRenameScenario}
             />
           </div>

@@ -115,6 +115,8 @@ export const SurveyFooter = ({
                 <Button
                   variant="link"
                   className="p-0"
+                  aria-expanded={!collapse}
+                  aria-labelledby="survey-footer-collapse-label"
                   onClick={() => setCollapse(!collapse)}
                 >
                   <DownArrow
@@ -125,7 +127,7 @@ export const SurveyFooter = ({
                   />
                 </Button>
               </div>
-              <div>{t('End screen')}</div>
+              <div id="survey-footer-collapse-label">{t('End screen')}</div>
             </div>
           </div>
           <Collapse in={!collapse}>

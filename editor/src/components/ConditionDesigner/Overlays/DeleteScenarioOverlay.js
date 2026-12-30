@@ -6,7 +6,7 @@ export const DeleteScenarioOverlay = ({ scenarioId, onConfirmDelete }) => {
   return (
     <div className="condition-designer-overlay">
       <div className="condition-designer-overlay-title">
-        <p>{t('Confirm')}</p>
+        <h2>{t('Confirm')}</h2>
       </div>
 
       <p className="condition-designer-overlay-message">

@@ -14,7 +14,7 @@ export const ConditionScriptOverwriteConfirmation = ({
   return (
     <div className="condition-designer-overlay">
       <div className="condition-designer-overlay-title">
-        <p>{t('Overwriting condition from ExpressionScript')}</p>
+        <h2>{t('Overwriting condition from ExpressionScript')}</h2>
       </div>
       <div className="condition-designer-overlay-message">
         {t(

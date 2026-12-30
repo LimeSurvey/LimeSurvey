@@ -92,6 +92,8 @@ export const QuestionGroupHeader = ({
           <Button
             variant="outline"
             data-testid="collapse-button-question-group"
+            aria-expanded={!!showQuestions}
+            aria-label={showQuestions ? t('Collapse group') : t('Expand group')}
             onClick={() => setShowQuestions(!showQuestions)}
             className={classNames('p-0 pb-1 transition-all', {
               'rotate-180 ': showQuestions,
@@ -146,6 +148,7 @@ export const QuestionGroupHeader = ({
               id: 'question-group-actions-menu',
               testId: 'meatball-menu-button',
               title: '',
+              ariaLabel: t('Question group menu'),
             }}
           />
         )}
