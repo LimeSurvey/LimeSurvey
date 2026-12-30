@@ -4224,9 +4224,10 @@ function getResponseColumnCodes(Survey $survey): array
  *
  * @param array<int,string> $header the header cells of the answers, with their position in the file as keys
  * @param array<string,string> $columnCodes the codes, with the column names as keys, see getResponseColumnCodes()
- * @return array{positions: array<string,int>, unmatched: array<int,string>, hasColumnNames: bool, isOtherSurvey: bool, isAmbiguous: bool}
- *     the position in the file for every column found, the header cells that were not matched, if the header was read
- *     as column names, if it has column names that don't exist in this survey, and if it could be read in both ways
+ * @return array{positions: array<string,int>, unmatched: array<int,string>, matchedByOrder: array<int,string>, hasColumnNames: bool, isOtherSurvey: bool, isAmbiguous: bool}
+ *     the position in the file for every column found, the header cells that were not matched, the duplicate codes that
+ *     were matched by their order, if the header was read as column names, if it has column names that don't exist in
+ *     this survey, and if it could be read in both ways
  */
 function matchResponseColumns(array $header, array $columnCodes): array
 {
@@ -4239,6 +4240,7 @@ function matchResponseColumns(array $header, array $columnCodes): array
         return [
             'positions' => $columns ? array_combine($columns, array_keys($header)) : [],
             'unmatched' => [],
+            'matchedByOrder' => array_keys(array_filter(array_count_values($cells), fn($usage) => $usage > 1)),
             'hasColumnNames' => $cells === $columns,
             'isOtherSurvey' => false,
             'isAmbiguous' => false,
@@ -4274,6 +4276,7 @@ function matchResponseColumns(array $header, array $columnCodes): array
     return [
         'positions' => $positions,
         'unmatched' => $unmatched,
+        'matchedByOrder' => [],
         'hasColumnNames' => $hasColumnNames,
         'isOtherSurvey' => $unmatched && ($hasColumnNames || $looksLikeColumnNames),
         'isAmbiguous' => (bool) $isAmbiguous,
@@ -4446,6 +4449,13 @@ function CSVImportResponses($sFullFilePath, $iSurveyId, $aOptions = array())
         $CSVImportResult['warnings'][] = sprintf(
             gT("These columns of the file were not imported because they could not be matched to a question: %s"),
             CHtml::encode(implode(', ', $unmatched))
+        );
+    }
+    // The order of the columns changes if the questions are reordered and the survey is activated again
+    if ($match['matchedByOrder']) {
+        $CSVImportResult['warnings'][] = sprintf(
+            gT("These codes are used more than once, so their answers were matched by the order of the columns: %s. Please check these answers if the questions were reordered after the export."),
+            CHtml::encode(implode(', ', $match['matchedByOrder']))
         );
     }
 

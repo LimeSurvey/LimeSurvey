@@ -152,6 +152,11 @@ class ResponseFileColumnsTest extends TestBaseClass
 
         $complete = matchResponseColumns([4 => 'A', 5 => 'B_other', 6 => 'B_other'], $columnCodes);
         $this->assertSame(['Q1' => 4, 'Q2_Cother' => 5, 'Q3_Cother' => 6], $complete['positions']);
+        $this->assertSame(['B_other'], $complete['matchedByOrder']);
+
+        $columnNames = matchResponseColumns([4 => 'Q1', 5 => 'Q2_Cother', 6 => 'Q3_Cother'], $columnCodes);
+        $this->assertSame($complete['positions'], $columnNames['positions']);
+        $this->assertSame([], $columnNames['matchedByOrder']);
 
         $incomplete = matchResponseColumns([4 => 'A', 5 => 'B_other'], $columnCodes);
         $this->assertSame(['Q1' => 4], $incomplete['positions']);
@@ -185,6 +190,7 @@ class ResponseFileColumnsTest extends TestBaseClass
 
     /**
      * No answer is lost with duplicate codes. This includes the "Other" option without text, which has its own column.
+     * A warning names the duplicate codes, as the order of the questions could have changed since the export.
      *
      * @return void
      */
@@ -208,6 +214,8 @@ class ResponseFileColumnsTest extends TestBaseClass
         $this->assertSame([], $result['errors'] ?? []);
         $response = $this->getResponses($survey)[0];
         $this->assertSame('Y', $response[$otherChecked]);
+        $this->assertCount(1, $result['warnings']);
+        $this->assertStringContainsString($questions[0]->title . '_other, ', $result['warnings'][0]);
         $this->assertSame('pear', $response["Q{$questions[0]->qid}_Cother"]);
         $this->assertSame('', (string) $response["Q{$questions[1]->qid}_Cother"]);
     }
