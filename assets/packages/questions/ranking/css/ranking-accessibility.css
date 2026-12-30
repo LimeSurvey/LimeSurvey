@@ -1,0 +1,78 @@
+/**
+ * Buttons to rank without drag-and-drop, see scripts/ranking-accessibility.js
+ * Used by the core ranking question and by the ranking_advanced question theme
+ * @license This file is part of LimeSurvey under GNU/GPL License v2 or later, see LICENSE.php
+ */
+
+/* Item: the text first, the buttons at the end of the line, below the text when the list is narrow
+   Not for the items hidden by a filter (.ls-hidden): they have to stay hidden whatever the order of the stylesheets */
+.sortable-list .ls-rank-item-body:not(.ls-hidden) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+}
+.ls-rank-item-label {
+    flex: 1 1 6em;
+    min-width: 0;
+}
+.ls-rank-actions {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 0.25rem;
+    margin-inline-start: auto;
+}
+
+/* The buttons use the text colour of the item, so they have the contrast of the text in every theme */
+.ls-rank-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 1.75rem;
+    height: 1.75rem;
+    /* Target size of WCAG 2.5.8, whatever the font size of the theme */
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    border: 1px solid currentColor;
+    border-radius: 0.25rem;
+    background: transparent;
+    color: inherit;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.ls-rank-action[hidden] {
+    display: none;
+}
+.ls-rank-action-icon {
+    display: inline-flex;
+}
+.ls-rank-action:hover:not(:disabled) {
+    box-shadow: inset 0 0 0 1px currentColor;
+}
+.ls-rank-action:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+.ls-rank-action:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* For screen readers only: announcements, code of the items without text */
+.ls-rank-status,
+.ls-rank-item-code {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
