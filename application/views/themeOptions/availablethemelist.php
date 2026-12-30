@@ -9,8 +9,9 @@ $aQuestionThemes = $oQuestionTheme->getAvailableQuestionThemes();
     <div class="row">
         <div class="col-sm-12 content-right">
 
-            <div id="templates_no_db" >
+            <div id="question_themes_no_db" >
                 <table class="items table table-hover">
+                    <caption class="visually-hidden"><?php eT('Available question themes:'); ?></caption>
                     <thead>
                         <tr>
                             <th><?php eT('Preview'); ?></th>
@@ -18,7 +19,7 @@ $aQuestionThemes = $oQuestionTheme->getAvailableQuestionThemes();
                             <th><?php eT('Description'); ?></th>
                             <th><?php eT('Type'); ?></th>
                             <th><?php eT('Extends'); ?></th>
-                            <th></th>
+                            <th><?php eT('Action'); ?></th>
                         </tr>
                     </thead>
 
@@ -42,13 +43,13 @@ $aQuestionThemes = $oQuestionTheme->getAvailableQuestionThemes();
 
 <?php if (!empty($aQuestionThemes['broken_themes'])) : ?>
     <h3><?php eT('Broken question themes'); ?></h3>
-    <div id="templates_no_db" >
+    <div id="question_themes_broken" >
         <table class="items table table-hover">
+            <caption class="visually-hidden"><?php eT('Broken question themes'); ?></caption>
             <thead>
             <tr>
                 <th><?php eT('Path'); ?></th>
                 <th><?php eT('Error message'); ?></th>
-                <th></th>
             </tr>
             </thead>
 
@@ -60,7 +61,6 @@ $aQuestionThemes = $oQuestionTheme->getAvailableQuestionThemes();
                     <td class="col-lg-10 ">
                         <blockquote><?php echo $oTheme['exception']->getMessage(); ?></blockquote>
                     </td>
-                    <td></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

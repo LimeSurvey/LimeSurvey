@@ -698,7 +698,7 @@ class TemplateConfiguration extends TemplateConfig
     /**
      * Displays survey theme action buttons
      *
-     * @return string
+     * @return string HTML of the row action dropdown (theme editor, options, extend, uninstall, reset), or an empty string without permission
      */
     public function getButtons()
     {
@@ -778,8 +778,11 @@ class TemplateConfiguration extends TemplateConfig
                         "action"  => "templatecopy",
                         "newname" => [ "value" => "extends_" . $templateName,
                                         "type" => "text",
-                                        "class" => "form-control col-md-12" ]
-                        ]),
+                                        "class" => "form-control col-md-12",
+                                        // Plain text: The dialog sets the label as text. The flags keep the JSON
+                                        // intact in the HTML attribute, whatever characters a translation contains
+                                        "label" => gT('Theme name', 'unescaped') ]
+                        ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
                 ]
             ];
         }
@@ -809,7 +812,7 @@ class TemplateConfiguration extends TemplateConfig
         $dropdownItems[] = [
             'title'            => gT('Reset'),
             'url'              => $sResetUrl,
-            'linkId'           => 'remove_fromdb_link_' . $this->id,
+            'linkId'           => 'reset_link_' . $this->id,
             'linkClass'        => 'selector--ConfirmModal ',
             'iconClass'        => 'ri-refresh-line text-warning',
             'enabledCondition' => App()->getController()->action->id !== "surveysgroups",

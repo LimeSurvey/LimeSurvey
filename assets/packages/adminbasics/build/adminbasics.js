@@ -17753,7 +17753,9 @@
 	 */
 	const BUTTON_LINK_SELECTORS = ['#notification-li .admin-notification-link', '#notification-clear-all > a', '#feature-preview-button', '#admin-menu-user-button',
 	// Icons of the dashboard box form
-	'.option-icon-link'].join(', ');
+	'.option-icon-link',
+	// Links that open a confirm dialog (e.g. Delete in the theme list and the theme editor)
+	'a.selector--ConfirmModal[role="button"]'].join(', ');
 
 	/**
 	 * Lets Space activate the admin links that are announced as buttons.
@@ -17768,7 +17770,10 @@
 	  $(document).on('keydown', BUTTON_LINK_SELECTORS, function (e) {
 	    if (e.key === ' ') {
 	      e.preventDefault();
-	      this.click();
+	      // Holding Space down must not activate the link again and again
+	      if (!(e.originalEvent && e.originalEvent.repeat)) {
+	        this.click();
+	      }
 	    }
 	  });
 	};
@@ -17985,7 +17990,7 @@
 	    innerBlock = $('<div class="modal-dialog" role="document"></div>'),
 	    contentBlock = $('<div class="modal-content"></div>'),
 	    headerBlock = $('<div class="modal-header"></div>'),
-	    headlineBlock = $('<h5 class="modal-title"></h5>'),
+	    headlineBlock = $('<h2 class="modal-title h5"></h2>'),
 	    bodyBlock = $('<div class="modal-body"></div>'),
 	    footerBlock = $('<div class="modal-footer"></div>'),
 	    closeIcon = $(closeIconHTML),
@@ -18031,22 +18036,39 @@
 	      for (let key in postObject) {
 	        let type = 'hidden',
 	          value = postObject[key],
-	          htmlClass = '';
+	          htmlClass = '',
+	          label = '';
 	        if (typeof postObject[key] == 'object') {
 	          type = postObject[key].type;
 	          value = postObject[key].value;
 	          htmlClass = postObject[key].class;
+	          label = postObject[key].label || '';
 	        }
-	        formObject.append('<input name="' + key + '" value="' + value + '" type="' + type + '" ' + (htmlClass ? 'class="' + htmlClass + '"' : '') + ' />');
+	        const inputObject = $('<input name="' + key + '" value="' + value + '" type="' + type + '" ' + (htmlClass ? 'class="' + htmlClass + '"' : '') + ' />');
+	        // Visible fields can bring a label: Without it the field has no accessible name
+	        if (label !== '') {
+	          const inputId = textId + '-field-' + String(key).replace(/[^a-zA-Z0-9_-]/g, '');
+	          inputObject.attr('id', inputId);
+	          formObject.append($('<label class="form-label"></label>').attr('for', inputId).text(label));
+	        }
+	        formObject.append(inputObject);
 	      }
 	      formObject.append($("<input type='hidden'>").attr("name", LS.data.csrfTokenName).attr("value", LS.data.csrfToken));
+	      // Focus moves into the form when the dialog opens: An Enter key still held down from opening
+	      // the dialog must not submit it, only a new key press does
+	      formObject.on('keydown', function (e) {
+	        if (e.key === 'Enter' && e.originalEvent && e.originalEvent.repeat) {
+	          e.preventDefault();
+	        }
+	      });
 	      modalObject.find('.modal-body').append(formObject);
 	      modalObject.find('.modal-body').append($('<p></p>').attr('id', textId).html(confirmText));
 	      // Filled on show, like the body: The markup isn't rendered before the dialog opens
 	      // Without ids: The copy must not duplicate ids of the question in the body
 	      modalObject.find('#' + nameId).html(confirmText).find('[id]').removeAttr('id');
 	      if (showTextArea !== '') {
-	        modalObject.find('form').append('<textarea id="modalTextArea" name="modalTextArea" class="form-control mb-3"></textarea>');
+	        // Focus moves to the field when the dialog opens: The instructions give it its accessible name
+	        modalObject.find('form').append($('<textarea id="modalTextArea" name="modalTextArea" class="form-control mb-3"></textarea>').attr('aria-labelledby', textId));
 	      }
 	    },
 	    runAjaxRequest = function () {
@@ -18103,6 +18125,8 @@
 	            runAjaxRequest();
 	          }
 	        });
+	        // Bootstrap focuses the dialog itself before this event: Move focus on to the first field to fill in
+	        modalObject.find('form').find('input:not([type="hidden"]), textarea').first().trigger('focus');
 	        options.fnOnShown.call(this);
 	      });
 	      modalObject.on('hide.bs.modal', options.fnOnHide);

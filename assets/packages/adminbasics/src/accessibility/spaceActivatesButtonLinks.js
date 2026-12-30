@@ -10,7 +10,9 @@ const BUTTON_LINK_SELECTORS = [
     '#feature-preview-button',
     '#admin-menu-user-button',
     // Icons of the dashboard box form
-    '.option-icon-link'
+    '.option-icon-link',
+    // Links that open a confirm dialog (e.g. Delete in the theme list and the theme editor)
+    'a.selector--ConfirmModal[role="button"]'
 ].join(', ');
 
 /**
@@ -26,7 +28,10 @@ const spaceActivatesButtonLinks = () => {
     $(document).on('keydown', BUTTON_LINK_SELECTORS, function (e) {
         if (e.key === ' ') {
             e.preventDefault();
-            this.click();
+            // Holding Space down must not activate the link again and again
+            if (!(e.originalEvent && e.originalEvent.repeat)) {
+                this.click();
+            }
         }
     });
 };

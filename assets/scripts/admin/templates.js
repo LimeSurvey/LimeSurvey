@@ -234,15 +234,6 @@ function makeEditorSearchBoxAccessible(searchBox, lang)
     });
 }
 
-$(document).off('keydown.themeEditorDelete').on('keydown.themeEditorDelete', 'a.selector--ConfirmModal[role="button"]', function (event) {
-    if (event.key === ' ' || event.key === 'Spacebar') {
-        event.preventDefault();
-        if (!event.originalEvent.repeat) {
-            this.click();
-        }
-    }
-});
-
 // Creates a toolbar.
 function createToolbar(element, editor)
 {
