@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { EditorState } from '@uiw/react-codemirror'
 import { EditorView } from '@codemirror/view'
+import { isTrue } from 'helpers'
 
 import { CodeEditor } from '../ContentEditor/CodeEditor/CodeEditor'
 import { SettingLabel, useSettingLabelIds } from '../SettingLabel/SettingLabel'
@@ -30,7 +31,9 @@ export const ExpressionScriptEditor = ({
   extensions = [],
   validateExpression,
   validationDelay = 400,
+  withoutBraces = false,
 }) => {
+  const isWithoutBraces = isTrue(withoutBraces)
   const [diagnostics, setDiagnostics] = useState([])
   const settingIds = useSettingLabelIds(helpText)
   const isDisabled =
@@ -51,7 +54,11 @@ export const ExpressionScriptEditor = ({
     const abortController = new AbortController()
     const timeout = window.setTimeout(async () => {
       try {
-        const result = await validateExpression(value, abortController.signal)
+        const result = await validateExpression(
+          value,
+          abortController.signal,
+          isWithoutBraces ? { withoutBraces: true } : undefined
+        )
         if (!abortController.signal.aborted) {
           setDiagnostics(result?.diagnostics ?? [])
         }
@@ -77,7 +84,7 @@ export const ExpressionScriptEditor = ({
       window.clearTimeout(timeout)
       abortController.abort()
     }
-  }, [validateExpression, validationDelay, value])
+  }, [isWithoutBraces, validateExpression, validationDelay, value])
 
   return (
     <div className={`expression-script-editor ${className}`}>

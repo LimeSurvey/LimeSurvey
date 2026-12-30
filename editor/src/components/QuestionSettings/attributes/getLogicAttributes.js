@@ -129,10 +129,13 @@ export const getLogicAttributes = () => ({
     },
   },
   QUESTION_VALIDATION_EQUATION: {
-    component: Input,
+    component: ExpressionScriptEditor,
     attributePath: 'attributes.em_validation_q',
     props: {
       labelText: t('Question validation equation'),
+      id: 'question-validation-equation',
+      height: '100px',
+      withoutBraces: true,
     },
   },
   COMMENT_MANDATORY: {
@@ -146,10 +149,13 @@ export const getLogicAttributes = () => ({
     },
   },
   SUBQUESTION_VALIDATION_EQUATION: {
-    component: Input,
+    component: ExpressionScriptEditor,
     attributePath: 'attributes.em_validation_sq',
     props: {
       labelText: t('Subquestion validation equation'),
+      id: 'subquestion-validation-equation',
+      height: '100px',
+      withoutBraces: true,
     },
   },
   SUBQUESTION_VALIDATION_TIP: {
@@ -158,6 +164,10 @@ export const getLogicAttributes = () => ({
     languageBased: true,
     props: {
       labelText: t('Subquestion validation tip'),
+      dataTestId: 'subquestion-validation-tip',
+      type: 'textarea',
+      role: 'textarea',
+      rows: 3,
     },
   },
   QUESTION_VALIDATION_TIP: {
@@ -166,6 +176,10 @@ export const getLogicAttributes = () => ({
     languageBased: true,
     props: {
       labelText: t('Question validation tip'),
+      dataTestId: 'question-validation-tip',
+      type: 'textarea',
+      role: 'textarea',
+      rows: 3,
     },
   },
   MAXIMUM_COLUMNS_FOR_ANSWERS: {

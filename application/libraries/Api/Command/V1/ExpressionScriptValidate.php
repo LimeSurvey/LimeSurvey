@@ -43,7 +43,7 @@ class ExpressionScriptValidate implements CommandInterface
     /**
      * Validates the expression of the request and returns its errors and warnings.
      *
-     * @param Request $request the request with the survey ID, question ID, expression and optional dateLimit flag
+     * @param Request $request the request with the survey ID, question ID, expression and optional dateLimit and withoutBraces flags
      * @return Response the validation result, or an error response when access is denied or a record is missing
      */
     public function run(Request $request): Response
@@ -71,6 +71,7 @@ class ExpressionScriptValidate implements CommandInterface
 
         $expression = (string) ($request->getData('expression') ?? '');
         $isDateLimit = $request->getData('dateLimit') === true;
+        $isWithoutBraces = $isDateLimit || $request->getData('withoutBraces') === true;
         if (trim($expression) === '' || ($isDateLimit && $this->isDateLimitLiteral($expression))) {
             return $this->responseFactory->makeSuccess([
                 'valid' => true,
@@ -84,7 +85,7 @@ class ExpressionScriptValidate implements CommandInterface
         }
 
         // The runtime wraps date limits in its own braces, so outer braces break them
-        if ($isDateLimit && preg_match('/^\s*\{[\s\S]*\}\s*$/', $expression) === 1) {
+        if ($isWithoutBraces && preg_match('/^\s*\{[\s\S]*\}\s*$/', $expression) === 1) {
             return $this->makeInvalid($expression, gT('Enter the expression without curly braces.'));
         }
 
@@ -93,7 +94,7 @@ class ExpressionScriptValidate implements CommandInterface
             $surveyId,
             $questionId,
             $survey->language,
-            !$isDateLimit
+            !$isWithoutBraces
         );
         $hasErrors = array_filter(
             $diagnostics,
