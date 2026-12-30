@@ -26,7 +26,7 @@
     {% endif %}
         <!-- Prefix -->
         {% if prefix != '' %}
-            <div class='ls-input-group-extra prefix-text prefix'>{{ processString(prefix) }}</div>
+            <div id='ls-question-prefix-{{ basename }}' class='ls-input-group-extra prefix-text prefix'>{{ processString(prefix) }}</div>
         {% endif %}
 
         <!-- Input -->
@@ -41,12 +41,12 @@
             {% if maxlength %}maxlength="{{ maxlength }}" {% endif %}
             {% if numberonly %}data-number="1" {% endif %}
             aria-labelledby="ls-question-text-{{ basename }}"
-            aria-describedby="ls-question-help-{{ basename }} ls-question-validation-{{ basename }}"
+            aria-describedby="ls-question-help-{{ basename }} ls-question-validation-{{ basename }}{% if prefix != '' %} ls-question-prefix-{{ basename }}{% endif %}{% if suffix %} ls-question-suffix-{{ basename }}{% endif %}"
         />
 
         <!-- Suffix -->
         {% if suffix %}
-            <div class='ls-input-group-extra suffix-text suffix'>{{ processString(suffix) }}</div>
+            <div id='ls-question-suffix-{{ basename }}' class='ls-input-group-extra suffix-text suffix'>{{ processString(suffix) }}</div>
         {% endif %}
     {% if prefix != '' or suffix != '' %}
         </div>

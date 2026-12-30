@@ -29,7 +29,7 @@
         <div class="ls-input-group">
             {% endif %}
             {% if prefix != '' %}
-                <div class="ls-input-group-extra prefix-text prefix">
+                <div id="ls-question-prefix-{{ myfname }}" class="ls-input-group-extra prefix-text prefix">
                     {{ prefix }}
                 </div>
             {% endif %}
@@ -42,9 +42,10 @@
                     {% if inputsize %} size="{{ inputsize }}" {% endif %}
                     {% if maxlength %} maxlength="{{ maxlength }}" {% endif %}
                     {% if numbersonly %} data-number="{{ numbersonly }}" {% endif %}
+                    {% if prefix != '' or suffix != '' %} aria-describedby="{% if prefix != '' %}ls-question-prefix-{{ myfname }}{% endif %}{% if suffix != '' %} ls-question-suffix-{{ myfname }}{% endif %}" {% endif %}
             />
             {% if suffix != '' %}
-                <div class="ls-input-group-extra suffix-text suffix">
+                <div id="ls-question-suffix-{{ myfname }}" class="ls-input-group-extra suffix-text suffix">
                     {{ suffix }}
                 </div>
             {% endif %}

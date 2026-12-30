@@ -28,7 +28,7 @@
             <div class="ls-input-group">
         {% endif %}
             {% if prefix %}
-                <div class="ls-input-group-extra prefix-text prefix">
+                <div id="ls-question-prefix-{{ myfname }}" class="ls-input-group-extra prefix-text prefix">
                     {{ processString(prefix) }}
                 </div>
             {% endif %}
@@ -39,10 +39,11 @@
                     'maxlength':  (maxlength ? maxlength : null),
                     'data-number' : 1,
                     'data-integer' : integeronly,
+                    'aria-describedby' : ((prefix or suffix) ? (prefix ? 'ls-question-prefix-' ~ myfname) ~ (suffix ? ' ls-question-suffix-' ~ myfname) : null),
                     })
                 }}
             {% if suffix %}
-                <div class="ls-input-group-extra suffix-text suffix">
+                <div id="ls-question-suffix-{{ myfname }}" class="ls-input-group-extra suffix-text suffix">
                     {{ processString(suffix) }}
                 </div>
             {% endif %}
