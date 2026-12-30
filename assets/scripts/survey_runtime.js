@@ -17,7 +17,6 @@
 $(document).on('ready pjax:scriptcomplete',function()
 {
     tableCellAdapters();
-    doToolTipTable();
 
     if (typeof LEMsetTabIndexes === 'function') { LEMsetTabIndexes(); }
     if (typeof checkconditions!='undefined') checkconditions();
@@ -274,11 +273,23 @@ function maxlengthtextarea(){
 /**
  * Add a title on cell with answer
  * Title must be updated because label can be updated by expression : mouseover do it only if needed. Accessibility must use aria-labelledby
+ * Title is the text of the aria-labelledby elements of the answer (row and column), else the label
+ * Not called by default since 7.15.0 : the text is not the accessible name (image alt, separation between elements are lost)
+ * To use it in a theme, call it once in the theme script : $(function() { doToolTipTable(); });
  **/
 function doToolTipTable()
 {
     $(document).on("mouseover"," td.answer-item",function() {
-        var text = $(this).find('label').text().trim();
+        var labelledby = $(this).find('[aria-labelledby]').first().attr('aria-labelledby');
+        var text = '';
+        if (labelledby) {
+            text = $.map(labelledby.split(/\s+/), function(id) {
+                return $.trim($(document.getElementById(id)).text());
+            }).join(' ').replace(/\s+/g, ' ').trim();
+        }
+        if (text === '') {
+            text = $(this).find('label').text().trim();
+        }
         if(text!==""){
             $(this).attr('title', text);
         }else{
