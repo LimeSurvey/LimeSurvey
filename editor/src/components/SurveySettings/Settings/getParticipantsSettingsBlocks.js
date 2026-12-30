@@ -1,3 +1,4 @@
+import { format } from 'util'
 import { getSettingValueFromSurvey, STATES } from 'helpers'
 
 import { ToggleButtons, Input } from 'components/UIComponents'
@@ -124,7 +125,14 @@ export const getParticipantsSettingsBlocks = () => ({
 
               return {
                 valid,
-                errorMessage: valid ? '' : 'Token length must be at least 5',
+                // Same limits as Token::MIN_LENGTH and Token::MAX_LENGTH on the server
+                errorMessage: valid
+                  ? ''
+                  : format(
+                      t('Access code length must be between %d and %d.'),
+                      5,
+                      36
+                    ),
               }
             },
           },
