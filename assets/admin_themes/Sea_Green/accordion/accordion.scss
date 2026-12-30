@@ -96,4 +96,12 @@
         border-right: none;
         border-bottom: 1px solid $g-400;
     }
+    // "Show help" icon links next to the setting labels
+    .question-option-general-setting-block a[data-bs-toggle="collapse"]:focus-visible,
+    .ri-information-fill[tabindex]:focus-visible,
+    .ri-earth-fill[tabindex]:focus-visible {
+        outline: 2px solid $grape90;
+        outline-offset: 2px;
+        border-radius: 2px;
+    }
 }

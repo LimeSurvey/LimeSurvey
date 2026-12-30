@@ -287,6 +287,7 @@ window.addEventListener('message', function(event) {
      * This method is called from qanda helper to render a question view file.
      * It first checks if the question use a template (set in display attributes)
      * If it is the case, it will use the views of that template, else, it will render the core view.
+     * Only Twig views are rendered.
      * Question views also get surveyInfo and isEditorCompatibleSurvey: Whether the new editor can edit the
      * survey (see Survey::getIsEditorCompatible()), e.g. for the image editor settings of image select options.
      *
@@ -294,7 +295,7 @@ window.addEventListener('message', function(event) {
      * @param array $aData the datas needed for the view rendering
      *
      * @return  string the generated html
-     * @throws CException
+     * @throws CException if there is no Twig view with this name
      * @throws InvalidArgumentException if there is no valid question to render
      * @throws Twig_Error_Loader
      * @throws Twig_Error_Syntax
@@ -326,9 +327,7 @@ window.addEventListener('message', function(event) {
             }
         }
 
-        // We check if the file is a twig file or a php file
-        // This allow us to twig the view one by one, from PHP to twig.
-        // The check will be removed when 100% of the views will have been twig
+        // Themes choose the view and its data with doRender(): Only Twig views are rendered, because they run in the sandbox.
         if ($this->getPathOfFile($sView . '.twig', null, $extraPath, $sDirName)) {
             // We're not using the Yii Theming system, so we don't use parent::renderFile
             // current controller properties will be accessible as {{ this.property }}
@@ -356,7 +355,7 @@ window.addEventListener('message', function(event) {
             $template = $this->renderTwigTemplate($this->_twig->load($sView . '.twig'), $aData);
             return $template;
         } else {
-            return App()->getController()->renderPartial($sView, $aData, true);
+            throw new CException(sprintf("Can't find the Twig question view: %s", $sView));
         }
     }
 

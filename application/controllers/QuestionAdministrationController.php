@@ -2701,8 +2701,10 @@ class QuestionAdministrationController extends LSBaseController
     }
 
     /**
-     * @param QuestionTheme[] $questionThemes Question theme List
-     * @return array
+     * Group the question themes by their question type group for the "Select question type" dialog.
+     *
+     * @param QuestionTheme[] $questionThemes Question theme list, with HTML-escaped titles and groups
+     * @return array Question type groups, keyed by the HTML-ready group name, each with its name and question types
      * @todo Move to PreviewModalWidget?
      */
     private function getQuestionTypeGroups(array $questionThemes)
@@ -2722,9 +2724,12 @@ class QuestionAdministrationController extends LSBaseController
             $questionThemeData['title'] = $questionTheme->title;
             $questionThemeData['name'] = $questionTheme->name;
             $questionThemeData['type'] = $questionTheme->question_type;
+            // The title is already HTML-escaped (findAllQuestionMetaDataForSelector), like the escaped pattern.
+            // The detail page is put raw into a single-quoted data attribute (decoded once by the browser)
+            // and then inserted with .html() (decoded again): so the completed alt is encoded once more.
             $questionThemeData['detailpage'] = '
                 <div class="col-12 currentImageContainer">
-                <img src="' . $questionTheme->image_path . '" />
+                <img src="' . $questionTheme->image_path . '" alt="' . CHtml::encode(sprintf(gT('Example of the question type: %s'), $questionTheme->title)) . '" />
                 </div>';
 
             $aQuestionTypeGroups[$htmlReadyGroup]['questionTypes'][] = $questionThemeData;

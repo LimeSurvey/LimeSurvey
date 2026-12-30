@@ -262,6 +262,7 @@ $internalConfig = array(
             ),
             'functions' => array(
                 'getLanguageData'         => 'viewHelper::getLanguageData',
+                'encodedPlainText'        => 'viewHelper::encodedPlainText',
                 'array_flip'              => 'array_flip',
                 'array_intersect_key'     => 'array_intersect_key',
 
@@ -419,6 +420,7 @@ $internalConfig = array(
                     'str_replace',
                     'strpos',
                     'flattenText',
+                    'encodedPlainText',
                     'getConfig',
                     'getExpressionManagerOutput',
                     'getTextDisplayWidget',

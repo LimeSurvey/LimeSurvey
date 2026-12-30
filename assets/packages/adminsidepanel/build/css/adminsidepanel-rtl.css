@@ -385,7 +385,7 @@ div[class*=" col-"].nofloat {
 }
 
 @media (max-width: 768px) {
-  #sidebar .resize-handle > button {
+  #sidebar .resize-handle > .resize-btn {
     width: 20px;
     background: var(--LS-admintheme-basecolor);
   }

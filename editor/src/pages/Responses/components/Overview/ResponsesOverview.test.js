@@ -15,11 +15,13 @@ jest.mock('../ResponsesStatistics', () => ({
   getDataWithPercentages: (data) => data?.data ?? [],
   statisticsGraphs: {},
 }))
-// Records the questions the overview table gets
+// Records the questions and the props the overview table gets
 const mockTableQuestions = []
+const mockTableProps = []
 jest.mock('../ResponsesTable', () => ({
-  ResponsesTable: ({ surveyQuestions }) => {
-    mockTableQuestions.push(surveyQuestions)
+  ResponsesTable: (props) => {
+    mockTableQuestions.push(props.surveyQuestions)
+    mockTableProps.push(props)
     return <div data-testid="overview-responses-table" />
   },
 }))
@@ -71,6 +73,7 @@ const SurveySwitcher = () => {
 describe('ResponsesOverview', () => {
   beforeEach(() => {
     mockTableQuestions.length = 0
+    mockTableProps.length = 0
     ResponseService.mockImplementation(() => ({
       getResponsesOverview: mockGetResponsesOverview,
     }))
@@ -182,5 +185,19 @@ describe('ResponsesOverview', () => {
     await setAppState(STATES.HAS_RESPONSES_LIST_PERMISSION, false)
     expect(screen.queryByTestId('overview-responses-table')).toBeNull()
     expect(screen.getByText('Total responses')).toBeInTheDocument()
+  })
+
+  test('Should show the latest responses without the extra columns of other editions', async () => {
+    mockGetResponsesOverview.mockResolvedValue(overviewOf(1))
+    await renderWithProviders(
+      <ResponsesOverview
+        surveyId="1"
+        survey={{ sid: 1 }}
+        surveyQuestions={[]}
+      />
+    )
+
+    await screen.findByTestId('overview-responses-table')
+    expect(mockTableProps.at(-1).showExtraColumns).toBe(false)
   })
 })

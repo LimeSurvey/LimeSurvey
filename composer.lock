@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c3cf745e6f00126796344f5151f14241",
+    "content-hash": "98169787c70b5611bee5a756500955fb",
     "packages": [
         {
             "name": "anper/iuliia",
@@ -3173,16 +3173,16 @@
         },
         {
             "name": "yiisoft/yii",
-            "version": "dev-master",
+            "version": "1.1.33",
             "source": {
                 "type": "git",
                 "url": "https://github.com/yiisoft/yii.git",
-                "reference": "863cde5e223ab1ecd8f0345e23bca9dbf2936681"
+                "reference": "6e3cf8728f755c671cb923ce4ae64eefeda8cfe2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/yiisoft/yii/zipball/863cde5e223ab1ecd8f0345e23bca9dbf2936681",
-                "reference": "863cde5e223ab1ecd8f0345e23bca9dbf2936681",
+                "url": "https://api.github.com/repos/yiisoft/yii/zipball/6e3cf8728f755c671cb923ce4ae64eefeda8cfe2",
+                "reference": "6e3cf8728f755c671cb923ce4ae64eefeda8cfe2",
                 "shasum": ""
             },
             "require": {
@@ -3200,7 +3200,6 @@
                 "ext-mcrypt": "Required by encrypt and decrypt methods of CSecurityManager",
                 "phpseclib/mcrypt_compat": "To provide mcrypt polyfill when extension is unavailable"
             },
-            "default-branch": true,
             "bin": [
                 "framework/yiic"
             ],
@@ -3313,8 +3312,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-01T13:02:49+00:00",
-            "published-time": "2026-11-01T13:02:54+00:00"
+            "time": "2026-12-01T15:35:38+00:00",
+            "published-time": "2026-12-01T15:42:33+00:00"
         }
     ],
     "packages-dev": [
@@ -8796,8 +8795,7 @@
     "minimum-stability": "stable",
     "stability-flags": {
         "goldspecdigital/oooas": 20,
-        "tiamo/spss": 20,
-        "yiisoft/yii": 20
+        "tiamo/spss": 20
     },
     "prefer-stable": false,
     "prefer-lowest": false,

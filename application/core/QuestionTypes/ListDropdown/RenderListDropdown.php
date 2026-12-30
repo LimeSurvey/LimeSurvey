@@ -111,6 +111,10 @@ class RenderListDropdown extends QuestionBaseRenderer
         return $sOptions;
     }
 
+    /**
+     * Renders the answer options grouped by category, the ones without a category come last.
+     * @return string HTML
+     */
     public function getOptGroupRows()
     {
         $sOptions = '';
@@ -144,8 +148,9 @@ class RenderListDropdown extends QuestionBaseRenderer
                 }
             }
 
+            // The name is encoded here, as question themes can have their own view for it
             $sOptions .= Yii::app()->twigRenderer->renderQuestion($this->getMainView() . '/rows/optgroup', array(
-                'categoryname'      => flattenText($categoryname),
+                'categoryname'      => viewHelper::attributeText(flattenText($categoryname)),
                 'sOptGroupOptions'  => $sOptGroupOptions,
                 ), true);
         }
