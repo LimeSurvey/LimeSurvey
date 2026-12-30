@@ -55,21 +55,21 @@
                 </div>
                 <div class="card-body">
                     <div class="row mb-3">
-                        <label for="extension" class="col-sm-3 col-form-label text-end" data-bs-toggle="tooltip" data-bs-placement="right" title='<?php eT("For easy opening in MS Excel, change the extension to 'tab' or 'txt'"); ?>'>
+                        <label for="extension" class="col-sm-3 col-form-label text-end">
                             <?php eT("File extension:"); ?>
                         </label>
                         <div class="col-sm-9">
-                            <?php echo CHtml::textField('extension', 'csv', array('size' => 3, 'class' => 'form-control')); ?>
-                            <p class="help-block"><?php eT("For easy opening in MS Excel, change the extension to 'tab' or 'txt'"); ?></p>
+                            <?php echo CHtml::textField('extension', 'csv', array('size' => 3, 'class' => 'form-control', 'aria-describedby' => 'extension-help')); ?>
+                            <p id="extension-help" class="help-block text-body"><?php eT("For easy opening in MS Excel, change the extension to 'tab' or 'txt'"); ?></p>
                         </div>
                     </div>
 
                     <div class="row mb-3">
-                        <label for="vvversion" class="col-sm-3 col-form-label text-end" data-bs-toggle="tooltip" data-bs-placement="right" title='<?php eT("If you want to import survey on old installation or if your survey have problem: use old version (automatically selected if some code are duplicated)."); ?>'>
+                        <label id="vvversion-label" class="col-sm-3 col-form-label text-end">
                             <?php eT("VV export version:"); ?>
                         </label>
                         <div class="col-sm-9">
-                            <div class="btn-group">
+                            <div class="btn-group" role="group" aria-labelledby="vvversion-label" aria-describedby="vvversion-help">
                                 <input class="btn-check" name="vvversion" value="2" type="radio" id="vvversion-last" <?php echo ($vvversionselected == 2 ? "checked='checked'" : ""); ?> />
                                 <label for="vvversion-last" class="btn btn-outline-secondary">
                                     <?php eT("Last VV version"); ?>
@@ -80,7 +80,7 @@
                                     <?php eT("Old VV version"); ?>
                                 </label>
                             </div>
-                            <p class="help-block"><?php eT("If you want to import the response data from an older version or if your survey has an integrity problem, please use the old export version (automatically selected if there are duplicate codes)."); ?></p>
+                            <p id="vvversion-help" class="help-block text-body"><?php eT("If you want to import the response data from an older version or if your survey has an integrity problem, please use the old export version (automatically selected if there are duplicate codes)."); ?></p>
                         </div>
                     </div>
 

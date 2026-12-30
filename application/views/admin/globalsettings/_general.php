@@ -261,16 +261,14 @@ $defaultBreadcrumbMode           = Yii::app()->getConfig('defaultBreadcrumbMode'
 
         <!-- Maintenance mode -->
         <div class="mb-3">
-            <label class="col-12 form-label" for="maintenancemode" title="<?php echo gT('Maintenance modes:
-Off
-Soft lock - participants are able to finish started surveys, no new participants are allowed
-Full lock - none of participants are allowed to take survey, even if they already started to take it'); ?> ">
+            <label class="col-12 form-label" for="maintenancemode">
                 <?php eT("Maintenance mode"); ?>
             </label>
             <div class="col-12">
                 <?php $this->widget('ext.ButtonGroupWidget.ButtonGroupWidget', [
                     'name'          => 'maintenancemode',
                     'ariaLabel' => gT('Maintenance mode'),
+                    'htmlOptions'   => ['aria-describedby' => 'maintenancemode-help'],
                     'checkedOption' => $thismaintenancemode,
                     'selectOptions' => [
                         "off"  => gT("Off", 'unescaped'),
@@ -278,6 +276,10 @@ Full lock - none of participants are allowed to take survey, even if they alread
                         "hard" => gT("Full lock", 'unescaped')
                     ]
                 ]); ?>
+                <div id="maintenancemode-help" class="form-text text-body"><?php echo nl2br(CHtml::encode(gT('Maintenance modes:
+Off
+Soft lock - participants are able to finish started surveys, no new participants are allowed
+Full lock - none of participants are allowed to take survey, even if they already started to take it', 'unescaped'))); ?></div>
             </div>
         </div>
 
