@@ -80,30 +80,10 @@ class Tokens extends SurveyCommonAction
         $limit = (int) $limit;
         $start = (int) $start;
 
-        $tkcount = $survey->hasTokensTable ? Token::model($iSurveyId)->count() : 0;
-        $next = $start + $limit;
-        $last = $start - $limit;
-        $end = $tkcount - $limit;
-
-        if ($end < 0) {
-            $end = 0;
-        }
-        if ($last < 0) {
-            $last = 0;
-        }
-        if ($next >= $tkcount) {
-            $next = $tkcount - $limit;
-        }
-        if ($end < 0) {
-            $end = 0;
-        }
-        $order = Yii::app()->request->getPost('order', 'tid');
+        $request = Yii::app()->request;
+        $order = $request->getPost('order', 'tid');
         $order = preg_replace('/[^_ a-z0-9-]/i', '', (string) $order);
-
-        $aData['next'] = $next;
-        $aData['last'] = $last;
-        $aData['end'] = $end;
-        $searchstring = Yii::app()->request->getPost('searchstring');
+        $searchstring = $request->getPost('searchstring');
 
         $aData['thissurvey'] = getSurveyInfo($iSurveyId);
         $aData['searchstring'] = $searchstring;
@@ -165,16 +145,19 @@ class Tokens extends SurveyCommonAction
 
         $aData['massiveAction'] = App()->getController()->renderPartial('/admin/token/massive_actions/_selector', $aData, true, false);
 
-        // CHECK TO SEE IF A Survey participant list EXISTS FOR THIS SURVEY
-        $aData['surveyActivationFeedback'] = Yii::app()->request->getParam('surveyActivationFeedback', null);
-        $aData['queries'] = $survey->hasTokensTable ? Token::model($iSurveyId)->summary() : [
-            'count' => 0,
-            'invalid' => 0,
-            'sent' => 0,
-            'optout' => 0,
-            'completed' => 0,
-            'screenout' => 0
-        ];
+        $aData['surveyActivationFeedback'] = $request->getParam('surveyActivationFeedback', null);
+        // Grid AJAX updates only replace #token-grid, not the survey-wide summary.
+        $aData['queries'] = null;
+        if (!$request->getIsAjaxRequest() || $request->getQuery('ajax') !== 'token-grid') {
+            $aData['queries'] = $survey->hasTokensTable ? Token::model($iSurveyId)->summary() : [
+                'count' => 0,
+                'invalid' => 0,
+                'sent' => 0,
+                'optout' => 0,
+                'completed' => 0,
+                'screenout' => 0
+            ];
+        }
 
         $oldlist = $this->getArchivedTokenTables($iSurveyId);
         $tcount = count($oldlist);
@@ -545,29 +528,8 @@ class Tokens extends SurveyCommonAction
         $limit = (int) $limit;
         $start = (int) $start;
 
-        $tkcount = Token::model($iSurveyId)->count();
-        $next = $start + $limit;
-        $last = $start - $limit;
-        $end = $tkcount - $limit;
-
-        if ($end < 0) {
-            $end = 0;
-        }
-        if ($last < 0) {
-            $last = 0;
-        }
-        if ($next >= $tkcount) {
-            $next = $tkcount - $limit;
-        }
-        if ($end < 0) {
-            $end = 0;
-        }
         $order = Yii::app()->request->getPost('order', 'tid');
         $order = preg_replace('/[^_ a-z0-9-]/i', '', (string) $order);
-
-        $aData['next'] = $next;
-        $aData['last'] = $last;
-        $aData['end'] = $end;
         $searchstring = Yii::app()->request->getPost('searchstring');
 
         $aData['thissurvey'] = getSurveyInfo($iSurveyId);
