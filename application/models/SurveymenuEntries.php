@@ -60,6 +60,7 @@ class SurveymenuEntries extends LSActiveRecord
             array('permission', 'validatePermission', 'except' => 'addByCode'),
             array('permission_grade', 'in', 'range' => array_keys(Permission::getPermissionGradeList()), 'allowEmpty' => true),
             array('name', 'unique'),
+            array('showincollapse', 'boolean'),
             array('name, menu_description, language, data, created_at', 'safe'),
             array('menu_link', 'validateMenuLinkScheme'),
             // The following rule is used by search().

@@ -45,6 +45,7 @@ class Surveymenu extends LSActiveRecord
             array('parent_id, survey_id, user_id', 'default', 'value' => null),
             array('title, position', 'length', 'max' => 255),
             array('name', 'length', 'max' => 128),
+            array('showincollapse', 'boolean'),
             array('description, created_at', 'safe'),
             // The following rule is used by search().
             // @todo Please remove those attributes that should not be searched.
