@@ -29,7 +29,7 @@ export const RowQuestionsList = ({
   groupIndex,
 }) => {
   const { addToBuffer } = useBuffer()
-  const { focused = {}, setFocused, unFocus } = useFocused()
+  const { focused = {}, setFocused, unFocus, jumpTo } = useFocused()
   const [deleteState, setDeleteState] = useState({ show: false, index: null })
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
   // Reordering changes the survey content: Without the permission, the
@@ -113,7 +113,7 @@ export const RowQuestionsList = ({
   // when their own props change (the drag library also renders the rows on
   // every pointer move)
   const handleSelect = useEventCallback((question, index) =>
-    setFocused({ ...question }, groupIndex, index)
+    jumpTo(question, groupIndex, index)
   )
   const handleDuplicate = useEventCallback(duplicateQuestion)
   const handleDelete = useEventCallback(deleteQuestion)

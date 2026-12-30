@@ -1,6 +1,6 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { omit } from 'lodash'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useBuffer } from './useBuffer'
 import { useAppState } from './useAppState'
 import {
@@ -74,6 +74,14 @@ export const useQuestionChildren = ({
     isFocused || !handleUpdateWithoutFocus
       ? handleUpdate
       : handleUpdateWithoutFocus
+  const queryClient = useQueryClient()
+  const isMounted = useRef(false)
+  useEffect(() => {
+    isMounted.current = true
+    return () => {
+      isMounted.current = false
+    }
+  }, [])
 
   const isSingleChoiceTheme = singleChoiceThemes.includes(
     question.questionThemeName
@@ -133,6 +141,41 @@ export const useQuestionChildren = ({
     return updatedChildren.map((child, index) => ({
       ...child,
       sortOrder: index,
+    }))
+  }
+
+  /**
+   * Returns this question as it is in the survey cache. An unloaded editor no
+   * longer renders, so its own copy of the question is outdated.
+   *
+   * @returns {Object|undefined} the question, undefined if it no longer exists
+   */
+  const getCachedQuestion = () =>
+    queryClient
+      .getQueryData([STATES.SURVEY])
+      ?.survey?.questionGroups?.flatMap((group) => group.questions)
+      .find((cachedQuestion) => cachedQuestion.qid === question.qid)
+
+  /**
+   * Saves changes of an unloaded editor to this question in the survey cache.
+   * Its update function would restore the older copy of all question groups.
+   *
+   * @param {Object} change the changed question values
+   * @returns {void}
+   */
+  const updateCachedQuestion = (change) => {
+    queryClient.setQueryData([STATES.SURVEY], (data) => ({
+      survey: {
+        ...data.survey,
+        questionGroups: data.survey.questionGroups.map((group) => ({
+          ...group,
+          questions: group.questions.map((cachedQuestion) =>
+            cachedQuestion.qid === question.qid
+              ? { ...cachedQuestion, ...change }
+              : cachedQuestion
+          ),
+        })),
+      },
     }))
   }
 
@@ -343,7 +386,8 @@ export const useQuestionChildren = ({
    * the children of the render where they started: Options renamed, added or
    * deleted meanwhile would be reverted. So in the image select themes, an
    * older array is replaced by the latest one, with the option found by its
-   * appKey or ID. Other question types pass their own arrays and keep them.
+   * appKey or ID. Other question types pass their own arrays and keep them,
+   * unless the editor was unloaded.
    *
    * @param {number} childIndex position of the answer or subquestion
    * @param {Object[]} childArray the answers or subquestions passed in
@@ -353,10 +397,11 @@ export const useQuestionChildren = ({
    */
   const getLatestChildArray = (childIndex, childArray, entityType) => {
     const currentChildren = latestChildren.current
+    const isImageSelect = getImageSelectThemes().includes(
+      latestQuestion.current.questionThemeName
+    )
     if (
-      !getImageSelectThemes().includes(
-        latestQuestion.current.questionThemeName
-      ) ||
+      (!isImageSelect && isMounted.current) ||
       childArray === currentChildren ||
       !childArray[childIndex]
     ) {
@@ -391,6 +436,13 @@ export const useQuestionChildren = ({
     passedChildArray = [],
     entityType
   ) => {
+    const cachedQuestion = isMounted.current ? undefined : getCachedQuestion()
+    if (cachedQuestion) {
+      latestQuestion.current = cachedQuestion
+      latestChildren.current = isSingleChoiceTheme
+        ? cachedQuestion.answers
+        : cachedQuestion.subquestions
+    }
     const latest = getLatestChildArray(
       passedChildIndex,
       passedChildArray,
@@ -449,10 +501,12 @@ export const useQuestionChildren = ({
       : {}
     // Also after an upload: Only the changed children and attributes are
     // applied, to the latest question.
-    latestHandleUpdate.current({
-      [childKey]: updatedChildren,
-      ...attributeUpdate,
-    })
+    const change = { [childKey]: updatedChildren, ...attributeUpdate }
+    if (isMounted.current) {
+      latestHandleUpdate.current(change)
+    } else if (cachedQuestion) {
+      updateCachedQuestion(change)
+    }
   }
 
   /**

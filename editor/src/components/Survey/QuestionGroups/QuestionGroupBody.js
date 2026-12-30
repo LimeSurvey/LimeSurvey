@@ -11,6 +11,8 @@ export const QuestionGroupBody = ({
   handleUpdateQuestions,
   language,
   firstQuestionNumber,
+  firstVisibleQuestion,
+  endVisibleQuestion,
   groupIndex,
   surveySettings,
 }) => {
@@ -34,6 +36,8 @@ export const QuestionGroupBody = ({
           questions={questionGroup.questions}
           update={handleUpdateQuestions}
           firstQuestionNumber={firstQuestionNumber}
+          firstVisibleQuestion={firstVisibleQuestion}
+          endVisibleQuestion={endVisibleQuestion}
           questionGroupIsOpen={showQuestions}
           groupIndex={groupIndex}
           questionGroup={questionGroup}

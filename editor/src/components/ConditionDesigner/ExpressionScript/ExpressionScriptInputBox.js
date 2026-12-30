@@ -74,7 +74,7 @@ export const ExpressionScriptInputBox = ({
   }
 
   const hasExpression =
-    !!question.relevance &&
+    Boolean(question.relevance?.trim()) &&
     question.relevance !== QUESTION_RELEVANCE_DEFAULT_VALUE
   const canOpen = hasSurveyUpdatePermission || hasExpression
 
@@ -94,11 +94,11 @@ export const ExpressionScriptInputBox = ({
         }}
       >
         {/* Users who may not enter an expression aren't asked to */}
-        {question?.relevance === QUESTION_RELEVANCE_DEFAULT_VALUE
-          ? hasSurveyUpdatePermission
+        {hasExpression
+          ? question.relevance
+          : hasSurveyUpdatePermission
             ? t('Enter expression...')
-            : t('None')
-          : question?.relevance || ''}
+            : t('None')}
       </span>
       <div className="d-flex gap-2">
         {/* Viewing is allowed: Only an empty expression has nothing to show */}

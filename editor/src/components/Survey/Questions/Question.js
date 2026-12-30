@@ -23,6 +23,7 @@ import { QuestionFooter } from './QuestionFooter'
 import { getQuestionTypeInfo } from '../../QuestionTypes'
 import { QuestionContainer } from './QuestionContainer'
 import { AssessmentValueBadge } from '../../QuestionTypes/AssessmentValueBadge'
+import { useSkipScrollOnRemount } from '../QuestionGroups/draggedAwayFocus'
 
 const isInTestMode = process.env.STORYBOOK_DEV === 'true'
 
@@ -44,15 +45,21 @@ export const Question = ({
 }) => {
   const questionRef = useRef(null)
   const questionBodyRef = useRef(null)
-  const [, isInView] = useIsInViewport(questionRef)
-  const [virtualHeight, setVirtualHeight] = useState(0)
+  const { focused = {}, setFocused, sidebarJump } = useFocused()
+  const isFocused = focused.qid === question.qid
+  const skipScroll = useSkipScrollOnRemount(question.qid, sidebarJump)
+  const [, isInView] = useIsInViewport(questionRef, {
+    // The test IntersectionObserver mock never calls back.
+    initialInView: process.env.NODE_ENV === 'test',
+  })
+  const [virtualHeight, setVirtualHeight] = useState(240)
 
-  const { focused = {}, setFocused } = useFocused()
   const [hasSurveyUpdatePermission] = useAppState(
     STATES.HAS_SURVEY_UPDATE_PERMISSION
   )
   const { getError } = useErrors()
   const [isTitleFocused, setIsTitleFocused] = useState(false)
+  const showContent = isInView || isFocused || isTitleFocused || isInTestMode
   const questionImageObject = useMemo(
     () => getImageObjectFromJsonData(attributes?.image),
     [attributes?.image]
@@ -88,17 +95,20 @@ export const Question = ({
   const handleOnErrors = (errors) => setHasErrors(errors)
 
   useEffect(() => {
-    const questionIsFocused =
-      focused.type === question.type && question.title === focused.title
-
-    if (!questionIsFocused) {
-      return
+    if (isFocused && questionGroupIsOpen) {
+      if (skipScroll.current) {
+        skipScroll.current = false
+        return
+      }
+      return ScrollToElement(questionRef.current, undefined, 'instant')
     }
-
-    if (questionGroupIsOpen) {
-      ScrollToElement(questionRef.current)
-    }
-  }, [focused.qid, question.qid, question.sortOrder])
+  }, [
+    isFocused,
+    question.qid,
+    question.sortOrder,
+    questionGroupIsOpen,
+    sidebarJump,
+  ])
 
   const handleUpdate = (change) => {
     setFocused({ ...question, ...change }, groupIndex, questionIndex, false)
@@ -116,24 +126,15 @@ export const Question = ({
     update({ ...question, ...change })
   }
 
-  if (!question?.qid) {
-    return <></>
-  }
-
-  const isFocused = useMemo(
-    () => focused.qid === question.qid,
-    [focused.qid, question.qid]
-  )
-
   useEffect(() => {
-    if (!isInView) {
-      return
-    }
-
     if (questionBodyRef.current) {
       setVirtualHeight(questionBodyRef.current.clientHeight)
     }
-  }, [])
+  }, [showContent, language])
+
+  if (!question?.qid) {
+    return <></>
+  }
 
   return (
     <div
@@ -153,7 +154,7 @@ export const Question = ({
       )}
       ref={questionRef}
     >
-      {isInView || isInTestMode ? (
+      {showContent ? (
         <QuestionContainer questionImageObject={questionImageObject}>
           <div
             className="question-content w-100"
