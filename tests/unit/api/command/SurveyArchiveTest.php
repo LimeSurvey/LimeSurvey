@@ -89,6 +89,37 @@ class SurveyArchiveTest extends TestBaseClass
     }
 
     /**
+     * The table prefix may contain a word the archive types are told by: It
+     * must not make every archived table look like that type.
+     *
+     * @return void
+     */
+    public function testTablePrefixDoesNotChangeTheArchiveTypes(): void
+    {
+        $survey = new Survey();
+        $survey->active = 'N';
+        $command = $this->makeCommand($survey, Mockery::mock(Permission::class)->makePartial());
+        $processData = new \ReflectionMethod($command, 'processData');
+
+        $db = \Yii::app()->db;
+        $prefix = $db->tablePrefix;
+        // Only while the archives are read: The models use the real prefix
+        $db->tablePrefix = 'examquestions_';
+        try {
+            $archives = $processData->invoke($command, $survey, [[
+                'tables' => 'examquestions_old_survey_123_20260101,examquestions_old_tokens_123_20260101,examquestions_old_questions_123_20260101',
+                'cnt' => 5,
+                'timestamp' => '20260101',
+            ]]);
+        } finally {
+            $db->tablePrefix = $prefix;
+        }
+
+        $this->assertSame(['survey', 'tokens', 'questions'], $archives[0]['types']);
+        $this->assertTrue($archives[0]['newformat']);
+    }
+
+    /**
      * A user who may activate the survey without reading its content gets the archive
      * list too: Activating needs it to offer restoring the archived responses.
      */
