@@ -50,5 +50,8 @@
     {% if aSurveyInfo.options.questionhelptextposition == 'bottom' %}
         {{ include('./subviews/survey/question_subviews/survey_question_help.twig') }}
     {% endif %}
-    
+
+    {# Empty at load, the tip is set inside when the question goes in error (a11y-handles.js) #}
+    <div id="ls-question-alert-{{ aQuestion.qid }}" class="ls-question-alert visually-hidden" role="alert"></div>
+
     <!-- End of question {{ aQuestion.code }} -->

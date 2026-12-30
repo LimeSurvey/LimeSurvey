@@ -8,13 +8,13 @@
 
 ?>
 <?php if (count($aErrors) > 1) : ?>
-<ul class='<?php echo $class ?? "" ?> alert alert-danger list-unstyled' role='alert'>
+<ul class='<?php echo $class ?? "" ?> alert alert-danger list-unstyled'>
     <?php foreach ($aErrors as $key => $error) : ?>
     <li><?php echo $error; ?></li>
     <?php endforeach; ?>
 </ul>
 <?php else : ?>
-<p class='<?php echo isset($class) ? $class . " " : "" ?> alert alert-danger' role='alert'>
+<p class='<?php echo isset($class) ? $class . " " : "" ?> alert alert-danger'>
     <?php echo reset($aErrors); ?>
 </p>
 <?php endif; ?>

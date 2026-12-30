@@ -16,6 +16,7 @@
  * @var $rankingName
  * @var $max_answers
  * @var $min_answers
+ * @var $rankingLimited : min or max answers set, only one item must be ranked if mandatory (data-ranking-limited, see isAnswered in theme.js)
  * @var $qid
  * @var $choice_title
  * @var $rank_title
@@ -31,7 +32,7 @@
 #}
 
 <!-- answer -->
-<div class="{{coreClass}}">
+<div class="{{coreClass}}" data-ranking-limited="{{ rankingLimited ? 1 : 0 }}">
     <ul class="list-unstyled ls-js-hidden-sr answers-list select-list " role="group" aria-labelledby="ls-question-text-{{ basename }}" aria-describedby="ls-question-help-{{ basename }} ls-question-validation-{{ basename }}">
             {# rows/answer_row.twig #}
             {{sSelects}}

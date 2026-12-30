@@ -179,6 +179,8 @@ class RenderRanking extends QuestionBaseRenderer
             'basename'          => $this->sSGQA,
             'max_answers'       => $this->mMaxAnswers,
             'min_answers'       => $this->mMinAnswers,
+            // As the mandatory check of ExpressionScript: With min or max answers, only one item must be ranked
+            'rankingLimited'    => !empty($this->getQuestionAttribute('min_answers')) || !empty($this->getQuestionAttribute('max_answers')),
             'choice_title'      => $choice_title,
             'rank_title'        => $rank_title,
             'showpopups'        => $this->getQuestionAttribute("showpopups"),
