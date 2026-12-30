@@ -6,6 +6,25 @@ import {
 } from './tinyMCEIcons'
 
 export const mceToolbar = (editor) => {
+  // The link button, its dialog and its right-click menu are TinyMCE's own, so
+  // their texts are translated through TinyMCE: Without a language option, it
+  // looks them up under 'en'
+  editor.editorManager.addI18n('en', {
+    'Insert/edit link': t('Insert/edit link'),
+    'URL': t('URL'),
+    'Text to display': t('Text to display'),
+    'Title': t('Title'),
+    'Open link in...': t('Open link in...'),
+    'Current window': t('Current window'),
+    'New window': t('New window'),
+    'Save': t('Save'),
+    'Cancel': t('Cancel'),
+    'Close': t('Close'),
+    'Link...': t('Link...'),
+    'Remove link': t('Remove link'),
+    'Open link': t('Open link'),
+  })
+
   editor.ui.registry.addIcon('verticalThreeDots', verticalThreeDots)
   editor.ui.registry.addIcon('boldIcon', boldIcon)
   editor.ui.registry.addIcon('italicIcon', italicIcon)
