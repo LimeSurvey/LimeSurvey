@@ -82,11 +82,12 @@ echo viewHelper::getViewTestTag('surveyMenus');
         </div>
     </div>
 </div>
-<div class="modal fade" id="deletesurveymenumodal" tabindex="-1" role="dialog">
+<div class="modal fade" id="deletesurveymenumodal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="deletesurveymenumodal-title deletesurveymenumodal-title-dialogsr">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title h5"><?php eT("Delete this survey menu?"); ?></h2>
+                <h2 class="modal-title h5" id="deletesurveymenumodal-title"><?php eT("Delete this survey menu?"); ?></h2>
+                <span class="visually-hidden" id="deletesurveymenumodal-title-dialogsr" aria-hidden="true"><?php eT('Dialog'); ?></span>
             </div>
             <div class="modal-body">
                 <?php eT("All menu entries of this menu will also be deleted."); ?>
@@ -101,11 +102,12 @@ echo viewHelper::getViewTestTag('surveyMenus');
     </div>
 </div>
 
-<div class="modal fade" id="restoremodalsurveymenu" tabindex="-1" role="dialog">
+<div class="modal fade" id="restoremodalsurveymenu" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="restoremodalsurveymenu-title restoremodalsurveymenu-title-dialogsr">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title h5"><?php eT("Really restore the default survey menus (survey menu entries)?"); ?></h2>
+                <h2 class="modal-title h5" id="restoremodalsurveymenu-title"><?php eT("Really restore the default survey menus (survey menu entries)?"); ?></h2>
+                <span class="visually-hidden" id="restoremodalsurveymenu-title-dialogsr" aria-hidden="true"><?php eT('Dialog'); ?></span>
             </div>
             <div class="modal-body">
                 <p>

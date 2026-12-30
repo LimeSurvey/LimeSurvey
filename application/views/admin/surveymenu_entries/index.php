@@ -51,13 +51,13 @@ echo viewHelper::getViewTestTag('surveyMenuEntries');
     </div>
 </div>
 
-<div class="modal fade" id="deletemodal" tabindex="-1" role="dialog">
+<div class="modal fade" id="deletemodal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="deletemodal-title deletemodal-title-dialogsr">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
             <?php
             Yii::app()->getController()->renderPartial(
                 '/layouts/partial_modals/modal_header',
-                ['modalTitle' => gT('Delete this survey menu entry')]
+                ['modalTitle' => gT('Delete this survey menu entry'), 'modalTitleId' => 'deletemodal-title']
             );
             ?>
             <div class="modal-body">
