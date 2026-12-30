@@ -88,12 +88,12 @@ class QuestionGroupsAdministrationController extends LSBaseController
      *
      * Note: The group must belong to the given survey (checked in QuestionGroupService::getQuestionGroupObject()).
      *
-     * @param int $surveyid    survey ID is important here for new questiongroups without groupid
-     * @param int $gid
-     * @param string $landOnSideMenuTab
-     * @param string $mode  either 'overview' or 'auto'. The 'overview' mode ignores the 'noViewMode' user setting
+     * @param int $surveyid The survey ID
+     * @param int $gid The question group ID
+     * @param string $landOnSideMenuTab The side menu tab to open, either 'settings' or 'structure'
+     * @param string $mode Either 'overview' or 'auto'. The 'overview' mode ignores the 'noViewMode' user setting
      *
-     * * @return void
+     * @return void
      */
     public function actionView(int $surveyid, int $gid, $landOnSideMenuTab = 'structure', $mode = 'auto')
     {
@@ -132,7 +132,6 @@ class QuestionGroupsAdministrationController extends LSBaseController
             $this->redirect(App()->request->urlReferrer);
         }
         $grow = $oQuestionGroup->attributes;
-        $grow['group_name'] = $oQuestionGroup->questiongroupl10ns[$aData['oSurvey']->language]->group_name ?? '';
         $grow['description'] = $oQuestionGroup->questiongroupl10ns[$aData['oSurvey']->language]->description ?? '';
         $aData['grow'] = array_map('flattenText', $grow);
         $aData['title_bar']['title'] = $aData['oSurvey']->currentLanguageSettings->surveyls_title

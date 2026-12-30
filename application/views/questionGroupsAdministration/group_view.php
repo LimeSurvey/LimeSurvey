@@ -18,7 +18,8 @@
             <div class="col-10">
                 <strong>
                 <?php
-                // The stored title: Removing tags before could break expressions that contain "<"
+                // This only prepares the highlighted title that is shown below, the processed title isn't needed.
+                // It gets the title as stored: Removing tags before could break expressions that contain "<"
                 templatereplace(
                     $oQuestionGroup->questiongroupl10ns[$oSurvey->language]->group_name ?? '',
                     ['GID' => $oQuestionGroup->gid]
