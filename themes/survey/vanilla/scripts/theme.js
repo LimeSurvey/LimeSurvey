@@ -75,16 +75,9 @@ var ThemeScripts = function () {
                 $(this).addClass('d-none');
             }
         });
-        $('.question-help-container.hidden').on('html:updated', function () {
-            if ($(this).text().trim() != '' && !/<img/.test($(this).html())) {
-                $(this).removeClass('d-none');
-            }
-        });
-        // .question-help-container:not(.hidden) don't work ?
+        /* An expression can fill or empty the help after page load */
         $('.question-help-container').on('html:updated', function () {
-            if ($(this).text().trim() == '' && !/<img/.test($(this).html())) {
-                $(this).addClass('d-none');
-            }
+            $(this).toggleClass('d-none', $(this).text().trim() == '' && !/<img/.test($(this).html()));
         });
     };
 
