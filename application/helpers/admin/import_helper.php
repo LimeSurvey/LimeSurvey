@@ -4199,13 +4199,85 @@ function XMLImportResponses($sFullFilePath, $iSurveyID, $aFieldReMap = array())
 }
 
 /**
+ * Returns the code of every answer column of the response table, the same way the VV export writes them.
+ *
+ * @param Survey $survey the active survey
+ * @return array<string,string> the codes, with the column names as keys, in the order of the response table
+ */
+function getResponseColumnCodes(Survey $survey): array
+{
+    $fieldMap = createFieldMap($survey, 'full', true, false, $survey->language);
+    $columnCodes = [];
+    foreach (App()->db->getSchema()->getTable($survey->responsesTableName)->getColumnNames() as $column) {
+        if (preg_match('/^Q\d/', $column)) {
+            $columnCodes[$column] = viewHelper::getFieldCode($fieldMap[$column] ?? [], ['LEMcompat' => true]) ?: $column;
+        }
+    }
+    return $columnCodes;
+}
+
+/**
+ * Finds out which column of a response file belongs to which answer column of the survey.
+ *
+ * The header of the file has either question codes or column names. A question code can look like the name of
+ * another question's column (e.g. Q27), so the header is always read in one of the two ways, never as a mix.
+ *
+ * @param array<int,string> $header the header cells of the answers, with their position in the file as keys
+ * @param array<string,string> $columnCodes the codes, with the column names as keys, see getResponseColumnCodes()
+ * @return array{positions: array<string,int>, unmatched: array<int,string>, hasColumnNames: bool, isOtherSurvey: bool}
+ *     the position in the file for every column found, the header cells that were not matched, if the header was read
+ *     as column names, and if it has column names that don't exist in this survey
+ */
+function matchResponseColumns(array $header, array $columnCodes): array
+{
+    $columns = array_keys($columnCodes);
+    $codes = array_values($columnCodes);
+    $cells = array_values($header);
+
+    // Exactly the same columns: The order tells which is which, even if codes are used more than once
+    if ($cells === $columns || $cells === $codes) {
+        return [
+            'positions' => $columns ? array_combine($columns, array_keys($header)) : [],
+            'unmatched' => [],
+            'hasColumnNames' => $cells === $columns,
+            'isOtherSurvey' => false,
+        ];
+    }
+
+    $hasColumnNames = count(array_intersect($cells, $columns)) > count(array_intersect($cells, $codes));
+    $names = $hasColumnNames ? $columns : $codes;
+    $columnsByName = array_combine($names, $columns);
+    $nameUsage = array_count_values($names);
+    $cellUsage = array_count_values($cells);
+    $positions = [];
+    $unmatched = [];
+    foreach ($header as $position => $cell) {
+        // With a duplicate there is no way to know which question the answers belong to
+        if (($nameUsage[$cell] ?? 0) === 1 && $cellUsage[$cell] === 1) {
+            $positions[$columnsByName[$cell]] = $position;
+        } else {
+            $unmatched[$position] = $cell;
+        }
+    }
+    // The column names of another survey (Q1, Q2_S3, Q2_Cother) can partly look like the codes of this one
+    $looksLikeColumnNames = count(preg_grep('/^Q\d+(_[SC]\S+)?$/', $cells)) === count($cells)
+        && preg_grep('/^Q\d+_(S\d+|C[a-z]+)/', $unmatched);
+    return [
+        'positions' => $positions,
+        'unmatched' => $unmatched,
+        'hasColumnNames' => $hasColumnNames,
+        'isOtherSurvey' => $unmatched && ($hasColumnNames || $looksLikeColumnNames),
+    ];
+}
+
+/**
  * This function imports a CSV file into the response table
  * CSV file is deleted during process
  *
- * @param string $sFullFilePath
- * @param integer $iSurveyId
- * @param array $aOptions
- * Return array $result ("errors","warnings","success")
+ * @param string $sFullFilePath the path of the file
+ * @param integer $iSurveyId the ID of the active survey
+ * @param array $aOptions bDeleteFistLine, sExistingId, bNotFinalized, bForceImport, sCharset, sSeparator and sQuoted
+ * @return array the messages for the user, with the keys "errors", "warnings" and "success"
  */
 function CSVImportResponses($sFullFilePath, $iSurveyId, $aOptions = array())
 {
@@ -4251,68 +4323,84 @@ function CSVImportResponses($sFullFilePath, $iSurveyId, $aOptions = array())
 
     $aRealFieldNames = Yii::app()->db->getSchema()->getTable(SurveyDynamic::model($iSurveyId)->tableName())->getColumnNames();
     $aCsvHeader = array_shift($aFileResponses);
-    LimeExpressionManager::SetDirtyFlag(); // Be sure survey EM code are up to date
-    $aLemFieldNames = LimeExpressionManager::getLEMqcode2sgqa($iSurveyId);
     $aKeyForFieldNames = array(); // An array associated each fieldname with corresponding responses key
     if (empty($aCsvHeader)) {
         $CSVImportResult['errors'][] = gT("File seems empty or has only one line");
         return $CSVImportResult;
     }
     $survey = Survey::model()->findByPk($iSurveyId);
+    $columnCodes = getResponseColumnCodes($survey);
+
+    // Columns that don't belong to a question always have the same name. They come first, so the first one is taken
+    $responseFields = ['id', 'token', 'submitdate', 'lastpage', 'startlanguage', 'seed', 'startdate', 'datestamp', 'ipaddr', 'refurl', 'quota_exit'];
+    $answerHeader = array_filter($aCsvHeader, fn($cell) => (string) $cell !== '');
+    foreach (array_unique(array_merge($responseFields, array_diff($aRealFieldNames, array_keys($columnCodes)))) as $sFieldName) {
+        $position = array_search($sFieldName, $aCsvHeader);
+        if ($position === false) {
+            continue;
+        }
+        if (in_array($sFieldName, $aRealFieldNames)) {
+            $aKeyForFieldNames[$sFieldName] = $position;
+        } elseif (in_array($sFieldName, $columnCodes)) {
+            continue; // The survey doesn't save this field, but has a question with this code
+        }
+        unset($answerHeader[$position]);
+    }
+
+    $match = matchResponseColumns($answerHeader, $columnCodes);
+    $unmatched = $match['unmatched'];
+    $aKeyForFieldNames += $match['positions'];
+
+    // Files of older versions have one column for each rank of a ranking question
     $rankings = [];
+    $codeUsage = array_count_values($columnCodes);
     foreach ($survey->questions as $q) {
-        if ((!$q->parent_qid) && ($q->type === Question::QT_R_RANKING)) {
-            $index = 1;
-            $rankings["Q{$q->qid}"] = [];
-            do {
-                if (in_array("{$q->title}_{$index}", $aCsvHeader)) {
-                    $rankings["Q{$q->qid}"][] = array_search("{$q->title}_{$index}", $aCsvHeader);
-                    $index++;
-                }
-            } while (in_array("{$q->title}_{$index}", $aCsvHeader));
+        $rankingColumn = "Q{$q->qid}";
+        if ($q->parent_qid || $q->type !== Question::QT_R_RANKING || $match['hasColumnNames'] || isset($aKeyForFieldNames[$rankingColumn])) {
+            continue;
+        }
+        if (($codeUsage[$q->title] ?? 0) !== 1) {
+            continue; // There is no way to know which of the questions the ranks belong to
+        }
+        for ($rank = 1; count($rankPositions = array_keys($unmatched, "{$q->title}_{$rank}", true)) === 1; $rank++) {
+            $rankings[$rankingColumn][] = $rankPositions[0];
+            unset($unmatched[$rankPositions[0]]);
         }
     }
-    // Assign fieldname with $aFileResponses[] key
-    foreach ($aRealFieldNames as $sFieldName) {
-        if (in_array($sFieldName, $aCsvHeader)) {
-            // First pass : simple associated
-            $aKeyForFieldNames[$sFieldName] = array_search($sFieldName, $aCsvHeader);
-        } elseif (in_array($sFieldName, $aLemFieldNames)) {
-            // Second pass : LEM associated
-            $sLemFieldName = array_search($sFieldName, $aLemFieldNames);
-            if (in_array($sLemFieldName, $aCsvHeader)) {
-                $aKeyForFieldNames[$sFieldName] = array_search($sLemFieldName, $aCsvHeader);
-            } elseif ($aOptions['bForceImport']) {
-                // as fallback just map questions in order of appearance
 
-                // find out where the answer data columns start in CSV
-                if (!isset($csv_ans_start_index)) {
-                    foreach ($aCsvHeader as $i => $name) {
-                        if (preg_match('/^\d+X\d+X\d+/', (string) $name)) {
-                            $csv_ans_start_index = $i;
-                            break;
-                        }
-                    }
-                }
-                // find out where the answer data columns start in destination table
-                if (!isset($table_ans_start_index)) {
-                    foreach ($aRealFieldNames as $i => $name) {
-                        if (preg_match('/^\d+X\d+X\d+/', (string) $name)) {
-                            $table_ans_start_index = $i;
-                            break;
-                        }
-                    }
-                }
-
-                // map answers in order
-                if (isset($table_ans_start_index, $csv_ans_start_index)) {
-                    $csv_index = (array_search($sFieldName, $aRealFieldNames) - $table_ans_start_index) + $csv_ans_start_index;
-                    if ($csv_index < count($aCsvHeader)) {
-                        $aKeyForFieldNames[$sFieldName] = $csv_index;
-                    } else {
-                        $force_import_failed = true;
+    if ($aOptions['bForceImport']) {
+        // as fallback just map questions in order of appearance
+        foreach ($aRealFieldNames as $sFieldName) {
+            if (isset($aKeyForFieldNames[$sFieldName]) || !isset($columnCodes[$sFieldName])) {
+                continue;
+            }
+            // find out where the answer data columns start in CSV
+            if (!isset($csv_ans_start_index)) {
+                foreach ($aCsvHeader as $i => $name) {
+                    if (preg_match('/^\d+X\d+X\d+/', (string) $name)) {
+                        $csv_ans_start_index = $i;
                         break;
                     }
+                }
+            }
+            // find out where the answer data columns start in destination table
+            if (!isset($table_ans_start_index)) {
+                foreach ($aRealFieldNames as $i => $name) {
+                    if (preg_match('/^\d+X\d+X\d+/', (string) $name)) {
+                        $table_ans_start_index = $i;
+                        break;
+                    }
+                }
+            }
+
+            // map answers in order
+            if (isset($table_ans_start_index, $csv_ans_start_index)) {
+                $csv_index = (array_search($sFieldName, $aRealFieldNames) - $table_ans_start_index) + $csv_ans_start_index;
+                if ($csv_index < count($aCsvHeader)) {
+                    $aKeyForFieldNames[$sFieldName] = $csv_index;
+                } else {
+                    $force_import_failed = true;
+                    break;
                 }
             }
         }
@@ -4325,9 +4413,26 @@ function CSVImportResponses($sFullFilePath, $iSurveyId, $aOptions = array())
 
     // make sure at least one answer was imported before committing
     $isAnswerMapped = array_key_exists('id', $aKeyForFieldNames) ? (count($aKeyForFieldNames) > 1) : (count($aKeyForFieldNames) > 0);
+    if ($answerHeader && !$rankings && !array_intersect_key($aKeyForFieldNames, $columnCodes)) {
+        $isAnswerMapped = false;
+    }
     if (!$isAnswerMapped) {
         $CSVImportResult['errors'][] = gT("Import failed: No answers could be mapped.");
         return $CSVImportResult;
+    }
+    // Column names are only valid in the survey they come from: If one is missing here, the others may be other questions
+    if ($match['isOtherSurvey'] && !$aOptions['bForceImport']) {
+        $CSVImportResult['errors'][] = sprintf(
+            gT("Import failed: These columns of the file do not exist in this survey: %s"),
+            CHtml::encode(implode(', ', $unmatched))
+        );
+        return $CSVImportResult;
+    }
+    if ($unmatched) {
+        $CSVImportResult['warnings'][] = sprintf(
+            gT("These columns of the file were not imported because they could not be matched to a question: %s"),
+            CHtml::encode(implode(', ', $unmatched))
+        );
     }
 
     // Now it's time to import

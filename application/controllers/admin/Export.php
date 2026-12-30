@@ -633,7 +633,9 @@ class Export extends SurveyCommonAction
     }
 
     /**
-     * VV Export
+     * VV Export: Shows the export form, or sends the file if the form was submitted
+     *
+     * @return void
      */
     public function vvexport()
     {
@@ -654,17 +656,8 @@ class Export extends SurveyCommonAction
             $aData['selectincansstate'] = incompleteAnsFilterState();
             $aData['surveyid'] = $iSurveyId;
             $aData['display']['menu_bars']['browse'] = gT("Export VV file");
-            $fieldmap = createFieldMap($survey, 'full', false, false, $survey->language);
-
-            $surveytable = "{{responses_$iSurveyId}}";
-            // Control if fieldcode are unique
-            $fieldnames = App()->db->schema->getTable($surveytable)->getColumnNames();
-            foreach ($fieldnames as $field) {
-                $fielddata = arraySearchByKey($field, $fieldmap, "fieldname", 1);
-                $fieldcode[] = viewHelper::getFieldCode($fielddata, array("LEMcompat" => true));
-            }
-            $aData['uniquefieldcode'] = (count(array_unique($fieldcode)) == count($fieldcode)); // Did we need more control ?
-            $aData['vvversionselected'] = ($aData['uniquefieldcode']) ? 2 : 1;
+            // The last version can also be imported into a copy of the survey, even with duplicate question codes
+            $aData['vvversionselected'] = 2;
 
             $aData['display']['menu_bars']['browse'] = gT('Browse responses'); // browse is independent of the above
             $aData['title_bar']['title'] = gT('Browse responses') . ': ' . $survey->currentLanguageSettings->surveyls_title;
