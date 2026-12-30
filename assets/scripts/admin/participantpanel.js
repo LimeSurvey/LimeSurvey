@@ -37,6 +37,17 @@ LS.CPDB = (function() {
             callback(result);
         };
 
+        var nameModal = function() {
+            var ids = ['participant_edit_modal', 'participant_edit_modal-dialogsr'].filter(function(id) {
+                return $(baseModal).find('#' + id).length > 0;
+            });
+            if (ids.length) {
+                $(baseModal).attr('aria-labelledby', ids.join(' '));
+            } else {
+                $(baseModal).removeAttr('aria-labelledby');
+            }
+        };
+
         /**
          * @param {string} page - Modal HTML fetched with Ajax
          * @todo
@@ -47,6 +58,7 @@ LS.CPDB = (function() {
                 return;
             }
             $(baseModal).find('.modal-content').html(json.result);
+            nameModal();
             $(baseModal).modal('show');
             $(baseModal).find('.'+actionButtonClass).on('click', function(e) {
                 e.preventDefault();
