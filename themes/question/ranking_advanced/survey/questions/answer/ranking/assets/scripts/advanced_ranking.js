@@ -38,7 +38,16 @@ var AdvancedRankingQuestion = function (options) {
     var screenReader = "<div class='visually-hidden'>" + $('#question' + questionId + ' .em_default').html() + "</div><div aria-hidden='true'>" + LSvar.lang.rankadvancedhelp + "</div>"
 
     //define functions
-    var createSorting = function(){
+    /**
+     * Whether the rank list already holds the maximum number of items
+     * @param {HTMLElement} [ignoredItem] An item that is not counted
+     * @return {boolean}
+     */
+    var isMaxAnswersReached = function (ignoredItem) {
+        var $rankedItems = $('#sortable-rank-' + questionId + ' .answer-item.sortable-item.ls-choice');
+        return max_answers > 0 && $rankedItems.not(ignoredItem).length >= max_answers;
+    },
+    createSorting = function(){
         //Add a class to the question
         $('#question' + questionId + '').addClass('sortable-activated');
         // Set up the connected sortable
@@ -49,7 +58,8 @@ var AdvancedRankingQuestion = function (options) {
                 updateRankingNumber();
             },
             onMove: function (ev) {
-                if (max_answers > 0 && $('#sortable-rank-' + questionId + ' li').length >= max_answers) {
+                // The dragged item is already in the rank list while it is held over it
+                if (isMaxAnswersReached(ev.dragged)) {
                     return false;
                 }
             }
@@ -102,7 +112,7 @@ var AdvancedRankingQuestion = function (options) {
         // Allow users to double click to move to selections from list to list
         $('#sortable-choice-' + questionId).on('dblclick', '.answer-item.sortable-item.ls-choice:not(.disabled)', function () {
 
-            if (max_answers > 0 && $('#sortable-rank-' + questionId + ' .answer-item.sortable-item.ls-choice').length >= max_answers) {
+            if (isMaxAnswersReached()) {
                 sortableAlert();
                 return false;
             } else {
@@ -133,10 +143,26 @@ var AdvancedRankingQuestion = function (options) {
         $('#sortable-choice-' + questionId + ' .answer-item.sortable-item.ls-choice .selector__index_row').text('');
     },
     /**
+     * Mark the used ranks as relevant and the empty ones as irrelevant, for the expression manager.
+     * The relevance inputs only exist if the question has an array filter. Their ids end with the name of the rank's select.
+     */
+    updateRankRelevance = function() {
+        $('[id^="' + relevancename + '_"]').val('0');
+        $('#question' + questionId + ' .select-item select').each(function () {
+            if ($(this).val()) {
+                $('#relevance' + this.name).val('1');
+            }
+        });
+    },
+    /**
      * Update answers after updating drag and drop part
      */
     updateDragDropRank = function() {
-        $('#question' + questionId + ' .select-item select').val('');
+        var $selects = $('#question' + questionId + ' .select-item select'),
+            $previouslyFilled = $selects.filter(function () {
+                return $(this).val();
+            });
+        $selects.val('');
         if (numbersActive === 1) {
             updateRankingNumber();
         }
@@ -145,18 +171,17 @@ var AdvancedRankingQuestion = function (options) {
            var $targetSelect = $('#question' + questionId + ' .select-item select').eq(index);
         
             if ($targetSelect.length > 0) {
-                $targetSelect.val(valToSet).trigger("change", { source: 'dragdrop' });
+                $targetSelect.val(valToSet);
             }
         });
 
-        // Update #relevance and launch checkconditions function
-        $("[id^=" + relevancename + "]").val('0');
+        // Update all relevance inputs before the change events launch the validation
+        updateRankRelevance();
+        // Also for the ranks emptied now, otherwise removing the last item does not update the validation
+        $selects.filter(function () {
+            return $(this).val();
+        }).add($previouslyFilled).trigger("change", { source: 'dragdrop' });
 
-        $('#question' + questionId + ' .select-item select:lt(' + max_answers + ')').each(function (index) {
-            if ($(this).val() != "") {
-                $("#" + relevancename + (index+1) ).val("1");
-            }
-        });
         $('#sortable-rank-' + questionId + ' .answer-item.sortable-item.ls-choice').removeClass("text-error");
         $('#sortable-choice-' + questionId + ' .answer-item.sortable-item.ls-choice').removeClass("text-error");
         $('#sortable-rank-' + questionId + ' .answer-item.sortable-item.ls-choice:gt(' + (max_answers * 1 - 1) + ')').addClass("text-error");
@@ -169,15 +194,12 @@ var AdvancedRankingQuestion = function (options) {
         }
     },
     loadDragDropRank = function () {
-        // Update #relevance
-        $("[id^=" + relevancename + "]").val('0');
         $('#sortable-rank-' + questionId + ' .answer-item.sortable-item.ls-choice').each(function () {
             $(this).appendTo('#sortable-choice-' + questionId );
         });
         var valueToId = buildValueToIdMap();
         $('#question' + questionId + ' .select-item select :selected').each(function (index) {
             if ($(this).val() != '') {
-                $("#" + relevancename + (index+1)).val("1");
                 var elId = valueToId[$(this).val()];
                 if (elId) {
                     $('#sortable-choice-' + questionId + ' #' + elId).appendTo('#sortable-rank-' + questionId);

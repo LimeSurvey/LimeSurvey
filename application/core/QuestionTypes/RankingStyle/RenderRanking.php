@@ -25,9 +25,19 @@ class RenderRanking extends QuestionBaseRenderer
 
     private $iMaxSubquestions;
     private $mMaxAnswers;
+
+    /** @var boolean Whether the maximum number of answers is an expression */
+    private $bMaxAnswersIsExpression = false;
+
     private $mMinAnswers;
     private $sLabeltext;
 
+    /**
+     * Loads the ranking items and the limits for the number of ranks.
+     *
+     * @param array $aFieldArray The question data, see the class description
+     * @param boolean $bRenderDirect Whether the question is rendered directly
+     */
     public function __construct($aFieldArray, $bRenderDirect = false)
     {
         parent::__construct($aFieldArray, $bRenderDirect);
@@ -39,15 +49,30 @@ class RenderRanking extends QuestionBaseRenderer
             : $this->getQuestionCount();
 
         $maxAnswersAttribute = trim((string) $this->getQuestionAttribute('max_answers'));
-        $this->mMaxAnswers = $maxAnswersAttribute != ''
-            ? (
-                ($this->iMaxSubquestions < $this->getQuestionCount())
+        if ($maxAnswersAttribute === '') {
+            $this->mMaxAnswers = $this->iMaxSubquestions;
+        } elseif (is_numeric($maxAnswersAttribute)) {
+            $this->mMaxAnswers = ($this->iMaxSubquestions < $this->getQuestionCount())
                 ? min($this->iMaxSubquestions, (int) $maxAnswersAttribute)
-                : (int) $maxAnswersAttribute
-              )
-            : $this->iMaxSubquestions;
+                : (int) $maxAnswersAttribute;
+        } else {
+            $this->mMaxAnswers = $this->evaluateMaxAnswers($maxAnswersAttribute);
+            $this->bMaxAnswersIsExpression = true;
+        }
 
         $this->mMinAnswers = $this->setDefaultIfEmpty($this->getQuestionAttribute('min_answers'), 0);
+    }
+
+    /**
+     * Evaluates an expression for the maximum number of answers, so that all question themes get a number.
+     *
+     * @param string $expression The expression, without curly brackets
+     * @return int The maximum, at most the number of ranks: Also if the result is empty (no maximum, as in the validation) or not a number
+     */
+    private function evaluateMaxAnswers($expression)
+    {
+        $result = trim((string) LimeExpressionManager::ProcessString('{' . $expression . '}', $this->oQuestion->qid, null, 3, 1, false, false, true));
+        return is_numeric($result) ? min((int) $result, $this->iMaxSubquestions) : $this->iMaxSubquestions;
     }
 
     public function getMainView()
@@ -56,7 +81,8 @@ class RenderRanking extends QuestionBaseRenderer
     }
 
     /**
-     * Renders the select boxes of the ranking items.
+     * Renders the select boxes of the ranking items. If the maximum number of answers is an expression,
+     * all ranks are rendered, because its result can change.
      *
      * @return string
      */
@@ -64,7 +90,7 @@ class RenderRanking extends QuestionBaseRenderer
     {
         // Get the max number of line needed
         $iMaxLine = (
-            (ctype_digit((string) $this->mMaxAnswers) && intval($this->mMaxAnswers) < $this->iMaxSubquestions)
+            (!$this->bMaxAnswersIsExpression && ctype_digit((string) $this->mMaxAnswers) && intval($this->mMaxAnswers) < $this->iMaxSubquestions)
                 ? $this->mMaxAnswers
                 : $this->iMaxSubquestions
         );
