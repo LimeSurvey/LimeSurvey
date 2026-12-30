@@ -61,12 +61,15 @@ export var TemplateCoreClass = function () {
                         $modal.attr('aria-labelledby', $body.attr('id')).removeAttr('aria-describedby');
                     }
                 }
-                /* Move keyboard focus to the message when the dialog opens (tabindex comes from aSurveyInfo.attr.modalbody, added here for themes not using it) */
+                /* Move keyboard focus to the button that closes the dialog: The message names the dialog, screen readers would read it twice if it got the focus.
+                 * Without such a button, focus the message (tabindex comes from aSurveyInfo.attr.modalbody, added here for themes not using it) */
                 if (!$body.is('[tabindex]')) {
                     $body.attr('tabindex', '-1');
                 }
                 $modal.one('shown.bs.modal', function () {
-                    $body.trigger('focus');
+                    var $closeButton = $modal.find('.modal-footer button[data-bs-dismiss="modal"]:visible').first();
+                    /* preventScroll: The start of a long message stays visible */
+                    ($closeButton.length ? $closeButton : $body).get(0).focus({preventScroll: true});
                 });
                 /* Bracket the dialog with two invisible, focusable nodes while it is open, as in the W3C modal dialog example
                  * (https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/dialog/): focus never leaves the document,

@@ -230,18 +230,15 @@ var ThemeScripts = exports.ThemeScripts = function ThemeScripts() {
         $('[data-target=\'#navbar\']').remove();
       }
 
-      // Scroll to first error and move the keyboard focus to it - After user close modal -
+      // Move the keyboard focus to the first error when the user closes the modal, and scroll to it when the modal is closed
       if ($('.input-error').length > 0 || $('.ls-em-error').length > 0) {
-        $('#bootstrap-alert-box-modal').on('hidden.bs.modal', function () {
-          var $firstError = $('.input-error').length > 0 ? $('.input-error').first() : $('.ls-em-error').first();
-          /* No error element: nothing to scroll to or focus */
+        var $alertModal = $('#bootstrap-alert-box-modal');
+        var $firstError = $();
+        var focusFirstError = function focusFirstError() {
+          /* No error element: nothing to focus */
           if (!$firstError.length) {
             return;
           }
-          var $pixToScroll = $firstError.offset().top - 100;
-          $('html, body').animate({
-            scrollTop: $pixToScroll + 'px'
-          }, 'fast');
 
           /* Only one text field or select in the answers: focus it, else (radio, checkbox, array…) focus the question text (W3C: tabindex="-1" on a static element). Radio and checkbox can be hidden by CSS: they are shown when not inside .ls-irrelevant */
           var $question = $firstError.closest('.question-container');
@@ -255,9 +252,34 @@ var ThemeScripts = exports.ThemeScripts = function ThemeScripts() {
             $focusTarget.attr('tabindex', '-1');
           }
           if ($focusTarget.length) {
+            /* The modal is still fading out: Screen readers can ignore a focus outside of an open modal */
+            $alertModal.removeAttr('aria-modal');
             $focusTarget.get(0).focus({
               preventScroll: true
             });
+            /* The key that closed the modal can still be held down: Ignore it until it is released, its keyup would validate the empty answer and remove the error */
+            $focusTarget.on('keydown.heldkey keyup.heldkey', function (e) {
+              var isRepeat = e.type === 'keydown' && e.originalEvent && e.originalEvent.repeat;
+              if (isRepeat || e.type === 'keyup') {
+                e.preventDefault();
+                e.stopPropagation();
+              }
+              if (!isRepeat) {
+                $focusTarget.off('.heldkey');
+              }
+            });
+          }
+        };
+        $alertModal.on('hide.bs.modal', function () {
+          $firstError = $('.input-error').length > 0 ? $('.input-error').first() : $('.ls-em-error').first();
+          /* Not when it is hidden: No element would have the focus until the backdrop is faded out.
+           * The timeout is needed as Bootstrap keeps the focus in the modal until this event is handled */
+          setTimeout(focusFirstError, 0);
+        }).on('hidden.bs.modal', function () {
+          if ($firstError.length) {
+            $('html, body').animate({
+              scrollTop: $firstError.offset().top - 100 + 'px'
+            }, 'fast');
           }
         });
       }
@@ -447,12 +469,17 @@ var TemplateCoreClass = exports.TemplateCoreClass = function TemplateCoreClass()
             $modal.attr('aria-labelledby', $body.attr('id')).removeAttr('aria-describedby');
           }
         }
-        /* Move keyboard focus to the message when the dialog opens (tabindex comes from aSurveyInfo.attr.modalbody, added here for themes not using it) */
+        /* Move keyboard focus to the button that closes the dialog: The message names the dialog, screen readers would read it twice if it got the focus.
+         * Without such a button, focus the message (tabindex comes from aSurveyInfo.attr.modalbody, added here for themes not using it) */
         if (!$body.is('[tabindex]')) {
           $body.attr('tabindex', '-1');
         }
         $modal.one('shown.bs.modal', function () {
-          $body.trigger('focus');
+          var $closeButton = $modal.find('.modal-footer button[data-bs-dismiss="modal"]:visible').first();
+          /* preventScroll: The start of a long message stays visible */
+          ($closeButton.length ? $closeButton : $body).get(0).focus({
+            preventScroll: true
+          });
         });
         /* Bracket the dialog with two invisible, focusable nodes while it is open, as in the W3C modal dialog example
          * (https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/dialog/): focus never leaves the document,
