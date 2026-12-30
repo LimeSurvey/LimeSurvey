@@ -80,7 +80,7 @@
                                     <?php eT("Old VV version"); ?>
                                 </label>
                             </div>
-                            <p id="vvversion-help" class="help-block text-body"><?php eT("If you want to import the response data from an older version or if your survey has an integrity problem, please use the old export version (automatically selected if there are duplicate codes)."); ?></p>
+                            <p id="vvversion-help" class="help-block text-body"><?php eT("If you want to import the response data into an older version or if your survey has an integrity problem, please use the old export version (automatically selected if there are duplicate codes)."); ?></p>
                         </div>
                     </div>
 
