@@ -95,7 +95,7 @@ $questionEditor = $questionEditor ?? false;
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="modalSystemInformationTitle"><?php eT("System information"); ?></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?= gT('Close') ?>"></button>
             </div>
             <div class="modal-body">
                 <?php if (Permission::model()->hasGlobalPermission('superadmin', 'read') && !Yii::app()->getConfig('demoMode')) { ?>
@@ -180,7 +180,7 @@ $questionEditor = $questionEditor ?? false;
         <div class="modal-content">
             <div class="modal-header card-header">
                 <h5 class="modal-title" id="errorModalTitle"><?php eT("Error"); ?></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?= gT('Close') ?>"></button>
             </div>
             <div class="modal-body">
                 <p class='modal-body-text'><?php eT("An error occurred."); ?></p>
@@ -199,7 +199,7 @@ $questionEditor = $questionEditor ?? false;
         <div class="modal-content">
             <div class="modal-header card-header">
                 <h5 class="modal-title" id="successModalTitle"><?php eT("Success"); ?></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?= gT('Close') ?>"></button>
             </div>
             <div class="modal-body">
                 <p class='modal-body-text'><?php /* This must be set in Javascript */ ?></p>
