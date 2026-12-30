@@ -49,15 +49,18 @@
                     id="answer{{ myfname }}"
                     value="{{ sValue }}"
                     {% if othertextRight is defined and othertextRight|length > 0 %}
-                        aria-labelledby="{% if othertext is not empty %}label-{{ myfname }}-other {% endif %}suffix-{{ myfname }}-other"
+                        aria-labelledby="{% if othertext is not empty %}label-{{ myfname }}-other {% endif %}text-{{ myfname }}-other suffix-{{ myfname }}-other"
                     {% else %}
-                        aria-labelledby="label-{{ myfname }}-other"
+                        aria-labelledby="label-{{ myfname }}-other text-{{ myfname }}-other"
                     {% endif %}
                     {% if otherMandatoryTipId %} aria-describedby="{{ otherMandatoryTipId }}" {% endif %}
                     {% if otherInvalid %} aria-invalid="true" {% endif %}
                     {% if otherInputSize %} size="{{ otherInputSize }}" {% endif %}
                     {% if otherMaxLength %} maxlength="{{ otherMaxLength }}" {% endif %}
                 />
+                {# Name of the text field after the "Other" label: tells it apart from the checkbox #}
+                <span class="visually-hidden" id="text-{{ myfname }}-other">{{ gT("Your answer") }}</span>
+                <span hidden id="hint-{{ myfname }}-othertext">{{ gT("Typing here selects this option.") }}</span>
             </div>
         </div>
 
@@ -115,6 +118,31 @@
             var cb        = document.getElementById('answer{{ myfname }}cbox');
             var inputText = document.getElementById('answer{{ myfname }}');
             var item      = document.getElementById('javatbd{{ myfname }}');
+            var describedby = inputText.getAttribute('aria-describedby') || '';
+
+            /* The text input is in the tab sequence only when "other" is checked, else it tells that typing selects "other" */
+            /* Set here: without javascript the input stays reachable */
+            function updateOtherText() {
+                if (cb.checked) {
+                    inputText.removeAttribute('tabindex');
+                    if (describedby) {
+                        inputText.setAttribute('aria-describedby', describedby);
+                    } else {
+                        inputText.removeAttribute('aria-describedby');
+                    }
+                } else {
+                    inputText.setAttribute('tabindex', '-1');
+                    inputText.setAttribute('aria-describedby', ('hint-{{ myfname }}-othertext ' + describedby).trim());
+                }
+            }
+            updateOtherText();
+            /* jQuery: also gets the change the theme triggers when an exclusive option unchecks "other" */
+            $(cb).on('change', updateOtherText);
+            /* The automatic exclusive option unchecks "other" without a change event: check again when the row is enabled or disabled */
+            $(item).on('relevance:on relevance:off', updateOtherText);
+            /* Typing in the text input checks "other" (handler above, on the same events) */
+            inputText.addEventListener('keyup', updateOtherText);
+            inputText.addEventListener('focusout', updateOtherText);
 
             function handleToggleClick(event) {
                 event.stopPropagation();
@@ -129,11 +157,27 @@
                     inputText.focus();
                     cb.checked = true;
                     LEMflagMandOther('{{ myfname }}', true);
+                    restoreOtherText();
                 }
+                updateOtherText();
             }
 
             var el = item.querySelector('.other-text-item');
             if (el) { el.addEventListener('click', handleToggleClick); }
+
+            /* Checking "other" again restores the text that was cleared when it was unchecked */
+            var lastText = inputText.value;
+            inputText.addEventListener('input', function () {
+                lastText = inputText.value;
+            });
+            function restoreOtherText() {
+                if (cb.checked && inputText.value === '' && lastText !== '') {
+                    inputText.value = lastText;
+                    /* Same as typing: updates the answer, the mandatory state and the conditions */
+                    $(inputText).trigger('keyup');
+                }
+            }
+            cb.addEventListener('change', restoreOtherText);
         }());
     </script>
 </li> <!-- Form group ; item row -->
