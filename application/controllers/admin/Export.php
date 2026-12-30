@@ -690,7 +690,7 @@ class Export extends SurveyCommonAction
         } elseif (isset($iSurveyId) && $iSurveyId) {
             //Export is happening
             $extension = sanitize_paranoid_string(App()->request->getParam('extension'));
-            $vvVersion = intval(App()->request->getParam('vvVersion'));
+            $vvVersion = intval(App()->request->getParam('vvversion'));
             if (!in_array($vvVersion, [1, 2])) {
                 $vvVersion = 2;
             }
