@@ -1,6 +1,7 @@
 import { SURVEY_MENU_TITLES } from 'helpers'
 import { SurveySettingBlock } from '../SurveySettingBlock'
 import { useMemo } from 'react'
+import pluginManager from 'plugins/PluginManager'
 import { PluginSlot } from 'plugins/PluginSlot'
 import { PLUGIN_SLOTS } from 'plugins/slots'
 
@@ -31,22 +32,40 @@ export const SettingsBlocksRenderer = ({
     return Object.entries(settingsBlocksInfo?.[menu] || {})
   }, [settingsBlocksInfo, menu])
 
+  // extraProps come from a SURVEY_SETTINGS_BLOCK plugin
+  const renderBlock = (key, blockSettingsInfo, extraProps = {}) => (
+    <SurveySettingBlock
+      blockSettingsInfo={blockSettingsInfo}
+      currentOpenPanelLabel={panelInfo.label}
+      globalStates={globalStates}
+      helperSettings={helperSettings}
+      survey={survey}
+      updateSurveySetting={updateSurveySetting}
+      key={key}
+      rerenderSettings={rerenderSettings}
+      setRerenderSettings={setRerenderSettings}
+      {...extraProps}
+    />
+  )
+
   return (
     <>
       {blockToRender.map(([blockKey, blockSettingsInfo], blockIndex) => {
+        const key = `${blockIndex}-${blockKey}`
         return (
-          <div key={`${blockIndex}-${blockKey}-container`}>
-            <SurveySettingBlock
-              blockSettingsInfo={blockSettingsInfo}
-              currentOpenPanelLabel={panelInfo.label}
-              globalStates={globalStates}
-              helperSettings={helperSettings}
-              survey={survey}
-              updateSurveySetting={updateSurveySetting}
-              key={`${blockIndex}-${blockKey}`}
-              rerenderSettings={rerenderSettings}
-              setRerenderSettings={setRerenderSettings}
-            />
+          <div key={`${key}-container`}>
+            {pluginManager.hasPlugin(PLUGIN_SLOTS.SURVEY_SETTINGS_BLOCK) ? (
+              <PluginSlot
+                slotName={PLUGIN_SLOTS.SURVEY_SETTINGS_BLOCK}
+                key={key}
+                blockSettingsInfo={blockSettingsInfo}
+                renderBlock={(extraProps = {}) =>
+                  renderBlock(key, blockSettingsInfo, extraProps)
+                }
+              />
+            ) : (
+              renderBlock(key, blockSettingsInfo)
+            )}
             {menu === SURVEY_MENU_TITLES.tokens && (
               <PluginSlot
                 slotName={PLUGIN_SLOTS.SURVEY_SETTINGS_BLOCK_TOKENS_BOTTOM}

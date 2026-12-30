@@ -18,6 +18,7 @@ import { SocialMediaCard } from './SocialMediaCard'
 import { AliasSettingsCard } from './AliasSettingsCard'
 import { QRCodeCard } from './QRCodeCard'
 import { ParticipantsListCard } from './ParticipantsListCard'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 /**
  * The sharing overview, once the survey has loaded: On a direct page load,
@@ -29,12 +30,7 @@ export const SharingOverview = () => {
   const { survey } = useSurvey(surveyId)
 
   if (!survey?.language) {
-    return (
-      <div className="d-flex justify-content-center mt-5" role="status">
-        <span style={{ width: 48, height: 48 }} className="loader"></span>
-        <span className="visually-hidden">{t('Loading...')}</span>
-      </div>
-    )
+    return <Loader showBranding label={t('Loading...')} className="mt-5" />
   }
 
   return <SharingOverviewContent />

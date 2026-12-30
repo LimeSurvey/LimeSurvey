@@ -9,6 +9,7 @@ import { ActiveFilters } from '../ActiveFilters'
 import { TAB_KEYS } from '../../utils'
 import { VALUE_TYPE } from './ChartsUtils'
 import { StatisticsContainer } from './StatisticsContainer.js'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 const valueTypeOptions = [
   { name: '%', value: VALUE_TYPE.PERCENTAGE },
@@ -61,14 +62,15 @@ export const ResponsesStatistics = ({
     if (!statistics?.length) {
       return (
         <div className="responses-statistics-loading">
-          {isFetching && <span className="loader"></span>}
-          <h2>
-            {isFetching
-              ? t('Loading statistics...')
-              : t(
-                  'No responses or compatible data available to display statistics.'
-                )}
-          </h2>
+          {isFetching ? (
+            <Loader showBranding label={t('Loading statistics...')} />
+          ) : (
+            <h2>
+              {t(
+                'No responses or compatible data available to display statistics.'
+              )}
+            </h2>
+          )}
         </div>
       )
     }
@@ -116,7 +118,7 @@ export const ResponsesStatistics = ({
       />
       {renderContent()}
       <div ref={loadMoreRef} className="responses-statistics-load-more">
-        {isFetchingNextPage && <span className="loader"></span>}
+        {isFetchingNextPage && <Loader size={32} />}
       </div>
     </>
   )

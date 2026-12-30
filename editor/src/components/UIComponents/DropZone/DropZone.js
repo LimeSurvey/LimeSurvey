@@ -21,6 +21,7 @@ import { errorToast } from 'helpers/Alert'
 import { FILE_UPLOAD_MAX_SIZE } from 'helpers/constants'
 import { EditedImage } from '../ImageEditor/EditedImage'
 import classNames from 'classnames'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 /**
  * Image upload area: Shows the uploaded image with buttons to edit and delete
@@ -261,7 +262,7 @@ export const DropZone = forwardRef(
 
     const loadingSpinner = (
       <div className="position-absolute file-loading-btn-wrapper">
-        <div style={{ width: 24, height: 24 }} className="loader"></div>
+        <Loader size={24} />
       </div>
     )
 
@@ -367,7 +368,9 @@ export const DropZone = forwardRef(
     const image = (
       <div
         {...(buttonsBeside ? {} : hoverHandlers)}
-        className="position-relative dropzone-img"
+        className={classNames('position-relative dropzone-img', {
+          disabled,
+        })}
         style={{
           height: fixedHeight || undefined,
           maxHeight: fixedHeight ? undefined : previewMaxHeight,
@@ -417,7 +420,10 @@ export const DropZone = forwardRef(
 
     return (
       <div
-        style={{ cursor: 'pointer', minwidth: '200px' }}
+        style={{
+          cursor: disabled ? 'not-allowed' : 'pointer',
+          minwidth: '200px',
+        }}
         data-testid={dataTestId}
         {...getRootProps({
           onFocus: previewUrl ? handleOnFocus : undefined,

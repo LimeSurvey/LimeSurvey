@@ -71,22 +71,25 @@
                                 )
                         }}
 
-                            <div class="{{ aSurveyInfo.class.navigator }} row" id="{{ aSurveyInfo.id.navigator }}" {{ aSurveyInfo.attr.navigator }}>
+                            {# Previous as arrow, and "End survey" in the row above, the same as on the last page in navigator.twig #}
+                            {{ registerTemplateCssFile('css/navigator-arrows.css') }}
+                            <div class="{{ aSurveyInfo.class.navigator }} row ls-navigator-arrows" id="{{ aSurveyInfo.id.navigator }}" {{ aSurveyInfo.attr.navigator }}>
 
                                 <!-- Previous button container -->
                                 <div class="{{ aSurveyInfo.class.navigatorcoll }} col-6 text-start" {{ aSurveyInfo.attr.navigatorcoll }}>
                                     <!-- Button previous -->
-                                    <button {{ aSurveyInfo.attr.navigatorcollbutton }} value="{{ aSurveyInfo.aQuotas.sQuotaStep }}" class=" {{ aSurveyInfo.class.navigatorcollbutton }}  btn btn-lg btn-outline-secondary " accesskey="p">
+                                    <button {{ aSurveyInfo.attr.navigatorcollbutton }} value="{{ aSurveyInfo.aQuotas.sQuotaStep }}" class=" {{ aSurveyInfo.class.navigatorcollbutton }}  btn btn-lg btn-primary " accesskey="p">
                                         {{ gT("Previous") }}
                                     </button>
                                 </div>
 
-                                <div class=" {{ aSurveyInfo.class.navigatorcolr }} col-6 text-end " {{ aSurveyInfo.attr.navigatorcolr }}>
+                                <div class=" {{ aSurveyInfo.class.navigatorcolr }} col-6 order-first " {{ aSurveyInfo.attr.navigatorcolr }}>
                                     <!-- Button end survey: confirm the quota, closes the survey as screened out -->
                                     <button  {{ aSurveyInfo.attr.navigatorcolrbutton}} class=" {{ aSurveyInfo.class.navigatorcolrbutton}}  btn btn-lg btn-primary " accesskey="n">
                                         {{ gT("End survey") }}
                                     </button>
                                 </div>
+                                <button type="button" class="ls-arrow ls-arrow-next btn btn-primary" aria-label="{{ gT("Next page") }}" disabled></button>
                             </div>
 
                             {{ aSurveyInfo.aQuotas.hiddeninputs }}

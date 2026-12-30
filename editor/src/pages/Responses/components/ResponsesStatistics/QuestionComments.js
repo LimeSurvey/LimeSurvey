@@ -5,6 +5,7 @@ import { LSTable } from 'components'
 import { htmlToPlainText } from 'helpers'
 
 import { CommentSwatch, buildOptionByAnswer } from './ChartsUtils.js'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 const PREVIEW_LIMIT = 5
 
@@ -64,7 +65,7 @@ export const QuestionComments = ({
     return (
       <div className="responses-statistics-comments">
         <div className="responses-statistics-comments-status">
-          <span className="loader"></span>
+          <Loader size={32} />
         </div>
       </div>
     )

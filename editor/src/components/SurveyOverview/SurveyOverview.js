@@ -31,6 +31,7 @@ import rightArrowIcon from 'assets/icons/right-arrow.svg'
 import pencilIconWhite from 'assets/icons/pencil-icon-white.svg'
 
 import OverViewToast from './OverViewToast'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 export const SurveyOverview = ({
   survey = {},
@@ -132,13 +133,12 @@ export const SurveyOverview = ({
   return (
     <Container className="overview-modal p-0 w-100 h-100 d-flex flex-row justfiy-content-between">
       {!survey?.sid || !statistics || isFetching ? ( // Loading state here within the modal so there's no flicker when switching states
-        <div className="overview-section overview-main-section w-75 d-flex align-items-center justify-content-center gap-3">
-          <span
-            style={{ width: 48, height: 48 }}
-            className="loader"
-            role="status"
-          ></span>
-          <h2 className="text-muted m-0">{t('Loading overview...')}</h2>
+        <div className="overview-section overview-main-section w-100 d-flex align-items-center justify-content-center">
+          <Loader
+            showBranding
+            label={t('Loading overview...')}
+            labelClassName="text-muted"
+          />
         </div>
       ) : (
         <>

@@ -3,6 +3,7 @@ import Tooltip from 'bootstrap/js/dist/tooltip'
 
 import { useSurveyLogic } from 'hooks'
 import { ComponentModal } from 'components/Modals'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 const TOOLTIP_TEMPLATE =
   '<div class="tooltip expression-tooltip" role="tooltip">' +
@@ -62,7 +63,7 @@ export const SurveyLogicModal = ({
     if (isFetching) {
       return (
         <div className="d-flex justify-content-center py-5">
-          <span style={{ width: 48, height: 48 }} className="loader" />
+          <Loader showBranding label={t('Loading...')} />
         </div>
       )
     }

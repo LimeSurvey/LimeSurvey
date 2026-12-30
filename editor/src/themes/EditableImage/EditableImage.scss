@@ -2,6 +2,11 @@
   position: absolute;
   top: 10px;
   left: 10px;
+  // Keeps the ring visible on images of any colour
+  display: flex;
+  padding: 4px;
+  border-radius: 50%;
+  background-color: $surface-bg;
 }
 
 .image-handle-btn-wrapper {

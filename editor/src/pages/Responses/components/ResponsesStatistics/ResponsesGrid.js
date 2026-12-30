@@ -9,6 +9,7 @@ import { useIsInViewport } from 'hooks/useInViewport'
 
 import { StatisticsDetailModal } from './StatisticsDetailModal.js'
 import { formatAnswerDate } from './ChartsUtils.js'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 // The card shows a short preview; the full list lives in the modal.
 const INLINE_LIMIT = 5
@@ -133,7 +134,7 @@ export const ResponsesGrid = ({
     if (!shouldLoad || isLoading) {
       return (
         <div className="responses-statistics-comments-status">
-          <span className="loader"></span>
+          <Loader size={32} />
         </div>
       )
     }

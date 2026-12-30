@@ -28,6 +28,7 @@ import {
   resizeFrame,
   roundSetting,
 } from './imageEditorUtils'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 // Size of the preview area in the modal, including the dimmed strip around
 // the frame. Frames are scaled to fill it.
@@ -514,10 +515,7 @@ export const ImageEditor = ({
               >
                 {isImageLoading && (
                   <span className="d-flex align-items-center gap-2 text-muted">
-                    <span
-                      className="spinner-border spinner-border-sm"
-                      aria-hidden="true"
-                    />
+                    <Loader size={16} />
                     {t('Loading...')}
                   </span>
                 )}

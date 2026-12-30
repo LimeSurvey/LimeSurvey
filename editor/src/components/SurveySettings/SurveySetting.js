@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Form } from 'react-bootstrap'
 import { format } from 'util'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 export const SurveySetting = (props) => {
   const [rerender, setRerender] = useState(false)
@@ -35,7 +36,7 @@ export const SurveySetting = (props) => {
         style={{ height: '100%' }}
         className="d-flex flex-column justify-content-center align-items-center"
       >
-        <span style={{ width: 48, height: 48 }} className="loader mb-4"></span>
+        <Loader size={48} className="mb-4" />
       </div>
     )
   }

@@ -2,6 +2,7 @@ import { useAppState, useAuth, useUserService } from 'hooks'
 import { I18nextProvider } from 'react-i18next'
 import { STATES, loadDayjsLocale } from '../helpers'
 import { Suspense, useEffect, useState } from 'react'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 // Resolves the user's language setting, falling back to the browser language for 'auto'.
 const resolveUserLanguage = (lang) => {
@@ -100,14 +101,13 @@ export const I18Provider = ({ i18n, children, language }) => {
   }, [auth.token, language])
 
   const loadingTranslations = (
-    <div
+    <Loader
+      fullPage
+      showBranding
+      label="Loading translations..."
+      labelAs="h1"
       data-testid="editor"
-      style={{ height: '100vh' }}
-      className="d-flex flex-column justify-content-center align-items-center"
-    >
-      <span style={{ width: 48, height: 48 }} className="loader mb-4"></span>
-      <h1>Loading translations...</h1>
-    </div>
+    />
   )
 
   if (!isTranslationLoaded) {

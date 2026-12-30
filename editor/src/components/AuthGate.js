@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { useParams } from 'react-router-dom'
 
 import { URLS } from '../helpers'
-import { PageLoader } from './UIComponents/PageLoader/PageLoader'
+import { Loader } from './UIComponents/Loader/Loader'
 
 // todo: discuss this with kevin .. about making this for authorized users and anonymous users.
 export const AuthGate = ({ children }) => {
@@ -33,7 +33,7 @@ export const AuthGate = ({ children }) => {
     }
   }, [isLoggedIn, surveyId])
 
-  return isLoggedIn ? children : <PageLoader />
+  return isLoggedIn ? children : <Loader fullPage showBranding />
 }
 
 export default AuthGate

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useLocation } from 'react-router-dom'
 
-import { PageLoader } from 'components/UIComponents/PageLoader/PageLoader'
 import { useAppState, useAuth, useCanViewResults, useUserService } from 'hooks'
 import { STATES } from 'helpers'
 import { EFFECTIVE_PERMISSION_STATES } from 'helpers/constants/constants'
@@ -10,6 +9,7 @@ import {
   markSurveyPermissionsHashOutdated,
   rememberLoadedPermissionsHash,
 } from 'helpers/surveyPermissionsHash'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 /**
  * Sets the app states of the effective permissions, all false while none are loaded.
@@ -191,7 +191,14 @@ export const PermissionsProvider = ({ children }) => {
   const isOtherSurvey =
     !!permissions && String(permissions.surveyId) !== String(surveyId)
   if (loading || !permissions || isOtherSurvey) {
-    return <PageLoader label={t('Checking permissions...')} />
+    return (
+      <Loader
+        fullPage
+        showBranding
+        label={t('Checking permissions...')}
+        labelAs="h1"
+      />
+    )
   }
 
   const noPermission = (

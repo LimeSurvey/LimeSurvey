@@ -14,11 +14,6 @@
   justify-content: center;
   align-items: center;
   min-height: 60vh;
-
-  .loader {
-    @include loader-size(48px);
-    margin-bottom: 24px;
-  }
 }
 
 .responses-statistics-load-more {
@@ -26,10 +21,6 @@
   justify-content: center;
   align-items: center;
   padding: 16px 0;
-
-  .loader {
-    @include loader-size(32px);
-  }
 }
 
 .responses-statistics-ranking {

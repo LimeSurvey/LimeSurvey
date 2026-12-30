@@ -24,12 +24,15 @@
     NOTE: see layout_global.twig for more infos
 #}
 
+{# The class ls-thank-you-page tells plugins that the page has the design of css/thank-you-page.css #}
+{{ registerTemplateCssFile('css/thank-you-page.css') }}
+
 {# include the form opening tag #}
 <!-- main form -->
 {{ include('./subviews/header/start_form.twig') }}
     {# This will display the script and the hidden inputs needed for ExpressionScript Engine #}
     {{ aSurveyInfo.EM.ScriptsAndHiddenInputs  }}
-    <div class="{{ aSurveyInfo.class.submitwrapper }}" {{ aSurveyInfo.attr.submitwrapper }}>
+    <div class="{{ aSurveyInfo.class.submitwrapper }} ls-thank-you-page" {{ aSurveyInfo.attr.submitwrapper }}>
         <div class='{{ aSurveyInfo.class.submitwrappertext }}' {{ aSurveyInfo.attr.submitwrappertext }}>
             {% block endtext %}
             {% if (aSurveyInfo.aCompleted.showDefault == true) %}
@@ -66,7 +69,7 @@
                 <!-- Link to Public statistics -->
                 <div class="{{ aSurveyInfo.class.submitwrapperdivb }}" {{ aSurveyInfo.attr.submitwrapperdivb }}>
                     <a href="{{ aSurveyInfo.aCompleted.aPublicStatistics.sUrl }}" target="_blank" rel="noopener" title="{{ aSurveyInfo.aCompleted.aPublicStatistics.sTitle }}" class="{{ aSurveyInfo.class.submitwrapperdivba }}" {{ aSurveyInfo.attr.submitwrapperdivba }}>
-                        {{ gT("View the statistics for this survey.") }}
+                        <span class="ri-bar-chart-2-line" aria-hidden="true"></span> {{ gT("View the statistics for this survey.") }}
                         <span class="visually-hidden">{{ gT("Link opens in a new tab") }}</span>
                     </a>
                 </div>
@@ -79,7 +82,7 @@
             {% block endurl %}
             {# NOTE: not very clear what the old replacement keyword {URL} was doing  #}
             {% if (aSurveyInfo.aCompleted.sSurveylsUrl) %}
-                <a href="{{ str_replace('"', '%22', aSurveyInfo.aCompleted.sSurveylsUrl) }}">{{ aSurveyInfo.aCompleted.sSurveylsUrlDescription }}</a>
+                <a href="{{ str_replace('"', '%22', aSurveyInfo.aCompleted.sSurveylsUrl) }}" class="ls-end-url">{{ aSurveyInfo.aCompleted.sSurveylsUrlDescription }}</a>
             {% endif %}
             {% endblock %}
         </div>

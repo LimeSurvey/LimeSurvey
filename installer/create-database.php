@@ -789,7 +789,7 @@ function populateDatabase($oDB)
             'allowsave' => 'Y',
             'autonumber_start' => '0',
             'autoredirect' => 'N',
-            'allowprev' => 'N',
+            'allowprev' => 'Y',
             'printanswers' => 'N',
             'ipaddr' => 'N',
             'ipanonymize' => 'N',

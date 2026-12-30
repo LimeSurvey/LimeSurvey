@@ -39,3 +39,13 @@
   border: 1px solid $g-700;
   border-radius: $border-radius;
 }
+
+// Grays out an uploaded image that can't be changed
+.dropzone-img.disabled::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: $g-100;
+  opacity: 0.6;
+  pointer-events: none;
+}

@@ -1,9 +1,10 @@
-import React from 'react'
-
-import { PageLoader } from 'components/UIComponents/PageLoader/PageLoader'
+import { Loader } from 'components/UIComponents/Loader/Loader'
 
 export const LoadingIndicator = ({ isLoadingSurvey }) => (
-  <PageLoader
+  <Loader
+    fullPage
+    showBranding
+    labelAs="h1"
     label={
       isLoadingSurvey ? t('Loading survey...') : t('Loading translations...')
     }

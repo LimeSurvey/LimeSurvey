@@ -30,7 +30,7 @@
         <!--  Link to Print Answer Preview -->
         <div class="{{ aSurveyInfo.class.submitwrapperdiva }} disabled" {{ aSurveyInfo.attr.submitwrapperdiv }}>
             <a href="#" title=" {{ gT("Note: This link only works if the survey is activated.") }}" class="{{ aSurveyInfo.class.submitwrapperdivaa }}" {{ aSurveyInfo.attr.submitwrapperdivaa }}>
-                <span class="ri-printer-line"></span>{{ gT("Print your answers.") }}
+                <span class="ri-printer-line" aria-hidden="true"></span> {{ gT("Print your answers.") }}
             </a>
         </div>
     {% endif %}
@@ -41,18 +41,17 @@
         <!-- Link to Public statistics -->
         <div class="{{ aSurveyInfo.class.submitwrapperdivb }}" {{ aSurveyInfo.attr.submitwrapperdivb }}>
             <a href="#" title=" {{ gT("Note: This link only works if the survey is activated.") }}" class="{{ aSurveyInfo.class.submitwrapperdivba }}" {{ aSurveyInfo.attr.submitwrapperdivba }}>
-                {{ gT("View the statistics for this survey.") }}
+                <span class="ri-bar-chart-2-line" aria-hidden="true"></span> {{ gT("View the statistics for this survey.") }}
             </a>
         </div>
     {% endif %}
 {% endblock %}
 {% block endurl %}
     {% if (aSurveyInfo.aCompleted.sSurveylsUrl) %}
-        <a href="{{ str_replace('"', '%22', aSurveyInfo.aCompleted.sSurveylsUrl) }}">{{ aSurveyInfo.aCompleted.sSurveylsUrlDescription }}</a>
+        <a href="{{ str_replace('"', '%22', aSurveyInfo.aCompleted.sSurveylsUrl) }}" class="ls-end-url">{{ aSurveyInfo.aCompleted.sSurveylsUrlDescription }}</a>
         {% if(aSurveyInfo.autoredirect == "Y") %}
             <small class="text-info">{{ gT("Note: Automatically loading the end URL works only if the survey is activated.") }}</small>
         {% endif %}
-        </a>
     {% endif %}
 {% endblock %}
 

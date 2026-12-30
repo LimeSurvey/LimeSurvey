@@ -14,6 +14,7 @@ import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
  * @param {Object} props.setting The theme option setting.
  * @param {boolean} props.activeDisabled Whether the upload is locked because the survey is active.
  * @param {boolean} props.disabled Whether the upload is disabled for another reason.
+ * @param {string} props.overlayMessage The tooltip of a disabled upload, shown instead of the lock reason.
  * @param {boolean} props.noPermissionDisabled Whether the image is locked without the permission of its
  *   area, the theme options. Uploading also needs the survey content permission, removing doesn't.
  * @param {boolean} props.noAccessDisabled Whether the upload is locked because the user has no access to it.
@@ -25,15 +26,21 @@ const ThemeOptionsImageUpload = ({
   setting,
   activeDisabled = false,
   disabled = false,
+  overlayMessage,
   noPermissionDisabled = false,
   noAccessDisabled = false,
 }) => {
-  const { isDisabled, isPermissionLocked, toolTip } = useFieldLock({
+  const {
+    isDisabled,
+    isPermissionLocked,
+    toolTip: lockToolTip,
+  } = useFieldLock({
     activeDisabled,
     disabled,
     noPermissionDisabled,
     noAccessDisabled,
   })
+  const toolTip = overlayMessage || lockToolTip
   // Uploading adds a file to the survey, which needs the survey content
   // permission, as the server and the classic editor check. Removing only
   // changes the theme option.
