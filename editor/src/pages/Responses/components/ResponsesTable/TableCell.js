@@ -1,9 +1,35 @@
 import { flexRender } from '@tanstack/react-table'
-import { isArrayQuestion } from 'helpers'
+import {
+  QT_D_DATE,
+  STATES,
+  dayJsHelper,
+  getDateQuestionSettings,
+  isArrayQuestion,
+} from 'helpers'
+import { useAppState } from 'hooks'
 import { completedColumnKey, renderCellText } from '../../utils'
 import { Badge } from 'react-bootstrap'
 
-export const TableCell = ({ cell, question = {}, baseLanguage }) => {
+// A date answer in the question's date format, or the survey's when the question has none
+const DateAnswer = ({ value, question, language, surveyDateFormat }) => {
+  const [siteSettings] = useAppState(STATES.SITE_SETTINGS)
+  const { format } = getDateQuestionSettings(
+    question,
+    language,
+    surveyDateFormat,
+    siteSettings?.dateFormats
+  )
+
+  // UTC, so that daylight saving time can't shift the stored time
+  return format ? dayJsHelper.utc(value).format(format) : value
+}
+
+export const TableCell = ({
+  cell,
+  question = {},
+  baseLanguage,
+  surveyDateFormat,
+}) => {
   const cellValue = cell.getContext().getValue()
   // Only question columns hold answer arrays, other columns render their own values
   const isQuestionColumn = Boolean(cell.column.columnDef?.meta?.question)
@@ -39,7 +65,17 @@ export const TableCell = ({ cell, question = {}, baseLanguage }) => {
             }
           >
             {renderCellText({
-              value,
+              value:
+                value && question.type === QT_D_DATE ? (
+                  <DateAnswer
+                    value={value}
+                    question={question}
+                    language={baseLanguage}
+                    surveyDateFormat={surveyDateFormat}
+                  />
+                ) : (
+                  value
+                ),
               comment,
               subquestionTitle,
               answerTitle,

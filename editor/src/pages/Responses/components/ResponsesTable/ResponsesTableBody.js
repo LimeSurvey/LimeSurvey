@@ -13,6 +13,7 @@ export const ResponsesTableBody = ({
   setShowQuestionComponent,
   cellQuestionInfoRef,
   baseLanguage,
+  surveyDateFormat,
 }) => {
   const handleOnCellClick = (cell, row) => {
     const question = cell.column.columnDef?.meta?.question
@@ -79,6 +80,7 @@ export const ResponsesTableBody = ({
                         cell={cell}
                         question={cell.column.columnDef?.meta?.question}
                         baseLanguage={baseLanguage}
+                        surveyDateFormat={surveyDateFormat}
                       />
                     )}
                   </div>
