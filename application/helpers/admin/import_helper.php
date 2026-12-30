@@ -4224,9 +4224,9 @@ function getResponseColumnCodes(Survey $survey): array
  *
  * @param array<int,string> $header the header cells of the answers, with their position in the file as keys
  * @param array<string,string> $columnCodes the codes, with the column names as keys, see getResponseColumnCodes()
- * @return array{positions: array<string,int>, unmatched: array<int,string>, hasColumnNames: bool, isOtherSurvey: bool}
+ * @return array{positions: array<string,int>, unmatched: array<int,string>, hasColumnNames: bool, isOtherSurvey: bool, isAmbiguous: bool}
  *     the position in the file for every column found, the header cells that were not matched, if the header was read
- *     as column names, and if it has column names that don't exist in this survey
+ *     as column names, if it has column names that don't exist in this survey, and if it could be read in both ways
  */
 function matchResponseColumns(array $header, array $columnCodes): array
 {
@@ -4241,10 +4241,16 @@ function matchResponseColumns(array $header, array $columnCodes): array
             'unmatched' => [],
             'hasColumnNames' => $cells === $columns,
             'isOtherSurvey' => false,
+            'isAmbiguous' => false,
         ];
     }
 
-    $hasColumnNames = count(array_intersect($cells, $columns)) > count(array_intersect($cells, $codes));
+    $columnNameCells = array_intersect($cells, $columns);
+    $codeCells = array_intersect($cells, $codes);
+    $hasColumnNames = count($columnNameCells) > count($codeCells);
+    // Every known cell is a code and also the column name of another question, e.g. in a file with only some columns
+    $isAmbiguous = $columnNameCells === $codeCells
+        && array_filter($codeCells, fn($cell) => $columnCodes[$cell] !== $cell);
     $names = $hasColumnNames ? $columns : $codes;
     $columnsByName = array_combine($names, $columns);
     $nameUsage = array_count_values($names);
@@ -4259,14 +4265,18 @@ function matchResponseColumns(array $header, array $columnCodes): array
             $unmatched[$position] = $cell;
         }
     }
-    // The column names of another survey (Q1, Q2_S3, Q2_Cother) can partly look like the codes of this one
+    // The column names of another survey (Q1, Q2_S3, Q2_Cother) can partly look like the codes of this one.
+    // If one with a subquestion was matched, the file has question codes and only some of them are unknown
+    $subquestionPattern = '/^Q\d+_(S\d+|C[a-z]+)/';
     $looksLikeColumnNames = count(preg_grep('/^Q\d+(_[SC]\S+)?$/', $cells)) === count($cells)
-        && preg_grep('/^Q\d+_(S\d+|C[a-z]+)/', $unmatched);
+        && preg_grep($subquestionPattern, $unmatched)
+        && !preg_grep($subquestionPattern, $codeCells);
     return [
         'positions' => $positions,
         'unmatched' => $unmatched,
         'hasColumnNames' => $hasColumnNames,
         'isOtherSurvey' => $unmatched && ($hasColumnNames || $looksLikeColumnNames),
+        'isAmbiguous' => (bool) $isAmbiguous,
     ];
 }
 
@@ -4426,6 +4436,10 @@ function CSVImportResponses($sFullFilePath, $iSurveyId, $aOptions = array())
             gT("Import failed: These columns of the file do not exist in this survey: %s"),
             CHtml::encode(implode(', ', $unmatched))
         );
+        return $CSVImportResult;
+    }
+    if ($match['isAmbiguous'] && !$aOptions['bForceImport']) {
+        $CSVImportResult['errors'][] = gT("Import failed: The columns of the file could be question codes or internal column names. Use \"Force import\" to read them as question codes.");
         return $CSVImportResult;
     }
     if ($unmatched) {

@@ -117,6 +117,28 @@ class ResponseFileColumnsTest extends TestBaseClass
         $this->assertFalse(matchResponseColumns(['Q1_A1', 'Q1_other', 'Q2', 'Q3'], $columnCodes)['isOtherSurvey']);
         $this->assertFalse(matchResponseColumns(['Q1_A1', 'Q1_A2', 'Q2', 'Q9'], $columnCodes)['isOtherSurvey']);
         $this->assertFalse(matchResponseColumns(['Q2', 'Q3'], $columnCodes)['isOtherSurvey']);
+
+        // Subquestion codes can look like a part of a column name, too
+        $columnCodes = ['Q21_S24' => 'Q1_S1', 'Q21_S25' => 'Q1_S2', 'Q22' => 'Q2'];
+        $this->assertFalse(matchResponseColumns(['Q1_S1', 'Q1_S2', 'Q1_S3', 'Q2'], $columnCodes)['isOtherSurvey']);
+    }
+
+    /**
+     * A file with only some columns is ambiguous if they could be codes or the column names of other questions.
+     *
+     * @return void
+     */
+    public function testAmbiguousHeader(): void
+    {
+        $columnCodes = ['Q1' => 'Q2', 'Q2' => 'Q3', 'Q3' => 'Q1', 'Q4' => 'Q4', 'Q5' => 'color'];
+
+        $this->assertTrue(matchResponseColumns(['Q1', 'Q2', 'Q3'], $columnCodes)['isAmbiguous']);
+        $this->assertFalse(matchResponseColumns(['Q4'], $columnCodes)['isAmbiguous']);
+        $this->assertFalse(matchResponseColumns(['Q1', 'Q2', 'color'], $columnCodes)['isAmbiguous']);
+        $this->assertFalse(matchResponseColumns(['Q1', 'Q2', 'Q5'], $columnCodes)['isAmbiguous']);
+        $this->assertFalse(matchResponseColumns(array_keys($columnCodes), $columnCodes)['isAmbiguous']);
+        $this->assertFalse(matchResponseColumns(array_values($columnCodes), $columnCodes)['isAmbiguous']);
+        $this->assertFalse(matchResponseColumns(['shape'], $columnCodes)['isAmbiguous']);
     }
 
     /**
