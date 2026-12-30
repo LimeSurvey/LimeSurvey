@@ -19,12 +19,14 @@ import { PluginSlot } from 'plugins/PluginSlot'
 import { ActionButton } from './Button/ActionButton'
 import { TopBarQuestionInserter } from './TopBarQuestionInserter'
 import { ImportSurveyModal } from 'components/ImportSurvey'
+import { SurveyLogicModal } from 'components/SurveyStructure/SurveyLogicModal'
 
 export const TopBarActions = ({
   surveyId,
   showPreviewButton,
   isSurveyActive,
   survey,
+  activeLanguage,
   operationsLength,
   operationsBuffer,
   saveState,
@@ -39,6 +41,7 @@ export const TopBarActions = ({
   const location = useLocation()
   const navigate = useNavigate()
   const [showImportSurveyModal, setShowImportSurveyModal] = useState(false)
+  const [showSurveyLogicModal, setShowSurveyLogicModal] = useState(false)
   const surveyImportService = useSurveyImportService()
   const { areCodesVisible, toggleQuestionCodes } = useToggleQuestionCodes()
   const [siteSettings = {}] = useAppState(STATES.SITE_SETTINGS, {})
@@ -72,6 +75,7 @@ export const TopBarActions = ({
     isSurveyActive,
     effective: permissions?.effective,
     onImport: () => setShowImportSurveyModal(true),
+    onShowSurveyLogic: () => setShowSurveyLogicModal(true),
   })
 
   const dropdownMenuItems = [
@@ -230,6 +234,12 @@ export const TopBarActions = ({
           setShowImportSurveyModal(false)
           navigate(`/survey/${importedSurveyId}`)
         }}
+      />
+      <SurveyLogicModal
+        show={showSurveyLogicModal}
+        onHide={() => setShowSurveyLogicModal(false)}
+        sid={survey.sid}
+        language={activeLanguage}
       />
     </>
   )

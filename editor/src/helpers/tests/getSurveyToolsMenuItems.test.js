@@ -13,17 +13,22 @@ const getItems = (effective, isSurveyActive = true) =>
     isSurveyActive,
     effective,
     onImport: jest.fn(),
+    onShowSurveyLogic: jest.fn(),
   })
 
 describe('getSurveyToolsMenuItems', () => {
-  test('offers every export and the import with all permissions', () => {
+  test('offers every export, the import and the survey logic overview with all permissions', () => {
     const items = getItems({
       surveyExport: true,
       surveyArchiveExport: true,
       surveyCreate: true,
     })
 
-    expect(getLabels(items)).toEqual(['Export', 'Import'])
+    expect(getLabels(items)).toEqual([
+      'Export',
+      'Import',
+      'Survey logic overview',
+    ])
     expect(getExportLabels(items)).toEqual([
       'Survey structure (.lss)',
       'Survey archive',
@@ -34,10 +39,10 @@ describe('getSurveyToolsMenuItems', () => {
     ])
   })
 
-  test('offers only the printable survey to a read-only user', () => {
+  test('offers only the printable survey and the survey logic overview to a read-only user', () => {
     const items = getItems({})
 
-    expect(getLabels(items)).toEqual(['Export'])
+    expect(getLabels(items)).toEqual(['Export', 'Survey logic overview'])
     expect(getExportLabels(items)).toEqual(['Printable survey'])
   })
 
@@ -57,6 +62,28 @@ describe('getSurveyToolsMenuItems', () => {
     })
 
     expect(getExportLabels(items)).toEqual(['Printable survey'])
+  })
+
+  // As the classic survey logic overview page, which needs the survey content
+  // read permission
+  test('hides the survey logic overview without the survey content read permission', () => {
+    const items = getItems({
+      surveyCreate: true,
+      surveyPermissions: {
+        surveysettings: { read: true },
+        surveycontent: { read: false },
+      },
+    })
+
+    expect(getLabels(items)).toEqual(['Import'])
+  })
+
+  test('offers the survey logic overview with the survey content read permission', () => {
+    const items = getItems({
+      surveyPermissions: { surveycontent: { read: true } },
+    })
+
+    expect(getLabels(items)).toContain('Survey logic overview')
   })
 
   test('hides the survey archive without the archive export permission', () => {
@@ -128,15 +155,31 @@ describe('getSurveyToolsMenuItems', () => {
     expect(onImport).toHaveBeenCalledTimes(1)
   })
 
-  test('offers only the printable survey while the permissions are not loaded', () => {
+  test('opens the survey logic overview from its entry', () => {
+    const onShowSurveyLogic = jest.fn()
+    const items = getSurveyToolsMenuItems({
+      surveyId: 123,
+      isSurveyActive: true,
+      effective: { surveyPermissions: { surveycontent: { read: true } } },
+      onImport: jest.fn(),
+      onShowSurveyLogic,
+    })
+
+    items.find((item) => item.label === 'Survey logic overview').onClick()
+
+    expect(onShowSurveyLogic).toHaveBeenCalledTimes(1)
+  })
+
+  test('offers only the printable survey and the survey logic overview while the permissions are not loaded', () => {
     const items = getSurveyToolsMenuItems({
       surveyId: 123,
       isSurveyActive: true,
       effective: undefined,
       onImport: jest.fn(),
+      onShowSurveyLogic: jest.fn(),
     })
 
-    expect(getLabels(items)).toEqual(['Export'])
+    expect(getLabels(items)).toEqual(['Export', 'Survey logic overview'])
     expect(getExportLabels(items)).toEqual(['Printable survey'])
   })
 

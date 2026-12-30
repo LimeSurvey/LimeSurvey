@@ -180,6 +180,7 @@ export const TopBar = ({
         showPreviewButton={showPreviewButton}
         isSurveyActive={isSurveyActive}
         survey={survey}
+        activeLanguage={activeLanguage}
         operationsLength={operationsLength}
         operationsBuffer={operationsBuffer}
         saveState={saveState}
