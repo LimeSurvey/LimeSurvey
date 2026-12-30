@@ -2764,19 +2764,23 @@ class QuestionAdministrationController extends LSBaseController
     }
 
     /**
-     * Checks if given Question Code is unique.
-     * Echo 'true' if code is unique, otherwise 'false'.
+     * Checks if the given question code is valid and unique in the survey.
+     * Echoes JSON with the validation error as "message", or null if the code is valid.
+     *
+     * Note: Requires surveycontent update permission for an existing question, create permission for a new one.
      *
      * @param int $sid Survey id
-     * @param int $qid Question id
+     * @param int $qid Question id (0 for a new question)
      * @param string $code Question code (title in db)
      * @return void
+     * @throws CHttpException
      */
     public function actionCheckQuestionValidateTitle($sid, int $qid, string $code)
     {
         $sid = (int) $sid;
         $qid = (int) $qid;
-        if (!Permission::model()->hasSurveyPermission($sid, 'surveycontent', 'create')) {
+        $requiredPermission = $qid ? 'update' : 'create';
+        if (!Permission::model()->hasSurveyPermission($sid, 'surveycontent', $requiredPermission)) {
             throw new CHttpException(403, gT('No permission'));
         }
 
