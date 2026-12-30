@@ -110,16 +110,18 @@ export var ThemeScripts = function () {
                         /* The modal is still fading out: Screen readers can ignore a focus outside of an open modal */
                         $alertModal.removeAttr('aria-modal');
                         $focusTarget.get(0).focus({preventScroll: true});
-                        /* The key that closed the modal can still be held down: Ignore it until it is released, its keyup would validate the empty answer and remove the error */
+                        /* The keys that closed the modal can still be held down: Ignore them until the next key press, their keyup would validate the empty answer and remove the error */
                         $focusTarget.on('keydown.heldkey keyup.heldkey', function (e) {
-                            var isRepeat = e.type === 'keydown' && e.originalEvent && e.originalEvent.repeat;
-                            if (isRepeat || e.type === 'keyup') {
-                                e.preventDefault();
-                                e.stopPropagation();
+                            /* Triggered by a script (e.g. the slider), not by a key */
+                            if (!e.originalEvent) {
+                                return;
                             }
-                            if (!isRepeat) {
+                            if (e.type === 'keydown' && !e.originalEvent.repeat) {
                                 $focusTarget.off('.heldkey');
+                                return;
                             }
+                            e.preventDefault();
+                            e.stopPropagation();
                         });
                     }
                 };
