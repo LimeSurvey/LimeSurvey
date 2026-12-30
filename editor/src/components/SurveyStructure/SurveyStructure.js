@@ -36,10 +36,9 @@ import {
   useSurveyRequestTimestamp,
   useQuestionGroupPermissions,
 } from 'hooks'
-import { SideBarHeader } from 'components/SideBar'
+import { ExpandCollapseAllButton, SideBarHeader } from 'components/SideBar'
 import { CloseIcon } from 'components/icons'
 import { ConfirmModal } from 'components/Modals'
-import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 
 import { getQuestionTypeInfo } from '../QuestionTypes'
 import { RowPinned } from './RowPinned'
@@ -516,39 +515,22 @@ export const SurveyStructure = () => {
             {t('Structure')}
             <div className="d-flex align-items-center gap-2">
               {questionGroups.length > 0 && (
-                <TooltipContainer
-                  tip={
-                    areAllGroupsExpanded ? t('Collapse all') : t('Expand all')
-                  }
-                  placement="bottom"
-                >
-                  <Button
-                    variant="link"
-                    className="p-0 text-black"
-                    data-testid="btn-toggle-all-groups"
-                    aria-label={
-                      areAllGroupsExpanded ? t('Collapse all') : t('Expand all')
-                    }
-                    onClick={handleToggleAllGroups}
-                  >
-                    <i
-                      className={classNames(
-                        'fs-5 lh-1',
-                        areAllGroupsExpanded
-                          ? 'ri-collapse-vertical-line'
-                          : 'ri-expand-vertical-line'
-                      )}
-                    />
-                  </Button>
-                </TooltipContainer>
+                <ExpandCollapseAllButton
+                  isExpanded={areAllGroupsExpanded}
+                  onClick={handleToggleAllGroups}
+                  expandLabel={t('Expand all groups')}
+                  collapseLabel={t('Collapse all groups')}
+                  testId="btn-toggle-all-groups"
+                />
               )}
               <Button
-                variant="link"
-                className="p-0 btn-close-lime"
+                variant=""
+                className="p-0 d-flex btn-header-icon"
                 data-testid="btn-close-structure"
+                aria-label={t('Close structure')}
                 onClick={handleClose}
               >
-                <CloseIcon className="text-black fill-current" />
+                <CloseIcon className="fill-current" />
               </Button>
             </div>
           </SideBarHeader>

@@ -20,11 +20,10 @@ import {
   useQuestionTypes,
   useSurvey,
 } from 'hooks'
-import { SideBarHeader } from 'components/SideBar'
+import { ExpandCollapseAllButton, SideBarHeader } from 'components/SideBar'
 import { CloseIcon } from 'components/icons'
 import { ToggleButtons } from 'components/UIComponents'
 import { ConfirmModal } from 'components/Modals'
-import { TooltipContainer } from 'components/TooltipContainer/TooltipContainer'
 import { hasOtherQuestionTheme } from 'components/QuestionTypeSelector'
 
 import { Setting } from './Setting'
@@ -467,39 +466,23 @@ export const QuestionSettings = ({ surveyId }) => {
         </div>
         <div className="d-flex align-items-center gap-2">
           {shouldShowExpandCollapseAll && (
-            <TooltipContainer
-              tip={
-                areAllAdvancedSectionsExpanded
-                  ? t('Collapse all')
-                  : t('Expand all')
-              }
-              placement="bottom"
-            >
-              <Button
-                variant="link"
-                className="p-0 text-black"
-                data-testid="btn-toggle-all-sections"
-                aria-label={
-                  areAllAdvancedSectionsExpanded
-                    ? t('Collapse all')
-                    : t('Expand all')
-                }
-                onClick={handleToggleAllSections}
-              >
-                <i
-                  className={classNames(
-                    'fs-5 lh-1',
-                    areAllAdvancedSectionsExpanded
-                      ? 'ri-collapse-vertical-line'
-                      : 'ri-expand-vertical-line'
-                  )}
-                />
-              </Button>
-            </TooltipContainer>
+            <ExpandCollapseAllButton
+              isExpanded={areAllAdvancedSectionsExpanded}
+              onClick={handleToggleAllSections}
+              expandLabel={t('Expand all sections')}
+              collapseLabel={t('Collapse all sections')}
+              testId="btn-toggle-all-sections"
+            />
           )}
 
-          <Button variant="link" style={{ padding: 0 }} onClick={unFocus}>
-            <CloseIcon className="text-black fill-current" />
+          <Button
+            variant=""
+            className="p-0 d-flex btn-header-icon"
+            data-testid="btn-close-question-settings"
+            aria-label={t('Close question settings')}
+            onClick={unFocus}
+          >
+            <CloseIcon className="fill-current" />
           </Button>
         </div>
       </SideBarHeader>

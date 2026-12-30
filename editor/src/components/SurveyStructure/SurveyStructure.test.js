@@ -201,6 +201,14 @@ describe('SurveyStructure', () => {
     await dropItem('question', 'g0', 2, 0)
   })
 
+  test('names the close button', async () => {
+    await renderWithProviders(<SurveyStructure />)
+    expect(await screen.findByTestId('btn-close-structure')).toHaveAttribute(
+      'aria-label',
+      'Close structure'
+    )
+  })
+
   describe('Expand and collapse all groups', () => {
     const getToggleAllButton = () =>
       screen.findByTestId('btn-toggle-all-groups')
@@ -220,15 +228,15 @@ describe('SurveyStructure', () => {
     test('expands every group, then collapses every group', async () => {
       await renderWithProviders(<SurveyStructure />)
       const toggleAll = await getToggleAllButton()
-      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all')
+      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all groups')
 
       await userEvent.click(toggleAll)
       await expectAllGroupsExpanded(true)
-      expect(toggleAll).toHaveAttribute('aria-label', 'Collapse all')
+      expect(toggleAll).toHaveAttribute('aria-label', 'Collapse all groups')
 
       await userEvent.click(toggleAll)
       await expectAllGroupsExpanded(false)
-      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all')
+      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all groups')
     })
 
     test('expands the rest when only some groups are open', async () => {
@@ -239,7 +247,7 @@ describe('SurveyStructure', () => {
 
       await userEvent.click(getGroupTogglers()[0])
       expect(getGroupTogglers()[0]).toHaveAttribute('aria-expanded', 'true')
-      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all')
+      expect(toggleAll).toHaveAttribute('aria-label', 'Expand all groups')
 
       await userEvent.click(toggleAll)
       await expectAllGroupsExpanded(true)
@@ -343,7 +351,7 @@ describe('SurveyStructure', () => {
 
       await setGroupAppKeys([undefined, undefined])
       await expectAllGroupsExpanded(true)
-      expect(toggleAll).toHaveAttribute('aria-label', 'Collapse all')
+      expect(toggleAll).toHaveAttribute('aria-label', 'Collapse all groups')
 
       await restoreSurvey(originalSurvey)
     })
