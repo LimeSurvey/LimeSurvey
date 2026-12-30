@@ -86,7 +86,7 @@
 
                 <div class="mb-3">
                     <?php echo $form->labelEx($model, 'title', ['id' => 'Surveymenu_title_label']); ?>
-                    <?php echo $form->textField($model, 'title', array('size' => 60,'maxlength' => 255, 'aria-labelledby' => 'Surveymenu_title_label')); ?>
+                    <?php echo $form->textField($model, 'title', array('size' => 60,'maxlength' => 168, 'aria-labelledby' => 'Surveymenu_title_label')); ?>
                     <?php echo $form->error($model, 'title'); ?>
                 </div>
 

@@ -43,7 +43,8 @@ class Surveymenu extends LSActiveRecord
             array('name', 'unique'),
             array('ordering, level, changed_by, created_by', 'numerical', 'integerOnly' => true),
             array('parent_id, survey_id, user_id', 'default', 'value' => null),
-            array('title, position', 'length', 'max' => 255),
+            array('title', 'length', 'max' => 168),
+            array('position', 'length', 'max' => 192),
             array('name', 'length', 'max' => 128),
             array('description, created_at', 'safe'),
             // The following rule is used by search().

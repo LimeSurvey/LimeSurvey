@@ -44,7 +44,7 @@ Yii::app()->getController()->renderPartial(
 
         <div class="ex-form-group mb-3">
             <?php echo $form->labelEx($model, 'title', ['for' => 'surveymenuentry_title']); ?>
-            <?php echo $form->textField($model, 'title', array('id' => 'surveymenuentry_title', 'class' => 'selector__hasInfoBox', 'size' => 60, 'required' => true, 'maxlength' => 255)); ?>
+            <?php echo $form->textField($model, 'title', array('id' => 'surveymenuentry_title', 'class' => 'selector__hasInfoBox', 'size' => 60, 'required' => true, 'maxlength' => 168)); ?>
             <?php echo $form->error($model, 'title'); ?>
         </div>
 
@@ -89,7 +89,7 @@ Yii::app()->getController()->renderPartial(
                 'htmlOptions' => ['class' => 'selector_infoBox d-none']
             ]);
             ?>
-            <?php echo $form->textField($model, 'menu_icon', array('id' => 'surveymenuentry_menu_icon', 'class' => 'selector__hasInfoBox', 'size' => 60, 'maxlength' => 255)); ?>
+            <?php echo $form->textField($model, 'menu_icon', array('id' => 'surveymenuentry_menu_icon', 'class' => 'selector__hasInfoBox', 'size' => 60, 'maxlength' => 192)); ?>
             <?php echo $form->error($model, 'menu_icon'); ?>
         </div>
 
@@ -102,7 +102,7 @@ Yii::app()->getController()->renderPartial(
                 'htmlOptions' => ['class' => 'selector_infoBox d-none']
             ]);
             ?>
-            <?php echo $form->textField($model, 'menu_link', array('id' => 'surveymenuentry_menu_link', 'class' => 'selector__hasInfoBox', 'size' => 60,'maxlength' => 255)); ?>
+            <?php echo $form->textField($model, 'menu_link', array('id' => 'surveymenuentry_menu_link', 'class' => 'selector__hasInfoBox', 'size' => 60,'maxlength' => 192)); ?>
             <?php echo $form->error($model, 'menu_link'); ?>
         </div>
 
@@ -193,7 +193,7 @@ Yii::app()->getController()->renderPartial(
                         'htmlOptions' => ['class' => 'selector_infoBox d-none']
                     ]);
                     ?>
-                <?php echo $form->textField($model, 'name', array('id' => 'surveymenuentry_name', 'class' => 'selector__hasInfoBox', 'size' => 60,'maxlength' => 255)); ?>
+                <?php echo $form->textField($model, 'name', array('id' => 'surveymenuentry_name', 'class' => 'selector__hasInfoBox', 'size' => 60,'maxlength' => 168)); ?>
                 <?php echo $form->error($model, 'name'); ?>
             </div>
 
@@ -206,7 +206,7 @@ Yii::app()->getController()->renderPartial(
                     'htmlOptions' => ['class' => 'selector_infoBox d-none']
                 ]);
                 ?>
-                <?php echo $form->textField($model, 'menu_title', array('id' => 'surveymenuentry_menu_title', 'class' => 'selector__hasInfoBox', 'size' => 60,'maxlength' => 255)); ?>
+                <?php echo $form->textField($model, 'menu_title', array('id' => 'surveymenuentry_menu_title', 'class' => 'selector__hasInfoBox', 'size' => 60,'maxlength' => 168)); ?>
                 <?php echo $form->error($model, 'menu_title'); ?>
             </div>
 
@@ -219,7 +219,7 @@ Yii::app()->getController()->renderPartial(
                     'htmlOptions' => ['class' => 'selector_infoBox d-none']
                 ]);
                 ?>
-                <?php echo $form->textField($model, 'menu_class', array('id' => 'surveymenuentry_menu_class', 'class' => 'selector__hasInfoBox', 'size' => 60,'maxlength' => 255)); ?>
+                <?php echo $form->textField($model, 'menu_class', array('id' => 'surveymenuentry_menu_class', 'class' => 'selector__hasInfoBox', 'size' => 60,'maxlength' => 192)); ?>
                 <?php echo $form->error($model, 'menu_class'); ?>
             </div>
 
@@ -231,37 +231,37 @@ Yii::app()->getController()->renderPartial(
 
             <div class="ex-form-group mb-3">
                 <?php echo $form->labelEx($model, 'action', ['for' => 'surveymenuentry_action']); ?>
-                <?php echo $form->textField($model, 'action', array('id' => 'surveymenuentry_action', 'size' => 60,'maxlength' => 255)); ?>
+                <?php echo $form->textField($model, 'action', array('id' => 'surveymenuentry_action', 'size' => 60,'maxlength' => 192)); ?>
                 <?php echo $form->error($model, 'action'); ?>
             </div>
 
             <div class="ex-form-group mb-3">
                 <?php echo $form->labelEx($model, 'template', ['for' => 'surveymenuentry_template']); ?>
-                <?php echo $form->textField($model, 'template', array('id' => 'surveymenuentry_template', 'size' => 60,'maxlength' => 255)); ?>
+                <?php echo $form->textField($model, 'template', array('id' => 'surveymenuentry_template', 'size' => 60,'maxlength' => 192)); ?>
                 <?php echo $form->error($model, 'template'); ?>
             </div>
 
             <div class="ex-form-group mb-3">
                 <?php echo $form->labelEx($model, 'partial', ['for' => 'surveymenuentry_partial']); ?>
-                <?php echo $form->textField($model, 'partial', array('id' => 'surveymenuentry_partial', 'size' => 60,'maxlength' => 255)); ?>
+                <?php echo $form->textField($model, 'partial', array('id' => 'surveymenuentry_partial', 'size' => 60,'maxlength' => 192)); ?>
                 <?php echo $form->error($model, 'partial'); ?>
             </div>
 
             <div class="ex-form-group mb-3">
                 <?php echo $form->labelEx($model, 'classes', ['for' => 'surveymenuentry_classes']); ?>
-                <?php echo $form->textField($model, 'classes', array('id' => 'surveymenuentry_classes', 'size' => 60,'maxlength' => 255)); ?>
+                <?php echo $form->textField($model, 'classes', array('id' => 'surveymenuentry_classes', 'size' => 60,'maxlength' => 192)); ?>
                 <?php echo $form->error($model, 'classes'); ?>
             </div>
 
             <div class="ex-form-group mb-3">
                 <?php echo $form->labelEx($model, 'getdatamethod', ['for' => 'surveymenuentry_getdatamethod']); ?>
-                <?php echo $form->textField($model, 'getdatamethod', array('id' => 'surveymenuentry_getdatamethod', 'size' => 60,'maxlength' => 255)); ?>
+                <?php echo $form->textField($model, 'getdatamethod', array('id' => 'surveymenuentry_getdatamethod', 'size' => 60,'maxlength' => 192)); ?>
                 <?php echo $form->error($model, 'getdatamethod'); ?>
             </div>
 
             <div class="ex-form-group mb-3">
                 <?php echo $form->labelEx($model, 'language', ['for' => 'surveymenuentry_language']); ?>
-                <?php echo $form->textField($model, 'language', array('id' => 'surveymenuentry_language', 'size' => 60,'maxlength' => 255)); ?>
+                <?php echo $form->textField($model, 'language', array('id' => 'surveymenuentry_language', 'size' => 60,'maxlength' => 32)); ?>
                 <?php echo $form->error($model, 'language'); ?>
             </div>
 
