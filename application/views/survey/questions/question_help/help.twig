@@ -1,9 +1,12 @@
 {#
 /**
  * This file render the help message when validating
- * @var $message
+ * @var $message : the tips, list items of em_tip.twig and error_tip.twig
+ * No role alert : the errors are announced by the alert of the question (valid_message_and_help.twig, triggerEmAlertErrors in survey.js)
  */
 #}
-<div class="ls-questionhelp {{ classes }}" role="alert" {% if id %} id="{{ id }}" {% endif %} >
-    {{ message }}
+<div class="ls-questionhelp {{ classes }}" {% if id %} id="{{ id }}" {% endif %} >
+    <ul class="list-unstyled mb-0">
+        {{ message }}
+    </ul>
 </div>

@@ -53,6 +53,18 @@ return array(
             'bootstrap-slider',
         )
     ),
+    /* multiple numerical question with Remaining or Total : the rows and the sum error in the status region */
+    'question-multiplenumeric-total' => array(
+        'devBaseUrl'  => 'assets/packages/questions/multiplenumeric/',
+        'basePath' => 'core.questions.multiplenumeric',
+        'position' => CClientScript::POS_BEGIN,
+        'js' => array(
+            'scripts/multiplenumeric-total.js',
+        ),
+        'depends' => array(
+            'jquery',
+        )
+    ),
     /* five point singlechoice slider rating question */
     'question-5pointchoice-slider' => array(
         'devBaseUrl'  => 'assets/packages/questions/5pointchoice/',

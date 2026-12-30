@@ -327,6 +327,8 @@ class RenderMultipleNumerical extends QuestionBaseRenderer
                 $equals_num_value = true;
             }
             $displaytotal = true;
+            /* Remaining and Total announced with their label, and the sum error (multiplenumeric/rows/dynamic.twig) */
+            $this->aPackages[] = "question-multiplenumeric-total";
         }
 
 

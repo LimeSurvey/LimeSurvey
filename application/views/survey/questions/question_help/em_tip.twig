@@ -7,10 +7,13 @@
  * @var vclass : the tip type (default, max, min …)
  * @var vtip : string to show
  * @var qInfo : from ExpressionManager
+ * List item : the list is in help.twig
+ * State not given by color only : icon shown only in error (ls-em-error, see survey.css). Errors announced by the alert of the question (triggerEmAlertErrors in survey.js)
  */
 #}
 {% if not hideTip %}
-<div id='{{ coreId }}' class='ls-question-message {{ coreClass }}'>
+<li id='{{ coreId }}' class='ls-question-message {{ coreClass }}'>
+   <span class='fa fa-exclamation-triangle ri-alert-fill ls-em-tip-icon' aria-hidden="true"></span>
    {{ vtip }}
-</div>
+</li>
 {% endif %}
