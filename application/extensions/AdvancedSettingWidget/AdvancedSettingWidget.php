@@ -57,6 +57,9 @@ class AdvancedSettingWidget extends CWidget
             || ($surveyIsActive && !empty($this->setting['readonly_when_active']));
 
         $inputBaseName = "advancedSettings[" . strtolower((string) $this->setting['category']) . "][" . $this->setting['name'] . "]";
+        // Themes and plugins can use any category name, the views print the name and the ids without encoding.
+        $selectorId = CHtml::encode(addslashes(CHtml::getIdByName($inputBaseName)));
+        $inputBaseName = CHtml::encode($inputBaseName);
         $content = $this->render(
             $this->setting['inputtype'],
             ['inputBaseName' => $inputBaseName],
@@ -67,6 +70,7 @@ class AdvancedSettingWidget extends CWidget
             [
                 'content' => $content,
                 'inputBaseName' => $inputBaseName,
+                'selectorId' => $selectorId,
                 'disabled' => $disabled
             ]
         );
