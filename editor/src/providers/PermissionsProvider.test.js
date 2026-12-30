@@ -239,7 +239,7 @@ describe('PermissionsProvider on a survey switch', () => {
       sawNoPermission ||= records.some((record) =>
         [...record.addedNodes].some((node) =>
           node.textContent?.includes(
-            "You don't have permission to access this page."
+            'You do not have permission to access this page.'
           )
         )
       )
@@ -423,7 +423,7 @@ describe('PermissionsProvider on the results pages', () => {
     )
 
     expect(
-      await screen.findByText("You don't have permission to access this page.")
+      await screen.findByText('You do not have permission to access this page.')
     ).toBeInTheDocument()
   })
 
@@ -438,7 +438,7 @@ describe('PermissionsProvider on the results pages', () => {
     )
 
     expect(
-      await screen.findByText("You don't have permission to access this page.")
+      await screen.findByText('You do not have permission to access this page.')
     ).toBeInTheDocument()
     expect(screen.queryByText('Editor content')).toBeNull()
   })

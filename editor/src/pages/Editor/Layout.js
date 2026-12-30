@@ -42,7 +42,7 @@ const Layout = () => {
     canSeeEditorContent(layout, menu, menuEntries, permissions?.effective)
   const noPermission = (
     <h1 className="text-center mt-5">
-      {t(`You don't have permission to access this page.`)}
+      {t('You do not have permission to access this page.')}
     </h1>
   )
   const auth = useAuth()
