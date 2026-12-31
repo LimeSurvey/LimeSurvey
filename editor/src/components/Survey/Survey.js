@@ -11,6 +11,7 @@ import { SurveyHeader } from './SurveyHeader'
 import { SurveyFooter } from './SurveyFooter'
 import { SurveyBody } from './SurveyBody'
 import { SurveyLanguageSwitch } from './SurveyLanguageSwitch'
+import { PlaceholderArea, PLACEHOLDER_AREAS } from 'providers/PlaceholderArea'
 
 export const Survey = ({ id }) => {
   const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
@@ -63,13 +64,15 @@ export const Survey = ({ id }) => {
           allLanguages={allLanguages[userDetails.lang]}
         />
       )}
-      <SurveyHeader
-        update={(updated) => update(updated)}
-        numberOfQuestions={numberOfQuestions}
-        activeLanguage={activeLanguage}
-        survey={survey}
-        allLanguages={allLanguages}
-      />
+      <PlaceholderArea type={PLACEHOLDER_AREAS.SURVEY}>
+        <SurveyHeader
+          update={(updated) => update(updated)}
+          numberOfQuestions={numberOfQuestions}
+          activeLanguage={activeLanguage}
+          survey={survey}
+          allLanguages={allLanguages}
+        />
+      </PlaceholderArea>
       {canSeeQuestions && (
         <SurveyBody
           language={activeLanguage}
@@ -79,11 +82,13 @@ export const Survey = ({ id }) => {
           surveySettings={surveySettings}
         />
       )}
-      <SurveyFooter
-        language={activeLanguage}
-        survey={survey}
-        update={(languageSettings) => update(languageSettings)}
-      />
+      <PlaceholderArea type={PLACEHOLDER_AREAS.SURVEY}>
+        <SurveyFooter
+          language={activeLanguage}
+          survey={survey}
+          update={(languageSettings) => update(languageSettings)}
+        />
+      </PlaceholderArea>
     </Col>
   )
 }

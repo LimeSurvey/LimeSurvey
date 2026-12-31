@@ -8,6 +8,9 @@ import {
   removePlaceholderBadges,
   wrapPlaceholdersInBadges,
 } from 'helpers'
+import { STATES } from 'helpers/constants/constants'
+import { useAppState } from 'hooks'
+import { usePlaceholderArea } from 'providers/PlaceholderArea'
 import beautify from 'js-beautify'
 
 import { CodeEditor } from '../CodeEditor/CodeEditor'
@@ -29,10 +32,6 @@ export const TinyMCE = ({
   value = '',
   focus,
   showToolbar = false,
-  questionNumber,
-  codeToQuestion = [],
-  attributeDescriptions = {},
-  surveyHeader = false,
   language,
   onOpenScriptEditor,
 }) => {
@@ -42,8 +41,6 @@ export const TinyMCE = ({
     wrapPlaceholdersInBadges(value)
   )
   const [isFocused, setIsFocused] = useState(false)
-  const codeToQuestionRef = useRef(codeToQuestion)
-  const attributeDescriptionsRef = useRef(attributeDescriptions)
   const editorValueRef = useRef(editorValue)
 
   /**
@@ -99,6 +96,18 @@ export const TinyMCE = ({
         }
       }
     })
+  }
+
+  const placeholderArea = usePlaceholderArea()
+  const [codeToQuestion] = useAppState(STATES.CODE_TO_QUESTION, {})
+  const [attributeDescriptions] = useAppState(STATES.ATTRIBUTE_DESCRIPTIONS, {})
+  const [activeLanguage] = useAppState(STATES.ACTIVE_LANGUAGE)
+  const placeholdersRef = useRef()
+  placeholdersRef.current = {
+    ...placeholderArea,
+    codeToQuestion,
+    attributeDescriptions,
+    language: language ?? activeLanguage,
   }
 
   const openScriptEditorRef = useRef()
@@ -158,11 +167,6 @@ export const TinyMCE = ({
   }
 
   useEffect(() => {
-    codeToQuestionRef.current = codeToQuestion
-    attributeDescriptionsRef.current = attributeDescriptions
-  }, [codeToQuestion, attributeDescriptions])
-
-  useEffect(() => {
     if (editorRef.current) {
       if (firstLoad) {
         setFirstLoad(false)
@@ -200,11 +204,7 @@ export const TinyMCE = ({
             toolbarActions(
               editor,
               openHtmlEditorRef,
-              codeToQuestionRef,
-              attributeDescriptionsRef,
-              questionNumber,
-              language,
-              surveyHeader,
+              placeholdersRef,
               openScriptEditorRef
             )
           },

@@ -41,8 +41,6 @@ export const QuestionHeader = ({
   const { getError } = useErrors()
 
   const titleRef = useRef(null)
-  const [codeToQuestion] = useAppState(STATES.CODE_TO_QUESTION)
-  const [attributeDescriptions] = useAppState(STATES.ATTRIBUTE_DESCRIPTIONS)
   const [allLanguages] = useAppState(STATES.ALL_AVAILABLE_LANGUAGES)
   const [userDetails] = useAppState(STATES.USER_DETAIL)
   const [hasScriptUpdatePermission] = useAppState(
@@ -166,9 +164,6 @@ export const QuestionHeader = ({
               focus={focusTitle}
               onFocus={() => setIsTitleFocused(true)}
               onBlur={() => setIsTitleFocused(false)}
-              questionNumber={questionNumber}
-              codeToQuestion={codeToQuestion}
-              attributeDescriptions={attributeDescriptions}
               onOpenScriptEditor={
                 showScriptEdit ? () => setShowScriptModal(true) : undefined
               }

@@ -28,6 +28,9 @@ jest.mock('./toolbarActions', () => ({
   },
 }))
 jest.mock('./mceToolbar', () => ({ mceToolbar: () => {} }))
+jest.mock('hooks', () => ({
+  useAppState: (key, initValue) => [initValue, () => {}],
+}))
 const mockHtmlPopup = jest.fn()
 jest.mock('helpers', () => ({
   ...jest.requireActual('helpers'),

@@ -48,7 +48,6 @@ export const SurveyHeader = ({
   const { setFocused, focused = {} } = useFocused()
   const { addToBuffer } = useBuffer()
   const titleRef = useRef(null)
-  const [attributeDescriptions] = useAppState(STATES.ATTRIBUTE_DESCRIPTIONS)
   // The welcome screen is survey text: It needs the texts permission
   const [hasSurveyUpdatePermission] = useAppState(
     STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION
@@ -286,7 +285,6 @@ export const SurveyHeader = ({
                       testId="survey-header-survey-title"
                       disabled={false}
                       onKeyDown={handleTitleKeyDown}
-                      attributeDescriptions={attributeDescriptions}
                     />
                     <ContentEditor
                       id="survey-header-welcome-description"
@@ -305,8 +303,6 @@ export const SurveyHeader = ({
                       testId="survey-header-welcome-description"
                       showToolbar={true}
                       disabled={false}
-                      surveyHeader={true}
-                      attributeDescriptions={attributeDescriptions}
                     />
                     <div ref={titleRef}>
                       <ContentEditor
@@ -321,8 +317,6 @@ export const SurveyHeader = ({
                         testId="survey-header-welcome-title"
                         showToolbar={true}
                         disabled={false}
-                        surveyHeader={true}
-                        attributeDescriptions={attributeDescriptions}
                       />
                     </div>
                     {!!showSurveyPolicyNotice && (
