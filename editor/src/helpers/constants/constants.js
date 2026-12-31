@@ -56,6 +56,7 @@ export const STATES = {
   HAS_SURVEY_CONTENT_CREATE_PERMISSION: 'has_survey_content_create_permission',
   HAS_SURVEY_CONTENT_DELETE_PERMISSION: 'has_survey_content_delete_permission',
   HAS_SURVEY_CONTENT_IMPORT_PERMISSION: 'has_survey_content_import_permission',
+  HAS_SURVEY_EXPORT_PERMISSION: 'has_survey_export_permission',
   HAS_SURVEY_SETTINGS_UPDATE_PERMISSION:
     'has_survey_settings_update_permission',
   HAS_SURVEY_LOCALE_UPDATE_PERMISSION: 'has_survey_locale_update_permission',
@@ -119,6 +120,7 @@ export const EFFECTIVE_PERMISSION_STATES = {
   surveyContentCreate: STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION,
   surveyContentDelete: STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION,
   surveyContentImport: STATES.HAS_SURVEY_CONTENT_IMPORT_PERMISSION,
+  surveyExport: STATES.HAS_SURVEY_EXPORT_PERMISSION,
   surveySettingsUpdate: STATES.HAS_SURVEY_SETTINGS_UPDATE_PERMISSION,
   surveyLocaleUpdate: STATES.HAS_SURVEY_LOCALE_UPDATE_PERMISSION,
   themeOptionsUpdate: STATES.HAS_THEME_OPTIONS_UPDATE_PERMISSION,

@@ -177,11 +177,11 @@ describe('RowQuestion menu without survey update permission', () => {
         toggleQuestionCodes={jest.fn()}
       />
     )
+    const toggle = await screen.findByRole('button', { name: 'Question menu' })
     await setSurveyUpdatePermission(false)
     await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, canDelete)
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Question menu' })
-    )
+    await setAppState(STATES.HAS_SURVEY_EXPORT_PERMISSION, false)
+    await userEvent.click(toggle)
   }
 
   test('hides the question actions and keeps the read-only items', async () => {
@@ -218,10 +218,9 @@ describe('RowQuestion menu without content delete permission', () => {
         toggleQuestionCodes={jest.fn()}
       />
     )
+    const toggle = await screen.findByRole('button', { name: 'Question menu' })
     await setAppState(STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION, false)
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Question menu' })
-    )
+    await userEvent.click(toggle)
 
     expect(screen.queryByText('Delete question')).toBeNull()
     expect(screen.getByText('Duplicate question')).toBeInTheDocument()
@@ -244,10 +243,9 @@ describe('RowQuestion menu without content create permission', () => {
         toggleQuestionCodes={jest.fn()}
       />
     )
+    const toggle = await screen.findByRole('button', { name: 'Question menu' })
     await setAppState(STATES.HAS_SURVEY_CONTENT_CREATE_PERMISSION, false)
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Question menu' })
-    )
+    await userEvent.click(toggle)
 
     expect(screen.queryByText('Duplicate question')).toBeNull()
     expect(screen.getByText('Delete question')).toBeInTheDocument()
@@ -269,5 +267,69 @@ describe('RowQuestion handlers', () => {
 
     await userEvent.click(screen.getByTestId('sidebar-row-question'))
     expect(onSelect).toHaveBeenCalledWith(question, 3)
+  })
+})
+
+describe('RowQuestion export', () => {
+  const renderMenu = async (props = {}, canExport = true, states = {}) => {
+    const exportQuestion = jest.fn()
+    await renderWithProviders(
+      <RowQuestion
+        question={question}
+        language="en"
+        duplicateQuestion={jest.fn()}
+        deleteQuestion={jest.fn()}
+        exportQuestion={exportQuestion}
+        toggleQuestionCodes={jest.fn()}
+        {...props}
+      />
+    )
+    const toggle = await screen.findByRole('button', { name: 'Question menu' })
+    await setAppState(STATES.HAS_SURVEY_EXPORT_PERMISSION, canExport)
+    for (const [state, value] of Object.entries(states)) {
+      await setAppState(state, value)
+    }
+    await userEvent.click(toggle)
+    return { exportQuestion }
+  }
+
+  test('is hidden without the export permission', async () => {
+    await renderMenu({}, false)
+
+    expect(screen.queryByText('Export question')).toBeNull()
+  })
+
+  test('downloads the question, also in an active survey', async () => {
+    const { exportQuestion } = await renderMenu({ isSurveyActive: true })
+
+    await userEvent.click(screen.getByTestId('export-button'))
+
+    expect(exportQuestion).toHaveBeenCalledWith(question)
+  })
+
+  test('keeps the question actions with only the export permission', async () => {
+    await renderMenu({}, true, {
+      [STATES.HAS_SURVEY_UPDATE_PERMISSION]: false,
+      [STATES.HAS_SURVEY_CONTENT_DELETE_PERMISSION]: false,
+    })
+
+    expect(screen.getByText('Question actions')).toBeInTheDocument()
+    expect(screen.getByText('Export question')).toBeInTheDocument()
+    expect(screen.queryByText('Duplicate question')).toBeNull()
+    expect(screen.queryByText('Delete question')).toBeNull()
+  })
+
+  test('waits until the changes are saved', async () => {
+    const { exportQuestion } = await renderMenu({ isWaitingForSave: true })
+
+    expect(screen.getByTestId('export-button')).toHaveClass('disabled')
+    await userEvent.click(screen.getByTestId('export-button'))
+    expect(exportQuestion).not.toHaveBeenCalled()
+  })
+
+  test('is disabled for a question that was not saved yet', async () => {
+    await renderMenu({ question: { ...question, qid: 'temp__1' } })
+
+    expect(screen.getByTestId('export-button')).toHaveClass('disabled')
   })
 })

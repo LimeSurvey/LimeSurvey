@@ -1,6 +1,17 @@
 import axios from 'axios'
 import { handleAxiosError } from 'helpers/network/axiosErrorHandler'
 
+const parseBlobError = async (error, config) => {
+  if (config.responseType === 'blob' && error.response?.data instanceof Blob) {
+    const text = await error.response.data.text()
+    try {
+      error.response.data = JSON.parse(text)
+    } catch {
+      error.response.data = null
+    }
+  }
+}
+
 export class RestClient {
   constructor(baseUrl, restHeaders) {
     this.restHeaders = restHeaders
@@ -15,16 +26,24 @@ export class RestClient {
     additionalHeaders = {},
     signal,
     canThrowError = false,
-    params
+    params,
+    config = {}
   ) {
     try {
       const response = await this.client.get(endpoint, {
         headers: { ...this.restHeaders, ...additionalHeaders },
         params,
         signal,
+        ...config,
       })
+
+      if (config.responseType === 'blob') {
+        return response
+      }
+
       return response.data
     } catch (error) {
+      await parseBlobError(error, config)
       return handleAxiosError(error, { throwError: canThrowError })
     }
   }
@@ -48,13 +67,7 @@ export class RestClient {
 
       return response.data
     } catch (error) {
-      if (
-        config.responseType === 'blob' &&
-        error.response?.data instanceof Blob
-      ) {
-        const text = await error.response.data.text()
-        error.response.data = JSON.parse(text)
-      }
+      await parseBlobError(error, config)
       return handleAxiosError(error, { throwError: canThrowError })
     }
   }

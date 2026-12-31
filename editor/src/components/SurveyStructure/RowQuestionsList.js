@@ -8,6 +8,7 @@ import {
   useBuffer,
   useEventCallback,
   useFocused,
+  useQuestionExportService,
   useToggleQuestionCodes,
   useToggleSubquestionRelevance,
 } from 'hooks'
@@ -15,6 +16,7 @@ import {
   arrayDeleteItem,
   DuplicateQuestion,
   createBufferOperation,
+  errorToast,
   STATES,
 } from 'helpers'
 import { ConfirmModal } from 'components/Modals'
@@ -28,7 +30,13 @@ export const RowQuestionsList = ({
   language,
   groupIndex,
 }) => {
-  const { addToBuffer } = useBuffer()
+  const { addToBuffer, operationsBuffer } = useBuffer()
+  const questionExportService = useQuestionExportService()
+  const [isPatchSurveyRunning] = useAppState(
+    STATES.IS_PATCH_SURVEY_RUNNING,
+    false
+  )
+  const isWaitingForSave = !operationsBuffer.isEmpty() || !!isPatchSurveyRunning
   const { focused = {}, setFocused, unFocus } = useFocused()
   const [deleteState, setDeleteState] = useState({ show: false, index: null })
   const [isSurveyActive] = useAppState(STATES.IS_SURVEY_ACTIVE, false)
@@ -89,6 +97,14 @@ export const RowQuestionsList = ({
     }, 0)
   }
 
+  const exportQuestion = async (question) => {
+    try {
+      await questionExportService.exportQuestion(question.qid)
+    } catch (error) {
+      errorToast(error?.message || t('The question could not be exported.'))
+    }
+  }
+
   const deleteQuestion = (index) => {
     setDeleteState({ show: true, index })
   }
@@ -117,6 +133,7 @@ export const RowQuestionsList = ({
   )
   const handleDuplicate = useEventCallback(duplicateQuestion)
   const handleDelete = useEventCallback(deleteQuestion)
+  const handleExport = useEventCallback(exportQuestion)
   const handleToggleQuestionCodes = useEventCallback(toggleQuestionCodes)
   const handleToggleSubquestionRelevance = useEventCallback(
     toggleSubquestionRelevance
@@ -174,9 +191,11 @@ export const RowQuestionsList = ({
                       isFocused={focused?.qid === question.qid}
                       isSurveyActive={isSurveyActive}
                       areCodesVisible={areCodesVisible}
+                      isWaitingForSave={isWaitingForSave}
                       onSelect={handleSelect}
                       duplicateQuestion={handleDuplicate}
                       deleteQuestion={handleDelete}
+                      exportQuestion={handleExport}
                       toggleQuestionCodes={handleToggleQuestionCodes}
                       isRelevanceVisible={isRelevanceVisible}
                       toggleSubquestionRelevance={

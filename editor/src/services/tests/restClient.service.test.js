@@ -88,6 +88,66 @@ describe('RestClient', () => {
     console.error = originalConsoleError
   })
 
+  test('returns the whole response of a GET request for a blob', async () => {
+    const response = { data: new Blob(['file']), headers: {} }
+    jest.spyOn(axiosInstance, 'get').mockResolvedValueOnce(response)
+
+    const result = await restClient.get(
+      '/test-endpoint',
+      {},
+      undefined,
+      true,
+      undefined,
+      { responseType: 'blob' }
+    )
+
+    expect(axiosInstance.get).toHaveBeenCalledWith('/test-endpoint', {
+      headers: restHeaders,
+      responseType: 'blob',
+    })
+    expect(result).toBe(response)
+  })
+
+  test('reads the error message of a failed GET request for a blob', async () => {
+    const originalConsoleError = console.error
+    console.error = jest.fn()
+    const error = new Error('Request failed')
+    const data = new Blob()
+    data.text = async () =>
+      JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Denied' } })
+    error.response = { status: 403, data }
+    jest.spyOn(axiosInstance, 'get').mockRejectedValueOnce(error)
+
+    await expect(
+      restClient.get('/test-endpoint', {}, undefined, true, undefined, {
+        responseType: 'blob',
+      })
+    ).rejects.toMatchObject({ message: 'Denied' })
+
+    console.error = originalConsoleError
+  })
+
+  test('gives the general error when a failed blob request is not JSON', async () => {
+    const originalConsoleError = console.error
+    console.error = jest.fn()
+    const error = new Error('Request failed')
+    const data = new Blob()
+    data.text = async () => '<!DOCTYPE html><html>Server error</html>'
+    error.response = { status: 500, data }
+    jest.spyOn(axiosInstance, 'get').mockRejectedValueOnce(error)
+
+    await expect(
+      restClient.get('/test-endpoint', {}, undefined, true, undefined, {
+        responseType: 'blob',
+      })
+    ).rejects.toMatchObject({
+      message: 'An unknown error occurred',
+      httpStatus: 500,
+    })
+
+    console.error = originalConsoleError
+  })
+
   test('should make a DELETE request and return response', async () => {
     const mockData = { success: true }
     jest
