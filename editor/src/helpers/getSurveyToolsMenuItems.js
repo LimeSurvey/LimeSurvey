@@ -2,15 +2,16 @@ import { getSiteUrl } from './getSiteUrl'
 import { hasSurveyPermission } from './surveyPagePermissions'
 
 /**
- * Returns the Export and Import entries of the editor's tools menu that the
- * user may use. Entries are hidden without the permission the server checks;
- * the survey archive stays disabled on inactive surveys, which isn't about
- * permissions. Without any export, the Export menu is hidden.
+ * Returns the Export, Import and Survey logic overview entries of the editor's
+ * tools menu that the user may use. Entries are hidden without the permission
+ * the server checks; the survey archive stays disabled on inactive surveys,
+ * which isn't about permissions. Without any export, the Export menu is hidden.
  * @param {Object} options The menu options.
  * @param {number} options.surveyId The survey's id.
  * @param {boolean} options.isSurveyActive Whether the survey is active.
  * @param {Object} options.effective The effective permissions from the permissions endpoint.
  * @param {Function} options.onImport Opens the survey import.
+ * @param {Function} options.onShowSurveyLogic Opens the logic overview of the whole survey.
  * @returns {Object[]} The menu entries.
  */
 export const getSurveyToolsMenuItems = ({
@@ -18,6 +19,7 @@ export const getSurveyToolsMenuItems = ({
   isSurveyActive,
   effective = {},
   onImport,
+  onShowSurveyLogic,
 }) => {
   const exportUrl = (action) =>
     getSiteUrl(`/admin/export/sa/survey/action/${action}/surveyid/${surveyId}`)
@@ -70,6 +72,12 @@ export const getSurveyToolsMenuItems = ({
       type: 'item',
       label: t('Import'),
       onClick: onImport,
+    },
+    // As the classic survey logic overview page
+    hasSurveyPermission(effective, 'surveycontent', 'read') && {
+      type: 'item',
+      label: t('Survey logic overview'),
+      onClick: onShowSurveyLogic,
     },
   ].filter(Boolean)
 }
