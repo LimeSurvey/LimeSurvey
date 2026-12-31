@@ -90,6 +90,7 @@ export const SurveyLogicModal = ({
     <ComponentModal
       show={show}
       onHide={onHide}
+      aria-label={t('Survey logic overview')}
       modalClassname="survey-logic-modal w-100"
       headerClassname="position-absolute end-0"
       componentClassname="survey-logic-modal-body px-4 pb-4"
