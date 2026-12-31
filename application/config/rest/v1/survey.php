@@ -8,6 +8,7 @@ use LimeSurvey\Api\Command\V1\{
     SurveyArchive,
     SurveyImport,
     QuestionImport,
+    QuestionExport,
     SurveyLogic,
     SurveyQuestionsFieldname,
     ExpressionScriptValidate
@@ -118,6 +119,33 @@ $rest['v1/question-import/$id'] = [
             'forbidden' => [
                 'code' => 403,
                 'description' => 'Forbidden, or the survey is active',
+                'schema' => $errorSchema,
+            ],
+        ],
+    ],
+];
+
+$rest['v1/question-export/$id'] = [
+    'GET' => [
+        'tag' => 'survey',
+        'description' => 'Download a question as an LSQ file',
+        'commandClass' => QuestionExport::class,
+        'auth' => true,
+        'responses' => [
+            'success' => [
+                'code' => 200,
+                'description' => 'The LSQ file of the question',
+                'content' => null,
+                'schema' => null,
+            ],
+            'bad-request' => [
+                'code' => 400,
+                'description' => 'The file could not be built',
+                'schema' => $errorSchema,
+            ],
+            'forbidden' => [
+                'code' => 403,
+                'description' => 'Forbidden, or the question does not exist',
                 'schema' => $errorSchema,
             ],
         ],

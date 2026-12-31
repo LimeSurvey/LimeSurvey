@@ -2371,15 +2371,28 @@ function questionExport($action, $iSurveyID, $gid, $qid)
         throw new CHttpException(404, gT("Invalid question ID"));
     }
     $fn = "limesurvey_question_$qid.lsq";
-    $xml = getXMLWriter();
 
     header("Content-Type: application/force-download");
     header("Content-Disposition: attachment; filename=$fn");
     header("Expires: Mon, 26 Jul 1997 05:00:00 GMT"); // Date in the past
     header("Last-Modified: " . gmdate("D, d M Y H:i:s") . " GMT");
     header("Cache-Control: must-revalidate, no-store, no-cache");
-    // HTTP/1.0
-    $xml->openURI('php://output');
+    echo getQuestionExportXml($iSurveyID, $gid, $qid);
+    exit;
+}
+
+/**
+ * Builds the LSQ file of a question, as downloaded by the question export.
+ *
+ * @param integer $iSurveyID the Survey ID of the question
+ * @param integer $gid the Group ID of the question
+ * @param integer $qid the Question ID of the question
+ * @return string The XML of the LSQ file
+ */
+function getQuestionExportXml($iSurveyID, $gid, $qid)
+{
+    $xml = getXMLWriter();
+    $xml->openMemory();
 
     $xml->setIndent(true);
     $xml->startDocument('1.0', 'UTF-8');
@@ -2396,7 +2409,7 @@ function questionExport($action, $iSurveyID, $gid, $qid)
     questionGetXMLStructure($xml, $gid, $qid);
     $xml->endElement(); // close columns
     $xml->endDocument();
-    exit;
+    return $xml->outputMemory();
 }
 
 /**
